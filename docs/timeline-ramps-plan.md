@@ -987,8 +987,8 @@ directory shows ZERO pixel difference.
   fades that spans a part boundary with a BPM change exports its
   later part at the old BPM. Measured 2026-11-22 (a throwaway script,
   not kept): of 1082 envelope-path envelopes in the
-  demos, the reference and the test fixtures, 30 cross a part boundary
-  with a BPM change, all in `demos/reference/SBD_touring.yaml`; 0 sit
+  demos, the reference and the test fixtures, 30 reach a part boundary
+  with a BPM change (20 play past it, 10 only end exactly on it), all in `demos/reference/SBD_touring.yaml`; 0 sit
   inside a gradual-transition part; 4 have tempo-dependent content
   (a non-static dimmer or movement block running after the change).
   Simulated fix (each step sampled at `get_bpm` of its own time, the

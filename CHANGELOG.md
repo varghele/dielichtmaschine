@@ -385,8 +385,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   ever read it; overlapping movement blocks now crossfade (v1.7), which is
   what blending between positions means. Saves no longer write the key: schema
   step 1 -> 2 (`config/migrations.py`) drops it from older project files on
-  load, so a re-save differs only by those lines and the `schema_version`
-  bump. Riff files that carry it still load, and a riff re-saved from the app
+  load. A re-save loses those lines and bumps `schema_version`; where two
+  movement templates differed only in this option, they now merge into
+  one, so the block table can shrink too. Riff files that carry it still load, and a riff re-saved from the app
   leaves it out. Rig and demo show exports are byte-identical.
 - **Deprecated `LightBlock.duration` and `parameters` fields.** Nothing read
   them and saved files never contained them (only copy and paste carried
