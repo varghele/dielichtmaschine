@@ -225,7 +225,6 @@ class SaveRiffDialog(QDialog):
                 pan_fine=mb.pan_fine,
                 tilt_fine=mb.tilt_fine,
                 speed=mb.speed,
-                interpolate_from_previous=mb.interpolate_from_previous,
                 effect_type=mb.effect_type,
                 effect_speed=mb.effect_speed,
                 pan_min=mb.pan_min,

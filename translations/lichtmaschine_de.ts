@@ -5526,15 +5526,13 @@ für jedes Fixture anhand von Position und Ausrichtung automatisch berechnet.</t
       <translation>Geschwindigkeit (DMX):</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="718" />
       <source>Interpolate from previous position</source>
-      <translation>Von vorheriger Position interpolieren</translation>
+      <translation type="vanished">Von vorheriger Position interpolieren</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="722" />
       <source>When enabled, the fixture will gradually move from its previous
 position to this block's position during any gap before this block.</source>
-      <translation>Wenn aktiv, bewegt sich das Fixture in einer Lücke vor diesem Block
+      <translation type="vanished">Wenn aktiv, bewegt sich das Fixture in einer Lücke vor diesem Block
 allmählich von seiner vorherigen Position zur Position dieses Blocks.</translation>
     </message>
     <message>

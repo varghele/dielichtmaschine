@@ -295,7 +295,7 @@ class TestRiffMovementBlock:
         assert block.pan == 127.5
         assert block.tilt == 127.5
         assert block.effect_type == "static"
-        assert block.interpolate_from_previous is True  # Default is True
+        assert not hasattr(block, "interpolate_from_previous")
 
     def test_movement_effect_params(self):
         """Test movement effect parameters."""

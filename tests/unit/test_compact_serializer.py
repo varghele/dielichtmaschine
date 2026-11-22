@@ -33,7 +33,7 @@ def _make_movement(start, end, pan=127.5, tilt=127.5, effect_type="static", **kw
         "start_time": start, "end_time": end,
         "pan": pan, "tilt": tilt,
         "pan_fine": 0.0, "tilt_fine": 0.0,
-        "speed": 255.0, "interpolate_from_previous": True,
+        "speed": 255.0,
         "effect_type": effect_type, "effect_speed": "1",
         "pan_min": 0.0, "pan_max": 255.0,
         "tilt_min": 0.0, "tilt_max": 255.0,

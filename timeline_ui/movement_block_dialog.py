@@ -714,18 +714,6 @@ class MovementBlockDialog(QDialog):
         speed_row.addWidget(self.speed_spinbox)
         options_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Speed (DMX):"), speed_row)
 
-        # Interpolation checkbox
-        self.interpolate_checkbox = QCheckBox(QCoreApplication.translate(
-            "MovementBlockDialog",
-            "Interpolate from previous position"))
-        self.interpolate_checkbox.setToolTip(
-            QCoreApplication.translate(
-                "MovementBlockDialog",
-                "When enabled, the fixture will gradually move from its previous\n"
-                "position to this block's position during any gap before this block.")
-        )
-        options_layout.addRow(self.interpolate_checkbox)
-
         options_group.setLayout(options_layout)
         layout.addWidget(options_group)
 
@@ -947,9 +935,6 @@ class MovementBlockDialog(QDialog):
         self.speed_slider.setValue(int(self.block.speed))
         self.speed_spinbox.setValue(int(self.block.speed))
 
-        # Interpolation
-        self.interpolate_checkbox.setChecked(self.block.interpolate_from_previous)
-
         # Target selection - mirror the resolution priority
         # (plane > spot > point > manual).
         if getattr(self.block, 'target_plane_name', None):
@@ -996,8 +981,6 @@ class MovementBlockDialog(QDialog):
                                                self.block.phase_offset_degrees),
             # Speed
             "speed": float(kept_value(self.speed_spinbox, self.block.speed)),
-            # Interpolation
-            "interpolate_from_previous": self.interpolate_checkbox.isChecked(),
         }
         # Target: selecting a spot or plane clears the other targets;
         # POINT keeps the stored world point; MANUAL clears everything

@@ -303,9 +303,9 @@ byte-identity argument for existing shows.
   overlap (D4): pan/tilt are LERP between the two blocks' sampled
   positions in solver space, before the arbiter's GDTF axis
   conversion and before the optional native speed limiter.
-  `interpolate_from_previous` stays dead metadata (not repurposed:
-  it defaults True on every existing block, so honouring it would change
-  every show); its removal is a housekeeping item.
+  `interpolate_from_previous` was not repurposed (it defaulted True on
+  every existing block, so honouring it would have changed every show);
+  it is removed (2026-11-22, schema step 1 -> 2, see the status log).
 - **Special**: no ramps and no crossfade in v1.7 (gobo and prism are
   discrete; focus/zoom fades are rare). Overlaps follow the legacy rule;
   creation keeps refusing special overlaps.
@@ -993,8 +993,6 @@ directory shows ZERO pixel difference.
   grid unchanged): `SBD_touring.yaml` export changes (2 envelopes, 506
   steps), demo rig and show hashes unchanged (no demo envelope crosses
   a tempo change). Not fixed; needs the user's decision.
-- Remove `MovementBlock.interpolate_from_previous` (dead since it was
-  added) or give it a defined meaning; not repurposed in v1.7.
 - Non-linear fade curves (one more optional key; export via the sampled
   path, the collapse simply does not apply).
 - A win32 golden for the ramp/crossfade paint (desk regeneration).
@@ -1145,3 +1143,31 @@ directory shows ZERO pixel difference.
   included). Gates: unit, e2e, visual (serial) green; rig and show export
   hashes identical to the baselines. The D13 envelope-tempo item measured
   and recorded in Open items, not fixed.
+- 2026-11-22: `MovementBlock.interpolate_from_previous` removed
+  (`refactor(config): ...`, the Open item; D4 crossfades give movement
+  blending its meaning). Gone from `MovementBlock`, `RiffMovementBlock`,
+  `Riff.to_light_block`, Save as Riff and the movement dialog (its
+  checkbox and tooltip; the German entries are marked vanished). Saves
+  DID write it (`to_dict`, through the compact `block_defs['movement']`
+  templates; every demo show, the reference, both test fixtures and the
+  bundled riffs carry it), so `config/migrations.py` gained step 1 -> 2
+  (`v1_drop_interpolate_from_previous`, CURRENT 2): it drops the key from
+  the compact movement templates and from inline movement blocks
+  (`movement_blocks` and the legacy single `movement_block`). `from_dict`
+  ignores the key silently (block dicts never go through the unknown-key
+  report). Riff files have no schema stamp: they keep loading with the
+  key, and a re-save from the app drops it (`to_dict` no longer writes
+  it; an older build reading such a riff defaults the field, harmless as
+  nothing read it); the bundled riff JSONs and the demo files stay as
+  written, as old-format load coverage. Verified on one machine with a
+  base worktree: every demo, rig, reference and fixture file re-saved by
+  base and head code differs only by the dropped key lines (37) and the
+  stamp (1 -> 2), apart from the random lane ids of files without
+  `lane_id`; the stamped-1 `tests/fixtures/ramps_crossfade.lms` re-saves
+  as itself minus its two key lines with the stamp bumped. Tests:
+  `tests/unit/test_config_migrations.py::TestV1DropInterpolateFromPrevious`
+  (compact and inline blocks, both steps on a version 0 file, idempotent
+  on null sections, the version 1 fixture re-save, no re-save writes the
+  key, block and riff `from_dict` / `to_dict`, a bundled riff loads and
+  re-saves without it). Gates: unit, e2e, visual (serial) green; rig and
+  show export hashes identical to the baselines.

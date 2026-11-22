@@ -509,7 +509,6 @@ class MovementBlock:
     pan_fine: float = 0.0  # Fine adjustment
     tilt_fine: float = 0.0  # Fine adjustment
     speed: float = 255.0  # Movement speed (DMX)
-    interpolate_from_previous: bool = True  # Gradual transition from previous block
 
     # Effect type and speed (similar to DimmerBlock)
     effect_type: str = "static"  # "static", "circle", "diamond", "lissajous", "figure_8", "square", "triangle", "random", "bounce"
@@ -560,7 +559,6 @@ class MovementBlock:
             "pan_fine": self.pan_fine,
             "tilt_fine": self.tilt_fine,
             "speed": self.speed,
-            "interpolate_from_previous": self.interpolate_from_previous,
             "effect_type": self.effect_type,
             "effect_speed": self.effect_speed,
             "pan_min": self.pan_min,
@@ -589,7 +587,6 @@ class MovementBlock:
             pan_fine=data.get("pan_fine", 0.0),
             tilt_fine=data.get("tilt_fine", 0.0),
             speed=data.get("speed", 255.0),
-            interpolate_from_previous=data.get("interpolate_from_previous", True),
             effect_type=data.get("effect_type", "static"),
             effect_speed=data.get("effect_speed", "1"),
             pan_min=data.get("pan_min", 0.0),
@@ -782,7 +779,6 @@ class RiffMovementBlock:
     pan_fine: float = 0.0
     tilt_fine: float = 0.0
     speed: float = 255.0
-    interpolate_from_previous: bool = True
     effect_type: str = "static"
     effect_speed: str = "1"
     pan_min: float = 0.0
@@ -805,7 +801,6 @@ class RiffMovementBlock:
             "pan_fine": self.pan_fine,
             "tilt_fine": self.tilt_fine,
             "speed": self.speed,
-            "interpolate_from_previous": self.interpolate_from_previous,
             "effect_type": self.effect_type,
             "effect_speed": self.effect_speed,
             "pan_min": self.pan_min,
@@ -829,7 +824,6 @@ class RiffMovementBlock:
             pan_fine=data.get("pan_fine", 0.0),
             tilt_fine=data.get("tilt_fine", 0.0),
             speed=data.get("speed", 255.0),
-            interpolate_from_previous=data.get("interpolate_from_previous", True),
             effect_type=data.get("effect_type", "static"),
             effect_speed=data.get("effect_speed", "1"),
             pan_min=data.get("pan_min", 0.0),
@@ -1182,7 +1176,6 @@ class Riff:
                 pan_fine=rb.pan_fine,
                 tilt_fine=rb.tilt_fine,
                 speed=rb.speed,
-                interpolate_from_previous=rb.interpolate_from_previous,
                 effect_type=rb.effect_type,
                 effect_speed=rb.effect_speed,
                 pan_min=rb.pan_min,

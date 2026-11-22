@@ -15,7 +15,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 - **Project files carry a schema version.** Every save (`.lms`, YAML and the
   crash-recovery autosave) now writes one extra top-level line,
-  `schema_version: 1`; nothing else in the saved file changes. On load,
+  `schema_version: 2`; apart from the dropped movement key below (see
+  Removed), nothing else in the saved file changes. On load,
   `config/migrations.py` runs its ordered upgrade steps from the file's
   version up to the current one. Files without the line (everything written
   before this release) are version 0 and get the same legacy upgrades as
@@ -378,6 +379,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **`utils.orientation.beam_direction_stage`**, an unused helper for the
   pan/tilt home beam direction left over from the reverted 2026-07-12
   mounting-preset table. No behaviour change.
+- **The movement block's "Interpolate from previous position" option**
+  (`interpolate_from_previous`). It was stored on every movement block (on by
+  default) and shown in the movement dialog, but no playback or export code
+  ever read it; overlapping movement blocks now crossfade (v1.7), which is
+  what blending between positions means. Saves no longer write the key: schema
+  step 1 -> 2 (`config/migrations.py`) drops it from older project files on
+  load, so a re-save differs only by those lines and the `schema_version`
+  bump. Riff files that carry it still load, and a riff re-saved from the app
+  leaves it out. Rig and demo show exports are byte-identical.
 - **Deprecated `LightBlock.duration` and `parameters` fields.** Nothing read
   them and saved files never contained them (only copy and paste carried
   them). Old data that gives a block a `duration` instead of an end time still

@@ -14,6 +14,11 @@ Pins:
 - The version 0 -> 1 step reproduces the pre-versioning load: legacy
   ``shows:`` -> ``songs``, fixture ``group:`` -> ``groups``, deprecated
   ``direction`` / ``rotation`` dropped.
+- The version 1 -> 2 step drops the dead
+  ``MovementBlock.interpolate_from_previous`` key from compact movement
+  templates and inline movement blocks; a version 1 file re-saves with
+  only the key lines dropped and the stamp bumped; block and riff
+  ``from_dict`` ignore the key silently, and no save writes it.
 - Every legacy fixture and demo loads to the same model as its re-save.
 """
 
@@ -35,13 +40,19 @@ from config.migrations import (
     migrate, read_version, steps_between,
 )
 from config.models import (
-    Configuration, Fixture, FixtureGroup, FixtureMode, Universe,
+    Configuration, Fixture, FixtureGroup, FixtureMode, MovementBlock, Riff,
+    RiffMovementBlock, Universe,
 )
+from riffs.riff_library import RiffLibrary
 from utils import user_warnings
 from utils.autosave import write_snapshot
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LEGACY_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "legacy_band_midsize.yaml"
+# Stamped schema 1 and still carrying interpolate_from_previous: the
+# version 1 coverage, keep it as written.
+V1_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "ramps_crossfade.lms"
+DEAD_KEY = "interpolate_from_previous"
 PROJECT_FILES = sorted(
     list((REPO_ROOT / "tests" / "fixtures").glob("*.yaml"))
     + list((REPO_ROOT / "demos" / "rigs").glob("*.lms"))
@@ -195,6 +206,109 @@ class TestV0LegacyKeys:
     def test_empty_and_null_sections_are_fine(self):
         for data in ({}, {"fixtures": None}, {"fixtures": []}):
             migrate(data)
+
+
+# ---------------------------------------------------------------------------
+# Version 1 -> 2: interpolate_from_previous is gone
+# ---------------------------------------------------------------------------
+
+def _movement(**extra):
+    return dict({"start_time": 0.0, "end_time": 4.0, "pan": 10.0,
+                 "effect_type": "static"}, **extra)
+
+
+class TestV1DropInterpolateFromPrevious:
+
+    def test_compact_movement_templates_lose_the_key(self):
+        data = {SCHEMA_VERSION_KEY: 1, "block_defs": {
+            "movement": {"m0": _movement(**{DEAD_KEY: True}),
+                         "m1": _movement(**{DEAD_KEY: False})},
+            "dimmer": {"d0": {"intensity": 255.0, DEAD_KEY: True}}}}
+        migrate(data)
+        assert data["block_defs"]["movement"] == {"m0": _movement(),
+                                                  "m1": _movement()}
+        # Only movement templates are touched.
+        assert DEAD_KEY in data["block_defs"]["dimmer"]["d0"]
+
+    def test_inline_movement_blocks_lose_the_key(self):
+        lb = {"start_time": 0.0, "end_time": 4.0,
+              "movement_blocks": [_movement(**{DEAD_KEY: True})],
+              "movement_block": _movement(**{DEAD_KEY: True})}
+        data = {SCHEMA_VERSION_KEY: 1, "songs": {"A": {"timeline_data": {
+            "lanes": [{"light_blocks": [lb, {"ref": "lb0", "start": 0,
+                                             "end": 1}]}]}}}}
+        migrate(data)
+        assert lb["movement_blocks"] == [_movement()]
+        assert lb["movement_block"] == _movement()
+
+    def test_a_version_0_file_gets_both_steps(self):
+        data = {"shows": {"A": {"timeline_data": {"lanes": [{
+            "light_blocks": [{"movement_blocks": [
+                _movement(**{DEAD_KEY: True})]}]}]}}}}
+        migrate(data)
+        assert data["songs"]["A"]["timeline_data"]["lanes"][0][
+            "light_blocks"][0]["movement_blocks"] == [_movement()]
+
+    def test_idempotent_and_null_sections_are_fine(self):
+        for data in ({}, {"block_defs": None}, {"block_defs": {}},
+                     {"block_defs": {"movement": None}}, {"songs": None},
+                     {"songs": {"A": None}},
+                     {"songs": {"A": {"timeline_data": None}}},
+                     {"songs": {"A": {"timeline_data": {"lanes": None}}}},
+                     {"songs": {"A": {"timeline_data": {"lanes": [
+                         {"light_blocks": [{"movement_blocks": None}]}]}}}}):
+            step = STEPS[1]
+            step.apply(data)
+            step.apply(data)
+
+    def test_the_version_1_fixture_resaves_minus_the_key_only(self,
+                                                              tmp_path):
+        original = V1_FIXTURE.read_text()
+        assert _raw(V1_FIXTURE)[SCHEMA_VERSION_KEY] == 1
+        assert original.count(DEAD_KEY) == 2
+        config, messages = _load_messages(V1_FIXTURE)
+        assert messages == []
+        config.shows_directory = _raw(V1_FIXTURE)["shows_directory"]
+        resaved = tmp_path / V1_FIXTURE.name
+        config.save(str(resaved))
+        expected = [line.replace(f"{SCHEMA_VERSION_KEY}: 1",
+                                 f"{SCHEMA_VERSION_KEY}: 2")
+                    for line in original.splitlines()
+                    if DEAD_KEY not in line]
+        assert resaved.read_text().splitlines() == expected
+
+    @pytest.mark.parametrize("path", PROJECT_FILES + [V1_FIXTURE],
+                             ids=lambda p: f"{p.parent.name}/{p.name}")
+    def test_no_resave_writes_the_key(self, path, tmp_path):
+        config, _ = _load_messages(path)
+        resaved = tmp_path / path.name
+        config.save(str(resaved))
+        assert DEAD_KEY not in resaved.read_text()
+
+    def test_block_from_dict_ignores_the_key_and_to_dict_omits_it(self):
+        block = MovementBlock.from_dict(_movement(**{DEAD_KEY: False}))
+        assert not hasattr(block, DEAD_KEY)
+        assert block == MovementBlock.from_dict(_movement())
+        assert DEAD_KEY not in block.to_dict()
+        riff_block = RiffMovementBlock.from_dict(
+            {"start_beat": 0.0, "end_beat": 4.0, DEAD_KEY: True})
+        assert not hasattr(riff_block, DEAD_KEY)
+        assert DEAD_KEY not in riff_block.to_dict()
+
+    def test_riff_files_with_the_key_load_and_resave_without_it(
+            self, tmp_path):
+        # Riff library files carry their own format and no schema stamp:
+        # they keep loading with the key, and a re-save (to_dict) drops it.
+        bundled = REPO_ROOT / "riffs" / "movement" / "pan_sweep_2bar.json"
+        assert DEAD_KEY in bundled.read_text()
+        riff = RiffLibrary(str(tmp_path)).load_riff(str(bundled))
+        assert riff is not None and riff.movement_blocks
+        assert not hasattr(riff.movement_blocks[0], DEAD_KEY)
+        library = RiffLibrary(str(tmp_path))
+        path = library.save_riff(riff, "movement")
+        assert DEAD_KEY not in Path(path).read_text()
+        assert Riff.from_dict(riff.to_dict()).movement_blocks == \
+            riff.movement_blocks
 
 
 # ---------------------------------------------------------------------------

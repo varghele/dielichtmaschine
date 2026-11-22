@@ -88,11 +88,55 @@ def _v0_legacy_keys(data: Dict) -> None:
     _drop_fixture_direction_rotation(data)
 
 
+_DEAD_MOVEMENT_KEYS = ('interpolate_from_previous',)
+
+
+def _inline_movement_blocks(data: Dict):
+    """Movement block dicts written inline (pre-compact files): each
+    lane's non-ref light blocks, ``movement_blocks`` plus the legacy
+    single ``movement_block``."""
+    songs = data.get('songs')
+    if not isinstance(songs, dict):
+        return
+    for song in songs.values():
+        td = song.get('timeline_data') if isinstance(song, dict) else None
+        if not isinstance(td, dict):
+            continue
+        for lane in td.get('lanes') or []:
+            if not isinstance(lane, dict):
+                continue
+            for lb in lane.get('light_blocks') or []:
+                if not isinstance(lb, dict) or 'ref' in lb:
+                    continue
+                for mb in lb.get('movement_blocks') or []:
+                    yield mb
+                if lb.get('movement_block'):
+                    yield lb['movement_block']
+
+
+def _v1_drop_interpolate_from_previous(data: Dict) -> None:
+    """Version 1 -> 2: ``MovementBlock.interpolate_from_previous`` was
+    stored (default True) but never read by playback or export; v1.7
+    crossfades define movement blending, so the field is gone. Dropped
+    from the compact ``block_defs['movement']`` templates and from
+    inline movement blocks."""
+    block_defs = data.get('block_defs')
+    movement = (block_defs.get('movement')
+                if isinstance(block_defs, dict) else None)
+    templates = list(movement.values()) if isinstance(movement, dict) else []
+    for mb in templates + list(_inline_movement_blocks(data)):
+        if isinstance(mb, dict):
+            for key in _DEAD_MOVEMENT_KEYS:
+                mb.pop(key, None)
+
+
 STEPS: List[MigrationStep] = [
     MigrationStep(0, "v0_legacy_keys", _v0_legacy_keys),
+    MigrationStep(1, "v1_drop_interpolate_from_previous",
+                  _v1_drop_interpolate_from_previous),
 ]
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 2
 
 
 def read_version(data: Dict) -> Tuple[int, Optional[str]]:
