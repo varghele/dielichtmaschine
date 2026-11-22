@@ -1,0 +1,623 @@
+# Timeline ramps and crossfades: milestone plan (v1.7)
+
+ROADMAP v1.7 "Timeline ergonomics": per-block edge ramps, implicit
+crossfade on overlap, Shows-tab visualisation, export path, migration.
+Branch `v1.7-timeline-ergonomics`, cut from `v1.5.6-housekeeping` at
+`60cab6f` on 2026-11-22. This document is the design and the build
+plan; the status log at the end records what landed in which commit.
+
+Written 2026-11-22 from a trace of the code at `60cab6f`. Decisions
+marked **(confirm)** are the ones the user should confirm before
+stage 1 starts; the rest follow from the trace.
+
+## Goals
+
+1. A dimmer or colour block can fade in and fade out at its edges
+   (Reaper-style triangles), independent of its neighbours: a block
+   faded in with nothing under it fades cleanly from 0.
+2. Two blocks in the same lane sublane that overlap crossfade over the
+   overlap, without a parameter to set: drag them until they overlap.
+3. Native playback and the `.qxw` export produce the same values for
+   ramped and crossfaded blocks (the parity harness proves it).
+4. Nothing changes for existing shows: no ramps on load, files re-save
+   byte-identical, export hashes of the demo rigs and shows identical,
+   timeline pixels identical (the win32 goldens do not move).
+
+Non-goals for v1.7: non-linear fade curves, ramps on movement edges and
+on special blocks, a per-lane automation curve, MIDI/beat-locked ramp
+lengths that follow later tempo edits.
+
+## What the code does today (trace, `60cab6f`)
+
+### Block models
+
+- `config/models.py:316` `DimmerBlock`, `:372` `ColourBlock`, `:458`
+  `MovementBlock`, `:570` `SpecialBlock`. Every sublane block carries
+  absolute `start_time` / `end_time` in SECONDS (float). No ramp or
+  fade field exists. `DimmerBlock.to_dict` already writes optional keys
+  only when non-default (`direction`, `chase_scope`, ...,
+  `config/models.py:343-351`), `ColourBlock` does the same for
+  `palette_role`.
+- `MovementBlock.interpolate_from_previous` (`config/models.py:473`,
+  default True) is stored, round-tripped, edited in
+  `timeline_ui/movement_block_dialog.py:945/998` and copied into riffs,
+  but NO playback or export code reads it. It is dead metadata today.
+- The dimmer effect `fade` (with `direction` "in"/"out") already exists
+  as a whole-block effect; it is not an edge ramp and is not composable
+  with other effects.
+- `LightBlock` (`config/models.py:1176`) is the envelope. Its
+  `start_time` / `end_time` are DERIVED from its sublane blocks
+  (`update_envelope_bounds`, `:1210`); playback and export read only
+  sublane times. A lane (`LightLane`, `:1294`) holds a list of
+  envelopes; a "lane sublane" is one sublane type across ALL envelopes
+  of a lane.
+- Riffs are beat-native: `RiffDimmerBlock` etc. (`:615`, `:652`,
+  `:719`, `:792`) carry `start_beat` / `end_beat`, converted to seconds
+  at insertion by `Riff.to_light_block` (`:1008`, field by field,
+  through the song's tempo map). `timeline_ui/save_riff_dialog.py`
+  converts back field by field.
+- Compact serializer (`config/compact_serializer.py`): sublane
+  templates are deduplicated on every field except `start_time`,
+  `end_time`, `modified` (`SUBLANE_EXCLUDE_FIELDS`, `:18`), and sublane
+  timing inside a LightBlock template is stored as FRACTIONAL offsets
+  of the envelope (`_normalize_sublane_timing`, `:58`). Any new field in
+  `to_dict` becomes part of the template content key.
+
+### Native playback
+
+- The Shows tab drives the clock: `gui/tabs/shows_tab.py:193`
+  `playback_timer` advances the playhead and calls
+  `artnet_controller.update_position` (`:2194`); the controller also
+  gets a position callback (`:2293`) so each arbiter frame pulls a fresh
+  audio position.
+- The ONE `OutputArbiter` (`utils/artnet/arbiter.py`) pulls the
+  exclusive playback slot (`set_playback_layer` `:402`,
+  `acquire_playback_slot` `:411`) at 44 Hz in `_tick` (`:517`), bottom
+  up: pause look, playback, live busk.
+- `ShowsArtNetController.render` (`utils/artnet/shows_artnet_controller.py:290`)
+  takes `_render_lock`, then `TIMELINE_EDIT_LOCK` (`:321`) around
+  `_process_lane_blocks` + `DMXManager.update_dmx`.
+- `_process_lane_blocks` (`:356`) is STATEFUL: per lane and sublane
+  type it keeps the set of active block ids; a block whose
+  `start_time <= t < end_time` (`:398`) and is not yet in the set gets
+  `DMXManager.block_started` (`:403`). `block_ended` is only called when
+  NO block of that type is active any more (`:409-415`).
+- `DMXManager.active_blocks` (`utils/artnet/dmx_manager.py:273`) holds
+  exactly ONE `(fixtures, block, start)` per lane and sublane type;
+  `block_started` (`:508`) overwrites it (LTP by start event).
+  `update_dmx` (`:538`) clears the buffers, writes the safe idle state,
+  and applies each lane's one block per type through
+  `_apply_dimmer_block` (`:673`) / `_apply_dimmer_result` (`:750`),
+  `_apply_colour_block` (`:803`), `_apply_movement_block` (`:888`),
+  `_apply_special_block` (`:1081`). These write straight into the DMX
+  buffer through `set_dmx_value` (which also sets the claim mask). On
+  colour-segmented pixel bars the dimmer pass leaves
+  `fixture_map._segment_intensities` for the colour pass to consume
+  (`:764`, `:795`, `:806`), so the two sublanes are coupled.
+- A dimmer block on a fixture WITHOUT a dimmer channel writes nothing
+  (the regular path only writes `dimmer_channels`, `:798-801`); a
+  dimmerless RGB par is dimmed only by its colour values.
+- The Live engine (`utils/artnet/live_engine.py:234` `_render_lanes`) is
+  a third, STATELESS scheduler over private DMXManagers: per frame it
+  picks `max(active, key=start_time)` per envelope and sublane
+  (`:246`), documented as "latest start wins, the playback LTP call".
+
+### Export
+
+- `utils/to_xml/shows_to_xml.py:208` loops a lane's envelopes; every
+  envelope with sublane content becomes ONE QLC+ Sequence
+  (`create_sequence`, `:14`, `SpeedModes` FadeIn/FadeOut/Duration all
+  `PerStep`, `:46-49`) placed on the lane-group Track as a ShowFunction
+  at the envelope start (`:288`).
+- `utils/to_xml/unified_sequence.py:962` `generate_unified_sequence_steps`
+  builds a UNIFORM grid (`calculate_unified_step_grid`, `:62`): step
+  length from the fastest effect (24 steps/s for moving shapes, per-beat
+  divisions for dimmer effects, `MIN_STEP_DURATION_MS = 40`, hard cap
+  512 steps, `:192`) and a single BPM (the part at the envelope start).
+  A STATIC-only envelope gets ONE step for its whole length (measured:
+  two static dimmer blocks [0,4) and [4,8) give `([0], 8000)`), so a
+  second static block inside the same envelope is never exported. This
+  is a pre-existing export defect (see open items); it does not occur in
+  any demo or fixture file (measured, 0 envelopes).
+- `build_unified_step` (`:642`) samples each sublane at the step time
+  with `sample_dimmer_at_time` (`:309`), `sample_movement_at_time`
+  (`:420`), `sample_colour_at_time` (`:569`), `sample_special_at_time`
+  (`:608`). Each picks the FIRST block in list order whose interval
+  contains the time (`:347`, `:454`, `:587`, `:626`). Every step is
+  written `FadeIn=0 Hold=<step ms> FadeOut=0` (`:694`); zero-valued
+  channels are dropped (`step_compaction.compact_step_values`, `:952`,
+  matching QLC+'s saver) and consecutive identical steps merge
+  (`merge_identical_steps`, `:1048`, which keeps the first step's
+  FadeIn).
+
+### Parity harness
+
+`tests/unit/test_export_live_parity.py` compares the exporter against
+`DMXManager._apply_*` for ONE block at a time, at off-grid instants. It
+does not cover scheduling (which block is active), so overlap handling
+is unpinned on both sides.
+
+### Timeline widgets
+
+- `timeline_ui/light_block_widget.py`. Header strip
+  `HEADER_HEIGHT = STRIP_ZONE_HEIGHT = 16` px
+  (`timeline_ui/timeline_widget.py:30`); `RESIZE_HANDLE_WIDTH = 8`
+  (`:344`).
+- v1.5.5 envelope trim/stretch: the 8 px ends of the HEADER STRIP only
+  (`_envelope_edge_at`, `:2006`; none on blocks narrower than 24 px),
+  plain drag trims, Alt-drag stretches, through the Qt-free
+  `utils/envelope_edit.py` (`EnvelopeState` `:38`, `clamp_edge` `:72`,
+  `apply` `:87`); one already-applied `EnvelopeEditCommand`
+  (`timeline_ui/undo_commands.py:201`) per drag
+  (`_push_envelope_edge_undo`, `:2021`). Stretch scales every sublane
+  time around the opposite edge; trim cuts and drops sublane blocks.
+- Below the header, sublane blocks: an 8 px full-height resize zone at
+  each edge (`_is_on_sublane_block_edge`, `:1410`) and, for dimmer
+  blocks, the intensity line with an 8 px vertical tolerance
+  (`_is_on_intensity_handle`, `:1365`, `:1392`), which takes priority in
+  `mousePressEvent` (`:1474`). At full intensity the line sits on the
+  TOP edge of the dimmer band.
+- Painting: `_draw_sublane_block` (`:848`), envelope edge marks
+  `_draw_resize_handles` (`:1201`).
+- Locked songs: `mousePressEvent` returns after selection when
+  `_locked()` (`:1463`), so no drag starts.
+- Undo today exists for envelope move/resize/trim/stretch only. Sublane
+  block drag, sublane edge resize and the intensity drag mutate live
+  under `TIMELINE_EDIT_LOCK` and push NO undo command.
+
+### What happens on a same-sublane overlap today
+
+The UI allows them: dimmer and colour blocks can be created over each
+other (`_check_overlap` guards only movement and special creation,
+`:1744-1752`, `:1844-1848`), sublane drags and resizes never check
+(`:1709-1732`), and envelopes move freely over each other
+(`timeline_ui/light_lane_widget.py:586` is a no-op). Only riff insertion
+removes overlapped envelopes (`light_lane_widget.py:930-1010`) and the
+morph compile resolves overlaps per target stream
+(`utils/morph/compile.py:301-340`).
+
+Measured with a probe (`A` dimmer 100, `B` dimmer 200, one fixture):
+
+| Case | Native | Export |
+|---|---|---|
+| Same envelope, A [0,10) contains B [4,8) | A until 4, B from 4, and B KEEPS playing after its end until A ends at 10 (stale holdover: `block_ended` is skipped while A is still active and A is never re-started) | first block in list order: A for the whole span (100 throughout) |
+| Two envelopes, A [0,6), B [4,10) | B from 4 (later start event wins) | two Sequences overlap on one Track; QLC+ merges them (HTP on intensity, LTP on the rest) |
+| Seek into an overlap | whichever block is last in iteration order wins | first in list order |
+
+So the current behaviour on overlap is ILL-DEFINED: native and export
+disagree, native depends on event history (seek vs play-through) and
+holds a block past its own end.
+
+### Overlap census
+
+Counted with a scratch script over every project file in the repo
+(`demos/shows/*.lms`, `demos/reference/SBD_touring.yaml`,
+`tests/fixtures/legacy_band_midsize.yaml`; 1772 sublane blocks):
+
+- same-sublane overlaps inside one envelope: **0**
+- same-sublane overlaps across envelopes of one lane: **0**
+- overlapping envelopes in one lane: **0**
+- touching pairs (one ends exactly where the next starts): **1355**
+
+The user's real project (`shoo_bee_doom/`, desk PC only) was not
+available to the census. It was built by autogen plus morph (morph
+resolves overlaps) and hand edits (which can create them), so it may
+contain a few.
+
+## Decisions
+
+### D1. Units: seconds, stored like `start_time` (riffs: beats)
+
+Ramp lengths are float SECONDS on the sublane block, the same unit as
+`start_time` / `end_time`.
+
+- Sublane blocks are already absolute seconds; beats exist only in
+  riffs and in the UI grid. A beat-denominated ramp on a block that
+  crosses a tempo change needs a tempo-map integral every frame and
+  every export step, for no visible gain.
+- The v1.5.5 stretch scales sublane times around an anchor; with ramps
+  in the same unit the stretch scales them with the same factor and
+  stays one multiply. Move keeps them unchanged.
+- The export grid is milliseconds; seconds convert exactly like the
+  block times already do.
+- Milliseconds as integers (the roadmap's `fade_in_ms`) would mix two
+  units on one dataclass; the compact serializer rounds floats to 6
+  decimals anyway.
+- Beat feel in the editor comes from snapping: with SNAP on, a ramp
+  drag snaps the ramp END to the beat grid (`find_nearest_beat_time`),
+  so a ramp is "2 beats" at the tempo where it was drawn. A later tempo
+  edit does not rescale it (same as block edges today).
+- Riffs stay beat-native: riff sublane blocks gain `ramp_in_beats` /
+  `ramp_out_beats`, converted through the same tempo map as the block
+  edges at insertion (ramp-end beat to time, minus the edge time) and
+  back in save-as-riff.
+
+Field names: `ramp_in`, `ramp_out` (not `fade_in`): `fade` is already a
+dimmer effect type with `direction: in/out`, and `effect_type: fade,
+direction: in, fade_in: 0.5` in one dict is a trap. The UI calls them
+"Fade in" / "Fade out" (DAW language).
+
+### D2. One unified model: blocks fold over what is underneath
+
+At time `t`, take the blocks of one lane sublane that are active
+(`start <= t < end`), ordered by `start_time`, ties broken by lane
+iteration order (envelope index, then sublane list index; later wins,
+which is what native does for simultaneous starts). Fold them bottom
+up: the running result starts EMPTY; each block replaces it with
+`blend(under, own_value(t), w(t))`, where `w` is the block's weight:
+
+- `w = 1` inside the block's flat part;
+- inside its ramp in: `(t - start) / ramp_in_eff`, inside its ramp
+  out: `(end - t) / ramp_out_eff`, the smaller of the two if both apply;
+- `ramp_in_eff` is `ramp_in`, except for a CROSSFADE block (D4), where
+  it is the overlap length with the block it fades over.
+
+With no ramps and no flags, every `w` is 1, so the topmost
+(latest-starting) active block wins outright and the block below
+resumes when it ends. That is "latest start wins while active", the rule
+the Live engine already documents, the native result for play-through
+without the holdover bug, and what QLC+ LTP does for the second of two
+overlapping sequences. It becomes the defined legacy overlap rule
+**(confirm, D5)**.
+
+`blend` is per channel class, the same table on both sides
+(`utils/timeline_sampling.py`, stage 1):
+
+| Class | Channels | Blend |
+|---|---|---|
+| SCALE | dimmer and segment dimmers, the master on colour-segmented bars, R G B W A UV Lime, pixel-bar segment factors | `under * (1 - w) + own * w`, an empty `under` counts as 0 |
+| LERP | pan, tilt (coarse+fine as 16 bit), focus, zoom, C M Y | `under * (1 - w) + own * w`; an empty `under` means `own` (a position does not fade from nothing) |
+| SNAP | colour wheel, gobo, prism, shutter/strobe, pan/tilt speed | `own` if `w >= 0.5` else `under`; empty `under` means `own` |
+
+Rounding: each block's channel values are computed as today (ints);
+the fold blends them as floats and rounds ONCE, half up, at the end. A
+single block at `w = 1` returns its int unchanged, which is the
+byte-identity argument for existing shows.
+
+### D3. Ramp semantics per block type
+
+- **Dimmer**: SCALE channels the block writes (dimmer channels,
+  segment dimmers, the master on colour-segmented bars and, on bars
+  with no dimmer channel, the segment factors) fade with `w`. The
+  shutter-open write stays SNAP, so a fade does not close the shutter.
+  Effects run unchanged underneath: a pulse with a 2 s fade in pulses
+  while it fades. Linear only in v1.7 (one more optional key later if
+  curves are wanted; QLC+ step fades are linear, see D6). A dimmer ramp
+  on a fixture without a dimmer channel does nothing, as a dimmer block
+  does today.
+- **Colour**: fades from "under", and with nothing under from black:
+  the additive emitter channels (R G B W A UV Lime) are SCALE, so a
+  lone colour block with a ramp fades its colour in from 0. CMY is LERP
+  (scaling CMY to 0 would fade to WHITE), the wheel is SNAP. Alternatives
+  rejected: "from the previous colour" only makes sense with an overlap
+  and is exactly what the crossfade gives; "own colour at 0 intensity"
+  is a dimmer ramp. The colour ramp is what fades dimmerless RGB pars,
+  which a dimmer ramp cannot. Authoring note for the UI: on fixtures
+  with a dimmer, ramp the dimmer; ramping both multiplies.
+- **Movement**: NO edge ramps in v1.7. A position has nothing to fade
+  to: "home" differs between native (the safe idle centre) and the
+  export (QLC+ keeps the last LTP value once a sequence stops), so an
+  edge ramp could not be made to agree. Movement DOES crossfade on
+  overlap (D4): pan/tilt are LERP between the two blocks' sampled
+  positions in solver space, before the arbiter's GDTF axis
+  conversion and before the optional native speed limiter.
+  `interpolate_from_previous` stays dead metadata (not repurposed:
+  it defaults True on every existing block, so honouring it would change
+  every show); its removal is a housekeeping item.
+- **Special**: no ramps and no crossfade in v1.7 (gobo and prism are
+  discrete; focus/zoom fades are rare). Overlaps follow the legacy rule;
+  creation keeps refusing special overlaps.
+
+Clamping: ramps are non-negative; when `ramp_in + ramp_out` exceeds the
+duration, the evaluator scales both down proportionally (the file keeps
+what was written, so it round-trips); the editor clamps on edit.
+Trim (envelope or sublane edge) keeps ramp lengths, clamped to the new
+duration (Reaper keeps fade lengths on trim); stretch scales them with
+the block; move keeps them.
+
+### D4. Crossfade on overlap: flagged on the later block **(confirm)**
+
+An always-on crossfade (any overlap crossfades) would change the output
+of every existing overlap the moment v1.7 loads it. No repo file has
+one, but the real project might, and the UI has always allowed them.
+So:
+
+- `crossfade: bool = False` on Dimmer/Colour/Movement blocks, written
+  only when True. A crossfade block fades OVER the block it overlaps at
+  its head: `ramp_in_eff` = overlap length with its predecessor (the
+  next block down the fold whose end is after this start). Its own
+  `ramp_in` is ignored while it crossfades, and the predecessor's
+  `ramp_out` inside the overlap is ignored too (no double dip). The
+  predecessor is hidden under the crossfade block from then on, so a
+  segue A [0,6), B [4,10) with B flagged gives A, then A to B linearly
+  over [4,6), then B.
+- Containment (B inside A) is never a crossfade: B's own `ramp_in` /
+  `ramp_out` fade it over A and back, by D2. That covers the "insert a
+  hit over a wash" pattern without a second mechanism.
+- The UI sets the flag so the user never sees a parameter: any edit
+  that makes a block overlap an earlier-starting block of the same lane
+  sublane (create, drag, edge resize, envelope move, trim/stretch,
+  paste) sets `crossfade = True` on the later block, inside the same
+  undo step. Dragging blocks apart leaves the flag inert; overlapping
+  again crossfades again.
+- Legacy overlaps (no flag) keep a hard cut (D5) and are painted
+  differently (D7); the block context menu offers "Crossfade" / "Hard
+  cut" to convert one either way.
+- Touching blocks (1355 pairs in the census) never crossfade: an
+  overlap needs positive length.
+
+Trade-off recorded for the user: the alternative "every overlap
+crossfades, a schema step marks pre-v1.7 overlaps as hard cuts" matches
+the roadmap wording literally, but the marking would have to run on the
+raw compact dict (fractional offsets against envelope templates) or as
+a version-gated object pass, both fragile, and it bumps the schema
+stamp so every re-saved file changes. The flag is additive, invisible
+in normal use, and lets an older build open a v1.7 file (it simply
+ignores the key).
+
+### D5. The legacy overlap rule is "latest start wins while active" **(confirm)**
+
+Native and export cannot both keep their current overlap behaviour and
+agree, and the native one holds a block past its end. v1.7 defines the
+unflagged, unramped case by D2: latest start wins, the block below
+resumes when it ends. Consequences:
+
+- native: the stale holdover ends (B stops at its own end);
+- export, inside one envelope: the later-starting block wins instead of
+  the first in list order;
+- export, across envelopes: see D6 (segments), instead of QLC+'s HTP
+  merge of two sequences.
+
+These change output ONLY for files with same-sublane overlaps: zero in
+the repo, so no hash or golden moves. Before stage 2 lands on the desk
+PC, run the census script on `shoo_bee_doom/` (stage 1 ships it as
+`scripts/overlap_census.py`) and list any hits in the CHANGELOG. Load
+also lists legacy overlaps in Help > Warnings (one line per song), so a
+user can find and convert them.
+
+### D6. Export: lane-level sampling on a breakpoint grid, then a lossless linear collapse
+
+- **One sampler.** Export and native call the same pure fold
+  (`utils/timeline_sampling.py`), so parity is by construction; the
+  per-block value code (effect registries, colour mapping, yoke solve)
+  is the code that runs today.
+- **Segments instead of envelopes.** The exporter partitions each lane
+  at every envelope start and end. Each covered interval becomes one
+  Sequence that samples the LANE fold (all envelopes' blocks), so at
+  any instant exactly one sequence of the lane track runs and QLC+'s
+  HTP/LTP merge never decides a crossfade. A lane without overlapping
+  envelopes partitions into exactly its envelopes: same sequences, same
+  names (`_unified_<start ms>`), same grids, byte-identical.
+- **Breakpoint grid only where needed.** `calculate_unified_step_grid`
+  stays as is for segments with no ramps and no overlaps (hash
+  neutrality). A segment with ramps or crossfades gets the union of its
+  uniform base grid, the ramp/overlap region edges, and a ramp sub-grid
+  inside each region: `n = clamp(ceil(L / 40 ms), 1, 64)` evenly spaced
+  samples for a region of length L (64 levels is under 4 DMX values per
+  step at full swing). Holds become per step (`Hold = next - this`),
+  which `SpeedModes Duration PerStep` already allows. Growth bound:
+  +64 steps per ramp before compaction, a 2048 step cap per segment
+  with a Help > Warnings line if hit (instead of the silent 512 clamp).
+- **Linear collapse (compact AND faithful).** QLC+ steps support a
+  per-step FadeIn that interpolates linearly from the previous step's
+  values (`SpeedModes FadeIn PerStep`). A post-pass, after
+  `merge_identical_steps` and before zero-skip, replaces a run of
+  sampled steps in which EVERY channel is affine in time (within 1 DMX
+  value of the line) by one step carrying the run's end values with
+  `FadeIn = run duration`. A linear fade over static content collapses
+  to 2 steps; animated content (pulse, strobe, shapes) never forms an
+  affine run and stays sampled with FadeIn 0, so a strobe is never
+  smeared. Using FadeIn alone (no sampling) was rejected: a QLC+ fade
+  fades every channel that differs between two steps, and starts from
+  the previous step's value, which is not the ramp origin when a
+  faded-in block touches a lit predecessor. The collapse checks both
+  conditions on the actual sampled values, so it is lossless by
+  construction.
+- **Zero-skip stays.** An absent channel is 0 in QLC+, so a collapsed
+  fade from 0 to 200 whose first step drops the zero is still a fade
+  from 0.
+
+### D7. UI
+
+- **Ramp shading**: inside a dimmer or colour sublane block, the faded
+  part is a triangle (from the bottom corner at the edge to the top at
+  the ramp end), drawn darker with a ramp line on its hypotenuse.
+  Painted only when a ramp is non-zero.
+- **Overlap tint**: a crossfade region gets the Reaper X (two crossing
+  lines) over an accent tint at low alpha; a legacy hard-cut overlap
+  gets a diagonal hatch in the destructive token at low alpha, so the
+  formerly invisible defect is visible. Painted only when an overlap
+  exists. Colours from `gui/theme_tokens.py` through `gui/theme_style`
+  (`token_qcolor`); a new token only if no existing one reads in both
+  themes, added to dark and light.
+- **Handles**: a 7x7 px square on the TOP edge of a dimmer/colour
+  sublane block at the ramp end, drawn when the block is selected or
+  hovered. It never enters the 8 px full-height edge resize zones: a
+  zero or short ramp puts the square just inside the zone
+  (`edge + RESIZE_HANDLE_WIDTH`). Hit priority: header strip
+  (envelope move and v1.5.5 trim/stretch, untouched, the ramp handles
+  are below the header) > sublane edge resize (8 px) > ramp square >
+  intensity line > body. The intensity line still owns the rest of the
+  top edge at full intensity. Blocks narrower than
+  `2 * (8 + 7) + 8` px show no ramp squares (edit through the dialog),
+  mirroring the envelope rule. Crossfade blocks show no ramp-in square
+  (the overlap is the ramp).
+- **Dialogs and inspector**: Fade in / Fade out spin boxes (seconds,
+  with the beat length at the block's start tempo as a hint) in the
+  dimmer and colour block dialogs; the read-only block inspector shows
+  FADE rows only when non-zero (its golden does not move).
+- **Undo**: one already-applied command per completed drag (the
+  envelope-edit pattern): `SublaneEditCommand` captures interval,
+  ramps and the crossfade flag of the touched blocks before and after.
+  The same command covers sublane move and edge resize (which have no
+  undo today), so the auto-set crossfade flag undoes with the drag that
+  set it. Labels "Adjust Fade In", "Adjust Fade Out", "Move Sublane
+  Block", "Resize Sublane Block", "Crossfade", "Hard Cut".
+- **Locked songs**: the existing `_locked()` early return covers ramp
+  drags; the context-menu entries are disabled when locked.
+- **Overlap guard**: movement creation may now overlap (it crossfades);
+  special keeps the guard.
+- All writes under `TIMELINE_EDIT_LOCK`; strings via literal
+  `QCoreApplication.translate("LightBlockWidget", ...)` (dialogs: their
+  existing contexts) with German entries in
+  `translations/lichtmaschine_de.ts` ("Fade" stays English as the
+  catalog does).
+
+### D8. Save format and migration: additive keys, no schema step
+
+- `ramp_in`, `ramp_out` written only when > 0, `crossfade` only when
+  True; `from_dict` defaults 0.0 / 0.0 / False. Riff blocks:
+  `ramp_in_beats`, `ramp_out_beats`, `crossfade`, same rule. An existing
+  file therefore re-saves byte-identical (pinned by a test over every
+  demo and fixture file), and the compact serializer's template keys
+  are unchanged for blocks without ramps.
+- No `schema_version` step: nothing in the raw dict needs rewriting,
+  and a bump would change the stamp line of every re-saved file. An
+  older build opening a v1.7 file loads it and drops the unknown keys
+  (`from_dict` uses `.get`), so its next save loses ramps and flags;
+  acceptable for a forward-incompatible authoring feature, noted in the
+  CHANGELOG.
+- Every code path that copies blocks field by field must carry the new
+  fields: `Riff.to_light_block`, `save_riff_dialog`, the effect
+  clipboard, `utils/config_merge.py`, the morph compile's clipped
+  pieces (`compile.py:256`, deepcopy: a cut edge drops its ramp),
+  `EnvelopeState` capture/restore. Never through raw YAML.
+
+## Stages
+
+Exactly four, in this order, each its own commit with green gates
+(unit, e2e, visual serial, rig and show export hashes vs the baselines)
+and its bookkeeping (CHANGELOG `[Unreleased]`, ROADMAP v1.7 done-notes,
+this status log).
+
+### Stage 1: model, persistence, migration, pure sampler
+
+Files: `config/models.py` (fields, `to_dict` written only when set,
+`from_dict` defaults, riff blocks + `Riff.to_light_block` conversion),
+`timeline_ui/save_riff_dialog.py` (copy back to beats),
+`utils/envelope_edit.py` (capture/restore ramps; trim clamps, stretch
+scales), new `utils/timeline_sampling.py` (Qt-free: `ramp_weight`,
+`resolve_lane_sublane(blocks_in_order, t) -> [(block, w)]` bottom-up,
+`blend_channels(under, own, w, classes)`, `CHANNEL_CLASSES`,
+`round_half_up`, overlap and legacy-overlap detection), new
+`scripts/overlap_census.py`, Help > Warnings line for legacy overlaps on
+load.
+
+Tests: `tests/unit/test_timeline_ramps_model.py` (round trip, keys
+absent when zero, compact serializer round trip incl. template dedupe
+with and without ramps, re-save byte-identical for every
+`demos/shows/*.lms`, `demos/reference/*.yaml`, `tests/fixtures/*.yaml`,
+riff beats/seconds conversion across a tempo change),
+`tests/unit/test_timeline_sampling.py` (weights at edges, mid-ramp,
+clamped ramps, ramp in + out meeting; legacy rule incl. the holdover
+case and tie order; crossfade segue weights; containment with ramps;
+three-way overlap; each channel class; single block at w=1 returns the
+int unchanged), additions to `tests/unit/test_envelope_edit.py` (trim
+keeps, stretch scales, undo restores ramps).
+
+Acceptance: no consumer reads the new fields yet, so export hashes,
+goldens and native output are unchanged; the sampler is fully specified
+by its tests.
+
+### Stage 2: native playback uses the sampler
+
+Files: `utils/artnet/shows_artnet_controller.py` (`_process_lane_blocks`
+becomes stateless per frame, like the Live engine: per lane and sublane
+the ordered active blocks with weights from the sampler),
+`utils/artnet/dmx_manager.py` (`active_blocks` holds a list of
+`(block, w)` per lane and type; FAST PATH: one block at w=1 runs the
+existing `_apply_*` straight into the buffer, byte-identical; otherwise
+each contribution is applied into a capture dict via a redirected
+`set_dmx_value`, then folded with `blend_channels` and written, so claim
+masks stay exact; pixel-bar segment factors fold before the colour pass
+consumes them; `block_started` / `block_ended` kept as single-block
+wrappers for callers and tests), `utils/artnet/live_engine.py` (the same
+resolver replaces its `max(start)` pick, so riffs with ramps fade in
+Live too). Still under `_render_lock` then `TIMELINE_EDIT_LOCK`, never
+the reverse.
+
+Tests: `tests/unit/test_native_ramps.py` (controller frames at instants
+for dimmer and colour ramps, crossfade segue, containment, the legacy
+holdover regression, seek into an overlap equals play-through, claim
+masks during a fade, pixel bar and sunstrip fades, movement crossfade in
+solver convention), `tests/unit/test_live_engine.py` additions; a perf
+check against a ~1 MB project (CLAUDE.md PERF RULE): render time per
+frame within 10% of base for a project without ramps.
+
+Acceptance: all existing native tests pass unchanged (no overlaps, no
+ramps means the fast path everywhere); export untouched, hashes
+identical.
+
+### Stage 3: export uses the sampler, parity extended
+
+Files: `utils/to_xml/shows_to_xml.py` (lane segmentation at envelope
+starts/ends; one sequence per segment), `utils/to_xml/unified_sequence.py`
+(lane-fold sampling through `timeline_sampling` replacing first-match;
+breakpoint grid only for segments with ramps or overlaps; per-step
+holds; the 2048 cap with a warning), new
+`utils/to_xml/step_fades.py` (the linear-run collapse, pure function on
+step value lists).
+
+Tests: `tests/unit/test_export_live_parity.py` gains lane-level classes
+(`TestRampParity`, `TestCrossfadeParity`, `TestLegacyOverlapParity`):
+the native controller frame and the exported step values agree exactly
+at every sample instant, and for collapsed steps the linear
+interpolation QLC+ performs agrees with native within 1 DMX value at
+off-grid instants; `tests/unit/test_step_fades.py` (affine runs
+collapse, strobe and pulse runs never do, a fade from 0 after zero-skip,
+FadeIn preserved by `merge_identical_steps`); `tests/unit/test_shows_to_xml.py`
+(segmentation: non-overlapping envelopes give the old sequences
+byte for byte, overlapping envelopes give non-overlapping sequences,
+step growth bound).
+
+Acceptance: `scripts/export_hash_check.py` and the show hash script
+identical to the baselines (demos have no ramps and no overlaps); a
+ramped demo copy (built in the test, not committed to demos) exports
+with the expected step counts.
+
+### Stage 4: Shows-tab visualisation and editing
+
+Files: `timeline_ui/light_block_widget.py` (ramp shading, overlap tint
+and X, ramp squares, hit priority, ramp drag with snap, auto crossfade
+flag on overlap-creating edits, context menu Crossfade / Hard cut,
+movement overlap allowed), `timeline_ui/undo_commands.py`
+(`SublaneEditCommand`), `timeline_ui/dimmer_block_dialog.py` and
+`timeline_ui/colour_block_dialog.py` (Fade in / Fade out),
+`gui/tabs/shows_tab.py` (inspector FADE rows), `gui/theme_tokens.py`
+only if a token is needed, `translations/lichtmaschine_de.ts`,
+`tests/visual/test_widget_clipping.py` collectors if a fixed-width
+control is added.
+
+Tests: `tests/unit/test_light_block_ramps_ui.py` (hit testing: ramp
+square vs 8 px edge zone vs intensity line vs header trim, narrow
+blocks; drag sets ramps, snaps, clamps; one undo step per drag restores
+ramps and flag; overlap-creating drag sets `crossfade`; locked song
+refuses; context menu toggles), dialog tests, i18n coverage and theme
+lint (existing suites), a new Linux-only pixel test that a ramped and a
+crossfaded block paint their triangle and X (asserted on pixel
+regions, no win32 golden needed; a win32 golden for it is regenerated
+on the desk later).
+
+Acceptance: existing win32 goldens untouched; a Linux before/after
+render of the Shows tab, the timeline lane and the block inspector in
+dark and light, from a show without ramps, into the scratch `run4`
+directory shows ZERO pixel difference.
+
+## Open items (not v1.7 unless the user decides otherwise)
+
+- The static-envelope export defect (an all-static envelope exports as
+  ONE step, losing a second static block; 0 occurrences in the repo).
+  Fixing it for unramped envelopes changes export bytes for affected
+  files; stage 3's breakpoint grid would fix it for free if applied to
+  every envelope with an inner block boundary.
+- Remove `MovementBlock.interpolate_from_previous` (dead since it was
+  added) or give it a defined meaning; not repurposed in v1.7.
+- Non-linear fade curves (one more optional key; export via the sampled
+  path, the collapse simply does not apply).
+- A win32 golden for the ramp/crossfade paint (desk regeneration).
+
+## Status log
+
+- 2026-11-22: plan written from the trace at `60cab6f`; decisions D4
+  (crossfade flag) and D5 (legacy overlap rule) await the user's
+  confirmation. Stages 1-4 not started.

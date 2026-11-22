@@ -291,6 +291,8 @@ Lettered insert after v1.6 to avoid renumbering v1.7-v1.12 again (same reasoning
 
 Once morphing has settled the question of how shows are structured across rigs, the timeline ergonomics become worth the investment. Doing this before v1.5b risks redoing the work after the data model shifts.
 
+Plan, decisions, stages and status log: `docs/timeline-ramps-plan.md` (written 2026-11-22, branch `v1.7-timeline-ergonomics`).
+
 - [ ] **Per-block edge ramps.** Each `DimmerBlock` / `ColourBlock` / `MovementBlock` carries a `fade_in_ms` + `fade_out_ms` (or beat-denominated equivalent). Visible in the timeline as triangular ramps at the clip edges, Reaper-style. Independent of neighbours - a block faded in but with no neighbour fades cleanly to 0.
 - [ ] **Implicit crossfade on overlap.** When two blocks in the same lane overlap, the overlap region is the crossfade between them. No explicit parameter - drag two blocks until they touch and they crossfade. UX matches Reaper's audio-clip overlap behaviour. Combined with edge ramps, this covers ~all the common authoring patterns (block-with-decay, segue-into-next, cross-blend).
 - [ ] **Visualization in the Shows tab.** Triangular ramp icons at block edges; overlap region tinted to make the crossfade visible. Drag handles to adjust ramp length.
