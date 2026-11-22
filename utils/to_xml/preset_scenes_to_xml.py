@@ -6,7 +6,6 @@ from typing import Dict, List, Tuple, Any, Optional
 from config.models import Configuration, FixtureGroup, FixtureGroupCapabilities
 from utils.effects_utils import get_channels_by_property
 from utils.sublane_presets import COLOUR_PRESETS, DIMMER_PRESETS, MOVEMENT_PRESETS
-from utils.yoke import export_aim_dmx  # noqa: F401 (aiming moved to the yoke helper)
 
 
 # Helper functions for fixture channel detection
@@ -584,7 +583,8 @@ def create_movement_preset_scene(
     position: Dict[str, float],
     group: FixtureGroup,
     fixture_id_map: Dict[int, int],
-    fixture_definitions: Dict[str, Any]
+    fixture_definitions: Dict[str, Any],
+    config: Optional[Configuration] = None
 ) -> ET.Element:
     """Create a movement position preset scene for a fixture group.
 
@@ -597,6 +597,8 @@ def create_movement_preset_scene(
         group: FixtureGroup object
         fixture_id_map: Mapping of fixture object IDs to QLC+ fixture IDs
         fixture_definitions: Dictionary of fixture definitions
+        config: the Configuration (the primary group's orientation
+            defaults, as native aims); None aims with the fixture's own
 
     Returns:
         Scene function element
@@ -618,35 +620,31 @@ def create_movement_preset_scene(
             fixture, fixture_definitions
         )
 
-        # Get fixture orientation
-        mounting = getattr(fixture, 'mounting', 'hanging')
-        yaw = getattr(fixture, 'yaw', 0.0)
-        pitch = getattr(fixture, 'pitch', 0.0)
-        roll = getattr(fixture, 'roll', 0.0)
-
-        # Get fixture position
-        fixture_x = getattr(fixture, 'x', 0.0)
-        fixture_y = getattr(fixture, 'y', 0.0)
-        fixture_z = getattr(fixture, 'z', 3.0)
-
-        # Aim like native output: solver at the definition's real
-        # ranges, converted to the real yoke (utils/yoke).
-        from utils.yoke import export_aim_dmx
-        pan_dmx, tilt_dmx = export_aim_dmx(
-            fixture, fixture_z, (target_x, target_y, target_z),
-            mounting, yaw, pitch, roll)
+        # Aim like the Live POSITION pool aims a mover at a point:
+        # native's own 16-bit solver aim, then the arbiter's wire
+        # conversion, fine bytes where the mode has them
+        # (utils/yoke.export_aim_wire; docs/yoke-export-parity-plan.md,
+        # Stage 2).
+        from utils.yoke import export_aim_wire
+        pan_chs = channels_by_preset.get("PositionPan", [])
+        tilt_chs = channels_by_preset.get("PositionTilt", [])
+        pan_fine_chs = channels_by_preset.get("PositionPanFine", [])
+        tilt_fine_chs = channels_by_preset.get("PositionTiltFine", [])
+        wire = export_aim_wire(
+            fixture, config, (target_x, target_y, target_z),
+            fixture_definitions.get(
+                f"{fixture.manufacturer}_{fixture.model}"),
+            fine_channels=(bool(pan_fine_chs), bool(tilt_fine_chs)),
+            pan_and_tilt=bool(pan_chs and tilt_chs))
 
         channel_vals = {}
-
-        # Set pan channel
-        if "PositionPan" in channels_by_preset:
-            for ch in channels_by_preset["PositionPan"]:
-                channel_vals[ch] = pan_dmx
-
-        # Set tilt channel
-        if "PositionTilt" in channels_by_preset:
-            for ch in channels_by_preset["PositionTilt"]:
-                channel_vals[ch] = tilt_dmx
+        for chs, value in ((pan_chs, wire.pan), (tilt_chs, wire.tilt),
+                           (pan_fine_chs, wire.pan_fine),
+                           (tilt_fine_chs, wire.tilt_fine)):
+            if value is None:
+                continue
+            for ch in chs:
+                channel_vals[ch] = value
 
         # Convert to string format
         if channel_vals:
@@ -768,7 +766,8 @@ def generate_all_preset_functions(
             for pos_name, position in MOVEMENT_PRESETS_POS.items():
                 create_movement_preset_scene(
                     engine, function_id, group_name, pos_name,
-                    position, group, fixture_id_map, fixture_definitions
+                    position, group, fixture_id_map, fixture_definitions,
+                    config=config
                 )
                 group_presets[f"Position_{pos_name}"] = function_id
                 function_id += 1

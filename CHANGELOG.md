@@ -316,6 +316,37 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   is unchanged. An older QLC+ workspace imported over a new export keeps
   its fine channels at 0; there is nothing to migrate.
 
+- **Exported position presets aim exactly where the app's Live
+  POSITION pool aims.** The QLC+ export's movement position scenes (the
+  per-group "Center", "Front", "Up", "Left" and "Right" scenes behind the
+  Virtual Console's position buttons) and the Position presets of each
+  group's XY pad aimed with their own arithmetic: one 8-bit encode with
+  its own centre, no fine channels, and the fixture's own height and
+  mounting even where the fixture takes them from its group (the
+  reference project's Hero Spot 60 hangs at its group's 3 m, the export
+  aimed it from the floor). They now aim with the Live POSITION pool's
+  own 16-bit aim (`utils/artnet/live_layer.aim_point_dmx16`) and the app
+  output's own conversion (`utils/yoke.wire_pan_tilt`), and the scenes
+  write pan fine and tilt fine wherever the fixture mode has them, so
+  every exported pan/tilt byte equals what the app sends the node when
+  the Live tab holds the group on that point. Only those scenes and XY
+  pad presets change; every other byte of the export stays the same,
+  and so does the app's own output. Changed `.qxw` exports: the demo
+  rigs `club_band` 5 of 139 scenes (13 pan/tilt values, 20 fine values
+  added) and 5 XY pad presets (7 values), `band_midsize` 10 of 224 (44
+  plus 60) and 10 (14), `dj_edm` 10 of 199 (90 plus 120) and 10 (18),
+  `festival_mainstage` 30 of 459 (336 plus 440) and 30 (47); the demo
+  shows `band_midsize.lms`, `club_band.lms`, `dj_edm.lms` and
+  `festival_mainstage.lms` by the same counts (their scene totals are
+  231, 143, 204 and 468); `demos/reference/SBD_touring.yaml` (no fine
+  channels) 5 of 211 scenes (7 values) and 5 XY pad presets (7 values);
+  `tests/fixtures/legacy_band_midsize.yaml` like `band_midsize`;
+  `tests/fixtures/ramps_crossfade.lms` like `club_band` (5 of 143
+  scenes). Most values move by 1 or 2; the larger ones are the reference
+  project's height correction (24 to 127 values) and two full-turn pan
+  aliases in `festival_mainstage` (171 values, the same beam direction).
+  `theatre_static` (no movers) exports byte-identically.
+
 - **A dimmer level with a fraction exports at the value the app plays.**
   The app turns a block's level times the effect's momentary factor into a
   DMX value once, dropping the fraction (a throb at level 208.675 plays

@@ -25,7 +25,7 @@ from config.models import (
 from utils.yoke import (
     apply_yoke_to_universe,
     convert_solver_dmx,
-    export_aim_dmx,
+    export_aim_wire,
     export_solver_aim_dmx,
     fixture_yoke,
     solver_to_gdtf_axes,
@@ -159,21 +159,20 @@ class TestSampledMovementSteps:
             step_idx=0, total_steps=1, bpm=120.0, signature="4/4",
             config=config, fixture=fixture)
 
-    def test_static_spot_step_matches_the_one_shot_aim(self, qxf_mover):
+    def test_static_spot_step_is_near_the_static_aim(self, qxf_mover):
         config = _spot_config(qxf_mover)
         block = _movement_block("static")
         got = self._sample(config, qxf_mover, block, 0.0)
         group = config.groups["Movers"]
         mounting, yaw, pitch, roll = \
             qxf_mover.get_effective_orientation(group)
-        want = export_aim_dmx(
-            qxf_mover, qxf_mover.get_effective_z(group),
-            (1.0, -2.0, 0.0), mounting, yaw, pitch, roll)
-        # The one-shot aim (preset scenes, VC) still encodes its own
-        # way: within 2 values, the tilt bias documented in
-        # docs/yoke-export-parity-plan.md (Stage 2 aligns it).
-        assert abs(got[0] - want[0]) <= 2
-        assert abs(got[1] - want[1]) <= 2
+        want = export_aim_wire(qxf_mover, config, (1.0, -2.0, 0.0))
+        # The static aim (preset scenes, VC) is the Live POSITION pool's
+        # 16-bit aim; the timeline block aims through the 8-bit solver
+        # byte, natively too, so the two may differ by the solver
+        # byte's quantisation (docs/yoke-export-parity-plan.md).
+        assert abs(got[0] - want.pan) <= 2
+        assert abs(got[1] - want.tilt) <= 2
         # The sequence step itself is the native wire of the solver aim.
         solver = export_solver_aim_dmx(
             qxf_mover, qxf_mover.get_effective_z(group),

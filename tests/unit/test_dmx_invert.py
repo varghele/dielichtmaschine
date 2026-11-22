@@ -1,7 +1,7 @@
 # tests/unit/test_dmx_invert.py
 """Per-fixture DMX direction inversion (the last v1.5a yoke sliver) and
 the range-aware-export pin. Inversion applies at the WIRE
-(arbiter hardware pass) and EXPORT (convert_solver_dmx, export_aim_dmx)
+(arbiter hardware pass) and EXPORT (convert_solver_dmx, export_aim_wire)
 boundaries only - with or without a resolvable yoke chain - and never
 touches solver/visualizer math. Plus a regression pin that the export
 aims at the definition's real Focus ranges (closed by the 2026-07-13/14
@@ -9,7 +9,7 @@ yoke work; the roadmap note claiming 540/270 was stale)."""
 
 from config.models import Configuration, Fixture, FixtureGroup, FixtureMode, Universe
 from utils.yoke import (apply_yoke_to_universe, convert_solver_dmx,
-                        export_aim_dmx, fixture_yoke)
+                        export_aim_wire, fixture_yoke)
 
 
 def _fixture(manufacturer="NoSuchMfr_invert", **kw):
@@ -51,10 +51,19 @@ class TestExportAimInversion:
     def test_inverted_aim_mirrors_the_bytes(self):
         plain = _fixture()
         inverted = _fixture(invert_pan=True, invert_tilt=True)
-        args = (0.0, (1.0, -2.0, 0.0), "hanging", 0.0, 90.0, 0.0)
-        p0, t0 = export_aim_dmx(plain, *args)
-        p1, t1 = export_aim_dmx(inverted, *args)
+        args = (None, (1.0, -2.0, 0.0))
+        p0, _, t0, _ = export_aim_wire(plain, *args)
+        p1, _, t1, _ = export_aim_wire(inverted, *args)
         assert (p1, t1) == (255 - p0, 255 - t0)
+
+    def test_inverted_aim_mirrors_the_16bit_value(self):
+        plain = _fixture()
+        inverted = _fixture(invert_pan=True, invert_tilt=True)
+        args = (None, (1.0, -2.0, 0.0), None, (True, True))
+        p0, pf0, t0, tf0 = export_aim_wire(plain, *args)
+        p1, pf1, t1, tf1 = export_aim_wire(inverted, *args)
+        assert p1 * 256 + pf1 == 65535 - (p0 * 256 + pf0)
+        assert t1 * 256 + tf1 == 65535 - (t0 * 256 + tf0)
 
 
 class TestWireInversion:
@@ -162,9 +171,9 @@ class TestRangeAwareExportPin:
         try:
             narrow = _fixture(manufacturer="NarrowMfr_ranges")
             wide = _fixture()   # unresolvable -> 540/270 fallback
-            args = (0.0, (1.5, -2.0, 0.0), "hanging", 0.0, 90.0, 0.0)
-            assert export_aim_dmx(narrow, *args) != \
-                export_aim_dmx(wide, *args)
+            args = (None, (1.5, -2.0, 0.0))
+            assert export_aim_wire(narrow, *args) != \
+                export_aim_wire(wide, *args)
         finally:
             _physical_ranges.cache_clear()
             fixture_yoke.cache_clear()

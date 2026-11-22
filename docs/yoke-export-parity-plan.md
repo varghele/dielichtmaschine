@@ -1,7 +1,7 @@
 # Yoke pan/tilt: export parity with native output (plan, 2026-11-22)
 
-Status: all stages approved by the user (2026-11-22). Stages 0 and 1
-done (see the Status log at the end). Follows D16 of
+Status: all stages approved by the user (2026-11-22). Stages 0, 1 and
+2 done (see the Status log at the end). Follows D16 of
 `docs/timeline-ramps-plan.md`: after it, pan/tilt of yoke-converted
 movers is the one place where the `.qxw` export and the app's own output
 still differ. Everything else matches native exactly at every export
@@ -329,7 +329,8 @@ fixtures that have fine channels.
     movement path (the solver aims at spots, points and planes, and the
     conversion) uses it on the same definition dict native gets.
     `_physical_ranges` (library definition, same defaults) stays for
-    callers without a dict (the one-shot `export_aim_dmx`, Stage 2).
+    callers without a dict (then the one-shot `export_aim_dmx`; since
+    Stage 2 the fallback of `export_aim_wire` without a dict).
     Checked: the dict and library ranges agree for every fixture model
     of every demo, the reference and the fixtures.
   - **Which fixtures get fine bytes:** exactly those the arbiter
@@ -378,3 +379,81 @@ fixtures that have fine channels.
     `ranges=movement_ranges(fixture_def)`) are pinned; it fails with
     that argument removed.
   Export hashes and native output unchanged (no code change).
+- 2026-11-22, Stage 2: static aims (preset scenes, the Virtual
+  Console) go through the native path.
+  - **Which native producer plays them.** The export has two static
+    aim sites: the movement position scenes (`<group> - Center`,
+    `Front`, `Up`, `Left`, `Right`, `create_movement_preset_scene`,
+    recalled from the VC's position buttons) and the Position presets
+    of each group's XY pad (`create_vc_xypad`). Both are a look an
+    operator recalls by hand, outside the timeline. Natively that is
+    the Live POSITION pool: the busk layer's position claim (and the
+    pause-look layer's scene aims, which share it),
+    `live_layer.aim_fixture_at_position`. `DMXManager._point_center`
+    is the static point aim of a TIMELINE movement block, which the
+    sequence path (Stage 1) already exports. The two differ: the Live
+    pool writes the 16-bit solver aim (`pan_tilt_to_dmx16`, rounded,
+    coarse and fine, fines claimed), `_point_center` the 8-bit one
+    (`pan_tilt_to_dmx`, truncated) on the coarse byte only. So the plan's
+    "aim to the solver byte as `_point_center` does" would have matched
+    the wrong producer; the export matches the Live pool.
+  - **The change.** `live_layer.aim_point_dmx16(config, fixture, target,
+    pan_range, tilt_range)` is the Live pool's aim, factored out of
+    `aim_fixture_at_position` (which calls it, native unchanged).
+    `yoke.export_aim_wire` calls it at the definition dict's ranges
+    (`definition_ranges`, what `FixtureChannelMap` reads), then
+    `wire_pan_tilt` with the arbiter's gates (a yoke chain or an
+    inversion, and both pan and tilt channels in the mode). The fine
+    input is the Live pool's own fine byte where the mode has the fine
+    channel (the pool claims the fines, so the safe idle 127 of Stage 1
+    does not apply here), none without. The scenes write pan, tilt and
+    the fine channels; the pad writes the coarse bytes. `export_aim_dmx`
+    had no caller left and is gone; its tests moved to
+    `export_aim_wire`.
+  - Design decisions:
+    - **Orientation and height from the primary group**, as the Live
+      pool (and `_point_center`) read them. The old aims read the
+      fixture's own fields; in `SBD_touring` the Hero Spot 60 takes its
+      height from its group (3 m) while its own `z` is 0, so the old
+      scenes aimed it from the floor (24 to 127 values off).
+    - **The targets stay the export's own points**
+      (`MOVEMENT_PRESETS_POS`). The Live pool's presets are others
+      (centre, fan, cross, ceiling, floor, the stage elements and the
+      marks). Making the exported scenes the pool's presets would
+      change what the VC offers, a product question, not parity; left
+      as an open item. Parity is per point: the test and the census
+      hold the group on a mark at the export's point.
+    - **XY pad: coarse bytes, format unchanged.** A pad preset stores
+      one position for all its fixtures (aimed for the group's first
+      fixture, as before) and QLC+ maps it to coarse and fine itself.
+      Writing the fine byte as a fraction of X/Y depends on that
+      mapping, which cannot be checked on this machine; left for the
+      desk (open item). The coarse bytes are the wire's.
+    - **Show exports change too**, not only the rigs: every project
+      export carries the preset scenes and the VC.
+  - Measured with scratch scripts (`static_census.py`,
+    `static_diff.py`, `live_frames.py`): every exported position scene
+    byte (coarse and fine) and every XY pad preset value equals the
+    native wire of the Live pool holding the group on that point, in
+    every demo rig and show, the reference and the fixtures (rigs:
+    1280 scene bytes and 110 pad values, 0 mismatching; before:
+    1123 and 86 mismatching). Native unchanged: the busk layer's frames,
+    internal and wire, for every group times every POSITION pool id and
+    mark of every demo rig and show, the reference and the fixtures,
+    0 of 522 changed; `DMXManager` is not touched. Export hashes: all
+    four mover rigs and all four mover demo shows, `SBD_touring`,
+    `legacy_band_midsize` and `ramps_crossfade` change (counts in the
+    CHANGELOG), only in the position scenes and the XY pad presets
+    (every other byte of each export compared identical);
+    `theatre_static` unchanged. Tests: `TestStaticAimWireParity` in
+    `tests/unit/test_export_live_parity.py` (position scenes against
+    the wire for fine and coarse-only modes, hanging and standing
+    chains, plain and inverted, orientation from the group or the
+    fixture; the XY pad presets; fine channels written only where the
+    mode has them; all 19 fail on the Stage 1 code, the
+    own-orientation cases included), `TestExportAimWire` in
+    `tests/unit/test_yoke.py`, `tests/unit/test_dmx_invert.py`
+    (inversion mirrors the 16-bit value).
+  - Open items: whether the exported position scenes should become the
+    Live pool's presets; the XY pad's fine byte (fractional X/Y) after
+    a desk check of QLC+'s pad mapping.

@@ -44,6 +44,8 @@ Intentional differences, NOT covered here:
   through the fade.
 """
 
+import xml.etree.ElementTree as ET
+
 import pytest
 
 from config.models import (
@@ -1899,3 +1901,175 @@ class TestYokeWireParity:
             for key in fine_keys:
                 assert played.get(key, 0) == wire[key], (t_ms, key)
             at += int(step.get("FadeIn", "0")) + int(step.get("Hold", "0"))
+
+
+# ── static aims: preset scenes and the VC XY pad vs the native WIRE ──
+#
+# docs/yoke-export-parity-plan.md, Stage 2. The exported movement
+# position scenes ("<group> - Center" etc., recalled from the Virtual
+# Console's buttons) and the XY pad's Position presets are a static aim
+# an operator recalls: natively that is the Live POSITION pool (the busk
+# layer's position claim, live_layer.aim_fixture_at_position), not a
+# timeline movement block. It writes the 16-bit solver aim, coarse and
+# fine, and the arbiter's hardware pass converts it for the node. The
+# export calls the same aim (live_layer.aim_point_dmx16) and the same
+# conversion (yoke.wire_pan_tilt), so every exported byte equals the
+# wire, fine bytes included; the pad stores the coarse bytes.
+
+from gui.tabs.live_tab import COLOUR_SWATCHES, LiveState  # noqa: E402
+from utils.artnet.live_layer import LiveBuskLayer  # noqa: E402
+from utils.fixture_utils import (  # noqa: E402
+    detect_fixture_group_capabilities,
+)
+from utils.position_presets import mark_id  # noqa: E402
+from utils.to_xml.preset_scenes_to_xml import (  # noqa: E402
+    MOVEMENT_PRESETS_POS, generate_all_preset_functions,
+)
+from utils.to_xml.virtual_console_to_xml import (  # noqa: E402
+    build_virtual_console,
+)
+
+STATIC_POSITIONS = sorted(MOVEMENT_PRESETS_POS)
+
+
+class _StaticAimRig:
+    """Two converted movers in one group, the Live POSITION pool's busk
+    layer and the arbiter's hardware pass as the oracle. With
+    ``group_defaults`` the fixtures' orientation and height come from
+    the GROUP defaults (their own fields say floor level, standing);
+    without, their own fields carry the same hanging aim."""
+
+    def __init__(self, monkeypatch, fine=True, flipped=True,
+                 invert=False, ranges=YOKE_RANGES, group_defaults=True):
+        import utils.yoke as yoke
+        model = "YokeFine" if fine else "YokeCoarse"
+        own = dict(z=0.0, mounting="standing", pitch=0.0) \
+            if group_defaults else dict(z=5.5, mounting="hanging",
+                                        yaw=20.0, pitch=90.0)
+        self.fixtures = [
+            Fixture(universe=1, address=1 + i * 20, manufacturer="TestMfr",
+                    model=model, name=f"SA{i}", group="Movers",
+                    current_mode="Standard",
+                    available_modes=[FixtureMode(
+                        name="Standard", channels=5 if fine else 3)],
+                    type="MH", x=2.5 * i - 1.5, y=1.0,
+                    orientation_uses_group_default=group_defaults,
+                    z_uses_group_default=group_defaults,
+                    invert_pan=invert, invert_tilt=invert, **own)
+            for i in range(2)]
+        monkeypatch.setitem(yoke._YOKE_CACHE,
+                            ("TestMfr", model, "Standard"), (True, flipped))
+        self.defs = {f"TestMfr_{model}": _yoke_def(model, fine, ranges)}
+        group = FixtureGroup(name="Movers", fixtures=list(self.fixtures),
+                             default_mounting="hanging", default_yaw=20.0,
+                             default_pitch=90.0, default_z_height=5.5)
+        self.config = Configuration(
+            fixtures=list(self.fixtures), groups={"Movers": group},
+            universes={1: Universe(id=1, name="U1", output={})})
+        self.maps = DMXManager(self.config, self.defs).fixture_maps
+        self.arbiter = OutputArbiter(sender=_NoSend())
+        self.id_map = {(f.universe, f.address): 60 + i
+                       for i, f in enumerate(self.fixtures)}
+
+    def wire(self, point):
+        """{(fixture id, channel): byte} the node gets while the Live
+        POSITION pool holds the group on a mark at ``point``."""
+        self.config.spots = {"Aim": Spot(name="Aim", x=point["x"],
+                                         y=point["y"], z=point["z"])}
+        state = LiveState()
+        state.update_from_config(self.config.groups.keys())
+        state.positions = {"Movers": mark_id("Aim")}
+        layer = LiveBuskLayer(state, config_provider=lambda: self.config,
+                              swatches=COLOUR_SWATCHES)
+        layer.set_fixture_maps(self.maps)
+        frame = {u: bytearray(v) for u, (v, _m) in layer.render(0.0).items()}
+        frame = self.arbiter._hardware_frame(frame, self.maps)
+        out = {}
+        for fixture in self.fixtures:
+            fmap = self.maps[fixture.name]
+            fid = self.id_map[(fixture.universe, fixture.address)]
+            for offsets in (fmap.pan_channels, fmap.pan_fine_channels,
+                            fmap.tilt_channels, fmap.tilt_fine_channels):
+                for offset in offsets:
+                    universe, channel = fmap.get_absolute_address(offset)
+                    out[(fid, offset)] = frame[universe][channel]
+        return out
+
+    def workspace(self):
+        """(engine, root) of an export with the preset scenes and the
+        group's XY pad, as create_qlc_workspace builds them."""
+        root = ET.Element("Workspace")
+        engine = ET.SubElement(root, "Engine")
+        caps = {name: detect_fixture_group_capabilities(group.fixtures,
+                                                        self.defs)
+                for name, group in self.config.groups.items()}
+        presets, _ = generate_all_preset_functions(
+            engine, self.config, self.id_map, self.defs, caps, 100)
+        build_virtual_console(
+            root, engine, self.config, self.id_map, self.defs, caps,
+            {"generate_vc": True, "group_controls": True,
+             "movement_presets": True, "scene_presets": True},
+            preset_function_map=presets)
+        return engine, root
+
+    def scene(self, engine, position):
+        name = f"Movers - {position}"
+        (function,) = [fn for fn in engine.iter("Function")
+                       if fn.get("Name") == name]
+        values = {}
+        for fixture_val in function.iter("FixtureVal"):
+            tokens = (fixture_val.text or "").split(",")
+            for i in range(0, len(tokens) - 1, 2):
+                values[(int(fixture_val.get("ID")), int(tokens[i]))] = \
+                    int(tokens[i + 1])
+        return values
+
+    def pad_preset(self, root, position):
+        name = f"Movers - {position}"
+        (preset,) = [p for p in root.iter("Preset")
+                     if p.findtext("Type") == "Position"
+                     and p.findtext("Name") == name]
+        return int(preset.findtext("X")), int(preset.findtext("Y"))
+
+
+class TestStaticAimWireParity:
+    @pytest.mark.parametrize("group_defaults", [True, False],
+                             ids=["group_orientation", "own_orientation"])
+    @pytest.mark.parametrize("invert", [False, True],
+                             ids=["plain", "inverted"])
+    @pytest.mark.parametrize("flipped", [True, False],
+                             ids=["hanging_chain", "standing_chain"])
+    @pytest.mark.parametrize("fine", [True, False],
+                             ids=["fine", "coarse_only"])
+    def test_position_scenes_match_the_wire(self, monkeypatch, fine,
+                                            flipped, invert,
+                                            group_defaults):
+        rig = _StaticAimRig(monkeypatch, fine=fine, flipped=flipped,
+                            invert=invert, group_defaults=group_defaults)
+        engine, _ = rig.workspace()
+        for position in STATIC_POSITIONS:
+            wire = rig.wire(MOVEMENT_PRESETS_POS[position])
+            assert rig.scene(engine, position) == wire, position
+
+    @pytest.mark.parametrize("fine", [True, False],
+                             ids=["fine", "coarse_only"])
+    def test_xy_pad_presets_carry_the_wire_coarse_bytes(self, monkeypatch,
+                                                        fine):
+        """The pad's Position preset stores one 8-bit position, aimed
+        for the group's first fixture."""
+        rig = _StaticAimRig(monkeypatch, fine=fine, invert=True)
+        _, root = rig.workspace()
+        first = rig.id_map[(1, 1)]
+        for position in STATIC_POSITIONS:
+            wire = rig.wire(MOVEMENT_PRESETS_POS[position])
+            assert rig.pad_preset(root, position) == \
+                (wire[(first, 1)], wire[(first, 2)]), position
+
+    def test_fine_bytes_are_written_where_the_mode_has_them(
+            self, monkeypatch):
+        engine, _ = _StaticAimRig(monkeypatch, fine=True).workspace()
+        assert {ch for _, ch in _StaticAimRig.scene(
+            None, engine, "Center")} == {1, 2, 3, 4}
+        engine, _ = _StaticAimRig(monkeypatch, fine=False).workspace()
+        assert {ch for _, ch in _StaticAimRig.scene(
+            None, engine, "Center")} == {1, 2}

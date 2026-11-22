@@ -6,7 +6,6 @@ from typing import Dict, List, Tuple, Any, Optional
 from config.models import Configuration, FixtureGroup, FixtureGroupCapabilities
 from utils.effects_utils import get_channels_by_property
 from utils.sublane_presets import COLOUR_PRESETS, DIMMER_PRESETS, MOVEMENT_PRESETS, SPECIAL_PRESETS
-from utils.yoke import export_aim_dmx  # noqa: F401 (aiming moved to the yoke helper)
 from utils.to_xml.preset_scenes_to_xml import MOVEMENT_PRESETS_POS
 
 
@@ -166,9 +165,17 @@ def create_vc_xypad(
     efx_presets: List[Tuple[str, int]] = None,  # [(efx_name, function_id), ...]
     position_presets: List[Tuple[str, int]] = None,  # [(position_name, function_id), ...]
     bg_color: str = "Default",
-    fixture_obj: Any = None  # Actual fixture object for calculating positions
+    fixture_obj: Any = None,  # Actual fixture object for calculating positions
+    config: Optional[Configuration] = None,
+    fixture_definitions: Optional[Dict[str, Any]] = None
 ) -> ET.Element:
-    """Create a Virtual Console XY Pad widget with embedded presets."""
+    """Create a Virtual Console XY Pad widget with embedded presets.
+
+    A Position preset's X/Y are the coarse pan/tilt bytes native output
+    sends for ``fixture_obj`` aimed at the position (the Live POSITION
+    pool's aim, converted for the wire: utils/yoke.export_aim_wire);
+    ``config`` and ``fixture_definitions`` give the primary group's
+    orientation and the definition's ranges and fine channels."""
     xypad = ET.SubElement(parent, "XYPad")
     xypad.set("Caption", caption)
     xypad.set("ID", str(widget_id))
@@ -237,21 +244,25 @@ def create_vc_xypad(
             target_y = target_pos.get("y", 0.0)
             target_z = target_pos.get("z", 2.0)
 
-            # Get fixture position and orientation
-            fixture_x = getattr(fixture_obj, 'x', 0.0)
-            fixture_y = getattr(fixture_obj, 'y', 0.0)
-            fixture_z = getattr(fixture_obj, 'z', 3.0)
-            mounting = getattr(fixture_obj, 'mounting', 'hanging')
-            yaw = getattr(fixture_obj, 'yaw', 0.0)
-            pitch = getattr(fixture_obj, 'pitch', 0.0)
-            roll = getattr(fixture_obj, 'roll', 0.0)
-
-            # Aim like native output: solver at the definition's real
-            # ranges, converted to the real yoke (utils/yoke).
-            from utils.yoke import export_aim_dmx
-            pan_dmx, tilt_dmx = export_aim_dmx(
-                fixture_obj, fixture_z, (target_x, target_y, target_z),
-                mounting, yaw, pitch, roll)
+            # Aim like the Live POSITION pool aims the fixture at a
+            # point, converted for the wire (docs/yoke-export-parity-
+            # plan.md, Stage 2). The pad stores one 8-bit position, so
+            # it takes the coarse bytes; the fine channel still decodes
+            # into them, as on the wire.
+            from utils.yoke import export_aim_wire
+            channels_dict, _ = get_fixture_channels_for_preset(
+                fixture_obj, fixture_definitions or {},
+                list(MOVEMENT_PRESETS))
+            wire = export_aim_wire(
+                fixture_obj, config, (target_x, target_y, target_z),
+                (fixture_definitions or {}).get(
+                    f"{fixture_obj.manufacturer}_{fixture_obj.model}"),
+                fine_channels=(bool(channels_dict.get("PositionPanFine")),
+                               bool(channels_dict.get("PositionTiltFine"))),
+                pan_and_tilt=bool(channels_dict.get("PositionPan")
+                                  and channels_dict.get("PositionTilt"))
+                if channels_dict else True)
+            pan_dmx, tilt_dmx = wire.pan, wire.tilt
 
             # Set X and Y as actual DMX values (0-255 range)
             ET.SubElement(preset, "X").text = str(pan_dmx)
@@ -534,7 +545,8 @@ def generate_group_controls(
     x_offset: int,
     y_offset: int,
     preset_functions: Dict[str, int] = None,
-    dark_mode: bool = False
+    dark_mode: bool = False,
+    config: Optional[Configuration] = None
 ) -> Tuple[ET.Element, int, int]:
     """Generate all controls for a fixture group based on capabilities.
 
@@ -811,7 +823,9 @@ def generate_group_controls(
             efx_presets=None,  # No patterns in XY pad
             position_presets=position_presets,
             bg_color=slider_bg_color,
-            fixture_obj=first_fixture
+            fixture_obj=first_fixture,
+            config=config,
+            fixture_definitions=fixture_definitions
         )
         widget_id_counter += 1
         current_x += XYPAD_SIZE + 5
@@ -1044,7 +1058,8 @@ def build_virtual_console(
                 main_frame, group_name, group, capabilities,
                 fixture_id_map, fixture_definitions, widget_id,
                 0, 0, group_presets,
-                options.get('dark_mode', False)
+                options.get('dark_mode', False),
+                config=config
             )
 
             frame_height = 0

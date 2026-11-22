@@ -154,6 +154,33 @@ class BuskStateSnapshot:
                            group)
 
 
+def aim_point_dmx16(config, fixture, target, pan_range: float,
+                    tilt_range: float) -> Tuple[int, int, int, int]:
+    """One mover's 16-bit SOLVER-convention aim at a stage-space point:
+    (pan_coarse, pan_fine, tilt_coarse, tilt_fine), the bytes the
+    position claims write before the arbiter's hardware pass. The
+    .qxw export's static aims (preset scenes, the Virtual Console)
+    call it too, so they aim exactly like the Live POSITION pool
+    (docs/yoke-export-parity-plan.md, Stage 2)."""
+    # Orientation comes from the PRIMARY group (groups[0] drives
+    # orientation - locked first-group-wins), same as the playback
+    # layer's spot targeting.
+    primary = primary_group(config, fixture) if config is not None \
+        else None
+    mounting, yaw, pitch, roll = fixture.get_effective_orientation(primary)
+    fixture_z = fixture.get_effective_z(primary)
+    pan_deg, tilt_deg = calculate_pan_tilt(
+        fixture_x=fixture.x, fixture_y=fixture.y, fixture_z=fixture_z,
+        target_x=target[0], target_y=target[1], target_z=target[2],
+        mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
+        pan_range=pan_range, tilt_range=tilt_range,
+    )
+    # 16-bit aim: the coarse byte alone quantizes a 540-degree pan to
+    # ~2 degrees (~18 cm at 5 m); writing the fine bytes takes the aim
+    # to the fixture's real resolution.
+    return pan_tilt_to_dmx16(pan_deg, tilt_deg, pan_range, tilt_range)
+
+
 def aim_fixture_at_position(write, config, presets_by_id, position_id,
                             fixture, fixture_map) -> None:
     """Aim one mover at a POSITION-pool id, writing through ``write``
@@ -166,25 +193,11 @@ def aim_fixture_at_position(write, config, presets_by_id, position_id,
                                      fixture)
     if target is None:
         return
-    # Orientation comes from the PRIMARY group (groups[0] drives
-    # orientation - locked first-group-wins), same as the playback
-    # layer's spot targeting.
-    primary = primary_group(config, fixture)
-    mounting, yaw, pitch, roll = fixture.get_effective_orientation(primary)
-    fixture_z = fixture.get_effective_z(primary)
-    pan_deg, tilt_deg = calculate_pan_tilt(
-        fixture_x=fixture.x, fixture_y=fixture.y, fixture_z=fixture_z,
-        target_x=target[0], target_y=target[1], target_z=target[2],
-        mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
-        pan_range=fixture_map.pan_range,
-        tilt_range=fixture_map.tilt_range,
-    )
-    # 16-bit aim: the coarse byte alone quantizes a 540-degree pan to
-    # ~2 degrees (~18 cm at 5 m); writing the fine bytes takes the aim
-    # to the fixture's real resolution. Claiming the fines also keeps a
-    # movement block underneath from jittering the busked aim.
-    pan_c, pan_f, tilt_c, tilt_f = pan_tilt_to_dmx16(
-        pan_deg, tilt_deg, fixture_map.pan_range, fixture_map.tilt_range)
+    pan_c, pan_f, tilt_c, tilt_f = aim_point_dmx16(
+        config, fixture, target, fixture_map.pan_range,
+        fixture_map.tilt_range)
+    # Claiming the fines also keeps a movement block underneath from
+    # jittering the busked aim.
     write(fixture_map, fixture_map.pan_channels, pan_c)
     write(fixture_map, fixture_map.tilt_channels, tilt_c)
     write(fixture_map, fixture_map.pan_fine_channels, pan_f)

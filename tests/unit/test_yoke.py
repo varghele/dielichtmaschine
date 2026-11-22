@@ -101,42 +101,49 @@ class TestQxfSyntheticYoke:
                             "8 Channel") == (True, True)
 
 
-class TestExportAimDmx:
-    """The .qxw export aims like native output: real ranges + the yoke
-    conversion (it used to emit raw solver angles at hardcoded 540/270,
-    which aims a real mover elsewhere)."""
+class TestExportAimWire:
+    """The .qxw export's static aims (preset scenes, the VC XY pad)
+    aim like the Live POSITION pool: the definition's real ranges, the
+    16-bit solver aim, then the arbiter's wire conversion (it used to
+    emit raw solver angles at hardcoded 540/270, which aims a real
+    mover elsewhere)."""
 
     class _Fx:
         manufacturer = "ExpMfr-a"
         model = "ExpModel-a"
         current_mode = "M"
         x, y = 0.0, 0.0
+        invert_pan = invert_tilt = False
+
+        def get_effective_orientation(self, group):
+            from utils.orientation import preset_angles
+            return ("hanging",) + tuple(preset_angles("hanging"))
+
+        def get_effective_z(self, group):
+            return 5.0
 
     def test_converted_and_range_aware(self, monkeypatch):
         import utils.yoke as yoke
-        monkeypatch.setattr(yoke, "_physical_ranges",
-                            lambda m, mo: (540.0, 220.0))
         monkeypatch.setattr(yoke, "fixture_yoke", lambda *a: (True, True))
-        from utils.orientation import preset_angles
-        yaw, pitch, roll = preset_angles("hanging")
         # Hanging mover 5 m up, target straight below: solver says
         # tilt +90 (its convention); the REAL yoke value is tilt 0 =
         # DMX centre. The old export emitted the raw solver angle.
-        pan_dmx, tilt_dmx = yoke.export_aim_dmx(
-            self._Fx(), 5.0, (0.0, 0.0, 0.0), "hanging", yaw, pitch, roll)
-        assert tilt_dmx == 127, "straight down = tilt centre on a real yoke"
+        wire = yoke.export_aim_wire(
+            self._Fx(), None, (0.0, 0.0, 0.0),
+            {"physical": {"pan_max": 540.0, "tilt_max": 220.0}},
+            fine_channels=(True, True))
+        assert abs(wire.tilt * 256 + wire.tilt_fine - 32768) <= 1, \
+            "straight down = tilt centre on a real yoke"
 
     def test_unresolvable_fixture_keeps_solver_values(self, monkeypatch):
         import utils.yoke as yoke
-        monkeypatch.setattr(yoke, "_physical_ranges",
-                            lambda m, mo: (540.0, 270.0))
         monkeypatch.setattr(yoke, "fixture_yoke", lambda *a: (False, False))
-        from utils.orientation import (calculate_pan_tilt, pan_tilt_to_dmx,
-                                       preset_angles)
+        from utils.orientation import (calculate_pan_tilt,
+                                       pan_tilt_to_dmx16, preset_angles)
         yaw, pitch, roll = preset_angles("hanging")
-        got = yoke.export_aim_dmx(
-            self._Fx(), 5.0, (2.0, 0.0, 0.0), "hanging", yaw, pitch, roll)
-        want = pan_tilt_to_dmx(*calculate_pan_tilt(
+        got = yoke.export_aim_wire(self._Fx(), None, (2.0, 0.0, 0.0))
+        pan_c, _, tilt_c, _ = pan_tilt_to_dmx16(*calculate_pan_tilt(
             0.0, 0.0, 5.0, 2.0, 0.0, 0.0, "hanging", yaw, pitch, roll,
             540.0, 270.0), 540.0, 270.0)
-        assert got == want
+        # No fine channel in the mode: coarse bytes only.
+        assert got == (pan_c, None, tilt_c, None)

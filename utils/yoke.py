@@ -189,40 +189,46 @@ def physical_ranges(manufacturer: str, model: str) -> Tuple[float, float]:
     return _physical_ranges(manufacturer, model)
 
 
-def export_aim_dmx(fixture, fixture_z: float,
-                   target: Tuple[float, float, float],
-                   mounting: str, yaw: float, pitch: float,
-                   roll: float) -> Tuple[int, int]:
-    """8-bit pan/tilt DMX for the .qxw EXPORT, aimed like native output.
+def export_aim_wire(fixture, config, target: Tuple[float, float, float],
+                    fixture_def=None,
+                    fine_channels: Tuple[bool, bool] = (False, False),
+                    pan_and_tilt: bool = True) -> WirePanTilt:
+    """A static aim for the .qxw EXPORT (preset scenes, the Virtual
+    Console's XY pad presets) as the wire bytes native output sends:
+    exactly what the Live POSITION pool puts on the node for a mover
+    aimed at ``target`` (docs/yoke-export-parity-plan.md, Stage 2).
 
-    Aims with the solver at the definition's physical ranges, then
-    converts to the real yoke (fixture_yoke) - so QLC+ playback lands a
-    spot target where the app and the rig do. Before 2026-07-13 the
-    export emitted raw solver angles at hardcoded 540/270, which aims a
-    real mover elsewhere (a straight-down target came out horizontal on
-    the bench). NOTE: movement PATTERNS in the sequence path still
-    oscillate in solver DMX space around this converted centre; per-step
-    pattern conversion is the range-aware-export leftover (v1.5a).
-    """
-    pan_range, tilt_range = _physical_ranges(fixture.manufacturer,
-                                             fixture.model)
-    pan_deg, tilt_deg = calculate_pan_tilt(
-        fixture_x=fixture.x, fixture_y=fixture.y, fixture_z=fixture_z,
-        target_x=target[0], target_y=target[1], target_z=target[2],
-        mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
-        pan_range=pan_range, tilt_range=tilt_range)
+    Native's position claim (live_layer.aim_fixture_at_position)
+    aims with :func:`live_layer.aim_point_dmx16` at the channel map's
+    ranges (the :func:`definition_ranges` of ``fixture_def``; the
+    library definition's when None) and writes coarse plus fine; the
+    arbiter's hardware pass then converts the frame with
+    :func:`wire_pan_tilt`. This calls the same two functions.
+    ``fine_channels`` says, per axis, whether the mode has the fine
+    channel: without it the wire decodes the coarse byte alone and the
+    result carries no fine byte. ``pan_and_tilt`` False (a mode with
+    only one of the two) skips the hardware pass, like the arbiter."""
+    from utils.artnet.live_layer import aim_point_dmx16
+    pan_range, tilt_range = (definition_ranges(fixture_def)
+                             if fixture_def else
+                             _physical_ranges(fixture.manufacturer,
+                                              fixture.model))
+    pan_c, pan_f, tilt_c, tilt_f = aim_point_dmx16(
+        config, fixture, target, pan_range, tilt_range)
+    pan_fine = pan_f if fine_channels[0] else None
+    tilt_fine = tilt_f if fine_channels[1] else None
     convert, flipped = fixture_yoke(fixture.manufacturer, fixture.model,
                                     getattr(fixture, "current_mode", ""))
-    if convert:
-        pan_deg, tilt_deg = solver_to_gdtf_axes(pan_deg, tilt_deg, flipped)
-    pan_out, tilt_out = pan_tilt_to_dmx(pan_deg, tilt_deg,
-                                        pan_range, tilt_range)
-    # Per-fixture DMX direction inversion (v1.5a).
-    if getattr(fixture, "invert_pan", False):
-        pan_out = 255 - pan_out
-    if getattr(fixture, "invert_tilt", False):
-        tilt_out = 255 - tilt_out
-    return pan_out, tilt_out
+    invert_pan = bool(getattr(fixture, "invert_pan", False))
+    invert_tilt = bool(getattr(fixture, "invert_tilt", False))
+    if not pan_and_tilt or not (convert or invert_pan or invert_tilt):
+        return WirePanTilt(pan_c, pan_fine, tilt_c, tilt_fine)
+    wire = wire_pan_tilt(pan_c, pan_fine, tilt_c, tilt_fine,
+                         pan_range, tilt_range, flipped, convert=convert,
+                         invert_pan=invert_pan, invert_tilt=invert_tilt)
+    return WirePanTilt(wire.pan, None if pan_fine is None else wire.pan_fine,
+                       wire.tilt,
+                       None if tilt_fine is None else wire.tilt_fine)
 
 
 def export_solver_aim_dmx(fixture, fixture_z: float,
@@ -236,9 +242,8 @@ def export_solver_aim_dmx(fixture, fixture_z: float,
 
     The export's movement-sequence path builds its shape math on this
     (offsets in solver DMX space, exactly like the native renderer),
-    then converts EACH STEP through :func:`convert_solver_dmx`.
-    :func:`export_aim_dmx` remains the one-shot static aim (degrees
-    end to end, one quantisation). ``ranges`` are the
+    then converts EACH STEP through :func:`convert_solver_dmx`
+    (static aims go through :func:`export_aim_wire`). ``ranges`` are the
     :func:`definition_ranges` of the definition dict the caller holds
     (the library definition's when None)."""
     pan_range, tilt_range = ranges or _physical_ranges(
