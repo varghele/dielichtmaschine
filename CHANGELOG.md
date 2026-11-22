@@ -147,7 +147,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   because QLC+ fades every channel of a starting Sequence from whatever was
   on the wire before. Lanes without fades, overlapping blocks or overlapping
   envelopes (every demo, reference and fixture file) export exactly as
-  before: the demo rig and show export hashes are unchanged.
+  before: the demo rig and show export hashes are unchanged. A Sequence
+  that spans a part boundary with a tempo change samples each step at the
+  tempo playing at that moment, as native playback does, so a crossfade
+  into a faster part runs the later effect at its own part's BPM.
 - **UI colours come from the theme tokens.** The hard-coded chrome colours
   left in the UI code (about 90 hex values and 16 colour names in widget
   stylesheets and custom painters: the render and progress dialogs, the

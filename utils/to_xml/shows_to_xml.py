@@ -2,6 +2,7 @@ import logging
 import xml.etree.ElementTree as ET
 from config.models import Configuration, primary_group_name
 from utils import user_warnings
+from effects.timing import get_bpm
 
 logger = logging.getLogger(__name__)
 
@@ -215,6 +216,14 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
 
             logger.debug(f"    Processing {len(lane.light_blocks)} light blocks for group '{group_name}' (export intensity: {group_intensity})")
 
+            def tempo_at(time_s, structure=song_structure):
+                """(bpm, signature) at ``time_s``: the BPM native
+                playback reads at that time (effects.timing.get_bpm)
+                and the signature of the part playing then."""
+                part = structure.get_part_at_time(time_s)
+                return (get_bpm(structure, time_s),
+                        part.signature if part else "4/4")
+
             sampler = None
             for segment in lane_segments(lane.light_blocks):
                 block = segment[0]
@@ -263,7 +272,8 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
                             all_lane_fixtures=sorted_lane_fixtures,
                             config=config,
                             export_overrides=track_overrides,
-                            on_cap=_cap_warning)
+                            on_cap=_cap_warning,
+                            tempo_at=tempo_at)
                     else:
                         steps = generate_unified_sequence_steps(
                             fixtures=group_fixtures,

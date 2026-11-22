@@ -1276,7 +1276,8 @@ def _event_ms(seconds: float) -> int:
 
 
 def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
-                       signature: str = "4/4", on_cap=None):
+                       signature: str = "4/4", on_cap=None,
+                       tempo_at=None):
     """The step grid for one lane-sampled segment (``envelopes`` is the
     cluster). Returns ``(times_ms, cut_points_ms, regions_ms, start_ms,
     end_ms)``.
@@ -1288,7 +1289,10 @@ def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
     every ramp, ``n = clamp(length // 40 ms, 1, 64)`` intervals. An
     optional point closer than 40 ms to a kept point is dropped. Over
     SEGMENT_STEP_CAP points the optional ones thin out evenly first and
-    ``on_cap`` is called."""
+    ``on_cap`` is called. ``tempo_at(time_s) -> (bpm, signature)``,
+    when given, sets each envelope's grid tempo at that envelope's own
+    start (what the envelope path uses); otherwise ``bpm`` and
+    ``signature`` apply to every member."""
     bounds = [envelope_bounds(env) for env in envelopes]
     seg_start = min(b[0] for b in bounds)
     seg_end = max(b[1] for b in bounds)
@@ -1322,11 +1326,13 @@ def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
             if start_ms <= ms < end_ms:
                 optional.add(ms)
 
-    for env in envelopes:
+    for env, (env_start, _env_end) in zip(envelopes, bounds):
+        env_bpm, env_signature = (tempo_at(env_start) if tempo_at
+                                  else (bpm, signature))
         times, _ = calculate_unified_step_grid(
             list(env.dimmer_blocks), list(env.colour_blocks),
             list(env.movement_blocks), list(env.special_blocks),
-            bpm, signature)
+            env_bpm, env_signature)
         optional.update(t for t in times if start_ms <= t < end_ms)
 
     kept = sorted(mandatory)
@@ -1559,14 +1565,22 @@ def generate_lane_segment_steps(
     export_overrides: dict = None,
     collapse: bool = True,
     on_cap=None,
+    tempo_at=None,
 ) -> Tuple[List[ET.Element], int]:
     """Steps for one lane-sampled segment (a cluster of envelopes, see
     lane_segments) and its start in ms. Every step samples the WHOLE
     lane through ``sampler`` at its start time (clamped into the
     segment), holds until the next one, and with ``collapse`` the
-    linear stretches become FadeIn steps (step_fades)."""
+    linear stretches become FadeIn steps (step_fades).
+
+    ``tempo_at(time_s) -> (bpm, signature)`` gives the song tempo at a
+    time: each step then samples with the tempo at its own time, as
+    native playback does (DMXManager reads the BPM at the frame time),
+    so a cluster spanning a tempo change keeps native parity. Without
+    it ``bpm`` and ``signature`` apply to the whole segment."""
     times, cut_points, regions, start_ms, end_ms = segment_step_times(
-        sampler, envelopes, bpm, signature, on_cap=on_cap)
+        sampler, envelopes, bpm, signature, on_cap=on_cap,
+        tempo_at=tempo_at)
     seg_start = min(envelope_bounds(env)[0] for env in envelopes)
     steps = []
     total_steps = len(times)
@@ -1575,11 +1589,13 @@ def generate_lane_segment_steps(
         time_s = max(at_ms / 1000.0, seg_start)
         layers = {attr: sampler.layers(attr, time_s)
                   for attr in SUBLANE_ATTRS}
+        step_bpm, step_signature = (tempo_at(time_s) if tempo_at
+                                    else (bpm, signature))
         steps.append(build_blended_step(
             idx, time_s, hold, fixtures, fixture_id_map,
             fixture_definitions, layers, total_steps,
-            all_lane_fixtures=all_lane_fixtures, bpm=bpm,
-            signature=signature, config=config,
+            all_lane_fixtures=all_lane_fixtures, bpm=step_bpm,
+            signature=step_signature, config=config,
             export_overrides=export_overrides))
     if collapse:
         steps = collapse_linear_runs(

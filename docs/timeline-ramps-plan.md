@@ -735,6 +735,23 @@ and `tests/visual/test_timeline_ramps_paint.py`:
   golden; the win32 goldens of a ramped and a crossfaded block stay a
   desk task.
 
+### D13. Review fixes (2026-11-22, after stage 4)
+
+Six reviewer findings on stages 1-4, all verified against `f9af198` and
+fixed (two of them were the same morph defect):
+
+- **Export tempo inside a cluster.** A lane-sampled Sequence ran every
+  step at the tempo of the part at the cluster's earliest block, so a
+  crossfade into a faster part exported the later effect at the old BPM
+  (reproduced: 56 of 56 steps after the boundary differed from native;
+  before stage 3 the later envelope had its own start tempo).
+  `generate_lane_segment_steps` and `segment_step_times` take a
+  `tempo_at(time_s) -> (bpm, signature)`: each step samples at the BPM
+  native playback reads at that time (`effects.timing.get_bpm`), and each
+  member envelope's optional grid uses the tempo at its own start, as the
+  envelope path does. The envelope path itself keeps its start tempo
+  (hash neutrality; it never took the per-frame tempo). No existing file
+  takes the lane path, so no export hash moves.
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -927,3 +944,8 @@ directory shows ZERO pixel difference.
   each) byte-identical to stage 3. All four stages done; open: the win32
   goldens of a ramped and a crossfaded block (desk), the user's
   confirmation of D4 and D5, and the census of the real project.
+- 2026-11-22: review fix 1 of 3 (`fix(export): ...`, D13): each step
+  of a lane-sampled export cluster samples at the tempo of its own time
+  and each member's grid at its own start tempo. Gates: unit, e2e,
+  visual (serial) green; rig and show export hashes identical to the
+  baselines (no existing file takes the lane path).

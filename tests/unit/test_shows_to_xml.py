@@ -338,6 +338,35 @@ class TestLaneSegmentation:
                    zip(spans, spans[1:]))
         assert got[0][1].get("Name").endswith("_unified_0")
 
+    def test_cluster_steps_use_the_tempo_at_their_time(self, monkeypatch):
+        """A cluster spanning a part boundary gets a tempo lookup that
+        returns each part's own BPM, not the earliest block's (review
+        fix; the per-step parity is pinned in test_export_live_parity)."""
+        config = _load("club_band")
+        base = next(iter(config.songs.values()))
+        first, second = base.parts[0], base.parts[1]
+        first.bpm, second.bpm = 120.0, 170.0
+        from timeline.song_structure import SongStructure
+        boundary = SongStructure()
+        boundary.load_from_show_parts(base.parts)
+        cut = boundary.parts[1].start_time
+        a = _env(_dim(0.0, cut + 0.5))
+        b = _env(_dim(cut, cut + 4.0, 100.0, crossfade=True))
+        _probe_song(config, [a, b])
+        seen = []
+        real = unified_sequence.generate_lane_segment_steps
+
+        def _spy(*args, **kwargs):
+            seen.append(kwargs["tempo_at"])
+            return real(*args, **kwargs)
+        monkeypatch.setattr(unified_sequence, "generate_lane_segment_steps",
+                            _spy)
+        _export(config)
+        assert len(seen) == 1
+        assert seen[0](0.5)[0] == pytest.approx(120.0)
+        assert seen[0](cut + 1.0)[0] == pytest.approx(170.0)
+        assert seen[0](cut + 1.0)[1] == second.signature
+
     def test_clusters_follow_the_lane_list_order(self):
         envelopes = [_env(_dim(10.0, 12.0)), _env(_dim(0.0, 6.0)),
                      _env(_dim(5.0, 8.0)), LightBlock(

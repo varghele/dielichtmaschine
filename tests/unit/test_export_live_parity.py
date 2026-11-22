@@ -895,6 +895,43 @@ class TestCrossfadeParity:
         _, collapsed = _fade_mismatches(mover_rig, [a, b], channels={5, 6})
         assert _fades(collapsed) == []
 
+    def test_segue_across_a_tempo_change_samples_each_step_tempo(
+            self, dim_rig):
+        """A crossfade cluster spanning a part boundary with a tempo
+        change: every step samples with the tempo at its own time, as
+        native does, so the later pulse runs at its part's BPM (review
+        fix: the whole cluster used to run at the earliest block's
+        tempo)."""
+        from config.models import ShowPart
+        from timeline.song_structure import SongStructure
+        structure = SongStructure()
+        structure.load_from_show_parts([
+            ShowPart("A", "#ffffff", "4/4", 120.0, 4, "instant"),
+            ShowPart("B", "#ffffff", "4/4", 170.0, 8, "instant")])
+        dim_rig.manager.song_structure = structure
+        a = _env(_dimmer_block(end_time=8.5, intensity=100.0))
+        b = _env(_dimmer_block(start_time=8.0, end_time=16.0,
+                               intensity=255.0, effect_type="pulse",
+                               crossfade=True))
+        lane = [a, b]
+        (segment,) = lane_segments(lane)
+
+        def tempo_at(t):
+            return structure.get_bpm_at_time(t), "4/4"
+
+        steps, start_ms = generate_lane_segment_steps(
+            dim_rig.fixtures, dim_rig.id_map, dim_rig.defs,
+            LaneSampler(lane), segment, bpm=120.0,
+            all_lane_fixtures=dim_rig.fixtures, collapse=False,
+            tempo_at=tempo_at)
+        starts, _ = _step_starts(steps, start_ms)
+        fids = sorted(dim_rig.id_map.values())
+        bad = [at for step, at in zip(steps, starts)
+               if _exported(step, fids, 1) != dim_rig.native(lane,
+                                                            at / 1000.0)]
+        assert len([at for at in starts if at >= 9000]) > 40
+        assert not bad, bad[:6]
+
 
 class TestLegacyOverlapParity:
     """Unflagged, unramped overlaps follow D5 on both sides: latest
