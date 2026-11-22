@@ -724,11 +724,13 @@ and `tests/visual/test_timeline_ramps_paint.py`:
   move, trim or paste pushes its own command plus a flag-only
   `SublaneEditCommand` inside one macro (the flag-only entry leaves times
   and bounds to the main command, so nothing shifts twice). Block
-  creation sets the flag but still has no undo, as before.
+  creation sets the flag but still has no undo, as before (closed by
+  D14: a drawn block is one undo step with its flags).
 - **Dialogs.** Fade in is taken as entered (up to the block length), Fade
   out is clamped to what is left (`set_ramp`). Dialog edits still have no
-  undo. The beat hint is the tempo of the part at the block start, shown
-  only when a song structure is loaded.
+  undo (closed by D14: an accepted dialog is one undo step). The beat
+  hint is the tempo of the part at the block start, shown only when a
+  song structure is loaded.
 - **Inspector.** One FADE row in its own row widget, hidden (taking no
   space) unless a dimmer, colour or movement block of the effect has a
   fade or a crossfade flag: "DIM IN 2.0S OUT 0.5S · COL XF".
@@ -1171,3 +1173,17 @@ directory shows ZERO pixel difference.
   key, block and riff `from_dict` / `to_dict`, a bundled riff loads and
   re-saves without it). Gates: unit, e2e, visual (serial) green; rig and
   show export hashes identical to the baselines.
+- 2026-11-22: completeness check of the commits since `7718b29`
+  (undo gaps, static-envelope export, `interpolate_from_previous`)
+  against the requested scope: all four sublane dialogs reach
+  `open_sublane_dialog` (the only dialog entry point) and push one
+  `SublaneEditCommand`; drawn blocks, the intensity drag and Ctrl+V are
+  one step each; the lane-list commands hold the edit lock; the
+  static-envelope fix has its parity table and the D13 envelope tempo is
+  measured in Open items; schema step 1 -> 2 covers compact templates,
+  inline blocks and the legacy `shows:` key (step 0 runs first). Only
+  bookkeeping changed (`docs(timeline): ...`): D12's "no undo" notes for
+  dialogs and block creation now point at D14, and CLAUDE.md "Current
+  state" names the Open items section instead of the status log. Gates:
+  unit, e2e, visual (serial) green; rig and show export hashes identical
+  to the baselines.
