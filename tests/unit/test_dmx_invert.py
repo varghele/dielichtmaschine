@@ -38,12 +38,13 @@ class TestConvertSolverDmxInversion:
     def test_invert_without_a_yoke_chain(self):
         plain = _fixture()
         inverted = _fixture(invert_pan=True, invert_tilt=True)
-        assert convert_solver_dmx(plain, 200, 40) == (200, 40)
-        assert convert_solver_dmx(inverted, 200, 40) == (55, 215)
+        assert convert_solver_dmx(plain, 200, 40) == (200, None, 40, None)
+        assert convert_solver_dmx(inverted, 200, 40) == (55, None, 215,
+                                                         None)
 
     def test_single_axis_inversion(self):
         fixture = _fixture(invert_pan=True)
-        assert convert_solver_dmx(fixture, 200, 40) == (55, 40)
+        assert convert_solver_dmx(fixture, 200, 40) == (55, None, 40, None)
 
 
 class TestExportAimInversion:

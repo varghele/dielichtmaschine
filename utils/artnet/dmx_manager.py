@@ -9,6 +9,11 @@ from config.models import Configuration, Fixture, DimmerBlock, ColourBlock, Move
 from utils import user_warnings
 from utils.effects_utils import get_channels_by_property
 from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx
+from utils.yoke import (
+    DEFAULT_PAN_RANGE as YOKE_DEFAULT_PAN_RANGE,
+    DEFAULT_TILT_RANGE as YOKE_DEFAULT_TILT_RANGE,
+    definition_ranges,
+)
 from effects import (
     DimmerContext, DimmerResult, MovementContext,
     DIMMER_REGISTRY, MOVEMENT_REGISTRY, parse_speed, get_bpm, movement_total_cycles,
@@ -27,9 +32,17 @@ DEBUG_PRINTS = False
 # Assumed pan/tilt travel when the fixture definition declares no
 # <Physical><Focus> ranges (PanMax/TiltMax absent or 0). Matches the
 # calculate_pan_tilt/pan_tilt_to_dmx defaults so aiming stays unchanged
-# for definitions without physical data.
-DEFAULT_PAN_RANGE = 540.0
-DEFAULT_TILT_RANGE = 270.0
+# for definitions without physical data. The rule lives in
+# utils/yoke.definition_ranges (shared with the .qxw export).
+DEFAULT_PAN_RANGE = YOKE_DEFAULT_PAN_RANGE
+DEFAULT_TILT_RANGE = YOKE_DEFAULT_TILT_RANGE
+
+# The safe idle state's pan/tilt byte, coarse AND fine (centre). Show
+# playback claims it on every mover each frame; a movement block then
+# writes the coarse bytes only (_write_movement), so a mover with fine
+# channels plays its aim with this fine byte under it. The .qxw export
+# converts with the same fine byte (docs/yoke-export-parity-plan.md).
+SAFE_IDLE_PAN_TILT = 127
 
 
 def rgb_to_color_wheel(r: float, g: float, b: float) -> int:
@@ -99,11 +112,7 @@ class FixtureChannelMap:
         # Physical pan/tilt travel (degrees) from the definition's
         # <Physical><Focus>, with the historical defaults as fallback
         # when the definition declares none (absent key or 0).
-        physical = fixture_def.get('physical') or {}
-        self.pan_range = float(physical.get('pan_max') or 0.0) \
-            or DEFAULT_PAN_RANGE
-        self.tilt_range = float(physical.get('tilt_max') or 0.0) \
-            or DEFAULT_TILT_RANGE
+        self.pan_range, self.tilt_range = definition_ranges(fixture_def)
 
     def _build_channel_map(self):
         """Build channel mapping from fixture definition."""
@@ -447,16 +456,16 @@ class DMXManager:
             # Set pan/tilt to center so moving heads don't snap around
             for ch_offset in fixture_map.pan_channels:
                 _, channel = fixture_map.get_absolute_address(ch_offset)
-                self.set_dmx_value(universe, channel, 127)
+                self.set_dmx_value(universe, channel, SAFE_IDLE_PAN_TILT)
             for ch_offset in fixture_map.tilt_channels:
                 _, channel = fixture_map.get_absolute_address(ch_offset)
-                self.set_dmx_value(universe, channel, 127)
+                self.set_dmx_value(universe, channel, SAFE_IDLE_PAN_TILT)
             for ch_offset in fixture_map.pan_fine_channels:
                 _, channel = fixture_map.get_absolute_address(ch_offset)
-                self.set_dmx_value(universe, channel, 127)
+                self.set_dmx_value(universe, channel, SAFE_IDLE_PAN_TILT)
             for ch_offset in fixture_map.tilt_fine_channels:
                 _, channel = fixture_map.get_absolute_address(ch_offset)
-                self.set_dmx_value(universe, channel, 127)
+                self.set_dmx_value(universe, channel, SAFE_IDLE_PAN_TILT)
 
     def set_dmx_value(self, universe: int, channel: int, value: int):
         """

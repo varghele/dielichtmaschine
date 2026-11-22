@@ -431,14 +431,43 @@ def sample_dimmer_at_time(
     return _dimmer_dmx(active_block.intensity, multiplier, max_intensity)
 
 
-def _solver_aim(config, fixture, target):
-    """Solver-convention 8-bit aim at a world target, real ranges."""
+def _solver_aim(config, fixture, target, ranges=None):
+    """Solver-convention 8-bit aim at a world target, real ranges
+    (``ranges`` from the definition dict, see movement_wire)."""
     from utils.yoke import export_solver_aim_dmx
     group = primary_group(config, fixture)
     mounting, yaw, pitch, roll = fixture.get_effective_orientation(group)
     fixture_z = fixture.get_effective_z(group)
     return export_solver_aim_dmx(fixture, fixture_z, target,
-                                 mounting, yaw, pitch, roll)
+                                 mounting, yaw, pitch, roll, ranges=ranges)
+
+
+def movement_ranges(fixture_def):
+    """The pan/tilt ranges native output uses for a fixture: the
+    definition dict's, by the one rule (utils/yoke.definition_ranges);
+    None without a dict (the library definition's then)."""
+    if not fixture_def:
+        return None
+    from utils.yoke import definition_ranges
+    return definition_ranges(fixture_def)
+
+
+def movement_wire(fixture, pan: float, tilt: float, fixture_def=None,
+                  channels_dict=None):
+    """A solver-space (pan, tilt) -> the wire bytes (WirePanTilt: coarse
+    and fine) native output sends for it (utils/yoke.convert_solver_dmx
+    at the definition dict's ranges). A mode with fine channels
+    converts with the fine byte native's frame holds there (the safe
+    idle byte, which a movement leaves in place) and gets its fine
+    bytes back; without ``channels_dict`` no fine channel is known."""
+    from utils.artnet.dmx_manager import SAFE_IDLE_PAN_TILT
+    from utils.yoke import convert_solver_dmx
+    channels_dict = channels_dict or {}
+    fine = tuple(SAFE_IDLE_PAN_TILT if channels_dict.get(preset) else None
+                 for preset in ("PositionPanFine", "PositionTiltFine"))
+    return convert_solver_dmx(fixture, pan, tilt,
+                              ranges=movement_ranges(fixture_def),
+                              fine=fine)
 
 
 def _stage_planes_for(config):
@@ -490,10 +519,13 @@ def sample_movement_at_time(
     bpm: float = 120.0,
     signature: str = "4/4",
     config: Any = None,
-    fixture: Any = None
+    fixture: Any = None,
+    fixture_def: Any = None,
+    channels_dict: Any = None,
 ) -> Optional[Tuple[int, int]]:
     """
-    Sample the pan/tilt position at a given time.
+    Sample the pan/tilt position at a given time: the coarse bytes of
+    :func:`sample_movement_wire`.
 
     Args:
         time_s: Time in seconds
@@ -510,6 +542,23 @@ def sample_movement_at_time(
     Returns:
         Tuple of (pan, tilt) values (0-255) or None if no movement block at this time
     """
+    wire = sample_movement_wire(
+        time_s, movement_blocks, fixture_idx, total_fixtures, bpm,
+        config=config, fixture=fixture, fixture_def=fixture_def,
+        channels_dict=channels_dict)
+    if wire is None:
+        return None
+    return (wire[0], wire[2])
+
+
+def sample_movement_wire(time_s: float, movement_blocks: List,
+                         fixture_idx: int, total_fixtures: int,
+                         bpm: float = 120.0, config: Any = None,
+                         fixture: Any = None, fixture_def: Any = None,
+                         channels_dict: Any = None):
+    """The movement block at ``time_s`` as wire bytes, (pan, pan_fine,
+    tilt, tilt_fine) with a fine of None where none is written, or None
+    when no block plays."""
     # Find the movement block at this time
     active_block = None
     for block in movement_blocks:
@@ -522,20 +571,22 @@ def sample_movement_at_time(
 
     pan, tilt = movement_solver_position(
         time_s, active_block, fixture_idx, total_fixtures, bpm,
-        config=config, fixture=fixture)
+        config=config, fixture=fixture,
+        ranges=movement_ranges(fixture_def))
 
     # Convert the finished solver-space step to the fixture's real
     # yoke - the per-step equivalent of the arbiter's hardware pass.
     if fixture is not None:
-        from utils.yoke import convert_solver_dmx
-        return convert_solver_dmx(fixture, pan, tilt)
-    return (int(pan), int(tilt))
+        return movement_wire(fixture, pan, tilt, fixture_def,
+                             channels_dict)
+    return (int(pan), None, int(tilt), None)
 
 
 def movement_solver_position(time_s: float, active_block, fixture_idx: int,
                              total_fixtures: int, bpm: float = 120.0,
                              config: Any = None,
-                             fixture: Any = None) -> Tuple[float, float]:
+                             fixture: Any = None,
+                             ranges=None) -> Tuple[float, float]:
     """One movement block's (pan, tilt) at ``time_s`` in SOLVER DMX
     space, clamped to the block's limits and NOT yet converted to the
     real yoke: what DMXManager._movement_target computes natively. The
@@ -557,7 +608,7 @@ def movement_solver_position(time_s: float, active_block, fixture_idx: int,
         # solver space around it, a mixed frame that traced the
         # wrong figure on a real head.
         pan_dmx, tilt_dmx = _solver_aim(
-            config, fixture, (spot.x, spot.y, spot.z))
+            config, fixture, (spot.x, spot.y, spot.z), ranges)
 
         # Use calculated values as center position
         center_pan = float(pan_dmx)
@@ -568,7 +619,7 @@ def movement_solver_position(time_s: float, active_block, fixture_idx: int,
         # A's names) falls through to here too, like the native
         # renderer (plane > spot > point > manual).
         pan_dmx, tilt_dmx = _solver_aim(
-            config, fixture, (point[0], point[1], point[2]))
+            config, fixture, (point[0], point[1], point[2]), ranges)
         center_pan = float(pan_dmx)
         center_tilt = float(tilt_dmx)
     else:
@@ -630,7 +681,8 @@ def movement_solver_position(time_s: float, active_block, fixture_idx: int,
             + u_offset * amplitude_meters * plane.u_axis[i]
             + v_offset * amplitude_meters * plane.v_axis[i]
             for i in range(3))
-        pan, tilt = (float(v) for v in _solver_aim(config, fixture, target))
+        pan, tilt = (float(v) for v in _solver_aim(config, fixture, target,
+                                                   ranges))
     else:
         pan, tilt = _solver_shape_position(
             t, progress, total_cycles, active_block,
@@ -765,7 +817,11 @@ def _fixture_parts(
     # Use global_fixture_idx and total_fixtures_for_effects for cross-group effects
     dimmer_value = sample_dimmer_at_time(time_s, dimmer_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, max_intensity=max_intensity, fixture_name=fixture.name)
     if movement_values is _DERIVE:
-        movement_values = sample_movement_at_time(time_s, movement_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, signature, config, fixture)
+        movement_values = sample_movement_wire(
+            time_s, movement_blocks, global_fixture_idx,
+            total_fixtures_for_effects, bpm, config=config,
+            fixture=fixture, fixture_def=fixture_def,
+            channels_dict=channels_dict)
     colour_values = sample_colour_at_time(time_s, colour_blocks)
     special_values = sample_special_at_time(time_s, special_blocks)
 
@@ -784,17 +840,19 @@ def _fixture_parts(
     # RGB fixture dark, like native playback (decision 2026-10-13;
     # the export used to light it full white).
 
-    # Pan/Tilt
+    # Pan/Tilt: coarse bytes, then the fine bytes where the wire
+    # conversion gives them (the mode has the fine channel and the
+    # arbiter rewrites the fixture, see movement_wire).
     if movement_values:
-        pan, tilt = movement_values
-        for preset in ["PositionPan"]:
-            if preset in channels_dict:
-                for ch in channels_dict[preset]:
-                    parts["movement"].append((ch['channel'], pan))
-        for preset in ["PositionTilt"]:
-            if preset in channels_dict:
-                for ch in channels_dict[preset]:
-                    parts["movement"].append((ch['channel'], tilt))
+        pan, pan_fine, tilt, tilt_fine = movement_values
+        for preset, value in (("PositionPan", pan),
+                              ("PositionTilt", tilt),
+                              ("PositionPanFine", pan_fine),
+                              ("PositionTiltFine", tilt_fine)):
+            if value is None:
+                continue
+            for ch in channels_dict.get(preset, ()):
+                parts["movement"].append((ch['channel'], value))
 
     # Segmented fixtures (pixel bars, sunstrips): every dimmer effect
     # runs per segment, classified exactly like the native renderer
@@ -1618,14 +1676,14 @@ def build_blended_step(
             for block, weight in movement_layers:
                 own_pan, own_tilt = movement_solver_position(
                     time_s, block, gidx, total, bpm, config=config,
-                    fixture=fixture)
+                    fixture=fixture, ranges=movement_ranges(fixture_def))
                 if pan is None:
                     pan, tilt = own_pan, own_tilt
                 else:
                     pan = pan * (1.0 - weight) + own_pan * weight
                     tilt = tilt * (1.0 - weight) + own_tilt * weight
-            from utils.yoke import convert_solver_dmx
-            position = convert_solver_dmx(fixture, pan, tilt)
+            position = movement_wire(fixture, pan, tilt, fixture_def,
+                                     channels_dict)
             movement_pairs = parts_for(movement_values=position)[0]["movement"]
 
         special_pairs = []
@@ -1660,6 +1718,24 @@ def _dark_start_ok(fixtures, fixture_definitions) -> bool:
             if channels and not preset.startswith("Intensity"):
                 return False
     return True
+
+
+def _fine_channel_keys(fixtures, fixture_id_map, fixture_definitions):
+    """{(fixture id, channel)} of the track's fine pan/tilt channels:
+    the collapse keeps them sampled (step_fades ``hold_keys``)."""
+    keys = set()
+    for fixture in fixtures:
+        fixture_id = fixture_id_map.get((fixture.universe, fixture.address))
+        fixture_def = fixture_definitions.get(
+            f"{fixture.manufacturer}_{fixture.model}")
+        if fixture_id is None or not fixture_def:
+            continue
+        channels_dict = get_channels_by_property(
+            fixture_def, fixture.current_mode, _ALL_PRESETS)
+        for preset in ("PositionPanFine", "PositionTiltFine"):
+            for ch in (channels_dict or {}).get(preset, ()):
+                keys.add((fixture_id, ch['channel']))
+    return keys
 
 
 def generate_lane_segment_steps(
@@ -1710,5 +1786,7 @@ def generate_lane_segment_steps(
     if collapse:
         steps = collapse_linear_runs(
             steps, times, cut_points, regions,
-            allow_dark_start=_dark_start_ok(fixtures, fixture_definitions))
+            allow_dark_start=_dark_start_ok(fixtures, fixture_definitions),
+            hold_keys=_fine_channel_keys(fixtures, fixture_id_map,
+                                         fixture_definitions))
     return merge_identical_steps(steps), start_ms

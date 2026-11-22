@@ -13,9 +13,10 @@ step's sample instant, it compares the exported pan/tilt (coarse and
 fine; a channel the step does not write is 0, as QLC+ loads it) with
 the native wire frame: a DMXManager of the envelope's OWN song (its
 song structure, so the tempo is the one native plays) renders the
-step's envelopes at that instant, and the arbiter's own
-``_hardware_frame`` converts the result like the packets bound for the
-node. A FadeIn step reaches its values at the end of its fade, so it is
+step's envelopes at that instant with the safe idle state on, like
+show playback (so a mover's fine channels hold the idle 127 under a
+movement), and the arbiter's own ``_hardware_frame`` converts the
+result like the packets bound for the node. A FadeIn step reaches its values at the end of its fade, so it is
 compared there (utils/to_xml/step_fades.py).
 
 Only movers the arbiter rewrites are counted (a resolved yoke chain or
@@ -232,8 +233,11 @@ def census_config(config):
             continue
         manager = managers.get(id(structure))
         if manager is None:
+            # Show playback's manager: the safe idle state is on, so a
+            # mover's fine channels hold 127 under a movement (Stage 1
+            # of the plan; with it off they would read 0).
             manager = DMXManager(config, kw["fixture_definitions"],
-                                 emit_safe_idle=False)
+                                 emit_safe_idle=True)
             manager.song_structure = structure
             managers[id(structure)] = manager
         movers = []

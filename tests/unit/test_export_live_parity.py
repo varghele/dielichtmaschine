@@ -1623,3 +1623,251 @@ class TestIntensityGroupChannelParity:
         manager = DMXManager(_config([fixture]),
                              {DEF_KEY: mock_fixture_def})
         assert manager.fixture_maps[fixture.name].dimmer_channels == [0]
+
+
+# ── yoke-converted movers: export vs the native WIRE ─────────────────
+#
+# docs/yoke-export-parity-plan.md, Stage 1. A mover with a resolved
+# yoke chain is aimed in solver convention; native output writes the
+# solver value truncated to the coarse byte (the fine byte under it is
+# the safe idle 127 show playback claims), and the arbiter's hardware
+# pass converts the frame for the node (utils/yoke.wire_pan_tilt). The
+# export converts each step with the same function, so pan and tilt
+# match the WIRE exactly, coarse and fine, at every sample instant.
+
+from utils.artnet.arbiter import OutputArbiter  # noqa: E402
+from utils.to_xml.unified_sequence import (  # noqa: E402
+    generate_unified_sequence_steps as _envelope_steps,
+)
+from utils.to_xml.step_fades import parse_step_values  # noqa: E402
+
+#: Non-default travel, so the range source matters (aim and convert).
+YOKE_RANGES = (630.0, 265.0)
+
+
+def _yoke_def(model, fine):
+    names = ["Dimmer", "Pan", "Tilt"] + (["Pan Fine", "Tilt Fine"]
+                                         if fine else [])
+    presets = {"Dimmer": "IntensityMasterDimmer", "Pan": "PositionPan",
+               "Tilt": "PositionTilt", "Pan Fine": "PositionPanFine",
+               "Tilt Fine": "PositionTiltFine"}
+    return {"manufacturer": "TestMfr", "model": model,
+            "physical": {"pan_max": YOKE_RANGES[0],
+                         "tilt_max": YOKE_RANGES[1]},
+            "channels": [{"name": n, "preset": presets[n], "group": "",
+                          "capabilities": []} for n in names],
+            "modes": [{"name": "Standard",
+                       "channels": [{"number": i, "name": n}
+                                    for i, n in enumerate(names)]}]}
+
+
+class _NoSend:
+    def send_dmx(self, *args, **kwargs):     # pragma: no cover
+        raise RuntimeError("never sends")
+
+
+class _WireRig:
+    """Two converted movers, a show-playback DMXManager (safe idle on)
+    and the arbiter's hardware pass as the oracle."""
+
+    def __init__(self, monkeypatch, fine=True, flipped=True,
+                 invert=False):
+        import utils.yoke as yoke
+        model = "YokeFine" if fine else "YokeCoarse"
+        self.n_channels = 5 if fine else 3
+        self.fixtures = [
+            Fixture(universe=1, address=1 + i * 20, manufacturer="TestMfr",
+                    model=model, name=f"YK{i}", group="Lane",
+                    current_mode="Standard",
+                    available_modes=[FixtureMode(
+                        name="Standard", channels=self.n_channels)],
+                    type="MH", x=float(i) - 0.5, y=0.0, z=4.0,
+                    invert_pan=invert, invert_tilt=invert)
+            for i in range(2)]
+        monkeypatch.setitem(yoke._YOKE_CACHE,
+                            ("TestMfr", model, "Standard"), (True, flipped))
+        self.defs = {f"TestMfr_{model}": _yoke_def(model, fine)}
+        self.config = _config(self.fixtures)
+        self.config.spots = {"Mark": Spot(name="Mark", x=1.0, y=-2.0,
+                                          z=0.0)}
+        self.manager = DMXManager(self.config, self.defs)
+        self.arbiter = OutputArbiter(sender=_NoSend())
+        self.id_map = {(f.universe, f.address): 40 + i
+                       for i, f in enumerate(self.fixtures)}
+
+    def wire(self, envelopes, time_s):
+        """{(fixture id, channel): byte} the node gets (channels 1..)."""
+        manager = self.manager
+        manager.clear_active_blocks()
+        manager.schedule_lane("L", self.fixtures, envelopes, time_s)
+        manager.update_dmx(time_s)
+        frame = self.arbiter._hardware_frame(
+            {u: bytearray(b) for u, b in manager.dmx_state.items()},
+            manager.fixture_maps)
+        out = {}
+        for fixture in self.fixtures:
+            fmap = manager.fixture_maps[fixture.name]
+            fid = self.id_map[(fixture.universe, fixture.address)]
+            for ch in range(1, self.n_channels):
+                universe, channel = fmap.get_absolute_address(ch)
+                out[(fid, ch)] = frame[universe][channel]
+        return out
+
+    def lane_export(self, envelopes, collapse=False):
+        sampler = LaneSampler(envelopes)
+        (segment,) = lane_segments(envelopes)
+        return generate_lane_segment_steps(
+            self.fixtures, self.id_map, self.defs, sampler, segment,
+            bpm=120.0, all_lane_fixtures=self.fixtures, config=self.config,
+            collapse=collapse)
+
+    def envelope_export(self, env):
+        steps = _envelope_steps(
+            self.fixtures, self.id_map, self.defs, env, 120.0,
+            all_lane_fixtures=self.fixtures, config=self.config)
+        return steps, int(envelope_bounds(env)[0] * 1000)
+
+    def mismatches(self, envelopes, steps, start_ms):
+        """Export vs wire at every step's sample instant (a FadeIn step
+        where it reaches its values)."""
+        seg_start = min(envelope_bounds(env)[0] for env in envelopes)
+        bad, at = [], start_ms
+        for step in steps:
+            fade = int(step.get("FadeIn", "0"))
+            t = max((at + fade) / 1000.0, seg_start)
+            at += fade + int(step.get("Hold", "0"))
+            got = parse_step_values(step.text)
+            for key, value in self.wire(envelopes, t).items():
+                if got.get(key, 0) != value:
+                    bad.append((round(t, 3), key, got.get(key, 0), value))
+        return bad
+
+
+YOKE_SHAPES = sorted(MOVEMENT_REGISTRY)
+
+
+class TestYokeWireParity:
+    @pytest.mark.parametrize("invert", [False, True],
+                             ids=["plain", "inverted"])
+    @pytest.mark.parametrize("fine", [True, False],
+                             ids=["fine", "coarse_only"])
+    @pytest.mark.parametrize("shape", YOKE_SHAPES)
+    def test_every_shape_matches_the_wire(self, monkeypatch, shape, fine,
+                                          invert):
+        rig = _WireRig(monkeypatch, fine=fine, invert=invert)
+        env = _env(_movement_block(effect_type=shape, end_time=4.0,
+                                   phase_offset_enabled=True,
+                                   phase_offset_degrees=60.0))
+        steps, start_ms = rig.envelope_export(env)
+        assert steps
+        bad = rig.mismatches([env], steps, start_ms)
+        assert not bad, bad[:6]
+        steps, start_ms = rig.lane_export([env])
+        bad = rig.mismatches([env], steps, start_ms)
+        assert not bad, bad[:6]
+
+    @pytest.mark.parametrize("flipped", [True, False],
+                             ids=["hanging_chain", "standing_chain"])
+    def test_spot_aimed_figure_matches_the_wire(self, monkeypatch,
+                                                flipped):
+        """A spot-centred figure: the aim runs at the definition's own
+        ranges on both sides (one range source)."""
+        rig = _WireRig(monkeypatch, flipped=flipped)
+        env = _env(_movement_block(effect_type="circle", end_time=4.0,
+                                   target_spot_name="Mark"))
+        steps, start_ms = rig.envelope_export(env)
+        bad = rig.mismatches([env], steps, start_ms)
+        assert not bad, bad[:6]
+
+    @pytest.mark.parametrize("fine", [True, False],
+                             ids=["fine", "coarse_only"])
+    def test_movement_crossfade_matches_the_wire(self, monkeypatch, fine):
+        rig = _WireRig(monkeypatch, fine=fine)
+        a = _env(_movement_block(end_time=6.0, effect_type="circle"))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 effect_type="static", pan=220.0,
+                                 tilt=30.0, crossfade=True))
+        steps, start_ms = rig.lane_export([a, b])
+        bad = rig.mismatches([a, b], steps, start_ms)
+        assert not bad, bad[:6]
+        # Collapsed as exported, still exact at the sample instants.
+        steps, start_ms = rig.lane_export([a, b], collapse=True)
+        bad = rig.mismatches([a, b], steps, start_ms)
+        assert not bad, bad[:6]
+
+    def test_fine_bytes_are_written_where_the_mode_has_them(
+            self, monkeypatch):
+        rig = _WireRig(monkeypatch, fine=True)
+        env = _env(_movement_block(effect_type="circle", end_time=2.0))
+        steps, _ = rig.envelope_export(env)
+        written = set()
+        for step in steps:
+            written |= {ch for _, ch in parse_step_values(step.text)}
+        assert {1, 2, 3, 4} <= written
+        coarse = _WireRig(monkeypatch, fine=False)
+        steps, _ = coarse.envelope_export(env)
+        assert all(ch < 3 for step in steps
+                   for _, ch in parse_step_values(step.text))
+
+    def test_full_turn_alias_flips_at_the_same_step(self, monkeypatch):
+        """A solver sweep across the pan alias boundary (solver pan 170
+        to 171 at these ranges' 540 degree sibling: the converted pan
+        swings a full turn): the export swings on the same step as the
+        wire, and on that step only."""
+        rig = _WireRig(monkeypatch)
+        a = _env(_movement_block(end_time=6.0, effect_type="static",
+                                 pan=120.0, tilt=127.0))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 effect_type="static", pan=230.0,
+                                 tilt=127.0, crossfade=True))
+        steps, start_ms = rig.lane_export([a, b])
+        fid = 40
+        seg_start = min(envelope_bounds(env)[0] for env in (a, b))
+        pan_range = YOKE_RANGES[0]
+        export_jumps, wire_jumps = [], []
+        previous = None
+        at = start_ms
+        for idx, step in enumerate(steps):
+            t = max(at / 1000.0, seg_start)
+            at += int(step.get("FadeIn", "0")) + int(step.get("Hold", "0"))
+            got = parse_step_values(step.text)
+            wire = rig.wire([a, b], t)
+            pans = ((got.get((fid, 1), 0) << 8) | got.get((fid, 3), 0),
+                    (wire[(fid, 1)] << 8) | wire[(fid, 3)])
+            if previous is not None:
+                for jumps, now, before in ((export_jumps, pans[0],
+                                            previous[0]),
+                                           (wire_jumps, pans[1],
+                                            previous[1])):
+                    if abs(now - before) / 65535.0 * pan_range >= 270.0:
+                        jumps.append(idx)
+            previous = pans
+        assert wire_jumps, "the sweep must cross the alias boundary"
+        assert export_jumps == wire_jumps
+
+    def test_no_fade_step_moves_a_fine_byte(self, monkeypatch):
+        """QLC+ fades coarse and fine as separate channels: a FadeIn
+        step must never change a fine byte (step_fades hold_keys)."""
+        rig = _WireRig(monkeypatch)
+        lanes = [
+            [_env(_movement_block(end_time=6.0, effect_type="static",
+                                  pan=60.0, tilt=200.0)),
+             _env(_movement_block(start_time=4.0, end_time=10.0,
+                                  effect_type="static", pan=90.0,
+                                  tilt=190.0, crossfade=True))],
+            [_env(_movement_block(end_time=6.0, effect_type="circle")),
+             _env(_movement_block(start_time=4.0, end_time=10.0,
+                                  effect_type="static", pan=220.0,
+                                  tilt=30.0, crossfade=True))],
+        ]
+        for lane in lanes:
+            steps, _ = rig.lane_export(lane, collapse=True)
+            previous = None
+            for step in steps:
+                values = parse_step_values(step.text)
+                if previous is not None and int(step.get("FadeIn", "0")):
+                    for key in values.keys() | previous.keys():
+                        if key[1] in (3, 4):
+                            assert values.get(key, 0) == \
+                                previous.get(key, 0), key
+                previous = values

@@ -25,6 +25,12 @@ changes what plays at a sample instant by more than ``tolerance``:
   ``S_r``: the previous emitted step's values. Every sample ``m`` in
   the run must lie within ``tolerance`` of that line, which includes
   continuity at ``S_r``.
+- A channel listed in ``hold_keys`` must hold ONE value across the
+  whole run, the output before it included. The export lists the fine
+  pan/tilt channels there (docs/yoke-export-parity-plan.md): QLC+ fades
+  coarse and fine as separate channels, so a fade in which a fine byte
+  moves is not the 16-bit line it samples on, whatever the samples
+  say. The fine byte stays sampled.
 - At the very first step of a sequence the output before it is not
   known (QLC+ fades a starting sequence from whatever is on the wire).
   A run may start there only when ``allow_dark_start`` says every
@@ -39,7 +45,7 @@ a fade from 0 whose first step dropped the zero is still a fade from 0.
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 Values = Dict[Tuple[int, int], int]
 
@@ -109,11 +115,24 @@ def _on_line(origin: Values, origin_ms: int, target: Values, target_ms: int,
     return True
 
 
+def _holds(origin: Values, samples: Sequence[Tuple[int, Values]],
+           hold_keys: Optional[Set[Tuple[int, int]]]) -> bool:
+    """True when every key of ``hold_keys`` keeps the origin's value at
+    every sample (absent = 0)."""
+    for key in hold_keys or ():
+        value = origin.get(key, 0)
+        if any(values.get(key, 0) != value for _, values in samples):
+            return False
+    return True
+
+
 def collapse_linear_runs(steps: Sequence[ET.Element], times_ms: Sequence[int],
                          cut_points_ms: Sequence[int],
                          regions_ms: Sequence[Tuple[int, int]],
                          allow_dark_start: bool = False,
-                         tolerance: float = TOLERANCE) -> List[ET.Element]:
+                         tolerance: float = TOLERANCE,
+                         hold_keys: Optional[Set[Tuple[int, int]]] = None
+                         ) -> List[ET.Element]:
     """Collapse the linear pieces of a SAMPLED step list (all FadeIn 0,
     ``times_ms[i]`` the start of ``steps[i]``) into fade steps; see the
     module docstring. Returns a new list (Numbers are renumbered by
@@ -159,6 +178,8 @@ def collapse_linear_runs(steps: Sequence[ET.Element], times_ms: Sequence[int],
             best = None
             while origin is not None and j is not None:
                 samples = [(times_ms[m], values[m]) for m in range(i, j + 1)]
+                if not _holds(origin, samples, hold_keys):
+                    break
                 if not _on_line(origin, times_ms[i], values[j], times_ms[j],
                                 samples, tolerance):
                     break

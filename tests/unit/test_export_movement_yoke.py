@@ -29,6 +29,7 @@ from utils.yoke import (
     export_solver_aim_dmx,
     fixture_yoke,
     solver_to_gdtf_axes,
+    wire_pan_tilt,
 )
 
 
@@ -72,28 +73,35 @@ def qxf_mover(monkeypatch):
 class TestConvertSolverDmx:
     def test_identity_without_a_definition(self):
         fixture = _fixture("NoSuchMfr_identity")
-        assert convert_solver_dmx(fixture, 200, 40) == (200, 40)
+        assert convert_solver_dmx(fixture, 200, 40) == (200, None, 40, None)
         # Fractional and out-of-range inputs clamp to sane bytes.
-        assert convert_solver_dmx(fixture, 300.7, -5) == (255, 0)
+        assert convert_solver_dmx(fixture, 300.7, -5) == (255, None, 0,
+                                                          None)
 
     def test_converts_like_the_pure_function(self, qxf_mover):
-        # Solver pan 30 deg / tilt 60 deg encoded 8-bit, converted,
-        # decoded: must match solver_to_gdtf_axes within the 8-bit
-        # quantisation (540/255 ~ 2.1 deg per pan step).
+        # A solver byte pair decodes the way the wire does (16 bits,
+        # coarse * 256 + fine), converts with solver_to_gdtf_axes and
+        # encodes 16 bits: equal to the pure function within the 16-bit
+        # rounding.
         from utils.orientation import pan_tilt_to_dmx
         pan_dmx, tilt_dmx = pan_tilt_to_dmx(30.0, 60.0, 540.0, 270.0)
-        got_pan, got_tilt = convert_solver_dmx(qxf_mover, pan_dmx,
-                                               tilt_dmx)
+        got = convert_solver_dmx(qxf_mover, pan_dmx, tilt_dmx,
+                                 fine=(0, 0))
         want_pan_deg, want_tilt_deg = solver_to_gdtf_axes(
-            30.0, 60.0, flipped=True)
-        got_pan_deg = (got_pan - 127.0) / 127.0 * 270.0
-        got_tilt_deg = (got_tilt - 127.0) / 127.0 * 135.0
-        assert abs(got_pan_deg - want_pan_deg) < 2.5
-        assert abs(got_tilt_deg - want_tilt_deg) < 1.5
+            (pan_dmx * 256 / 65535.0 - 0.5) * 540.0,
+            (tilt_dmx * 256 / 65535.0 - 0.5) * 270.0, flipped=True)
+        got_pan_deg = ((got.pan * 256 + got.pan_fine) / 65535.0
+                       - 0.5) * 540.0
+        got_tilt_deg = ((got.tilt * 256 + got.tilt_fine) / 65535.0
+                        - 0.5) * 270.0
+        assert abs(got_pan_deg - want_pan_deg) < 0.01
+        assert abs(got_tilt_deg - want_tilt_deg) < 0.01
 
     def test_matches_the_wire_conversion(self, qxf_mover):
         """Export step == arbiter hardware pass for the same solver
-        pair (within one coarse step of 16-bit vs 8-bit rounding)."""
+        pair, coarse and fine, byte for byte: native writes the solver
+        coarse byte (the fine byte is whatever its frame holds there,
+        0 or the safe idle 127), the arbiter converts the frame."""
         class _Map:
             universe = 1
             pan_channels = [0]
@@ -106,19 +114,18 @@ class TestConvertSolverDmx:
             def get_absolute_address(self, offset):
                 return (1, offset)
 
-        from utils.orientation import pan_tilt_to_dmx16
-        for solver_pan_deg, solver_tilt_deg in (
-                (0.0, 0.0), (30.0, 60.0), (-100.0, 20.0), (200.0, -40.0)):
-            buf = bytearray(512)
-            pc, pf, tc, tf = pan_tilt_to_dmx16(
-                solver_pan_deg, solver_tilt_deg, 540.0, 270.0)
-            buf[0], buf[1], buf[2], buf[3] = pc, pf, tc, tf
-            apply_yoke_to_universe(buf, _Map(), flipped=True)
-
-            export_pan, export_tilt = convert_solver_dmx(
-                qxf_mover, pc, tc)   # the 8-bit coarse pair
-            assert abs(export_pan - buf[0]) <= 1, solver_pan_deg
-            assert abs(export_tilt - buf[2]) <= 1, solver_tilt_deg
+        for solver_pan, solver_tilt in (
+                (127.0, 127.0), (150.4, 210.9), (60.2, 140.0),
+                (222.7, 90.5), (0.0, 255.0)):
+            for fine in (0, 127):
+                buf = bytearray(512)
+                buf[0], buf[1] = int(solver_pan), fine
+                buf[2], buf[3] = int(solver_tilt), fine
+                apply_yoke_to_universe(buf, _Map(), flipped=True)
+                got = convert_solver_dmx(qxf_mover, solver_pan,
+                                         solver_tilt, ranges=(540.0, 270.0),
+                                         fine=(fine, fine))
+                assert tuple(got) == tuple(buf[:4]), (solver_pan, fine)
 
 
 def _spot_config(fixture):
@@ -162,8 +169,18 @@ class TestSampledMovementSteps:
         want = export_aim_dmx(
             qxf_mover, qxf_mover.get_effective_z(group),
             (1.0, -2.0, 0.0), mounting, yaw, pitch, roll)
-        assert abs(got[0] - want[0]) <= 1
-        assert abs(got[1] - want[1]) <= 1
+        # The one-shot aim (preset scenes, VC) still encodes its own
+        # way: within 2 values, the tilt bias documented in
+        # docs/yoke-export-parity-plan.md (Stage 2 aligns it).
+        assert abs(got[0] - want[0]) <= 2
+        assert abs(got[1] - want[1]) <= 2
+        # The sequence step itself is the native wire of the solver aim.
+        solver = export_solver_aim_dmx(
+            qxf_mover, qxf_mover.get_effective_z(group),
+            (1.0, -2.0, 0.0), mounting, yaw, pitch, roll)
+        wire = wire_pan_tilt(solver[0], None, solver[1], None,
+                             540.0, 270.0, flipped=True)
+        assert got == (wire.pan, wire.tilt)
 
     def test_pattern_steps_convert_the_whole_step(self, qxf_mover):
         """A circle step must equal convert(solver_centre + offset),
@@ -188,23 +205,28 @@ class TestSampledMovementSteps:
                                        centre[1] + 20.0 * math.sin(t)))
             want = convert_solver_dmx(qxf_mover, solver_pan, solver_tilt)
             got = self._sample(config, qxf_mover, block, time_s)
-            assert got == want, time_s
+            assert got == (want.pan, want.tilt), time_s
 
         # And the old mixed-space frame is NOT what we emit: over the
         # cycle the converted-centre-plus-solver-offset trace diverges
         # from the converted-step trace (individual phases can
-        # coincide within a byte; the figure as a whole must not).
-        converted_centre = convert_solver_dmx(qxf_mover, *centre)
+        # coincide within a byte; the figure as a whole must not). The
+        # wide figure leaves the region where the conversion is close
+        # to a translation (the narrow one above stays inside it).
+        wide = _movement_block("circle", pan_amplitude=80.0,
+                               tilt_amplitude=60.0)
+        converted = convert_solver_dmx(qxf_mover, *centre)
+        converted_centre = (converted.pan, converted.tilt)
         diverged = False
-        for time_s in (0.5, 1.0, 2.0, 2.5, 3.5, 5.0, 6.5, 7.5):
+        for time_s in [i * 0.25 for i in range(32)]:
             t = 2 * math.pi * total_cycles * (time_s / 8.0)
             mixed = (int(max(0.0, min(255.0,
                                       converted_centre[0]
-                                      + 30.0 * math.cos(t)))),
+                                      + 80.0 * math.cos(t)))),
                      int(max(0.0, min(255.0,
                                       converted_centre[1]
-                                      + 20.0 * math.sin(t)))))
-            if self._sample(config, qxf_mover, block, time_s) != mixed:
+                                      + 60.0 * math.sin(t)))))
+            if self._sample(config, qxf_mover, wide, time_s) != mixed:
                 diverged = True
                 break
         assert diverged, "per-step conversion must reshape the figure"

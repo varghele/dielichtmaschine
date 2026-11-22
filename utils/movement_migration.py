@@ -52,8 +52,7 @@ _EPS = 1e-9
 def solver_dmx_to_degrees(pan_dmx: float, tilt_dmx: float,
                           pan_range: float, tilt_range: float
                           ) -> Tuple[float, float]:
-    """Inverse of pan_tilt_to_dmx's 8-bit encode (127 = centre) - the
-    same decode utils/yoke.convert_solver_dmx uses."""
+    """Inverse of pan_tilt_to_dmx's 8-bit encode (127 = centre)."""
     pan_deg = (float(pan_dmx) - 127.0) / 127.0 * (pan_range / 2.0)
     tilt_deg = (float(tilt_dmx) - 127.0) / 127.0 * (tilt_range / 2.0)
     return pan_deg, tilt_deg

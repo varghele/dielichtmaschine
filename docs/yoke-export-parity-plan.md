@@ -1,7 +1,7 @@
 # Yoke pan/tilt: export parity with native output (plan, 2026-11-22)
 
-Status: all stages approved by the user (2026-11-22). Stage 0 done
-(see the Status log at the end). Follows D16 of
+Status: all stages approved by the user (2026-11-22). Stages 0 and 1
+done (see the Status log at the end). Follows D16 of
 `docs/timeline-ramps-plan.md`: after it, pan/tilt of yoke-converted
 movers is the one place where the `.qxw` export and the app's own output
 still differ. Everything else matches native exactly at every export
@@ -19,8 +19,13 @@ The two sides do that conversion differently.
 `_hardware_frame` -> `utils/yoke.apply_yoke_to_universe`):
 
 1. The solver value (a float) is TRUNCATED to an 8-bit byte,
-   `int(pan)`, and written to the coarse channel only. DMXManager writes
-   no fine byte, so the fine channel is 0.
+   `int(pan)`, and written to the coarse channel only. The movement
+   writes no fine byte. (Correction found in Stage 1: in show playback
+   the fine channel is NOT 0. The playback DMXManager runs with
+   `emit_safe_idle=True` and claims 127 on every mover's fine channels
+   each frame, and the movement leaves that in place, so the arbiter
+   decodes `coarse * 256 + 127`. Only the Live engine's private managers
+   run without the idle state, and there the fine byte is 0.)
 2. The arbiter decodes coarse plus fine as 16 bits,
    `((coarse * 256 + fine) / 65535 - 0.5) * range`. Byte 127 is
    -0.5/255 of the range, not 0.
@@ -288,3 +293,68 @@ fixtures that have fine channels.
   when the census renders with the first song's manager or samples
   off the step instant). No behaviour change: rig and show export
   hashes unchanged.
+- 2026-11-22, Stage 1: one wire conversion for both sides.
+  `utils/yoke.wire_pan_tilt` is the per-mover arithmetic of the
+  arbiter's hardware pass, pure (`WirePanTilt`: pan, pan fine, tilt,
+  tilt fine); `apply_yoke_to_universe` reads the buffer, calls it and
+  writes back. `convert_solver_dmx` truncates like `_write_movement`
+  (clamp, `int`; same bytes as `int` then `set_dmx_value`'s clamp) and
+  calls it; the export (`unified_sequence.movement_wire`) passes the
+  fine input and the ranges, and `_fixture_parts` writes
+  `PositionPanFine` / `PositionTiltFine` where the conversion returns a
+  fine byte. `step_fades.collapse_linear_runs` takes `hold_keys` (the
+  track's fine pan/tilt channels, `_fine_channel_keys`): a run in which
+  one of them changes never becomes a fade. Native unchanged: native
+  frames on a 50 ms grid across every song of every demo show and rig,
+  the reference and the fixtures (internal and wire, with and without
+  the safe idle state), 0 of 1683852 changed. Census after the stage:
+  pan and tilt exact16 on every sample of every file (SBD 17134, the
+  demos and fixtures likewise), mean and max error 0, and every full and
+  half pan swing on the same step on both sides. No exception remains.
+  Design decisions:
+  - **The fine input is the safe idle 127, not 0** (item 2 said 0).
+    Native is the reference, and show playback claims 127 on the fine
+    channels under a movement (see the correction under "What differs
+    today"); with 0 the census found the coarse pan off by one at
+    roughly half the samples of every fine-channel mover. The value is
+    one constant, `dmx_manager.SAFE_IDLE_PAN_TILT`, which the safe idle
+    state writes and the export reads. A mode without a fine channel
+    decodes with 0, like the wire. The census and the new tests render
+    native with the idle state on (it rendered with it off at Stage 0,
+    which matches the Live engine, not show playback). When Stage 4 lets
+    native write the solver's fine byte, the export passes that instead.
+  - **ONE range source:** `yoke.definition_ranges(fixture_def)` is the
+    rule (Focus PanMax/TiltMax, 540/270 when absent or 0);
+    `FixtureChannelMap` takes its ranges through it, and the export's
+    movement path (the solver aims at spots, points and planes, and the
+    conversion) uses it on the same definition dict native gets.
+    `_physical_ranges` (library definition, same defaults) stays for
+    callers without a dict (the one-shot `export_aim_dmx`, Stage 2).
+    Checked: the dict and library ranges agree for every fixture model
+    of every demo, the reference and the fixtures.
+  - **Which fixtures get fine bytes:** exactly those the arbiter
+    rewrites (a resolved yoke chain or an inverted pan/tilt) and whose
+    mode has the fine channel. A fixture the arbiter leaves alone
+    exports its truncated coarse bytes as before.
+  - `convert_solver_dmx` now returns a `WirePanTilt` (four values, a
+    fine of None where none is written); `sample_movement_at_time` keeps
+    its (pan, tilt) shape for its callers and the new
+    `sample_movement_wire` carries the fine bytes.
+  - `test_export_movement_yoke.py`: the old "static step within one
+    value of the one-shot aim" check now allows 2 (the one-shot aim is
+    Stage 2's) and pins the step to the wire exactly; the mixed-frame
+    check uses a wide figure, because the narrow one stays where the
+    conversion is close to a translation and the exact conversion no
+    longer diverges there.
+  Export hashes: the rigs unchanged; changed are `band_midsize`,
+  `club_band`, `dj_edm`, `festival_mainstage`, `SBD_touring`,
+  `legacy_band_midsize` and `ramps_crossfade` (counts in the CHANGELOG);
+  only pan, tilt and their fine channels change. Tests:
+  `TestYokeWireParity` in `tests/unit/test_export_live_parity.py`
+  (every movement shape on a converted mover with and without fine
+  channels, plain and inverted, a spot-aimed figure on hanging and
+  standing chains, a movement crossfade collapsed and not, the
+  full-turn alias on the same step, no fade step moving a fine byte;
+  all but the fade guard fail on the Stage 0 code), `TestHoldKeys` in
+  `tests/unit/test_step_fades.py`, `tests/unit/test_yoke_parity_census.py`
+  (the fixture's converted mover exact16 everywhere).

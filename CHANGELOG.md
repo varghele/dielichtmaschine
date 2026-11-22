@@ -15,7 +15,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 - **Yoke parity census for developers.** `scripts/yoke_parity_census.py`
   compares the exported pan/tilt of every mover with a real yoke (coarse and
-  fine) with what native output puts on the wire, at every export sample
+  fine) with what native show playback puts on the wire, at every export sample
   instant, and counts the full-turn and half-turn pan swings on each side
   (`docs/yoke-export-parity-plan.md`, Stage 0, which records the baseline).
   Run it as `python scripts/yoke_parity_census.py [FILES...]`; without
@@ -282,6 +282,39 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   every fallback stays as it was.
 
 ### Fixed
+
+- **Moving heads aim in the QLC+ export exactly where the app aims them.**
+  A mover with a real yoke (every mover whose definition resolves: the
+  Hero Spot 60, MAC Aura and MagicBlade R in the demos) is aimed in the
+  app's own convention and converted to the real yoke on its way to the
+  node. The export did that conversion with its own arithmetic: it read
+  the aim with another centre, encoded 8 bits only and never wrote the
+  fine channels, so the exported tilt sat 1 to 2 values above the app's
+  output almost everywhere (0.7 to 1.5 degrees on the Hero Spot 60, up to
+  7.7 degrees on the MagicBlade R), the pan was often one value off, and
+  during a figure the head swung its full turn at other moments than in
+  the app. The export now converts each step with the very function the
+  app's output uses (`utils/yoke.wire_pan_tilt`), from the same byte the
+  app writes, and writes pan fine and tilt fine wherever the fixture mode
+  has them; a step that fades never moves a fine channel. Pan and tilt
+  now match the app's output exactly, coarse and fine, at every step
+  (`scripts/yoke_parity_census.py`). This changes the exported `.qxw` of
+  every project with such movers; pan, tilt and their fine channels are
+  the only values that change: `demos/shows/band_midsize.lms` 12 of 45
+  effects, 738 steps (2338 stay 2338), 3257 pan/tilt values plus 4306
+  fine values; `club_band.lms` 7 of 28 effects, 391 steps (1286 stay
+  1286), 1096 plus 1480; `dj_edm.lms` 14 of 33 effects, 902 steps (1701
+  become 1691), 8228 plus 11082; `festival_mainstage.lms` 42 of 61
+  effects, 2740 steps (3624 become 3632), 26303 plus 38863;
+  `demos/reference/SBD_touring.yaml` (no fine channels) 56 of 846
+  effects, 14738 steps (77351 become 77325), 19853 values;
+  `tests/fixtures/ramps_crossfade.lms` 1 of 5 effects, 51 steps (146 stay
+  146), 112 plus 152; and `tests/fixtures/legacy_band_midsize.yaml` like
+  `band_midsize`. `theatre_static.lms` (no movers) and the demo rigs
+  export byte-identically: preset scenes and Virtual Console aims are not
+  part of this fix. The app's own output (playback, Live, Render Video)
+  is unchanged. An older QLC+ workspace imported over a new export keeps
+  its fine channels at 0; there is nothing to migrate.
 
 - **A dimmer level with a fraction exports at the value the app plays.**
   The app turns a block's level times the effect's momentary factor into a

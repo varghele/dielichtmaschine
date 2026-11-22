@@ -1,6 +1,8 @@
 # tests/unit/test_yoke_parity_census.py
 """scripts/yoke_parity_census.py (docs/yoke-export-parity-plan.md,
-Stage 0): the export vs native-wire pan/tilt census keeps running.
+Stage 0): the export vs native-wire pan/tilt census keeps running, and
+since Stage 1 it finds the export exact on the wire (coarse and fine)
+at every sample instant.
 
 The fixture is tests/fixtures/ramps_crossfade.lms: one Hero Spot 60
 lane with a movement crossfade (the lane-sampled export path). The
@@ -105,3 +107,19 @@ def test_matches_native_where_the_arbiter_only_inverts(census,
     for stats in (mover.pan, mover.tilt):
         assert stats.n > 0
         assert stats.exact == stats.n, (stats.off_by_one, stats.more)
+        assert stats.exact16 == stats.n
+
+
+def test_the_converted_mover_is_exact_on_the_wire(census):
+    """Stage 1: the export converts with the arbiter's own function
+    (utils/yoke.wire_pan_tilt), so the yoke-converted Hero Spot 60 of
+    the fixture matches the wire coarse AND fine at every instant, and
+    swings a full turn on exactly the steps native does."""
+    mover = census.census_file(FIXTURE)[MOVER]
+    for stats in (mover.pan, mover.tilt):
+        assert stats.n > 0 and stats.has_fine
+        assert stats.exact16 == stats.n, (stats.off_by_one, stats.more)
+        assert stats.deg_max == 0.0
+    flips = mover.flips
+    assert flips.native["full"] > 0
+    assert flips.native == flips.export == flips.both

@@ -193,3 +193,49 @@ class TestMergeKeepsFadeTimes:
         # the 200 ms fade to the values already reached is a hold
         assert _shape(merged) == [(400, 500), (0, 50)]
         assert [s.get("Number") for s in merged] == ["0", "1"]
+
+
+class TestHoldKeys:
+    """A channel in ``hold_keys`` (the export's fine pan/tilt channels,
+    docs/yoke-export-parity-plan.md) never changes inside a fade: QLC+
+    fades coarse and fine separately, so a moving fine byte stays
+    sampled even when every sample lies on the line."""
+
+    def _ramp(self, fine_step):
+        # channel 0 ramps 0..100, channel 7 (a fine byte) moves on a
+        # straight line too when fine_step is not 0.
+        levels = [0] + [10 * k for k in range(11)]
+        steps = [_step(v, 100, extra={7: 20 + fine_step * max(k - 1, 0)})
+                 for k, v in enumerate(levels)]
+        return steps, [i * 100 for i in range(len(levels))]
+
+    def test_a_moving_fine_byte_stays_sampled(self):
+        steps, times = self._ramp(fine_step=10)
+        args = dict(cut_points_ms=[100, 1100], regions_ms=[(100, 1100)])
+        free = collapse_linear_runs(steps, times, **args)
+        assert [f for f, _ in _shape(free) if f] == [1000]
+        held = collapse_linear_runs(steps, times, hold_keys={(1, 7)},
+                                    **args)
+        assert [f for f, _ in _shape(held) if f] == []
+        assert len(held) == len(steps)
+
+    def test_a_constant_fine_byte_still_collapses(self):
+        steps, times = self._ramp(fine_step=0)
+        held = collapse_linear_runs(
+            steps, times, cut_points_ms=[100, 1100],
+            regions_ms=[(100, 1100)], hold_keys={(1, 7)})
+        assert [f for f, _ in _shape(held) if f] == [1000]
+
+    def test_the_export_holds_the_fine_pan_tilt_channels(self,
+                                                         mock_fixture_def):
+        from config.models import Fixture, FixtureMode
+        from utils.to_xml.unified_sequence import _fine_channel_keys
+        fixture = Fixture(universe=1, address=1, manufacturer="TestMfr",
+                          model="TestModel", name="MH", group="G",
+                          current_mode="Standard",
+                          available_modes=[FixtureMode(name="Standard",
+                                                       channels=10)],
+                          type="MH")
+        keys = _fine_channel_keys([fixture], {(1, 1): 5},
+                                  {"TestMfr_TestModel": mock_fixture_def})
+        assert keys == {(5, 7), (5, 8)}
