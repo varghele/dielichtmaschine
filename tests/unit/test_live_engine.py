@@ -1009,12 +1009,15 @@ class TestMovementBinder:
         values, mask = layer.render(0.0)[1]
         assert mask[PAN] and mask[self.PAN_FINE]
         # Shape staged: the anchor claim yields to the orbit - the
-        # engine's coarse write reaches the frame and the fines are
-        # unclaimed again (a static aim on top would freeze the orbit).
+        # engine's write reaches the frame (a static aim on top would
+        # freeze the orbit). The movement writes its 16-bit value
+        # (docs/yoke-export-parity-plan.md Stage 4), so the fines are
+        # the engine's: the plane path aims at whole solver bytes,
+        # fine 0.
         state.stage_shape("circle")
         values, mask = layer.render(0.1)[1]
         assert mask[PAN]
-        assert mask[self.PAN_FINE] == 0
+        assert mask[self.PAN_FINE] and values[self.PAN_FINE] == 0
         expected = self._expected("circle", config.fixtures[0],
                                   (1.0, 1.5, 0.6), 0.0)
         assert (values[PAN], values[self.TILT]) == expected

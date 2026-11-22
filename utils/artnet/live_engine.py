@@ -426,10 +426,11 @@ class LiveMovementBinder:
     every group). PAUSE maps per running record onto that record's
     group slots.
 
-    Claims are pan/tilt coarse only (the playback movement path) -
-    shapes can run dark, and the busk layer suppresses its own static
-    position aim for covered groups (active_groups) so the orbit is
-    not frozen by the anchor claim.
+    Claims are pan/tilt, coarse and (where the mode has them) fine:
+    the playback movement path's 16-bit write. Shapes can run dark,
+    and the busk layer suppresses its own static position aim for
+    covered groups (active_groups) so the orbit is not frozen by the
+    anchor claim.
     """
 
     def __init__(self, state, engine: LiveEngine,

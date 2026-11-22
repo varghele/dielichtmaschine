@@ -1,8 +1,9 @@
 # Yoke pan/tilt: export parity with native output (plan, 2026-11-22)
 
-Status: all stages approved by the user (2026-11-22). Stages 0 to 3
-done (see the Status log at the end); Stage 3 changes native output and
-waits for the desk check under "Stage 3: desk check" below. Follows D16 of
+Status: all stages approved by the user (2026-11-22). Stages 0 to 4
+done (see the Status log at the end); Stages 3 and 4 change native
+output, and Stage 3 waits for the desk check under "Stage 3: desk
+check" below. Follows D16 of
 `docs/timeline-ramps-plan.md`: after it, pan/tilt of yoke-converted
 movers is the one place where the `.qxw` export and the app's own output
 still differ. Everything else matches native exactly at every export
@@ -303,6 +304,9 @@ fixtures that have fine channels.
   follows automatically (the same function, with the fine byte as
   input).
 - Worth doing for real-stage accuracy, but it is its own decision.
+- Done 2026-11-22 (Status log). Correction to the premise: in show
+  playback the fine byte under a movement was the safe idle 127, not 0
+  (found in Stage 1); only the Live engine's managers left it at 0.
 
 ## Decisions for the user
 
@@ -690,3 +694,110 @@ fixtures that have fine channels.
   `{}` (1 failure), `block.pan` and `block.tilt` dropped from the key
   (2), the spot coordinates dropped (2), `net_turns` forced to 0 (1).
   Export hashes and native output unchanged (no code change).
+- 2026-11-22, Stage 4: 16-bit solver output in native (native output
+  changes).
+  - **The change.** `utils/yoke.solver_dmx16(v)` is the split: the
+    solver value clamped to 0..255, `int(v * 256)`, so the coarse byte
+    is `int(v)` (what `_write_movement` wrote before) and the fine byte
+    the fraction in 1/256 of a step. `DMXManager._write_movement` writes
+    both, the fine byte on every fine channel the mode has, after the
+    speed limiter (which keeps stepping the float). The export calls the
+    same function: `convert_solver_dmx(fixture, pan, tilt, ranges,
+    fine_channels=(pan has fine, tilt has fine), pan_reference)` splits
+    the float and hands both bytes to `wire_pan_tilt`, and a fixture the
+    arbiter does not rewrite returns native's own bytes, fine included.
+    `solver_wire_pan` (the pan track's sample) splits the same way, and
+    the track's cache key carries the fine-channel flags instead of the
+    fine byte.
+  - Design decisions:
+    - **The split keeps the coarse byte.** `v * 256` (truncated) leaves
+      every coarse byte of the internal frame as it was; only fine
+      bytes change there (measured: 0 coarse changes in the internal
+      frames below). The other candidate, the 16-bit encode of the
+      solver's own degrees (`pan_tilt_to_dmx16` of `(v - 127) / 127 *
+      half range`, the Live pool's convention), would also move coarse
+      bytes and correct a separate, pre-existing difference between the
+      8-bit solver convention (127 is the centre) and the 16-bit decode
+      the arbiter and the 3D view use (32767.5 is the centre, so byte
+      127 reads about one step low). That is a change of convention, not
+      of precision, and is left as an open item.
+    - **Every mover with fine channels**, converted or not: the node
+      gets the fine byte either way, so the export writes it either way
+      (it wrote no fine channel for an unconverted mover before; native
+      then sent the idle 127 under it). A mode without the fine channel
+      is untouched (`SBD_touring`).
+    - **The safe idle byte stays** for movers no block moves (and the
+      visible state); a movement overwrites both bytes, so
+      `emit_safe_idle` no longer changes a movement frame and the Live
+      engine's managers write the same bytes as show playback. The
+      Live shapes therefore claim the fine channels now (they claimed
+      coarse only, so a show underneath leaked its fine byte into
+      them); `test_live_engine` follows.
+    - **Crossfades on fine-channel modes stay sampled**, unconverted
+      movers included: the fine byte now carries the blend's fraction,
+      and the `hold_keys` guard of Stage 1 keeps the run from becoming a
+      QLC+ fade that could not follow it. The D3 test of a static
+      crossfade collapsing to one fade now runs on a coarse-only mode
+      (`coarse_mover_rig`), and a new case pins the fine-channel
+      behaviour.
+  - **Consumers checked.** The 3D view and Render Video decode coarse
+    plus fine (`visualizer/renderer/components.py`, `emitters.py`,
+    the legacy `fixtures.py`): they now draw the sub-step pose, no code
+    change. No visual golden renders a `DMXManager` frame (they build
+    their DMX by hand): visual suite unchanged, 32 passed, 63 skipped,
+    as before. The Live POSITION pool, the pause look and the
+    preflight write their own 16-bit aims and are untouched; Auto mode
+    plays through the same `DMXManager` and gets the 16-bit write.
+  - **Measured** (scratch `native_frames4.py`, `s4_cmp.py`,
+    `s4_chandiff2.py`). Native instants on a 50 ms grid over every song
+    of every demo show, the reference and the fixtures, show playback
+    (safe idle on) and the Live engine's managers (off), internal frame
+    and wire: `SBD_touring` and `theatre_static` 0 changed; show
+    playback `band_midsize` and `legacy_band_midsize` 325 of 476,
+    `club_band` 325 of 476, `dj_edm` 475 of 476, `festival_mainstage`
+    475 of 476, `ramps_crossfade` 320 of 401 (Live managers: 320, 317,
+    466, 470 and 34; there the old fine byte was 0, so whole-step
+    values are unchanged). Internal frames: fine bytes only. Wire: pan,
+    tilt and fine bytes only (coarse changes in 296, 230, 376, 451 and
+    136 of those instants). Full-turn swings on that grid (show
+    playback): `dj_edm` 18 to 20 and `festival_mainstage` 37 to 39,
+    all at a hand-over from one block to the next (the Stage 3
+    category whose neighbour the block cannot know; the value at the
+    boundary moved by a fraction of a step, tipping which alias the
+    end or start sits on), in-block counts unchanged. Census
+    (`scripts/yoke_parity_census.py`): pan and tilt exact16 at every
+    sample of every file and mover, mean and max error 0; sample
+    counts grow slightly (more steps stay sampled), half turns
+    unchanged except `dj_edm` MagicBlade R 82 to 88 on both sides, on
+    the same steps. Export hashes: the rigs, `SBD_touring` and
+    `theatre_static` unchanged; changed `band_midsize`, `club_band`,
+    `dj_edm`, `festival_mainstage`, `legacy_band_midsize` and
+    `ramps_crossfade`, only pan, tilt and their fine values inside
+    Sequences (every byte outside the Sequences identical; counts in
+    the CHANGELOG).
+  - Tests: `tests/unit/test_movement_16bit.py` (the split; native
+    fractional and whole-step aims in show playback and the Live
+    engine's managers; an idle mover keeps the idle bytes; a figure
+    moves the fine bytes; a coarse-only mode unchanged; the speed
+    limiter on the float), `TestSolver16BitParity` in
+    `tests/unit/test_export_live_parity.py` (unconverted movers export
+    native's fine bytes for every shape and a crossfade, collapsed or
+    not; the wire carries the fraction; a converted wire resolves a
+    quarter step) and
+    `test_movement_crossfade_with_fine_channels_stays_sampled`. Run on
+    the Stage 3 code (with only `solver_dmx16` added so the modules
+    import), every native and parity case fails except the coarse-only
+    and idle guards (20 failures).
+    `tests/unit/test_export_movement_yoke.py` and `test_live_engine.py`
+    follow the new bytes.
+  - Open items: (1) whole-step aims. The solver's own aim at a spot,
+    point or plane is truncated to a whole byte upstream
+    (`pan_tilt_to_dmx` in `_point_center`, the spot and plane paths,
+    and the export's `export_solver_aim_dmx`), so a static target aim
+    gets fine 0 and lands up to a step below the solved angle, where the
+    idle 127 used to put it near the middle of that step. Carrying the
+    aim as a float would give target aims the full precision too, but
+    moves coarse bytes of every target-aimed figure (coarse-only modes
+    included), so it is its own change. (2) The 8-bit/16-bit centre
+    convention above. (3) The desk check of Stage 3 now also covers
+    Stage 4 (same bench, same blocks).

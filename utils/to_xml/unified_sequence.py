@@ -454,11 +454,11 @@ def movement_ranges(fixture_def):
 
 
 def _wire_fine(channels_dict):
-    """Per axis, the fine byte native's frame holds under a movement:
-    the safe idle byte where the mode has the fine channel, else None."""
-    from utils.artnet.dmx_manager import SAFE_IDLE_PAN_TILT
+    """Per axis, whether the mode has the fine channel, so native's
+    movement writes a fine byte there (DMXManager._write_movement,
+    Stage 4)."""
     channels_dict = channels_dict or {}
-    return tuple(SAFE_IDLE_PAN_TILT if channels_dict.get(preset) else None
+    return tuple(bool(channels_dict.get(preset))
                  for preset in ("PositionPanFine", "PositionTiltFine"))
 
 
@@ -467,15 +467,15 @@ def movement_wire(fixture, pan: float, tilt: float, fixture_def=None,
     """A solver-space (pan, tilt) -> the wire bytes (WirePanTilt: coarse
     and fine) native output sends for it (utils/yoke.convert_solver_dmx
     at the definition dict's ranges). A mode with fine channels
-    converts with the fine byte native's frame holds there (the safe
-    idle byte, which a movement leaves in place) and gets its fine
+    converts with the fine byte native's movement writes there (the
+    solver value's fraction, utils/yoke.solver_dmx16) and gets its fine
     bytes back; without ``channels_dict`` no fine channel is known.
     ``pan_reference`` is the block's pan track at this instant
     (:func:`movement_pan_reference`), which picks the pan alias."""
     from utils.yoke import convert_solver_dmx
     return convert_solver_dmx(fixture, pan, tilt,
                               ranges=movement_ranges(fixture_def),
-                              fine=_wire_fine(channels_dict),
+                              fine_channels=_wire_fine(channels_dict),
                               pan_reference=pan_reference)
 
 
@@ -933,8 +933,7 @@ def _fixture_parts(
     # the export used to light it full white).
 
     # Pan/Tilt: coarse bytes, then the fine bytes where the wire
-    # conversion gives them (the mode has the fine channel and the
-    # arbiter rewrites the fixture, see movement_wire).
+    # gives them (the mode has the fine channel, see movement_wire).
     if movement_values:
         pan, pan_fine, tilt, tilt_fine = movement_values
         for preset, value in (("PositionPan", pan),

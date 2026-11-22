@@ -25,6 +25,7 @@ from config.models import (
 from utils.yoke import (
     apply_yoke_to_universe,
     convert_solver_dmx,
+    solver_dmx16,
     export_aim_wire,
     export_solver_aim_dmx,
     fixture_yoke,
@@ -86,7 +87,7 @@ class TestConvertSolverDmx:
         from utils.orientation import pan_tilt_to_dmx
         pan_dmx, tilt_dmx = pan_tilt_to_dmx(30.0, 60.0, 540.0, 270.0)
         got = convert_solver_dmx(qxf_mover, pan_dmx, tilt_dmx,
-                                 fine=(0, 0))
+                                 fine_channels=(True, True))
         want_pan_deg, want_tilt_deg = solver_to_gdtf_axes(
             (pan_dmx * 256 / 65535.0 - 0.5) * 540.0,
             (tilt_dmx * 256 / 65535.0 - 0.5) * 270.0, flipped=True)
@@ -100,8 +101,8 @@ class TestConvertSolverDmx:
     def test_matches_the_wire_conversion(self, qxf_mover):
         """Export step == arbiter hardware pass for the same solver
         pair, coarse and fine, byte for byte: native writes the solver
-        coarse byte (the fine byte is whatever its frame holds there,
-        0 or the safe idle 127), the arbiter converts the frame."""
+        value at 16 bits (solver_dmx16, Stage 4), the arbiter converts
+        the frame."""
         class _Map:
             universe = 1
             pan_channels = [0]
@@ -117,15 +118,14 @@ class TestConvertSolverDmx:
         for solver_pan, solver_tilt in (
                 (127.0, 127.0), (150.4, 210.9), (60.2, 140.0),
                 (222.7, 90.5), (0.0, 255.0)):
-            for fine in (0, 127):
-                buf = bytearray(512)
-                buf[0], buf[1] = int(solver_pan), fine
-                buf[2], buf[3] = int(solver_tilt), fine
-                apply_yoke_to_universe(buf, _Map(), flipped=True)
-                got = convert_solver_dmx(qxf_mover, solver_pan,
-                                         solver_tilt, ranges=(540.0, 270.0),
-                                         fine=(fine, fine))
-                assert tuple(got) == tuple(buf[:4]), (solver_pan, fine)
+            buf = bytearray(512)
+            buf[0], buf[1] = solver_dmx16(solver_pan)
+            buf[2], buf[3] = solver_dmx16(solver_tilt)
+            apply_yoke_to_universe(buf, _Map(), flipped=True)
+            got = convert_solver_dmx(qxf_mover, solver_pan,
+                                     solver_tilt, ranges=(540.0, 270.0),
+                                     fine_channels=(True, True))
+            assert tuple(got) == tuple(buf[:4]), solver_pan
 
 
 def _spot_config(fixture):

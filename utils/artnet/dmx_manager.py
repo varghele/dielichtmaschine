@@ -14,6 +14,7 @@ from utils.yoke import (
     DEFAULT_TILT_RANGE as YOKE_DEFAULT_TILT_RANGE,
     definition_ranges,
     fixture_yoke,
+    solver_dmx16,
     solver_wire_pan,
 )
 from utils.pan_track import (
@@ -44,9 +45,9 @@ DEFAULT_TILT_RANGE = YOKE_DEFAULT_TILT_RANGE
 
 # The safe idle state's pan/tilt byte, coarse AND fine (centre). Show
 # playback claims it on every mover each frame; a movement block then
-# writes the coarse bytes only (_write_movement), so a mover with fine
-# channels plays its aim with this fine byte under it. The .qxw export
-# converts with the same fine byte (docs/yoke-export-parity-plan.md).
+# overwrites coarse and fine with its own 16-bit value (_write_movement,
+# docs/yoke-export-parity-plan.md Stage 4), so the idle byte only
+# reaches the wire on a mover no block moves.
 SAFE_IDLE_PAN_TILT = 127
 
 
@@ -1188,13 +1189,10 @@ class DMXManager:
                                         getattr(fixture_map, 'mode_name', ''))
         if not convert:
             return None
-        # The fine bytes the wire decodes under a movement: the safe
-        # idle byte where the frame claims it, else the cleared 0.
-        fine = tuple(
-            (SAFE_IDLE_PAN_TILT if self.emit_safe_idle else 0)
-            if offsets else None
-            for offsets in (fixture_map.pan_fine_channels,
-                            fixture_map.tilt_fine_channels))
+        # Per axis, whether the movement writes a fine byte the wire
+        # decodes (_write_movement, Stage 4).
+        fine = (bool(fixture_map.pan_fine_channels),
+                bool(fixture_map.tilt_fine_channels))
         progress, total_cycles = self._movement_phase(block, current_time)
         plane = (self._stage_planes.get(block.target_plane_name)
                  if block.target_plane_name and self._stage_planes else None)
@@ -1404,7 +1402,8 @@ class DMXManager:
 
     def _write_movement(self, fixture_map: FixtureChannelMap, pan: float,
                         tilt: float) -> None:
-        """Speed-limit (when enabled) and write pan/tilt."""
+        """Speed-limit (when enabled, on the float) and write
+        pan/tilt, coarse and fine."""
         # Apply speed limiting (max degrees/sec)
         if self._max_pan_tilt_speed > 0:
             fixture_key = f"{fixture_map.fixture.universe}_{fixture_map.fixture.address}"
@@ -1423,14 +1422,27 @@ class DMXManager:
             self._prev_pan[fixture_key] = pan
             self._prev_tilt[fixture_key] = tilt
 
-        # Set pan/tilt channels
-        for ch_offset in fixture_map.pan_channels:
-            universe, channel = fixture_map.get_absolute_address(ch_offset)
-            self.set_dmx_value(universe, channel, int(pan))
-
-        for ch_offset in fixture_map.tilt_channels:
-            universe, channel = fixture_map.get_absolute_address(ch_offset)
-            self.set_dmx_value(universe, channel, int(tilt))
+        # Set pan/tilt channels at 16 bits (utils/yoke.solver_dmx16,
+        # docs/yoke-export-parity-plan.md Stage 4): the coarse byte is
+        # int(value) as before, the fine byte the fraction, written
+        # where the mode has the fine channel, so the wire (the
+        # arbiter's conversion, or the fixture itself) gets the
+        # solver's full precision. The .qxw export splits with the
+        # same function.
+        for value, coarse_offsets, fine_offsets in (
+                (pan, fixture_map.pan_channels,
+                 fixture_map.pan_fine_channels),
+                (tilt, fixture_map.tilt_channels,
+                 fixture_map.tilt_fine_channels)):
+            coarse, fine = solver_dmx16(value)
+            for ch_offset in coarse_offsets:
+                universe, channel = fixture_map.get_absolute_address(
+                    ch_offset)
+                self.set_dmx_value(universe, channel, coarse)
+            for ch_offset in fine_offsets:
+                universe, channel = fixture_map.get_absolute_address(
+                    ch_offset)
+                self.set_dmx_value(universe, channel, fine)
 
     def _apply_special_block(self, fixture_map: FixtureChannelMap, block: SpecialBlock, current_time: float):
         """Apply special block to fixture channels."""

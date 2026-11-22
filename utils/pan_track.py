@@ -186,8 +186,9 @@ def figure_key(block, fixture, config, fixture_index: int,
     figure's fields, the fixture's place and orientation (from its
     primary group, as the aim reads them), the target's position, the
     cycle coverage and the wire parameters (``wire``: ranges, posture,
-    fine input). Content, not identity, so equal figures share a track
-    and an edit during playback builds a new one."""
+    which axes have a fine channel). Content, not identity, so equal
+    figures share a track and an edit during playback builds a new
+    one."""
     from config.models import primary_group
     group = primary_group(config, fixture) if config is not None else None
     spot = None

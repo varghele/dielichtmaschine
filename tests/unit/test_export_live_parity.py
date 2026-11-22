@@ -789,6 +789,18 @@ def mover_rig(mock_fixture_def):
     return _LaneRig(fixtures, {DEF_KEY: mock_fixture_def}, 10)
 
 
+@pytest.fixture
+def coarse_mover_rig(mock_fixture_def):
+    """mover_rig's fixture in a mode without the fine channels."""
+    import copy
+    definition = copy.deepcopy(mock_fixture_def)
+    definition["modes"][0]["channels"] = [
+        ch for ch in definition["modes"][0]["channels"]
+        if "Fine" not in ch["name"]]
+    fixtures = [_mover(i) for i in range(2)]
+    return _LaneRig(fixtures, {DEF_KEY: definition}, 8)
+
+
 def _colour(start, end, **kw):
     params = dict(red=255.0, green=100.0, blue=0.0, white=0.0)
     params.update(kw)
@@ -895,18 +907,43 @@ class TestCrossfadeParity:
         assert _fades(collapsed) == [2000]
 
     def test_movement_crossfade_interpolates_in_solver_space(
-            self, mover_rig):
+            self, coarse_mover_rig):
         a = _env(_movement_block(end_time=6.0, effect_type="static",
                                  pan=40.0, tilt=200.0))
         b = _env(_movement_block(start_time=4.0, end_time=10.0,
                                  effect_type="static", pan=220.0,
                                  tilt=30.0, crossfade=True))
-        bad, _ = _sample_mismatches(mover_rig, [a, b], channels={5, 6})
+        bad, _ = _sample_mismatches(coarse_mover_rig, [a, b],
+                                    channels={5, 6})
         assert not bad, bad[:6]
-        bad, collapsed = _fade_mismatches(mover_rig, [a, b],
+        bad, collapsed = _fade_mismatches(coarse_mover_rig, [a, b],
                                           channels={5, 6})
         assert not bad, bad[:6]
         assert _fades(collapsed) == [2000]
+
+    def test_movement_crossfade_with_fine_channels_stays_sampled(
+            self, mover_rig):
+        """docs/yoke-export-parity-plan.md Stage 4: native writes the
+        crossfade's solver value at 16 bits, so on a mode with fine
+        channels the fine byte carries the fraction and moves every
+        frame. The export writes the same fine bytes (an unconverted
+        mover passes them through) and keeps the crossfade sampled
+        (step_fades hold_keys): a QLC+ fade of a fine channel would not
+        follow the fraction."""
+        a = _env(_movement_block(end_time=6.0, effect_type="static",
+                                 pan=40.0, tilt=200.0))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 effect_type="static", pan=220.0,
+                                 tilt=30.0, crossfade=True))
+        bad, steps = _sample_mismatches(mover_rig, [a, b],
+                                        channels={5, 6, 7, 8})
+        assert not bad, bad[:6]
+        fine_values = {parse_step_values(step.text).get((30, 7))
+                       for step in steps}
+        assert len(fine_values - {None}) >= 3, fine_values
+        _, collapsed = _fade_mismatches(mover_rig, [a, b],
+                                        channels={5, 6, 7, 8})
+        assert _fades(collapsed) == []
 
     def test_moving_shape_crossfade_stays_sampled(self, mover_rig):
         a = _env(_movement_block(end_time=6.0, effect_type="circle"))
@@ -1631,8 +1668,8 @@ class TestIntensityGroupChannelParity:
 #
 # docs/yoke-export-parity-plan.md, Stage 1. A mover with a resolved
 # yoke chain is aimed in solver convention; native output writes the
-# solver value truncated to the coarse byte (the fine byte under it is
-# the safe idle 127 show playback claims), and the arbiter's hardware
+# solver value at 16 bits (coarse int(v), the fraction on the fine
+# channel where the mode has one, Stage 4), and the arbiter's hardware
 # pass converts the frame for the node (utils/yoke.wire_pan_tilt). The
 # export converts each step with the same function, so pan and tilt
 # match the WIRE exactly, coarse and fine, at every sample instant.
@@ -1675,7 +1712,7 @@ class _WireRig:
     and the arbiter's hardware pass as the oracle."""
 
     def __init__(self, monkeypatch, fine=True, flipped=True,
-                 invert=False, ranges=YOKE_RANGES):
+                 invert=False, ranges=YOKE_RANGES, convert=True):
         import utils.yoke as yoke
         model = "YokeFine" if fine else "YokeCoarse"
         self.n_channels = 5 if fine else 3
@@ -1689,7 +1726,8 @@ class _WireRig:
                     invert_pan=invert, invert_tilt=invert)
             for i in range(2)]
         monkeypatch.setitem(yoke._YOKE_CACHE,
-                            ("TestMfr", model, "Standard"), (True, flipped))
+                            ("TestMfr", model, "Standard"),
+                            (convert, flipped))
         self.defs = {f"TestMfr_{model}": _yoke_def(model, fine, ranges)}
         self.config = _config(self.fixtures)
         self.config.spots = {"Mark": Spot(name="Mark", x=1.0, y=-2.0,
@@ -1996,6 +2034,75 @@ class TestPanAliasPerBlock:
         export, wire = zip(*self._pans(rig, [a, b], steps, start_ms))
         assert self._full_turns(wire) == 0
         assert self._full_turns(export) == 0
+
+
+class TestSolver16BitParity:
+    """docs/yoke-export-parity-plan.md, Stage 4: native writes the
+    solver value at 16 bits (utils/yoke.solver_dmx16: coarse int(v),
+    fine the fraction) on modes with fine channels, and the export
+    splits with the same function. Converted movers are covered by
+    TestYokeWireParity; these pin the fine bytes themselves and the
+    movers the arbiter leaves alone."""
+
+    @pytest.mark.parametrize("shape", YOKE_SHAPES)
+    def test_unconverted_mover_exports_native_fine_bytes(self, monkeypatch,
+                                                         shape):
+        """No yoke chain and no inversion: the node gets native's own
+        bytes, so the export writes the solver's fine bytes too (it
+        wrote none before Stage 4)."""
+        rig = _WireRig(monkeypatch, convert=False)
+        env = _env(_movement_block(effect_type=shape, end_time=4.0,
+                                   phase_offset_enabled=True,
+                                   phase_offset_degrees=60.0))
+        for steps, start_ms in (rig.envelope_export(env),
+                                rig.lane_export([env]),
+                                rig.lane_export([env], collapse=True)):
+            assert not rig.mismatches([env], steps, start_ms)
+
+    def test_unconverted_crossfade_exports_native_fine_bytes(
+            self, monkeypatch):
+        rig = _WireRig(monkeypatch, convert=False)
+        a = _env(_movement_block(end_time=6.0, effect_type="circle"))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 effect_type="static", pan=173.4,
+                                 tilt=31.7, crossfade=True))
+        for collapse in (False, True):
+            steps, start_ms = rig.lane_export([a, b], collapse=collapse)
+            assert not rig.mismatches([a, b], steps, start_ms)
+
+    def test_the_wire_carries_the_solver_fraction(self, monkeypatch):
+        """An unconverted mover's wire IS native's frame: a static block
+        at a fractional solver pan/tilt sends coarse int(v) and the
+        fraction on the fine channel, exported alike. Before Stage 4
+        the fine byte was the safe idle 127 and the export wrote
+        none."""
+        rig = _WireRig(monkeypatch, convert=False)
+        env = _env(_movement_block(end_time=2.0, effect_type="static",
+                                   pan=150.75, tilt=40.25))
+        wire = rig.wire([env], 1.0)
+        assert (wire[(40, 1)], wire[(40, 3)]) == (150, 192)
+        assert (wire[(40, 2)], wire[(40, 4)]) == (40, 64)
+        steps, _ = rig.envelope_export(env)
+        got = parse_step_values(steps[0].text)
+        assert (got[(40, 1)], got[(40, 3)], got[(40, 2)],
+                got[(40, 4)]) == (150, 192, 40, 64)
+
+    def test_converted_wire_resolves_below_one_solver_step(self,
+                                                           monkeypatch):
+        """A converted mover: solver pans a quarter step apart reach
+        the node as different 16-bit pans, in order (before Stage 4
+        they all decoded as the same coarse byte)."""
+        rig = _WireRig(monkeypatch)
+        pans = []
+        for pan in (150.0, 150.25, 150.5, 150.75):
+            env = _env(_movement_block(end_time=2.0, effect_type="static",
+                                       pan=pan, tilt=90.0))
+            wire = rig.wire([env], 1.0)
+            pans.append(wire[(40, 1)] << 8 | wire[(40, 3)])
+            steps, start_ms = rig.envelope_export(env)
+            assert not rig.mismatches([env], steps, start_ms)
+        assert len(set(pans)) == 4, pans
+        assert pans == sorted(pans) or pans == sorted(pans, reverse=True)
 
 
 # ── static aims: preset scenes and the VC XY pad vs the native WIRE ──

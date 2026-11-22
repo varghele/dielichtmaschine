@@ -256,46 +256,65 @@ def export_solver_aim_dmx(fixture, fixture_z: float,
     return pan_tilt_to_dmx(pan_deg, tilt_deg, pan_range, tilt_range)
 
 
+def solver_dmx16(value: float) -> Tuple[int, int]:
+    """A solver-convention pan or tilt (8-bit DMX units, a float) as
+    the (coarse, fine) bytes native output writes for it
+    (DMXManager._write_movement, docs/yoke-export-parity-plan.md
+    Stage 4): the value clamped to 0..255 at 16 bits, ``value * 256``
+    truncated. The coarse byte is ``int(value)``, what the movement
+    wrote before Stage 4; the fine byte is the fraction, in 1/256 of a
+    coarse step. A mode without the fine channel gets the coarse byte
+    alone."""
+    v16 = int(max(0.0, min(255.0, float(value))) * 256.0)
+    return v16 >> 8, v16 & 0xFF
+
+
+def _solver_bytes(pan_dmx: float, tilt_dmx: float,
+                  fine_channels: Tuple[bool, bool]):
+    """(pan, pan fine, tilt, tilt fine) native's frame holds for a
+    solver pair: :func:`solver_dmx16` per axis, a fine of None where
+    the mode has no fine channel."""
+    pan_c, pan_f = solver_dmx16(pan_dmx)
+    tilt_c, tilt_f = solver_dmx16(tilt_dmx)
+    return (pan_c, pan_f if fine_channels[0] else None,
+            tilt_c, tilt_f if fine_channels[1] else None)
+
+
 def convert_solver_dmx(fixture, pan_dmx: float, tilt_dmx: float,
                        ranges: Optional[Tuple[float, float]] = None,
-                       fine: Tuple[Optional[int], Optional[int]] = (None,
-                                                                    None),
+                       fine_channels: Tuple[bool, bool] = (False, False),
                        pan_reference: Optional[float] = None
                        ) -> WirePanTilt:
     """A SOLVER-convention pan/tilt pair -> the wire bytes for the .qxw
     export's movement steps: exactly what native output puts on the
     node for the same solver pair (docs/yoke-export-parity-plan.md,
-    Stage 1).
+    Stages 1 and 4).
 
-    Native writes the solver value truncated to the coarse byte
-    (DMXManager._write_movement, ``int``, clamped by set_dmx_value),
-    and the arbiter's hardware pass converts the frame with
-    :func:`wire_pan_tilt`. This does the same: truncate, then the same
-    function, at ``ranges`` (the :func:`definition_ranges` of the
-    definition dict native's channel map reads; the library
-    definition's when None). ``fine`` is, per axis, the byte native's
-    frame holds on the fine channel under a movement (the safe idle
-    byte, which a movement leaves in place), or None when the mode has
-    no fine channel; the result carries a fine byte exactly where the
-    input does. ``pan_reference`` is the movement block's pan track at
-    this instant, as native's frame carries it to the arbiter
-    (docs/yoke-export-parity-plan.md, Stage 3).
+    Native writes the solver value at 16 bits (DMXManager._write_movement
+    through :func:`solver_dmx16`: the coarse byte, and the fine byte
+    where the mode has the fine channel), and the arbiter's hardware
+    pass converts the frame with :func:`wire_pan_tilt`. This does the
+    same: the same split, then the same function, at ``ranges`` (the
+    :func:`definition_ranges` of the definition dict native's channel
+    map reads; the library definition's when None). ``fine_channels``
+    says, per axis, whether the mode has the fine channel; the result
+    carries a fine byte exactly there. ``pan_reference`` is the
+    movement block's pan track at this instant, as native's frame
+    carries it to the arbiter (Stage 3).
 
     A fixture the arbiter does not rewrite (no resolvable yoke chain
-    and no inversion) passes through as the truncated coarse bytes
-    with no fine bytes, so fixtures without a known yoke export
-    unchanged."""
-    pan_in = int(max(0.0, min(255.0, float(pan_dmx))))
-    tilt_in = int(max(0.0, min(255.0, float(tilt_dmx))))
+    and no inversion) passes through as native's own bytes, coarse and
+    (where the mode has it) fine."""
+    pan_in, pan_fine, tilt_in, tilt_fine = _solver_bytes(
+        pan_dmx, tilt_dmx, fine_channels)
     convert, flipped = fixture_yoke(fixture.manufacturer, fixture.model,
                                     getattr(fixture, "current_mode", ""))
     invert_pan = bool(getattr(fixture, "invert_pan", False))
     invert_tilt = bool(getattr(fixture, "invert_tilt", False))
     if not (convert or invert_pan or invert_tilt):
-        return WirePanTilt(pan_in, None, tilt_in, None)
+        return WirePanTilt(pan_in, pan_fine, tilt_in, tilt_fine)
     pan_range, tilt_range = ranges or _physical_ranges(
         fixture.manufacturer, fixture.model)
-    pan_fine, tilt_fine = fine
     wire = wire_pan_tilt(pan_in, pan_fine, tilt_in, tilt_fine,
                          pan_range, tilt_range, flipped, convert=convert,
                          invert_pan=invert_pan, invert_tilt=invert_tilt,
@@ -338,19 +357,19 @@ def _decode16(coarse: Optional[int], fine: Optional[int],
 
 
 def solver_wire_pan(pan_dmx: float, tilt_dmx: float,
-                    fine: Tuple[Optional[int], Optional[int]],
+                    fine_channels: Tuple[bool, bool],
                     pan_range: float, tilt_range: float,
                     flipped: bool) -> float:
     """The principal real-yoke pan (degrees, -180 to 180) native's
-    wire gives a solver pair: truncated like
-    DMXManager._write_movement, decoded with the fine byte the frame
-    holds (``fine``, None reads 0), converted. The sample a block's pan
+    wire gives a solver pair: split like DMXManager._write_movement
+    (:func:`solver_dmx16`, the fine byte where ``fine_channels`` says
+    the mode has one), decoded, converted. The sample a block's pan
     track (utils/pan_track) is built from."""
-    pan_in = int(max(0.0, min(255.0, float(pan_dmx))))
-    tilt_in = int(max(0.0, min(255.0, float(tilt_dmx))))
+    pan_in, pan_fine, tilt_in, tilt_fine = _solver_bytes(
+        pan_dmx, tilt_dmx, fine_channels)
     pan_g, _ = solver_to_gdtf_axes(
-        _decode16(pan_in, fine[0], pan_range),
-        _decode16(tilt_in, fine[1], tilt_range), flipped)
+        _decode16(pan_in, pan_fine, pan_range),
+        _decode16(tilt_in, tilt_fine, tilt_range), flipped)
     return pan_g
 
 
