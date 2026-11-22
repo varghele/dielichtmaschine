@@ -801,3 +801,80 @@ fixtures that have fine channels.
     included), so it is its own change. (2) The 8-bit/16-bit centre
     convention above. (3) The desk check of Stage 3 now also covers
     Stage 4 (same bench, same blocks).
+- 2026-11-23, Stage 4 review follow-up (native output and export
+  change). Two verified findings.
+  - **Whole-step target aims (open item 1 above, closed).** The solver
+    aim at a spot, point or plane was cut to a whole byte upstream
+    (`pan_tilt_to_dmx` in `_point_center`, the spot and plane paths, and
+    the export's `export_solver_aim_dmx`), so after Stage 4 every static
+    target aim and every plane figure (every Live tab shape included)
+    wrote fine 0: the plane figures gained no sub-step precision and lost
+    the half-step centring the idle 127 used to give. The CHANGELOG's
+    "under 0.01 degree" claim was therefore false for them. Fix:
+    `utils/yoke.solver_aim_dmx` returns the aim unrounded on an axis whose
+    mode has the fine channel and `pan_tilt_to_dmx`'s whole byte on an
+    axis without one; native (`DMXManager._solver_aim`, from the fixture
+    map's fine channels) and the export (`export_solver_aim_dmx(...,
+    fine_channels=)`, threaded through `movement_solver_at` /
+    `movement_solver_position` as `fine`, from `_wire_fine`) call it.
+  - Design decisions:
+    - **Per axis, only where the fine channel exists.** `int()` of the
+      unrounded value is exactly `pan_tilt_to_dmx`'s byte, so a static
+      aim and a plane figure keep every coarse byte and only gain the
+      fine one; a coarse-only axis keeps the whole byte, so a coarse-only
+      mode is byte-identical (`SBD_touring`, 0 native frames and the
+      export unchanged). A figure around a spot or point centre on a
+      fine-channel mode now runs around the unrounded centre and can
+      land on another coarse byte: that is the precision Stage 4 is for,
+      measured below. This is not the Stage 4 open item's "carry the aim
+      as a float" with coarse-only modes moving, which stays out.
+    - **A block's own whole-number pan or tilt keeps fine 0.** That is
+      the value the operator set, so it is exact; the idle 127 under it
+      was the error.
+    - **The centre convention (open item 2) stays open.** Measured on a
+      540 degree head over 100000 random angles, error of the wire's
+      16-bit decode against the solved angle: idle 127 under a whole byte
+      2.16 degrees mean (5.27 max), Stage 4's fine 0 3.16 (6.32), the
+      unrounded aim 2.11 (4.22); against the solver's own convention the
+      unrounded aim is 0.004 degree mean (0.008 max). What remains is the
+      127 versus 32767.5 difference, a change of convention for the user
+      to decide.
+  - **Per-axis fine flags (test gap).** No rig had a fine channel on one
+    axis only, so swapping the order in `_wire_fine` passed every test.
+    `test_a_fine_channel_on_one_axis_exports_on_that_axis`
+    (`TestSolver16BitParity`; `_yoke_def(fine_axes=)`, `_WireRig(fine_axes=)`)
+    plays a pan-fine-only and a tilt-fine-only mode, converted and not, a
+    static block and a spot-aimed circle, and requires the export to
+    equal the wire; with the order swapped it fails (4 of 4).
+  - Measured against the Stage 4 commit (`d4b1423`): native instants on
+    the 50 ms grid (show playback and the Live managers alike):
+    `band_midsize` and `legacy_band_midsize` 325 of 476, `club_band` 325
+    of 476, `dj_edm` 475 of 476, `festival_mainstage` 475 of 476;
+    `SBD_touring`, `theatre_static` and `ramps_crossfade` 0 (its movers
+    aim at manual values). Internal frames now move coarse bytes too
+    (245, 259, 436 and 470 of those instants), only pan and tilt
+    channels. Full-turn swings on the grid (show playback): `dj_edm` 20
+    to 16 (all hand-overs), `festival_mainstage` 39 to 43 (hand-overs 18
+    to 19, the Side Tower circles 21 to 24: the same moments, one more of
+    the four heads crossing inside the 50 ms); the census still counts
+    24 in-block full turns there on both sides. Census: pan and tilt
+    exact16 at every sample of every file and mover; sample counts
+    unchanged; half turns unchanged except `dj_edm` MagicBlade R 88 back
+    to 82 (its Stage 3 count) on both sides. Export hashes: the rigs,
+    `SBD_touring`, `theatre_static` and `ramps_crossfade` unchanged;
+    changed `band_midsize` (12 effects, 740 steps, 4271 values: 1057
+    pan/tilt plus 3214 fine), `club_band` (7, 393, 1679: 616 plus 1063),
+    `dj_edm` (14, 920, 15005: 5488 plus 9517), `festival_mainstage` (42,
+    2776, 51384: 16892 plus 34492), `legacy_band_midsize` like
+    `band_midsize`; step totals unchanged; every byte outside the
+    Sequences identical. The CHANGELOG entry now gives the counts
+    against Stage 3 (the net change of Stage 4).
+  - Tests: `TestTargetAimPrecision` in
+    `tests/unit/test_export_live_parity.py` (a static spot aim keeps the
+    8-bit coarse byte and carries the fraction, exported alike; a plane
+    figure moves the fine bytes, converted and not, exported alike; a
+    coarse-only axis keeps the whole byte). On the Stage 4 code, 3 of
+    its 4 cases fail (the coarse-only guard passes).
+    `test_live_engine.py::test_busk_position_claim_suppressed_for_covered_groups`
+    pinned the fine 0 of a Live plane shape and now requires the
+    unrounded aim's fraction.

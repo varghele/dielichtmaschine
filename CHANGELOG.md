@@ -149,39 +149,52 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   in the Live tab's shapes). The block now writes its value at 16 bits
   (`utils/yoke.solver_dmx16`): the coarse byte as before, the fraction on
   the fine channel, on every fixture whose mode has fine channels,
-  whether its yoke is converted on the wire or not. A figure now moves in
-  steps of under 0.01 degree on the rig and in the 3D view, and the yoke
-  conversion on the wire starts from the exact value. A block whose value
-  is a whole step (a static aim at a spot, point or plane) sends fine 0
-  where show playback used to send 127: just under half a step lower,
-  about 1 degree of pan and 0.5 degree of tilt on a 540/270 degree head.
-  The Live tab's shapes now claim the fine channels too, so a show
-  playing underneath no longer leaks its fine bytes into them. Fixtures without fine channels (the reference
-  project's Hero Spot 60 mode) are unchanged, and so are movers no block
-  moves, the Live POSITION pool and the preflight. The app's own output:
-  on a 50 ms grid over every song of the demos, the reference and the
-  fixtures, show playback changes 325 of 476 instants of `band_midsize`
-  and `legacy_band_midsize`, 325 of 476 of `club_band`, 475 of 476 of
+  whether its yoke is converted on the wire or not. An aim at a spot,
+  point or stage plane (every plane figure, the Live tab's shapes
+  included) is carried unrounded on an axis with a fine channel
+  (`utils/yoke.solver_aim_dmx`) instead of being cut to a whole step
+  first, so a static target aim keeps its coarse byte and gains the
+  fraction, and a figure around a spot or point can land on a
+  different coarse byte. In the app's own pan/tilt convention the
+  movement now resolves under 0.01 degree; the wire and the 3D view
+  decode 16 bits with a slightly different centre and scale (the app
+  puts the centre at 127 and the end of the travel at 254, the 16-bit
+  decode at 32767.5 and 65535 of 65535: a separate, pre-existing
+  difference of about 2 steps at the ends), so the measured error against the
+  solved angle on a 540 degree head drops only from 2.16 to 2.11 degrees
+  mean (5.3 to 4.2 maximum). A block's own manual pan or tilt that is a
+  whole number now sends fine 0 where show playback used to send the
+  idle 127. The Live tab's shapes now claim the fine channels too, so a
+  show playing underneath no longer leaks its fine bytes into them.
+  Fixtures without fine channels (the reference project's Hero Spot 60
+  mode) are unchanged, and so are movers no block moves, the Live
+  POSITION pool and the preflight. The app's own output: on a 50 ms
+  grid over every song of the demos, the reference and the fixtures,
+  show playback changes 325 of 476 instants of `band_midsize` and
+  `legacy_band_midsize`, 325 of 476 of `club_band`, 475 of 476 of
   `dj_edm` and of `festival_mainstage`, and 320 of 401 of
-  `ramps_crossfade` (the 3D view's feed: fine bytes only; the node: pan,
-  tilt and their fine bytes); `SBD_touring` and `theatre_static` none.
-  Full-turn swings on that grid: 18 become 20 in `dj_edm` and 37 become
-  39 in `festival_mainstage`, all of them where one block hands over to
-  the next. The QLC+ export follows exactly (`scripts/yoke_parity_census.py`:
-  every sample equal) and now also writes the fine bytes of movers whose
-  yoke is not converted; a crossfade on a mode with fine channels stays
-  sampled, because a QLC+ fade cannot follow the fraction. Only pan, tilt
-  and their fine values in Sequences change: `demos/shows/band_midsize.lms`
-  12 of 45 effects, 740 steps (2338 become 2340), 1767 pan/tilt values
-  and 4322 fine values; `club_band.lms` 7 of 28 effects, 393 steps (1286
-  become 1288), 588 plus 1488; `dj_edm.lms` 14 of 33 effects, 920 steps
-  (1691 become 1709), 3362 plus 11364; `festival_mainstage.lms` 42 of 61
-  effects, 2776 steps (3632 become 3668), 14703 plus 39194;
-  `tests/fixtures/ramps_crossfade.lms` 1 of 5 effects, 51 steps (146 stay
-  146), 40 plus 152; `tests/fixtures/legacy_band_midsize.yaml` like
+  `ramps_crossfade`; `SBD_touring` and `theatre_static` none. Full-turn
+  swings on that grid: 18 become 16 in `dj_edm`, all where one block
+  hands over to the next, and 37 become 43 in `festival_mainstage` (16
+  to 19 at a hand-over, 21 to 24 inside the wall-mounted Side Tower
+  circles whose figure cannot fit the travel, the same moments with
+  one more of the four heads crossing inside the 50 ms; the export's
+  own steps count 24 there before and after). The QLC+ export follows
+  exactly (`scripts/yoke_parity_census.py`: every sample equal) and now
+  also writes the fine bytes of movers whose yoke is not converted; a
+  crossfade on a mode with fine channels stays sampled, because a QLC+
+  fade cannot follow the fraction. Only pan, tilt and their fine values
+  in Sequences change: `demos/shows/band_midsize.lms` 12 of 45 effects,
+  740 steps (2338 become 2340), 1569 pan/tilt values and 4306 fine
+  values; `club_band.lms` 7 of 28 effects, 393 steps (1286 become 1288),
+  526 plus 1478; `dj_edm.lms` 14 of 33 effects, 920 steps (1691 become
+  1709), 7203 plus 11348; `festival_mainstage.lms` 42 of 61 effects,
+  2776 steps (3632 become 3668), 21691 plus 39100;
+  `tests/fixtures/ramps_crossfade.lms` 1 of 5 effects, 51 steps (146
+  stay 146), 40 plus 152; `tests/fixtures/legacy_band_midsize.yaml` like
   `band_midsize`. `demos/reference/SBD_touring.yaml`, `theatre_static.lms`
   and the demo rigs export byte-identically
-  (`docs/yoke-export-parity-plan.md`, Stage 4).
+  (`docs/yoke-export-parity-plan.md`, Stage 4 and its review follow-up).
 
 - **Timeline playback plays fades and crossfades, and overlapping blocks
   follow one rule (v1.7, stage 2).** Native ArtNet playback, the Live tab

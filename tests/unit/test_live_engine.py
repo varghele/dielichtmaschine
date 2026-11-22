@@ -828,12 +828,16 @@ class TestMovementBinder:
         return state, engine, binder, config
 
     @staticmethod
-    def _expected(shape, fixture, anchor, beat_pos, radius=0.75):
+    def _expected(shape, fixture, anchor, beat_pos, radius=0.75,
+                  fine=False):
         """The DMX pan/tilt the WORLD-PLANE movement path produces for
         a shape orbiting ``anchor`` (radius in meters, horizontal
         plane) at loop position ``beat_pos`` (build bpm 120, 16-beat
         loop = exactly one shape cycle). Mirrors
-        dmx_manager._apply_movement_block's plane branch."""
+        dmx_manager._apply_movement_block's plane branch. ``fine``:
+        the (pan fine, tilt fine) bytes a mode with fine channels gets
+        instead, the unrounded aim's fraction (utils/yoke.solver_aim_dmx
+        and solver_dmx16, docs/yoke-export-parity-plan.md Stage 4)."""
         import math
         from effects import MOVEMENT_REGISTRY, MovementContext
         from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx
@@ -862,6 +866,11 @@ class TestMovementBinder:
             mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
             pan_range=540.0, tilt_range=270.0,
         )
+        if fine:
+            from utils.yoke import solver_aim_dmx, solver_dmx16
+            pan_v, tilt_v = solver_aim_dmx(pan_deg, tilt_deg, 540.0, 270.0,
+                                           (True, True))
+            return solver_dmx16(pan_v)[1], solver_dmx16(tilt_v)[1]
         pan_dmx, tilt_dmx = pan_tilt_to_dmx(
             pan_deg, tilt_deg, 540.0, 270.0)
         return (int(max(0.0, min(255.0, float(pan_dmx)))),
@@ -1012,12 +1021,15 @@ class TestMovementBinder:
         # engine's write reaches the frame (a static aim on top would
         # freeze the orbit). The movement writes its 16-bit value
         # (docs/yoke-export-parity-plan.md Stage 4), so the fines are
-        # the engine's: the plane path aims at whole solver bytes,
-        # fine 0.
+        # the engine's: the plane path's unrounded aim, its fraction on
+        # the fine channels.
         state.stage_shape("circle")
         values, mask = layer.render(0.1)[1]
         assert mask[PAN]
-        assert mask[self.PAN_FINE] and values[self.PAN_FINE] == 0
+        assert mask[self.PAN_FINE]
         expected = self._expected("circle", config.fixtures[0],
                                   (1.0, 1.5, 0.6), 0.0)
         assert (values[PAN], values[self.TILT]) == expected
+        fines = self._expected("circle", config.fixtures[0],
+                               (1.0, 1.5, 0.6), 0.0, fine=True)
+        assert values[self.PAN_FINE] == fines[0]

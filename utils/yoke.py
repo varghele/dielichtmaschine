@@ -231,14 +231,46 @@ def export_aim_wire(fixture, config, target: Tuple[float, float, float],
                        None if tilt_fine is None else wire.tilt_fine)
 
 
+def solver_aim_dmx(pan_deg: float, tilt_deg: float, pan_range: float,
+                   tilt_range: float,
+                   fine_channels: Tuple[bool, bool] = (False, False)
+                   ) -> Tuple[float, float]:
+    """A solved aim (degrees) in SOLVER DMX units, as a movement block
+    carries it (DMXManager._movement_target, the export's
+    movement_solver_at; docs/yoke-export-parity-plan.md, Stage 4).
+
+    Per axis: where the mode has the fine channel, the unrounded value
+    of the 8-bit encode (127 is the centre, clamped to 0..255), so the
+    16-bit write (:func:`solver_dmx16`) carries the aim's fraction; on
+    an axis without the fine channel, :func:`pan_tilt_to_dmx`'s whole
+    byte, exactly as before. ``int()`` of the float is that same byte,
+    so a static aim or a plane figure keeps every coarse byte and only
+    gains the fine one."""
+    pan8, tilt8 = pan_tilt_to_dmx(pan_deg, tilt_deg, pan_range, tilt_range)
+    values = []
+    for whole, degrees, full_range, fine in (
+            (pan8, pan_deg, pan_range, fine_channels[0]),
+            (tilt8, tilt_deg, tilt_range, fine_channels[1])):
+        if not fine:
+            values.append(float(whole))
+            continue
+        half = full_range / 2
+        normalized = degrees / half if half > 0 else 0
+        values.append(max(0.0, min(255.0, 127 + normalized * 127)))
+    return values[0], values[1]
+
+
 def export_solver_aim_dmx(fixture, fixture_z: float,
                           target: Tuple[float, float, float],
                           mounting: str, yaw: float, pitch: float,
                           roll: float,
-                          ranges: Optional[Tuple[float, float]] = None
-                          ) -> Tuple[int, int]:
-    """SOLVER-convention 8-bit pan/tilt for a spot aim at the
-    definition's physical ranges - NO yoke conversion.
+                          ranges: Optional[Tuple[float, float]] = None,
+                          fine_channels: Tuple[bool, bool] = (False, False)
+                          ) -> Tuple[float, float]:
+    """SOLVER-convention pan/tilt for a spot aim at the definition's
+    physical ranges - NO yoke conversion: :func:`solver_aim_dmx`, the
+    whole 8-bit byte on an axis without a fine channel, the unrounded
+    value where ``fine_channels`` says the mode has one.
 
     The export's movement-sequence path builds its shape math on this
     (offsets in solver DMX space, exactly like the native renderer),
@@ -253,7 +285,8 @@ def export_solver_aim_dmx(fixture, fixture_z: float,
         target_x=target[0], target_y=target[1], target_z=target[2],
         mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
         pan_range=pan_range, tilt_range=tilt_range)
-    return pan_tilt_to_dmx(pan_deg, tilt_deg, pan_range, tilt_range)
+    return solver_aim_dmx(pan_deg, tilt_deg, pan_range, tilt_range,
+                          fine_channels)
 
 
 def solver_dmx16(value: float) -> Tuple[int, int]:

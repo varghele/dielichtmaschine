@@ -432,15 +432,19 @@ def sample_dimmer_at_time(
     return _dimmer_dmx(active_block.intensity, multiplier, max_intensity)
 
 
-def _solver_aim(config, fixture, target, ranges=None):
-    """Solver-convention 8-bit aim at a world target, real ranges
-    (``ranges`` from the definition dict, see movement_wire)."""
+def _solver_aim(config, fixture, target, ranges=None,
+                fine=(False, False)):
+    """Solver-convention aim at a world target, real ranges (``ranges``
+    from the definition dict, see movement_wire): the whole 8-bit byte,
+    the unrounded value on an axis whose mode has the fine channel
+    (``fine``, :func:`_wire_fine`; utils/yoke.solver_aim_dmx)."""
     from utils.yoke import export_solver_aim_dmx
     group = primary_group(config, fixture)
     mounting, yaw, pitch, roll = fixture.get_effective_orientation(group)
     fixture_z = fixture.get_effective_z(group)
     return export_solver_aim_dmx(fixture, fixture_z, target,
-                                 mounting, yaw, pitch, roll, ranges=ranges)
+                                 mounting, yaw, pitch, roll, ranges=ranges,
+                                 fine_channels=fine)
 
 
 def movement_ranges(fixture_def):
@@ -528,7 +532,7 @@ def movement_pan_reference(time_s: float, active_block, fixture_idx: int,
         pan, tilt = movement_solver_at(
             x, 1.0, active_block, fixture_idx, total_fixtures,
             config=config, fixture=fixture, ranges=movement_ranges(
-                fixture_def))
+                fixture_def), fine=fine)
         return solver_wire_pan(pan, tilt, fine, ranges[0], ranges[1],
                                flipped)
 
@@ -640,7 +644,8 @@ def sample_movement_wire(time_s: float, movement_blocks: List,
     pan, tilt = movement_solver_position(
         time_s, active_block, fixture_idx, total_fixtures, bpm,
         config=config, fixture=fixture,
-        ranges=movement_ranges(fixture_def))
+        ranges=movement_ranges(fixture_def),
+        fine=_wire_fine(channels_dict))
 
     # Convert the finished solver-space step to the fixture's real
     # yoke - the per-step equivalent of the arbiter's hardware pass,
@@ -659,16 +664,19 @@ def movement_solver_position(time_s: float, active_block, fixture_idx: int,
                              total_fixtures: int, bpm: float = 120.0,
                              config: Any = None,
                              fixture: Any = None,
-                             ranges=None) -> Tuple[float, float]:
+                             ranges=None,
+                             fine=(False, False)) -> Tuple[float, float]:
     """One movement block's (pan, tilt) at ``time_s`` in SOLVER DMX
     space, clamped to the block's limits and NOT yet converted to the
     real yoke: what DMXManager._movement_target computes natively. The
     crossfade (docs/timeline-ramps-plan.md D3, D10) interpolates these
-    floats across layers before the single conversion."""
+    floats across layers before the single conversion. ``fine`` says,
+    per axis, whether the mode has the fine channel (:func:`_wire_fine`):
+    there a target aim stays unrounded, as natively (Stage 4)."""
     progress, total_cycles = movement_phase(time_s, active_block, bpm)
     return movement_solver_at(progress, total_cycles, active_block,
                               fixture_idx, total_fixtures, config=config,
-                              fixture=fixture, ranges=ranges)
+                              fixture=fixture, ranges=ranges, fine=fine)
 
 
 def movement_phase(time_s: float, active_block,
@@ -697,7 +705,8 @@ def movement_phase(time_s: float, active_block,
 def movement_solver_at(progress: float, total_cycles: float, active_block,
                        fixture_idx: int, total_fixtures: int,
                        config: Any = None, fixture: Any = None,
-                       ranges=None) -> Tuple[float, float]:
+                       ranges=None,
+                       fine=(False, False)) -> Tuple[float, float]:
     """movement_solver_position at a given progress and cycle count
     (the shapes depend on their product only, the cycle position; the
     pan track samples a figure through it)."""
@@ -717,7 +726,7 @@ def movement_solver_at(progress: float, total_cycles: float, active_block,
         # solver space around it, a mixed frame that traced the
         # wrong figure on a real head.
         pan_dmx, tilt_dmx = _solver_aim(
-            config, fixture, (spot.x, spot.y, spot.z), ranges)
+            config, fixture, (spot.x, spot.y, spot.z), ranges, fine)
 
         # Use calculated values as center position
         center_pan = float(pan_dmx)
@@ -728,7 +737,7 @@ def movement_solver_at(progress: float, total_cycles: float, active_block,
         # A's names) falls through to here too, like the native
         # renderer (plane > spot > point > manual).
         pan_dmx, tilt_dmx = _solver_aim(
-            config, fixture, (point[0], point[1], point[2]), ranges)
+            config, fixture, (point[0], point[1], point[2]), ranges, fine)
         center_pan = float(pan_dmx)
         center_tilt = float(tilt_dmx)
     else:
@@ -774,7 +783,7 @@ def movement_solver_at(progress: float, total_cycles: float, active_block,
             + v_offset * amplitude_meters * plane.v_axis[i]
             for i in range(3))
         pan, tilt = (float(v) for v in _solver_aim(config, fixture, target,
-                                                   ranges))
+                                                   ranges, fine))
     else:
         pan, tilt = _solver_shape_position(
             t, progress, total_cycles, active_block,
@@ -1768,7 +1777,8 @@ def build_blended_step(
             for block, weight in movement_layers:
                 own_pan, own_tilt = movement_solver_position(
                     time_s, block, gidx, total, bpm, config=config,
-                    fixture=fixture, ranges=movement_ranges(fixture_def))
+                    fixture=fixture, ranges=movement_ranges(fixture_def),
+                    fine=_wire_fine(channels_dict))
                 references.append((movement_pan_reference(
                     time_s, block, gidx, total, bpm, config=config,
                     fixture=fixture, fixture_def=fixture_def,

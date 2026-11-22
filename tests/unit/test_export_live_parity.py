@@ -1684,11 +1684,16 @@ from utils.to_xml.step_fades import parse_step_values  # noqa: E402
 YOKE_RANGES = (630.0, 265.0)
 
 
-def _yoke_def(model, fine, ranges=YOKE_RANGES, axes=("Pan", "Tilt")):
+def _yoke_def(model, fine, ranges=YOKE_RANGES, axes=("Pan", "Tilt"),
+              fine_axes=None):
     """A mover definition; ``axes`` names the position axes the mode
-    has (a pan-only or tilt-only mode passes one)."""
+    has (a pan-only or tilt-only mode passes one), ``fine_axes`` the
+    ones with a fine channel when ``fine`` (all of ``axes`` when
+    None)."""
+    if fine_axes is None:
+        fine_axes = axes
     names = (["Dimmer"] + list(axes)
-             + ([f"{axis} Fine" for axis in axes] if fine else []))
+             + ([f"{axis} Fine" for axis in fine_axes] if fine else []))
     presets = {"Dimmer": "IntensityMasterDimmer", "Pan": "PositionPan",
                "Tilt": "PositionTilt", "Pan Fine": "PositionPanFine",
                "Tilt Fine": "PositionTiltFine"}
@@ -1712,10 +1717,14 @@ class _WireRig:
     and the arbiter's hardware pass as the oracle."""
 
     def __init__(self, monkeypatch, fine=True, flipped=True,
-                 invert=False, ranges=YOKE_RANGES, convert=True):
+                 invert=False, ranges=YOKE_RANGES, convert=True,
+                 fine_axes=("Pan", "Tilt")):
         import utils.yoke as yoke
-        model = "YokeFine" if fine else "YokeCoarse"
-        self.n_channels = 5 if fine else 3
+        model = "YokeCoarse"
+        if fine:
+            model = "YokeFine" + ("" if tuple(fine_axes) == ("Pan", "Tilt")
+                                  else "".join(fine_axes))
+        self.n_channels = 3 + (len(fine_axes) if fine else 0)
         self.fixtures = [
             Fixture(universe=1, address=1 + i * 20, manufacturer="TestMfr",
                     model=model, name=f"YK{i}", group="Lane",
@@ -1728,11 +1737,16 @@ class _WireRig:
         monkeypatch.setitem(yoke._YOKE_CACHE,
                             ("TestMfr", model, "Standard"),
                             (convert, flipped))
-        self.defs = {f"TestMfr_{model}": _yoke_def(model, fine, ranges)}
+        self.defs = {f"TestMfr_{model}": _yoke_def(
+            model, fine, ranges, fine_axes=fine_axes)}
         self.config = _config(self.fixtures)
         self.config.spots = {"Mark": Spot(name="Mark", x=1.0, y=-2.0,
                                           z=0.0)}
         self.manager = DMXManager(self.config, self.defs)
+        from autogen.spatial import compute_stage_planes
+        self.manager.set_stage_planes(
+            {plane.name: plane
+             for plane in compute_stage_planes(self.config)})
         self.arbiter = OutputArbiter(sender=_NoSend())
         self.id_map = {(f.universe, f.address): 40 + i
                        for i, f in enumerate(self.fixtures)}
@@ -2103,6 +2117,106 @@ class TestSolver16BitParity:
             assert not rig.mismatches([env], steps, start_ms)
         assert len(set(pans)) == 4, pans
         assert pans == sorted(pans) or pans == sorted(pans, reverse=True)
+
+    @pytest.mark.parametrize("convert", [True, False],
+                             ids=["converted", "unconverted"])
+    @pytest.mark.parametrize("fine_axes", [("Pan",), ("Tilt",)],
+                             ids=["pan_fine_only", "tilt_fine_only"])
+    def test_a_fine_channel_on_one_axis_exports_on_that_axis(
+            self, monkeypatch, fine_axes, convert):
+        """A mode with the fine channel on one axis only: native writes
+        the fraction there and nowhere else, and the export (the
+        per-axis flags of _wire_fine, handed to convert_solver_dmx and
+        the pan track) follows axis for axis. Every other rig has both
+        fine channels or neither, so swapped flags passed them all."""
+        rig = _WireRig(monkeypatch, fine_axes=fine_axes, convert=convert)
+        fine_ch = 3
+        fmap = rig.manager.fixture_maps["YK0"]
+        assert (bool(fmap.pan_fine_channels), bool(fmap.tilt_fine_channels)) \
+            == (fine_axes == ("Pan",), fine_axes == ("Tilt",))
+        static = _env(_movement_block(end_time=2.0, effect_type="static",
+                                      pan=150.75, tilt=40.25))
+        wire = rig.wire([static], 1.0)
+        if not convert:
+            assert wire[(40, fine_ch)] == (192 if fine_axes == ("Pan",)
+                                           else 64)
+        figure = _env(_movement_block(effect_type="circle", end_time=4.0,
+                                      target_spot_name="Mark"))
+        for env in (static, figure):
+            for steps, start_ms in (rig.envelope_export(env),
+                                    rig.lane_export([env])):
+                bad = rig.mismatches([env], steps, start_ms)
+                assert not bad, bad[:6]
+
+
+class TestTargetAimPrecision:
+    """docs/yoke-export-parity-plan.md, Stage 4 review: a target aim
+    (spot, point, plane) is the solver's unrounded value on an axis
+    whose mode has the fine channel (utils/yoke.solver_aim_dmx), so a
+    static aim and every plane figure (the Live tab's shapes included)
+    carry the sub-step fraction. Before, the aim was truncated to a
+    whole byte upstream: fine 0 under every static aim and every plane
+    figure, the beam at the bottom of its step. The coarse byte is the
+    same truncated byte either way."""
+
+    def test_a_static_spot_aim_carries_the_fraction(self, monkeypatch):
+        from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx
+        rig = _WireRig(monkeypatch, convert=False)
+        env = _env(_movement_block(end_time=2.0, effect_type="static",
+                                   target_spot_name="Mark"))
+        wire = rig.wire([env], 1.0)
+        fixture = rig.fixtures[0]
+        group = rig.config.groups["Lane"]
+        mounting, yaw, pitch, roll = fixture.get_effective_orientation(group)
+        pan_deg, tilt_deg = calculate_pan_tilt(
+            fixture_x=fixture.x, fixture_y=fixture.y,
+            fixture_z=fixture.get_effective_z(group),
+            target_x=1.0, target_y=-2.0, target_z=0.0,
+            mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
+            pan_range=YOKE_RANGES[0], tilt_range=YOKE_RANGES[1])
+        exact = [127 + deg / (full / 2) * 127
+                 for deg, full in ((pan_deg, YOKE_RANGES[0]),
+                                   (tilt_deg, YOKE_RANGES[1]))]
+        # The coarse bytes are the 8-bit aim, as before.
+        assert (wire[(40, 1)], wire[(40, 2)]) == pan_tilt_to_dmx(
+            pan_deg, tilt_deg, *YOKE_RANGES)
+        for coarse, fine, value in ((wire[(40, 1)], wire[(40, 3)], exact[0]),
+                                    (wire[(40, 2)], wire[(40, 4)],
+                                     exact[1])):
+            assert (coarse << 8 | fine) == int(value * 256)
+        assert (wire[(40, 3)], wire[(40, 4)]) != (0, 0)
+        steps, start_ms = rig.envelope_export(env)
+        assert not rig.mismatches([env], steps, start_ms)
+
+    @pytest.mark.parametrize("convert", [True, False],
+                             ids=["converted", "unconverted"])
+    def test_a_plane_figure_moves_the_fine_bytes(self, monkeypatch,
+                                                 convert):
+        rig = _WireRig(monkeypatch, convert=convert)
+        env = _env(_movement_block(effect_type="circle", end_time=4.0,
+                                   target_plane_name="Floor",
+                                   pan_amplitude=40.0))
+        fines = {rig.wire([env], i * 0.1)[(40, 3)] for i in range(40)}
+        assert len(fines) > 10, fines
+        for steps, start_ms in (rig.envelope_export(env),
+                                rig.lane_export([env])):
+            bad = rig.mismatches([env], steps, start_ms)
+            assert not bad, bad[:6]
+
+    def test_a_coarse_only_mode_keeps_the_whole_byte(self, monkeypatch):
+        from utils.orientation import pan_tilt_to_dmx
+        from utils.yoke import solver_aim_dmx
+        for degrees in ((33.3, -20.1), (-400.0, 200.0), (0.0, 0.0)):
+            whole = pan_tilt_to_dmx(*degrees, 540.0, 270.0)
+            assert solver_aim_dmx(*degrees, 540.0, 270.0) == whole
+            exact = solver_aim_dmx(*degrees, 540.0, 270.0, (True, True))
+            assert tuple(int(v) for v in exact) == whole
+        rig = _WireRig(monkeypatch, fine=False, convert=False)
+        env = _env(_movement_block(effect_type="circle", end_time=4.0,
+                                   target_plane_name="Floor",
+                                   pan_amplitude=40.0))
+        steps, start_ms = rig.envelope_export(env)
+        assert not rig.mismatches([env], steps, start_ms)
 
 
 # ── static aims: preset scenes and the VC XY pad vs the native WIRE ──

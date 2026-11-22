@@ -8,12 +8,13 @@ from typing import Dict, List, Optional, Tuple
 from config.models import Configuration, Fixture, DimmerBlock, ColourBlock, MovementBlock, SpecialBlock, primary_group
 from utils import user_warnings
 from utils.effects_utils import get_channels_by_property
-from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx
+from utils.orientation import calculate_pan_tilt
 from utils.yoke import (
     DEFAULT_PAN_RANGE as YOKE_DEFAULT_PAN_RANGE,
     DEFAULT_TILT_RANGE as YOKE_DEFAULT_TILT_RANGE,
     definition_ranges,
     fixture_yoke,
+    solver_aim_dmx,
     solver_dmx16,
     solver_wire_pan,
 )
@@ -1146,10 +1147,20 @@ class DMXManager:
             pan_range=fixture_map.pan_range,
             tilt_range=fixture_map.tilt_range,
         )
-        pan_dmx, tilt_dmx = pan_tilt_to_dmx(
+        return self._solver_aim(fixture_map, pan_degrees, tilt_degrees)
+
+    @staticmethod
+    def _solver_aim(fixture_map: FixtureChannelMap, pan_degrees: float,
+                    tilt_degrees: float) -> Tuple[float, float]:
+        """A solved aim in solver DMX units (utils/yoke.solver_aim_dmx):
+        the whole 8-bit byte, unrounded on an axis whose mode has the
+        fine channel, so the 16-bit write carries the aim's fraction
+        (docs/yoke-export-parity-plan.md, Stage 4)."""
+        return solver_aim_dmx(
             pan_degrees, tilt_degrees,
-            fixture_map.pan_range, fixture_map.tilt_range)
-        return float(pan_dmx), float(tilt_dmx)
+            fixture_map.pan_range, fixture_map.tilt_range,
+            (bool(fixture_map.pan_fine_channels),
+             bool(fixture_map.tilt_fine_channels)))
 
     def _apply_movement_block(self, fixture_map: FixtureChannelMap, block: MovementBlock, current_time: float,
                                fixture_index: int = 0, total_fixtures: int = 1):
@@ -1319,9 +1330,8 @@ class DMXManager:
                 pan_range=fixture_map.pan_range,
                 tilt_range=fixture_map.tilt_range,
             )
-            pan_dmx, tilt_dmx = pan_tilt_to_dmx(
-                pan_degrees, tilt_degrees,
-                fixture_map.pan_range, fixture_map.tilt_range)
+            pan_dmx, tilt_dmx = self._solver_aim(
+                fixture_map, pan_degrees, tilt_degrees)
 
             pan = max(pan_min, min(pan_max, float(pan_dmx)))
             tilt = max(tilt_min, min(tilt_max, float(tilt_dmx)))
@@ -1343,9 +1353,8 @@ class DMXManager:
                         pan_range=fixture_map.pan_range,
                         tilt_range=fixture_map.tilt_range,
                     )
-                    pan_dmx, tilt_dmx = pan_tilt_to_dmx(
-                        pan_degrees, tilt_degrees,
-                        fixture_map.pan_range, fixture_map.tilt_range)
+                    pan_dmx, tilt_dmx = self._solver_aim(
+                        fixture_map, pan_degrees, tilt_degrees)
 
                     if DEBUG_PRINTS:
                         debug_key = f"_spot_debug_{fixture.name}"
