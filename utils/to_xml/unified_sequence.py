@@ -253,6 +253,22 @@ def _run_dimmer_effect(ctx: DimmerContext, effect_type: str) -> DimmerResult:
     return effect_fn(ctx)
 
 
+def _dimmer_dmx(intensity: float, factor: float = 1.0,
+                max_intensity: int = 255) -> int:
+    """One dimmer byte, quantised ONCE like the native renderer
+    (DMXManager._apply_dimmer_result writes ``int(block.intensity *
+    factor)``): the block level times the effect factor, truncated.
+    A group export intensity below 255 (no native equivalent) scales the
+    LEVEL first, so the export plays exactly like the block dimmed to
+    ``intensity * max_intensity / 255``; at the default 255 the
+    expression is native's. The export used to truncate the level before
+    scaling it, so a fractional level (every autogen demo) came out one
+    value below native wherever the effect factor was below 1 (D15)."""
+    if max_intensity != 255:
+        intensity = intensity * max_intensity / 255
+    return int(intensity * factor)
+
+
 _COLOUR_SEGMENT_PRESETS = ("IntensityRed", "IntensityGreen",
                            "IntensityBlue", "IntensityWhite")
 
@@ -297,19 +313,21 @@ def _segmented_dimmer_plan(fixture, channels_dict, active_block, time_s,
                           bpm, fixture.name, num_segments=num_segments,
                           is_segmented=True)
     result = _run_dimmer_effect(ctx, active_block.effect_type)
-    base = int(int(active_block.intensity) * max_intensity / 255)
+    level = active_block.intensity
+    master = _dimmer_dmx(level, 1.0, max_intensity)
 
     if result.segment_intensities is not None:
         if has_color_segments:
-            return list(result.segment_intensities), base, None
-        return None, None, [int(base * f) for f in result.segment_intensities]
+            return list(result.segment_intensities), master, None
+        return None, None, [_dimmer_dmx(level, f, max_intensity)
+                            for f in result.segment_intensities]
     if has_color_segments and fixture_type in ("PIXELBAR", "BAR"):
-        return [result.intensity_multiplier] * num_segments, base, None
+        return [result.intensity_multiplier] * num_segments, master, None
     if has_color_segments:
         # SUNSTRIP-typed fixture with colour cells and a scalar result:
         # native takes the regular per-fixture path.
         return None, None, None
-    value = int(base * result.intensity_multiplier)
+    value = _dimmer_dmx(level, result.intensity_multiplier, max_intensity)
     return None, None, [value] * len(dimmer_channels)
 
 
@@ -357,7 +375,6 @@ def sample_dimmer_at_time(
     if not active_block:
         return None
 
-    base_intensity = int(int(active_block.intensity) * max_intensity / 255)
     effect_type = active_block.effect_type
 
     if fixture_name is None:
@@ -372,7 +389,7 @@ def sample_dimmer_at_time(
         multiplier = result.segment_intensities[0]
     else:
         multiplier = result.intensity_multiplier
-    return int(base_intensity * multiplier)
+    return _dimmer_dmx(active_block.intensity, multiplier, max_intensity)
 
 
 def _solver_aim(config, fixture, target):
@@ -591,9 +608,14 @@ def movement_solver_position(time_s: float, active_block, fixture_idx: int,
 def sample_colour_at_time(
     time_s: float,
     colour_blocks: List
-) -> Optional[Dict[str, int]]:
+) -> Optional[Dict[str, float]]:
     """
     Sample the color values at a given time.
+
+    The emitter values come back UNQUANTISED, as the block stores them:
+    the native renderer mixes white in and scales pixel-bar segments on
+    the stored values and truncates once at the write, so the export
+    does too (D15).
 
     Args:
         time_s: Time in seconds
@@ -613,16 +635,16 @@ def sample_colour_at_time(
         return None
 
     return {
-        'red': int(active_block.red),
-        'green': int(active_block.green),
-        'blue': int(active_block.blue),
-        'white': int(active_block.white),
-        'amber': int(active_block.amber),
-        'cyan': int(active_block.cyan),
-        'magenta': int(active_block.magenta),
-        'yellow': int(active_block.yellow),
-        'uv': int(active_block.uv),
-        'lime': int(active_block.lime),
+        'red': active_block.red,
+        'green': active_block.green,
+        'blue': active_block.blue,
+        'white': active_block.white,
+        'amber': active_block.amber,
+        'cyan': active_block.cyan,
+        'magenta': active_block.magenta,
+        'yellow': active_block.yellow,
+        'uv': active_block.uv,
+        'lime': active_block.lime,
         'color_wheel': active_block.color_wheel_position
     }
 
@@ -822,7 +844,7 @@ def _fixture_parts(
                 for preset, value in color_mappings:
                     if preset in channels_dict:
                         for ch in channels_dict[preset]:
-                            parts["colour"].append((ch['channel'], value))
+                            parts["colour"].append((ch['channel'], int(value)))
 
         # Color wheel - for fixtures with color wheel channel
         if has_color_wheel:
@@ -832,9 +854,9 @@ def _fixture_parts(
             # using the fixture's actual color capabilities
             if not has_rgb_channels and color_wheel == 0:
                 # Convert RGB values to hex color string
-                r = colour_values.get('red', 255)
-                g = colour_values.get('green', 255)
-                b = colour_values.get('blue', 255)
+                r = int(colour_values.get('red', 255))
+                g = int(colour_values.get('green', 255))
+                b = int(colour_values.get('blue', 255))
                 hex_color = f"#{r:02X}{g:02X}{b:02X}"
 
                 # Use fixture-specific color wheel mapping

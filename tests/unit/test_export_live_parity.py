@@ -17,13 +17,25 @@ The oracle is the native path itself: DMXManager._apply_dimmer_block /
 _apply_colour_block / _apply_movement_block, sampled at the same
 instant as the exporter. Values must match exactly.
 
+Quantisation (v1.7, docs/timeline-ramps-plan.md D15): a block's level
+and colour are floats (every autogen demo level is fractional, e.g.
+208.675). Both sides truncate ONCE, the product of the stored level and
+the effect factor (``int(block.intensity * factor)``, the colour value
+times the segment factor); blended layers then fold with one half-up
+rounding (D9). The export used to truncate the level before applying
+the factor, so a fractional level exported one value below native
+wherever the factor was below 1. The cases below run at a whole and at
+a fractional level; TestFractionalLevelParity pins the reproductions.
+
 Intentional differences, NOT covered here:
 - Step quantisation: QLC+ plays the export as a chaser of fixed-length
   steps (calculate_unified_step_grid), so between two steps the export
   holds a value the native renderer keeps animating. Parity is checked
   at the sample instants only.
 - Export intensity overrides (group_max_intensity) scale the export
-  only; the tests run at the default 255.
+  only; the tests run at the default 255, except
+  TestFractionalLevelParity, which pins that a lower one plays like
+  native playing the block at level * max / 255.
 - Sparkle on a NON-segmented fixture with several dimmer channels:
   native draws one random value per dimmer channel, the export writes
   the first one to every dimmer channel (identical for the usual single
@@ -170,10 +182,15 @@ def _native_dimmer(manager, fixture, block, time_s, idx, total):
     return manager.dmx_state[universe][channel]
 
 
+# A whole level and a fractional one (club_band's autogen level).
+LEVELS = [200.0, 208.675]
+
+
+@pytest.mark.parametrize("level", LEVELS)
 @pytest.mark.parametrize("case", DIMMER_CASES, ids=_case_id)
-def test_exported_dimmer_matches_native(dimmer_lane, case):
+def test_exported_dimmer_matches_native(dimmer_lane, case, level):
     fixtures, manager, defs, id_map = dimmer_lane
-    block = _dimmer_block(**case)
+    block = _dimmer_block(intensity=level, **case)
     mismatches = []
     for time_s in TIMES:
         step = build_unified_step(
@@ -257,12 +274,19 @@ SEGMENT_CASES = [
 ]
 
 
+# Whole colour values, and fractional ones (the segment factor scales
+# the stored value, truncated once).
+BAR_COLOURS = [(200.0, 120.0, 60.0), (200.6, 120.5, 59.9)]
+
+
+@pytest.mark.parametrize("rgb", BAR_COLOURS)
+@pytest.mark.parametrize("level", LEVELS)
 @pytest.mark.parametrize("case", SEGMENT_CASES, ids=_case_id)
-def test_exported_pixel_bar_matches_native(bar_lane, case):
+def test_exported_pixel_bar_matches_native(bar_lane, case, level, rgb):
     fixtures, manager, defs, id_map = bar_lane
-    block = _dimmer_block(**case)
-    colour = ColourBlock(start_time=0.0, end_time=8.0, red=200.0,
-                         green=120.0, blue=60.0, white=0.0)
+    block = _dimmer_block(intensity=level, **case)
+    colour = ColourBlock(start_time=0.0, end_time=8.0, red=rgb[0],
+                         green=rgb[1], blue=rgb[2], white=0.0)
     n_channels = 1 + 3 * BAR_SEGMENTS
     mismatches = []
     for time_s in TIMES:
@@ -315,10 +339,11 @@ def strip_lane():
     return fixtures, manager, defs, id_map
 
 
+@pytest.mark.parametrize("level", LEVELS)
 @pytest.mark.parametrize("case", SEGMENT_CASES, ids=_case_id)
-def test_exported_sunstrip_matches_native(strip_lane, case):
+def test_exported_sunstrip_matches_native(strip_lane, case, level):
     fixtures, manager, defs, id_map = strip_lane
-    block = _dimmer_block(**case)
+    block = _dimmer_block(intensity=level, **case)
     mismatches = []
     for time_s in TIMES:
         step = build_unified_step(
@@ -1319,3 +1344,160 @@ class TestEnvelopeTempoParity:
         new = _tempo_export(mover_rig, env, structure)
         assert ([(s.get("Hold"), s.text) for s in old]
                 == [(s.get("Hold"), s.text) for s in new])
+
+
+# ── fractional levels: one truncation, like native (D15) ─────────────
+#
+# Reproductions of the strict census of 2026-11-22: every demo show
+# (all autogen levels are fractional) exported 1 below native at 25337
+# dimmer values of its envelope-path steps, e.g. club_band's back wash,
+# a throb at 208.675, exported 182 where native played 183.
+
+from utils.timeline_sampling import ramp_weight  # noqa: E402
+
+FRACTIONAL = 208.675
+
+
+class TestFractionalLevelParity:
+    @pytest.mark.parametrize("effect", ["throb", "pulse"])
+    def test_envelope_at_a_fractional_level_plays_like_native(
+            self, dim_rig, effect):
+        env = _env(_dimmer_block(start_time=0.0, end_time=8.0,
+                                 intensity=FRACTIONAL, effect_type=effect))
+        assert not needs_lane_sampling(env)      # the envelope path
+        bad, steps = _envelope_sample_mismatches(dim_rig, env)
+        assert len(steps) > 20
+        assert not bad, bad[:6]
+
+    def test_the_factor_applies_to_the_stored_level(self):
+        """The reproduction in one value: a pulse at 0.4 s has factor
+        0.98287 (fixture 0 of 2 at 120 BPM); native writes
+        int(208.675 * f) = 205, the export wrote int(208 * f) = 204."""
+        block = _dimmer_block(end_time=4.0, intensity=FRACTIONAL,
+                              effect_type="pulse")
+        assert sample_dimmer_at_time(0.4, [block], 0, 2, 0, 1,
+                                     fixture_name="FX0") == 205
+
+    def test_ramp_weight_half_rounds_the_same_value(self, dim_rig):
+        """A ramp in of 0.8 s puts weight 0.5 on the 400 ms sample. The
+        pulse layer is 205 natively, so the fold gives 102.5 -> 103
+        (half up, D9); the export folded its 204 to 102."""
+        block = _dimmer_block(end_time=4.0, intensity=FRACTIONAL,
+                              effect_type="pulse", ramp_in=0.8)
+        lane = [_env(block)]
+        assert ramp_weight(block, 0.4) == 0.5
+        steps, start_ms = dim_rig.export(lane, collapse=False)
+        starts, _ = _step_starts(steps, start_ms)
+        assert 400 in starts
+        assert dim_rig.native(lane, 0.4)[(30, 0)] == 103
+        bad, _ = _sample_mismatches(dim_rig, lane)
+        assert not bad, bad[:6]
+
+    @pytest.mark.parametrize("effect", ["throb", "pulse", "static",
+                                        "fade"])
+    @pytest.mark.parametrize("master", [200, 77])
+    def test_export_intensity_plays_like_the_dimmed_block(
+            self, dimmer_lane, effect, master):
+        """A group export intensity below 255 (export only) plays
+        exactly like native playing the block at level * master / 255:
+        the level is scaled, then truncated once with the factor. The
+        export truncated the level, scaled it, truncated again and
+        only then applied the factor."""
+        fixtures, manager, defs, id_map = dimmer_lane
+        block = _dimmer_block(intensity=FRACTIONAL, effect_type=effect)
+        dimmed = _dimmer_block(intensity=FRACTIONAL * master / 255,
+                               effect_type=effect)
+        mismatches = []
+        for time_s in TIMES:
+            step = build_unified_step(
+                0, time_s, 50, fixtures, id_map, defs, [block], [], [],
+                [], 1, all_lane_fixtures=fixtures, bpm=120.0,
+                export_overrides={"group_max_intensity": master})
+            exported = _parse_step(step)
+            for idx, fixture in enumerate(fixtures):
+                native = _native_dimmer(manager, fixture, dimmed, time_s,
+                                        idx, len(fixtures))
+                got = exported.get(
+                    id_map[(fixture.universe, fixture.address)], {}).get(0, 0)
+                if got != native:
+                    mismatches.append((time_s, idx, got, native))
+        assert not mismatches, \
+            f"(t, fixture, export, native): {mismatches[:6]}"
+
+    @pytest.mark.parametrize("master", [200, 77])
+    def test_export_intensity_on_a_pixel_bar(self, bar_lane, master):
+        fixtures, manager, defs, id_map = bar_lane
+        block = _dimmer_block(intensity=FRACTIONAL, effect_type="chase")
+        dimmed = _dimmer_block(intensity=FRACTIONAL * master / 255,
+                               effect_type="chase")
+        colour = ColourBlock(start_time=0.0, end_time=8.0, red=200.6,
+                             green=120.5, blue=59.9, white=0.0)
+        n_channels = 1 + 3 * BAR_SEGMENTS
+        mismatches = []
+        for time_s in TIMES:
+            step = build_unified_step(
+                0, time_s, 50, fixtures, id_map, defs, [block], [colour],
+                [], [], 1, all_lane_fixtures=fixtures, bpm=120.0,
+                export_overrides={"group_max_intensity": master})
+            exported = _parse_step(step)
+            for idx, fixture in enumerate(fixtures):
+                fmap = manager.fixture_maps[fixture.name]
+                manager.clear_all_dmx()
+                manager._apply_dimmer_block(fmap, dimmed, time_s, idx,
+                                            len(fixtures))
+                manager._apply_colour_block(fmap, colour, time_s)
+                got = exported.get(
+                    id_map[(fixture.universe, fixture.address)], {})
+                for ch in range(n_channels):
+                    universe, channel = fmap.get_absolute_address(ch)
+                    native = manager.dmx_state[universe][channel]
+                    if got.get(ch, 0) != native:
+                        mismatches.append((time_s, idx, ch,
+                                           got.get(ch, 0), native))
+        assert not mismatches, \
+            f"(t, fixture, channel, export, native): {mismatches[:6]}"
+
+    def test_fractional_colour_is_written_once(self, par_lane):
+        """Every emitter fractional: each is truncated once, on both
+        sides."""
+        colour = ColourBlock(start_time=0.0, end_time=8.0, red=200.6,
+                             green=120.5, blue=59.9, white=30.7,
+                             amber=90.2, uv=15.9, lime=170.4)
+        mismatches = _par_mismatches(
+            par_lane, _dimmer_block(intensity=FRACTIONAL,
+                                    effect_type="throb"), colour)
+        assert not mismatches, \
+            f"(t, fixture, channel, export, native): {mismatches[:6]}"
+
+    def test_white_mixes_into_rgb_before_the_truncation(self, bar_lane):
+        """The parity bar has no white channel, so white mixes into
+        red, green and blue: 200.6 + 30.7 = 231.3, scaled by the
+        segment factor, truncated once. The export truncated both
+        values first (200 + 30 = 230)."""
+        fixtures, manager, defs, id_map = bar_lane
+        block = _dimmer_block(intensity=FRACTIONAL, effect_type="chase")
+        colour = ColourBlock(start_time=0.0, end_time=8.0, red=200.6,
+                             green=120.5, blue=10.4, white=30.7)
+        n_channels = 1 + 3 * BAR_SEGMENTS
+        mismatches = []
+        for time_s in TIMES:
+            step = build_unified_step(
+                0, time_s, 50, fixtures, id_map, defs, [block], [colour],
+                [], [], 1, all_lane_fixtures=fixtures, bpm=120.0)
+            exported = _parse_step(step)
+            for idx, fixture in enumerate(fixtures):
+                fmap = manager.fixture_maps[fixture.name]
+                manager.clear_all_dmx()
+                manager._apply_dimmer_block(fmap, block, time_s, idx,
+                                            len(fixtures))
+                manager._apply_colour_block(fmap, colour, time_s)
+                got = exported.get(
+                    id_map[(fixture.universe, fixture.address)], {})
+                for ch in range(n_channels):
+                    universe, channel = fmap.get_absolute_address(ch)
+                    native = manager.dmx_state[universe][channel]
+                    if got.get(ch, 0) != native:
+                        mismatches.append((time_s, idx, ch,
+                                           got.get(ch, 0), native))
+        assert not mismatches, \
+            f"(t, fixture, channel, export, native): {mismatches[:6]}"

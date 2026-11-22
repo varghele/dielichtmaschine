@@ -841,6 +841,55 @@ classes:
   song. Every new edit entry point is behind the existing fences
   (`open_sublane_dialog`, `_create_sublane_block`, the press handler).
 
+### D15. One truncation of a fractional level, as native does (2026-11-22)
+
+A strict census (every envelope-path envelope of the demos, the
+reference and the fixtures against native at every sample instant,
+exact, the documented instant-independent differences left out) found
+25337 dimmer values exported exactly 1 below native in all five demo
+shows and the legacy fixture; the earlier census had compared only the
+envelopes a fix changed. Every demo level is fractional (Auto writes
+levels like 208.675), the reference has whole levels.
+
+- **Where.** Native, `DMXManager._apply_dimmer_result`, writes
+  `int(block.intensity * factor)` (and `int(block.intensity)` for a pixel
+  bar master): ONE truncation of the float product. The export,
+  `sample_dimmer_at_time` and `_segmented_dimmer_plan` in
+  `utils/to_xml/unified_sequence.py`, computed
+  `int(int(block.intensity) * max_intensity / 255)` and then
+  `int(base * factor)`: the level lost its fraction before the factor
+  (club_band's throb at 208.675: native 183, export 182). Colours had
+  the same shape (`sample_colour_at_time` truncated each stored value,
+  native mixes white in and scales segments on the floats); no shipped
+  file has a fractional colour.
+- **Which rounding.** Native's single truncation stays, the export
+  follows it. Native is the reference everywhere else in this plan, and
+  timeline playback, the Live engine, Render Video and the pre-flight all
+  share `DMXManager`, so the export was the one inconsistent site. The
+  half-up rule of D9 is the FOLD's rule (blended layers), and both sides
+  feed the fold the same per-layer truncated bytes, so it stays
+  consistent. Measured alternatives (native frames on a 50 ms grid,
+  72716 frames of every demo, reference and fixture song): half-up for
+  every per-block value changes 37571 native frames (the reference
+  included, as effect factors make fractions from whole levels) and every
+  export; truncating the level first in native, like the old export,
+  changes 1698 native frames and throws the fraction away. The chosen
+  fix changes 0 native frames.
+- **Export intensity.** A group export intensity below 255 (export only)
+  scales the level before the one truncation, so the export plays
+  exactly like native playing the block at `level * max / 255`
+  (`unified_sequence._dimmer_dmx`). At 255 the expression is native's.
+- **Impact.** Rig hashes, the reference and the ramp fixture unchanged;
+  every demo show export changes (CHANGELOG, `[Unreleased]` Fixed, names
+  each file and its counts), each changed value exactly +1. Native output
+  unchanged.
+- **Not covered here (left open).** Pan/tilt of yoke-converted movers
+  (native converts on the wire from 16 bits, the export per 8-bit step,
+  documented), and the MagicBlade R's "Color Presets Dimmer" channel
+  (group Intensity, no preset): native drives it as a dimmer
+  (`get_channels_by_property` matches the group), the export writes only
+  the preset dimmer, 10392 values in `dj_edm` and `festival_mainstage`.
+
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -1223,3 +1272,25 @@ directory shows ZERO pixel difference.
   instant-independent differences listed in the previous entry. Gates:
   unit, e2e, visual (serial) green; rig and show export hashes identical
   to the baselines.
+- 2026-11-22: fractional levels export like native (`fix(export): ...`,
+  D15). Found by a strict census (all envelope-path envelopes of the
+  demos, the reference and the fixtures, every sample instant, exact):
+  the earlier fix census compared only changed envelopes, so club_band's
+  641 mismatching instants stayed hidden. The export truncated the block
+  level before the effect factor; it now truncates the product once,
+  like `DMXManager._apply_dimmer_result` (colours the same, the export
+  intensity scales the level first). Tests:
+  `tests/unit/test_export_live_parity.py` (the dimmer, pixel-bar and
+  sunstrip parity cases also at level 208.675 and fractional bar
+  colours; `TestFractionalLevelParity`: throb and pulse envelopes, the
+  205 vs 204 reproduction, a 0.5 ramp weight folding 102.5 to 103, export
+  intensity 200 and 77 against native at the dimmed level, fractional
+  colours, white mixed in before the truncation), 90 of which fail on
+  the old export. Census, pan/tilt of yoke-converted movers left out:
+  mismatching instants 4385 in 172 envelopes before, 1241 in 21 after;
+  dimmer values off by one 25337 before, 0 after; the 1241 are all the
+  MagicBlade R "Color Presets Dimmer" channel (D15, left open). Native
+  frames (50 ms grid, 72716 frames) unchanged. Export hashes: rigs, the
+  reference and the ramp fixture unchanged; all five demo shows change
+  (old and new hashes in the scratch `run7/new_baselines.txt`). Gates:
+  unit, e2e, visual (serial) green.
