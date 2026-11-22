@@ -358,3 +358,23 @@ fixtures that have fine channels.
   all but the fade guard fail on the Stage 0 code), `TestHoldKeys` in
   `tests/unit/test_step_fades.py`, `tests/unit/test_yoke_parity_census.py`
   (the fixture's converted mover exact16 everywhere).
+- 2026-11-22, Stage 1 review follow-up (tests only). Two gaps found in
+  review, both closed in `TestYokeWireParity`:
+  - `test_no_fade_step_moves_a_fine_byte` never exercised the guard:
+    its crossfades kept the fine bytes constant (at 630/265 the
+    conversion is an exact 16-bit offset under a coarse sweep), so it
+    passed with the `hold_keys` check removed and with `hold_keys`
+    dropped from `generate_lane_segment_steps`. It now runs a static
+    crossfade at 540/270 (pan 173 to 199, tilt 116 to 157) where the
+    wire's fine byte steps by one inside the collapse tolerance, asserts
+    the sampled export does move a fine byte, and plays the collapsed
+    export back (`playback_values_at`) against the wire's fine bytes at
+    every sample instant. Without the guard the crossfade collapses to
+    one 2000 ms fade with a frozen fine byte; both mutations now fail
+    it. `_WireRig` takes the ranges for this.
+  - New `test_spot_aimed_crossfade_matches_the_wire`: a spot-aimed
+    static crossfading into a point-aimed circle, sampled and collapsed,
+    so the blended path's solver aims (`build_blended_step`,
+    `ranges=movement_ranges(fixture_def)`) are pinned; it fails with
+    that argument removed.
+  Export hashes and native output unchanged (no code change).

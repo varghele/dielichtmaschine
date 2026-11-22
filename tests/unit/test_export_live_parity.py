@@ -1645,15 +1645,15 @@ from utils.to_xml.step_fades import parse_step_values  # noqa: E402
 YOKE_RANGES = (630.0, 265.0)
 
 
-def _yoke_def(model, fine):
+def _yoke_def(model, fine, ranges=YOKE_RANGES):
     names = ["Dimmer", "Pan", "Tilt"] + (["Pan Fine", "Tilt Fine"]
                                          if fine else [])
     presets = {"Dimmer": "IntensityMasterDimmer", "Pan": "PositionPan",
                "Tilt": "PositionTilt", "Pan Fine": "PositionPanFine",
                "Tilt Fine": "PositionTiltFine"}
     return {"manufacturer": "TestMfr", "model": model,
-            "physical": {"pan_max": YOKE_RANGES[0],
-                         "tilt_max": YOKE_RANGES[1]},
+            "physical": {"pan_max": ranges[0],
+                         "tilt_max": ranges[1]},
             "channels": [{"name": n, "preset": presets[n], "group": "",
                           "capabilities": []} for n in names],
             "modes": [{"name": "Standard",
@@ -1671,7 +1671,7 @@ class _WireRig:
     and the arbiter's hardware pass as the oracle."""
 
     def __init__(self, monkeypatch, fine=True, flipped=True,
-                 invert=False):
+                 invert=False, ranges=YOKE_RANGES):
         import utils.yoke as yoke
         model = "YokeFine" if fine else "YokeCoarse"
         self.n_channels = 5 if fine else 3
@@ -1686,7 +1686,7 @@ class _WireRig:
             for i in range(2)]
         monkeypatch.setitem(yoke._YOKE_CACHE,
                             ("TestMfr", model, "Standard"), (True, flipped))
-        self.defs = {f"TestMfr_{model}": _yoke_def(model, fine)}
+        self.defs = {f"TestMfr_{model}": _yoke_def(model, fine, ranges)}
         self.config = _config(self.fixtures)
         self.config.spots = {"Mark": Spot(name="Mark", x=1.0, y=-2.0,
                                           z=0.0)}
@@ -1845,29 +1845,57 @@ class TestYokeWireParity:
         assert wire_jumps, "the sweep must cross the alias boundary"
         assert export_jumps == wire_jumps
 
-    def test_no_fade_step_moves_a_fine_byte(self, monkeypatch):
-        """QLC+ fades coarse and fine as separate channels: a FadeIn
-        step must never change a fine byte (step_fades hold_keys)."""
+    def test_spot_aimed_crossfade_matches_the_wire(self, monkeypatch):
+        """A crossfade between two spot- and point-aimed blocks: the
+        blended path aims at the definition's own ranges too (these
+        differ from the library fallback, 540/270)."""
         rig = _WireRig(monkeypatch)
-        lanes = [
-            [_env(_movement_block(end_time=6.0, effect_type="static",
-                                  pan=60.0, tilt=200.0)),
-             _env(_movement_block(start_time=4.0, end_time=10.0,
-                                  effect_type="static", pan=90.0,
-                                  tilt=190.0, crossfade=True))],
-            [_env(_movement_block(end_time=6.0, effect_type="circle")),
-             _env(_movement_block(start_time=4.0, end_time=10.0,
-                                  effect_type="static", pan=220.0,
-                                  tilt=30.0, crossfade=True))],
-        ]
-        for lane in lanes:
-            steps, _ = rig.lane_export(lane, collapse=True)
-            previous = None
-            for step in steps:
-                values = parse_step_values(step.text)
-                if previous is not None and int(step.get("FadeIn", "0")):
-                    for key in values.keys() | previous.keys():
-                        if key[1] in (3, 4):
-                            assert values.get(key, 0) == \
-                                previous.get(key, 0), key
-                previous = values
+        a = _env(_movement_block(end_time=6.0, effect_type="static",
+                                 target_spot_name="Mark"))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 effect_type="circle", crossfade=True,
+                                 target_point=(-1.5, -3.0, 1.0)))
+        for collapse in (False, True):
+            steps, start_ms = rig.lane_export([a, b], collapse=collapse)
+            bad = rig.mismatches([a, b], steps, start_ms)
+            assert not bad, bad[:6]
+
+    def test_no_fade_step_moves_a_fine_byte(self, monkeypatch):
+        """QLC+ fades coarse and fine as separate channels, so a fade
+        is never the 16-bit line the samples lie on: a run in which a
+        fine byte changes stays sampled (step_fades hold_keys, through
+        the lane export's _fine_channel_keys). At these ranges the
+        wire's fine byte steps by one now and then under a straight
+        coarse crossfade (the conversion's rounding, inside the collapse
+        tolerance), so without the guard the whole crossfade collapses
+        into one fade that plays a frozen fine byte."""
+        rig = _WireRig(monkeypatch, invert=False, ranges=(540.0, 270.0))
+        lane = [_env(_movement_block(end_time=6.0, effect_type="static",
+                                     pan=173.0, tilt=116.0)),
+                _env(_movement_block(start_time=4.0, end_time=10.0,
+                                     effect_type="static", pan=199.0,
+                                     tilt=157.0, crossfade=True))]
+        sampled, start_ms = rig.lane_export(lane)
+        fine_keys = [(fid, ch) for fid in (40, 41) for ch in (3, 4)]
+        fines = {tuple(parse_step_values(step.text).get(key, 0)
+                       for key in fine_keys) for step in sampled}
+        assert len(fines) > 1, "the case must move a fine byte"
+        steps, collapsed_ms = rig.lane_export(lane, collapse=True)
+        previous = None
+        for step in steps:
+            values = parse_step_values(step.text)
+            if previous is not None and int(step.get("FadeIn", "0")):
+                for key in fine_keys:
+                    assert values.get(key, 0) == previous.get(key, 0), key
+            previous = values
+        # Played back as QLC+ would, the collapsed export carries the
+        # wire's fine bytes at every sample instant.
+        seg_start = min(envelope_bounds(env)[0] for env in lane)
+        at = start_ms
+        for step in sampled:
+            t_ms = max(at, seg_start * 1000.0)
+            played = playback_values_at(steps, collapsed_ms, t_ms)
+            wire = rig.wire(lane, t_ms / 1000.0)
+            for key in fine_keys:
+                assert played.get(key, 0) == wire[key], (t_ms, key)
+            at += int(step.get("FadeIn", "0")) + int(step.get("Hold", "0"))
