@@ -274,6 +274,24 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **An effect that starts between two milliseconds is no longer dark at
+  its start in the QLC+ export.** A QLC+ show places an effect on whole
+  milliseconds, so an effect starting at, say, 12.3456 s begins at
+  12345 ms, and the export also took the effect's first look at
+  12345 ms, before any of its blocks had started. An effect whose blocks
+  are all static is one QLC+ step, so it exported completely dark; an
+  animated effect exported its first step (40 ms or more) dark. The app's
+  own output showed both lit. The first step now takes its look at the
+  effect's real start; the step times stay as they were. This changes
+  the exported `.qxw` of `demos/reference/SBD_touring.yaml` (and of any
+  project with such starts, for example one built from a tempo map whose
+  beats fall between milliseconds): 561 of its 846 effects export
+  differently, 286 of them were completely dark and now play lit, and
+  the other 275 get a lit first step (568 changed steps; 30 of them merge
+  the lit first step into the identical step after it). The demo rigs,
+  demo shows and test fixtures start on whole milliseconds, so their
+  exports are byte-identical.
+
 - **A second static block inside an effect now reaches the QLC+ export.**
   An effect whose blocks are all static (no pulse, strobe, shape or other
   animation) was written as one QLC+ step holding the look of its first

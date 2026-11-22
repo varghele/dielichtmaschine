@@ -961,26 +961,6 @@ directory shows ZERO pixel difference.
 
 ## Open items (not v1.7 unless the user decides otherwise)
 
-- The envelope path's first sample lands BEFORE an envelope start that
-  is not on a whole millisecond: the first step is at
-  `int(start * 1000)` ms and samples there, where no block is active
-  yet (found while fixing the static-envelope defect, 2026-11-22). An
-  all-static envelope is one step, so the WHOLE envelope exports dark
-  (zero-skip leaves the step empty) while native plays it lit; an
-  animated envelope exports its first step (40 ms or more) dark.
-  Measured on the envelope path: `demos/reference/SBD_touring.yaml` has
-  313 one-step envelopes with such a start (286 of them export
-  completely dark) and 276 multi-step ones; demos, rigs and test
-  fixtures have none (the start is a whole millisecond there). The
-  real project (`shoo_bee_doom/`, desk only) is derived from the same
-  material and very likely has them too: worth a census and a look in
-  QLC+ before the next gig export. A fix (sample the first step at
-  `_event_ms(start)`, or start the step grid there) changes the
-  `SBD_touring.yaml` export (measured for the one-step case: 286
-  envelopes go from one dark step to a 1 ms dark step plus the lit
-  look) and leaves the demo rig and show hashes unchanged. Needs the
-  user's decision; the static-envelope fix deliberately does not treat
-  an edge AT the envelope start as inner, so it keeps these bytes.
 - The envelope path runs a whole envelope at the tempo of the part at
   its start (D13: "the envelope path itself keeps its start tempo"),
   while native reads the tempo every frame, so an envelope without
@@ -1130,8 +1110,8 @@ directory shows ZERO pixel difference.
   steps at every inner block edge instead (`_block_edge_grid`, the lane
   path's `_event_ms` rule from D11, holds adding up to the old one-step
   length); edges that change nothing merge back into the single step, and
-  an edge AT the envelope start is not inner (see Open items: the first
-  sample before an off-millisecond start). Envelopes with a multi-step
+  an edge AT the envelope start is not inner (the first sample before
+  an off-millisecond start was a separate item, fixed in a later entry). Envelopes with a multi-step
   grid are untouched. Reproduced first: two static dimmer levels, a gap,
   a colour change, a colour ending early or starting late, an edge off
   the whole millisecond and two static pan/tilt positions all lost their
@@ -1187,3 +1167,41 @@ directory shows ZERO pixel difference.
   state" names the Open items section instead of the status log. Gates:
   unit, e2e, visual (serial) green; rig and show export hashes identical
   to the baselines.
+- 2026-11-22: the first sample before an off-millisecond envelope start
+  fixed (`fix(export): ...`, the Open item; the user decided to fix it,
+  native playback is the reference): `generate_unified_sequence_steps`
+  samples each step at `max(step time, envelope start)`, the clamp the
+  lane path already applies (`generate_lane_segment_steps`), so the first
+  step, which starts at `int(start * 1000)`, takes the look at the start
+  instead of the dark instant before it. The step times and holds are
+  unchanged (no extra 1 ms step, which QLC+ would stretch to a tick and
+  so delay the rest of the envelope). Reproduced first: a one-step dimmer,
+  a one-step par with colour, a one-step envelope with an inner edge, a
+  pulse, a static and a moving pan/tilt, each starting off the whole
+  millisecond, all exported their first step dark against native lit.
+  Tests: `tests/unit/test_export_live_parity.py::TestOffMillisecondStartParity`
+  (native at each step's sample instant; the one-step dimmer under the
+  QLC+ hold model between steps; step times unchanged) and
+  `TestStaticEnvelopeParity::test_edge_at_the_envelope_start_is_not_inner`
+  (its first step is lit now; its overlapping second block, which made
+  the envelope lane-sampled in production, is now a following block).
+  Measured on every envelope-path envelope of `demos/`, `demos/reference`
+  and `tests/fixtures` (exported before and after, native frames at the
+  new sample instants): only `demos/reference/SBD_touring.yaml` changes,
+  561 of its 846 envelopes: the 286 one-step envelopes that exported
+  completely dark now play lit, and 275 multi-step ones get a lit first
+  step (524 change only in that step, 30 merge it into the identical
+  step after it, 7 split the old merged dark run because the effect's
+  next sample is dark; 568 changed steps, 60419 -> 60396 steps in those
+  envelopes). Unchanged: 1 off-millisecond multi-step envelope (dark at
+  its start) and 27 off-millisecond one-step ones that are dark natively
+  too (dimmer-only effects on the RGBW LED bars, which need a colour
+  block, as in `test_dimmer_without_colour_block_stays_dark_like_native`).
+  Against native at the sample instants of the changed envelopes,
+  leaving out the instant-independent documented differences (pan/tilt of
+  the Hero Spot 60, which the export converts to the real yoke; shutter
+  channels, which native opens under a dimmer block; sparkle on the
+  multi-dimmer Sunstrip), mismatching instants fall from 648 to 133, and
+  all 133 sit where the tempo differs from the envelope's start tempo
+  (the remaining Open item). Gates: unit, e2e, visual (serial) green; rig
+  and show export hashes identical to the baselines.

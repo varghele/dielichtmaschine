@@ -1093,13 +1093,12 @@ class TestStaticEnvelopeParity:
     def test_edge_at_the_envelope_start_is_not_inner(self, dim_rig):
         """A block starting WITH the envelope adds no step, even when its
         start is off the whole millisecond: the first step stays at
-        int(start * 1000) as before (that sample lands before the start,
-        a separate open item, so the bytes of such envelopes are kept)."""
-        env = _env(_dimmer_block(start_time=1.0004, end_time=4.0),
-                   _dimmer_block(start_time=2.5, end_time=4.0,
-                                 intensity=90.0))
+        int(start * 1000) as before, and samples at the envelope start
+        (TestOffMillisecondStartParity), so it is lit."""
+        env = _env(*OFF_MS_START_CASES["one_step_with_inner_edge"][1]())
         steps, start_ms = _envelope_export(dim_rig, env)
         assert _step_starts(steps, start_ms) == ([1000, 2500], 3999)
+        assert _parse_step(steps[0])[30][0] == 200
 
     @pytest.mark.parametrize("blocks", [
         lambda: [_dimmer_block(end_time=8.0), _colour(0.0, 8.0)],
@@ -1127,4 +1126,86 @@ class TestStaticEnvelopeParity:
             env.dimmer_blocks, env.colour_blocks, [], [], 120.0)
         steps, start_ms = _envelope_export(par_rig, env)
         starts, _ = _step_starts(steps, start_ms)
+        assert set(starts) <= set(times)
+
+
+# ── envelope path: a start off the whole millisecond (v1.7) ─────────
+#
+# The ShowFunction starts at int(start * 1000) ms, so for a start like
+# 1.0004 s the first step begins 0.4 ms early. It used to SAMPLE there
+# too, where no block is active yet: a one-step envelope exported
+# completely dark (zero-skip leaves the step empty) and an animated one
+# exported its first step dark, while native played them lit. The first
+# sample is now clamped to the envelope start (the lane path's rule,
+# generate_lane_segment_steps); the step times are unchanged.
+
+def _envelope_sample_mismatches(rig, env, channels=None):
+    """Export vs native at each step's sample instant (its start,
+    clamped to the envelope start)."""
+    steps, start_ms = _envelope_export(rig, env)
+    starts, _ = _step_starts(steps, start_ms)
+    env_start = envelope_bounds(env)[0]
+    fids = sorted(rig.id_map.values())
+    bad = []
+    for step, at in zip(steps, starts):
+        t = max(at / 1000.0, env_start)
+        got = _exported(step, fids, rig.n_channels)
+        for key, value in rig.native([env], t).items():
+            if channels is not None and key[1] not in channels:
+                continue
+            if got[key] != value:
+                bad.append((at, key, got[key], value))
+    return bad, steps
+
+
+OFF_MS_START_CASES = {
+    "one_step_dimmer": ("dim_rig", lambda: [
+        _dimmer_block(start_time=1.0004, end_time=6.0)], None),
+    "one_step_par": ("par_rig", lambda: [
+        _dimmer_block(start_time=12.3456, end_time=20.0),
+        _colour(12.3456, 20.0)], None),
+    "one_step_with_inner_edge": ("dim_rig", lambda: [
+        _dimmer_block(start_time=1.0004, end_time=2.5),
+        _dimmer_block(start_time=2.5, end_time=4.0, intensity=90.0)], None),
+    "pulse": ("dim_rig", lambda: [
+        _dimmer_block(start_time=3.0007, end_time=7.0,
+                      effect_type="pulse")], None),
+    "static_position": ("mover_rig", lambda: [
+        _static_move(0.5009, 4.0, 40.0, 200.0)], {5, 6}),
+    "moving_shape": ("mover_rig", lambda: [
+        MovementBlock(start_time=0.5009, end_time=4.0,
+                      effect_type="circle")], {5, 6}),
+}
+
+
+class TestOffMillisecondStartParity:
+    @pytest.mark.parametrize("case", sorted(OFF_MS_START_CASES))
+    def test_first_step_samples_at_the_envelope_start(self, request,
+                                                      case):
+        rig_name, blocks, channels = OFF_MS_START_CASES[case]
+        rig = request.getfixturevalue(rig_name)
+        env = _env(*blocks())
+        assert not needs_lane_sampling(env)      # the envelope path
+        bad, steps = _envelope_sample_mismatches(rig, env, channels)
+        assert not bad, bad[:6]
+
+    def test_one_step_envelope_plays_lit_like_native(self, dim_rig):
+        """What QLC+ plays (each step held) vs native between the steps:
+        the whole envelope used to be dark."""
+        env = _env(*OFF_MS_START_CASES["one_step_dimmer"][1]())
+        bad, steps = _envelope_mismatches(dim_rig, env)
+        assert not bad, bad[:6]
+        assert _step_starts(steps, 1000) == ([1000], 5999)
+        assert _parse_step(steps[0])[30][0] == 200
+
+    def test_step_times_are_unchanged(self, dim_rig):
+        """Only the sample moves: no extra step at the start, the
+        ShowFunction start and the length stay as they were."""
+        env = _env(*OFF_MS_START_CASES["pulse"][1]())
+        from utils.to_xml.unified_sequence import calculate_unified_step_grid
+        times, step_ms = calculate_unified_step_grid(
+            env.dimmer_blocks, [], [], [], 120.0)
+        steps, start_ms = _envelope_export(dim_rig, env)
+        starts, _ = _step_starts(steps, start_ms)
+        assert start_ms == 3000
         assert set(starts) <= set(times)

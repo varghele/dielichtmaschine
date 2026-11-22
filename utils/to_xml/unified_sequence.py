@@ -1073,19 +1073,24 @@ def generate_unified_sequence_steps(
     # at every inner block edge instead (the lane path's breakpoint rule,
     # docs/timeline-ramps-plan.md D11). Edges that change nothing merge
     # back into the single step below.
+    all_blocks = (dimmer_blocks + colour_blocks + movement_blocks
+                  + special_blocks)
+    envelope_start = min(b.start_time for b in all_blocks)
     holds = [step_duration_ms] * len(step_times_ms)
     if len(step_times_ms) == 1:
-        all_blocks = (dimmer_blocks + colour_blocks + movement_blocks
-                      + special_blocks)
         step_times_ms, holds = _block_edge_grid(
-            all_blocks, min(b.start_time for b in all_blocks),
+            all_blocks, envelope_start,
             step_times_ms[0], step_times_ms[0] + step_duration_ms)
 
     total_steps = len(step_times_ms)
     steps = []
 
     for step_idx, step_time_ms in enumerate(step_times_ms):
-        time_s = step_time_ms / 1000.0
+        # The first step starts at int(start * 1000), before a start off
+        # the whole millisecond, where no block is active yet: sample it
+        # at the envelope start instead (the lane path clamps the same
+        # way, generate_lane_segment_steps). The step times stay.
+        time_s = max(step_time_ms / 1000.0, envelope_start)
 
         step = build_unified_step(
             step_idx=step_idx,
@@ -1124,8 +1129,8 @@ def _block_edge_grid(blocks: List, start_s: float, start_ms: int,
 
     Edges AT the envelope start are not inner: the first step stays at
     ``start_ms = int(start_s * 1000)`` as it always was, even when that
-    truncation lands before a start off the whole millisecond (plan Open
-    items: the first sample before the start, a separate decision)."""
+    truncation lands before a start off the whole millisecond (the
+    caller samples that step at the envelope start, so it is lit)."""
     times = {start_ms}
     for block in blocks:
         for edge in (block.start_time, block.end_time):
