@@ -30,6 +30,10 @@ Intentional differences, NOT covered here:
   dimmer channel, which is what the tests use).
 - Native pan/tilt speed limiting (set_max_pan_tilt_speed) has no
   export equivalent; it is off by default.
+- Ramps, crossfades and overlaps (v1.7 stage 3, the lane-level classes
+  at the end): exact at the sample instants; where the export collapses
+  a linear stretch into one QLC+ fade step, within 1 DMX value of native
+  through the fade.
 """
 
 import pytest
@@ -597,3 +601,344 @@ def test_dimmer_without_colour_block_stays_dark_like_native(par_lane):
     assert not mismatches, \
         f"(t, fixture, channel, export, native): {mismatches[:6]}"
 
+
+
+# ── lane level: ramps, crossfades, legacy overlaps (v1.7 stage 3) ────
+#
+# docs/timeline-ramps-plan.md D2-D6, D11. The oracle is native playback
+# scheduling a whole lane (DMXManager.schedule_lane -> the shared
+# timeline sampler -> update_dmx); the export side is the lane-sampled
+# segment (unified_sequence.generate_lane_segment_steps). Uncollapsed,
+# every step equals the native frame at its start instant, on every
+# channel. Collapsed (step_fades), what QLC+ plays (the FadeIn model,
+# step_fades.playback_values_at) stays within 1 DMX value of native at
+# off-grid instants inside every fade step.
+
+from config.models import LightBlock  # noqa: E402
+from utils.to_xml.step_fades import playback_values_at  # noqa: E402
+from utils.to_xml.unified_sequence import (  # noqa: E402
+    LaneSampler, generate_lane_segment_steps, lane_segments,
+    segment_step_times,
+)
+
+DIM_KEY = "TestMfr_ParityDim"
+
+
+def _dim_def():
+    """A single-channel dimmer (no LTP channel: a fade from dark may
+    start on a sequence's first step)."""
+    return {"manufacturer": "TestMfr", "model": "ParityDim",
+            "channels": [{"name": "Dimmer", "preset": "IntensityDimmer",
+                          "group": "", "capabilities": []}],
+            "modes": [{"name": "Standard",
+                       "channels": [{"number": 0, "name": "Dimmer"}]}]}
+
+
+def _env(*blocks):
+    env = LightBlock(start_time=min(b.start_time for b in blocks),
+                     end_time=max(b.end_time for b in blocks),
+                     effect_name="")
+    for block in blocks:
+        if isinstance(block, DimmerBlock):
+            env.dimmer_blocks.append(block)
+        elif isinstance(block, ColourBlock):
+            env.colour_blocks.append(block)
+        else:
+            env.movement_blocks.append(block)
+    return env
+
+
+class _LaneRig:
+    """Fixtures, definitions, a native manager and an export id map."""
+
+    def __init__(self, fixtures, defs, n_channels):
+        self.fixtures = fixtures
+        self.defs = defs
+        self.n_channels = n_channels
+        self.manager = DMXManager(_config(fixtures), defs,
+                                  emit_safe_idle=False)
+        self.id_map = {(f.universe, f.address): 30 + i
+                       for i, f in enumerate(fixtures)}
+
+    def native(self, envelopes, time_s):
+        """{(fixture id, channel): value} of the native frame."""
+        manager = self.manager
+        manager.clear_active_blocks()
+        manager.schedule_lane("L", self.fixtures, envelopes, time_s)
+        manager.update_dmx(time_s)
+        out = {}
+        for fixture in self.fixtures:
+            fmap = manager.fixture_maps[fixture.name]
+            fid = self.id_map[(fixture.universe, fixture.address)]
+            for ch in range(self.n_channels):
+                universe, channel = fmap.get_absolute_address(ch)
+                out[(fid, ch)] = manager.dmx_state[universe][channel]
+        return out
+
+    def export(self, envelopes, collapse):
+        sampler = LaneSampler(envelopes)
+        (segment,) = lane_segments(envelopes)
+        steps, start_ms = generate_lane_segment_steps(
+            self.fixtures, self.id_map, self.defs, sampler, segment,
+            bpm=120.0, all_lane_fixtures=self.fixtures, collapse=collapse)
+        return steps, start_ms
+
+
+def _step_starts(steps, start_ms):
+    starts, at = [], start_ms
+    for step in steps:
+        starts.append(at)
+        at += int(step.get("FadeIn")) + int(step.get("Hold"))
+    return starts, at
+
+
+def _exported(step, fids, n_channels):
+    parsed = _parse_step(step)
+    return {(fid, ch): parsed.get(fid, {}).get(ch, 0)
+            for fid in fids for ch in range(n_channels)}
+
+
+def _sample_mismatches(rig, envelopes, channels=None):
+    """Uncollapsed export vs native at every step start."""
+    steps, start_ms = rig.export(envelopes, collapse=False)
+    starts, _ = _step_starts(steps, start_ms)
+    fids = sorted(rig.id_map.values())
+    bad = []
+    for step, at in zip(steps, starts):
+        native = rig.native(envelopes, at / 1000.0)
+        got = _exported(step, fids, rig.n_channels)
+        for key, value in native.items():
+            if channels is not None and key[1] not in channels:
+                continue
+            if got[key] != value:
+                bad.append((at, key, got[key], value))
+    return bad, steps
+
+
+def _fade_mismatches(rig, envelopes, channels=None, probe_ms=7):
+    """Collapsed export (QLC+ fade model) vs native, at off-grid
+    instants inside every fade step. Returns (mismatches, steps)."""
+    steps, start_ms = rig.export(envelopes, collapse=True)
+    starts, _ = _step_starts(steps, start_ms)
+    bad = []
+    for step, at in zip(steps, starts):
+        fade = int(step.get("FadeIn"))
+        for t_ms in range(at + 1, at + fade, probe_ms):
+            model = playback_values_at(steps, start_ms, t_ms)
+            native = rig.native(envelopes, t_ms / 1000.0)
+            for key, value in native.items():
+                if channels is not None and key[1] not in channels:
+                    continue
+                if abs(model.get(key, 0) - value) > 1.0 + 1e-6:
+                    bad.append((t_ms, key, round(model.get(key, 0), 2),
+                                value))
+    return bad, steps
+
+
+def _fades(steps):
+    return [int(s.get("FadeIn")) for s in steps if int(s.get("FadeIn"))]
+
+
+@pytest.fixture
+def par_rig():
+    fixtures = [_mover(i, model="ParityPar", ftype="PAR",
+                       channels=len(PAR_CHANNELS)) for i in range(2)]
+    return _LaneRig(fixtures, {PAR_KEY: _par_def()}, len(PAR_CHANNELS))
+
+
+@pytest.fixture
+def dim_rig():
+    fixtures = [_mover(i, model="ParityDim", ftype="PAR", channels=1)
+                for i in range(2)]
+    return _LaneRig(fixtures, {DIM_KEY: _dim_def()}, 1)
+
+
+@pytest.fixture
+def bar_rig():
+    fixtures = [_mover(i, model="ParityBar", ftype="PIXELBAR",
+                       channels=1 + 3 * BAR_SEGMENTS) for i in range(2)]
+    return _LaneRig(fixtures, {BAR_KEY: _bar_def()}, 1 + 3 * BAR_SEGMENTS)
+
+
+@pytest.fixture
+def mover_rig(mock_fixture_def):
+    fixtures = [_mover(i) for i in range(2)]
+    return _LaneRig(fixtures, {DEF_KEY: mock_fixture_def}, 10)
+
+
+def _colour(start, end, **kw):
+    params = dict(red=255.0, green=100.0, blue=0.0, white=0.0)
+    params.update(kw)
+    return ColourBlock(start_time=start, end_time=end, **params)
+
+
+class TestRampParity:
+    def test_dimmer_ramps_over_a_lit_colour(self, par_rig):
+        lane = [_env(_dimmer_block(end_time=4.0, ramp_in=1.0, ramp_out=0.5),
+                     _colour(0.0, 4.0))]
+        bad, steps = _sample_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        assert len(steps) > 20               # the ramps are sampled
+        bad, collapsed = _fade_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        # The ramp in starts the sequence (QLC+ would fade every
+        # channel from the previous output there), so it stays
+        # sampled; the ramp out runs inside the sequence and collapses.
+        assert _fades(collapsed) == [459]
+
+    def test_colour_ramp_fades_from_black(self, par_rig):
+        lane = [_env(_dimmer_block(end_time=6.0),
+                     _colour(0.0, 6.0, ramp_in=2.0, ramp_out=2.0))]
+        bad, _ = _sample_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        bad, _ = _fade_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+
+    def test_ramp_inside_a_segment_collapses_to_a_fade(self, par_rig):
+        """Containment with ramps: B fades in over A and back out, both
+        fades run inside the sequence, so each is ONE step."""
+        lane = [_env(_dimmer_block(end_time=8.0, intensity=100.0),
+                     _dimmer_block(start_time=2.0, end_time=6.0,
+                                   intensity=220.0, ramp_in=1.0,
+                                   ramp_out=1.0),
+                     _colour(0.0, 8.0))]
+        bad, _ = _sample_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        bad, collapsed = _fade_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        assert _fades(collapsed) == [1000, 1000]
+        assert len(collapsed) == 3          # A, fade to B, fade to A
+
+    def test_fade_from_dark_collapses_on_the_first_step(self, dim_rig):
+        """A lone dimmer fading in from 0 on intensity-only fixtures:
+        the fade from 0 survives zero-skip (the first sample is dark,
+        so its text is empty) and the whole block is two steps."""
+        lane = [_env(_dimmer_block(end_time=4.0, ramp_in=1.0,
+                                   ramp_out=1.0))]
+        raw, start_ms = dim_rig.export(lane, collapse=False)
+        assert raw[0].text == ""
+        bad, collapsed = _fade_mismatches(dim_rig, lane)
+        assert not bad, bad[:6]
+        assert len(collapsed) == 2
+        assert _fades(collapsed) == [1000, 960]
+
+    @pytest.mark.parametrize("effect", ["pulse", "strobe", "sparkle"])
+    def test_animated_effect_under_a_ramp_keeps_its_samples(
+            self, dim_rig, effect):
+        lane = [_env(_dimmer_block(start_time=1.0, end_time=5.0,
+                                   effect_type=effect, ramp_in=2.0),
+                     _dimmer_block(start_time=0.0, end_time=1.0,
+                                   intensity=50.0))]
+        bad, _ = _sample_mismatches(dim_rig, lane)
+        assert not bad, bad[:6]
+        _, collapsed = _fade_mismatches(dim_rig, lane)
+        assert _fades(collapsed) == []
+
+    def test_pixel_bar_ramp(self, bar_rig):
+        lane = [_env(_dimmer_block(end_time=4.0, effect_type="chase",
+                                   ramp_in=1.0),
+                     _dimmer_block(start_time=4.0, end_time=8.0,
+                                   ramp_out=2.0),
+                     _colour(0.0, 8.0, blue=60.0))]
+        bad, _ = _sample_mismatches(bar_rig, lane)
+        assert not bad, bad[:6]
+        bad, _ = _fade_mismatches(bar_rig, lane)
+        assert not bad, bad[:6]
+
+
+class TestCrossfadeParity:
+    def test_segue_across_envelopes_is_one_sequence(self, par_rig):
+        a = _env(_dimmer_block(end_time=6.0), _colour(0.0, 6.0))
+        b = _env(_dimmer_block(start_time=4.0, end_time=10.0,
+                               intensity=120.0, crossfade=True),
+                 _colour(4.0, 10.0, red=0.0, blue=255.0, crossfade=True))
+        lane = [a, b]
+        assert lane_segments(lane) == [[a, b]]
+        bad, _ = _sample_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        bad, collapsed = _fade_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        assert _fades(collapsed) == [2000]
+
+    def test_crossfade_inside_one_envelope(self, par_rig):
+        lane = [_env(_dimmer_block(end_time=5.0, intensity=60.0),
+                     _dimmer_block(start_time=3.0, end_time=8.0,
+                                   intensity=240.0, crossfade=True),
+                     _colour(0.0, 8.0))]
+        bad, _ = _sample_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        bad, collapsed = _fade_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        assert _fades(collapsed) == [2000]
+
+    def test_movement_crossfade_interpolates_in_solver_space(
+            self, mover_rig):
+        a = _env(_movement_block(end_time=6.0, effect_type="static",
+                                 pan=40.0, tilt=200.0))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 effect_type="static", pan=220.0,
+                                 tilt=30.0, crossfade=True))
+        bad, _ = _sample_mismatches(mover_rig, [a, b], channels={5, 6})
+        assert not bad, bad[:6]
+        bad, collapsed = _fade_mismatches(mover_rig, [a, b],
+                                          channels={5, 6})
+        assert not bad, bad[:6]
+        assert _fades(collapsed) == [2000]
+
+    def test_moving_shape_crossfade_stays_sampled(self, mover_rig):
+        a = _env(_movement_block(end_time=6.0, effect_type="circle"))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 effect_type="static", pan=220.0,
+                                 tilt=30.0, crossfade=True))
+        bad, _ = _sample_mismatches(mover_rig, [a, b], channels={5, 6})
+        assert not bad, bad[:6]
+        _, collapsed = _fade_mismatches(mover_rig, [a, b], channels={5, 6})
+        assert _fades(collapsed) == []
+
+
+class TestLegacyOverlapParity:
+    """Unflagged, unramped overlaps follow D5 on both sides: latest
+    start wins while active, the block below resumes at its end."""
+
+    def test_contained_block_ends_on_time(self, par_rig):
+        lane = [_env(_dimmer_block(end_time=8.0, intensity=100.0),
+                     _dimmer_block(start_time=2.0, end_time=4.0,
+                                   intensity=200.0),
+                     _colour(0.0, 8.0))]
+        bad, steps = _sample_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        levels = [_parse_step(s)[30][0] for s in
+                  par_rig.export(lane, collapse=True)[0]]
+        assert levels == [100, 200, 100]
+
+    def test_head_overlap_cuts_hard(self, par_rig):
+        a = _env(_dimmer_block(end_time=6.0, intensity=100.0),
+                 _colour(0.0, 6.0))
+        b = _env(_dimmer_block(start_time=4.0, end_time=10.0,
+                               intensity=200.0),
+                 _colour(4.0, 10.0, red=0.0, blue=255.0))
+        bad, _ = _sample_mismatches(par_rig, [a, b])
+        assert not bad, bad[:6]
+        steps, _ = par_rig.export([a, b], collapse=True)
+        assert _fades(steps) == []
+        assert len(steps) == 2
+
+    def test_same_start_later_block_wins(self, par_rig):
+        lane = [_env(_dimmer_block(end_time=4.0, intensity=100.0),
+                     _dimmer_block(end_time=4.0, intensity=200.0),
+                     _colour(0.0, 4.0))]
+        bad, steps = _sample_mismatches(par_rig, lane)
+        assert not bad, bad[:6]
+        assert _parse_step(steps[0])[30][0] == 200
+
+    def test_grid_has_every_block_edge(self, par_rig):
+        """The lane-sampled grid samples at every block start and end,
+        so a static block inside a static envelope is never lost (the
+        envelope path's one-step defect does not apply here)."""
+        lane = [_env(_dimmer_block(end_time=8.0, intensity=100.0),
+                     _dimmer_block(start_time=2.5, end_time=3.25,
+                                   intensity=200.0))]
+        times, cuts, _, start_ms, end_ms = segment_step_times(
+            LaneSampler(lane), lane, 120.0)
+        assert {0, 2500, 3250} <= set(times)
+        assert end_ms in cuts

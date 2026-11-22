@@ -583,6 +583,98 @@ Settled in `utils/timeline_sampling.py` (`active_layers`,
   1000 random frames, best of 5: 8.47 to 8.91 ms per frame before,
   8.53 to 8.62 ms after (two runs each), well within 10%.
 
+### D11. Stage 3 refinements (2026-11-22, while wiring the export)
+
+Settled in `utils/to_xml/unified_sequence.py` (lane-level section) and
+`utils/to_xml/step_fades.py`, pinned by
+`tests/unit/test_export_live_parity.py` (`TestRampParity`,
+`TestCrossfadeParity`, `TestLegacyOverlapParity`),
+`tests/unit/test_step_fades.py` and `tests/unit/test_shows_to_xml.py`
+(`TestLaneSegmentation`, `TestRampFixture`):
+
+- **Clusters, not boundary segments (changes D6).** D6 split a lane at
+  every envelope start and end. The export instead groups the lane's
+  envelopes into CLUSTERS of time-overlapping envelopes (positive-length
+  overlap; touching envelopes stay apart) and writes one Sequence per
+  cluster, sampling the lane fold. Reason: QLC+ fades a starting
+  Sequence from whatever is on the wire, so a crossfade that began at a
+  Sequence start (exactly where a boundary split puts it) could never
+  collapse into a fade step and would always stay sampled; inside one
+  Sequence it collapses to one step. It is also one function per
+  cluster instead of one per sub-interval. D6's guarantees hold: at any
+  instant at most one Sequence of the lane track runs, and a lane
+  without overlapping envelopes yields exactly its envelopes, in lane
+  list order (clusters are emitted at their first member's list
+  position, so function ids do not move).
+- **Which envelopes keep the envelope path.** A single-envelope cluster
+  takes the unchanged envelope path unless a block has a ramp or two
+  blocks of one sublane overlap (`needs_lane_sampling`). With at most
+  one block active per sublane, first match IS the sampler's answer, and
+  the lane path would sample the whole lane at the envelope's int-ms
+  step times, where a touching neighbour from another envelope can
+  still be active (1355 touching pairs, not all on whole milliseconds):
+  keeping the envelope path is what makes the hashes provably identical.
+  Every demo, reference and fixture file stays on it (tested).
+- **Grid.** MANDATORY points: the segment start (`int(start * 1000)`,
+  the ShowFunction start as before), every block start and end and every
+  ramp region edge, each at the first whole millisecond at or after the
+  event (a sample there already sees it). OPTIONAL points: the union of
+  every member envelope's own uniform grid (so effects keep the
+  resolution the envelope path gives them) and a ramp sub-grid of
+  `n = clamp(length // 40 ms, 1, 64)` intervals (D6 said
+  `ceil(L / 40 ms)`, which puts samples closer than 40 ms; QLC+ runs at
+  50 Hz and stretches shorter steps). An optional point within 40 ms of
+  a kept point is dropped. Over 2048 points the optional ones thin out
+  evenly first (mandatory points survive) and Help > Warnings says so.
+  Holds are per step. The sample time is clamped into the segment, and a
+  cluster's effects run at the part tempo at its start, like an
+  envelope's do.
+- **Blended steps.** `build_blended_step` returns `build_unified_step`
+  unchanged when every sublane has at most one layer at full weight;
+  otherwise it folds per fixture exactly like `DMXManager`: each layer's
+  channels from the single-block code (`_fixture_parts`, first write of
+  a channel wins as in the parsed envelope output), `fold_contributions`
+  with the export side of the class table (`_blend_class_table`, later
+  kinds win as natively), pixel-bar segment factors folded before the
+  colour layers use them, movement interpolated in solver space and then
+  converted to the real yoke once. Special blocks have no ramps, so the
+  top layer is the only one.
+- **The linear collapse, made precise.** It runs on the sampled steps
+  BEFORE `merge_identical_steps` (the sample times are still exact).
+  Candidates are whole PIECES only: the stretch between two consecutive
+  mandatory points that lies inside a ramp region, with at least three
+  samples; consecutive pieces on one line merge. A run `r..j` becomes a
+  step at `S_r` with `FadeIn = S_j - S_r`, `Hold = 0` and the values at
+  `S_j`; the sample at `S_j` stays and the merge folds it into the
+  fade's hold. Every sample of the run must be within 1 DMX value of the
+  line from the output before `S_r` (the previous emitted step's values)
+  to `S_j`, which also demands continuity at `S_r`. Restricting
+  candidates to whole pieces inside ramps is what keeps an animated
+  effect (pulse, strobe, sparkle, a moving shape) from being smeared: a
+  near-straight stretch of a sine is not a whole piece.
+- **Sequence starts.** At a Sequence's first step the output before it
+  is unknown to the export, so a run may start there only when the track
+  has intensity channels only (no LTP channel: those keep their old
+  value in QLC+) and the first sample is dark, the fade from 0 that
+  survives zero-skip. Consequence: a fade in at an envelope start on a
+  lit colour, or on fixtures with pan/tilt or a wheel, stays SAMPLED.
+- **Merge keeps fade time.** `merge_identical_steps` now adds a merged
+  step's FadeIn to the hold (a fade to the values already reached is a
+  hold); every existing step has FadeIn 0, so its output is unchanged.
+- **Movement crossfades on GDTF yokes stay sampled.** The export
+  interpolates in solver space like native and converts every step to
+  the real yoke; that conversion is not linear, so the converted pan and
+  tilt leave the line and the collapse (correctly) declines.
+- **Step-count growth, measured** (`tests/fixtures/ramps_crossfade.lms`,
+  the club_band rig, pinned in `TestRampFixture`): a 2 s fade in at an
+  envelope start on lit RGBW pars, 50 sampled steps (the envelope path
+  would give 1); a 1 s fade out inside the same Sequence, 1 step; a
+  1.5 s colour fade from black at an envelope start, 37 steps; the 2 s
+  segue of two overlapping envelopes, 2 steps for the whole 18 s
+  Sequence; a hit with a 1.5 s fade out over a held blinder level, 3
+  steps; a 2 s position crossfade on Hero Spot 60 movers, 50 steps. On
+  intensity-only fixtures a block with a 1 s fade in and out is 2 steps.
+
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -709,7 +801,9 @@ directory shows ZERO pixel difference.
   ONE step, losing a second static block; 0 occurrences in the repo).
   Fixing it for unramped envelopes changes export bytes for affected
   files; stage 3's breakpoint grid would fix it for free if applied to
-  every envelope with an inner block boundary.
+  every envelope with an inner block boundary. Since stage 3 the
+  lane-sampled path samples every block edge, so it does not have the
+  defect; the envelope path keeps it (hash neutrality).
 - Remove `MovementBlock.interpolate_from_previous` (dead since it was
   added) or give it a defined meaning; not repurposed in v1.7.
 - Non-linear fade curves (one more optional key; export via the sampled
@@ -743,3 +837,17 @@ directory shows ZERO pixel difference.
   native frames of every demo, reference and fixture song identical to
   `9271536`; no Shows-tab code touched, so no timeline pixels can move.
   Stages 3-4 not started.
+- 2026-11-22: stage 3 landed (commit `feat(export): ...` on
+  `v1.7-timeline-ergonomics`, see `git log --grep "stage 3"`): the
+  `.qxw` export groups each lane into clusters of overlapping envelopes;
+  clean single envelopes keep the envelope path, the rest sample the
+  lane through `timeline_sampling` (`generate_lane_segment_steps`,
+  `build_blended_step`) on the breakpoint grid, and the new
+  `utils/to_xml/step_fades.py` collapses linear pieces into FadeIn
+  steps. Refinements recorded as D11 (clusters instead of boundary
+  segments, the 40 ms sub-grid, the collapse rules and the measured
+  growth). Test fixture `tests/fixtures/ramps_crossfade.lms`. Gates:
+  unit, e2e, visual (serial) green; rig and show export hashes identical
+  to the baselines; no Shows-tab code touched, and Linux renders of the
+  Shows tab, timeline lane and block inspector (dark and light) are
+  pixel-identical to stage 2. Stage 4 not started.

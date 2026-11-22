@@ -1,0 +1,1023 @@
+block_defs:
+  colour:
+    c0:
+      amber: 0.0
+      blue: 0.0
+      color_mode: RGB
+      color_wheel_position: 0
+      cyan: 0.0
+      green: 60.0
+      hue: 0.0
+      lime: 0.0
+      magenta: 0.0
+      red: 255.0
+      saturation: 0.0
+      uv: 0.0
+      value: 0.0
+      white: 0.0
+      yellow: 0.0
+    c1:
+      amber: 0.0
+      blue: 255.0
+      color_mode: RGB
+      color_wheel_position: 0
+      cyan: 0.0
+      green: 40.0
+      hue: 0.0
+      lime: 0.0
+      magenta: 0.0
+      ramp_in: 1.5
+      red: 0.0
+      saturation: 0.0
+      uv: 0.0
+      value: 0.0
+      white: 0.0
+      yellow: 0.0
+    c2:
+      amber: 0.0
+      blue: 0.0
+      color_mode: RGB
+      color_wheel_position: 0
+      cyan: 0.0
+      green: 120.0
+      hue: 0.0
+      lime: 0.0
+      magenta: 0.0
+      red: 255.0
+      saturation: 0.0
+      uv: 0.0
+      value: 0.0
+      white: 0.0
+      yellow: 0.0
+    c3:
+      amber: 0.0
+      blue: 255.0
+      color_mode: RGB
+      color_wheel_position: 0
+      crossfade: true
+      cyan: 0.0
+      green: 0.0
+      hue: 0.0
+      lime: 0.0
+      magenta: 0.0
+      red: 30.0
+      saturation: 0.0
+      uv: 0.0
+      value: 0.0
+      white: 0.0
+      yellow: 0.0
+  dimmer:
+    d0:
+      effect_speed: '1'
+      effect_type: static
+      intensity: 220.0
+      iris: 255.0
+      ramp_in: 2.0
+      ramp_out: 1.0
+      strobe_speed: 0.0
+    d1:
+      effect_speed: '1'
+      effect_type: static
+      intensity: 200.0
+      iris: 255.0
+      strobe_speed: 0.0
+    d2:
+      effect_speed: '1'
+      effect_type: static
+      intensity: 230.0
+      iris: 255.0
+      strobe_speed: 0.0
+    d3:
+      crossfade: true
+      effect_speed: '1'
+      effect_type: static
+      intensity: 150.0
+      iris: 255.0
+      strobe_speed: 0.0
+    d4:
+      effect_speed: '1'
+      effect_type: static
+      intensity: 60.0
+      iris: 255.0
+      strobe_speed: 0.0
+    d5:
+      effect_speed: '1'
+      effect_type: static
+      intensity: 255.0
+      iris: 255.0
+      ramp_out: 1.5
+      strobe_speed: 0.0
+  movement:
+    m0:
+      effect_speed: '1'
+      effect_type: static
+      interpolate_from_previous: true
+      lissajous_ratio: '1:2'
+      pan: 60.0
+      pan_amplitude: 50.0
+      pan_fine: 0.0
+      pan_max: 255.0
+      pan_min: 0.0
+      phase_offset_degrees: 0.0
+      phase_offset_enabled: false
+      speed: 255.0
+      target_plane_name: null
+      target_point: null
+      target_spot_name: null
+      tilt: 150.0
+      tilt_amplitude: 50.0
+      tilt_fine: 0.0
+      tilt_max: 255.0
+      tilt_min: 0.0
+    m1:
+      crossfade: true
+      effect_speed: '1'
+      effect_type: static
+      interpolate_from_previous: true
+      lissajous_ratio: '1:2'
+      pan: 190.0
+      pan_amplitude: 50.0
+      pan_fine: 0.0
+      pan_max: 255.0
+      pan_min: 0.0
+      phase_offset_degrees: 0.0
+      phase_offset_enabled: false
+      speed: 255.0
+      target_plane_name: null
+      target_point: null
+      target_spot_name: null
+      tilt: 90.0
+      tilt_amplitude: 50.0
+      tilt_fine: 0.0
+      tilt_max: 255.0
+      tilt_min: 0.0
+fixtures:
+- address: 1
+  available_modes:
+  - channels: 4
+    name: 4 Channel
+  - channels: 6
+    name: 6 Channel
+  - channels: 8
+    name: 8 Channel
+  calibration: {}
+  current_mode: 8 Channel
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Front PARs
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Stairville
+  model: 'Retro Flat Par 18x12W RGBW '
+  mounting: hanging
+  name: Front PARs 1
+  orientation_uses_group_default: true
+  pitch: 90.0
+  roll: 0.0
+  type: WASH
+  universe: 1
+  x: -3.4
+  y: -2.0
+  yaw: 0.0
+  z: 2.6
+  z_uses_group_default: false
+- address: 9
+  available_modes:
+  - channels: 4
+    name: 4 Channel
+  - channels: 6
+    name: 6 Channel
+  - channels: 8
+    name: 8 Channel
+  calibration: {}
+  current_mode: 8 Channel
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Front PARs
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Stairville
+  model: 'Retro Flat Par 18x12W RGBW '
+  mounting: hanging
+  name: Front PARs 2
+  orientation_uses_group_default: true
+  pitch: 90.0
+  roll: 0.0
+  type: WASH
+  universe: 1
+  x: -1.13
+  y: -2.0
+  yaw: 0.0
+  z: 2.6
+  z_uses_group_default: false
+- address: 17
+  available_modes:
+  - channels: 4
+    name: 4 Channel
+  - channels: 6
+    name: 6 Channel
+  - channels: 8
+    name: 8 Channel
+  calibration: {}
+  current_mode: 8 Channel
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Front PARs
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Stairville
+  model: 'Retro Flat Par 18x12W RGBW '
+  mounting: hanging
+  name: Front PARs 3
+  orientation_uses_group_default: true
+  pitch: 90.0
+  roll: 0.0
+  type: WASH
+  universe: 1
+  x: 1.13
+  y: -2.0
+  yaw: 0.0
+  z: 2.6
+  z_uses_group_default: false
+- address: 25
+  available_modes:
+  - channels: 4
+    name: 4 Channel
+  - channels: 6
+    name: 6 Channel
+  - channels: 8
+    name: 8 Channel
+  calibration: {}
+  current_mode: 8 Channel
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Front PARs
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Stairville
+  model: 'Retro Flat Par 18x12W RGBW '
+  mounting: hanging
+  name: Front PARs 4
+  orientation_uses_group_default: true
+  pitch: 90.0
+  roll: 0.0
+  type: WASH
+  universe: 1
+  x: 3.4
+  y: -2.0
+  yaw: 0.0
+  z: 2.6
+  z_uses_group_default: false
+- address: 33
+  available_modes:
+  - channels: 6
+    name: 6 Channel
+  - channels: 2
+    name: 2 Channel 1
+  - channels: 2
+    name: 2 Channel 2
+  - channels: 3
+    name: 3 Channel 1
+  - channels: 3
+    name: 3 Channel 2
+  - channels: 4
+    name: 4 Channel
+  - channels: 1
+    name: 1 Channel
+  calibration: {}
+  current_mode: 6 Channel
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Back Wash
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Stairville
+  model: Wild Wash Pro 648 RGB LED
+  mounting: hanging
+  name: Back Wash 1
+  orientation_uses_group_default: true
+  pitch: 90.0
+  roll: 0.0
+  type: WASH
+  universe: 1
+  x: -3.4
+  y: 2.0
+  yaw: 0.0
+  z: 2.6
+  z_uses_group_default: false
+- address: 39
+  available_modes:
+  - channels: 6
+    name: 6 Channel
+  - channels: 2
+    name: 2 Channel 1
+  - channels: 2
+    name: 2 Channel 2
+  - channels: 3
+    name: 3 Channel 1
+  - channels: 3
+    name: 3 Channel 2
+  - channels: 4
+    name: 4 Channel
+  - channels: 1
+    name: 1 Channel
+  calibration: {}
+  current_mode: 6 Channel
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Back Wash
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Stairville
+  model: Wild Wash Pro 648 RGB LED
+  mounting: hanging
+  name: Back Wash 2
+  orientation_uses_group_default: true
+  pitch: 90.0
+  roll: 0.0
+  type: WASH
+  universe: 1
+  x: 3.4
+  y: 2.0
+  yaw: 0.0
+  z: 2.6
+  z_uses_group_default: false
+- address: 45
+  available_modes:
+  - channels: 8
+    name: 8 Channel
+  - channels: 14
+    name: 14 Channel
+  calibration: {}
+  current_mode: 14 Channel
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Movers
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Varytec
+  model: Hero Spot 60
+  mounting: hanging
+  name: Movers 1
+  orientation_uses_group_default: true
+  pitch: 90.0
+  roll: 0.0
+  type: MH
+  universe: 1
+  x: -3.4
+  y: 0.0
+  yaw: 0.0
+  z: 2.8
+  z_uses_group_default: false
+- address: 59
+  available_modes:
+  - channels: 8
+    name: 8 Channel
+  - channels: 14
+    name: 14 Channel
+  calibration: {}
+  current_mode: 14 Channel
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Movers
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Varytec
+  model: Hero Spot 60
+  mounting: hanging
+  name: Movers 2
+  orientation_uses_group_default: true
+  pitch: 90.0
+  roll: 0.0
+  type: MH
+  universe: 1
+  x: 3.4
+  y: 0.0
+  yaw: 0.0
+  z: 2.8
+  z_uses_group_default: false
+- address: 73
+  available_modes:
+  - channels: 1
+    name: 1 Channel Mode
+  - channels: 2
+    name: 2 Channels Mode
+  - channels: 5
+    name: 5 Channels Mode
+  - channels: 10
+    name: 10 Channels Mode
+  calibration: {}
+  current_mode: 10 Channels Mode
+  definition_source: qxf
+  docked_to: ''
+  gdtf_fixture_type_id: null
+  groups:
+  - Blinder
+  invert_pan: false
+  invert_tilt: false
+  layer: ''
+  manufacturer: Showtec
+  model: Sunstrip Active
+  mounting: standing
+  name: Blinder 1
+  orientation_uses_group_default: true
+  pitch: -90.0
+  roll: 0.0
+  type: SUNSTRIP
+  universe: 1
+  x: 0.0
+  y: -2.5
+  yaw: 0.0
+  z: 0.5
+  z_uses_group_default: false
+grid_size: 0.5
+groups:
+  Back Wash:
+    color: '#cc7744'
+    default_mounting: hanging
+    default_pitch: 90.0
+    default_roll: 0.0
+    default_yaw: 0.0
+    default_z_height: 2.6
+    export_intensity: 255
+    fixture_order:
+    - Back Wash 1
+    - Back Wash 2
+    fixtures:
+    - address: 33
+      available_modes:
+      - channels: 6
+        name: 6 Channel
+      - channels: 2
+        name: 2 Channel 1
+      - channels: 2
+        name: 2 Channel 2
+      - channels: 3
+        name: 3 Channel 1
+      - channels: 3
+        name: 3 Channel 2
+      - channels: 4
+        name: 4 Channel
+      - channels: 1
+        name: 1 Channel
+      calibration: {}
+      current_mode: 6 Channel
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Back Wash
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Stairville
+      model: Wild Wash Pro 648 RGB LED
+      mounting: hanging
+      name: Back Wash 1
+      orientation_uses_group_default: true
+      pitch: 90.0
+      roll: 0.0
+      type: WASH
+      universe: 1
+      x: -3.4
+      y: 2.0
+      yaw: 0.0
+      z: 2.6
+      z_uses_group_default: false
+    - address: 39
+      available_modes:
+      - channels: 6
+        name: 6 Channel
+      - channels: 2
+        name: 2 Channel 1
+      - channels: 2
+        name: 2 Channel 2
+      - channels: 3
+        name: 3 Channel 1
+      - channels: 3
+        name: 3 Channel 2
+      - channels: 4
+        name: 4 Channel
+      - channels: 1
+        name: 1 Channel
+      calibration: {}
+      current_mode: 6 Channel
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Back Wash
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Stairville
+      model: Wild Wash Pro 648 RGB LED
+      mounting: hanging
+      name: Back Wash 2
+      orientation_uses_group_default: true
+      pitch: 90.0
+      roll: 0.0
+      type: WASH
+      universe: 1
+      x: 3.4
+      y: 2.0
+      yaw: 0.0
+      z: 2.6
+      z_uses_group_default: false
+    lighting_role: ambient
+    name: Back Wash
+    order_mode: manual
+  Blinder:
+    color: '#ccaa33'
+    default_mounting: standing
+    default_pitch: -90.0
+    default_roll: 0.0
+    default_yaw: 0.0
+    default_z_height: 0.5
+    export_intensity: 255
+    fixture_order:
+    - Blinder 1
+    fixtures:
+    - address: 73
+      available_modes:
+      - channels: 1
+        name: 1 Channel Mode
+      - channels: 2
+        name: 2 Channels Mode
+      - channels: 5
+        name: 5 Channels Mode
+      - channels: 10
+        name: 10 Channels Mode
+      calibration: {}
+      current_mode: 10 Channels Mode
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Blinder
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Showtec
+      model: Sunstrip Active
+      mounting: standing
+      name: Blinder 1
+      orientation_uses_group_default: true
+      pitch: -90.0
+      roll: 0.0
+      type: SUNSTRIP
+      universe: 1
+      x: 0.0
+      y: -2.5
+      yaw: 0.0
+      z: 0.5
+      z_uses_group_default: false
+    lighting_role: effect
+    name: Blinder
+    order_mode: manual
+  Front PARs:
+    color: '#4477cc'
+    default_mounting: hanging
+    default_pitch: 90.0
+    default_roll: 0.0
+    default_yaw: 0.0
+    default_z_height: 2.6
+    export_intensity: 255
+    fixture_order:
+    - Front PARs 1
+    - Front PARs 2
+    - Front PARs 3
+    - Front PARs 4
+    fixtures:
+    - address: 1
+      available_modes:
+      - channels: 4
+        name: 4 Channel
+      - channels: 6
+        name: 6 Channel
+      - channels: 8
+        name: 8 Channel
+      calibration: {}
+      current_mode: 8 Channel
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Front PARs
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Stairville
+      model: 'Retro Flat Par 18x12W RGBW '
+      mounting: hanging
+      name: Front PARs 1
+      orientation_uses_group_default: true
+      pitch: 90.0
+      roll: 0.0
+      type: WASH
+      universe: 1
+      x: -3.4
+      y: -2.0
+      yaw: 0.0
+      z: 2.6
+      z_uses_group_default: false
+    - address: 9
+      available_modes:
+      - channels: 4
+        name: 4 Channel
+      - channels: 6
+        name: 6 Channel
+      - channels: 8
+        name: 8 Channel
+      calibration: {}
+      current_mode: 8 Channel
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Front PARs
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Stairville
+      model: 'Retro Flat Par 18x12W RGBW '
+      mounting: hanging
+      name: Front PARs 2
+      orientation_uses_group_default: true
+      pitch: 90.0
+      roll: 0.0
+      type: WASH
+      universe: 1
+      x: -1.13
+      y: -2.0
+      yaw: 0.0
+      z: 2.6
+      z_uses_group_default: false
+    - address: 17
+      available_modes:
+      - channels: 4
+        name: 4 Channel
+      - channels: 6
+        name: 6 Channel
+      - channels: 8
+        name: 8 Channel
+      calibration: {}
+      current_mode: 8 Channel
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Front PARs
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Stairville
+      model: 'Retro Flat Par 18x12W RGBW '
+      mounting: hanging
+      name: Front PARs 3
+      orientation_uses_group_default: true
+      pitch: 90.0
+      roll: 0.0
+      type: WASH
+      universe: 1
+      x: 1.13
+      y: -2.0
+      yaw: 0.0
+      z: 2.6
+      z_uses_group_default: false
+    - address: 25
+      available_modes:
+      - channels: 4
+        name: 4 Channel
+      - channels: 6
+        name: 6 Channel
+      - channels: 8
+        name: 8 Channel
+      calibration: {}
+      current_mode: 8 Channel
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Front PARs
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Stairville
+      model: 'Retro Flat Par 18x12W RGBW '
+      mounting: hanging
+      name: Front PARs 4
+      orientation_uses_group_default: true
+      pitch: 90.0
+      roll: 0.0
+      type: WASH
+      universe: 1
+      x: 3.4
+      y: -2.0
+      yaw: 0.0
+      z: 2.6
+      z_uses_group_default: false
+    lighting_role: backbone
+    name: Front PARs
+    order_mode: manual
+  Movers:
+    color: '#44cc77'
+    default_mounting: hanging
+    default_pitch: 90.0
+    default_roll: 0.0
+    default_yaw: 0.0
+    default_z_height: 2.8
+    export_intensity: 255
+    fixture_order:
+    - Movers 1
+    - Movers 2
+    fixtures:
+    - address: 45
+      available_modes:
+      - channels: 8
+        name: 8 Channel
+      - channels: 14
+        name: 14 Channel
+      calibration: {}
+      current_mode: 14 Channel
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Movers
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Varytec
+      model: Hero Spot 60
+      mounting: hanging
+      name: Movers 1
+      orientation_uses_group_default: true
+      pitch: 90.0
+      roll: 0.0
+      type: MH
+      universe: 1
+      x: -3.4
+      y: 0.0
+      yaw: 0.0
+      z: 2.8
+      z_uses_group_default: false
+    - address: 59
+      available_modes:
+      - channels: 8
+        name: 8 Channel
+      - channels: 14
+        name: 14 Channel
+      calibration: {}
+      current_mode: 14 Channel
+      definition_source: qxf
+      docked_to: ''
+      gdtf_fixture_type_id: null
+      groups:
+      - Movers
+      invert_pan: false
+      invert_tilt: false
+      layer: ''
+      manufacturer: Varytec
+      model: Hero Spot 60
+      mounting: hanging
+      name: Movers 2
+      orientation_uses_group_default: true
+      pitch: 90.0
+      roll: 0.0
+      type: MH
+      universe: 1
+      x: 3.4
+      y: 0.0
+      yaw: 0.0
+      z: 2.8
+      z_uses_group_default: false
+    lighting_role: movement
+    name: Movers
+    order_mode: manual
+light_block_defs:
+  lb0:
+    colour_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: c0
+    dimmer_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: d0
+    effect_name: fade wash
+    movement_blocks: []
+    name: null
+    riff_source: null
+    riff_version: null
+    special_blocks: []
+  lb1:
+    colour_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: c1
+    dimmer_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: d1
+    effect_name: blue rise
+    movement_blocks: []
+    name: null
+    riff_source: null
+    riff_version: null
+    special_blocks: []
+  lb2:
+    colour_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: c2
+    dimmer_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: d2
+    effect_name: amber
+    movement_blocks: []
+    name: null
+    riff_source: null
+    riff_version: null
+    special_blocks: []
+  lb3:
+    colour_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: c3
+    dimmer_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: d3
+    effect_name: blue
+    movement_blocks: []
+    name: null
+    riff_source: null
+    riff_version: null
+    special_blocks: []
+  lb4:
+    colour_blocks: []
+    dimmer_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: d4
+    - end: 0.583333
+      offset: 0.333333
+      ref: d5
+    effect_name: hit
+    movement_blocks: []
+    name: null
+    riff_source: null
+    riff_version: null
+    special_blocks: []
+  lb5:
+    colour_blocks: []
+    dimmer_blocks:
+    - end: 1.0
+      offset: 0.0
+      ref: d1
+    effect_name: sweep
+    movement_blocks:
+    - end: 0.5
+      offset: 0.0
+      ref: m0
+    - end: 1.0
+      offset: 0.375
+      ref: m1
+    name: null
+    riff_source: null
+    riff_version: null
+    special_blocks: []
+midi_input_devices: null
+pause_show: null
+schema_version: 1
+setlist:
+  entries:
+  - pause_after:
+      duration_s: 0.0
+      level: 20
+      mode: hold_last
+      until: trigger
+    song: Ramps
+    trigger:
+      channel: 1
+      mode: manual
+      timecode: ''
+      value: 0
+  name: ''
+  sync_device: ''
+  sync_mode: manual
+shows_directory: null
+songs:
+  Ramps:
+    effects: []
+    parts:
+    - bpm: 120.0
+      color: '#ffff00'
+      name: verse
+      num_bars: 10
+      signature: 4/4
+      transition: instant
+    timeline_data:
+      audio_file_path: null
+      lanes:
+      - fixture_targets:
+        - Front PARs
+        lane_id: 70c7f2bbb8e74321add288ae1cd2936b
+        light_blocks:
+        - end: 8.0
+          ref: lb0
+          start: 0.0
+        - end: 16.0
+          ref: lb1
+          start: 8.0
+        muted: false
+        name: Fades
+        solo: false
+      - fixture_targets:
+        - Back Wash
+        lane_id: 943939c19d90496eab648653bbf87f24
+        light_blocks:
+        - end: 10.0
+          ref: lb2
+          start: 0.0
+        - end: 18.0
+          ref: lb3
+          start: 8.0
+        muted: false
+        name: Segue
+        solo: false
+      - fixture_targets:
+        - Blinder
+        lane_id: 754dc625cf95405d9a1060202527fc84
+        light_blocks:
+        - end: 12.0
+          ref: lb4
+          start: 0.0
+        muted: false
+        name: Hit
+        solo: false
+      - fixture_targets:
+        - Movers
+        lane_id: 43e6ac548f0347f398f7d064b687b383
+        light_blocks:
+        - end: 16.0
+          ref: lb5
+          start: 0.0
+        muted: false
+        name: Positions
+        solo: false
+    trigger_channel: null
+    trigger_device: null
+spots:
+  Crowd:
+    name: Crowd
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  Stage:
+    name: Stage
+    x: 0.0
+    y: 3.0
+    z: 0.0
+stage_elements: []
+stage_height: 6.0
+stage_layers: []
+stage_width: 8.0
+universes:
+  '1':
+    name: Universe 1
+    output:
+      line: '0'
+      parameters:
+        ip: 192.168.1.1
+        port: '6454'
+        subnet: '0'
+        universe: '1'
+      plugin: E1.31
+workspace_path: null

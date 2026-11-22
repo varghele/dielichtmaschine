@@ -1,6 +1,7 @@
 # unified_sequence.py
 # Functions for creating unified QLC+ sequences that combine all effect types
 
+import bisect
 import logging
 import math
 import xml.etree.ElementTree as ET
@@ -8,6 +9,12 @@ from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
 from utils.to_xml.step_compaction import compact_step_values
+from utils.to_xml.step_fades import collapse_linear_runs
+from utils.timeline_sampling import (
+    CHANNEL_CLASSES, DEFAULT_CLASS, LERP, SCALE, SUBLANE_ATTRS,
+    LaneSublanePlan, active_layers, blend_channels, block_ramps,
+    clamp_ramps, find_overlaps, fold_contributions,
+)
 from effects import (
     DIMMER_REGISTRY, MOVEMENT_REGISTRY, DimmerContext, DimmerResult,
     MovementContext, parse_speed,
@@ -457,6 +464,27 @@ def sample_movement_at_time(
     if not active_block:
         return None
 
+    pan, tilt = movement_solver_position(
+        time_s, active_block, fixture_idx, total_fixtures, bpm,
+        config=config, fixture=fixture)
+
+    # Convert the finished solver-space step to the fixture's real
+    # yoke - the per-step equivalent of the arbiter's hardware pass.
+    if fixture is not None:
+        from utils.yoke import convert_solver_dmx
+        return convert_solver_dmx(fixture, pan, tilt)
+    return (int(pan), int(tilt))
+
+
+def movement_solver_position(time_s: float, active_block, fixture_idx: int,
+                             total_fixtures: int, bpm: float = 120.0,
+                             config: Any = None,
+                             fixture: Any = None) -> Tuple[float, float]:
+    """One movement block's (pan, tilt) at ``time_s`` in SOLVER DMX
+    space, clamped to the block's limits and NOT yet converted to the
+    real yoke: what DMXManager._movement_target computes natively. The
+    crossfade (docs/timeline-ramps-plan.md D3, D10) interpolates these
+    floats across layers before the single conversion."""
     # Check if we have a target spot - if so, calculate pan/tilt to point at it
     spot = None
     if active_block.target_spot_name and config and fixture and hasattr(config, 'spots'):
@@ -557,13 +585,7 @@ def sample_movement_at_time(
     # renderer's clamp).
     pan = max(pan_min, min(pan_max, pan))
     tilt = max(tilt_min, min(tilt_max, tilt))
-
-    # Convert the finished solver-space step to the fixture's real
-    # yoke - the per-step equivalent of the arbiter's hardware pass.
-    if fixture is not None:
-        from utils.yoke import convert_solver_dmx
-        return convert_solver_dmx(fixture, pan, tilt)
-    return (int(pan), int(tilt))
+    return pan, tilt
 
 
 def sample_colour_at_time(
@@ -639,6 +661,265 @@ def sample_special_at_time(
     }
 
 
+# Every channel preset the step builder reads, per fixture.
+_ALL_PRESETS = [
+    "PositionPan", "PositionPanFine", "PositionTilt", "PositionTiltFine",
+    "IntensityMasterDimmer", "IntensityDimmer",
+    "IntensityRed", "IntensityGreen", "IntensityBlue", "IntensityWhite",
+    "IntensityAmber", "IntensityCyan", "IntensityMagenta", "IntensityYellow", "IntensityUV",
+    "IntensityLime",
+    "ColorMacro", "ColorWheel", "Colour",  # Colour is group name for color wheel channels
+    "GoboWheel", "Gobo", "GoboIndex",
+    "GoboWheelRotation", "GoboRotation",
+    "BeamFocusNearFar", "BeamFocusFarNear",
+    "BeamZoomSmallBig", "BeamZoomBigSmall",
+    "Prism", "PrismRotation",
+    "ShutterStrobeSlowFast", "ShutterStrobeFastSlow",
+    "SpeedPanTiltSlowFast", "SpeedPanTiltFastSlow"
+]
+
+# Sentinel: "derive it from the blocks" (vs an explicit None override).
+_DERIVE = object()
+
+
+def _fixture_parts(
+    fixture, fixture_def, channels_dict, time_s: float,
+    global_fixture_idx: int, total_fixtures_for_effects: int,
+    dimmer_blocks: List, colour_blocks: List, movement_blocks: List,
+    special_blocks: List, step_idx: int, total_steps: int,
+    bpm: float, signature: str, config: Any, max_intensity: int,
+    segment_factors=_DERIVE, movement_values=_DERIVE,
+) -> Tuple[Dict[str, List[Tuple[int, Any]]], Optional[List[float]]]:
+    """One fixture's channel writes at ``time_s``, by sublane part:
+    ``{"movement" | "dimmer" | "colour" | "special": [(channel, value)]}``
+    in the order build_unified_step serializes them, plus the pixel-bar
+    segment factors the colour part used.
+
+    ``segment_factors`` / ``movement_values`` override what the dimmer
+    and movement blocks would give (the blended export path folds them
+    across layers first, like the native renderer)."""
+    parts = {"movement": [], "dimmer": [], "colour": [], "special": []}
+
+    # Sample all effect types at this time
+    # Use global_fixture_idx and total_fixtures_for_effects for cross-group effects
+    dimmer_value = sample_dimmer_at_time(time_s, dimmer_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, max_intensity=max_intensity, fixture_name=fixture.name)
+    if movement_values is _DERIVE:
+        movement_values = sample_movement_at_time(time_s, movement_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, signature, config, fixture)
+    colour_values = sample_colour_at_time(time_s, colour_blocks)
+    special_values = sample_special_at_time(time_s, special_blocks)
+
+    # Find the active dimmer block to check for twinkle effect
+    active_dimmer_block = None
+    for block in dimmer_blocks:
+        if block.start_time <= time_s < block.end_time:
+            active_dimmer_block = block
+            break
+
+    # Set default values if no block is active
+    if dimmer_value is None:
+        dimmer_value = 0  # Default to off
+
+    # No colour block: no colour channels, so a dimmer alone leaves an
+    # RGB fixture dark, like native playback (decision 2026-10-13;
+    # the export used to light it full white).
+
+    # Pan/Tilt
+    if movement_values:
+        pan, tilt = movement_values
+        for preset in ["PositionPan"]:
+            if preset in channels_dict:
+                for ch in channels_dict[preset]:
+                    parts["movement"].append((ch['channel'], pan))
+        for preset in ["PositionTilt"]:
+            if preset in channels_dict:
+                for ch in channels_dict[preset]:
+                    parts["movement"].append((ch['channel'], tilt))
+
+    # Segmented fixtures (pixel bars, sunstrips): every dimmer effect
+    # runs per segment, classified exactly like the native renderer
+    # (utils/artnet/dmx_manager._apply_dimmer_block / _apply_dimmer_result).
+    derived_factors, master_override, dimmer_per_channel = (
+        _segmented_dimmer_plan(
+            fixture, channels_dict, active_dimmer_block, time_s,
+            global_fixture_idx, total_fixtures_for_effects, bpm,
+            max_intensity))
+    if segment_factors is _DERIVE:
+        segment_factors = derived_factors
+
+    # Dimmer
+    for preset in ["IntensityMasterDimmer", "IntensityDimmer"]:
+        if preset in channels_dict:
+            for seg_idx, ch in enumerate(channels_dict[preset]):
+                if dimmer_per_channel is not None:
+                    dimmer_to_use = (dimmer_per_channel[seg_idx]
+                                     if seg_idx < len(dimmer_per_channel) else 0)
+                elif master_override is not None:
+                    # Colour-segmented bar: the master holds the block
+                    # level, the effect modulates the colour channels.
+                    dimmer_to_use = master_override
+                else:
+                    dimmer_to_use = dimmer_value
+                parts["dimmer"].append((ch['channel'], dimmer_to_use))
+            break  # Only use one dimmer preset
+
+    # Color channels
+    if colour_values:
+        has_rgb_channels = any(
+            preset in channels_dict for preset in ["IntensityRed", "IntensityGreen", "IntensityBlue"]
+        )
+        # Check for color wheel - can be ColorMacro, ColorWheel preset, or Colour group
+        has_color_wheel = any(
+            preset in channels_dict for preset in ["ColorMacro", "ColorWheel", "Colour"]
+        )
+
+        # Apply RGB channels if fixture has them
+        if has_rgb_channels:
+            # Check if fixture has a white channel
+            has_white_channel = "IntensityWhite" in channels_dict
+
+            # Get base color values
+            red_val = colour_values.get('red', 0)
+            green_val = colour_values.get('green', 0)
+            blue_val = colour_values.get('blue', 0)
+            white_val = colour_values.get('white', 0)
+
+            # RGBW to RGB conversion: if fixture has no white channel,
+            # add the white value to R, G, B to approximate the color
+            if not has_white_channel and white_val > 0:
+                red_val = min(255, red_val + white_val)
+                green_val = min(255, green_val + white_val)
+                blue_val = min(255, blue_val + white_val)
+                white_val = 0  # Clear white since we've converted it
+
+            color_mappings = [
+                ("IntensityRed", red_val),
+                ("IntensityGreen", green_val),
+                ("IntensityBlue", blue_val),
+                ("IntensityWhite", white_val),
+                ("IntensityAmber", colour_values.get('amber', 0)),
+                ("IntensityCyan", colour_values.get('cyan', 0)),
+                ("IntensityMagenta", colour_values.get('magenta', 0)),
+                ("IntensityYellow", colour_values.get('yellow', 0)),
+                ("IntensityUV", colour_values.get('uv', 0)),
+                ("IntensityLime", colour_values.get('lime', 0)),
+            ]
+
+            # Colour-segmented bars: each segment's colour is scaled by
+            # its intensity from the shared effect (see the plan above).
+            if segment_factors is not None:
+                segment_intensities = segment_factors
+
+                # Scale every segment's colour by its intensity
+                for preset, base_value in color_mappings:
+                    if preset in channels_dict:
+                        for seg_idx, ch in enumerate(channels_dict[preset]):
+                            factor = segment_intensities[seg_idx] if seg_idx < len(segment_intensities) else 1.0
+                            scaled_value = int(base_value * factor)
+                            parts["colour"].append((ch['channel'], scaled_value))
+
+            else:
+                # No twinkle/waterfall or single segment - apply uniform values
+                for preset, value in color_mappings:
+                    if preset in channels_dict:
+                        for ch in channels_dict[preset]:
+                            parts["colour"].append((ch['channel'], value))
+
+        # Color wheel - for fixtures with color wheel channel
+        if has_color_wheel:
+            color_wheel = colour_values.get('color_wheel', 0)
+
+            # If fixture has color wheel but no RGB, convert RGB to color wheel position
+            # using the fixture's actual color capabilities
+            if not has_rgb_channels and color_wheel == 0:
+                # Convert RGB values to hex color string
+                r = colour_values.get('red', 255)
+                g = colour_values.get('green', 255)
+                b = colour_values.get('blue', 255)
+                hex_color = f"#{r:02X}{g:02X}{b:02X}"
+
+                # Use fixture-specific color wheel mapping
+                matched_color = find_closest_color_dmx(channels_dict, hex_color, fixture_def)
+                if matched_color is not None:
+                    color_wheel = matched_color
+                else:
+                    # Fall back to generic mapping if fixture has no color capabilities
+                    color_wheel = _map_rgb_to_color_wheel(r, g, b)
+
+            color_channels_set = set()  # Track which channels we've already set
+            for preset in ["ColorMacro", "ColorWheel", "Colour"]:
+                if preset in channels_dict:
+                    for ch in channels_dict[preset]:
+                        ch_num = ch['channel']
+                        if ch_num not in color_channels_set:
+                            parts["colour"].append((ch_num, color_wheel))
+                            color_channels_set.add(ch_num)
+                    break
+
+    # Special effects
+    if special_values:
+        # Gobo
+        gobo_value = min(255, special_values.get('gobo_index', 0) * 25)
+        for preset in ["GoboWheel", "Gobo", "GoboIndex"]:
+            if preset in channels_dict:
+                for ch in channels_dict[preset]:
+                    parts["special"].append((ch['channel'], gobo_value))
+                break
+
+        # Gobo rotation
+        gobo_rot = special_values.get('gobo_rotation', 0)
+        for preset in ["GoboWheelRotation", "GoboRotation"]:
+            if preset in channels_dict:
+                for ch in channels_dict[preset]:
+                    parts["special"].append((ch['channel'], gobo_rot))
+                break
+
+        # Focus
+        focus = special_values.get('focus', 127)
+        for preset in ["BeamFocusNearFar", "BeamFocusFarNear"]:
+            if preset in channels_dict:
+                for ch in channels_dict[preset]:
+                    parts["special"].append((ch['channel'], focus))
+                break
+
+        # Zoom
+        zoom = special_values.get('zoom', 127)
+        for preset in ["BeamZoomSmallBig", "BeamZoomBigSmall"]:
+            if preset in channels_dict:
+                for ch in channels_dict[preset]:
+                    parts["special"].append((ch['channel'], zoom))
+                break
+
+        # Prism
+        prism_value = 128 if special_values.get('prism_enabled', False) else 0
+        if "Prism" in channels_dict:
+            for ch in channels_dict["Prism"]:
+                parts["special"].append((ch['channel'], prism_value))
+
+    return parts, segment_factors
+
+
+_PART_ORDER = ("movement", "dimmer", "colour", "special")
+
+
+def _new_step(step_idx: int, hold_ms: int) -> ET.Element:
+    step = ET.Element("Step")
+    step.set("Number", str(step_idx))
+    step.set("FadeIn", "0")
+    step.set("Hold", str(hold_ms))
+    step.set("FadeOut", "0")
+    return step
+
+
+def _finish_step(step: ET.Element, values: List[str]) -> ET.Element:
+    # Drop zero-valued channels to match QLC+'s native saver convention
+    # (engine/src/chaserstep.cpp:293). Absent channels render as 0 in the
+    # scene, so playback is byte-identical and the file is ~30% smaller.
+    compacted_values, nonzero_count = compact_step_values(values)
+    step.set("Values", str(nonzero_count))
+    step.text = ":".join(compacted_values)
+    return step
+
+
 def build_unified_step(
     step_idx: int,
     time_s: float,
@@ -660,10 +941,15 @@ def build_unified_step(
     """
     Build a single unified step with all channel values for all fixtures.
 
+    Each sublane picks the FIRST block in its list whose interval
+    contains ``time_s``. The envelope path (one block active per
+    sublane at a time) and the blended path's single-layer steps call
+    this; build_blended_step handles several weighted layers.
+
     Args:
         step_idx: Step index
         time_s: Time in seconds for this step
-        step_duration_ms: Step duration in milliseconds
+        step_duration_ms: Step duration in milliseconds (the Hold)
         fixtures: List of fixture objects for THIS track
         fixture_id_map: Dict mapping (universe, address) to fixture IDs
         fixture_definitions: Dict of fixture definitions
@@ -688,15 +974,10 @@ def build_unified_step(
 
     # Build a lookup to find global fixture index from fixture object
     fixture_to_global_idx = {id(f): idx for idx, f in enumerate(all_lane_fixtures)}
+    _max_intensity = export_overrides.get('group_max_intensity', 255) if export_overrides else 255
 
-    step = ET.Element("Step")
-    step.set("Number", str(step_idx))
-    step.set("FadeIn", "0")
-    step.set("Hold", str(step_duration_ms))
-    step.set("FadeOut", "0")
-
+    step = _new_step(step_idx, step_duration_ms)
     values = []
-    total_channel_count = 0
 
     for fixture_idx, fixture in enumerate(fixtures):
         fixture_id = fixture_id_map.get((fixture.universe, fixture.address))
@@ -709,26 +990,7 @@ def build_unified_step(
         if not fixture_def:
             continue
 
-        channel_values = []
-
-        # Get all channel mappings for this fixture
-        all_presets = [
-            "PositionPan", "PositionPanFine", "PositionTilt", "PositionTiltFine",
-            "IntensityMasterDimmer", "IntensityDimmer",
-            "IntensityRed", "IntensityGreen", "IntensityBlue", "IntensityWhite",
-            "IntensityAmber", "IntensityCyan", "IntensityMagenta", "IntensityYellow", "IntensityUV",
-            "IntensityLime",
-            "ColorMacro", "ColorWheel", "Colour",  # Colour is group name for color wheel channels
-            "GoboWheel", "Gobo", "GoboIndex",
-            "GoboWheelRotation", "GoboRotation",
-            "BeamFocusNearFar", "BeamFocusFarNear",
-            "BeamZoomSmallBig", "BeamZoomBigSmall",
-            "Prism", "PrismRotation",
-            "ShutterStrobeSlowFast", "ShutterStrobeFastSlow",
-            "SpeedPanTiltSlowFast", "SpeedPanTiltFastSlow"
-        ]
-
-        channels_dict = get_channels_by_property(fixture_def, fixture.current_mode, all_presets)
+        channels_dict = get_channels_by_property(fixture_def, fixture.current_mode, _ALL_PRESETS)
         if not channels_dict:
             values.append(f"{fixture_id}:")
             continue
@@ -736,212 +998,13 @@ def build_unified_step(
         # Get global fixture index for cross-group effects (ping-pong, waterfall)
         global_fixture_idx = fixture_to_global_idx.get(id(fixture), fixture_idx)
 
-        # Sample all effect types at this time
-        # Use global_fixture_idx and total_fixtures_for_effects for cross-group effects
-        _max_intensity = export_overrides.get('group_max_intensity', 255) if export_overrides else 255
-        dimmer_value = sample_dimmer_at_time(time_s, dimmer_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, max_intensity=_max_intensity, fixture_name=fixture.name)
-        movement_values = sample_movement_at_time(time_s, movement_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, signature, config, fixture)
-        colour_values = sample_colour_at_time(time_s, colour_blocks)
-        special_values = sample_special_at_time(time_s, special_blocks)
-
-        # Find the active dimmer block to check for twinkle effect
-        active_dimmer_block = None
-        for block in dimmer_blocks:
-            if block.start_time <= time_s < block.end_time:
-                active_dimmer_block = block
-                break
-
-        # Set default values if no block is active
-        if dimmer_value is None:
-            dimmer_value = 0  # Default to off
-
-        # No colour block: no colour channels, so a dimmer alone leaves an
-        # RGB fixture dark, like native playback (decision 2026-10-13;
-        # the export used to light it full white).
-
-        # Build channel values
-
-        # Pan/Tilt
-        if movement_values:
-            pan, tilt = movement_values
-            for preset in ["PositionPan"]:
-                if preset in channels_dict:
-                    for ch in channels_dict[preset]:
-                        channel_values.append(f"{ch['channel']},{pan}")
-                        total_channel_count += 1
-            for preset in ["PositionTilt"]:
-                if preset in channels_dict:
-                    for ch in channels_dict[preset]:
-                        channel_values.append(f"{ch['channel']},{tilt}")
-                        total_channel_count += 1
-
-        # Segmented fixtures (pixel bars, sunstrips): every dimmer effect
-        # runs per segment, classified exactly like the native renderer
-        # (utils/artnet/dmx_manager._apply_dimmer_block / _apply_dimmer_result).
-        segment_factors, master_override, dimmer_per_channel = (
-            _segmented_dimmer_plan(
-                fixture, channels_dict, active_dimmer_block, time_s,
-                global_fixture_idx, total_fixtures_for_effects, bpm,
-                _max_intensity))
-
-        # Dimmer
-        for preset in ["IntensityMasterDimmer", "IntensityDimmer"]:
-            if preset in channels_dict:
-                for seg_idx, ch in enumerate(channels_dict[preset]):
-                    if dimmer_per_channel is not None:
-                        dimmer_to_use = (dimmer_per_channel[seg_idx]
-                                         if seg_idx < len(dimmer_per_channel) else 0)
-                    elif master_override is not None:
-                        # Colour-segmented bar: the master holds the block
-                        # level, the effect modulates the colour channels.
-                        dimmer_to_use = master_override
-                    else:
-                        dimmer_to_use = dimmer_value
-                    channel_values.append(f"{ch['channel']},{dimmer_to_use}")
-                    total_channel_count += 1
-                break  # Only use one dimmer preset
-
-        # Color channels
-        if colour_values:
-            # Re-check RGB channels (already checked above, but keep consistent structure)
-            has_rgb_channels = any(
-                preset in channels_dict for preset in ["IntensityRed", "IntensityGreen", "IntensityBlue"]
-            )
-            # Check for color wheel - can be ColorMacro, ColorWheel preset, or Colour group
-            has_color_wheel = any(
-                preset in channels_dict for preset in ["ColorMacro", "ColorWheel", "Colour"]
-            )
-
-            # Apply RGB channels if fixture has them
-            if has_rgb_channels:
-                # Check if fixture has a white channel
-                has_white_channel = "IntensityWhite" in channels_dict
-
-                # Get base color values
-                red_val = colour_values.get('red', 0)
-                green_val = colour_values.get('green', 0)
-                blue_val = colour_values.get('blue', 0)
-                white_val = colour_values.get('white', 0)
-
-                # RGBW to RGB conversion: if fixture has no white channel,
-                # add the white value to R, G, B to approximate the color
-                if not has_white_channel and white_val > 0:
-                    red_val = min(255, red_val + white_val)
-                    green_val = min(255, green_val + white_val)
-                    blue_val = min(255, blue_val + white_val)
-                    white_val = 0  # Clear white since we've converted it
-
-                color_mappings = [
-                    ("IntensityRed", red_val),
-                    ("IntensityGreen", green_val),
-                    ("IntensityBlue", blue_val),
-                    ("IntensityWhite", white_val),
-                    ("IntensityAmber", colour_values.get('amber', 0)),
-                    ("IntensityCyan", colour_values.get('cyan', 0)),
-                    ("IntensityMagenta", colour_values.get('magenta', 0)),
-                    ("IntensityYellow", colour_values.get('yellow', 0)),
-                    ("IntensityUV", colour_values.get('uv', 0)),
-                    ("IntensityLime", colour_values.get('lime', 0)),
-                ]
-
-                # Colour-segmented bars: each segment's colour is scaled by
-                # its intensity from the shared effect (see the plan above).
-                if segment_factors is not None:
-                    segment_intensities = segment_factors
-
-                    # Scale every segment's colour by its intensity
-                    for preset, base_value in color_mappings:
-                        if preset in channels_dict:
-                            for seg_idx, ch in enumerate(channels_dict[preset]):
-                                factor = segment_intensities[seg_idx] if seg_idx < len(segment_intensities) else 1.0
-                                scaled_value = int(base_value * factor)
-                                channel_values.append(f"{ch['channel']},{scaled_value}")
-                                total_channel_count += 1
-
-                else:
-                    # No twinkle/waterfall or single segment - apply uniform values
-                    for preset, value in color_mappings:
-                        if preset in channels_dict:
-                            for ch in channels_dict[preset]:
-                                channel_values.append(f"{ch['channel']},{value}")
-                                total_channel_count += 1
-
-            # Color wheel - for fixtures with color wheel channel
-            if has_color_wheel:
-                color_wheel = colour_values.get('color_wheel', 0)
-
-                # If fixture has color wheel but no RGB, convert RGB to color wheel position
-                # using the fixture's actual color capabilities
-                if not has_rgb_channels and color_wheel == 0:
-                    # Convert RGB values to hex color string
-                    r = colour_values.get('red', 255)
-                    g = colour_values.get('green', 255)
-                    b = colour_values.get('blue', 255)
-                    hex_color = f"#{r:02X}{g:02X}{b:02X}"
-
-                    # Use fixture-specific color wheel mapping
-                    matched_color = find_closest_color_dmx(channels_dict, hex_color, fixture_def)
-                    if matched_color is not None:
-                        color_wheel = matched_color
-                    else:
-                        # Fall back to generic mapping if fixture has no color capabilities
-                        color_wheel = _map_rgb_to_color_wheel(r, g, b)
-
-                color_channels_set = set()  # Track which channels we've already set
-                for preset in ["ColorMacro", "ColorWheel", "Colour"]:
-                    if preset in channels_dict:
-                        for ch in channels_dict[preset]:
-                            ch_num = ch['channel']
-                            if ch_num not in color_channels_set:
-                                channel_values.append(f"{ch_num},{color_wheel}")
-                                total_channel_count += 1
-                                color_channels_set.add(ch_num)
-                        break
-
-        # Special effects
-        if special_values:
-            # Gobo
-            gobo_value = min(255, special_values.get('gobo_index', 0) * 25)
-            for preset in ["GoboWheel", "Gobo", "GoboIndex"]:
-                if preset in channels_dict:
-                    for ch in channels_dict[preset]:
-                        channel_values.append(f"{ch['channel']},{gobo_value}")
-                        total_channel_count += 1
-                    break
-
-            # Gobo rotation
-            gobo_rot = special_values.get('gobo_rotation', 0)
-            for preset in ["GoboWheelRotation", "GoboRotation"]:
-                if preset in channels_dict:
-                    for ch in channels_dict[preset]:
-                        channel_values.append(f"{ch['channel']},{gobo_rot}")
-                        total_channel_count += 1
-                    break
-
-            # Focus
-            focus = special_values.get('focus', 127)
-            for preset in ["BeamFocusNearFar", "BeamFocusFarNear"]:
-                if preset in channels_dict:
-                    for ch in channels_dict[preset]:
-                        channel_values.append(f"{ch['channel']},{focus}")
-                        total_channel_count += 1
-                    break
-
-            # Zoom
-            zoom = special_values.get('zoom', 127)
-            for preset in ["BeamZoomSmallBig", "BeamZoomBigSmall"]:
-                if preset in channels_dict:
-                    for ch in channels_dict[preset]:
-                        channel_values.append(f"{ch['channel']},{zoom}")
-                        total_channel_count += 1
-                    break
-
-            # Prism
-            prism_value = 128 if special_values.get('prism_enabled', False) else 0
-            if "Prism" in channels_dict:
-                for ch in channels_dict["Prism"]:
-                    channel_values.append(f"{ch['channel']},{prism_value}")
-                    total_channel_count += 1
+        parts, _ = _fixture_parts(
+            fixture, fixture_def, channels_dict, time_s,
+            global_fixture_idx, total_fixtures_for_effects,
+            dimmer_blocks, colour_blocks, movement_blocks, special_blocks,
+            step_idx, total_steps, bpm, signature, config, _max_intensity)
+        channel_values = [f"{ch},{value}" for part in _PART_ORDER
+                          for ch, value in parts[part]]
 
         # Build fixture value string
         if channel_values:
@@ -949,14 +1012,7 @@ def build_unified_step(
         else:
             values.append(f"{fixture_id}:")
 
-    # Drop zero-valued channels to match QLC+'s native saver convention
-    # (engine/src/chaserstep.cpp:293). Absent channels render as 0 in the
-    # scene, so playback is byte-identical and the file is ~30% smaller.
-    compacted_values, nonzero_count = compact_step_values(values)
-    step.set("Values", str(nonzero_count))
-    step.text = ":".join(compacted_values)
-
-    return step
+    return _finish_step(step, values)
 
 
 def generate_unified_sequence_steps(
@@ -1071,8 +1127,10 @@ def merge_identical_steps(steps: List[ET.Element]) -> List[ET.Element]:
         next_hold = int(next_step.get("Hold", 0))
 
         if next_values == current_values:
-            # Same values - merge by adding hold times
-            current_hold += next_hold
+            # Same values - merge by adding hold times. A fade step
+            # (step_fades) lasts FadeIn + Hold; fading to the values
+            # already reached is a hold, so its whole duration adds.
+            current_hold += int(next_step.get("FadeIn", 0)) + next_hold
         else:
             # Different values - save current step and start new one
             merged_step = ET.Element("Step")
@@ -1100,3 +1158,431 @@ def merge_identical_steps(steps: List[ET.Element]) -> List[ET.Element]:
     merged.append(merged_step)
 
     return merged
+
+
+# -- lane-level sampling (docs/timeline-ramps-plan.md stage 3, D6, D11) --
+#
+# A lane whose envelopes neither overlap nor carry ramps or sublane
+# overlaps exports exactly as above: one Sequence per envelope, the
+# uniform grid, first match per sublane (at most one block is active,
+# so first match IS the timeline sampler's answer). Everything else
+# goes through the shared sampler (utils/timeline_sampling), the same
+# resolve native playback uses: a cluster of time-overlapping envelopes
+# becomes ONE Sequence sampling the lane fold, on a grid that adds the
+# block edges and a sub-grid inside every ramp, and step_fades
+# collapses the linear stretches back into FadeIn steps.
+
+#: Ramp sub-grid: at most this many samples per ramp, never closer
+#: than RAMP_SAMPLE_MIN_MS (QLC+ runs at 50 Hz; shorter steps stretch).
+RAMP_SAMPLES_MAX = 64
+RAMP_SAMPLE_MIN_MS = 40
+#: Step cap per lane-sampled Sequence (warned when hit; the envelope
+#: path keeps its silent 512 clamp, which nothing there reaches).
+SEGMENT_STEP_CAP = 2048
+
+_EPS = 1e-9
+
+
+def envelope_bounds(envelope) -> Optional[Tuple[float, float]]:
+    """(start, end) of an envelope from its sublane blocks, the range
+    the export has always used; None for an empty envelope."""
+    subs = [sub for attr in SUBLANE_ATTRS
+            for sub in getattr(envelope, attr, None) or ()]
+    if not subs:
+        return None
+    return (min(b.start_time for b in subs), max(b.end_time for b in subs))
+
+
+def needs_lane_sampling(envelope) -> bool:
+    """True when an envelope cannot take the envelope path on its own:
+    a block with a ramp, or two blocks of one sublane overlapping."""
+    for attr in SUBLANE_ATTRS:
+        blocks = list(getattr(envelope, attr, None) or ())
+        if any(block_ramps(b) != (0.0, 0.0) for b in blocks):
+            return True
+        if len(blocks) > 1 and find_overlaps(blocks):
+            return True
+    return False
+
+
+def lane_segments(envelopes) -> List[List]:
+    """The lane's envelopes with content, grouped into clusters of
+    time-overlapping envelopes (a positive-length overlap; touching
+    envelopes stay apart). Clusters come in the order of their first
+    member in the lane list, members in list order, so a lane without
+    overlapping envelopes yields ``[[e0], [e1], ...]`` in list order,
+    exactly the envelope path's order."""
+    bounded = [(i, env, bounds) for i, env in enumerate(envelopes)
+               for bounds in [envelope_bounds(env)] if bounds is not None]
+    order = sorted(bounded, key=lambda item: (item[2][0], item[0]))
+    clusters: List[List] = []
+    current: List = []
+    current_end = 0.0
+    for item in order:
+        start, end = item[2]
+        if current and min(end, current_end) - start > _EPS:
+            current.append(item)
+            current_end = max(current_end, end)
+        else:
+            if current:
+                clusters.append(current)
+            current = [item]
+            current_end = end
+    if current:
+        clusters.append(current)
+    clusters.sort(key=lambda cluster: min(item[0] for item in cluster))
+    return [[item[1] for item in sorted(cluster, key=lambda item: item[0])]
+            for cluster in clusters]
+
+
+class LaneSampler:
+    """One lane's sublane blocks (every envelope, lane iteration order)
+    with a prebuilt LaneSublanePlan per sublane type."""
+
+    def __init__(self, envelopes):
+        self.blocks = {attr: [sub for env in envelopes
+                              for sub in getattr(env, attr, None) or ()]
+                       for attr in SUBLANE_ATTRS}
+        self.plans = {attr: LaneSublanePlan(blocks)
+                      for attr, blocks in self.blocks.items() if blocks}
+
+    def layers(self, attr: str, time_s: float):
+        """[(block, weight)] the renderer applies (active_layers)."""
+        plan = self.plans.get(attr)
+        if plan is None:
+            return []
+        return active_layers(self.blocks[attr], time_s, plan)
+
+    def ramp_regions(self) -> List[Tuple[float, float]]:
+        """Every effective ramp (crossfades included) as (start, end) in
+        seconds: the stretches where a weight moves linearly."""
+        regions = []
+        for plan in self.plans.values():
+            for entry in plan.entries:
+                block = entry.block
+                r_in, r_out = clamp_ramps(entry.ramp_in, entry.ramp_out,
+                                          block.end_time - block.start_time)
+                if r_in > 0:
+                    regions.append((block.start_time, block.start_time + r_in))
+                if r_out > 0:
+                    regions.append((block.end_time - r_out, block.end_time))
+        return regions
+
+
+def _event_ms(seconds: float) -> int:
+    """First whole millisecond at or after an event, so a sample there
+    already sees it (a block start is active, an end is over)."""
+    return int(math.ceil(seconds * 1000.0 - 1e-6))
+
+
+def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
+                       signature: str = "4/4", on_cap=None):
+    """The step grid for one lane-sampled segment (``envelopes`` is the
+    cluster). Returns ``(times_ms, cut_points_ms, regions_ms, start_ms,
+    end_ms)``.
+
+    MANDATORY points: the segment start, every block start and end
+    inside it, every ramp region edge. OPTIONAL points: each member
+    envelope's own uniform grid (calculate_unified_step_grid, so effect
+    resolution is what the envelope path gives) and a sub-grid inside
+    every ramp, ``n = clamp(length // 40 ms, 1, 64)`` intervals. An
+    optional point closer than 40 ms to a kept point is dropped. Over
+    SEGMENT_STEP_CAP points the optional ones thin out evenly first and
+    ``on_cap`` is called."""
+    bounds = [envelope_bounds(env) for env in envelopes]
+    seg_start = min(b[0] for b in bounds)
+    seg_end = max(b[1] for b in bounds)
+    start_ms = int(seg_start * 1000)
+    end_ms = int(seg_end * 1000)
+
+    mandatory = {start_ms}
+    for blocks in sampler.blocks.values():
+        for block in blocks:
+            if block.end_time <= seg_start or block.start_time >= seg_end:
+                continue
+            for edge in (block.start_time, block.end_time):
+                ms = _event_ms(edge)
+                if start_ms < ms < end_ms:
+                    mandatory.add(ms)
+
+    optional = set()
+    regions_ms = []
+    for lo, hi in sampler.ramp_regions():
+        if hi <= seg_start + _EPS or lo >= seg_end - _EPS:
+            continue
+        lo_ms, hi_ms = _event_ms(lo), _event_ms(hi)
+        regions_ms.append((lo_ms, hi_ms))
+        for edge in (lo_ms, hi_ms):
+            if start_ms < edge < end_ms:
+                mandatory.add(edge)
+        intervals = max(1, min(RAMP_SAMPLES_MAX,
+                               (hi_ms - lo_ms) // RAMP_SAMPLE_MIN_MS))
+        for k in range(1, intervals):
+            ms = _event_ms(lo + (hi - lo) * k / intervals)
+            if start_ms <= ms < end_ms:
+                optional.add(ms)
+
+    for env in envelopes:
+        times, _ = calculate_unified_step_grid(
+            list(env.dimmer_blocks), list(env.colour_blocks),
+            list(env.movement_blocks), list(env.special_blocks),
+            bpm, signature)
+        optional.update(t for t in times if start_ms <= t < end_ms)
+
+    kept = sorted(mandatory)
+    accepted: List[int] = []
+    for ms in sorted(optional - mandatory):
+        k = bisect.bisect_left(kept, ms)
+        if k > 0 and ms - kept[k - 1] < RAMP_SAMPLE_MIN_MS:
+            continue
+        if k < len(kept) and kept[k] - ms < RAMP_SAMPLE_MIN_MS:
+            continue
+        if accepted and ms - accepted[-1] < RAMP_SAMPLE_MIN_MS:
+            continue
+        accepted.append(ms)
+
+    if len(kept) + len(accepted) > SEGMENT_STEP_CAP:
+        if on_cap is not None:
+            on_cap()
+        if len(kept) >= SEGMENT_STEP_CAP:
+            stride = math.ceil(len(kept) / SEGMENT_STEP_CAP)
+            times = kept[::stride]
+        else:
+            room = SEGMENT_STEP_CAP - len(kept)
+            stride = math.ceil(len(accepted) / room)
+            times = sorted(set(kept) | set(accepted[::stride]))
+    else:
+        times = sorted(set(kept) | set(accepted))
+    cut_points = sorted(mandatory | {end_ms})
+    return times, cut_points, sorted(regions_ms), start_ms, end_ms
+
+
+def _blend_class_table(channels_dict) -> Dict[int, str]:
+    """Export channel number -> blend class for one fixture, the export
+    side of DMXManager._blend_classes: later kinds win where a channel
+    is listed twice (RGB channels of group "Colour" are also listed as
+    the wheel; they blend as emitters), the dimmer wins over all."""
+    kinds = (
+        (("ColorMacro", "ColorWheel", "Colour"), "colour_wheel"),
+        (("GoboWheel", "Gobo", "GoboIndex"), "gobo"),
+        (("GoboWheelRotation", "GoboRotation"), "gobo_rotation"),
+        (("Prism",), "prism"),
+        (("PrismRotation",), "prism_rotation"),
+        (("BeamFocusNearFar", "BeamFocusFarNear"), "focus"),
+        (("BeamZoomSmallBig", "BeamZoomBigSmall"), "zoom"),
+        (("PositionPan", "PositionPanFine"), "pan"),
+        (("PositionTilt", "PositionTiltFine"), "tilt"),
+        (("IntensityCyan",), "cyan"),
+        (("IntensityMagenta",), "magenta"),
+        (("IntensityYellow",), "yellow"),
+        (("IntensityRed",), "red"),
+        (("IntensityGreen",), "green"),
+        (("IntensityBlue",), "blue"),
+        (("IntensityWhite",), "white"),
+        (("IntensityAmber",), "amber"),
+        (("IntensityUV",), "uv"),
+        (("IntensityLime",), "lime"),
+        (("IntensityMasterDimmer", "IntensityDimmer"), "dimmer"),
+    )
+    table: Dict[int, str] = {}
+    for presets, kind in kinds:
+        cls = CHANNEL_CLASSES.get(kind, DEFAULT_CLASS)
+        for preset in presets:
+            for ch in channels_dict.get(preset, ()):
+                table[ch['channel']] = cls
+    return table
+
+
+def _first_wins(pairs) -> Dict[int, Any]:
+    out: Dict[int, Any] = {}
+    for channel, value in pairs:
+        out.setdefault(channel, value)
+    return out
+
+
+def build_blended_step(
+    step_idx: int,
+    time_s: float,
+    hold_ms: int,
+    fixtures: List,
+    fixture_id_map: Dict,
+    fixture_definitions: Dict,
+    layers: Dict[str, List[Tuple[Any, float]]],
+    total_steps: int,
+    all_lane_fixtures: List = None,
+    bpm: float = 120.0,
+    signature: str = "4/4",
+    config: Any = None,
+    export_overrides: dict = None,
+) -> ET.Element:
+    """One step from the sampler's layers per sublane attribute
+    (``{"dimmer_blocks": [(block, weight)], ...}``, bottom up), folded
+    exactly like DMXManager's blended path (D2, D10): each layer's
+    channel values come from the single-block code, then fold per
+    channel class with one half-up rounding; pixel-bar segment factors
+    fold before the colour layers use them; movement interpolates in
+    solver space before the one yoke conversion. When every sublane
+    has at most one layer at full weight this IS build_unified_step."""
+    dimmer_layers = list(layers.get("dimmer_blocks", ()))
+    colour_layers = list(layers.get("colour_blocks", ()))
+    movement_layers = list(layers.get("movement_blocks", ()))
+    special_layers = list(layers.get("special_blocks", ()))
+    stacks = (dimmer_layers, colour_layers, movement_layers, special_layers)
+    if all(len(stack) <= 1 and all(w >= 1.0 for _, w in stack)
+           for stack in stacks):
+        return build_unified_step(
+            step_idx, time_s, hold_ms, fixtures, fixture_id_map,
+            fixture_definitions, *[[b for b, _ in stack] for stack in stacks],
+            total_steps, all_lane_fixtures=all_lane_fixtures, bpm=bpm,
+            signature=signature, config=config,
+            export_overrides=export_overrides)
+
+    if all_lane_fixtures is None:
+        all_lane_fixtures = fixtures
+    total = len(all_lane_fixtures)
+    global_idx = {id(f): idx for idx, f in enumerate(all_lane_fixtures)}
+    max_intensity = (export_overrides.get('group_max_intensity', 255)
+                     if export_overrides else 255)
+
+    step = _new_step(step_idx, hold_ms)
+    values = []
+    for fixture_idx, fixture in enumerate(fixtures):
+        fixture_id = fixture_id_map.get((fixture.universe, fixture.address))
+        if fixture_id is None:
+            continue
+        fixture_def = fixture_definitions.get(
+            f"{fixture.manufacturer}_{fixture.model}")
+        if not fixture_def:
+            continue
+        channels_dict = get_channels_by_property(
+            fixture_def, fixture.current_mode, _ALL_PRESETS)
+        if not channels_dict:
+            values.append(f"{fixture_id}:")
+            continue
+        gidx = global_idx.get(id(fixture), fixture_idx)
+        classes = _blend_class_table(channels_dict)
+
+        def parts_for(dimmer=(), colour=(), movement=(), special=(), **kw):
+            return _fixture_parts(
+                fixture, fixture_def, channels_dict, time_s, gidx, total,
+                list(dimmer), list(colour), list(movement), list(special),
+                step_idx, total_steps, bpm, signature, config,
+                max_intensity, **kw)
+
+        # Dimmer layers, and the pixel-bar segment factors they leave.
+        contributions, segment_layers = [], []
+        for block, weight in dimmer_layers:
+            parts, segments = parts_for(dimmer=[block])
+            contributions.append((_first_wins(parts["dimmer"]), weight))
+            segment_layers.append((segments, weight))
+        dimmer = fold_contributions(contributions, classes)
+        folded_segments = None
+        if segment_layers:
+            has_dimmer = any(channels_dict.get(p) for p in
+                             ("IntensityMasterDimmer", "IntensityDimmer"))
+            segment_class = LERP if has_dimmer else SCALE
+            folded = None
+            for segments, weight in segment_layers:
+                folded = blend_channels(
+                    folded, dict(enumerate(segments)) if segments else {},
+                    weight, default=segment_class)
+            if folded:
+                folded_segments = [folded.get(i, 0.0)
+                                   for i in range(max(folded) + 1)]
+
+        colour = fold_contributions(
+            [(_first_wins(parts_for(colour=[block],
+                                    segment_factors=folded_segments)[0]
+                          ["colour"]), weight)
+             for block, weight in colour_layers], classes)
+
+        movement_pairs = []
+        if movement_layers:
+            pan = tilt = None
+            for block, weight in movement_layers:
+                own_pan, own_tilt = movement_solver_position(
+                    time_s, block, gidx, total, bpm, config=config,
+                    fixture=fixture)
+                if pan is None:
+                    pan, tilt = own_pan, own_tilt
+                else:
+                    pan = pan * (1.0 - weight) + own_pan * weight
+                    tilt = tilt * (1.0 - weight) + own_tilt * weight
+            from utils.yoke import convert_solver_dmx
+            position = convert_solver_dmx(fixture, pan, tilt)
+            movement_pairs = parts_for(movement_values=position)[0]["movement"]
+
+        special_pairs = []
+        if special_layers:
+            special_pairs = parts_for(
+                special=[special_layers[-1][0]])[0]["special"]
+
+        channel_values = (
+            [f"{ch},{v}" for ch, v in movement_pairs]
+            + [f"{ch},{v}" for ch, v in dimmer.items()]
+            + [f"{ch},{v}" for ch, v in colour.items()]
+            + [f"{ch},{v}" for ch, v in special_pairs])
+        if channel_values:
+            values.append(f"{fixture_id}:{','.join(channel_values)}")
+        else:
+            values.append(f"{fixture_id}:")
+    return _finish_step(step, values)
+
+
+def _dark_start_ok(fixtures, fixture_definitions) -> bool:
+    """True when every channel of the track's fixtures is an intensity
+    (HTP) channel: a QLC+ Sequence starting on such a track fades from
+    0, so a fade from dark may start on its first step (step_fades)."""
+    for fixture in fixtures:
+        fixture_def = fixture_definitions.get(
+            f"{fixture.manufacturer}_{fixture.model}")
+        if not fixture_def:
+            continue
+        channels_dict = get_channels_by_property(
+            fixture_def, fixture.current_mode, _ALL_PRESETS)
+        for preset, channels in (channels_dict or {}).items():
+            if channels and not preset.startswith("Intensity"):
+                return False
+    return True
+
+
+def generate_lane_segment_steps(
+    fixtures: List,
+    fixture_id_map: Dict,
+    fixture_definitions: Dict,
+    sampler: LaneSampler,
+    envelopes: List,
+    bpm: float,
+    signature: str = "4/4",
+    all_lane_fixtures: List = None,
+    config: Any = None,
+    export_overrides: dict = None,
+    collapse: bool = True,
+    on_cap=None,
+) -> Tuple[List[ET.Element], int]:
+    """Steps for one lane-sampled segment (a cluster of envelopes, see
+    lane_segments) and its start in ms. Every step samples the WHOLE
+    lane through ``sampler`` at its start time (clamped into the
+    segment), holds until the next one, and with ``collapse`` the
+    linear stretches become FadeIn steps (step_fades)."""
+    times, cut_points, regions, start_ms, end_ms = segment_step_times(
+        sampler, envelopes, bpm, signature, on_cap=on_cap)
+    seg_start = min(envelope_bounds(env)[0] for env in envelopes)
+    steps = []
+    total_steps = len(times)
+    for idx, at_ms in enumerate(times):
+        hold = (times[idx + 1] if idx + 1 < len(times) else end_ms) - at_ms
+        time_s = max(at_ms / 1000.0, seg_start)
+        layers = {attr: sampler.layers(attr, time_s)
+                  for attr in SUBLANE_ATTRS}
+        steps.append(build_blended_step(
+            idx, time_s, hold, fixtures, fixture_id_map,
+            fixture_definitions, layers, total_steps,
+            all_lane_fixtures=all_lane_fixtures, bpm=bpm,
+            signature=signature, config=config,
+            export_overrides=export_overrides))
+    if collapse:
+        steps = collapse_linear_runs(
+            steps, times, cut_points, regions,
+            allow_dark_start=_dark_start_ok(fixtures, fixture_definitions))
+    return merge_identical_steps(steps), start_ms

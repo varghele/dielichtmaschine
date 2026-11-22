@@ -202,36 +202,33 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
             track_overrides['group_max_intensity'] = group_intensity
 
             # Process light blocks using unified sequence approach
-            # This creates ONE sequence per LightBlock with ALL effects combined
-            from utils.to_xml.unified_sequence import generate_unified_sequence_steps
+            # This creates ONE sequence per LightBlock with ALL effects
+            # combined. Envelopes that overlap in time, or carry ramps
+            # or same-sublane overlaps, are sampled through the shared
+            # timeline sampler instead (one sequence per cluster of
+            # overlapping envelopes, docs/timeline-ramps-plan.md D6).
+            from utils.to_xml.unified_sequence import (
+                LaneSampler, generate_lane_segment_steps,
+                generate_unified_sequence_steps, lane_segments,
+                needs_lane_sampling,
+            )
 
             logger.debug(f"    Processing {len(lane.light_blocks)} light blocks for group '{group_name}' (export intensity: {group_intensity})")
 
-            for block_idx, block in enumerate(lane.light_blocks):
-                # Check if this block has any sublane blocks
-                has_any_blocks = (
-                    block.dimmer_blocks or
-                    block.colour_blocks or
-                    block.movement_blocks or
-                    block.special_blocks
-                )
+            sampler = None
+            for segment in lane_segments(lane.light_blocks):
+                block = segment[0]
+                lane_sampled = len(segment) > 1 or needs_lane_sampling(block)
 
-                logger.debug(f"      Block {block_idx}: dimmer={len(block.dimmer_blocks)}, colour={len(block.colour_blocks)}, movement={len(block.movement_blocks)}, special={len(block.special_blocks)}, has_any={has_any_blocks}")
-
-                if not has_any_blocks:
-                    logger.debug(f"      Skipping block {block_idx} - no sublane blocks")
-                    continue
-
-                # Find the time range of all blocks in this LightBlock
-                all_sublane_blocks = (
-                    list(block.dimmer_blocks) +
-                    list(block.colour_blocks) +
-                    list(block.movement_blocks) +
-                    list(block.special_blocks)
-                )
+                # Find the time range of all blocks in this segment
+                all_sublane_blocks = [
+                    sub for env in segment
+                    for sub in (list(env.dimmer_blocks) +
+                                list(env.colour_blocks) +
+                                list(env.movement_blocks) +
+                                list(env.special_blocks))]
 
                 block_start_time = min(b.start_time for b in all_sublane_blocks)
-                block_end_time = max(b.end_time for b in all_sublane_blocks)
                 block_start_time_ms = int(block_start_time * 1000)
 
                 # Find BPM and song part at block start
@@ -241,21 +238,44 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
 
                 # Generate unified sequence steps
                 # Pass all_lane_fixtures (sorted by position) for cross-group effects like ping-pong
-                logger.debug(f"      Generating unified steps: bpm={block_bpm}, signature={block_signature}")
-                logger.debug(f"        fixtures count: {len(group_fixtures)}, fixture_id_map has {len(fixture_id_map)} entries")
-                logger.debug(f"        fixture_definitions has {len(fixture_definitions)} entries")
+                logger.debug(f"      Generating unified steps: bpm={block_bpm}, signature={block_signature}, lane_sampled={lane_sampled}")
                 try:
-                    steps = generate_unified_sequence_steps(
-                        fixtures=group_fixtures,
-                        fixture_id_map=fixture_id_map,
-                        fixture_definitions=fixture_definitions,
-                        light_block=block,
-                        bpm=block_bpm,
-                        signature=block_signature,
-                        all_lane_fixtures=sorted_lane_fixtures,  # All fixtures in lane for cross-group effects
-                        config=config,  # Pass config for spot targeting
-                        export_overrides=track_overrides
-                    )
+                    if lane_sampled:
+                        if sampler is None:
+                            sampler = LaneSampler(lane.light_blocks)
+
+                        def _cap_warning(start_ms=block_start_time_ms,
+                                         name=lane_display_name):
+                            user_warnings.warn(
+                                f"Block at {start_ms}ms in lane '{name}' "
+                                f"needed more than 2048 steps; its fades "
+                                f"were exported with fewer samples",
+                                category="export")
+
+                        steps, _ = generate_lane_segment_steps(
+                            fixtures=group_fixtures,
+                            fixture_id_map=fixture_id_map,
+                            fixture_definitions=fixture_definitions,
+                            sampler=sampler,
+                            envelopes=segment,
+                            bpm=block_bpm,
+                            signature=block_signature,
+                            all_lane_fixtures=sorted_lane_fixtures,
+                            config=config,
+                            export_overrides=track_overrides,
+                            on_cap=_cap_warning)
+                    else:
+                        steps = generate_unified_sequence_steps(
+                            fixtures=group_fixtures,
+                            fixture_id_map=fixture_id_map,
+                            fixture_definitions=fixture_definitions,
+                            light_block=block,
+                            bpm=block_bpm,
+                            signature=block_signature,
+                            all_lane_fixtures=sorted_lane_fixtures,  # All fixtures in lane for cross-group effects
+                            config=config,  # Pass config for spot targeting
+                            export_overrides=track_overrides
+                        )
 
                     logger.debug(f"      Generated {len(steps) if steps else 0} steps")
 
@@ -288,9 +308,9 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
                 show_func.set("StartTime", str(block_start_time_ms))
 
                 # Use color based on which effects are present
-                if block.movement_blocks:
+                if any(env.movement_blocks for env in segment):
                     color = "#6496FF"  # Blue for movement
-                elif block.colour_blocks:
+                elif any(env.colour_blocks for env in segment):
                     color = "#FF6496"  # Pink for color
                 else:
                     color = "#4CAF50"  # Green for dimmer

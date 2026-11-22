@@ -95,6 +95,26 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   blocks play exactly as before: every frame of every demo, reference and
   fixture song is byte-identical, claim masks included. The `.qxw` export is
   unchanged and does not include the fades yet (stage 3).
+- **The `.qxw` export plays fades and crossfades like the app (v1.7, stage
+  3).** The QLC+ export now picks a lane's blocks through the same
+  `utils/timeline_sampling.py` resolve as native playback, so fades,
+  crossfades and overlapping blocks export with the values the app puts on
+  the wire. Envelopes that overlap in time become one Sequence (they used to
+  be two Sequences running at once on one track, which QLC+ merged by
+  highest value on intensities and latest value on the rest), and inside an
+  envelope the block that started last wins where blocks of one sub-lane
+  overlap (the export used to take the first block in list order). A fade is
+  sampled on a finer step grid (at most 64 extra steps per fade, never
+  closer than 40 ms, at most 2048 steps per Sequence with a Help > Warnings
+  line when that is hit), and wherever every channel moves on a straight
+  line the steps collapse back into one QLC+ step with a fade-in time
+  (`utils/to_xml/step_fades.py`): a fade or crossfade inside a Sequence
+  becomes a single step. A fade at the very start of a Sequence stays
+  sampled unless the track has only intensity channels and starts dark,
+  because QLC+ fades every channel of a starting Sequence from whatever was
+  on the wire before. Lanes without fades, overlapping blocks or overlapping
+  envelopes (every demo, reference and fixture file) export exactly as
+  before: the demo rig and show export hashes are unchanged.
 - **UI colours come from the theme tokens.** The hard-coded chrome colours
   left in the UI code (about 90 hex values and 16 colour names in widget
   stylesheets and custom painters: the render and progress dialogs, the
