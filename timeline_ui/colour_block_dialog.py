@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (QDialog, QButtonGroup, QVBoxLayout, QHBoxLayout, QF
                              QComboBox, QFrame, QGridLayout, QLineEdit,
                              QScrollArea)
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
+from .fade_fields import FadeFields, beat_seconds
 from PyQt6.QtGui import QColor
 from config.models import ColourBlock
 from gui.typography import mono_font
@@ -239,7 +240,7 @@ class ColourBlockDialog(QDialog):
     ]
 
     def __init__(self, block: ColourBlock, color_wheel_options: list = None,
-                 parent=None, song=None, has_rgb: bool = True):
+                 parent=None, song=None, has_rgb: bool = True, bpm=None):
         """Create the colour block dialog.
 
         Args:
@@ -253,9 +254,11 @@ class ColourBlockDialog(QDialog):
             has_rgb: Whether the fixtures have RGB channels. Without
                   them (wheel-only movers) the RGB / WHEEL switch is
                   locked to WHEEL.
+            bpm: Tempo at the block start, for the fade beat hint.
         """
         super().__init__(parent)
         self.block = block
+        self.bpm = bpm
         self.song = song
         self.color_wheel_options = color_wheel_options or []
         self.has_rgb = has_rgb
@@ -288,6 +291,21 @@ class ColourBlockDialog(QDialog):
         timing_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "Start:"), self.start_label)
         timing_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "End:"), self.end_label)
         timing_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "Duration:"), self.duration_label)
+
+        # v1.7 edge fades (seconds; the beat hint is the block's start
+        # tempo). Dragging the handles on the timeline edits the same.
+        self.fade_fields = FadeFields(self.block)
+        self.fade_in_spin = self.fade_fields.fade_in
+        self.fade_out_spin = self.fade_fields.fade_out
+        timing_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "Fade in:"), self.fade_in_spin)
+        timing_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "Fade out:"), self.fade_out_spin)
+        self.fade_hint_label = None
+        beat = beat_seconds(self.bpm)
+        if beat > 0:
+            self.fade_hint_label = QLabel(QCoreApplication.translate(
+                "ColourBlockDialog", "1 beat = {0} s").format(f"{beat:.2f}"))
+            self.fade_hint_label.setProperty("role", "micro")
+            timing_layout.addRow("", self.fade_hint_label)
 
         timing_group.setLayout(timing_layout)
         layout.addWidget(timing_group)
@@ -656,6 +674,7 @@ class ColourBlockDialog(QDialog):
         self.end_label.setText(f"{self.block.end_time:.2f}s")
         duration = self.block.end_time - self.block.start_time
         self.duration_label.setText(f"{duration:.2f}s")
+        self.fade_fields.load()
 
         # RGBW values
         self.sliders["red"][0].setValue(int(self.block.red))
@@ -706,5 +725,8 @@ class ColourBlockDialog(QDialog):
                 "Wheel" if self.mode_wheel_btn.isChecked() else "RGB")
         else:
             self.block.color_mode = "RGB"
+
+        # Edge fades (v1.7)
+        self.fade_fields.apply()
 
         super().accept()

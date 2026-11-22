@@ -7,9 +7,12 @@ from PyQt6.QtWidgets import QWidget
 from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal, QPoint, QRect
 from PyQt6.QtGui import (
     QPainter, QColor, QPen, QBrush, QMouseEvent, QFont, QLinearGradient,
+    QPolygonF,
 )
+from PyQt6.QtCore import QPointF
 from config.models import LightBlock
 from utils import envelope_edit
+from utils import sublane_edit
 from utils.envelope_edit import EnvelopeState
 from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 from .locking import flash_locked
@@ -67,6 +70,15 @@ STRIP_TINT_ALPHA = 56
 SEGMENT_TINT_ALPHA = 51
 COLOUR_SEGMENT_ALPHA = 120
 ROW_HAIRLINE_ALPHA = 64
+
+# v1.7 fades and crossfades (docs/timeline-ramps-plan.md D7). Painted
+# only when a block has a ramp, a crossfade or an overlap, so a show
+# without them renders exactly as before.
+RAMP_SHADE_ALPHA = 120        # the faded-away triangle (window token)
+RAMP_LINE_ALPHA = 220         # the ramp line on its hypotenuse (text)
+XFADE_TINT_ALPHA = 40         # accent tint under the crossfade X
+XFADE_LINE_ALPHA = 200        # the crossfade X (accent)
+HARD_CUT_HATCH_ALPHA = 150    # unflagged overlap hatch (destructive)
 
 # Two colour blocks whose boundary times differ by no more than this
 # render as one painted gradient ("COL #A → #B").
@@ -352,6 +364,13 @@ class LightBlockWidget(QWidget):
     MIN_SUBLANE_BLOCK_DURATION = 0.05  # seconds
     # Hit-test buffer (in pixels) so very narrow sublane blocks remain clickable.
     SUBLANE_HIT_BUFFER = 3
+    # v1.7 fade handles: a square on the top edge of a dimmer/colour
+    # sublane block at the ramp end, always outside the 8 px edge
+    # resize zones; blocks narrower than two zones plus two squares plus
+    # a grab gap get none (edit through the dialog), D7.
+    RAMP_HANDLE_SIZE = 7
+    RAMP_HANDLE_MIN_WIDTH = 2 * (RESIZE_HANDLE_WIDTH + RAMP_HANDLE_SIZE) \
+        + RESIZE_HANDLE_WIDTH
 
     def __init__(self, block: LightBlock, timeline_widget, lane_widget, parent=None):
         """Create a light block widget.
@@ -399,6 +418,17 @@ class LightBlockWidget(QWidget):
         # Intensity handle state (for dimmer blocks)
         self.dragging_intensity_handle = None  # Which dimmer block's intensity handle is being dragged
         self.drag_start_intensity = None  # Initial intensity value when drag started
+
+        # Fade handle drag (v1.7): (sublane_block, "in" / "out")
+        self.dragging_ramp = None
+        # Sublane edit undo: a sublane_edit.capture of the lane at press,
+        # the overlap kinds at press (the auto crossfade flag) and the
+        # undo label of the drag in progress.
+        self._sublane_edit_before = None
+        self._overlap_kinds_before = None
+        self._sublane_edit_label = None
+        # The sublane block under the pointer: its fade handles show.
+        self._hover_sublane_block = None
 
         # Multi-selection state
         self._is_multi_selected = False
@@ -789,6 +819,7 @@ class LightBlockWidget(QWidget):
             if not sublane_blocks:
                 self._draw_empty_sublane_row(painter, sublane_type)
                 continue
+            local = self._local_sublane_blocks(sublane_type)
             for sublane_block in sublane_blocks:
                 if sublane_type == "colour":
                     color = self._get_colour_block_color(sublane_block)
@@ -800,7 +831,10 @@ class LightBlockWidget(QWidget):
                     sublane_type,
                     color,
                     border_color=QColor(base),
+                    local_blocks=local,
                 )
+            if local is not None:
+                self._draw_overlap_marks(painter, sublane_type, local)
 
     def _colour_gradient_target(self, colour_block):
         """The colour block this one gradients into, or None.
@@ -846,8 +880,11 @@ class LightBlockWidget(QWidget):
             text)
 
     def _draw_sublane_block(self, painter, sublane_block, sublane_type, color,
-                            border_color=None):
-        """Draw a single sublane block."""
+                            border_color=None, local_blocks=None):
+        """Draw a single sublane block. ``local_blocks`` is the row's
+        _local_sublane_blocks (computed here when not given)."""
+        if local_blocks is None:
+            local_blocks = self._local_sublane_blocks(sublane_type)
         # Band position/height from the shared geometry (below the
         # strip zone).
         y_offset, sublane_height = self.sublane_band_rect(sublane_type)
@@ -913,6 +950,12 @@ class LightBlockWidget(QWidget):
         if sublane_type == "movement":
             self._draw_movement_block_grid(painter, sublane_block, x_offset, y_offset, width, sublane_height, margin)
 
+        # v1.7 fade triangles (only when the block has a ramp)
+        if local_blocks is not None and sublane_type in ("dimmer", "colour"):
+            self._draw_ramp_shading(painter, sublane_block, sublane_type,
+                                    local_blocks, x_offset, y_offset, width,
+                                    sublane_height, margin)
+
         # Draw text label if block is wide enough
         self._draw_sublane_block_label(painter, sublane_block, sublane_type, x_offset, y_offset, width, sublane_height, margin)
 
@@ -928,6 +971,13 @@ class LightBlockWidget(QWidget):
             # Right handle
             painter.drawRect(int(x_offset + width - margin - 4), int(y_offset + margin),
                            4, int(sublane_height - 2 * margin))
+
+        # v1.7 fade handles on the selected or hovered block
+        if (local_blocks is not None and sublane_type in ("dimmer", "colour")
+                and (is_selected
+                     or sublane_block is self._hover_sublane_block)):
+            self._draw_ramp_handles(painter, sublane_block, sublane_type,
+                                    local_blocks)
 
     def _sublane_segment_text(self, sublane_block, sublane_type) -> str:
         """Compact mono label for a sub-row segment (mock 06b): "PULSE
@@ -1243,6 +1293,201 @@ class LightBlockWidget(QWidget):
             int(sublane_height - 2 * margin),
         )
 
+    # ── v1.7 fades, crossfades and overlaps (plan D7) ──────────────────
+    #
+    # Everything here paints only when a block has a ramp, a crossfade
+    # or an overlap, so a show without them renders as before. Values
+    # come from the sampler's own rules (utils.sublane_edit wraps
+    # utils.timeline_sampling), so the drawing is what plays.
+
+    def _lane_envelopes(self):
+        """Every envelope of this block's lane (this one included)."""
+        return sublane_edit.lane_envelopes(
+            getattr(self.lane_widget, "lane", None), self.block)
+
+    def _local_sublane_blocks(self, sublane_type):
+        """The lane-sublane blocks that can interact with this
+        envelope's blocks of ``sublane_type``: every block of the
+        envelopes overlapping this one in time, in lane order. None for
+        sublanes without fades or crossfades (special)."""
+        attr = sublane_edit.TYPE_ATTRS.get(sublane_type)
+        if attr not in sublane_edit.CROSSFADE_ATTRS:
+            return None
+        lo, hi = self.block.start_time, self.block.end_time
+        envelopes = [env for env in self._lane_envelopes()
+                     if env is self.block
+                     or (env.start_time < hi and lo < env.end_time)]
+        return sublane_edit.sublane_blocks(envelopes, attr)
+
+    def _sublane_x_range(self, sublane_block):
+        """(x_min, x_max) of a sublane block in widget pixels."""
+        env_px = self.timeline_widget.time_to_pixel(self.block.start_time)
+        return (self.timeline_widget.time_to_pixel(sublane_block.start_time) - env_px,
+                self.timeline_widget.time_to_pixel(sublane_block.end_time) - env_px)
+
+    def _time_x(self, t: float) -> float:
+        """Widget x of an absolute time."""
+        return (self.timeline_widget.time_to_pixel(t)
+                - self.timeline_widget.time_to_pixel(self.block.start_time))
+
+    def _ramp_top_y(self, sublane_block, sublane_type, y_offset,
+                    sublane_height, margin) -> float:
+        """Top of the fade triangles: the intensity line on a dimmer
+        block (the level the fade reaches), the block top otherwise."""
+        top = y_offset + margin
+        if sublane_type == "dimmer":
+            intensity = getattr(sublane_block, "intensity", 255.0)
+            usable = sublane_height - 2 * margin
+            top += usable * (1.0 - max(0.0, min(255.0, intensity)) / 255.0)
+        return top
+
+    def _draw_ramp_shading(self, painter, sublane_block, sublane_type,
+                           local_blocks, x_offset, y_offset, width,
+                           sublane_height, margin):
+        """Fade triangles (D7): the faded-away part of the block, from
+        the bottom corner at the edge to the top at the ramp end, shaded
+        darker with a ramp line on the hypotenuse. A crossfade's ramp in
+        is the overlap and gets the X instead (_draw_overlap_marks)."""
+        r_in, r_out, crossfading, _hidden = sublane_edit.displayed_ramps(
+            sublane_block, local_blocks)
+        if crossfading:
+            r_in = 0.0
+        if r_in <= 0 and r_out <= 0:
+            return
+        left = x_offset + margin
+        right = x_offset + width - margin
+        bottom = y_offset + sublane_height - margin
+        top = self._ramp_top_y(sublane_block, sublane_type, y_offset,
+                               sublane_height, margin)
+        shade = QBrush(token_qcolor("window", RAMP_SHADE_ALPHA))
+        line = QPen(token_qcolor("text", RAMP_LINE_ALPHA))
+        line.setWidthF(1.5)
+        triangles = []
+        if r_in > 0:
+            end_x = min(max(self._time_x(sublane_block.start_time + r_in),
+                            left), right)
+            triangles.append((QPointF(left, bottom), QPointF(left, top),
+                              QPointF(end_x, top)))
+        if r_out > 0:
+            start_x = min(max(self._time_x(sublane_block.end_time - r_out),
+                              left), right)
+            triangles.append((QPointF(right, bottom), QPointF(right, top),
+                              QPointF(start_x, top)))
+        for corner, edge_top, ramp_end in triangles:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(shade)
+            painter.drawPolygon(QPolygonF([corner, edge_top, ramp_end]))
+            painter.setPen(line)
+            painter.drawLine(corner, ramp_end)
+
+    def _draw_overlap_marks(self, painter, sublane_type, local_blocks):
+        """Overlap marks over one sub-row (D7): a crossfade gets the X
+        over a low-alpha accent tint, an overlap no flag covers (a hard
+        cut, or an unramped block inside another) a diagonal hatch in
+        the destructive colour. Drawn by the widget that owns the upper
+        block only, so a cross-envelope overlap is not painted twice."""
+        from utils.timeline_sampling import (
+            CONTAINED, CROSSFADE, HARD_CUT, block_ramps,
+            crossfade_predecessor, find_overlaps,
+        )
+        if len(local_blocks) < 2:
+            return
+        overlaps = find_overlaps(local_blocks)
+        if not overlaps:
+            return
+        own = getattr(self.block, sublane_edit.TYPE_ATTRS[sublane_type], [])
+        y_offset, sublane_height = self.sublane_band_rect(sublane_type)
+        margin = 2
+        top = y_offset + margin
+        bottom = y_offset + sublane_height - margin
+        for overlap in overlaps:
+            if not any(b is overlap.upper for b in own):
+                continue
+            x0 = self._time_x(overlap.start)
+            x1 = self._time_x(overlap.end)
+            if x1 - x0 < 1:
+                continue
+            rect = QRect(int(x0), int(top), max(1, int(x1 - x0)),
+                         int(bottom - top))
+            pred = (crossfade_predecessor(local_blocks, overlap.upper)
+                    if overlap.kind == CROSSFADE else None)
+            if overlap.kind == CROSSFADE and pred is overlap.lower:
+                painter.fillRect(rect, token_qcolor("accent", XFADE_TINT_ALPHA))
+                pen = QPen(token_qcolor("accent", XFADE_LINE_ALPHA))
+                pen.setWidthF(1.5)
+                painter.setPen(pen)
+                painter.drawLine(QPointF(x0, top), QPointF(x1, bottom))
+                painter.drawLine(QPointF(x0, bottom), QPointF(x1, top))
+                continue
+            if overlap.kind == CROSSFADE and pred is not None:
+                continue        # the X belongs to the real predecessor
+            if (overlap.kind == CONTAINED
+                    and block_ramps(overlap.upper) != (0.0, 0.0)):
+                continue        # a faded insert: its triangles show it
+            if overlap.kind in (HARD_CUT, CONTAINED, CROSSFADE):
+                painter.fillRect(rect, QBrush(
+                    token_qcolor("destructive", HARD_CUT_HATCH_ALPHA),
+                    Qt.BrushStyle.BDiagPattern))
+
+    def _ramp_handle_rect(self, sublane_block, sublane_type, which,
+                          local_blocks=None):
+        """The fade handle square of ``which`` ("in"/"out") on a
+        dimmer/colour sublane block, or None (other sublanes, a block
+        narrower than RAMP_HANDLE_MIN_WIDTH, a crossfade's ramp in, a
+        ramp out a crossfade disregards). It sits on the top edge at the
+        ramp end and never enters the 8 px edge resize zones."""
+        if sublane_type not in ("dimmer", "colour"):
+            return None
+        x_min, x_max = self._sublane_x_range(sublane_block)
+        if x_max - x_min < self.RAMP_HANDLE_MIN_WIDTH:
+            return None
+        if local_blocks is None:
+            local_blocks = self._local_sublane_blocks(sublane_type)
+        r_in, r_out, crossfading, out_hidden = sublane_edit.displayed_ramps(
+            sublane_block, local_blocks)
+        if (which == "in" and crossfading) or (which == "out" and out_hidden):
+            return None
+        half = self.RAMP_HANDLE_SIZE // 2
+        lo = x_min + self.RESIZE_HANDLE_WIDTH + 1 + half
+        hi = x_max - self.RESIZE_HANDLE_WIDTH - 1 - half
+        if which == "in":
+            cx = self._time_x(sublane_block.start_time + r_in)
+        else:
+            cx = self._time_x(sublane_block.end_time - r_out)
+        cx = int(round(min(max(cx, lo), hi)))
+        y_offset, _height = self.sublane_band_rect(sublane_type)
+        return QRect(cx - half, int(y_offset) + 2,
+                     self.RAMP_HANDLE_SIZE, self.RAMP_HANDLE_SIZE)
+
+    def _ramp_handle_at(self, pos):
+        """(sublane_type, sublane_block, "in"/"out") of the fade handle
+        under ``pos``, or None."""
+        for sublane_type, blocks in self._visible_sublane_rows():
+            if sublane_type not in ("dimmer", "colour") or not blocks:
+                continue
+            y_offset, _height = self.sublane_band_rect(sublane_type)
+            if not (y_offset <= pos.y() < y_offset + 2 + self.RAMP_HANDLE_SIZE):
+                continue
+            local = self._local_sublane_blocks(sublane_type)
+            for sublane_block in blocks:
+                for which in ("in", "out"):
+                    rect = self._ramp_handle_rect(sublane_block, sublane_type,
+                                                  which, local)
+                    if rect is not None and rect.contains(pos):
+                        return sublane_type, sublane_block, which
+        return None
+
+    def _draw_ramp_handles(self, painter, sublane_block, sublane_type,
+                           local_blocks):
+        """The fade handle squares of a selected or hovered block."""
+        painter.setBrush(QBrush(token_qcolor("accent")))
+        painter.setPen(QPen(token_qcolor("window"), 1))
+        for which in ("in", "out"):
+            rect = self._ramp_handle_rect(sublane_block, sublane_type, which,
+                                          local_blocks)
+            if rect is not None:
+                painter.drawRect(rect.adjusted(0, 0, -1, -1))
+
     def _get_colour_block_color(self, colour_block):
         """Get display color for colour block based on its RGBW values.
 
@@ -1456,8 +1701,9 @@ class LightBlockWidget(QWidget):
             # Check if Shift is held for copy operation
             shift_held = event.modifiers() & Qt.KeyboardModifier.ShiftModifier
 
-            # FIRST: Check for intensity handle click (takes priority over header zone)
-            # This allows adjusting dimmer intensity even when the handle is in the header area
+            # Hit priority (v1.7, plan D7): header strip (envelope move,
+            # trim/stretch) > sublane edge resize > fade handle >
+            # intensity line > sublane body.
             sublane_type, sublane_block = self._get_sublane_block_at_pos(pos)
 
             if self._locked():
@@ -1471,17 +1717,7 @@ class LightBlockWidget(QWidget):
                 self.update()
                 flash_locked(self)
                 return
-            if sublane_block is not None and self._is_on_intensity_handle(pos, sublane_type, sublane_block):
-                # Clicking on intensity handle - start intensity drag
-                self.selected_sublane_type = sublane_type
-                self.selected_sublane_block = sublane_block
-                self._make_sublane_selection_exclusive()
-                self.dragging_intensity_handle = sublane_block
-                self.drag_start_pos = event.globalPosition().toPoint()
-                self.update()
-                return
-
-            # Check if clicking in header zone (top area) - drags entire envelope
+            # Header zone (top area): drags or trims the entire envelope
             if pos.y() < self.HEADER_HEIGHT:
                 # Deselect any sublane block
                 self.selected_sublane_type = None
@@ -1505,10 +1741,40 @@ class LightBlockWidget(QWidget):
                 self.drag_start_duration = self.block.end_time - self.block.start_time
                 self._envelope_drag_state = (
                     EnvelopeState.capture(self.block) if edge else None)
+                self._begin_overlap_watch()
                 return
 
-            # Below header: handle sublane block interactions
-            # (sublane_type and sublane_block already retrieved above)
+            # Below header: sublane edge resize wins over the fade
+            # handles (they never enter the 8 px zones anyway), the fade
+            # handles over the intensity line, the line over the body.
+            on_edge = (sublane_block is not None and
+                       self._is_on_sublane_block_edge(pos, sublane_type,
+                                                      sublane_block))
+            ramp_hit = None if on_edge else self._ramp_handle_at(pos)
+            if ramp_hit is not None:
+                ramp_type, ramp_block, which = ramp_hit
+                self.selected_sublane_type = ramp_type
+                self.selected_sublane_block = ramp_block
+                self._make_sublane_selection_exclusive()
+                self.dragging_ramp = (ramp_block, which)
+                self._begin_sublane_edit(
+                    QCoreApplication.translate("LightBlockWidget", "Adjust Fade In")
+                    if which == "in" else
+                    QCoreApplication.translate("LightBlockWidget", "Adjust Fade Out"))
+                self.drag_start_pos = event.globalPosition().toPoint()
+                self.update()
+                return
+            if (sublane_block is not None and not on_edge
+                    and self._is_on_intensity_handle(pos, sublane_type,
+                                                     sublane_block)):
+                # Clicking on intensity handle - start intensity drag
+                self.selected_sublane_type = sublane_type
+                self.selected_sublane_block = sublane_block
+                self._make_sublane_selection_exclusive()
+                self.dragging_intensity_handle = sublane_block
+                self.drag_start_pos = event.globalPosition().toPoint()
+                self.update()
+                return
 
             if sublane_block is not None:
                 # Clicked on a sublane block - select it.
@@ -1524,14 +1790,17 @@ class LightBlockWidget(QWidget):
 
                 # Check if clicking on edge for resizing
                 # (intensity handle is already checked at the top of this function)
-                if self._is_on_sublane_block_edge(pos, sublane_type, sublane_block):
+                if on_edge:
                     # Start resizing sublane block.
                     self.resizing_sublane = sublane_block
-                    edge = self._is_on_sublane_block_edge(pos, sublane_type, sublane_block)
-                    self.resizing_sublane_edge = edge
+                    self.resizing_sublane_edge = on_edge
+                    self._begin_sublane_edit(QCoreApplication.translate(
+                        "LightBlockWidget", "Resize Sublane Block"))
                 else:
                     # Clicked on sublane block body - enable dragging.
                     self.dragging_sublane = sublane_block
+                    self._begin_sublane_edit(QCoreApplication.translate(
+                        "LightBlockWidget", "Move Sublane Block"))
 
             else:
                 # Clicked on envelope background - deselect any sublane
@@ -1555,6 +1824,7 @@ class LightBlockWidget(QWidget):
                     # Not in a sublane row: move the effect (the envelope
                     # edges live in the header, _envelope_edge_at).
                     self.dragging = True
+                    self._begin_overlap_watch()
                     # Check if shift is held for copy operation
                     if shift_held:
                         self.shift_drag_copying = True
@@ -1578,21 +1848,22 @@ class LightBlockWidget(QWidget):
                 self.update()
             return
 
-        if not (self.dragging or self.resizing_left or self.resizing_right or self.resizing_sublane or self.dragging_sublane or self.creating_sublane or self.dragging_intensity_handle):
-            # Update cursor based on position
+        if not (self.dragging or self.resizing_left or self.resizing_right or self.resizing_sublane or self.dragging_sublane or self.creating_sublane or self.dragging_intensity_handle or self.dragging_ramp):
+            # Update cursor based on position (same priority as the
+            # press: header > edge resize > fade handle > intensity)
             pos = event.pos()
 
-            # FIRST: Check for intensity handle (takes priority over header zone)
             sublane_type, sublane_block = self._get_sublane_block_at_pos(pos)
-            if sublane_block and self._is_on_intensity_handle(pos, sublane_type, sublane_block):
-                # On intensity handle - show vertical resize cursor
-                self.setCursor(Qt.CursorShape.SizeVerCursor)
-                return
+            ramp_hit = self._ramp_handle_at(pos) if pos.y() >= self.HEADER_HEIGHT else None
+            self._set_hover_sublane_block(
+                ramp_hit[1] if ramp_hit is not None else sublane_block)
 
             # Check if hovering over header zone (drag handle for entire effect)
             if pos.y() < self.HEADER_HEIGHT:
-                # Show move cursor in header zone (unless on intensity handle, checked above)
-                self.setCursor(Qt.CursorShape.SizeAllCursor)
+                if self._envelope_edge_at(pos):
+                    self.setCursor(Qt.CursorShape.SizeHorCursor)
+                else:
+                    self.setCursor(Qt.CursorShape.SizeAllCursor)
                 return
 
             # Check if hovering over a sublane block
@@ -1603,6 +1874,13 @@ class LightBlockWidget(QWidget):
                     # On sublane edge - show resize cursor
                     self.setCursor(Qt.CursorShape.SizeHorCursor)
                     return
+            if ramp_hit is not None:
+                self.setCursor(Qt.CursorShape.SizeHorCursor)
+                return
+            if sublane_block and self._is_on_intensity_handle(pos, sublane_type, sublane_block):
+                # On intensity handle - show vertical resize cursor
+                self.setCursor(Qt.CursorShape.SizeVerCursor)
+                return
 
             # Envelope edges (header only, where the press honours them)
             if self._envelope_edge_at(pos):
@@ -1731,6 +2009,19 @@ class LightBlockWidget(QWidget):
                 self.update_position()
                 self.update()  # Redraw
 
+        elif self.dragging_ramp:
+            # Fade handle: the ramp END follows the pointer (snapped to
+            # the beat grid), clamped to the block (plan D1, D3).
+            sublane_block, which = self.dragging_ramp
+            t = self.pixel_to_time(event.pos().x())
+            if self.snap_to_grid:
+                t = self.timeline_widget.find_nearest_beat_time(t)
+            seconds = (t - sublane_block.start_time if which == "in"
+                       else sublane_block.end_time - t)
+            with TIMELINE_EDIT_LOCK:
+                sublane_edit.set_ramp(sublane_block, which, seconds)
+            self.update()
+
         elif self.creating_sublane:
             # Update end time for block being created
             pos = event.pos()
@@ -1741,8 +2032,9 @@ class LightBlockWidget(QWidget):
 
             self.create_end_time = max(current_time, self.create_start_time + 0.1)  # Minimum duration
 
-            # Check for overlap in Movement/Special sublanes
-            if self.creating_sublane in ["movement", "special"]:
+            # Special blocks refuse overlaps; dimmer, colour and (since
+            # v1.7) movement blocks crossfade over each other instead.
+            if self.creating_sublane == "special":
                 self.overlap_detected = self._check_overlap(
                     self.creating_sublane,
                     self.create_start_time,
@@ -1841,11 +2133,15 @@ class LightBlockWidget(QWidget):
         if (end_time - start_time) < self.MIN_SUBLANE_BLOCK_DURATION:
             return
 
-        # Check for overlaps in Movement/Special sublanes (prevent conflicts)
-        if sublane_type in ["movement", "special"]:
+        # Special blocks refuse overlaps (no crossfade, plan D3); the
+        # other sublanes crossfade, flagged automatically below.
+        if sublane_type == "special":
             if self._check_overlap(sublane_type, start_time, end_time):
                 logger.warning(f"Cannot create {sublane_type} block - overlaps with existing block")
                 return  # Abort creation
+
+        envelopes = self._lane_envelopes()
+        kinds_before = sublane_edit.overlap_kinds(envelopes)
 
         # Create the appropriate sublane block and append to its list.
         if sublane_type == "dimmer":
@@ -1880,8 +2176,11 @@ class LightBlockWidget(QWidget):
             )
             self.block.special_blocks.append(new_block)
 
-        # Update envelope bounds and mark as modified
-        self.block.update_envelope_bounds()
+        # Update envelope bounds and mark as modified; a new block over
+        # an earlier one crossfades (plan D4).
+        with TIMELINE_EDIT_LOCK:
+            self.block.update_envelope_bounds()
+            sublane_edit.flag_new_overlaps(envelopes, kinds_before)
         self._mark_hand_edit()
         self.update_position()
         self.update()
@@ -1943,6 +2242,9 @@ class LightBlockWidget(QWidget):
             # is pushed already-applied). Also emits block_edited -
             # moves/resizes previously never triggered auto-save.
             self._push_envelope_drag_undo()
+            # Same for a sublane move/resize or a fade handle drag (v1.7)
+            self._finish_sublane_edit()
+            self._overlap_kinds_before = None
 
             self.dragging = False
             self.resizing_left = False
@@ -1957,6 +2259,7 @@ class LightBlockWidget(QWidget):
             self.resizing_sublane_edge = None
             self.dragging_sublane = None
             self.dragging_intensity_handle = None
+            self.dragging_ramp = None
             # Note: We keep self.selected_sublane_block so the selection persists after release
 
     def _push_envelope_drag_undo(self):
@@ -1981,27 +2284,148 @@ class LightBlockWidget(QWidget):
         new_start, new_end = self.block.start_time, self.block.end_time
         if abs(new_start - old_start) < 1e-9 and abs(new_end - old_end) < 1e-9:
             return
-        stack = None
-        if hasattr(self.lane_widget, "_get_undo_stack"):
-            stack = self.lane_widget._get_undo_stack()
+        stack = self._undo_stack()
+        flags = self._flag_new_overlaps()
         if stack is not None:
             from .undo_commands import MoveBlockCommand, ResizeBlockCommand
             if moved:
-                stack.push(MoveBlockCommand(
+                command = MoveBlockCommand(
                     self.lane_widget, self.block, old_start, old_end,
-                    new_start, new_end, already_applied=True))
+                    new_start, new_end, already_applied=True)
             else:
                 # ResizeBlockCommand.redo sets absolute times, so the
                 # push-time redo is a harmless re-set of current values.
-                stack.push(ResizeBlockCommand(
+                command = ResizeBlockCommand(
                     self.lane_widget, self.block, old_start, old_end,
-                    new_start, new_end))
+                    new_start, new_end)
+            self._push_with_flags(stack, command, flags)
         # Envelope moves/resizes are hand edits too: flip morphed
         # provenance at the drag's single finalize point. They do NOT
         # set block.modified - that flag means "content diverged from
         # the riff source" and a move keeps content intact.
         self._flip_morph_provenance()
         self.block_edited.emit()
+
+    # ── v1.7 sublane edit undo and the automatic crossfade flag ────────
+
+    def _undo_stack(self):
+        if hasattr(self.lane_widget, "_get_undo_stack"):
+            return self.lane_widget._get_undo_stack()
+        return None
+
+    def _begin_overlap_watch(self):
+        """Remember the lane's overlaps when a drag starts, so its
+        release can flag the overlaps the drag created (plan D4)."""
+        self._overlap_kinds_before = sublane_edit.overlap_kinds(
+            self._lane_envelopes())
+
+    def _begin_sublane_edit(self, label: str):
+        """A sublane move/resize or fade drag starts: snapshot the lane
+        for its one undo step."""
+        envelopes = self._lane_envelopes()
+        self._sublane_edit_before = sublane_edit.capture(envelopes)
+        self._overlap_kinds_before = sublane_edit.overlap_kinds(envelopes)
+        self._sublane_edit_label = label
+
+    def _flag_new_overlaps(self):
+        """Set the crossfade flag on the overlaps the drag in progress
+        created; returns them as flag-only undo entries."""
+        before = self._overlap_kinds_before
+        if before is None:
+            return []
+        with TIMELINE_EDIT_LOCK:
+            changes = sublane_edit.flag_changes(self._lane_envelopes(), before)
+        if changes:
+            self._repaint_all_block_widgets()
+        return changes
+
+    def _push_with_flags(self, stack, command, flags):
+        """Push ``command``; with flags set by the same edit, both go in
+        ONE undo step (a macro), so undo clears the flag with the move."""
+        if not flags:
+            stack.push(command)
+            return
+        from .undo_commands import SublaneEditCommand
+        stack.beginMacro(command.text())
+        stack.push(command)
+        stack.push(SublaneEditCommand(self.lane_widget, flags,
+                                      command.text()))
+        stack.endMacro()
+
+    def _finish_sublane_edit(self):
+        """Finish a sublane move/resize or fade drag: flag the overlaps
+        it created, then ONE already-applied SublaneEditCommand for
+        everything it changed (nothing when nothing changed), the
+        hand-edit marks and block_edited."""
+        before = self._sublane_edit_before
+        label = self._sublane_edit_label
+        self._sublane_edit_before = None
+        self._sublane_edit_label = None
+        if before is None:
+            return
+        envelopes = self._lane_envelopes()
+        kinds_before = self._overlap_kinds_before or {}
+        with TIMELINE_EDIT_LOCK:
+            flagged = sublane_edit.flag_new_overlaps(envelopes, kinds_before)
+        changes = sublane_edit.diff(before, sublane_edit.capture(envelopes))
+        if not changes:
+            return
+        stack = self._undo_stack()
+        if stack is not None:
+            from .undo_commands import SublaneEditCommand
+            stack.push(SublaneEditCommand(self.lane_widget, changes, label))
+        self._mark_hand_edit()
+        if flagged:
+            self._repaint_all_block_widgets()
+        self.block_edited.emit()
+
+    def _set_hover_sublane_block(self, sublane_block):
+        if sublane_block is not self._hover_sublane_block:
+            self._hover_sublane_block = sublane_block
+            self.update()
+
+    def leaveEvent(self, event):
+        self._set_hover_sublane_block(None)
+        super().leaveEvent(event)
+
+    def crossfade_targets(self, sublane_type, sublane_block):
+        """The later blocks of the head overlaps ``sublane_block`` takes
+        part in (what Crossfade / Hard cut act on), [] for none."""
+        attr = sublane_edit.TYPE_ATTRS.get(sublane_type)
+        if attr not in sublane_edit.CROSSFADE_ATTRS:
+            return []
+        return sublane_edit.head_overlap_partners(
+            self._lane_envelopes(), attr, sublane_block)
+
+    def set_crossfade(self, targets, enabled: bool) -> bool:
+        """Convert the overlaps of ``targets`` to crossfades (True) or
+        hard cuts (False) in one undo step. Locked songs refuse."""
+        if self._locked():
+            flash_locked(self)
+            return False
+        envelopes = self._lane_envelopes()
+        changes = []
+        with TIMELINE_EDIT_LOCK:
+            for block in targets:
+                if bool(getattr(block, "crossfade", False)) == enabled:
+                    continue
+                changes.append(sublane_edit.SublaneChange(
+                    block, sublane_edit.owning_envelope(envelopes, block),
+                    {"crossfade": not enabled}, {"crossfade": enabled}))
+                block.crossfade = enabled
+        if not changes:
+            return False
+        stack = self._undo_stack()
+        if stack is not None:
+            from .undo_commands import SublaneEditCommand
+            label = (QCoreApplication.translate("LightBlockWidget", "Crossfade")
+                     if enabled else
+                     QCoreApplication.translate("LightBlockWidget", "Hard Cut"))
+            stack.push(SublaneEditCommand(self.lane_widget, changes, label))
+        self._mark_hand_edit()
+        self._repaint_all_block_widgets()
+        self.block_edited.emit()
+        return True
 
     def _envelope_edge_at(self, pos):
         """"left" / "right" when ``pos`` is on an envelope edge handle,
@@ -2029,17 +2453,16 @@ class LightBlockWidget(QWidget):
         after = EnvelopeState.capture(self.block)
         if after == before:
             return
-        stack = None
-        if hasattr(self.lane_widget, "_get_undo_stack"):
-            stack = self.lane_widget._get_undo_stack()
+        stack = self._undo_stack()
+        flags = self._flag_new_overlaps()
         if stack is not None:
             from .undo_commands import EnvelopeEditCommand
             if getattr(self, "_envelope_drag_stretch", False):
                 label = QCoreApplication.translate("LightBlockWidget", "Stretch Block")
             else:
                 label = QCoreApplication.translate("LightBlockWidget", "Trim Block")
-            stack.push(EnvelopeEditCommand(self.lane_widget, self.block,
-                                           before, after, label))
+            self._push_with_flags(stack, EnvelopeEditCommand(
+                self.lane_widget, self.block, before, after, label), flags)
         self._mark_hand_edit()
         self.block_edited.emit()
 
@@ -2100,6 +2523,28 @@ class LightBlockWidget(QWidget):
                 lambda: self._delete_sublane_block(sublane_type, sublane_block)
             )
             delete_sublane_action.setEnabled(not locked)
+
+            # v1.7: an overlap converts between crossfade and hard cut
+            targets = self.crossfade_targets(sublane_type, sublane_block)
+            if targets:
+                menu.addSeparator()
+                all_flagged = all(getattr(t, "crossfade", False)
+                                  for t in targets)
+                crossfade_action = menu.addAction(QCoreApplication.translate(
+                    "LightBlockWidget", "Crossfade"))
+                crossfade_action.setCheckable(True)
+                crossfade_action.setChecked(all_flagged)
+                crossfade_action.triggered.connect(
+                    lambda: self.set_crossfade(targets, True))
+                crossfade_action.setEnabled(not locked)
+                hard_cut_action = menu.addAction(QCoreApplication.translate(
+                    "LightBlockWidget", "Hard Cut"))
+                hard_cut_action.setCheckable(True)
+                hard_cut_action.setChecked(
+                    not any(getattr(t, "crossfade", False) for t in targets))
+                hard_cut_action.triggered.connect(
+                    lambda: self.set_crossfade(targets, False))
+                hard_cut_action.setEnabled(not locked)
 
             menu.addSeparator()
 
@@ -2215,9 +2660,10 @@ class LightBlockWidget(QWidget):
             return
         dialog = None
 
+        bpm = self._bpm_at(getattr(sublane_block, "start_time", 0.0))
         if sublane_type == "dimmer":
             from .dimmer_block_dialog import DimmerBlockDialog
-            dialog = DimmerBlockDialog(sublane_block, parent=self)
+            dialog = DimmerBlockDialog(sublane_block, parent=self, bpm=bpm)
         elif sublane_type == "colour":
             from .colour_block_dialog import ColourBlockDialog
             # Get color wheel options from fixture if available
@@ -2227,7 +2673,8 @@ class LightBlockWidget(QWidget):
                                        color_wheel_options=color_wheel_options,
                                        parent=self,
                                        song=self._find_owning_song(),
-                                       has_rgb=self._group_has_rgb())
+                                       has_rgb=self._group_has_rgb(),
+                                       bpm=bpm)
         elif sublane_type == "movement":
             from .movement_block_dialog import MovementBlockDialog
             # Pass config for spot selection
@@ -2249,6 +2696,15 @@ class LightBlockWidget(QWidget):
                 # repaint (found 2026-08-09).
                 self._repaint_all_block_widgets()
             self.block_edited.emit()  # Trigger auto-save
+
+    def _bpm_at(self, t: float):
+        """Tempo at ``t`` from the loaded song structure, or None."""
+        structure = getattr(self.timeline_widget, "song_structure", None)
+        try:
+            part = structure.get_part_at_time(t) if structure else None
+        except Exception:
+            part = None
+        return getattr(part, "bpm", None) if part is not None else None
 
     def _make_sublane_selection_exclusive(self) -> None:
         """Only one sub-block is selected at a time, across all clips."""

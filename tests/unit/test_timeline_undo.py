@@ -195,6 +195,13 @@ class TestEnvelopeDragPush:
             from timeline_ui.light_block_widget import LightBlockWidget
             self._flip_morph_provenance = (
                 LightBlockWidget._flip_morph_provenance.__get__(self))
+            # v1.7: the finalize also flags overlaps the drag created
+            # (none watched here) and pushes through _push_with_flags.
+            self._overlap_kinds_before = None
+            for name in ("_undo_stack", "_flag_new_overlaps",
+                         "_push_with_flags"):
+                setattr(self, name,
+                        getattr(LightBlockWidget, name).__get__(self))
 
             class _Lane:
                 # A real LightLaneWidget carries light_block_widgets;

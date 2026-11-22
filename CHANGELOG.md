@@ -59,8 +59,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   seconds, and dimmer, colour and movement blocks a `crossfade` flag; riff
   blocks store the fades in beats (`ramp_in_beats` / `ramp_out_beats`) and
   convert them through the song's tempo map on insertion, and Save as Riff
-  converts back. Timeline playback plays them since stage 2 (see Changed);
-  the export does not and nothing draws or sets them in the interface yet: they are the data model for the fades and
+  converts back. Timeline playback plays them since stage 2 and the export
+  since stage 3 (see Changed), and the Shows tab draws and edits them since
+  stage 4 (next entry): they are the data model for the fades and
   crossfades of `docs/timeline-ramps-plan.md`. The keys are written only
   when set, so every existing project saves byte for byte as before, with no
   schema step; an older build opening a file that has fades drops them on
@@ -72,6 +73,38 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Warnings line per song that has blocks overlapping in one sub-lane without
   a crossfade (none of the demos do), and `scripts/overlap_census.py` counts
   such overlaps in any project file. Export output is unchanged.
+
+- **Fades and crossfades on the Shows-tab timeline (v1.7, stage 4).** A
+  dimmer or colour block with a fade draws it as a shaded triangle at its
+  edge with a ramp line on the long side (on a dimmer block the line rises
+  to the block's intensity). A selected or hovered block shows two small
+  square handles on its top edge at the fade ends: drag one to set the fade
+  in or fade out, snapped to the beat grid while SNAP is on and kept inside
+  the block; the handles stay clear of the 8 px edge-resize zones and the
+  header strip, and blocks too narrow for them (under 38 px) are edited
+  through the block dialog, which now has Fade in and Fade out fields in
+  seconds with the beat length at the block's tempo as a hint. Dragging a
+  block so it overlaps an earlier one of the same sub-lane (moving or
+  resizing a block, moving, trimming or stretching an effect, pasting an
+  effect, or drawing a new block over one) marks the later block as a crossfade, drawn as an X
+  over a light accent tint; an overlap without the mark (only possible in
+  files made before this version) is hatched in red, and a block's right
+  click menu converts between Crossfade and Hard Cut. Movement blocks may
+  now be drawn over each other (they crossfade); special blocks still
+  refuse to overlap. Moving and resizing a block inside an effect, a fade
+  drag and the Crossfade / Hard Cut menu are each one undo step, which also
+  takes back a crossfade mark the edit set (moving and resizing blocks
+  inside an effect had no undo before). The block inspector shows a FADE
+  row ("DIM IN 2.0S OUT 0.5S · COL XF") only for blocks that have a fade or
+  a crossfade. Locked songs refuse all of it. Timelines without fades or
+  overlaps look exactly as before (Linux renders of the Shows tab, the
+  timeline lane and the inspector are pixel-identical in both themes), and
+  the export is unchanged. Two click targets moved: the bottom few pixels
+  of an effect's header strip used to grab a full-intensity dimmer line
+  just below it, and the top corners of a dimmer block grabbed the line
+  instead of the block edge; now the header strip always moves or trims
+  the effect, the 8 px block edges always resize, and the intensity line
+  takes the rest of its height.
 
 ### Changed
 

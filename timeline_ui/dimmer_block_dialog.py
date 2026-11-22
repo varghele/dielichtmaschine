@@ -6,21 +6,24 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QLabel, QDialogButtonBox, QCheckBox, QComboBox,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
+from .fade_fields import FadeFields, beat_seconds
 from config.models import DimmerBlock
 
 
 class DimmerBlockDialog(QDialog):
     """Dialog for editing dimmer sublane block parameters."""
 
-    def __init__(self, block: DimmerBlock, parent=None):
+    def __init__(self, block: DimmerBlock, parent=None, bpm=None):
         """Create the dimmer block dialog.
 
         Args:
             block: DimmerBlock to edit
             parent: Parent widget
+            bpm: Tempo at the block start, for the fade beat hint
         """
         super().__init__(parent)
         self.block = block
+        self.bpm = bpm
 
         self.setWindowTitle(QCoreApplication.translate("DimmerBlockDialog", "Edit Dimmer Block"))
         self.setMinimumWidth(450)
@@ -49,6 +52,21 @@ class DimmerBlockDialog(QDialog):
         timing_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Start:"), self.start_label)
         timing_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "End:"), self.end_label)
         timing_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Duration:"), self.duration_label)
+
+        # v1.7 edge fades (seconds; the beat hint is the block's start
+        # tempo). Dragging the handles on the timeline edits the same.
+        self.fade_fields = FadeFields(self.block)
+        self.fade_in_spin = self.fade_fields.fade_in
+        self.fade_out_spin = self.fade_fields.fade_out
+        timing_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Fade in:"), self.fade_in_spin)
+        timing_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Fade out:"), self.fade_out_spin)
+        self.fade_hint_label = None
+        beat = beat_seconds(self.bpm)
+        if beat > 0:
+            self.fade_hint_label = QLabel(QCoreApplication.translate(
+                "DimmerBlockDialog", "1 beat = {0} s").format(f"{beat:.2f}"))
+            self.fade_hint_label.setProperty("role", "micro")
+            timing_layout.addRow("", self.fade_hint_label)
 
         timing_group.setLayout(timing_layout)
         layout.addWidget(timing_group)
@@ -265,6 +283,7 @@ class DimmerBlockDialog(QDialog):
         self.end_label.setText(f"{self.block.end_time:.2f}s")
         duration = self.block.end_time - self.block.start_time
         self.duration_label.setText(f"{duration:.2f}s")
+        self.fade_fields.load()
 
         # Effect
         self.effect_type_combo.setCurrentText(self.block.effect_type)
@@ -320,5 +339,8 @@ class DimmerBlockDialog(QDialog):
 
         # Iris
         self.block.iris = float(self.iris_spinbox.value())
+
+        # Edge fades (v1.7)
+        self.fade_fields.apply()
 
         super().accept()

@@ -675,6 +675,66 @@ Settled in `utils/to_xml/unified_sequence.py` (lane-level section) and
   steps; a 2 s position crossfade on Hero Spot 60 movers, 50 steps. On
   intensity-only fixtures a block with a 1 s fade in and out is 2 steps.
 
+### D12. Stage 4 refinements (2026-11-22, while building the editor)
+
+Settled in `timeline_ui/light_block_widget.py` and the new Qt-free
+`utils/sublane_edit.py`, pinned by `tests/unit/test_light_block_ramps_ui.py`
+and `tests/visual/test_timeline_ramps_paint.py`:
+
+- **What is drawn is what plays.** Triangles, handles and the X come from
+  `sublane_edit.displayed_ramps`, the sampler's effective ramps over the
+  blocks of the envelopes that overlap the widget's envelope: a
+  proportional clamp shows as clamped, a crossfade's ramp in is the X and
+  has no handle, and the ramp out of a block a crossfade covers is
+  disregarded (D9), so it has neither triangle nor handle. On a dimmer
+  block the triangle rises to the intensity line, the level the fade
+  reaches.
+- **Overlap marks.** The X over the accent tint only for a crossfade and
+  its real predecessor; the destructive hatch for a hard cut, for an
+  unramped block inside another (a hard cut in and out) and for an inert
+  flag (a shared start); nothing for a faded insert (its triangles show
+  it) or for a flagged pair whose X belongs to another predecessor. Each
+  mark is painted by the widget that owns the upper block, so an overlap
+  across two envelopes is not painted twice.
+- **Hit priority changed two old targets.** D7's order (header > edge
+  resize > fade handle > intensity line > body) replaces the old
+  "intensity line first": the bottom 6 px of the header strip no longer
+  grab a full-intensity line just below it, and the top corners of a
+  dimmer block resize instead of grabbing the line. Handles are
+  hit-tested whether or not they are drawn (the pointer on one IS a
+  hover); they draw on the selected or hovered block only, so a still
+  screenshot without a selection is unchanged.
+- **Which edits flag.** `flag_new_overlaps` sets `crossfade` on the later
+  block of every HEAD overlap the edit created: an unflagged head overlap
+  whose pair was not a hard cut when the drag started (from nothing, or
+  from a containment dragged half out). A hard cut that existed before
+  the edit stays one (only the menu converts it), containment and
+  touching blocks never flag. Covered: sublane move and resize, envelope
+  move, trim and stretch, single and multi paste, drawing a block. Not
+  covered: riff insertion (it removes the envelopes it overlaps) and the
+  dialogs (they do not move blocks).
+- **Undo snapshots fields, not lists.** `SublaneEditCommand` carries the
+  changed blocks' interval, ramps and flag (before and after) and
+  re-derives the bounds of envelopes whose blocks moved. It never
+  restores list membership, so a block created or deleted in between
+  (those edits have no undo) is not rolled back with it. An envelope
+  move, trim or paste pushes its own command plus a flag-only
+  `SublaneEditCommand` inside one macro (the flag-only entry leaves times
+  and bounds to the main command, so nothing shifts twice). Block
+  creation sets the flag but still has no undo, as before.
+- **Dialogs.** Fade in is taken as entered (up to the block length), Fade
+  out is clamped to what is left (`set_ramp`). Dialog edits still have no
+  undo. The beat hint is the tempo of the part at the block start, shown
+  only when a song structure is loaded.
+- **Inspector.** One FADE row in its own row widget, hidden (taking no
+  space) unless a dimmer, colour or movement block of the effect has a
+  fade or a crossfade flag: "DIM IN 2.0S OUT 0.5S · COL XF".
+- **The pixel test is relative, not Linux-only.** It compares two renders
+  of the same widget in one process (with and without the feature) and
+  asserts where they differ, so it runs on every platform without a
+  golden; the win32 goldens of a ramped and a crossfaded block stay a
+  desk task.
+
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -851,3 +911,19 @@ directory shows ZERO pixel difference.
   to the baselines; no Shows-tab code touched, and Linux renders of the
   Shows tab, timeline lane and block inspector (dark and light) are
   pixel-identical to stage 2. Stage 4 not started.
+- 2026-11-22: stage 4 landed (commit `feat(timeline): ...` on
+  `v1.7-timeline-ergonomics`, see `git log --grep "stage 4"`): the Shows
+  tab draws fades (triangles), crossfades (X over an accent tint) and
+  unflagged overlaps (destructive hatch), edits fades by drag handles and
+  in the dimmer and colour dialogs, flags the overlaps an edit creates as
+  crossfades, converts overlaps from the context menu, and makes sublane
+  move, resize, fade drags and the menu one undo step each
+  (`SublaneEditCommand`); movement blocks may overlap; locked songs
+  refuse it all. Refinements recorded as D12 (the hit priority change,
+  the overlap mark rules, which edits flag, field-only undo snapshots).
+  Gates: unit, e2e, visual (serial) green; rig and show export hashes
+  identical to the baselines; Linux renders of the Shows tab, timeline
+  lane, timeline block and block inspector (dark and light, 14 screens
+  each) byte-identical to stage 3. All four stages done; open: the win32
+  goldens of a ramped and a crossfaded block (desk), the user's
+  confirmation of D4 and D5, and the census of the real project.

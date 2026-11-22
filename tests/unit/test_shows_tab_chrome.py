@@ -495,6 +495,31 @@ class TestBlockInspector:
         shows_tab.selection_manager.select(block_widget)
         assert shows_tab.inspector_dim_value.text() == "FADE 208 → PULSE 1/2"
 
+    def test_fade_row_hidden_without_fades(self, shows_tab):
+        """v1.7: the FADE row only exists for blocks with a fade or a
+        crossfade, so the inspector of every older show is unchanged."""
+        shows_tab.update_from_config()
+        lane_widget = _lane_with_block(shows_tab)
+        shows_tab.selection_manager.select(
+            lane_widget.get_all_block_widgets()[0])
+        assert shows_tab.inspector_fade_row.isHidden()
+        assert shows_tab.inspector_fade_value.text() == ""
+
+    def test_fade_row_lists_fades_and_crossfades(self, shows_tab):
+        from config.models import ColourBlock, DimmerBlock
+        shows_tab.update_from_config()
+        lane_widget = _lane_with_block(shows_tab)
+        block_widget = lane_widget.get_all_block_widgets()[0]
+        block_widget.block.dimmer_blocks = [
+            DimmerBlock(start_time=0.0, end_time=4.0, ramp_in=2.0,
+                        ramp_out=0.5)]
+        block_widget.block.colour_blocks = [
+            ColourBlock(start_time=0.0, end_time=4.0, crossfade=True)]
+        shows_tab.selection_manager.select(block_widget)
+        assert not shows_tab.inspector_fade_row.isHidden()
+        assert shows_tab.inspector_fade_value.text() == \
+            "DIM IN 2.0S OUT 0.5S · COL XF"
+
     def test_dim_row_placeholder_without_dimmer_blocks(self, shows_tab):
         shows_tab.update_from_config()
         lane_widget = _lane_with_block(shows_tab)

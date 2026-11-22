@@ -745,6 +745,20 @@ class ShowsTab(BaseTab):
         col_row.addWidget(col_value)
         rows.addLayout(col_row)
 
+        # FADE (v1.7): the block's fades and crossfades, in its own row
+        # widget so it takes no space while hidden (shown only when a
+        # sublane block has a fade or a crossfade flag).
+        self.inspector_fade_row = QWidget()
+        self.inspector_fade_row.setObjectName("ShowBlockInspectorFadeRow")
+        fade_row = field_row(QCoreApplication.translate("ShowsTab", "FADE"))
+        self.inspector_fade_row.setLayout(fade_row)
+        self.inspector_fade_value = QLabel("")
+        self.inspector_fade_value.setObjectName("ShowBlockInspectorFade")
+        self.inspector_fade_value.setFont(mono_font(8))
+        fade_row.addWidget(self.inspector_fade_value)
+        self.inspector_fade_row.setVisible(False)
+        rows.addWidget(self.inspector_fade_row)
+
         outer.addWidget(self.inspector_rows)
 
         self.inspector_stats_row = QWidget()
@@ -914,6 +928,26 @@ class ShowsTab(BaseTab):
         if overflow > 0:
             self._inspector_col_box.addWidget(tag(f"+{overflow}"))
 
+    @staticmethod
+    def _fade_summary_text(block) -> str:
+        """The inspector's FADE value: "DIM IN 2.0S OUT 1.0S · COL XF"
+        over the block's faded or crossfading sublane blocks in timeline
+        order; "" when there is none (the row stays hidden)."""
+        from utils.sublane_edit import ramp_summary
+        parts = []
+        for caps, ramp_in, ramp_out, crossfade in ramp_summary(block):
+            words = [caps]
+            if crossfade:
+                words.append(QCoreApplication.translate("ShowsTab", "XF"))
+            if ramp_in > 0:
+                words.append(QCoreApplication.translate(
+                    "ShowsTab", "IN {0}S").format(f"{ramp_in:.1f}"))
+            if ramp_out > 0:
+                words.append(QCoreApplication.translate(
+                    "ShowsTab", "OUT {0}S").format(f"{ramp_out:.1f}"))
+            parts.append(" ".join(words))
+        return " · ".join(parts)
+
     def _refresh_block_inspector(self):
         """Mirror the current block selection into the right-pane inspector.
 
@@ -981,6 +1015,11 @@ class ShowsTab(BaseTab):
 
         # COL: painted swatches with transition arrows.
         self._set_inspector_colours(block.colour_blocks)
+
+        # FADE: only when a sublane block has a fade or a crossfade.
+        fade_text = self._fade_summary_text(block)
+        self.inspector_fade_value.setText(fade_text)
+        self.inspector_fade_row.setVisible(bool(fade_text))
 
         counts = {
             "DIM": len(block.dimmer_blocks),

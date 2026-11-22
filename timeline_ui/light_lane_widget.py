@@ -12,11 +12,33 @@ from .timeline_widget import (TimelineWidget, HEADER_COLUMN_WIDTH,
                               sublane_band_geometry)
 from .light_block_widget import LightBlockWidget
 from .locking import flash_locked
-from .undo_commands import InsertRiffCommand, DeleteBlockCommand, AddBlockCommand
+from .undo_commands import (InsertRiffCommand, DeleteBlockCommand, AddBlockCommand,
+                            SublaneEditCommand)
 from timeline.light_lane import LightLane
 
 logger = logging.getLogger(__name__)
 
+
+
+def _overlap_kinds(lane):
+    """The lane's sublane overlaps before an edit (utils.sublane_edit)."""
+    from utils import sublane_edit
+    return sublane_edit.overlap_kinds(list(lane.light_blocks))
+
+
+def _flag_new_overlaps(lane_widget, kinds_before):
+    """Flag the overlaps an edit of ``lane_widget``'s lane created as
+    crossfades (plan D4); returns them as flag-only undo entries and
+    repaints the lane's blocks when any was set."""
+    from utils import sublane_edit
+    from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
+    with TIMELINE_EDIT_LOCK:
+        flags = sublane_edit.flag_changes(
+            list(lane_widget.lane.light_blocks), kinds_before)
+    if flags:
+        for widget in getattr(lane_widget, "light_block_widgets", []):
+            widget.update()
+    return flags
 
 class LightLaneWidget(QFrame):
     """Widget for displaying and editing a light lane.
@@ -794,13 +816,18 @@ class LightLaneWidget(QFrame):
                                 len(results))
                     undo_stack.beginMacro(macro)
                 for lane_widget, new_block in results:
+                    kinds_before = _overlap_kinds(lane_widget.lane)
                     # Add to lane data
                     lane_widget.lane.light_blocks.append(new_block)
                     # Create widget
                     lane_widget.create_light_block_widget(new_block)
+                    flags = _flag_new_overlaps(lane_widget, kinds_before)
                     if undo_stack is not None:
                         undo_stack.push(AddBlockCommand(
                             lane_widget, new_block, QCoreApplication.translate("LightLaneWidget", "Paste Effect")))
+                        if flags:
+                            undo_stack.push(SublaneEditCommand(
+                                lane_widget, flags, QCoreApplication.translate("LightLaneWidget", "Paste Effect")))
                 if undo_stack is not None and results:
                     undo_stack.endMacro()
                 if results:
@@ -812,16 +839,27 @@ class LightLaneWidget(QFrame):
         if new_block is None:
             return
 
+        kinds_before = _overlap_kinds(self.lane)
+
         # Add to lane data
         self.lane.light_blocks.append(new_block)
 
         # Create widget for the new block
         self.create_light_block_widget(new_block)
+        # A paste over an existing effect crossfades (v1.7, plan D4)
+        flags = _flag_new_overlaps(self, kinds_before)
 
         # Already applied, so the push-time redo is a guarded no-op.
         undo_stack = self._get_undo_stack()
         if undo_stack is not None:
-            undo_stack.push(AddBlockCommand(self, new_block, QCoreApplication.translate("LightLaneWidget", "Paste Effect")))
+            label = QCoreApplication.translate("LightLaneWidget", "Paste Effect")
+            if flags:
+                # One undo step: the flag goes with the paste.
+                undo_stack.beginMacro(label)
+            undo_stack.push(AddBlockCommand(self, new_block, label))
+            if flags:
+                undo_stack.push(SublaneEditCommand(self, flags, label))
+                undo_stack.endMacro()
         self.block_edited.emit()
 
     def _locked(self) -> bool:

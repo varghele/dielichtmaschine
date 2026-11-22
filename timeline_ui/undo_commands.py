@@ -377,3 +377,40 @@ class AddBlockCommand(QUndoCommand):
             if widget.block is block:
                 return widget
         return None
+
+
+class SublaneEditCommand(QUndoCommand):
+    """One completed sublane edit on the Shows tab (v1.7 stage 4): a
+    sublane block move or edge resize, a fade handle drag, the Crossfade
+    / Hard cut menu, and the crossfade flags an edit sets automatically.
+
+    Carries utils.sublane_edit.SublaneChange entries (the fields of the
+    blocks the edit touched, before and after), so the auto-set flag
+    undoes with the drag that set it. Pushed already applied (the drag
+    changed the blocks live), so the push-time redo is skipped.
+    """
+
+    def __init__(self, lane_widget: 'LightLaneWidget', changes,
+                 description: str = None):
+        super().__init__(description or QCoreApplication.translate(
+            "UndoCommands", "Edit Sublane Block"))
+        self.lane_widget = lane_widget
+        self.changes = list(changes)
+        self._skip_first_redo = True
+
+    def redo(self):
+        if self._skip_first_redo:
+            self._skip_first_redo = False
+            return
+        self._apply("after")
+
+    def undo(self):
+        self._apply("before")
+
+    def _apply(self, which: str):
+        from utils.sublane_edit import apply_changes
+        with TIMELINE_EDIT_LOCK:
+            apply_changes(self.changes, which)
+        for widget in getattr(self.lane_widget, "light_block_widgets", []):
+            widget.update_position()
+            widget.update()
