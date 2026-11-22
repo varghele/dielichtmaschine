@@ -24,8 +24,8 @@ from utils.artnet.arbiter import OutputArbiter, merge_pan_references
 from utils.artnet.dmx_manager import FixtureChannelMap
 from utils.artnet.shows_artnet_controller import ShowsArtNetController
 from utils.pan_track import (
-    PanTrackCache, blend_references, build_pan_track, pan_alias,
-    track_reference,
+    PanTrackCache, blend_references, build_pan_track, figure_key,
+    pan_alias, track_reference,
 )
 from utils.yoke import solver_to_gdtf_axes, wire_pan_tilt
 
@@ -94,6 +94,24 @@ class TestBuildPanTrack:
         assert track.us[-1] == pytest.approx(track.us[0], abs=1e-6)
         assert max(track.us) - min(track.us) < 270.0
 
+    def test_a_closed_curve_beats_an_equally_compact_open_one(self):
+        """The first choice criterion on its own: the figure rises
+        continuously 0 to 400 and back to 200, then the beam passes the
+        pan axis (a free jump to 0 or 360). Both ways span the same 400
+        degrees, so travel, span and centring tie; the short way (+160)
+        leaves a net turn per cycle, the long way (-200) closes it."""
+        def unwrapped(x):
+            x %= 1.0
+            if x <= 0.25:
+                return 1600.0 * x
+            if x < 0.5:
+                return 400.0 - 800.0 * (x - 0.25)
+            return 360.0
+        track = build_pan_track(_principal(unwrapped), 3.0, 270.0)
+        assert track.us[-1] == pytest.approx(track.us[0], abs=1e-6)
+        assert max(track.us) - min(track.us) == pytest.approx(400.0,
+                                                              abs=1.0)
+
     def test_a_short_block_tracks_the_part_it_covers(self):
         # 170 to 210 fits either way; the placement nearer centre wins.
         figure = lambda x: 170.0 + 40.0 * x / 0.4
@@ -138,6 +156,128 @@ class TestPanTrackCache:
             cache.reference((key,), lambda x: 0.0, 1.0, 0.0, 270.0,
                             static=True)
         assert len(cache) <= 2
+
+
+class TestFigureKey:
+    """The cache key is the figure's CONTENT: an edit during playback
+    must build a new track, or native (a cache per DMXManager) and the
+    export (one cache per process) pick aliases from different tracks
+    depending on what each cached first."""
+
+    @staticmethod
+    def _setup():
+        from types import SimpleNamespace
+        from config.models import Spot
+        fixture = _mover()
+        config = Configuration(
+            fixtures=[fixture],
+            groups={"G": FixtureGroup(name="G", fixtures=[fixture])},
+            universes={1: Universe(id=1, name="U1", output={})},
+            spots={"S": Spot(name="S", x=1.0, y=-2.0, z=0.0)})
+        block = _sweep(target_spot_name="S", target_point=[0.5, 0.5, 0.0],
+                       target_plane_name="P")
+        plane = SimpleNamespace(point=(0.0, 0.0, 0.0),
+                                u_axis=(1.0, 0.0, 0.0),
+                                v_axis=(0.0, 1.0, 0.0))
+        return fixture, config, block, plane
+
+    @staticmethod
+    def _key(fixture, config, block, plane, index=0, total=1, cycles=4.0,
+             wire=((540.0, 270.0), True, (0, 0))):
+        return figure_key(block, fixture, config, index, total, cycles,
+                          plane, wire)
+
+    def test_equal_content_equal_key(self):
+        a = self._key(*self._setup())
+        b = self._key(*self._setup())
+        assert a == b and hash(a) == hash(b)
+
+    @pytest.mark.parametrize("field, value", [
+        ("effect_type", "circle"), ("pan", 171.0), ("tilt", 120.0),
+        ("pan_min", 10.0), ("pan_max", 200.0), ("tilt_min", 10.0),
+        ("tilt_max", 200.0), ("pan_amplitude", 30.0),
+        ("tilt_amplitude", 5.0), ("lissajous_ratio", "2:3"),
+        ("phase_offset_enabled", True), ("phase_offset_degrees", 90.0),
+        ("target_spot_name", "T"), ("target_point", [0.5, 0.6, 0.0]),
+        ("target_plane_name", "Q"),
+    ])
+    def test_every_figure_field_is_in_the_key(self, field, value):
+        fixture, config, block, plane = self._setup()
+        before = self._key(fixture, config, block, plane)
+        setattr(block, field, value)
+        assert self._key(fixture, config, block, plane) != before
+
+    @pytest.mark.parametrize("axis", ["x", "y", "z"])
+    def test_moving_the_target_spot_changes_the_key(self, axis):
+        fixture, config, block, plane = self._setup()
+        before = self._key(fixture, config, block, plane)
+        spot = config.spots["S"]
+        setattr(spot, axis, getattr(spot, axis) + 0.25)
+        assert self._key(fixture, config, block, plane) != before
+
+    @pytest.mark.parametrize("attr", ["point", "u_axis", "v_axis"])
+    def test_moving_the_target_plane_changes_the_key(self, attr):
+        fixture, config, block, plane = self._setup()
+        before = self._key(fixture, config, block, plane)
+        setattr(plane, attr, (0.0, 0.0, 1.0))
+        assert self._key(fixture, config, block, plane) != before
+
+    @pytest.mark.parametrize("field, value", [
+        ("x", 1.5), ("y", -1.0), ("name", "MH9"),
+    ])
+    def test_the_fixture_place_is_in_the_key(self, field, value):
+        fixture, config, block, plane = self._setup()
+        before = self._key(fixture, config, block, plane)
+        setattr(fixture, field, value)
+        assert self._key(fixture, config, block, plane) != before
+
+    @pytest.mark.parametrize("field, value", [
+        ("default_z_height", 6.0), ("default_mounting", "standing"),
+        ("default_yaw", 45.0), ("default_pitch", 10.0),
+        ("default_roll", 5.0),
+    ])
+    def test_the_primary_group_height_and_orientation_are_in_the_key(
+            self, field, value):
+        """The mover takes its height and orientation from its primary
+        group (the defaults), as the aim reads them."""
+        fixture, config, block, plane = self._setup()
+        assert fixture.z_uses_group_default
+        assert fixture.orientation_uses_group_default
+        before = self._key(fixture, config, block, plane)
+        setattr(config.groups["G"], field, value)
+        assert self._key(fixture, config, block, plane) != before
+
+    @pytest.mark.parametrize("field, value", [
+        ("z", 6.0), ("mounting", "standing"), ("yaw", 45.0),
+        ("pitch", 10.0), ("roll", 5.0),
+    ])
+    def test_the_own_height_and_orientation_are_in_the_key(self, field,
+                                                           value):
+        fixture, config, block, plane = self._setup()
+        fixture.z_uses_group_default = False
+        fixture.orientation_uses_group_default = False
+        before = self._key(fixture, config, block, plane)
+        setattr(fixture, field, value)
+        assert self._key(fixture, config, block, plane) != before
+
+    @pytest.mark.parametrize("change", [
+        {"index": 1, "total": 2}, {"total": 3}, {"cycles": 0.5},
+        {"wire": ((540.0, 270.0), False, (0, 0))},
+        {"wire": ((540.0, 270.0), True, (127, 127))},
+        {"wire": ((630.0, 270.0), True, (0, 0))},
+    ])
+    def test_place_in_the_lane_coverage_and_wire_are_in_the_key(
+            self, change):
+        fixture, config, block, plane = self._setup()
+        before = self._key(fixture, config, block, plane)
+        assert self._key(fixture, config, block, plane, **change) != before
+
+    def test_whole_cycles_share_a_key(self):
+        """A cyclic track reads the same curve for any cycle count of
+        at least one, so those share it; a partial cycle does not."""
+        fixture, config, block, plane = self._setup()
+        assert self._key(fixture, config, block, plane, cycles=2.0) == \
+            self._key(fixture, config, block, plane, cycles=4.0)
 
 
 def test_crossfade_references_blend_like_the_pan():
@@ -391,6 +531,59 @@ class TestPlaybackKeepsTheAlias:
         principal = wire_pan_tilt(170, 0, 127, 0, 540.0, 270.0, True)
         assert {(w[PAN], w[PAN_FINE]) for w in wires} == {
             (principal.pan, principal.pan_fine)}
+
+
+class TestAutoKeepsTheAlias:
+    """Auto mode's movement blocks keep their alias like the
+    timeline's: AutoDMXController.pan_references hands its DMXManager's
+    references to the arbiter."""
+
+    @staticmethod
+    def _auto(monkeypatch, mock_fixture_def):
+        from auto.dmx_output import AutoDMXController
+        import utils.yoke as yoke
+        monkeypatch.setitem(yoke._YOKE_CACHE,
+                            ("TestMfr", "TestModel", "Standard"),
+                            (True, True))
+        fixture = _mover()
+        config = Configuration(
+            fixtures=[fixture],
+            groups={"G": FixtureGroup(name="G", fixtures=[fixture])},
+            universes={1: Universe(id=1, name="U1", output={})})
+        sender = _Sender()
+        arbiter = OutputArbiter(config=config, sender=sender)
+        controller = AutoDMXController(
+            config, {"TestMfr_TestModel": mock_fixture_def},
+            arbiter=arbiter)
+        return controller, arbiter, sender, fixture
+
+    def test_no_full_turn_inside_an_auto_block(self, monkeypatch,
+                                               mock_fixture_def):
+        controller, arbiter, sender, fixture = self._auto(
+            monkeypatch, mock_fixture_def)
+        assert controller.start()
+        controller.dmx_manager.block_started(
+            "auto:G", [fixture], _sweep(), "movement", 0.0)
+        pans = []
+        for i in range(400):
+            sender.sent.clear()
+            arbiter.tick_once(i * 0.02)
+            pans.append(_pan_degrees(dict(sender.sent)[0]))
+        assert controller.pan_references()
+        jumps = [abs(b - a) for a, b in zip(pans, pans[1:])]
+        assert max(jumps) < 30.0
+        assert max(pans) - min(pans) > 60.0
+        controller.stop()
+
+    def test_a_stopped_controller_hands_no_reference(self, monkeypatch,
+                                                     mock_fixture_def):
+        controller, _, _, fixture = self._auto(monkeypatch,
+                                               mock_fixture_def)
+        controller.dmx_manager.block_started(
+            "auto:G", [fixture], _sweep(), "movement", 0.0)
+        controller.dmx_manager.update_dmx(1.0)
+        assert controller.dmx_manager.pan_references
+        assert controller.pan_references() == {}
 
 
 def test_principal_conversion_crosses_the_boundary():

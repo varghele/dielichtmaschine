@@ -668,3 +668,25 @@ fixtures that have fine channels.
     arbiter does.
   - Open items: the desk check above; the tilt-flip alias for figures
     that cannot fit with pan alone and for the half turns.
+- 2026-11-22, Stage 3 review follow-up (tests only). Three gaps found
+  by mutation, each now pinned in `tests/unit/test_pan_track.py`:
+  `AutoDMXController.pan_references` had no test (stubbed to `{}`,
+  Auto movers went back to the principal value and every test still
+  passed), now `TestAutoKeepsTheAlias` (an Auto controller on the
+  arbiter plays a sweep over the boundary with no full turn; a stopped
+  controller hands no reference); the content fields of `figure_key`
+  (the cache key that makes an edit during playback build a new
+  track) were unpinned, now `TestFigureKey` changes every figure
+  field, the spot and plane positions, the fixture's place, its own
+  and its primary group's height and orientation, its place in the
+  lane, the cycle coverage and the wire parameters one at a time and
+  requires a new key; and the first choice criterion of
+  `build_pan_track` (a closed curve over a cycle) was masked by the
+  others in `test_free_half_turns_close_the_cycle`, now
+  `test_a_closed_curve_beats_an_equally_compact_open_one` (a figure
+  whose free jump leaves a net turn the short way and closes the
+  cycle the long way, both spanning 400 degrees, so only the net turn
+  criterion decides). Mutations checked: the controller returning
+  `{}` (1 failure), `block.pan` and `block.tilt` dropped from the key
+  (2), the spot coordinates dropped (2), `net_turns` forced to 0 (1).
+  Export hashes and native output unchanged (no code change).
