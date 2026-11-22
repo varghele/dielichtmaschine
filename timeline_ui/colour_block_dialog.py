@@ -8,9 +8,10 @@ from PyQt6.QtWidgets import (QDialog, QButtonGroup, QVBoxLayout, QHBoxLayout, QF
                              QComboBox, QFrame, QGridLayout, QLineEdit,
                              QScrollArea)
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
-from .fade_fields import FadeFields, beat_seconds
+from .fade_fields import FadeFields, beat_seconds, kept_value
 from PyQt6.QtGui import QColor
 from config.models import ColourBlock
+from utils import sublane_edit
 from gui.typography import mono_font
 from gui.theme_style import active_tokens
 
@@ -258,6 +259,8 @@ class ColourBlockDialog(QDialog):
         """
         super().__init__(parent)
         self.block = block
+        # Set by accept(): the fields it changed (sublane_edit.SublaneChange)
+        self.applied_change = None
         self.bpm = bpm
         self.song = song
         self.color_wheel_options = color_wheel_options or []
@@ -695,13 +698,11 @@ class ColourBlockDialog(QDialog):
             (self.mode_wheel_btn if wheel_mode
              else self.mode_rgb_btn).setChecked(True)
 
-    def accept(self):
-        """Save parameters to block and close."""
-        # Save RGBW values
-        self.block.red = float(self.sliders["red"][1].value())
-        self.block.green = float(self.sliders["green"][1].value())
-        self.block.blue = float(self.sliders["blue"][1].value())
-        self.block.white = float(self.sliders["white"][1].value())
+    def pending_values(self) -> dict:
+        """Field name -> value the accept writes (every dialog field)."""
+        values = {channel: float(kept_value(self.sliders[channel][1],
+                                            getattr(self.block, channel)))
+                  for channel in ("red", "green", "blue", "white")}
 
         # Palette role. A role that RESOLVES wins over the sliders: the
         # block IS the role's colour, and the next Song.apply_palette()
@@ -710,23 +711,34 @@ class ColourBlockDialog(QDialog):
         # not keep. An unresolvable role (brand new, or one the palette
         # has no entry for) leaves the literals alone.
         role = self.selected_role()
-        self.block.palette_role = role
+        values["palette_role"] = role
         rgb = self._palette_rgb(role)
         if rgb is not None:
-            self.block.red, self.block.green, self.block.blue = (
-                float(rgb[0]), float(rgb[1]), float(rgb[2]))
+            values.update(red=float(rgb[0]), green=float(rgb[1]),
+                          blue=float(rgb[2]))
 
         # Colour mode: the explicit RGB / WHEEL switch decides. The slot
         # is kept either way, so switching back to WHEEL later finds it.
         if self.color_wheel_options and hasattr(self, 'wheel_combo'):
             dmx_value, _ = self.wheel_combo.currentData()
-            self.block.color_wheel_position = dmx_value
-            self.block.color_mode = (
+            values["color_wheel_position"] = dmx_value
+            values["color_mode"] = (
                 "Wheel" if self.mode_wheel_btn.isChecked() else "RGB")
         else:
-            self.block.color_mode = "RGB"
+            values["color_mode"] = "RGB"
 
         # Edge fades (v1.7)
-        self.fade_fields.apply()
+        values.update(self.fade_fields.values())
+        return values
 
+    def accept(self):
+        """Write every field to the block in one change and close.
+
+        The new values are built first and assigned together under
+        TIMELINE_EDIT_LOCK (utils.sublane_edit.apply_fields), so a
+        playback frame never renders a half-applied block. The fields
+        that changed are kept as ``applied_change`` for the caller's
+        one undo step (None when the accept changed nothing)."""
+        self.applied_change = sublane_edit.apply_fields(
+            self.block, self.pending_values())
         super().accept()

@@ -12,6 +12,7 @@ from .timeline_widget import (TimelineWidget, HEADER_COLUMN_WIDTH,
                               sublane_band_geometry)
 from .light_block_widget import LightBlockWidget
 from .locking import flash_locked
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 from .undo_commands import (InsertRiffCommand, DeleteBlockCommand, AddBlockCommand,
                             SublaneEditCommand)
 from timeline.light_lane import LightLane
@@ -31,7 +32,6 @@ def _flag_new_overlaps(lane_widget, kinds_before):
     crossfades (plan D4); returns them as flag-only undo entries and
     repaints the lane's blocks when any was set."""
     from utils import sublane_edit
-    from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
     with TIMELINE_EDIT_LOCK:
         flags = sublane_edit.flag_changes(
             list(lane_widget.lane.light_blocks), kinds_before)
@@ -559,16 +559,18 @@ class LightLaneWidget(QFrame):
 
         kinds_before = _overlap_kinds(self.lane)
 
-        # Create the light block with sublane blocks
-        block = self.lane.add_light_block_with_sublanes(
-            start_time=start_time,
-            end_time=end_time,
-            effect_name="",
-            dimmer_block=dimmer_block,
-            colour_block=colour_block,
-            movement_block=movement_block,
-            special_block=special_block
-        )
+        # Create the light block with sublane blocks (the lane list
+        # changes under the edit lock: playback reads it)
+        with TIMELINE_EDIT_LOCK:
+            block = self.lane.add_light_block_with_sublanes(
+                start_time=start_time,
+                end_time=end_time,
+                effect_name="",
+                dimmer_block=dimmer_block,
+                colour_block=colour_block,
+                movement_block=movement_block,
+                special_block=special_block
+            )
         self.create_light_block_widget(block)
         # A block added over an existing effect crossfades, like a
         # paste (v1.7, plan D4)
@@ -829,7 +831,8 @@ class LightLaneWidget(QFrame):
                 for lane_widget, new_block in results:
                     kinds_before = _overlap_kinds(lane_widget.lane)
                     # Add to lane data
-                    lane_widget.lane.light_blocks.append(new_block)
+                    with TIMELINE_EDIT_LOCK:
+                        lane_widget.lane.light_blocks.append(new_block)
                     # Create widget
                     lane_widget.create_light_block_widget(new_block)
                     flags = _flag_new_overlaps(lane_widget, kinds_before)
@@ -853,7 +856,8 @@ class LightLaneWidget(QFrame):
         kinds_before = _overlap_kinds(self.lane)
 
         # Add to lane data
-        self.lane.light_blocks.append(new_block)
+        with TIMELINE_EDIT_LOCK:
+            self.lane.light_blocks.append(new_block)
 
         # Create widget for the new block
         self.create_light_block_widget(new_block)

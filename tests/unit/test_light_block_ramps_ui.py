@@ -549,6 +549,243 @@ class TestLockedSong:
         assert not actions["Hard Cut"].isEnabled()
 
 
+# ── undo for dialogs, drag-to-create and the intensity drag ─────────────
+
+_DIALOGS = {
+    "dimmer": "timeline_ui.dimmer_block_dialog.DimmerBlockDialog",
+    "colour": "timeline_ui.colour_block_dialog.ColourBlockDialog",
+    "movement": "timeline_ui.movement_block_dialog.MovementBlockDialog",
+    "special": "timeline_ui.special_block_dialog.SpecialBlockDialog",
+}
+
+
+def _sublane(kind):
+    cls = {"dimmer": DimmerBlock, "colour": ColourBlock,
+           "movement": MovementBlock, "special": SpecialBlock}[kind]
+    return cls(start_time=0.0, end_time=4.0)
+
+
+def _dialog_edit(kind, dialog):
+    """Change two fields (the fades where the dialog has them)."""
+    if kind == "dimmer":
+        dialog.intensity_spinbox.setValue(100)
+        dialog.fade_in_spin.setValue(1.0)
+    elif kind == "colour":
+        dialog.sliders["red"][1].setValue(10)
+        dialog.fade_out_spin.setValue(0.5)
+    elif kind == "movement":
+        dialog.pan_spinbox.setValue(40.0)
+        dialog.tilt_spinbox.setValue(30.0)
+    else:
+        dialog.focus_spinbox.setValue(33)
+        dialog.zoom_spinbox.setValue(44)
+
+
+def _patch_exec(monkeypatch, kind, behaviour):
+    """Replace the dialog's exec() (qt-gotchas #7): "edit" changes fields
+    and accepts, "noop" accepts untouched, "cancel" edits and rejects."""
+    def fake_exec(dialog):
+        if behaviour != "noop":
+            _dialog_edit(kind, dialog)
+        if behaviour == "cancel":
+            dialog.reject()
+            return 0
+        dialog.accept()
+        return 1
+    monkeypatch.setattr(_DIALOGS[kind] + ".exec", fake_exec)
+
+
+@pytest.mark.parametrize("kind", ["dimmer", "colour", "movement", "special"])
+class TestDialogUndo:
+    def _open(self, rig, monkeypatch, kind, behaviour):
+        make, _lw, stack, _tl = rig
+        sub = _sublane(kind)
+        envelope = _envelope(0.0, 4.0)
+        getattr(envelope, sublane_edit.TYPE_ATTRS[kind]).append(sub)
+        widget = make(envelope)
+        before = sub.to_dict()
+        _patch_exec(monkeypatch, kind, behaviour)
+        widget.open_sublane_dialog(kind, sub)
+        return widget, sub, before, stack
+
+    def test_accept_is_one_undo_step_covering_every_field(
+            self, rig, monkeypatch, kind):
+        widget, sub, before, stack = self._open(rig, monkeypatch, kind,
+                                                "edit")
+        after = sub.to_dict()
+        assert after != before
+        assert stack.count() == 1
+        assert stack.undoText() == "Edit {0} Block".format(kind.capitalize())
+        stack.undo()
+        assert sub.to_dict() == before
+        stack.redo()
+        assert sub.to_dict() == after
+
+    def test_accept_without_changes_pushes_nothing(self, rig, monkeypatch,
+                                                   kind):
+        _w, sub, before, stack = self._open(rig, monkeypatch, kind, "noop")
+        assert stack.count() == 0
+        assert sub.to_dict() == before
+
+    def test_cancel_pushes_nothing(self, rig, monkeypatch, kind):
+        _w, sub, before, stack = self._open(rig, monkeypatch, kind, "cancel")
+        assert stack.count() == 0
+        assert sub.to_dict() == before
+
+    def test_locked_song_never_opens_the_dialog(self, rig, monkeypatch,
+                                                kind):
+        make, lane_widget, stack, _tl = rig
+        sub = _sublane(kind)
+        envelope = _envelope(0.0, 4.0)
+        getattr(envelope, sublane_edit.TYPE_ATTRS[kind]).append(sub)
+        widget = make(envelope)
+        lane_widget.config = SimpleNamespace(songs={"s": SimpleNamespace(
+            locked=True, timeline_data=SimpleNamespace(
+                lanes=[lane_widget.lane]))})
+        monkeypatch.setattr("timeline_ui.light_block_widget.flash_locked",
+                            lambda w: None)
+
+        def boom(dialog):
+            raise AssertionError("a locked song opened a dialog")
+        monkeypatch.setattr(_DIALOGS[kind] + ".exec", boom)
+        widget.open_sublane_dialog(kind, sub)
+        assert stack.count() == 0
+
+
+class TestCreateUndo:
+    def test_drawn_block_is_one_step_with_its_flag_and_bounds(self, rig):
+        make, _lw, stack, _tl = rig
+        a = _dimmer(0.0, 4.0)
+        block = _envelope(0.0, 4.0, [a])
+        widget = make(block)
+        widget._create_sublane_block("dimmer", 3.0, 6.0)
+        new = block.dimmer_blocks[-1]
+        assert new.crossfade is True and block.end_time == 6.0
+        assert stack.count() == 1
+        assert stack.undoText() == "Add Sublane Block"
+        stack.undo()
+        assert block.dimmer_blocks == [a]
+        assert new.crossfade is False
+        assert (block.start_time, block.end_time) == (0.0, 4.0)
+        stack.redo()
+        assert block.dimmer_blocks[-1] is new
+        assert new.crossfade is True and block.end_time == 6.0
+
+    def test_flag_on_a_neighbouring_effect_rides_in_the_same_step(self, rig):
+        """The new block is the EARLIER one of the overlap: the flag goes
+        on the neighbour (another envelope), still in one step."""
+        make, _lw, stack, _tl = rig
+        later = _dimmer(5.0, 8.0)
+        make(_envelope(5.0, 8.0, [later]))
+        first = _envelope(0.0, 4.0, [_dimmer(0.0, 4.0)])
+        widget = make(first)
+        widget._create_sublane_block("dimmer", 2.0, 6.0)
+        assert later.crossfade is True
+        assert stack.count() == 1
+        stack.undo()
+        assert later.crossfade is False and len(first.dimmer_blocks) == 1
+
+    def test_mouse_drag_in_an_empty_row_creates_one_step(self, rig):
+        make, _lw, stack, _tl = rig
+        block = _envelope(0.0, 8.0, [_dimmer(0.0, 2.0)])
+        widget = make(block)
+        band_y, band_h = widget.sublane_band_rect("dimmer")
+        y = int(band_y + band_h - 6)
+        _drag(widget, (400, y), (600, y))
+        assert len(block.dimmer_blocks) == 2
+        created = block.dimmer_blocks[-1]
+        assert (created.start_time, created.end_time) == (4.0, 6.0)
+        assert stack.count() == 1
+        stack.undo()
+        assert len(block.dimmer_blocks) == 1
+
+    def test_every_list_write_holds_the_edit_lock(self, rig, monkeypatch):
+        import timeline_ui.light_block_widget as lbw
+        import timeline_ui.undo_commands as uc
+        make, _lw, stack, _tl = rig
+        state = {"held": False, "writes": []}
+
+        class Recorder:
+            def __enter__(self):
+                state["held"] = True
+
+            def __exit__(self, *exc):
+                state["held"] = False
+
+        class RecordingList(list):
+            def append(self, item):
+                state["writes"].append(state["held"])
+                super().append(item)
+
+        monkeypatch.setattr(lbw, "TIMELINE_EDIT_LOCK", Recorder())
+        monkeypatch.setattr(uc, "TIMELINE_EDIT_LOCK", Recorder())
+        block = _envelope(0.0, 4.0)
+        block.dimmer_blocks = RecordingList()
+        widget = make(block)
+        widget._create_sublane_block("dimmer", 1.0, 3.0)
+        stack.undo()
+        block.dimmer_blocks = RecordingList(block.dimmer_blocks)
+        stack.redo()
+        assert state["writes"] == [True, True]
+
+    def test_locked_song_creates_nothing(self, rig, monkeypatch):
+        make, lane_widget, stack, _tl = rig
+        block = _envelope(0.0, 4.0, [_dimmer(0.0, 4.0)])
+        widget = make(block)
+        lane_widget.config = SimpleNamespace(songs={"s": SimpleNamespace(
+            locked=True, timeline_data=SimpleNamespace(
+                lanes=[lane_widget.lane]))})
+        widget._create_sublane_block("dimmer", 3.0, 6.0)
+        assert len(block.dimmer_blocks) == 1 and stack.count() == 0
+
+
+class TestIntensityDragUndo:
+    def _press_point(self, widget, dim):
+        rect = widget._ramp_handle_rect(dim, "dimmer", "in")
+        return 200, rect.top() + 1          # the intensity line, no handle
+
+    def test_one_undo_step_per_drag(self, rig):
+        make, _lw, stack, _tl = rig
+        dim = _dimmer(0.0, 4.0)
+        widget = make(_envelope(0.0, 4.0, [dim]))
+        x, y = self._press_point(widget, dim)
+        widget.mousePressEvent(_event("press", x, y))
+        assert widget.dragging_intensity_handle is dim
+        for dy in (5, 10, 15):
+            widget.mouseMoveEvent(_event("move", x, y + dy))
+        widget.mouseReleaseEvent(_event("release", x, y + 15))
+        dragged = dim.intensity
+        assert dragged < 255.0
+        assert stack.count() == 1
+        assert stack.undoText() == "Adjust Intensity"
+        stack.undo()
+        assert dim.intensity == 255.0
+        stack.redo()
+        assert dim.intensity == dragged
+
+    def test_click_without_moving_pushes_nothing(self, rig):
+        make, _lw, stack, _tl = rig
+        dim = _dimmer(0.0, 4.0)
+        widget = make(_envelope(0.0, 4.0, [dim]))
+        x, y = self._press_point(widget, dim)
+        widget.mousePressEvent(_event("press", x, y))
+        widget.mouseReleaseEvent(_event("release", x, y))
+        assert stack.count() == 0
+
+    def test_locked_song_never_starts_the_drag(self, rig, monkeypatch):
+        make, lane_widget, stack, _tl = rig
+        dim = _dimmer(0.0, 4.0)
+        widget = make(_envelope(0.0, 4.0, [dim]))
+        lane_widget.config = SimpleNamespace(songs={"s": SimpleNamespace(
+            locked=True, timeline_data=SimpleNamespace(
+                lanes=[lane_widget.lane]))})
+        monkeypatch.setattr("timeline_ui.light_block_widget.flash_locked",
+                            lambda w: None)
+        x, y = self._press_point(widget, dim)
+        _drag(widget, (x, y), (x, y + 15))
+        assert dim.intensity == 255.0 and stack.count() == 0
+
+
 # ── the pure rules (utils/sublane_edit.py) ──────────────────────────────
 
 class TestSublaneEditRules:

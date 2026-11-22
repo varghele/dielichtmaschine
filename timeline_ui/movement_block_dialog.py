@@ -9,6 +9,8 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
 from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QPen, QBrush, QPainterPath
 from config.models import MovementBlock
+from utils import sublane_edit
+from .fade_fields import kept_value
 from gui.theme_style import active_tokens, token_color
 
 
@@ -387,6 +389,8 @@ class MovementBlockDialog(QDialog):
         """
         super().__init__(parent)
         self.block = block
+        # Set by accept(): the fields it changed (sublane_edit.SublaneChange)
+        self.applied_change = None
         self.config = config
 
         self.setWindowTitle(QCoreApplication.translate(
@@ -938,8 +942,10 @@ class MovementBlockDialog(QDialog):
         self.phase_spinbox.setValue(self.block.phase_offset_degrees)
         self._on_phase_enabled_changed(self.block.phase_offset_enabled)
 
-        # Speed
+        # Speed (the slider -> spin box link is connected after this
+        # load, so the spin box is set too: accept reads it)
         self.speed_slider.setValue(int(self.block.speed))
+        self.speed_spinbox.setValue(int(self.block.speed))
 
         # Interpolation
         self.interpolate_checkbox.setChecked(self.block.interpolate_from_previous)
@@ -964,58 +970,61 @@ class MovementBlockDialog(QDialog):
         self._on_effect_params_changed()
         self._on_target_changed(self.target_combo.currentIndex())
 
-    def accept(self):
-        """Save parameters to block and close."""
-        # Effect parameters
-        self.block.effect_type = self.effect_type_combo.currentText()
-        self.block.effect_speed = self.effect_speed_combo.currentText()
-        self.block.lissajous_ratio = self.lissajous_ratio_combo.currentText()
-
-        # Position
-        self.block.pan = self.pan_spinbox.value()
-        self.block.tilt = self.tilt_spinbox.value()
-        self.block.pan_fine = self.pan_fine_spinbox.value()
-        self.block.tilt_fine = self.tilt_fine_spinbox.value()
-
-        # Bounds
-        self.block.pan_min = self.pan_min_spinbox.value()
-        self.block.pan_max = self.pan_max_spinbox.value()
-        self.block.tilt_min = self.tilt_min_spinbox.value()
-        self.block.tilt_max = self.tilt_max_spinbox.value()
-
-        # Amplitude
-        self.block.pan_amplitude = self.pan_amplitude_spinbox.value()
-        self.block.tilt_amplitude = self.tilt_amplitude_spinbox.value()
-
-        # Phase offset
-        self.block.phase_offset_enabled = self.phase_enabled_checkbox.isChecked()
-        self.block.phase_offset_degrees = self.phase_spinbox.value()
-
-        # Speed
-        self.block.speed = float(self.speed_spinbox.value())
-
-        # Interpolation
-        self.block.interpolate_from_previous = self.interpolate_checkbox.isChecked()
-
+    def pending_values(self) -> dict:
+        """Field name -> value the accept writes (every dialog field)."""
+        values = {
+            # Effect parameters
+            "effect_type": self.effect_type_combo.currentText(),
+            "effect_speed": self.effect_speed_combo.currentText(),
+            "lissajous_ratio": self.lissajous_ratio_combo.currentText(),
+            # Position
+            "pan": kept_value(self.pan_spinbox, self.block.pan),
+            "tilt": kept_value(self.tilt_spinbox, self.block.tilt),
+            "pan_fine": kept_value(self.pan_fine_spinbox, self.block.pan_fine),
+            "tilt_fine": kept_value(self.tilt_fine_spinbox, self.block.tilt_fine),
+            # Bounds
+            "pan_min": kept_value(self.pan_min_spinbox, self.block.pan_min),
+            "pan_max": kept_value(self.pan_max_spinbox, self.block.pan_max),
+            "tilt_min": kept_value(self.tilt_min_spinbox, self.block.tilt_min),
+            "tilt_max": kept_value(self.tilt_max_spinbox, self.block.tilt_max),
+            # Amplitude
+            "pan_amplitude": kept_value(self.pan_amplitude_spinbox, self.block.pan_amplitude),
+            "tilt_amplitude": kept_value(self.tilt_amplitude_spinbox, self.block.tilt_amplitude),
+            # Phase offset
+            "phase_offset_enabled": self.phase_enabled_checkbox.isChecked(),
+            "phase_offset_degrees": kept_value(self.phase_spinbox,
+                                               self.block.phase_offset_degrees),
+            # Speed
+            "speed": float(kept_value(self.speed_spinbox, self.block.speed)),
+            # Interpolation
+            "interpolate_from_previous": self.interpolate_checkbox.isChecked(),
+        }
         # Target: selecting a spot or plane clears the other targets;
         # POINT keeps the stored world point; MANUAL clears everything
         # (back to the raw pan/tilt sliders).
         kind, name = self._selected_target()
         if kind == "spot":
-            self.block.target_spot_name = name
-            self.block.target_plane_name = None
-            self.block.target_point = None
+            values.update(target_spot_name=name, target_plane_name=None,
+                          target_point=None)
         elif kind == "plane":
-            self.block.target_plane_name = name
-            self.block.target_spot_name = None
-            self.block.target_point = None
+            values.update(target_plane_name=name, target_spot_name=None,
+                          target_point=None)
         elif kind == "point":
-            self.block.target_spot_name = None
-            self.block.target_plane_name = None
             # target_point stays as stored (read-only display here)
+            values.update(target_spot_name=None, target_plane_name=None)
         else:
-            self.block.target_spot_name = None
-            self.block.target_plane_name = None
-            self.block.target_point = None
+            values.update(target_spot_name=None, target_plane_name=None,
+                          target_point=None)
+        return values
 
+    def accept(self):
+        """Write every field to the block in one change and close.
+
+        The new values are built first and assigned together under
+        TIMELINE_EDIT_LOCK (utils.sublane_edit.apply_fields), so a
+        playback frame never renders a half-applied block. The fields
+        that changed are kept as ``applied_change`` for the caller's
+        one undo step (None when the accept changed nothing)."""
+        self.applied_change = sublane_edit.apply_fields(
+            self.block, self.pending_values())
         super().accept()

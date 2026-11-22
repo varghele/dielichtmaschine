@@ -7,6 +7,8 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import SpecialBlock
+from utils import sublane_edit
+from .fade_fields import kept_value
 
 
 class SpecialBlockDialog(QDialog):
@@ -21,6 +23,8 @@ class SpecialBlockDialog(QDialog):
         """
         super().__init__(parent)
         self.block = block
+        # Set by accept(): the fields it changed (sublane_edit.SublaneChange)
+        self.applied_change = None
 
         self.setWindowTitle(QCoreApplication.translate("SpecialBlockDialog", "Edit Special Block"))
         self.setMinimumWidth(500)
@@ -233,18 +237,30 @@ class SpecialBlockDialog(QDialog):
         self.prism_rotation_slider.setValue(int(self.block.prism_rotation))
         self._on_prism_toggled(self.block.prism_enabled)
 
+    def pending_values(self) -> dict:
+        """Field name -> value the accept writes (every dialog field)."""
+        return {
+            # Gobo
+            "gobo_index": self.gobo_combo.currentData(),
+            "gobo_rotation": kept_value(self.gobo_rotation_spinbox,
+                                        self.block.gobo_rotation),
+            # Beam
+            "focus": float(kept_value(self.focus_spinbox, self.block.focus)),
+            "zoom": float(kept_value(self.zoom_spinbox, self.block.zoom)),
+            # Prism
+            "prism_enabled": self.prism_enabled.isChecked(),
+            "prism_rotation": kept_value(self.prism_rotation_spinbox,
+                                         self.block.prism_rotation),
+        }
+
     def accept(self):
-        """Save parameters to block and close."""
-        # Gobo
-        self.block.gobo_index = self.gobo_combo.currentData()
-        self.block.gobo_rotation = self.gobo_rotation_spinbox.value()
+        """Write every field to the block in one change and close.
 
-        # Beam
-        self.block.focus = float(self.focus_spinbox.value())
-        self.block.zoom = float(self.zoom_spinbox.value())
-
-        # Prism
-        self.block.prism_enabled = self.prism_enabled.isChecked()
-        self.block.prism_rotation = self.prism_rotation_spinbox.value()
-
+        The new values are built first and assigned together under
+        TIMELINE_EDIT_LOCK (utils.sublane_edit.apply_fields), so a
+        playback frame never renders a half-applied block. The fields
+        that changed are kept as ``applied_change`` for the caller's
+        one undo step (None when the accept changed nothing)."""
+        self.applied_change = sublane_edit.apply_fields(
+            self.block, self.pending_values())
         super().accept()

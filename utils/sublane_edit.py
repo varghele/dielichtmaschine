@@ -11,16 +11,22 @@ diffs the snapshot into a list of SublaneChange for ONE undo command
 A snapshot keeps block FIELDS only (interval, ramps, crossfade flag),
 never list membership or envelope bounds: undo touches exactly the
 blocks the edit changed, so an unrelated edit made in between (a block
-created or deleted, which has no undo) is never rolled back with it.
-Envelope bounds are derived from the sublane blocks and re-derived on
-restore.
+deleted, which has no undo) is never rolled back with it. Envelope
+bounds are derived from the sublane blocks and re-derived on restore.
+
+The block dialogs write through ``apply_fields`` (every field in one
+assignment pass under TIMELINE_EDIT_LOCK) and return its change for the
+dialog's undo step; ``dialog_fades`` is the Fade in / Fade out clamp of
+those dialogs.
 """
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 from utils.timeline_sampling import (
     CONTAINED, HARD_CUT, SUBLANE_ATTRS, block_ramps, clamp_ramps,
     crossfade_predecessor, find_overlaps,
@@ -95,6 +101,28 @@ def diff(before: Dict, after: Dict) -> List[SublaneChange]:
         if entry[2] != fields_after:
             changes.append(SublaneChange(block, env, entry[2], fields_after))
     return changes
+
+
+def apply_fields(block, values: Dict[str, object],
+                 envelope=None) -> Optional[SublaneChange]:
+    """Assign ``values`` (field name -> new value, all computed by the
+    caller first) to ``block`` in ONE pass under TIMELINE_EDIT_LOCK, so
+    a playback frame sees either the old block or the new one, never a
+    half-applied mix. Returns the fields that changed as a
+    SublaneChange (deep copies, so later in-place edits of a value
+    cannot reach the undo snapshot), or None when nothing changed."""
+    with TIMELINE_EDIT_LOCK:
+        before = {name: copy.deepcopy(getattr(block, name))
+                  for name in values}
+        for name, value in values.items():
+            setattr(block, name, value)
+    changed = [name for name in values if before[name] != values[name]]
+    if not changed:
+        return None
+    return SublaneChange(block, envelope,
+                         {name: before[name] for name in changed},
+                         {name: copy.deepcopy(values[name])
+                          for name in changed})
 
 
 def apply_changes(changes: Sequence[SublaneChange], which: str) -> None:
@@ -225,6 +253,19 @@ def set_ramp(block, which: str, seconds: float) -> float:
         block.ramp_out = value
         block.ramp_in = other
     return value
+
+
+def dialog_fades(block, fade_in: float, fade_out: float) -> Dict[str, float]:
+    """The ``ramp_in`` / ``ramp_out`` a block dialog writes for the
+    entered Fade in / Fade out: the fade in as entered (within the
+    block), the fade out clamped to what the fade in leaves (set_ramp's
+    rule, computed without touching the block)."""
+    duration = max(0.0, block.end_time - block.start_time)
+    ramp_in = max(0.0, min(float(fade_in), duration))
+    ramp_out = max(0.0, min(float(fade_out), duration - ramp_in))
+    if ramp_out < _EPS:
+        ramp_out = 0.0
+    return {"ramp_in": ramp_in, "ramp_out": ramp_out}
 
 
 def ramp_summary(envelope) -> Optional[List[Tuple[str, float, float, bool]]]:

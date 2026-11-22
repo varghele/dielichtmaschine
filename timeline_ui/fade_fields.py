@@ -4,14 +4,15 @@
 
 The dialogs own the translated labels (pylupdate6 only sees literal
 translate calls in their own contexts); this helper builds the two
-seconds spin boxes, loads them from a block and writes them back with
-the editor's clamp (the two fades never exceed the block together).
+seconds spin boxes, loads them from a block and computes the values to
+write with the editor's clamp (the two fades never exceed the block
+together). ``kept_value`` is the shared rule of all four sublane block
+dialogs for a spin box the user left alone.
 """
 
 from PyQt6.QtWidgets import QDoubleSpinBox
 
 from utils import sublane_edit
-from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 
 
 class FadeFields:
@@ -38,19 +39,36 @@ class FadeFields:
         self.fade_in.setValue(float(getattr(self.block, "ramp_in", 0.0) or 0.0))
         self.fade_out.setValue(float(getattr(self.block, "ramp_out", 0.0) or 0.0))
 
-    def apply(self) -> None:
-        """Write the fades to the block: the fade in as entered, the fade
-        out clamped to what the fade in leaves of the block. Both fields
-        change under TIMELINE_EDIT_LOCK, so a playback frame never sees
-        the new fade in with the fade out still cleared."""
-        block = self.block
-        fade_in = self.fade_in.value()
-        fade_out = self.fade_out.value()
-        with TIMELINE_EDIT_LOCK:
-            duration = max(0.0, block.end_time - block.start_time)
-            block.ramp_in = max(0.0, min(fade_in, duration))
-            block.ramp_out = 0.0
-            sublane_edit.set_ramp(block, "out", fade_out)
+    def values(self) -> dict:
+        """The ``ramp_in`` / ``ramp_out`` the dialog writes: the fade in
+        as entered, the fade out clamped to what the fade in leaves of
+        the block. Computed only; the dialog assigns them together with
+        its other fields (utils.sublane_edit.apply_fields)."""
+        return sublane_edit.dialog_fades(
+            self.block,
+            kept_value(self.fade_in, getattr(self.block, "ramp_in", 0.0) or 0.0),
+            kept_value(self.fade_out, getattr(self.block, "ramp_out", 0.0) or 0.0))
+
+
+def kept_value(spin, stored):
+    """``stored`` when ``spin`` still shows it as loaded (an int spin box
+    shows int(stored), a double one the value rounded to its decimals),
+    else the spin box value. So an untouched field keeps its exact value
+    on accept instead of being truncated to the widget's precision, and
+    an accept that changes nothing writes nothing new (one undo step per
+    real change)."""
+    shown = spin.value()
+    try:
+        exact = float(stored)
+    except (TypeError, ValueError):
+        return shown
+    if isinstance(spin, QDoubleSpinBox):
+        decimals = spin.decimals()
+        if round(exact, decimals) == round(shown, decimals):
+            return stored
+    elif int(exact) == shown:
+        return stored
+    return shown
 
 
 def beat_seconds(bpm) -> float:

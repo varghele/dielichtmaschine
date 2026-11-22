@@ -425,6 +425,7 @@ class LightBlockWidget(QWidget):
         # the overlap kinds at press (the auto crossfade flag) and the
         # undo label of the drag in progress.
         self._sublane_edit_before = None
+        self._intensity_drag_before = None
         self._overlap_kinds_before = None
         self._sublane_edit_label = None
         # The sublane block under the pointer: its fade handles show.
@@ -1770,6 +1771,7 @@ class LightBlockWidget(QWidget):
                 self.selected_sublane_block = sublane_block
                 self._make_sublane_selection_exclusive()
                 self.dragging_intensity_handle = sublane_block
+                self._intensity_drag_before = sublane_block.intensity
                 self.drag_start_pos = event.globalPosition().toPoint()
                 self.update()
                 return
@@ -2141,14 +2143,13 @@ class LightBlockWidget(QWidget):
         envelopes = self._lane_envelopes()
         kinds_before = sublane_edit.overlap_kinds(envelopes)
 
-        # Create the appropriate sublane block and append to its list.
+        # Build the appropriate sublane block first.
         if sublane_type == "dimmer":
             new_block = DimmerBlock(
                 start_time=start_time,
                 end_time=end_time,
                 intensity=255.0
             )
-            self.block.dimmer_blocks.append(new_block)
         elif sublane_type == "colour":
             new_block = ColourBlock(
                 start_time=start_time,
@@ -2158,7 +2159,6 @@ class LightBlockWidget(QWidget):
                 green=255.0,
                 blue=255.0
             )
-            self.block.colour_blocks.append(new_block)
         elif sublane_type == "movement":
             new_block = MovementBlock(
                 start_time=start_time,
@@ -2166,22 +2166,38 @@ class LightBlockWidget(QWidget):
                 pan=127.5,
                 tilt=127.5
             )
-            self.block.movement_blocks.append(new_block)
         elif sublane_type == "special":
             new_block = SpecialBlock(
                 start_time=start_time,
                 end_time=end_time
             )
-            self.block.special_blocks.append(new_block)
+        else:
+            return
+        attr = sublane_edit.TYPE_ATTRS[sublane_type]
 
-        # Update envelope bounds and mark as modified; a new block over
-        # an earlier one crossfades (plan D4).
+        # Append, re-derive the envelope bounds and flag the crossfade a
+        # new block over an earlier one makes (plan D4) as ONE change for
+        # the playback thread, then ONE undo step for all of it.
+        bounds_before = (self.block.start_time, self.block.end_time)
         with TIMELINE_EDIT_LOCK:
+            getattr(self.block, attr).append(new_block)
             self.block.update_envelope_bounds()
-            sublane_edit.flag_new_overlaps(envelopes, kinds_before)
+            flags = sublane_edit.flag_changes(envelopes, kinds_before)
+        bounds_after = (self.block.start_time, self.block.end_time)
+        stack = self._undo_stack()
+        if stack is not None:
+            from .undo_commands import AddSublaneBlockCommand
+            stack.push(AddSublaneBlockCommand(
+                self.lane_widget, self.block, attr, new_block,
+                bounds_before, bounds_after, flags,
+                QCoreApplication.translate("LightBlockWidget",
+                                           "Add Sublane Block")))
         self._mark_hand_edit()
+        if flags:
+            self._repaint_all_block_widgets()
         self.update_position()
         self.update()
+        self.block_edited.emit()
 
     def mouseReleaseEvent(self, event: QMouseEvent):
         """Handle mouse release to stop dragging/resizing."""
@@ -2242,6 +2258,7 @@ class LightBlockWidget(QWidget):
             self._push_envelope_drag_undo()
             # Same for a sublane move/resize or a fade handle drag (v1.7)
             self._finish_sublane_edit()
+            self._finish_intensity_drag()
             self._overlap_kinds_before = None
 
             self.dragging = False
@@ -2375,6 +2392,27 @@ class LightBlockWidget(QWidget):
         self._mark_hand_edit()
         if flagged:
             self._repaint_all_block_widgets()
+        self.block_edited.emit()
+
+    def _finish_intensity_drag(self):
+        """Finish an intensity drag: ONE already-applied
+        SublaneEditCommand for the intensity it changed (nothing when the
+        drag ended where it started) and block_edited."""
+        block = self.dragging_intensity_handle
+        before = getattr(self, "_intensity_drag_before", None)
+        self._intensity_drag_before = None
+        if block is None or before is None or block.intensity == before:
+            return
+        stack = self._undo_stack()
+        if stack is not None:
+            from .undo_commands import SublaneEditCommand
+            stack.push(SublaneEditCommand(
+                self.lane_widget,
+                [sublane_edit.SublaneChange(block, self.block,
+                                            {"intensity": before},
+                                            {"intensity": block.intensity})],
+                QCoreApplication.translate("LightBlockWidget",
+                                           "Adjust Intensity")))
         self.block_edited.emit()
 
     def _set_hover_sublane_block(self, sublane_block):
@@ -2683,8 +2721,29 @@ class LightBlockWidget(QWidget):
             dialog = SpecialBlockDialog(sublane_block, parent=self)
 
         if dialog and dialog.exec():
-            # Mark effect as modified since sublane was changed
-            self._mark_hand_edit()
+            # The dialog wrote every field in one locked change; the
+            # fields it changed are ONE undo step (none when it changed
+            # nothing; a cancelled dialog never gets here).
+            change = getattr(dialog, "applied_change", None)
+            if change is not None:
+                change.envelope = self.block
+                stack = self._undo_stack()
+                if stack is not None:
+                    from .undo_commands import SublaneEditCommand
+                    labels = {
+                        "dimmer": QCoreApplication.translate(
+                            "LightBlockWidget", "Edit Dimmer Block"),
+                        "colour": QCoreApplication.translate(
+                            "LightBlockWidget", "Edit Colour Block"),
+                        "movement": QCoreApplication.translate(
+                            "LightBlockWidget", "Edit Movement Block"),
+                        "special": QCoreApplication.translate(
+                            "LightBlockWidget", "Edit Special Block"),
+                    }
+                    stack.push(SublaneEditCommand(
+                        self.lane_widget, [change], labels.get(sublane_type)))
+                # Mark effect as modified since sublane was changed
+                self._mark_hand_edit()
             self.update_display()
             if sublane_type == "colour":
                 # EDIT PALETTE re-resolves every role-tagged colour block

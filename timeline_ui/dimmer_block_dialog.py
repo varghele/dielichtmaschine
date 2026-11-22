@@ -6,8 +6,9 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QLabel, QDialogButtonBox, QCheckBox, QComboBox,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
-from .fade_fields import FadeFields, beat_seconds
+from .fade_fields import FadeFields, beat_seconds, kept_value
 from config.models import DimmerBlock
+from utils import sublane_edit
 
 
 class DimmerBlockDialog(QDialog):
@@ -23,6 +24,8 @@ class DimmerBlockDialog(QDialog):
         """
         super().__init__(parent)
         self.block = block
+        # Set by accept(): the fields it changed (sublane_edit.SublaneChange)
+        self.applied_change = None
         self.bpm = bpm
 
         self.setWindowTitle(QCoreApplication.translate("DimmerBlockDialog", "Edit Dimmer Block"))
@@ -316,31 +319,36 @@ class DimmerBlockDialog(QDialog):
         # Iris
         self.iris_slider.setValue(int(self.block.iris))
 
+    def pending_values(self) -> dict:
+        """Field name -> value the accept writes (every dialog field)."""
+        return {
+            # Effect parameters
+            "effect_type": self.effect_type_combo.currentText(),
+            "effect_speed": self.effect_speed_combo.currentText(),
+            # Rudiment-specific parameters
+            "direction": self.direction_combo.currentText(),
+            "chase_scope": self.chase_scope_combo.currentText(),
+            "phase_offset_per_fixture": self.phase_offset_check.isChecked(),
+            "build_fraction": kept_value(self.build_fraction_spin,
+                                         self.block.build_fraction),
+            "intensity": float(kept_value(self.intensity_spinbox,
+                                          self.block.intensity)),
+            "strobe_speed": (kept_value(self.strobe_spinbox,
+                                        self.block.strobe_speed)
+                             if self.strobe_enabled.isChecked() else 0.0),
+            "iris": float(kept_value(self.iris_spinbox, self.block.iris)),
+            # Edge fades (v1.7)
+            **self.fade_fields.values(),
+        }
+
     def accept(self):
-        """Save parameters to block and close."""
-        # Effect parameters
-        self.block.effect_type = self.effect_type_combo.currentText()
-        self.block.effect_speed = self.effect_speed_combo.currentText()
+        """Write every field to the block in one change and close.
 
-        # Rudiment-specific parameters
-        self.block.direction = self.direction_combo.currentText()
-        self.block.chase_scope = self.chase_scope_combo.currentText()
-        self.block.phase_offset_per_fixture = self.phase_offset_check.isChecked()
-        self.block.build_fraction = self.build_fraction_spin.value()
-
-        # Intensity
-        self.block.intensity = float(self.intensity_spinbox.value())
-
-        # Strobe
-        if self.strobe_enabled.isChecked():
-            self.block.strobe_speed = self.strobe_spinbox.value()
-        else:
-            self.block.strobe_speed = 0.0
-
-        # Iris
-        self.block.iris = float(self.iris_spinbox.value())
-
-        # Edge fades (v1.7)
-        self.fade_fields.apply()
-
+        The new values are built first and assigned together under
+        TIMELINE_EDIT_LOCK (utils.sublane_edit.apply_fields), so a
+        playback frame never renders a half-applied block. The fields
+        that changed are kept as ``applied_change`` for the caller's
+        one undo step (None when the accept changed nothing)."""
+        self.applied_change = sublane_edit.apply_fields(
+            self.block, self.pending_values())
         super().accept()

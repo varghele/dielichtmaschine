@@ -1093,6 +1093,63 @@ class TestTimelineUndo:
         # loading another song must clear it (no cross-song replay).
         assert stack.count() == 0
 
+    def test_locked_song_refuses_undo_and_redo(self, timeline):
+        """Locking the song after an edit fences the Edit menu's Undo and
+        Redo (and their shortcuts): the step stays where it is."""
+        window, tab = timeline
+        stack = window.undo_stack
+        tab.add_lane_btn.click()
+        lane = tab.lane_widgets[0]
+        lane.timeline_widget.playhead_position = 0.0
+        lane.add_block_button.click()
+        assert window.undo_action.text() == "Undo Add Block"
+        assert window.undo_action.isEnabled()
+
+        window.config.songs["Undo Song"].locked = True
+        index = stack.index()
+        window.undo_action.trigger()
+        assert stack.index() == index
+        assert len(lane.lane.light_blocks) == 1
+
+        window.config.songs["Undo Song"].locked = False
+        window.undo_action.trigger()
+        assert stack.index() == index - 1
+        assert lane.lane.light_blocks == []
+        assert window.redo_action.text() == "Redo Add Block"
+
+        window.config.songs["Undo Song"].locked = True
+        window.redo_action.trigger()
+        assert lane.lane.light_blocks == []
+        window.config.songs["Undo Song"].locked = False
+        window.redo_action.trigger()
+        assert len(lane.lane.light_blocks) == 1
+
+    def test_paste_shortcut_is_one_undo_step(self, timeline):
+        """Ctrl+V at the playhead (ShowsTab._paste_at_playhead) goes
+        through the lane paste: one undo step, flags included."""
+        from config.models import DimmerBlock, LightBlock
+        from timeline_ui import effect_clipboard
+        window, tab = timeline
+        stack = window.undo_stack
+        tab.add_lane_btn.click()
+        lane = tab.lane_widgets[0]
+        effect_clipboard.copy_effect(LightBlock(
+            start_time=0.0, end_time=4.0, effect_name="",
+            dimmer_blocks=[DimmerBlock(start_time=0.0, end_time=4.0)]))
+        count = stack.count()
+        tab.playhead_position = 2.0
+        tab._paste_at_playhead()
+        assert len(lane.lane.light_blocks) == 1
+        assert stack.count() == count + 1
+        tab.playhead_position = 4.0
+        tab._paste_at_playhead()                    # over the first one
+        assert lane.lane.light_blocks[-1].dimmer_blocks[0].crossfade
+        assert stack.count() == count + 2
+        stack.undo()
+        stack.undo()
+        assert lane.lane.light_blocks == []
+        assert self._timeline_data(window).lanes[0].light_blocks == []
+
 
 class TestOutputButton:
     """The topbar OUTPUT action: ONE press enables output (regression:

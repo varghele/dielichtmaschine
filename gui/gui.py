@@ -757,14 +757,24 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.overflow_menu.insertMenu(self.menuView.menuAction(),
                                           self.menuEdit)
 
-        # Create undo action
-        self.undo_action = self.undo_stack.createUndoAction(self, QCoreApplication.translate("MainWindow", "Undo"))
+        # Undo / Redo: plain actions that follow the stack like
+        # createUndoAction's ("Undo <step>", enabled when there is one)
+        # but go through the locked-song fence first (v1.7): the stack
+        # only holds timeline edits of the Shows tab's current song.
+        self.undo_action = self._make_undo_action(
+            QCoreApplication.translate("MainWindow", "Undo"),
+            self.undo_stack.canUndo, self.undo_stack.undoText,
+            self.undo_stack.canUndoChanged, self.undo_stack.undoTextChanged,
+            self.undo_stack.undo)
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         self.undo_action.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
         self.menuEdit.addAction(self.undo_action)
 
-        # Create redo action
-        self.redo_action = self.undo_stack.createRedoAction(self, QCoreApplication.translate("MainWindow", "Redo"))
+        self.redo_action = self._make_undo_action(
+            QCoreApplication.translate("MainWindow", "Redo"),
+            self.undo_stack.canRedo, self.undo_stack.redoText,
+            self.undo_stack.canRedoChanged, self.undo_stack.redoTextChanged,
+            self.undo_stack.redo)
         self.redo_action.setShortcut(QKeySequence.StandardKey.Redo)
         self.redo_action.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
         self.menuEdit.addAction(self.redo_action)
@@ -778,6 +788,37 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.undo_stack.indexChanged.connect(self._on_undo_index_changed)
 
         self._init_autosave()
+
+    def _make_undo_action(self, prefix, can, text, can_changed,
+                          text_changed, step) -> QAction:
+        action = QAction(prefix, self)
+
+        def set_text(step_text):
+            action.setText(f"{prefix} {step_text}" if step_text else prefix)
+
+        set_text(text())
+        action.setEnabled(can())
+        can_changed.connect(action.setEnabled)
+        text_changed.connect(set_text)
+        action.triggered.connect(lambda: self._guarded_undo_step(step))
+        return action
+
+    def timeline_undo_locked(self) -> bool:
+        """True when the Shows tab's current song is locked: undo and
+        redo refuse then, like every other timeline edit."""
+        shows_tab = getattr(self, "shows_tab", None)
+        checker = getattr(shows_tab, "is_current_song_locked", None)
+        return bool(checker()) if callable(checker) else False
+
+    def _guarded_undo_step(self, step) -> bool:
+        """Run ``step`` (the stack's undo or redo) unless the current
+        song is locked; returns whether it ran."""
+        if self.timeline_undo_locked():
+            from timeline_ui.locking import flash_locked
+            flash_locked(self)
+            return False
+        step()
+        return True
 
     def _on_undo_index_changed(self, _index: int) -> None:
         shows_tab = getattr(self, "shows_tab", None)

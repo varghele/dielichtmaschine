@@ -778,6 +778,64 @@ fixed (two of them were the same morph defect):
   lanes of one group, so unauthored overlaps inside it (two lanes'
   blocks, duplicated edges) still resolve as before; that is what the
   existing fan-in tests pin.
+
+### D14. Undo for dialogs, drawn blocks and the intensity drag (2026-11-22)
+
+The open item "undo for dialog edits" plus the creation and intensity
+gaps the stage 4 reports named, closed with the existing command
+classes:
+
+- **Dialog accept is one atomic change.** Each sublane block dialog
+  (dimmer, colour, movement, special) builds every value first
+  (`pending_values()`, the Fade in / Fade out included via
+  `FadeFields.values()` and the Qt-free `sublane_edit.dialog_fades`,
+  the same clamp as `set_ramp`), then `sublane_edit.apply_fields`
+  assigns them in one pass under `TIMELINE_EDIT_LOCK`; a playback frame
+  sees the old block or the new one, never a mix. The fields that
+  changed come back as a `SublaneChange` (`dialog.applied_change`);
+  `open_sublane_dialog` pushes it as ONE `SublaneEditCommand` labelled
+  "Edit <Type> Block". Cancel and an accept that changes nothing push
+  nothing. The undo snapshot is taken at accept, not at open: the
+  colour dialog's palette editor rewrites tagged blocks of the whole
+  song when it is accepted, and that song-level edit has no undo of
+  its own, so a dialog undo rolling back only this block's share of it
+  would leave the song inconsistent.
+- **Untouched fields keep their value.** For "no change, no step" to
+  hold on real blocks, a spin box the user left alone writes the stored
+  value back (`fade_fields.kept_value`: an int spin box showing
+  int(stored), a double one showing it at its decimals). Before, OK on
+  an untouched dialog truncated a dragged intensity (173.4 to 173), the
+  special block's 127.5 focus and zoom defaults, colour channels and
+  fades finer than 0.01 s, and the movement dialog reset `speed` to 0
+  (its spin box was never loaded: the slider-to-spin-box link is
+  connected after `load_current_values`, which now sets both).
+- **Drawn blocks.** Drag-to-create (`_create_sublane_block`) builds the
+  block, then appends it, re-derives the envelope bounds and flags the
+  overlaps it created in one locked change, and pushes the new
+  `AddSublaneBlockCommand`: list membership of the SAME block object,
+  the envelope bounds before and after, and the flag-only changes
+  (which may sit on a neighbouring envelope) in one step. The other
+  creation paths already had one step each with their flags (+ BLOCK,
+  paste, riff drop); the Ctrl+V shortcut (`ShowsTab._paste_at_playhead`)
+  appended blocks without undo or flags and now goes through the lane
+  paste.
+- **Intensity drag.** Press snapshots the intensity, release pushes one
+  intensity-only `SublaneEditCommand` ("Adjust Intensity") when it
+  changed.
+- **Undo and redo during playback.** The block commands that change a
+  lane list (`AddBlockCommand`, `DeleteBlockCommand`,
+  `InsertRiffCommand`) now do it under `TIMELINE_EDIT_LOCK` and build or
+  drop widgets outside it, like the field commands; + BLOCK and paste
+  append under the lock too. Lane commands are unchanged (they go
+  through the Shows tab's widget helpers).
+- **Locked songs.** Edit > Undo / Redo (and their shortcuts) are plain
+  actions that follow the stack like `createUndoAction` and refuse with
+  the usual statusbar message while the Shows tab's current song is
+  locked (`MainWindow.timeline_undo_locked`): locking a song after an
+  edit left the step on the stack, and undo replayed it into the locked
+  song. Every new edit entry point is behind the existing fences
+  (`open_sublane_dialog`, `_create_sublane_block`, the press handler).
+
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -912,10 +970,10 @@ directory shows ZERO pixel difference.
 - Non-linear fade curves (one more optional key; export via the sampled
   path, the collapse simply does not apply).
 - A win32 golden for the ramp/crossfade paint (desk regeneration).
-- Undo for dialog edits: the dimmer and colour dialogs write Fade in /
-  Fade out like every other dialog field, outside the undo stack (no
-  sublane block dialog edit has undo today); a `SublaneEditCommand` around
-  `open_sublane_dialog` would cover all fields at once.
+- Timeline edits still without undo (none touch fades; found while
+  closing the dialog undo, D14): deleting sublane blocks (context menu
+  and the marquee), the Ctrl+wheel effect speed, Set Name on an effect,
+  and the colour dialog's palette editor (a song-level edit).
 
 ## Status log
 
@@ -1004,3 +1062,21 @@ directory shows ZERO pixel difference.
   block), D5 (legacy overlaps: latest start wins while active), movement
   without edge ramps and the colour fade to black on dimmerless
   fixtures, all as built.
+- 2026-11-22: undo gaps closed (`feat(timeline): ...`, D14): every
+  sublane block dialog accept is one atomic locked change and one undo
+  step covering all its fields (none on cancel or without a change);
+  drawn blocks and the intensity drag are one step each, a drawn
+  block's crossfade flags included; Ctrl+V pastes through the lane
+  paste (one step with flags); the lane-list commands hold the edit
+  lock; Undo / Redo refuse on a locked song. Untouched dialog fields
+  keep their exact value, and the movement dialog keeps `speed`. Tests:
+  `tests/unit/test_fade_dialog_fields.py` (`TestAtomicAccept`,
+  `TestUntouchedFieldsKeepTheirValue`),
+  `tests/unit/test_light_block_ramps_ui.py` (`TestDialogUndo`,
+  `TestCreateUndo`, `TestIntensityDragUndo`),
+  `tests/unit/test_timeline_undo.py::TestLaneListWritesHoldTheEditLock`,
+  `tests/e2e/test_full_workflow.py::TestTimelineUndo`
+  (`test_locked_song_refuses_undo_and_redo`,
+  `test_paste_shortcut_is_one_undo_step`). Gates: unit, e2e, visual
+  (serial) green; rig and show export hashes identical to the
+  baselines; no paint code touched.

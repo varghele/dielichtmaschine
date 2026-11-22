@@ -112,6 +112,24 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the effect, the 8 px block edges always resize, and the intensity line
   takes the rest of its height.
 
+- **Undo covers block dialogs, drawn blocks and intensity drags (v1.7).**
+  OK in the dimmer, colour, movement or special block dialog is now one
+  undo step that takes back every field the dialog changed, Fade in and
+  Fade out included; Cancel, or OK without a change, adds no step. The
+  dialog also writes all its fields as one change, so playback never
+  shows a block with only some of the new values. Drawing a block into an
+  effect and dragging a dimmer block's intensity line are one undo step
+  each, and undoing a drawn block also takes back the crossfade mark it
+  set and the effect's grown length. Ctrl+V (paste at the playhead) is
+  one undo step and marks the crossfades it creates, like pasting from
+  the timeline's menu (it had neither before). Undo and Redo during
+  playback change the timeline as one step for the output, and while the
+  current song is locked they refuse, like every other edit (locking a
+  song after an edit used to leave that edit undoable into the locked
+  song). Still without undo: deleting blocks inside an effect, the
+  Ctrl+wheel speed, Set Name and the palette editor. Export output is
+  unchanged.
+
 ### Changed
 
 - **Timeline playback plays fades and crossfades, and overlapping blocks
@@ -254,6 +272,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   every fallback stays as it was.
 
 ### Fixed
+
+- **OK in a block dialog no longer changes fields you did not touch.** The
+  movement block dialog reset the block's movement speed to 0 on every OK
+  (its speed box was never filled in), and every block dialog rounded
+  values finer than its boxes down: a dragged dimmer intensity such as
+  173.4 became 173, the special block's default focus and zoom of 127.5
+  became 127, and fades were cut to hundredths of a second. A field you
+  leave alone now keeps its exact value; a field you change takes the
+  value in the box, as before.
 
 - **Switching the theme (View > Theme) restyles everything.** Several
   surfaces kept the old theme's colours until the app was restarted: the

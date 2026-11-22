@@ -11,6 +11,33 @@ if TYPE_CHECKING:
     from timeline_ui.light_lane_widget import LightLaneWidget
 
 
+def _add_block(lane_widget, block) -> None:
+    """Put ``block`` back into the lane (under the edit lock, playback
+    reads the list) and build its widget (outside the lock)."""
+    with TIMELINE_EDIT_LOCK:
+        added = block not in lane_widget.lane.light_blocks
+        if added:
+            lane_widget.lane.light_blocks.append(block)
+    if added:
+        lane_widget.create_light_block_widget(block)
+
+
+def _remove_block(lane_widget, block) -> None:
+    """Take ``block`` out of the lane (under the edit lock) and drop its
+    widget (outside the lock)."""
+    with TIMELINE_EDIT_LOCK:
+        removed = block in lane_widget.lane.light_blocks
+        if removed:
+            lane_widget.lane.light_blocks.remove(block)
+    if not removed:
+        return
+    for widget in list(lane_widget.light_block_widgets):
+        if widget.block is block:
+            lane_widget.light_block_widgets.remove(widget)
+            widget.deleteLater()
+            break
+
+
 class InsertRiffCommand(QUndoCommand):
     """Command to insert a riff as a LightBlock, removing overlapping blocks."""
 
@@ -33,38 +60,42 @@ class InsertRiffCommand(QUndoCommand):
 
     def redo(self):
         """Insert the riff block and remove overlapping blocks."""
-        # Remove overlapping blocks (if any still exist from previous redo)
-        for block in self.removed_blocks:
-            if block in self.lane_widget.lane.light_blocks:
-                # Find and remove widget
-                widget = self._find_widget_for_block(block)
-                if widget:
-                    self.lane_widget.light_block_widgets.remove(widget)
-                    widget.deleteLater()
-                self.lane_widget.lane.light_blocks.remove(block)
-
-        # Add the new block
-        if self.new_block not in self.lane_widget.lane.light_blocks:
-            self.lane_widget.lane.light_blocks.append(self.new_block)
+        blocks = self.lane_widget.lane.light_blocks
+        # The lane list changes under the edit lock (playback reads it);
+        # the widgets are built and torn down outside it.
+        with TIMELINE_EDIT_LOCK:
+            removed = [b for b in self.removed_blocks if b in blocks]
+            for block in removed:
+                blocks.remove(block)
+            added = self.new_block not in blocks
+            if added:
+                blocks.append(self.new_block)
+        for block in removed:
+            widget = self._find_widget_for_block(block)
+            if widget:
+                self.lane_widget.light_block_widgets.remove(widget)
+                widget.deleteLater()
+        if added:
             self.lane_widget.create_light_block_widget(self.new_block)
             # Store reference to the widget for undo
             self._new_block_widget = self._find_widget_for_block(self.new_block)
 
     def undo(self):
         """Remove the riff block and restore overlapping blocks."""
-        # Remove the new block
-        if self.new_block in self.lane_widget.lane.light_blocks:
+        blocks = self.lane_widget.lane.light_blocks
+        with TIMELINE_EDIT_LOCK:
+            removed = self.new_block in blocks
+            if removed:
+                blocks.remove(self.new_block)
+            restored = [b for b in self.removed_blocks if b not in blocks]
+            blocks.extend(restored)
+        if removed:
             widget = self._find_widget_for_block(self.new_block)
             if widget:
                 self.lane_widget.light_block_widgets.remove(widget)
                 widget.deleteLater()
-            self.lane_widget.lane.light_blocks.remove(self.new_block)
-
-        # Restore the removed blocks
-        for block in self.removed_blocks:
-            if block not in self.lane_widget.lane.light_blocks:
-                self.lane_widget.lane.light_blocks.append(block)
-                self.lane_widget.create_light_block_widget(block)
+        for block in restored:
+            self.lane_widget.create_light_block_widget(block)
 
     def _find_widget_for_block(self, block: LightBlock):
         """Find the widget for a given block."""
@@ -93,19 +124,11 @@ class DeleteBlockCommand(QUndoCommand):
 
     def redo(self):
         """Delete the block."""
-        if self.block in self.lane_widget.lane.light_blocks:
-            # Find and remove widget
-            widget = self._find_widget_for_block(self.block)
-            if widget:
-                self.lane_widget.light_block_widgets.remove(widget)
-                widget.deleteLater()
-            self.lane_widget.lane.light_blocks.remove(self.block)
+        _remove_block(self.lane_widget, self.block)
 
     def undo(self):
         """Restore the block."""
-        if self.block not in self.lane_widget.lane.light_blocks:
-            self.lane_widget.lane.light_blocks.append(self.block)
-            self.lane_widget.create_light_block_widget(self.block)
+        _add_block(self.lane_widget, self.block)
 
     def _find_widget_for_block(self, block: LightBlock):
         """Find the widget for a given block."""
@@ -358,18 +381,11 @@ class AddBlockCommand(QUndoCommand):
 
     def redo(self):
         """Add the block."""
-        if self.block not in self.lane_widget.lane.light_blocks:
-            self.lane_widget.lane.light_blocks.append(self.block)
-            self.lane_widget.create_light_block_widget(self.block)
+        _add_block(self.lane_widget, self.block)
 
     def undo(self):
         """Remove the block."""
-        if self.block in self.lane_widget.lane.light_blocks:
-            widget = self._find_widget_for_block(self.block)
-            if widget:
-                self.lane_widget.light_block_widgets.remove(widget)
-                widget.deleteLater()
-            self.lane_widget.lane.light_blocks.remove(self.block)
+        _remove_block(self.lane_widget, self.block)
 
     def _find_widget_for_block(self, block: LightBlock):
         """Find the widget for a given block."""
@@ -381,8 +397,10 @@ class AddBlockCommand(QUndoCommand):
 
 class SublaneEditCommand(QUndoCommand):
     """One completed sublane edit on the Shows tab (v1.7 stage 4): a
-    sublane block move or edge resize, a fade handle drag, the Crossfade
-    / Hard cut menu, and the crossfade flags an edit sets automatically.
+    sublane block move or edge resize, a fade handle drag, an intensity
+    drag, an accepted block dialog (every field it changed), the
+    Crossfade / Hard cut menu, and the crossfade flags an edit sets
+    automatically.
 
     Carries utils.sublane_edit.SublaneChange entries (the fields of the
     blocks the edit touched, before and after), so the auto-set flag
@@ -412,5 +430,61 @@ class SublaneEditCommand(QUndoCommand):
         with TIMELINE_EDIT_LOCK:
             apply_changes(self.changes, which)
         for widget in getattr(self.lane_widget, "light_block_widgets", []):
+            widget.update_position()
+            widget.update()
+
+
+class AddSublaneBlockCommand(QUndoCommand):
+    """A sublane block drawn into an effect (drag-to-create on the Shows
+    tab): its list membership, the envelope bounds the creation changed
+    and the crossfade flags it set (utils.sublane_edit.SublaneChange
+    entries) in ONE step. Pushed already applied (the block is in its
+    list), so the push-time redo is skipped; undo takes the SAME block
+    object out, redo puts it back."""
+
+    def __init__(self, lane_widget: 'LightLaneWidget', envelope: LightBlock,
+                 attr: str, block, bounds_before, bounds_after, flags=(),
+                 description: str = None):
+        super().__init__(description or QCoreApplication.translate(
+            "UndoCommands", "Add Sublane Block"))
+        self.lane_widget = lane_widget
+        self.envelope = envelope
+        self.attr = attr
+        self.block = block
+        self.bounds_before = tuple(bounds_before)
+        self.bounds_after = tuple(bounds_after)
+        self.flags = list(flags)
+        self._skip_first_redo = True
+
+    def redo(self):
+        if self._skip_first_redo:
+            self._skip_first_redo = False
+            return
+        from utils.sublane_edit import apply_changes
+        with TIMELINE_EDIT_LOCK:
+            blocks = getattr(self.envelope, self.attr)
+            if not any(b is self.block for b in blocks):
+                blocks.append(self.block)
+            self.envelope.start_time, self.envelope.end_time = self.bounds_after
+            apply_changes(self.flags, "after")
+        self._refresh()
+
+    def undo(self):
+        from utils.sublane_edit import apply_changes
+        with TIMELINE_EDIT_LOCK:
+            apply_changes(self.flags, "before")
+            setattr(self.envelope, self.attr,
+                    [b for b in getattr(self.envelope, self.attr)
+                     if b is not self.block])
+            self.envelope.start_time, self.envelope.end_time = self.bounds_before
+        self._refresh()
+
+    def _refresh(self):
+        for widget in getattr(self.lane_widget, "light_block_widgets", []):
+            if (getattr(widget, "selected_sublane_block", None) is self.block
+                    and not any(b is self.block for b in
+                                getattr(self.envelope, self.attr))):
+                widget.selected_sublane_block = None
+                widget.selected_sublane_type = None
             widget.update_position()
             widget.update()

@@ -128,6 +128,73 @@ class TestAddBlockAlreadyApplied:
         assert lane_widget.light_block_widgets[0].block is block
 
 
+class TestLaneListWritesHoldTheEditLock:
+    """Undo/redo during playback (v1.7): the block commands change the
+    lane list only inside TIMELINE_EDIT_LOCK, like the field commands,
+    and build or drop widgets outside it."""
+
+    def _recording(self, monkeypatch):
+        import timeline_ui.undo_commands as uc
+        state = {"held": False, "writes": []}
+
+        class Recorder:
+            def __enter__(self):
+                state["held"] = True
+
+            def __exit__(self, *exc):
+                state["held"] = False
+
+        class RecordingList(list):
+            def append(self, item):
+                state["writes"].append(("append", state["held"]))
+                super().append(item)
+
+            def extend(self, items):
+                state["writes"].append(("extend", state["held"]))
+                super().extend(items)
+
+            def remove(self, item):
+                state["writes"].append(("remove", state["held"]))
+                super().remove(item)
+
+        monkeypatch.setattr(uc, "TIMELINE_EDIT_LOCK", Recorder())
+        lane_widget = _StubLaneWidget()
+        lane_widget.lane.light_blocks = RecordingList()
+        return lane_widget, state
+
+    def test_add_and_delete(self, qapp, monkeypatch):
+        from timeline_ui.undo_commands import DeleteBlockCommand
+        lane_widget, state = self._recording(monkeypatch)
+        block = _block()
+        stack = QUndoStack(qapp)
+        stack.push(AddBlockCommand(lane_widget, block))   # redo: append
+        stack.push(DeleteBlockCommand(lane_widget, block))
+        stack.undo()
+        stack.undo()
+        stack.redo()
+        assert len(state["writes"]) == 5
+        assert all(held for _, held in state["writes"])
+        assert lane_widget.lane.light_blocks == [block]
+
+    def test_insert_riff(self, qapp, monkeypatch):
+        from timeline_ui.undo_commands import InsertRiffCommand
+        lane_widget, state = self._recording(monkeypatch)
+        old = _block(0.0, 4.0)
+        lane_widget.lane.light_blocks.append(old)
+        lane_widget.create_light_block_widget(old)
+        state["writes"].clear()
+        new = _block(2.0, 6.0)
+        stack = QUndoStack(qapp)
+        stack.push(InsertRiffCommand(lane_widget, new, [old]))
+        assert lane_widget.lane.light_blocks == [new]
+        stack.undo()
+        assert lane_widget.lane.light_blocks == [old]
+        assert [w.block for w in lane_widget.light_block_widgets] == [old]
+        stack.redo()
+        assert lane_widget.lane.light_blocks == [new]
+        assert state["writes"] and all(h for _, h in state["writes"])
+
+
 class _StubShowsTab:
     def __init__(self):
         self.lane_widgets = []
