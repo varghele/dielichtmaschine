@@ -1068,6 +1068,19 @@ def generate_unified_sequence_steps(
         logger.debug(f"        [unified_sequence] Returning empty - no step times calculated")
         return []
 
+    # One step for the whole envelope (every block static) never
+    # resamples, so a later static block inside it would be lost: step
+    # at every inner block edge instead (the lane path's breakpoint rule,
+    # docs/timeline-ramps-plan.md D11). Edges that change nothing merge
+    # back into the single step below.
+    holds = [step_duration_ms] * len(step_times_ms)
+    if len(step_times_ms) == 1:
+        all_blocks = (dimmer_blocks + colour_blocks + movement_blocks
+                      + special_blocks)
+        step_times_ms, holds = _block_edge_grid(
+            all_blocks, min(b.start_time for b in all_blocks),
+            step_times_ms[0], step_times_ms[0] + step_duration_ms)
+
     total_steps = len(step_times_ms)
     steps = []
 
@@ -1077,7 +1090,7 @@ def generate_unified_sequence_steps(
         step = build_unified_step(
             step_idx=step_idx,
             time_s=time_s,
-            step_duration_ms=step_duration_ms,
+            step_duration_ms=holds[step_idx],
             fixtures=fixtures,
             fixture_id_map=fixture_id_map,
             fixture_definitions=fixture_definitions,
@@ -1099,6 +1112,31 @@ def generate_unified_sequence_steps(
     merged_steps = merge_identical_steps(steps)
 
     return merged_steps
+
+
+def _block_edge_grid(blocks: List, start_s: float, start_ms: int,
+                     end_ms: int) -> Tuple[List[int], List[int]]:
+    """Step times and holds for ``[start_ms, end_ms)``: a step at the
+    start and at every INNER block edge (a block start or end later
+    than the envelope start ``start_s``), each at the first whole
+    millisecond at or after the edge (``_event_ms``, so a sample there
+    already sees it). The holds add up to ``end_ms - start_ms``.
+
+    Edges AT the envelope start are not inner: the first step stays at
+    ``start_ms = int(start_s * 1000)`` as it always was, even when that
+    truncation lands before a start off the whole millisecond (plan Open
+    items: the first sample before the start, a separate decision)."""
+    times = {start_ms}
+    for block in blocks:
+        for edge in (block.start_time, block.end_time):
+            if edge <= start_s + _EPS:
+                continue
+            ms = _event_ms(edge)
+            if start_ms < ms < end_ms:
+                times.add(ms)
+    times = sorted(times)
+    holds = [b - a for a, b in zip(times, times[1:] + [end_ms])]
+    return times, holds
 
 
 def merge_identical_steps(steps: List[ET.Element]) -> List[ET.Element]:

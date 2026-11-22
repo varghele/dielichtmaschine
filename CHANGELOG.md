@@ -273,6 +273,19 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **A second static block inside an effect now reaches the QLC+ export.**
+  An effect whose blocks are all static (no pulse, strobe, shape or other
+  animation) was written as one QLC+ step holding the look of its first
+  moment, so a later static block inside the same effect (a new dimmer
+  level, a colour change, a new pan/tilt position, a gap, a colour that
+  ends early or starts late) never played in QLC+, while the app's own
+  output showed it. The export now starts a new step at every block start
+  and end inside such an effect, as native playback switches there. This
+  changes the exported `.qxw` only for projects that have such effects:
+  none of the demo rigs, demo shows, `demos/reference/SBD_touring.yaml`
+  or the test fixtures do, so their exports are byte-identical. Effects
+  whose blocks change nothing at those edges keep their single step.
+
 - **OK in a block dialog no longer changes fields you did not touch.** The
   movement block dialog reset the block's movement speed to 0 on every OK
   (its speed box was never filled in), and every block dialog rounded

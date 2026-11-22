@@ -979,3 +979,152 @@ class TestLegacyOverlapParity:
             LaneSampler(lane), lane, 120.0)
         assert {0, 2500, 3250} <= set(times)
         assert end_ms in cuts
+
+
+# ── envelope path: all-static envelopes (v1.7, plan Open items) ─────
+#
+# A clean envelope (no ramps, no sublane overlap, no overlapping
+# neighbour) keeps the envelope path: the uniform grid of
+# calculate_unified_step_grid. With every block static that grid is ONE
+# step, so a second static block inside the envelope (different values,
+# later start) used to be lost. The step times now include every inner
+# block edge; native playback is the reference. Each row of the table
+# is (rig, blocks, channels compared or None for all).
+
+from utils.to_xml.unified_sequence import (  # noqa: E402
+    envelope_bounds, generate_unified_sequence_steps, needs_lane_sampling,
+)
+
+
+def _static_move(start, end, pan, tilt):
+    return MovementBlock(start_time=start, end_time=end,
+                         effect_type="static", pan=pan, tilt=tilt)
+
+
+STATIC_ENVELOPE_CASES = {
+    "dimmer_levels": ("par_rig", lambda: [
+        _dimmer_block(end_time=4.0, intensity=100.0),
+        _dimmer_block(start_time=4.0, end_time=8.0, intensity=200.0),
+        _colour(0.0, 8.0)], None),
+    "dimmer_gap": ("par_rig", lambda: [
+        _dimmer_block(end_time=3.0, intensity=100.0),
+        _dimmer_block(start_time=5.0, end_time=8.0, intensity=200.0),
+        _colour(0.0, 8.0)], None),
+    "colour_change": ("par_rig", lambda: [
+        _dimmer_block(end_time=8.0),
+        _colour(0.0, 4.0),
+        _colour(4.0, 8.0, red=0.0, blue=255.0)], None),
+    "colour_ends_early": ("par_rig", lambda: [
+        _dimmer_block(end_time=8.0), _colour(0.0, 4.0)], None),
+    "colour_starts_late": ("par_rig", lambda: [
+        _dimmer_block(start_time=1.0, end_time=8.0),
+        _colour(2.25, 8.0)], None),
+    "off_millisecond_edge": ("dim_rig", lambda: [
+        _dimmer_block(end_time=2.5004, intensity=100.0),
+        _dimmer_block(start_time=2.5004, end_time=6.0,
+                      intensity=220.0)], None),
+    "movement_positions": ("mover_rig", lambda: [
+        _static_move(0.0, 4.0, 40.0, 200.0),
+        _static_move(4.0, 8.0, 220.0, 30.0)], {5, 6}),
+}
+
+
+def _envelope_export(rig, env):
+    """The envelope path for one envelope: (steps, start_ms)."""
+    steps = generate_unified_sequence_steps(
+        rig.fixtures, rig.id_map, rig.defs, env, 120.0,
+        all_lane_fixtures=rig.fixtures)
+    return steps, int(envelope_bounds(env)[0] * 1000)
+
+
+def _envelope_mismatches(rig, env, channels=None):
+    """What QLC+ plays (each step held until the next) vs native, at
+    off-grid instants away from the block edges."""
+    steps, start_ms = _envelope_export(rig, env)
+    starts, end_ms = _step_starts(steps, start_ms)
+    edges = [ms for attr in ("dimmer_blocks", "colour_blocks",
+                             "movement_blocks", "special_blocks")
+             for b in getattr(env, attr)
+             for ms in (b.start_time * 1000, b.end_time * 1000)]
+    fids = sorted(rig.id_map.values())
+    bad = []
+    for t_ms in range(start_ms + 7, end_ms, 53):
+        if any(abs(t_ms - edge) < 2 for edge in edges):
+            continue
+        k = max(i for i, at in enumerate(starts) if at <= t_ms)
+        got = _exported(steps[k], fids, rig.n_channels)
+        native = rig.native([env], t_ms / 1000.0)
+        for key, value in native.items():
+            if channels is not None and key[1] not in channels:
+                continue
+            if got[key] != value:
+                bad.append((t_ms, key, got[key], value))
+    return bad, steps
+
+
+class TestStaticEnvelopeParity:
+    @pytest.mark.parametrize("case", sorted(STATIC_ENVELOPE_CASES))
+    def test_every_static_block_plays_like_native(self, request, case):
+        rig_name, blocks, channels = STATIC_ENVELOPE_CASES[case]
+        rig = request.getfixturevalue(rig_name)
+        env = _env(*blocks())
+        assert not needs_lane_sampling(env)      # the envelope path
+        bad, steps = _envelope_mismatches(rig, env, channels)
+        assert not bad, bad[:6]
+        assert len(steps) > 1
+
+    def test_inner_edges_are_step_boundaries(self, par_rig):
+        env = _env(_dimmer_block(end_time=3.0, intensity=100.0),
+                   _dimmer_block(start_time=5.0, end_time=8.0,
+                                 intensity=200.0),
+                   _colour(0.0, 8.0))
+        steps, start_ms = _envelope_export(par_rig, env)
+        starts, end_ms = _step_starts(steps, start_ms)
+        assert starts == [0, 3000, 5000]
+        assert end_ms == 8000                    # the length is kept
+
+    def test_edge_off_the_millisecond_starts_after_it(self, dim_rig):
+        """An edge between two milliseconds becomes a step at the first
+        whole millisecond after it, the lane path's rule (_event_ms)."""
+        env = _env(*STATIC_ENVELOPE_CASES["off_millisecond_edge"][1]())
+        steps, start_ms = _envelope_export(dim_rig, env)
+        assert _step_starts(steps, start_ms) == ([0, 2501], 6000)
+
+    def test_edge_at_the_envelope_start_is_not_inner(self, dim_rig):
+        """A block starting WITH the envelope adds no step, even when its
+        start is off the whole millisecond: the first step stays at
+        int(start * 1000) as before (that sample lands before the start,
+        a separate open item, so the bytes of such envelopes are kept)."""
+        env = _env(_dimmer_block(start_time=1.0004, end_time=4.0),
+                   _dimmer_block(start_time=2.5, end_time=4.0,
+                                 intensity=90.0))
+        steps, start_ms = _envelope_export(dim_rig, env)
+        assert _step_starts(steps, start_ms) == ([1000, 2500], 3999)
+
+    @pytest.mark.parametrize("blocks", [
+        lambda: [_dimmer_block(end_time=8.0), _colour(0.0, 8.0)],
+        lambda: [_dimmer_block(end_time=4.0),
+                 _dimmer_block(start_time=4.0, end_time=8.0),
+                 _colour(0.0, 8.0)],
+    ], ids=["one_block", "equal_neighbours"])
+    def test_unchanged_output_stays_one_step(self, par_rig, blocks):
+        """Without a change at an inner edge the steps merge back into
+        the single step the envelope path always wrote."""
+        steps, start_ms = _envelope_export(par_rig, _env(*blocks()))
+        assert len(steps) == 1
+        assert (steps[0].get("Number"), steps[0].get("FadeIn"),
+                steps[0].get("Hold")) == ("0", "0", "8000")
+
+    def test_animated_envelope_keeps_its_uniform_grid(self, par_rig):
+        """Only all-static envelopes take the edge grid: an animated
+        block keeps the uniform grid (a static neighbour's edge is
+        quantised to it, as before)."""
+        from utils.to_xml.unified_sequence import calculate_unified_step_grid
+        env = _env(_dimmer_block(end_time=4.0, effect_type="pulse"),
+                   _dimmer_block(start_time=4.0, end_time=8.0),
+                   _colour(0.0, 8.0))
+        times, step_ms = calculate_unified_step_grid(
+            env.dimmer_blocks, env.colour_blocks, [], [], 120.0)
+        steps, start_ms = _envelope_export(par_rig, env)
+        starts, _ = _step_starts(steps, start_ms)
+        assert set(starts) <= set(times)

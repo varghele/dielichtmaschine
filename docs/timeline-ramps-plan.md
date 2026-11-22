@@ -118,8 +118,9 @@ lengths that follow later tempo edits.
   A STATIC-only envelope gets ONE step for its whole length (measured:
   two static dimmer blocks [0,4) and [4,8) give `([0], 8000)`), so a
   second static block inside the same envelope is never exported. This
-  is a pre-existing export defect (see open items); it does not occur in
-  any demo or fixture file (measured, 0 envelopes).
+  is a pre-existing export defect; it does not occur in any demo or
+  fixture file (measured, 0 envelopes). Fixed 2026-11-22 (status log:
+  the one-step grid steps at every inner block edge).
 - `build_unified_step` (`:642`) samples each sublane at the step time
   with `sample_dimmer_at_time` (`:309`), `sample_movement_at_time`
   (`:420`), `sample_colour_at_time` (`:569`), `sample_special_at_time`
@@ -958,13 +959,40 @@ directory shows ZERO pixel difference.
 
 ## Open items (not v1.7 unless the user decides otherwise)
 
-- The static-envelope export defect (an all-static envelope exports as
-  ONE step, losing a second static block; 0 occurrences in the repo).
-  Fixing it for unramped envelopes changes export bytes for affected
-  files; stage 3's breakpoint grid would fix it for free if applied to
-  every envelope with an inner block boundary. Since stage 3 the
-  lane-sampled path samples every block edge, so it does not have the
-  defect; the envelope path keeps it (hash neutrality).
+- The envelope path's first sample lands BEFORE an envelope start that
+  is not on a whole millisecond: the first step is at
+  `int(start * 1000)` ms and samples there, where no block is active
+  yet (found while fixing the static-envelope defect, 2026-11-22). An
+  all-static envelope is one step, so the WHOLE envelope exports dark
+  (zero-skip leaves the step empty) while native plays it lit; an
+  animated envelope exports its first step (40 ms or more) dark.
+  Measured on the envelope path: `demos/reference/SBD_touring.yaml` has
+  313 one-step envelopes with such a start (286 of them export
+  completely dark) and 276 multi-step ones; demos, rigs and test
+  fixtures have none (the start is a whole millisecond there). The
+  real project (`shoo_bee_doom/`, desk only) is derived from the same
+  material and very likely has them too: worth a census and a look in
+  QLC+ before the next gig export. A fix (sample the first step at
+  `_event_ms(start)`, or start the step grid there) changes the
+  `SBD_touring.yaml` export (measured for the one-step case: 286
+  envelopes go from one dark step to a 1 ms dark step plus the lit
+  look) and leaves the demo rig and show hashes unchanged. Needs the
+  user's decision; the static-envelope fix deliberately does not treat
+  an edge AT the envelope start as inner, so it keeps these bytes.
+- The envelope path runs a whole envelope at the tempo of the part at
+  its start (D13: "the envelope path itself keeps its start tempo"),
+  while native reads the tempo every frame, so an envelope without
+  fades that spans a part boundary with a BPM change exports its
+  later part at the old BPM. Measured 2026-11-22 (a throwaway script,
+  not kept): of 1082 envelope-path envelopes in the
+  demos, the reference and the test fixtures, 30 cross a part boundary
+  with a BPM change, all in `demos/reference/SBD_touring.yaml`; 0 sit
+  inside a gradual-transition part; 4 have tempo-dependent content
+  (a non-static dimmer or movement block running after the change).
+  Simulated fix (each step sampled at `get_bpm` of its own time, the
+  grid unchanged): `SBD_touring.yaml` export changes (2 envelopes, 506
+  steps), demo rig and show hashes unchanged (no demo envelope crosses
+  a tempo change). Not fixed; needs the user's decision.
 - Remove `MovementBlock.interpolate_from_previous` (dead since it was
   added) or give it a defined meaning; not repurposed in v1.7.
 - Non-linear fade curves (one more optional key; export via the sampled
@@ -1096,3 +1124,24 @@ directory shows ZERO pixel difference.
   `tests/unit/test_timeline_undo.py` records `del` too. Gates: unit, e2e,
   visual (serial) green; rig
   and show export hashes identical to the baselines.
+- 2026-11-22: the static-envelope export defect fixed (`fix(export): ...`,
+  see `git log --grep "static block"`): when the envelope path's uniform
+  grid is one step (every block static), `generate_unified_sequence_steps`
+  steps at every inner block edge instead (`_block_edge_grid`, the lane
+  path's `_event_ms` rule from D11, holds adding up to the old one-step
+  length); edges that change nothing merge back into the single step, and
+  an edge AT the envelope start is not inner (see Open items: the first
+  sample before an off-millisecond start). Envelopes with a multi-step
+  grid are untouched. Reproduced first: two static dimmer levels, a gap,
+  a colour change, a colour ending early or starting late, an edge off
+  the whole millisecond and two static pan/tilt positions all lost their
+  later block, native showed it. Tests:
+  `tests/unit/test_export_live_parity.py::TestStaticEnvelopeParity`
+  (the `STATIC_ENVELOPE_CASES` table, QLC+ hold model vs native at
+  off-grid instants; step starts; one step when nothing changes; an
+  animated envelope keeps its uniform grid). Census: 0 envelopes in the
+  demos, the reference and the fixtures change (all 1082 envelope-path
+  envelopes exported with and without the fix, the reference file
+  included). Gates: unit, e2e, visual (serial) green; rig and show export
+  hashes identical to the baselines. The D13 envelope-tempo item measured
+  and recorded in Open items, not fixed.
