@@ -76,6 +76,7 @@ SUBLANE_ATTRS: Dict[str, str] = {
 CROSSFADE = "crossfade"   # flagged head overlap: fades by the overlap
 CONTAINED = "contained"   # the later block lies inside the earlier one
 HARD_CUT = "hard_cut"     # unflagged head overlap: the legacy rule cuts
+LEGACY = "legacy"         # census key: overlaps that need_attention
 
 _EPS = 1e-9
 
@@ -374,17 +375,33 @@ def find_overlaps(blocks: Sequence) -> List[Overlap]:
     return found
 
 
+def is_faded_insert(overlap: Overlap) -> bool:
+    """A block inside another that fades in or out (D4's hit over a
+    wash): v1.7 authoring, shown by its fade triangles."""
+    return (overlap.kind == CONTAINED
+            and block_ramps(overlap.upper) != (0.0, 0.0))
+
+
+def needs_attention(overlap: Overlap) -> bool:
+    """The ONE rule for an overlap that no v1.7 authoring covers (a hard
+    cut, or an unramped block inside another): the load warning, the
+    census and the timeline's red hatch all follow it."""
+    return overlap.kind != CROSSFADE and not is_faded_insert(overlap)
+
+
 def legacy_overlaps(blocks: Sequence) -> List[Overlap]:
-    """The overlaps no crossfade flag covers (D5: they follow the
-    latest-start-wins rule and changed meaning in v1.7)."""
-    return [o for o in find_overlaps(blocks) if o.kind != CROSSFADE]
+    """The overlaps no crossfade flag or fade covers (D5: they follow
+    the latest-start-wins rule and changed meaning in v1.7)."""
+    return [o for o in find_overlaps(blocks) if needs_attention(o)]
 
 
 def song_overlap_census(song) -> Dict[str, int]:
     """Counts over one song's timeline: overlap kinds across every lane
     sublane, plus ``envelopes`` (overlapping envelope pairs in a lane)
-    and ``touching`` (blocks that end exactly where another starts)."""
-    counts = {CROSSFADE: 0, CONTAINED: 0, HARD_CUT: 0,
+    and ``touching`` (blocks that end exactly where another starts);
+    ``legacy`` counts the overlaps that need_attention (a faded insert
+    is CONTAINED but not legacy)."""
+    counts = {CROSSFADE: 0, CONTAINED: 0, HARD_CUT: 0, LEGACY: 0,
               "envelopes": 0, "touching": 0, "blocks": 0}
     timeline = getattr(song, "timeline_data", None)
     for lane in (timeline.lanes if timeline else []):
@@ -400,6 +417,8 @@ def song_overlap_census(song) -> Dict[str, int]:
             counts["blocks"] += len(blocks)
             for overlap in find_overlaps(blocks):
                 counts[overlap.kind] += 1
+                if needs_attention(overlap):
+                    counts[LEGACY] += 1
             ends: Dict[float, int] = {}
             for block in blocks:
                 key = round(block.end_time, 6)
@@ -414,6 +433,6 @@ def song_overlap_census(song) -> Dict[str, int]:
 
 
 def legacy_overlap_count(song) -> int:
-    """Same-sublane overlaps of a song that no crossfade flag covers."""
-    counts = song_overlap_census(song)
-    return counts[CONTAINED] + counts[HARD_CUT]
+    """Same-sublane overlaps of a song that no crossfade flag or fade
+    covers (needs_attention)."""
+    return song_overlap_census(song)[LEGACY]

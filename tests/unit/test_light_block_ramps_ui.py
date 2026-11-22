@@ -629,3 +629,53 @@ class TestPasteCrossfade:
             assert len(lane.light_blocks) == 2
         finally:
             widget.deleteLater()
+
+    def test_add_block_over_an_effect_flags_in_the_add_undo_step(
+            self, qapp, monkeypatch):
+        """+ BLOCK at the playhead over an existing effect crossfades
+        like a paste (plan D4; review fix: it used to leave an unflagged
+        hard cut the timeline hatches red)."""
+        from config.models import Configuration, FixtureGroup
+        from timeline.light_lane import LightLane
+        from timeline_ui.light_lane_widget import LightLaneWidget
+        from utils.timeline_sampling import HARD_CUT, find_overlaps
+
+        config = Configuration()
+        config.groups["G"] = FixtureGroup("G", [])
+        lane = LightLane(name="L", fixture_targets=["G"])
+        existing = _dimmer(0.0, 6.0)
+        existing_colour = ColourBlock(start_time=0.0, end_time=6.0)
+        lane.light_blocks.append(_envelope(0.0, 6.0, [existing],
+                                           colours=[existing_colour]))
+        widget = LightLaneWidget(lane=lane, fixture_groups=["G"],
+                                 config=config)
+        widget.capabilities = FixtureGroupCapabilities(
+            has_dimmer=True, has_colour=True)
+        stack = QUndoStack()
+        monkeypatch.setattr(widget, "_get_undo_stack", lambda: stack)
+        try:
+            widget.timeline_widget.playhead_position = 4.0
+            widget.add_light_block()                # [4, 8)
+            added = lane.light_blocks[-1]
+            assert (added.dimmer_blocks[0].start_time,
+                    added.dimmer_blocks[0].end_time) == (4.0, 8.0)
+            assert added.dimmer_blocks[0].crossfade is True
+            assert added.colour_blocks[0].crossfade is True
+            assert existing.crossfade is False
+            assert stack.count() == 1
+            for attr in ("dimmer_blocks", "colour_blocks"):
+                blocks = [b for env in lane.light_blocks
+                          for b in getattr(env, attr)]
+                assert HARD_CUT not in [o.kind for o in
+                                        find_overlaps(blocks)]
+            stack.undo()
+            assert len(lane.light_blocks) == 1
+            stack.redo()
+            assert added.dimmer_blocks[0].crossfade is True
+            # clear of every effect: no flag, a plain one-command step
+            widget.timeline_widget.playhead_position = 20.0
+            widget.add_light_block()
+            assert lane.light_blocks[-1].dimmer_blocks[0].crossfade is False
+            assert stack.count() == 2
+        finally:
+            widget.deleteLater()

@@ -1387,8 +1387,8 @@ class LightBlockWidget(QWidget):
         the destructive colour. Drawn by the widget that owns the upper
         block only, so a cross-envelope overlap is not painted twice."""
         from utils.timeline_sampling import (
-            CONTAINED, CROSSFADE, HARD_CUT, block_ramps,
-            crossfade_predecessor, find_overlaps,
+            CROSSFADE, crossfade_predecessor, find_overlaps,
+            needs_attention,
         )
         if len(local_blocks) < 2:
             return
@@ -1421,10 +1421,8 @@ class LightBlockWidget(QWidget):
                 continue
             if overlap.kind == CROSSFADE and pred is not None:
                 continue        # the X belongs to the real predecessor
-            if (overlap.kind == CONTAINED
-                    and block_ramps(overlap.upper) != (0.0, 0.0)):
-                continue        # a faded insert: its triangles show it
-            if overlap.kind in (HARD_CUT, CONTAINED, CROSSFADE):
+            if needs_attention(overlap) or overlap.kind == CROSSFADE:
+                # (a faded insert needs none: its triangles show it)
                 painter.fillRect(rect, QBrush(
                     token_qcolor("destructive", HARD_CUT_HATCH_ALPHA),
                     Qt.BrushStyle.BDiagPattern))

@@ -557,6 +557,8 @@ class LightLaneWidget(QFrame):
                 end_time=end_time
             )
 
+        kinds_before = _overlap_kinds(self.lane)
+
         # Create the light block with sublane blocks
         block = self.lane.add_light_block_with_sublanes(
             start_time=start_time,
@@ -568,13 +570,22 @@ class LightLaneWidget(QFrame):
             special_block=special_block
         )
         self.create_light_block_widget(block)
+        # A block added over an existing effect crossfades, like a
+        # paste (v1.7, plan D4)
+        flags = _flag_new_overlaps(self, kinds_before)
 
         # Undo: the block is already in the lane with its widget built,
         # so AddBlockCommand's push-time redo is a guarded no-op; undo
-        # removes it, redo re-adds it.
+        # removes it, redo re-adds it. The flag goes in the same step.
         undo_stack = self._get_undo_stack()
         if undo_stack is not None:
-            undo_stack.push(AddBlockCommand(self, block, QCoreApplication.translate("LightLaneWidget", "Add Block")))
+            label = QCoreApplication.translate("LightLaneWidget", "Add Block")
+            if flags:
+                undo_stack.beginMacro(label)
+            undo_stack.push(AddBlockCommand(self, block, label))
+            if flags:
+                undo_stack.push(SublaneEditCommand(self, flags, label))
+                undo_stack.endMacro()
         self.block_edited.emit()
 
     def remove_light_block_widget(self, block_widget, use_undo=True):

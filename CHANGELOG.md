@@ -71,8 +71,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   export will use: blocks of one lane sub-lane stack by start time and each
   fades over what is beneath it. Loading a project now adds one Help >
   Warnings line per song that has blocks overlapping in one sub-lane without
-  a crossfade (none of the demos do), and `scripts/overlap_census.py` counts
-  such overlaps in any project file. Export output is unchanged.
+  a crossfade (none of the demos do); a block with a fade lying inside a
+  longer one is a deliberate insert and is not listed, matching the
+  timeline, which does not hatch it. `scripts/overlap_census.py` counts
+  such overlaps in any project file (its new `legacy` column is the count
+  the warning uses). Export output is unchanged.
 
 - **Fades and crossfades on the Shows-tab timeline (v1.7, stage 4).** A
   dimmer or colour block with a fade draws it as a shaded triangle at its
@@ -86,9 +89,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   seconds with the beat length at the block's tempo as a hint. Dragging a
   block so it overlaps an earlier one of the same sub-lane (moving or
   resizing a block, moving, trimming or stretching an effect, pasting an
-  effect, or drawing a new block over one) marks the later block as a crossfade, drawn as an X
-  over a light accent tint; an overlap without the mark (only possible in
-  files made before this version) is hatched in red, and a block's right
+  effect, drawing a new block over one, or adding an effect at the
+  playhead with + BLOCK) marks the later block as a crossfade, drawn as an
+  X over a light accent tint, in the same undo step as the edit; an
+  overlap without the mark (only possible in files made before this
+  version, apart from special blocks, which never crossfade) is hatched in
+  red, and a block's right
   click menu converts between Crossfade and Hard Cut. Movement blocks may
   now be drawn over each other (they crossfade); special blocks still
   refuse to overlap. Moving and resizing a block inside an effect, a fade

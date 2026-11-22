@@ -12,9 +12,10 @@ Usage:
     python scripts/overlap_census.py --repo      (demos and fixtures)
 
 Per file and song it prints the overlap kinds (hard_cut: unflagged head
-overlap, contained: a block inside another, crossfade: flagged),
-overlapping envelopes, touching pairs and the block count. Exit status
-is 1 when any file has an overlap no crossfade flag covers.
+overlap, contained: a block inside another, crossfade: flagged; legacy:
+the overlaps no crossfade flag or fade covers, so a faded insert is
+contained but not legacy), overlapping envelopes, touching pairs and the
+block count. Exit status is 1 when any file has a legacy overlap.
 """
 import glob
 import os
@@ -25,10 +26,11 @@ sys.path.insert(0, REPO_ROOT)
 
 from config.models import Configuration                    # noqa: E402
 from utils.timeline_sampling import (                      # noqa: E402
-    CONTAINED, CROSSFADE, HARD_CUT, song_overlap_census,
+    CONTAINED, CROSSFADE, HARD_CUT, LEGACY, song_overlap_census,
 )
 
-KEYS = (HARD_CUT, CONTAINED, CROSSFADE, "envelopes", "touching", "blocks")
+KEYS = (HARD_CUT, CONTAINED, CROSSFADE, LEGACY, "envelopes", "touching",
+        "blocks")
 
 
 def repo_files():
@@ -67,7 +69,7 @@ def main(argv):
         for key in KEYS:
             total[key] += file_total[key]
     print(_line("TOTAL", total))
-    return 1 if total[HARD_CUT] or total[CONTAINED] else 0
+    return 1 if total[LEGACY] else 0
 
 
 if __name__ == "__main__":

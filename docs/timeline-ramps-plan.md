@@ -710,7 +710,8 @@ and `tests/visual/test_timeline_ramps_paint.py`:
   from a containment dragged half out). A hard cut that existed before
   the edit stays one (only the menu converts it), containment and
   touching blocks never flag. Covered: sublane move and resize, envelope
-  move, trim and stretch, single and multi paste, drawing a block. Not
+  move, trim and stretch, single and multi paste, + BLOCK at the playhead
+  (added by the review, D13), drawing a block. Not
   covered: riff insertion (it removes the envelopes it overlaps) and the
   dialogs (they do not move blocks).
 - **Undo snapshots fields, not lists.** `SublaneEditCommand` carries the
@@ -752,6 +753,18 @@ fixed (two of them were the same morph defect):
   envelope path does. The envelope path itself keeps its start tempo
   (hash neutrality; it never took the per-frame tempo). No existing file
   takes the lane path, so no export hash moves.
+- **One "needs attention" rule.** `timeline_sampling.needs_attention`
+  (not a crossfade and not a faded insert, `is_faded_insert`) drives
+  `legacy_overlaps`, the census's new `legacy` key, the load warning
+  (`legacy_overlap_count`) and the red hatch. The faded insert of
+  `tests/fixtures/ramps_crossfade.lms` no longer gets a Help > Warnings
+  entry; the hatch's behaviour is unchanged (it already skipped it).
+- **+ BLOCK flags.** `LightLaneWidget.add_light_block` takes the overlap
+  kinds before the add and pushes `AddBlockCommand` plus the flag-only
+  `SublaneEditCommand` in one macro, like paste. Special blocks never
+  crossfade (`CROSSFADE_ATTRS`), so a special block added or pasted over
+  another stays a hard cut, as with paste before; the CHANGELOG says so.
+
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -949,3 +962,11 @@ directory shows ZERO pixel difference.
   and each member's grid at its own start tempo. Gates: unit, e2e,
   visual (serial) green; rig and show export hashes identical to the
   baselines (no existing file takes the lane path).
+- 2026-11-22: review fix 2 of 3 (`fix(timeline): ...`, D13): one
+  `needs_attention` rule for the load warning, the census (new `legacy`
+  key) and the hatch, so the faded insert of the ramp fixture is no
+  longer a Help > Warnings entry; + BLOCK flags the overlaps it creates
+  in its own undo step. Gates as above; Linux renders of the touched
+  Shows-tab screens (Shows tab, timeline lane, timeline block, master
+  timeline, dark and light, 14 screens each) byte-identical to
+  `f9af198`.

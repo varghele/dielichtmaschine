@@ -365,6 +365,23 @@ class TestOverlaps:
         blocks = [D(0.0, 6.0), D(4.0, 10.0, crossfade=True), D(9.0, 12.0)]
         assert [o.kind for o in legacy_overlaps(blocks)] == [HARD_CUT]
 
+    def test_a_faded_insert_needs_no_attention(self):
+        """D4's hit over a wash: CONTAINED, but faded, so neither the
+        load warning nor the hatch flags it (one shared rule)."""
+        wash = D(0.0, 12.0)
+        for ramps in ((1.5, 0.0), (0.0, 1.5)):
+            hit = D(4.0, 7.0, *ramps)
+            (overlap,) = find_overlaps([wash, hit])
+            assert overlap.kind == CONTAINED
+            assert ts.is_faded_insert(overlap)
+            assert not ts.needs_attention(overlap)
+            assert legacy_overlaps([wash, hit]) == []
+        (overlap,) = find_overlaps([wash, D(4.0, 7.0)])
+        assert ts.needs_attention(overlap)
+        # a fade on the LOWER block does not make the insert authored
+        (overlap,) = find_overlaps([D(0.0, 12.0, 2.0, 2.0), D(4.0, 7.0)])
+        assert ts.needs_attention(overlap)
+
     def test_song_census_counts_lane_sublanes_across_envelopes(self):
         env_a = LightBlock(start_time=0.0, end_time=6.0, effect_name="a",
                            dimmer_blocks=[D(0.0, 6.0)],
@@ -429,6 +446,19 @@ class TestLoadWarning:
 
     def test_flagged_overlap_is_not_listed(self, tmp_path):
         path, _ = self._config_with_overlap(tmp_path, True)
+        assert self._load_messages(path) == []
+
+    def test_the_v17_ramp_fixture_loads_without_an_overlap_warning(self):
+        """tests/fixtures/ramps_crossfade.lms has a faded insert (the
+        Hit lane): v1.7 authoring, so no legacy-overlap entry (review
+        fix: every contained overlap used to count)."""
+        import os
+        root = os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))))
+        path = os.path.join(root, "tests", "fixtures", "ramps_crossfade.lms")
+        config = Configuration.load(path)
+        census = ts.song_overlap_census(config.songs["Ramps"])
+        assert census[CONTAINED] == 1 and census[ts.LEGACY] == 0
         assert self._load_messages(path) == []
 
 
