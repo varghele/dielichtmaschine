@@ -754,9 +754,11 @@ fixed (two of them were the same morph defect):
   `tempo_at(time_s) -> (bpm, signature)`: each step samples at the BPM
   native playback reads at that time (`effects.timing.get_bpm`), and each
   member envelope's optional grid uses the tempo at its own start, as the
-  envelope path does. The envelope path itself keeps its start tempo
-  (hash neutrality; it never took the per-frame tempo). No existing file
-  takes the lane path, so no export hash moves.
+  envelope path does. The envelope path itself kept its start tempo
+  here (hash neutrality; it never took the per-frame tempo). No existing
+  file takes the lane path, so no export hash moves. (Later, on the
+  user's decision, the envelope path's steps also sample at the tempo of
+  their own time; see the status log.)
 - **One "needs attention" rule.** `timeline_sampling.needs_attention`
   (not a crossfade and not a faded insert, `is_faded_insert`) drives
   `legacy_overlaps`, the census's new `legacy` key, the load warning
@@ -961,20 +963,6 @@ directory shows ZERO pixel difference.
 
 ## Open items (not v1.7 unless the user decides otherwise)
 
-- The envelope path runs a whole envelope at the tempo of the part at
-  its start (D13: "the envelope path itself keeps its start tempo"),
-  while native reads the tempo every frame, so an envelope without
-  fades that spans a part boundary with a BPM change exports its
-  later part at the old BPM. Measured 2026-11-22 (a throwaway script,
-  not kept): of 1082 envelope-path envelopes in the
-  demos, the reference and the test fixtures, 30 reach a part boundary
-  with a BPM change (20 play past it, 10 only end exactly on it), all in `demos/reference/SBD_touring.yaml`; 0 sit
-  inside a gradual-transition part; 4 have tempo-dependent content
-  (a non-static dimmer or movement block running after the change).
-  Simulated fix (each step sampled at `get_bpm` of its own time, the
-  grid unchanged): `SBD_touring.yaml` export changes (2 envelopes, 506
-  steps), demo rig and show hashes unchanged (no demo envelope crosses
-  a tempo change). Not fixed; needs the user's decision.
 - Non-linear fade curves (one more optional key; export via the sampled
   path, the collapse simply does not apply).
 - A win32 golden for the ramp/crossfade paint (desk regeneration).
@@ -1205,3 +1193,33 @@ directory shows ZERO pixel difference.
   all 133 sit where the tempo differs from the envelope's start tempo
   (the remaining Open item). Gates: unit, e2e, visual (serial) green; rig
   and show export hashes identical to the baselines.
+- 2026-11-22: the envelope path's start tempo fixed (`fix(export): ...`,
+  the Open item, D13; the user decided to fix it, native playback is the
+  reference): `generate_unified_sequence_steps` takes the same
+  `tempo_at(time_s) -> (bpm, signature)` lookup as the lane path
+  (`shows_to_xml` passes the one it already built), and each step samples
+  with the tempo at its own sample time; the step grid keeps the start
+  tempo, so an envelope inside one tempo is byte-identical (instant
+  parts: `get_bpm` there IS the part BPM). Reproduced first: a pulse
+  across a 120 -> 170 BPM boundary (instant and gradual) and a circle
+  across 120 -> 90 BPM, the steps after the boundary differed from
+  native. Tests: `tests/unit/test_export_live_parity.py::TestEnvelopeTempoParity`
+  (native == export at every sample instant for the three cases; the
+  steps before the boundary unchanged; an envelope inside one tempo
+  byte-identical with and without the lookup) and
+  `tests/unit/test_shows_to_xml.py::TestLaneSegmentation::test_envelope_steps_use_the_tempo_at_their_time`
+  (the export wires the lookup and keeps the start tempo for the grid).
+  Measured as for the off-millisecond fix: only
+  `demos/reference/SBD_touring.yaml` changes, 2 of its 846 envelopes,
+  506 changed steps (519 -> 514 in those two, some neighbours merge),
+  as the 2026-11-22 simulation predicted (a pulse on the LED bars and a
+  circle on the movers, `SBD_what_the_funk` at 152.8 s, an envelope that
+  starts a hair before the 123 -> 115 BPM boundary); the other envelopes
+  reaching a BPM change hold a static look or a sparkle (100 ms per
+  speed step, tempo-independent) past it, or end there. Mismatching sample
+  instants in the two fall from 132 to 0, and a check of all 846
+  envelope-path envelopes of the reference against native at all 77351
+  sample instants finds none, apart from the documented
+  instant-independent differences listed in the previous entry. Gates:
+  unit, e2e, visual (serial) green; rig and show export hashes identical
+  to the baselines.

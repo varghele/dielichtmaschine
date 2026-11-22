@@ -1024,7 +1024,8 @@ def generate_unified_sequence_steps(
     signature: str = "4/4",
     all_lane_fixtures: List = None,  # All fixtures in the lane for cross-group effects
     config: Any = None,  # Configuration object for spot targeting
-    export_overrides: dict = None
+    export_overrides: dict = None,
+    tempo_at=None,
 ) -> List[ET.Element]:
     """
     Generate unified sequence steps for a light block.
@@ -1042,6 +1043,13 @@ def generate_unified_sequence_steps(
         all_lane_fixtures: All fixtures in the lane (for cross-group effects like ping-pong)
                           If None, uses fixtures (single-group behavior)
         config: Configuration object for spot targeting
+        tempo_at: Optional ``tempo_at(time_s) -> (bpm, signature)``, the
+            song tempo at a time. Each step then samples with the tempo
+            at its own time, as native playback reads it every frame,
+            so an envelope playing past a tempo change keeps parity
+            (the lane path does the same, generate_lane_segment_steps).
+            The step grid keeps ``bpm`` and ``signature``, the tempo at
+            the envelope start. Without it they apply to every step.
 
     Returns:
         List of Step ET.Elements
@@ -1091,6 +1099,8 @@ def generate_unified_sequence_steps(
         # at the envelope start instead (the lane path clamps the same
         # way, generate_lane_segment_steps). The step times stay.
         time_s = max(step_time_ms / 1000.0, envelope_start)
+        step_bpm, step_signature = (tempo_at(time_s) if tempo_at
+                                    else (bpm, signature))
 
         step = build_unified_step(
             step_idx=step_idx,
@@ -1105,8 +1115,8 @@ def generate_unified_sequence_steps(
             special_blocks=special_blocks,
             total_steps=total_steps,
             all_lane_fixtures=all_lane_fixtures,  # Pass full fixture list for cross-group effects
-            bpm=bpm,  # Pass BPM for timing-based effects like ping-pong
-            signature=signature,  # Pass signature for movement timing
+            bpm=step_bpm,  # BPM for timing-based effects like ping-pong
+            signature=step_signature,  # signature for movement timing
             config=config,  # Pass config for spot targeting
             export_overrides=export_overrides
         )

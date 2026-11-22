@@ -274,6 +274,21 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **An effect that plays past a tempo change keeps the new tempo in the
+  QLC+ export.** An effect without fades ran in the export at the tempo of
+  the song part it starts in, while the app's own output reads the tempo
+  as it plays, so a pulse, chase or movement shape running on into a part
+  with another BPM (or through a part with a gradual tempo change)
+  exported its later part at the old tempo. Each step of the export now
+  takes the tempo of its own time, as crossfaded effects already did.
+  This changes the exported `.qxw` of `demos/reference/SBD_touring.yaml`
+  (and of any project with such effects): 2 of its effects export
+  differently (a pulse and a movement circle), 506 of their steps (519
+  steps become 514); its other effects that reach a tempo change hold a
+  static look or a sparkle (which does not follow the tempo) past it, or
+  end there, so they are unchanged. The demo rigs, demo shows and test fixtures have no
+  effect across a tempo change, so their exports are byte-identical.
+
 - **An effect that starts between two milliseconds is no longer dark at
   its start in the QLC+ export.** A QLC+ show places an effect on whole
   milliseconds, so an effect starting at, say, 12.3456 s begins at

@@ -1209,3 +1209,113 @@ class TestOffMillisecondStartParity:
         starts, _ = _step_starts(steps, start_ms)
         assert start_ms == 3000
         assert set(starts) <= set(times)
+
+
+# ── envelope path: the tempo of each step's own time (v1.7, D13) ────
+#
+# Native playback reads the BPM every frame (effects.timing.get_bpm).
+# The envelope path used to run a whole envelope at the tempo of the
+# part it starts in, so an effect playing past a part boundary with a
+# BPM change exported its later part at the old tempo. Each step now
+# samples with tempo_at(its time), as the lane path does; the step grid
+# keeps the start tempo, so an envelope inside one tempo is unchanged.
+
+def _structure(*parts):
+    from config.models import ShowPart
+    from timeline.song_structure import SongStructure
+    structure = SongStructure()
+    structure.load_from_show_parts([
+        ShowPart(name, "#ffffff", "4/4", bpm, bars, transition)
+        for name, bpm, bars, transition in parts])
+    return structure
+
+
+def _tempo_at(structure):
+    def tempo_at(t):
+        part = structure.get_part_at_time(t)
+        return (structure.get_bpm_at_time(t),
+                part.signature if part else "4/4")
+    return tempo_at
+
+
+def _tempo_export(rig, env, structure, tempo_at=True):
+    part = structure.get_part_at_time(envelope_bounds(env)[0])
+    return generate_unified_sequence_steps(
+        rig.fixtures, rig.id_map, rig.defs, env, part.bpm,
+        signature=part.signature, all_lane_fixtures=rig.fixtures,
+        tempo_at=_tempo_at(structure) if tempo_at else None)
+
+
+def _tempo_mismatches(rig, env, structure, channels=None):
+    """Export vs native (reading the structure's tempo) at each step's
+    sample instant."""
+    rig.manager.song_structure = structure
+    steps = _tempo_export(rig, env, structure)
+    env_start = envelope_bounds(env)[0]
+    starts, _ = _step_starts(steps, int(env_start * 1000))
+    fids = sorted(rig.id_map.values())
+    bad = []
+    for step, at in zip(steps, starts):
+        t = max(at / 1000.0, env_start)
+        got = _exported(step, fids, rig.n_channels)
+        for key, value in rig.native([env], t).items():
+            if channels is not None and key[1] not in channels:
+                continue
+            if got[key] != value:
+                bad.append((at, key, got[key], value))
+    return bad, steps, starts
+
+
+# Part A: 4 bars at 120 BPM = 8 s, then part B.
+TEMPO_CASES = {
+    "pulse_instant": ("dim_rig", ("B", 170.0, 8, "instant"), lambda: [
+        _dimmer_block(start_time=4.0, end_time=14.0,
+                      effect_type="pulse")], None),
+    "pulse_gradual": ("dim_rig", ("B", 170.0, 8, "gradual"), lambda: [
+        _dimmer_block(start_time=4.0, end_time=14.0,
+                      effect_type="pulse")], None),
+    "circle_instant": ("mover_rig", ("B", 90.0, 8, "instant"), lambda: [
+        MovementBlock(start_time=5.0, end_time=12.0,
+                      effect_type="circle")], {5, 6}),
+}
+
+
+class TestEnvelopeTempoParity:
+    @pytest.mark.parametrize("case", sorted(TEMPO_CASES))
+    def test_each_step_samples_at_the_tempo_of_its_time(self, request,
+                                                        case):
+        rig_name, part_b, blocks, channels = TEMPO_CASES[case]
+        rig = request.getfixturevalue(rig_name)
+        structure = _structure(("A", 120.0, 4, "instant"), part_b)
+        env = _env(*blocks())
+        assert not needs_lane_sampling(env)      # the envelope path
+        bad, steps, starts = _tempo_mismatches(rig, env, structure,
+                                               channels)
+        assert len([at for at in starts if at >= 8000]) > 20
+        assert not bad, bad[:6]
+
+    def test_the_part_after_the_boundary_changes(self, dim_rig):
+        """Without the per-step tempo the later part runs at the old BPM
+        and differs from native (the reproduction)."""
+        structure = _structure(("A", 120.0, 4, "instant"),
+                               ("B", 170.0, 8, "instant"))
+        env = _env(*TEMPO_CASES["pulse_instant"][2]())
+        old = _tempo_export(dim_rig, env, structure, tempo_at=False)
+        new = _tempo_export(dim_rig, env, structure)
+        starts, _ = _step_starts(new, 4000)
+        assert [s.text for s in old] != [s.text for s in new]
+        before = [i for i, at in enumerate(starts) if at < 8000]
+        assert ([old[i].text for i in before]
+                == [new[i].text for i in before])
+
+    def test_an_envelope_inside_one_tempo_is_unchanged(self, mover_rig):
+        structure = _structure(("A", 120.0, 4, "instant"),
+                               ("B", 170.0, 8, "instant"))
+        env = _env(MovementBlock(start_time=9.0, end_time=14.0,
+                                 effect_type="circle"),
+                   _dimmer_block(start_time=9.0, end_time=14.0,
+                                 effect_type="pulse"))
+        old = _tempo_export(mover_rig, env, structure, tempo_at=False)
+        new = _tempo_export(mover_rig, env, structure)
+        assert ([(s.get("Hold"), s.text) for s in old]
+                == [(s.get("Hold"), s.text) for s in new])

@@ -367,6 +367,37 @@ class TestLaneSegmentation:
         assert seen[0](cut + 1.0)[0] == pytest.approx(170.0)
         assert seen[0](cut + 1.0)[1] == second.signature
 
+    def test_envelope_steps_use_the_tempo_at_their_time(self, monkeypatch):
+        """A lone envelope playing past a part boundary keeps the
+        envelope path and gets the same per-time tempo lookup (the
+        per-step parity is pinned in test_export_live_parity,
+        TestEnvelopeTempoParity)."""
+        config = _load("club_band")
+        base = next(iter(config.songs.values()))
+        first, second = base.parts[0], base.parts[1]
+        first.bpm, second.bpm = 120.0, 170.0
+        from timeline.song_structure import SongStructure
+        boundary = SongStructure()
+        boundary.load_from_show_parts(base.parts)
+        cut = boundary.parts[1].start_time
+        env = _env(_dim(0.0, cut + 4.0, effect_type="pulse"))
+        _probe_song(config, [env])
+        seen = []
+        real = unified_sequence.generate_unified_sequence_steps
+
+        def _spy(*args, **kwargs):
+            seen.append((kwargs["bpm"], kwargs["tempo_at"]))
+            return real(*args, **kwargs)
+        monkeypatch.setattr(unified_sequence,
+                            "generate_unified_sequence_steps", _spy)
+        _export(config)
+        assert len(seen) == 1
+        bpm, tempo_at = seen[0]
+        assert bpm == pytest.approx(120.0)       # the grid's start tempo
+        assert tempo_at(0.5)[0] == pytest.approx(120.0)
+        assert tempo_at(cut + 1.0)[0] == pytest.approx(170.0)
+        assert tempo_at(cut + 1.0)[1] == second.signature
+
     def test_clusters_follow_the_lane_list_order(self):
         envelopes = [_env(_dim(10.0, 12.0)), _env(_dim(0.0, 6.0)),
                      _env(_dim(5.0, 8.0)), LightBlock(
