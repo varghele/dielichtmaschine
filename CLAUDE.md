@@ -98,15 +98,21 @@ ArtNet playback, PyQt6 + ModernGL, developed primarily on Windows.
 
 ## Current state (update when it changes)
 
-As of 2026-11-21: **v1.5.5 is the latest release** (tag `v1.5.5` at
+As of 2026-11-22: **v1.5.5 is the latest release** (tag `v1.5.5` at
 `aa18bbe`, 2026-10-13, published as Latest). v1.5.0 was skipped: its
 alpha shipped 2026-07-27, the final never did, and 1.5.5 carries the
 1.5 work plus the hardening. **In progress: v1.5.6 housekeeping** on
 branch `v1.5.6-housekeeping` (ROADMAP v1.5.6): the cleanup commits
 are done (dead code, unused imports, pandas, docs hygiene, multi-group
 stage 5); the "needs a decision" list is being worked one item at a
-time. Next feature milestone: **v1.6 stage refinement**, a new branch
-off `main`. The rig-blocked checks (bench pre-flight, INVERT DMX, the
+time. **Also in progress: v1.7 timeline ramps** on branch
+`v1.7-timeline-ergonomics` (edge fades, crossfade on overlap, native
+playback, `.qxw` export and Shows-tab editing; all four stages of
+`docs/timeline-ramps-plan.md` landed 2026-11-22, open items in its
+status log). It was cut from `v1.5.6-housekeeping` at `60cab6f`, which
+is NOT merged to `main` yet: merge v1.5.6 first, then rebase or merge
+v1.7 after it. Next feature milestone otherwise: **v1.6 stage
+refinement**, a new branch off `main`. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
