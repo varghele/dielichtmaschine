@@ -916,3 +916,66 @@ class TestPasteCrossfade:
             assert stack.count() == 2
         finally:
             widget.deleteLater()
+
+
+# ── undo finds the block by identity (review fix) ───────────────────────
+
+class TestUndoByIdentity:
+    """Blocks are dataclasses, so two pastes of one clipboard at one
+    playhead are EQUAL objects. Undo used to remove the first one from
+    the lane by equality while it dropped the second one's widget, which
+    left the only widget on screen editing an orphaned block."""
+
+    def test_double_paste_undo_redo_keeps_list_and_widgets_in_step(
+            self, qapp, monkeypatch):
+        from config.models import Configuration, FixtureGroup
+        from timeline.light_lane import LightLane
+        from timeline_ui import effect_clipboard
+        from timeline_ui.light_lane_widget import LightLaneWidget
+
+        config = Configuration()
+        config.groups["G"] = FixtureGroup("G", [])
+        lane = LightLane(name="L", fixture_targets=["G"])
+        widget = LightLaneWidget(lane=lane, fixture_groups=["G"],
+                                 config=config)
+        stack = QUndoStack()
+        monkeypatch.setattr(widget, "_get_undo_stack", lambda: stack)
+
+        def in_step():
+            listed = lane.light_blocks
+            shown = [w.block for w in widget.light_block_widgets]
+            assert len(listed) == len(shown)
+            assert all(any(b is s for s in shown) for b in listed)
+
+        try:
+            effect_clipboard.copy_effect(_envelope(0.0, 4.0,
+                                                   [_dimmer(0.0, 4.0)]))
+            widget.paste_effect_at_time(5.0)
+            first = lane.light_blocks[-1]
+            widget.paste_effect_at_time(5.0)
+            second = lane.light_blocks[-1]
+            assert first == second and first is not second
+            assert stack.count() == 2
+            stack.undo()
+            assert len(lane.light_blocks) == 1
+            assert lane.light_blocks[0] is first
+            in_step()
+            stack.redo()
+            assert len(lane.light_blocks) == 2
+            assert lane.light_blocks[-1] is second
+            in_step()
+            stack.undo()
+            stack.undo()
+            assert lane.light_blocks == []
+            in_step()
+        finally:
+            widget.deleteLater()
+
+    def test_lane_remove_takes_the_identical_block(self):
+        from timeline.light_lane import LightLane
+        lane = LightLane(name="L", fixture_targets=["G"])
+        first = _envelope(0.0, 4.0, [_dimmer(0.0, 4.0)])
+        second = _envelope(0.0, 4.0, [_dimmer(0.0, 4.0)])
+        lane.light_blocks.extend([first, second])
+        lane.remove_light_block(second)
+        assert len(lane.light_blocks) == 1 and lane.light_blocks[0] is first

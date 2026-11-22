@@ -102,10 +102,13 @@ class LightLane:
         """Remove a light block from this lane.
 
         Args:
-            block: The block to remove
+            block: The block to remove (by identity: an equal block,
+                such as a second paste of one clipboard, stays)
         """
-        if block in self.light_blocks:
-            self.light_blocks.remove(block)
+        for i, b in enumerate(self.light_blocks):
+            if b is block:
+                del self.light_blocks[i]
+                return
 
     def get_block_at_time(self, time: float) -> Optional[LightBlock]:
         """Get the block at a specific time.

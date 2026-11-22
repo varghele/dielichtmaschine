@@ -1080,3 +1080,19 @@ directory shows ZERO pixel difference.
   `test_paste_shortcut_is_one_undo_step`). Gates: unit, e2e, visual
   (serial) green; rig and show export hashes identical to the
   baselines; no paint code touched.
+- 2026-11-22: review fixes on the undo-gap commit (`fix(timeline): ...`).
+  The lane-list undo commands (`AddBlockCommand`, `DeleteBlockCommand`,
+  `InsertRiffCommand`) and `LightLane.remove_light_block` find a block
+  by IDENTITY: blocks are dataclasses, so two pastes of one clipboard at
+  one playhead were equal and undo removed the wrong object while it
+  dropped the other one's widget. The untouched-field claim of D14 now
+  also holds for the special dialog's fractional gobo/prism rotation
+  (the spin boxes were loaded through the integer slider) and the dimmer
+  dialog's direction (repopulating the combo selected index 0, so fade
+  "out" and waterfall "up" were reset). Tests:
+  `tests/unit/test_light_block_ramps_ui.py::TestUndoByIdentity`,
+  `tests/unit/test_fade_dialog_fields.py::TestUntouchedFieldsKeepTheirValue`
+  (rotations, directions); the lock spy in
+  `tests/unit/test_timeline_undo.py` records `del` too. Gates: unit, e2e,
+  visual (serial) green; rig
+  and show export hashes identical to the baselines.

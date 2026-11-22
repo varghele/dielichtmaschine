@@ -278,9 +278,20 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   (its speed box was never filled in), and every block dialog rounded
   values finer than its boxes down: a dragged dimmer intensity such as
   173.4 became 173, the special block's default focus and zoom of 127.5
-  became 127, and fades were cut to hundredths of a second. A field you
-  leave alone now keeps its exact value; a field you change takes the
-  value in the box, as before.
+  became 127, and fades were cut to hundredths of a second. The special
+  block dialog also cut a gobo or prism rotation such as 12.5 to 12, and
+  the dimmer block dialog turned a fade "out" into "in" and a waterfall
+  "up" into "down". A field you leave alone now keeps its exact value; a
+  field you change takes the value in the box, as before.
+
+- **Undo after pasting the same effect twice at one spot no longer
+  mixes the two copies up.** Pressing Ctrl+V twice without moving the
+  playhead makes two identical blocks; undoing the second paste took the
+  first one out of the lane but removed the second one's block from the
+  screen, so the block left on screen edited a block the song no longer
+  held (and Redo did nothing). The same happened with + BLOCK twice at
+  one time and with deleting one of two identical blocks. Undo, Redo and
+  Delete now act on the exact block.
 
 - **Switching the theme (View > Theme) restyles everything.** Several
   surfaces kept the old theme's colours until the app was restarted: the

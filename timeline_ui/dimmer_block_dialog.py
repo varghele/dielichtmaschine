@@ -248,14 +248,19 @@ class DimmerBlockDialog(QDialog):
         self.direction_label.setVisible(show_direction)
         self.direction_combo.setVisible(show_direction)
         if show_direction:
-            if effect_type == "waterfall":
-                # Show only down/up for waterfall
+            # waterfall offers down/up, fade in/out. Repopulate only when
+            # the item set changes and keep the current direction when the
+            # new set has it: a clear() selects index 0, which reset a
+            # loaded "out" / "up" to "in" / "down" on an untouched OK.
+            items = ["down", "up"] if effect_type == "waterfall" else ["in", "out"]
+            shown = [self.direction_combo.itemText(i)
+                     for i in range(self.direction_combo.count())]
+            if shown != items:
+                current = self.direction_combo.currentText()
                 self.direction_combo.clear()
-                self.direction_combo.addItems(["down", "up"])
-            elif effect_type == "fade":
-                # Show only in/out for fade
-                self.direction_combo.clear()
-                self.direction_combo.addItems(["in", "out"])
+                self.direction_combo.addItems(items)
+                if current in items:
+                    self.direction_combo.setCurrentText(current)
 
         # Chase scope: visible for chase
         show_scope = effect_type == "chase"
@@ -302,8 +307,11 @@ class DimmerBlockDialog(QDialog):
         build_fraction = getattr(self.block, 'build_fraction', 0.7)
         self.build_fraction_spin.setValue(build_fraction)
 
-        # Trigger visibility update
+        # Trigger visibility update, then re-apply the stored direction
+        # (the effect-type signal above may have repopulated the combo
+        # before the direction was set).
         self._on_effect_type_changed(self.block.effect_type)
+        self.direction_combo.setCurrentText(direction)
 
         # Intensity
         self.intensity_slider.setValue(int(self.block.intensity))

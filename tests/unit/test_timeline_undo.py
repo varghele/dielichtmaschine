@@ -157,6 +157,11 @@ class TestLaneListWritesHoldTheEditLock:
                 state["writes"].append(("remove", state["held"]))
                 super().remove(item)
 
+            def __delitem__(self, index):
+                # The commands remove by identity (`del blocks[i]`).
+                state["writes"].append(("remove", state["held"]))
+                super().__delitem__(index)
+
         monkeypatch.setattr(uc, "TIMELINE_EDIT_LOCK", Recorder())
         lane_widget = _StubLaneWidget()
         lane_widget.lane.light_blocks = RecordingList()

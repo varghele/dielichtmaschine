@@ -227,6 +227,9 @@ class SpecialBlockDialog(QDialog):
         if gobo_idx >= 0:
             self.gobo_combo.setCurrentIndex(gobo_idx)
         self.gobo_rotation_slider.setValue(int(self.block.gobo_rotation))
+        # The slider is integer; the spin box shows the exact value, so
+        # an untouched OK keeps a fractional rotation (kept_value).
+        self.gobo_rotation_spinbox.setValue(self.block.gobo_rotation)
 
         # Beam
         self.focus_slider.setValue(int(self.block.focus))
@@ -235,6 +238,7 @@ class SpecialBlockDialog(QDialog):
         # Prism
         self.prism_enabled.setChecked(self.block.prism_enabled)
         self.prism_rotation_slider.setValue(int(self.block.prism_rotation))
+        self.prism_rotation_spinbox.setValue(self.block.prism_rotation)
         self._on_prism_toggled(self.block.prism_enabled)
 
     def pending_values(self) -> dict:

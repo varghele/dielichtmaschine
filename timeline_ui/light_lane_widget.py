@@ -1069,8 +1069,8 @@ class LightLaneWidget(QFrame):
                 self.light_block_widgets.remove(widget_to_remove)
                 widget_to_remove.deleteLater()
 
-            # Remove from lane data
-            self.lane.light_blocks.remove(block)
+            # Remove from lane data (by identity)
+            self.lane.remove_light_block(block)
 
     def get_blocks_in_time_range(self, start_time: float, end_time: float) -> list:
         """Get block widgets that intersect with the given time range.

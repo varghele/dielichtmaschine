@@ -312,6 +312,53 @@ class TestUntouchedFieldsKeepTheirValue:
         finally:
             dialog.deleteLater()
 
+    def test_fractional_special_rotations_survive(self, qapp):
+        """The rotation spin boxes used to be loaded through the integer
+        slider, so an untouched OK truncated 12.5 to 12.0 (review fix)."""
+        from config.models import SpecialBlock
+        from timeline_ui.special_block_dialog import SpecialBlockDialog
+        block = SpecialBlock(start_time=0.0, end_time=4.0,
+                             gobo_rotation=12.5, prism_enabled=True,
+                             prism_rotation=-33.3)
+        dialog = SpecialBlockDialog(block)
+        try:
+            dialog.accept()
+            assert (block.gobo_rotation, block.prism_rotation) == (12.5, -33.3)
+            assert dialog.applied_change is None
+        finally:
+            dialog.deleteLater()
+
+    @pytest.mark.parametrize("effect_type,direction", [
+        ("fade", "in"), ("fade", "out"),
+        ("waterfall", "down"), ("waterfall", "up")])
+    def test_dimmer_direction_survives(self, qapp, effect_type, direction):
+        """Repopulating the direction combo selected index 0, so an
+        untouched OK turned a fade "out" into "in" and a waterfall "up"
+        into "down" (review fix)."""
+        block = DimmerBlock(start_time=0.0, end_time=4.0,
+                            effect_type=effect_type, direction=direction)
+        dialog = DimmerBlockDialog(block)
+        try:
+            assert dialog.direction_combo.currentText() == direction
+            dialog.accept()
+            assert block.direction == direction
+            assert dialog.applied_change is None
+        finally:
+            dialog.deleteLater()
+
+    def test_dimmer_direction_switch_offers_the_new_set(self, qapp):
+        block = DimmerBlock(start_time=0.0, end_time=4.0,
+                            effect_type="fade", direction="out")
+        dialog = DimmerBlockDialog(block)
+        try:
+            dialog.effect_type_combo.setCurrentText("waterfall")
+            items = [dialog.direction_combo.itemText(i)
+                     for i in range(dialog.direction_combo.count())]
+            assert items == ["down", "up"]
+            assert dialog.direction_combo.currentText() == "down"
+        finally:
+            dialog.deleteLater()
+
     def test_an_edited_field_still_takes_the_spin_box_value(self, qapp):
         block = DimmerBlock(start_time=0.0, end_time=4.0, intensity=173.4)
         dialog = DimmerBlockDialog(block)

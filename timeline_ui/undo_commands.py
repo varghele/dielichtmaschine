@@ -11,11 +11,33 @@ if TYPE_CHECKING:
     from timeline_ui.light_lane_widget import LightLaneWidget
 
 
+def _index_of(blocks, block) -> int:
+    """Index of ``block`` in ``blocks`` by IDENTITY, -1 when absent.
+
+    Blocks are dataclasses, so ``in`` and ``list.remove`` compare by
+    value: two pastes of one clipboard at one time are equal objects,
+    and an equality lookup would take the wrong one out of the lane
+    while the command drops the other one's widget."""
+    for i, b in enumerate(blocks):
+        if b is block:
+            return i
+    return -1
+
+
+def _remove_identical(blocks, block) -> bool:
+    """Remove ``block`` itself (not an equal one); True when it was there."""
+    i = _index_of(blocks, block)
+    if i < 0:
+        return False
+    del blocks[i]
+    return True
+
+
 def _add_block(lane_widget, block) -> None:
     """Put ``block`` back into the lane (under the edit lock, playback
     reads the list) and build its widget (outside the lock)."""
     with TIMELINE_EDIT_LOCK:
-        added = block not in lane_widget.lane.light_blocks
+        added = _index_of(lane_widget.lane.light_blocks, block) < 0
         if added:
             lane_widget.lane.light_blocks.append(block)
     if added:
@@ -26,9 +48,7 @@ def _remove_block(lane_widget, block) -> None:
     """Take ``block`` out of the lane (under the edit lock) and drop its
     widget (outside the lock)."""
     with TIMELINE_EDIT_LOCK:
-        removed = block in lane_widget.lane.light_blocks
-        if removed:
-            lane_widget.lane.light_blocks.remove(block)
+        removed = _remove_identical(lane_widget.lane.light_blocks, block)
     if not removed:
         return
     for widget in list(lane_widget.light_block_widgets):
@@ -64,10 +84,9 @@ class InsertRiffCommand(QUndoCommand):
         # The lane list changes under the edit lock (playback reads it);
         # the widgets are built and torn down outside it.
         with TIMELINE_EDIT_LOCK:
-            removed = [b for b in self.removed_blocks if b in blocks]
-            for block in removed:
-                blocks.remove(block)
-            added = self.new_block not in blocks
+            removed = [b for b in self.removed_blocks
+                       if _remove_identical(blocks, b)]
+            added = _index_of(blocks, self.new_block) < 0
             if added:
                 blocks.append(self.new_block)
         for block in removed:
@@ -84,10 +103,9 @@ class InsertRiffCommand(QUndoCommand):
         """Remove the riff block and restore overlapping blocks."""
         blocks = self.lane_widget.lane.light_blocks
         with TIMELINE_EDIT_LOCK:
-            removed = self.new_block in blocks
-            if removed:
-                blocks.remove(self.new_block)
-            restored = [b for b in self.removed_blocks if b not in blocks]
+            removed = _remove_identical(blocks, self.new_block)
+            restored = [b for b in self.removed_blocks
+                        if _index_of(blocks, b) < 0]
             blocks.extend(restored)
         if removed:
             widget = self._find_widget_for_block(self.new_block)
