@@ -125,3 +125,90 @@ class TestEnvelopeState:
         state = EnvelopeState.capture(block)
         envelope_edit.apply(block, state, "right", 4.0, stretch=False)
         assert (block.start_time, block.end_time) == (2.0, 4.0)
+
+
+class TestRamps:
+    """v1.7 edge ramps (docs/timeline-ramps-plan.md D3): a trim keeps
+    the ramp lengths, clamped to the new duration; a stretch scales
+    them; the snapshot restores them and the crossfade flag."""
+
+    def _ramped(self):
+        block = LightBlock(
+            start_time=0.0, end_time=8.0, effect_name="t",
+            dimmer_blocks=[DimmerBlock(start_time=0.0, end_time=8.0,
+                                       ramp_in=1.0, ramp_out=2.0,
+                                       crossfade=True)],
+            colour_blocks=[ColourBlock(start_time=0.0, end_time=4.0,
+                                       ramp_in=0.5)],
+            movement_blocks=[MovementBlock(start_time=0.0, end_time=8.0,
+                                           crossfade=True)])
+        return block, EnvelopeState.capture(block)
+
+    def test_trim_keeps_ramp_lengths(self):
+        block, state = self._ramped()
+        envelope_edit.apply(block, state, "right", 6.0, stretch=False)
+        dimmer = block.dimmer_blocks[0]
+        assert (dimmer.start_time, dimmer.end_time) == (0.0, 6.0)
+        assert (dimmer.ramp_in, dimmer.ramp_out) == (1.0, 2.0)
+        assert block.colour_blocks[0].ramp_in == 0.5
+
+    def test_trim_clamps_ramps_to_the_new_duration(self):
+        block, state = self._ramped()
+        envelope_edit.apply(block, state, "right", 1.5, stretch=False)
+        dimmer = block.dimmer_blocks[0]
+        # 1 + 2 s of ramps on a 1.5 s block: scaled to 0.5 + 1.0
+        assert dimmer.ramp_in == pytest.approx(0.5)
+        assert dimmer.ramp_out == pytest.approx(1.0)
+
+    def test_stretch_scales_ramps(self):
+        block, state = self._ramped()
+        envelope_edit.apply(block, state, "right", 16.0, stretch=True)
+        dimmer = block.dimmer_blocks[0]
+        assert (dimmer.ramp_in, dimmer.ramp_out) == (pytest.approx(2.0),
+                                                     pytest.approx(4.0))
+        assert block.colour_blocks[0].ramp_in == pytest.approx(1.0)
+
+    def test_left_stretch_scales_ramps(self):
+        block, state = self._ramped()
+        envelope_edit.apply(block, state, "left", 4.0, stretch=True)
+        assert block.dimmer_blocks[0].ramp_in == pytest.approx(0.5)
+
+    def test_restore_brings_back_ramps_and_flag(self):
+        block, state = self._ramped()
+        envelope_edit.apply(block, state, "right", 16.0, stretch=True)
+        block.dimmer_blocks[0].crossfade = False
+        state.restore(block)
+        dimmer = block.dimmer_blocks[0]
+        assert (dimmer.ramp_in, dimmer.ramp_out, dimmer.crossfade) == \
+            (1.0, 2.0, True)
+        assert block.movement_blocks[0].crossfade is True
+
+    def test_every_step_starts_from_the_snapshot_ramps(self):
+        block, state = self._ramped()
+        envelope_edit.apply(block, state, "right", 16.0, stretch=True)
+        envelope_edit.apply(block, state, "right", 4.0, stretch=True)
+        assert block.dimmer_blocks[0].ramp_in == pytest.approx(0.5)
+
+    def test_movement_has_no_ramp_fields_after_edits(self):
+        block, state = self._ramped()
+        envelope_edit.apply(block, state, "right", 16.0, stretch=True)
+        assert not hasattr(block.movement_blocks[0], "ramp_in")
+
+    def test_undo_command_restores_ramps(self):
+        """The envelope-edit undo step (one already-applied
+        EnvelopeEditCommand per drag) brings the ramps back with the
+        intervals, and redo re-applies them."""
+        import types
+        from timeline_ui.undo_commands import EnvelopeEditCommand
+        block, state = self._ramped()
+        envelope_edit.apply(block, state, "right", 16.0, stretch=True)
+        command = EnvelopeEditCommand(
+            types.SimpleNamespace(light_block_widgets=[]), block, state,
+            EnvelopeState.capture(block))
+        command.redo()                  # the push-time redo is skipped
+        assert block.dimmer_blocks[0].ramp_in == pytest.approx(2.0)
+        command.undo()
+        assert (block.dimmer_blocks[0].ramp_in,
+                block.dimmer_blocks[0].ramp_out) == (1.0, 2.0)
+        command.redo()
+        assert block.dimmer_blocks[0].ramp_out == pytest.approx(4.0)

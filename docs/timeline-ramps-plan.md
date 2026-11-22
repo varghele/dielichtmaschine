@@ -483,6 +483,41 @@ user can find and convert them.
   pieces (`compile.py:256`, deepcopy: a cut edge drops its ramp),
   `EnvelopeState` capture/restore. Never through raw YAML.
 
+### D9. Stage 1 refinements (2026-11-22, while building the sampler)
+
+Small points D2-D4 left open, settled in `utils/timeline_sampling.py`
+and pinned by `tests/unit/test_timeline_sampling.py`:
+
+- **Fields per type.** `ramp_in` / `ramp_out` exist on Dimmer and Colour
+  blocks only; Movement gets just `crossfade` (D3: no movement edge
+  ramps), Special neither. The sampler reads ramps with a 0 default, so
+  every type goes through the same resolve.
+- **Predecessor rule.** The block a crossfade block fades over is the
+  topmost block below it in the stack whose end is after its start, and
+  only when that block starts strictly earlier and ends strictly inside
+  it. A shared start or a containment is no crossfade (the flag is inert
+  and the block's own ramps apply).
+- **No double dip, whole ramp out.** The predecessor's `ramp_out` is
+  disregarded ENTIRELY once a crossfade block covers its tail, not only
+  inside the overlap: a ramp out longer than the overlap would otherwise
+  dip before the overlap and jump back up at its start.
+- **Crossfade plus own ramp out.** The crossfade keeps the full overlap
+  as its ramp in; the block's own `ramp_out` is clamped to what is left
+  of the block (never the proportional scale-down, which would shorten
+  the crossfade and break the segue).
+- **A channel only the block beneath writes.** SCALE fades it toward 0
+  (the upper block counts as writing 0); LERP and SNAP keep the value
+  beneath below the halfway weight and drop the channel from there on
+  (there is no endpoint to interpolate to). Unknown channel kinds blend
+  as SNAP, so nothing discrete is ever smeared; `iris` is LERP.
+- **Overlap kinds.** `find_overlaps` classifies every positive-length
+  pair as CONTAINED (the lower block ends at or after the upper one),
+  CROSSFADE (flagged head overlap) or HARD_CUT (unflagged head overlap).
+  The load warning and the census count CONTAINED and HARD_CUT as the
+  overlaps no flag covers (both changed meaning with D5); the warning is
+  English like the other config-load entries (`user_warnings` are not
+  translated, see the i18n done-note).
+
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -620,4 +655,16 @@ directory shows ZERO pixel difference.
 
 - 2026-11-22: plan written from the trace at `60cab6f`; decisions D4
   (crossfade flag) and D5 (legacy overlap rule) await the user's
-  confirmation. Stages 1-4 not started.
+  confirmation.
+- 2026-11-22: stage 1 landed (commit `feat(timeline): ...` on
+  `v1.7-timeline-ergonomics`, see `git log --grep "ramp fields"`):
+  model fields and riff conversion, `envelope_edit` ramps, the sampler
+  `utils/timeline_sampling.py`, the load warning and
+  `scripts/overlap_census.py`; refinements recorded as D9. D4 and D5
+  were built as written, still unconfirmed by the user; stage 1 does not
+  depend on them for output (nothing reads the fields yet). Gates:
+  unit, e2e, visual (serial) green; rig and show export hashes identical
+  to the baselines; every demo and fixture re-saves byte-identical
+  (compared against a save from `3023186`: only the random lane ids of
+  lanes saved without one differ, as on every load). Stages 2-4 not
+  started.

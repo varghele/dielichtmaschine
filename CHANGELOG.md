@@ -54,6 +54,26 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   catalog with `lrelease` (there is no language picker yet). Export output
   is unchanged.
 
+- **Timeline blocks can store fade lengths and a crossfade flag (v1.7,
+  groundwork).** Dimmer and colour blocks carry `ramp_in` / `ramp_out` in
+  seconds, and dimmer, colour and movement blocks a `crossfade` flag; riff
+  blocks store the fades in beats (`ramp_in_beats` / `ramp_out_beats`) and
+  convert them through the song's tempo map on insertion, and Save as Riff
+  converts back. Nothing plays, exports or draws them yet, and nothing in the
+  interface sets them yet: they are the data model for the fades and
+  crossfades of `docs/timeline-ramps-plan.md`. The keys are written only
+  when set, so every existing project saves byte for byte as before, with no
+  schema step; an older build opening a file that has fades drops them on
+  its next save. Envelope trim keeps a block's fade lengths (shortened to fit
+  a shorter block) and stretch scales them; undo restores them. A new
+  `utils/timeline_sampling.py` holds the one rule both playback and the
+  export will use: blocks of one lane sub-lane stack by start time and each
+  fades over what is beneath it. Loading a project now adds one Help >
+  Warnings line per song that has blocks overlapping in one sub-lane without
+  a crossfade (none of the demos do), and `scripts/overlap_census.py` counts
+  such overlaps in any project file. Export output and native playback are
+  unchanged.
+
 ### Changed
 
 - **UI colours come from the theme tokens.** The hard-coded chrome colours

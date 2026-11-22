@@ -16,6 +16,12 @@ sublane blocks (decision 2026-10-13):
 
 Every drag step is computed from the snapshot taken at mouse press, so
 switching between trim and stretch mid-drag just changes the result.
+
+v1.7 edge ramps (docs/timeline-ramps-plan.md D3): the snapshot carries
+each block's ramp_in / ramp_out and crossfade flag, so undo restores
+them. A trim keeps the ramp lengths (Reaper keeps fade lengths on a
+trim), clamped to the block's new duration; a stretch scales them with
+the block.
 Qt-free; the caller holds utils.timeline_edit_lock around ``apply``.
 """
 
@@ -23,6 +29,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
+
+from utils.timeline_sampling import clamp_ramps
 
 SUBLANE_LISTS = ("dimmer_blocks", "colour_blocks", "movement_blocks",
                  "special_blocks")
@@ -33,15 +41,32 @@ MIN_DURATION = 0.1
 
 _EPS = 1e-9
 
+# Per-block fields the snapshot carries besides the interval (absent on
+# block types without them: movement has no ramps, special neither).
+RAMP_FIELDS = ("ramp_in", "ramp_out", "crossfade")
+
+
+def _ramp_snapshot(sub) -> Dict[str, object]:
+    return {name: getattr(sub, name) for name in RAMP_FIELDS
+            if hasattr(sub, name)}
+
+
+def _set_ramps(sub, ramp_in: float, ramp_out: float) -> None:
+    if hasattr(sub, "ramp_in"):
+        sub.ramp_in = ramp_in
+        sub.ramp_out = ramp_out
+
 
 @dataclass
 class EnvelopeState:
-    """A light block's envelope plus every sublane block's interval and
-    list membership. Restoring it brings back the SAME block objects
-    (deleted ones included), so playback identity survives undo."""
+    """A light block's envelope plus every sublane block's interval,
+    ramps, crossfade flag and list membership. Restoring it brings back
+    the SAME block objects (deleted ones included), so playback identity
+    survives undo."""
     start: float
     end: float
     sublanes: Dict[str, List[Tuple[object, float, float]]]
+    ramps: Dict[int, Dict[str, object]] = None
 
     @classmethod
     def capture(cls, block) -> "EnvelopeState":
@@ -49,13 +74,19 @@ class EnvelopeState:
             start=block.start_time, end=block.end_time,
             sublanes={name: [(sub, sub.start_time, sub.end_time)
                              for sub in getattr(block, name)]
-                      for name in SUBLANE_LISTS})
+                      for name in SUBLANE_LISTS},
+            ramps={id(sub): _ramp_snapshot(sub)
+                   for name in SUBLANE_LISTS
+                   for sub in getattr(block, name)})
 
     def restore(self, block) -> None:
+        ramps = self.ramps or {}
         for name, entries in self.sublanes.items():
             for sub, start, end in entries:
                 sub.start_time = start
                 sub.end_time = end
+                for field_name, value in ramps.get(id(sub), {}).items():
+                    setattr(sub, field_name, value)
             setattr(block, name, [sub for sub, _, _ in entries])
         block.start_time = self.start
         block.end_time = self.end
@@ -102,6 +133,9 @@ def apply(block, state: EnvelopeState, edge: str, new_time: float,
                 start = anchor + (sub.start_time - anchor) * scale
                 end = anchor + (sub.end_time - anchor) * scale
                 sub.start_time, sub.end_time = min(start, end), max(start, end)
+                if hasattr(sub, "ramp_in"):
+                    _set_ramps(sub, sub.ramp_in * abs(scale),
+                               sub.ramp_out * abs(scale))
     else:
         win_lo, win_hi = (new_time, hi) if edge == "left" else (lo, new_time)
         for name in SUBLANE_LISTS:
@@ -111,6 +145,10 @@ def apply(block, state: EnvelopeState, edge: str, new_time: float,
                     continue                    # wholly outside: dropped
                 sub.start_time = max(sub.start_time, win_lo)
                 sub.end_time = min(sub.end_time, win_hi)
+                if hasattr(sub, "ramp_in"):
+                    _set_ramps(sub, *clamp_ramps(
+                        sub.ramp_in, sub.ramp_out,
+                        sub.end_time - sub.start_time))
                 kept.append(sub)
             setattr(block, name, kept)
 

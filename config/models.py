@@ -312,6 +312,32 @@ class FixtureGroupCapabilities:
         )
 
 
+def _write_ramp_keys(block, d: Dict, beats: bool = False) -> Dict:
+    """Add the v1.7 edge-ramp and crossfade keys to ``d`` only when set
+    (docs/timeline-ramps-plan.md D8): a block without ramps serializes
+    exactly as before, so existing files re-save byte-identical and the
+    compact serializer's template keys do not change."""
+    suffix = "_beats" if beats else ""
+    for name in ("ramp_in", "ramp_out"):
+        value = getattr(block, name + suffix, 0.0)
+        if value and value > 0:
+            d[name + suffix] = value
+    if getattr(block, "crossfade", False):
+        d["crossfade"] = True
+    return d
+
+
+def _ramp_kwargs(data: Dict, ramps: bool = True, beats: bool = False) -> Dict:
+    """from_dict counterpart of _write_ramp_keys: absent keys default to
+    no ramp and no crossfade."""
+    suffix = "_beats" if beats else ""
+    kwargs = {"crossfade": bool(data.get("crossfade", False))}
+    if ramps:
+        kwargs["ramp_in" + suffix] = float(data.get("ramp_in" + suffix, 0.0) or 0.0)
+        kwargs["ramp_out" + suffix] = float(data.get("ramp_out" + suffix, 0.0) or 0.0)
+    return kwargs
+
+
 @dataclass
 class DimmerBlock:
     """Dimmer sublane block - controls intensity and shutter effects."""
@@ -327,6 +353,12 @@ class DimmerBlock:
     phase_offset_per_fixture: bool = False  # Per-fixture phase spread (pulse)
     build_fraction: float = 0.7  # Build portion of cascade (0.0-1.0)
     modified: bool = False  # True if user edited this block after riff insertion
+    # v1.7 edge ramps (docs/timeline-ramps-plan.md D1/D3): seconds, like
+    # start_time/end_time; 0 = hard edge. crossfade: this block fades
+    # over the block it overlaps at its head (D4), set by the editor.
+    ramp_in: float = 0.0
+    ramp_out: float = 0.0
+    crossfade: bool = False
 
     def to_dict(self) -> Dict:
         d = {
@@ -348,7 +380,7 @@ class DimmerBlock:
             d["phase_offset_per_fixture"] = self.phase_offset_per_fixture
         if self.build_fraction != 0.7:
             d["build_fraction"] = self.build_fraction
-        return d
+        return _write_ramp_keys(self, d)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'DimmerBlock':
@@ -365,6 +397,7 @@ class DimmerBlock:
             phase_offset_per_fixture=data.get("phase_offset_per_fixture", False),
             build_fraction=data.get("build_fraction", 0.7),
             modified=data.get("modified", False),
+            **_ramp_kwargs(data),
         )
 
 
@@ -404,6 +437,11 @@ class ColourBlock:
     # compile re-resolve into literals. "" = literal-only block.
     palette_role: str = ""
 
+    # v1.7 edge ramps and crossfade flag (see DimmerBlock).
+    ramp_in: float = 0.0
+    ramp_out: float = 0.0
+    crossfade: bool = False
+
     def to_dict(self) -> Dict:
         data = {
             "start_time": self.start_time,
@@ -427,7 +465,7 @@ class ColourBlock:
         }
         if self.palette_role:
             data["palette_role"] = self.palette_role
-        return data
+        return _write_ramp_keys(self, data)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'ColourBlock':
@@ -450,7 +488,8 @@ class ColourBlock:
             value=data.get("value", 0.0),
             color_wheel_position=data.get("color_wheel_position", 0),
             modified=data.get("modified", False),
-            palette_role=data.get("palette_role", "")
+            palette_role=data.get("palette_role", ""),
+            **_ramp_kwargs(data),
         )
 
 
@@ -508,8 +547,12 @@ class MovementBlock:
 
     modified: bool = False  # True if user edited this block after riff insertion
 
+    # v1.7: movement crossfades on overlap but has NO edge ramps
+    # (docs/timeline-ramps-plan.md D3: a position has nothing to fade to).
+    crossfade: bool = False
+
     def to_dict(self) -> Dict:
-        return {
+        return _write_ramp_keys(self, {
             "start_time": self.start_time,
             "end_time": self.end_time,
             "pan": self.pan,
@@ -534,7 +577,7 @@ class MovementBlock:
             "target_point": (list(self.target_point)
                              if self.target_point else None),
             "modified": self.modified
-        }
+        })
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'MovementBlock':
@@ -562,7 +605,8 @@ class MovementBlock:
             target_plane_name=data.get("target_plane_name"),
             target_point=(list(data["target_point"])
                           if data.get("target_point") else None),
-            modified=data.get("modified", False)
+            modified=data.get("modified", False),
+            **_ramp_kwargs(data, ramps=False),
         )
 
 
@@ -623,9 +667,14 @@ class RiffDimmerBlock:
     iris: float = 255.0
     effect_type: str = "static"
     effect_speed: str = "1"
+    # v1.7 edge ramps in BEATS (riffs are beat-native, plan D1);
+    # Riff.to_light_block converts through the song's tempo map.
+    ramp_in_beats: float = 0.0
+    ramp_out_beats: float = 0.0
+    crossfade: bool = False
 
     def to_dict(self) -> Dict:
-        return {
+        return _write_ramp_keys(self, {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "intensity": self.intensity,
@@ -633,7 +682,7 @@ class RiffDimmerBlock:
             "iris": self.iris,
             "effect_type": self.effect_type,
             "effect_speed": self.effect_speed
-        }
+        }, beats=True)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffDimmerBlock':
@@ -644,7 +693,8 @@ class RiffDimmerBlock:
             strobe_speed=data.get("strobe_speed", 0.0),
             iris=data.get("iris", 255.0),
             effect_type=data.get("effect_type", "static"),
-            effect_speed=data.get("effect_speed", "1")
+            effect_speed=data.get("effect_speed", "1"),
+            **_ramp_kwargs(data, beats=True),
         )
 
 
@@ -670,9 +720,13 @@ class RiffColourBlock:
     saturation: float = 0.0
     value: float = 0.0
     color_wheel_position: int = 0
+    # v1.7 edge ramps in beats (see RiffDimmerBlock).
+    ramp_in_beats: float = 0.0
+    ramp_out_beats: float = 0.0
+    crossfade: bool = False
 
     def to_dict(self) -> Dict:
-        return {
+        return _write_ramp_keys(self, {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "color_mode": self.color_mode,
@@ -690,7 +744,7 @@ class RiffColourBlock:
             "saturation": self.saturation,
             "value": self.value,
             "color_wheel_position": self.color_wheel_position
-        }
+        }, beats=True)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffColourBlock':
@@ -711,7 +765,8 @@ class RiffColourBlock:
             hue=data.get("hue", 0.0),
             saturation=data.get("saturation", 0.0),
             value=data.get("value", 0.0),
-            color_wheel_position=data.get("color_wheel_position", 0)
+            color_wheel_position=data.get("color_wheel_position", 0),
+            **_ramp_kwargs(data, beats=True),
         )
 
 
@@ -739,9 +794,10 @@ class RiffMovementBlock:
     lissajous_ratio: str = "1:2"
     phase_offset_enabled: bool = False
     phase_offset_degrees: float = 0.0
+    crossfade: bool = False  # v1.7: crossfade only, no edge ramps
 
     def to_dict(self) -> Dict:
-        return {
+        return _write_ramp_keys(self, {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "pan": self.pan,
@@ -761,7 +817,7 @@ class RiffMovementBlock:
             "lissajous_ratio": self.lissajous_ratio,
             "phase_offset_enabled": self.phase_offset_enabled,
             "phase_offset_degrees": self.phase_offset_degrees
-        }
+        }, beats=True)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffMovementBlock':
@@ -784,7 +840,8 @@ class RiffMovementBlock:
             tilt_amplitude=data.get("tilt_amplitude", 50.0),
             lissajous_ratio=data.get("lissajous_ratio", "1:2"),
             phase_offset_enabled=data.get("phase_offset_enabled", False),
-            phase_offset_degrees=data.get("phase_offset_degrees", 0.0)
+            phase_offset_degrees=data.get("phase_offset_degrees", 0.0),
+            **_ramp_kwargs(data, ramps=False, beats=True),
         )
 
 
@@ -1056,6 +1113,24 @@ class Riff:
 
             return current_time
 
+        def ramp_seconds(rb) -> Dict:
+            """The riff block's beat ramps as seconds through the same
+            tempo map as its edges: ramp in = time(start + beats) -
+            time(start), ramp out = time(end) - time(end - beats)."""
+            kwargs = {"crossfade": rb.crossfade}
+            if not hasattr(rb, "ramp_in_beats"):
+                return kwargs
+            ramp_in = ramp_out = 0.0
+            if rb.ramp_in_beats > 0:
+                ramp_in = (beat_to_time(rb.start_beat + rb.ramp_in_beats)
+                           - beat_to_time(rb.start_beat))
+            if rb.ramp_out_beats > 0:
+                ramp_out = (beat_to_time(rb.end_beat)
+                            - beat_to_time(rb.end_beat - rb.ramp_out_beats))
+            kwargs["ramp_in"] = max(0.0, ramp_in)
+            kwargs["ramp_out"] = max(0.0, ramp_out)
+            return kwargs
+
         # Convert dimmer blocks
         dimmer_blocks = []
         for rb in self.dimmer_blocks:
@@ -1067,7 +1142,8 @@ class Riff:
                 iris=rb.iris,
                 effect_type=rb.effect_type,
                 effect_speed=rb.effect_speed,
-                modified=False
+                modified=False,
+                **ramp_seconds(rb),
             ))
 
         # Convert colour blocks
@@ -1091,7 +1167,8 @@ class Riff:
                 saturation=rb.saturation,
                 value=rb.value,
                 color_wheel_position=rb.color_wheel_position,
-                modified=False
+                modified=False,
+                **ramp_seconds(rb),
             ))
 
         # Convert movement blocks
@@ -1117,7 +1194,8 @@ class Riff:
                 lissajous_ratio=rb.lissajous_ratio,
                 phase_offset_enabled=rb.phase_offset_enabled,
                 phase_offset_degrees=rb.phase_offset_degrees,
-                modified=False
+                modified=False,
+                **ramp_seconds(rb),
             ))
 
         # Convert special blocks
@@ -2047,6 +2125,20 @@ class Configuration:
         if 'songs' in data:
             for song_name, song_data in data['songs'].items():
                 songs[song_name] = Song.from_dict(song_name, song_data)
+
+        # v1.7 (docs/timeline-ramps-plan.md D5): same-sublane overlaps
+        # without a crossfade flag follow the "latest start wins while
+        # active" rule. List them once per song so they can be found
+        # and converted; a file without overlaps reports nothing.
+        from utils.timeline_sampling import legacy_overlap_count
+        for song_name, song in songs.items():
+            overlaps = legacy_overlap_count(song)
+            if overlaps:
+                user_warnings.warn(
+                    f"Song '{song_name}': {overlaps} overlapping "
+                    f"block(s) in one sublane without a crossfade "
+                    f"(the later block wins while it plays)",
+                    category="config-load")
 
         # Handle setlist. Configs that predate setlists (legacy `shows:`
         # files) get one synthesized from the sorted song names: manual

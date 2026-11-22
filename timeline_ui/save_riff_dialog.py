@@ -167,6 +167,15 @@ class SaveRiffDialog(QDialog):
             offset_seconds = time - block_start
             return offset_seconds / seconds_per_beat
 
+        def ramp_beats(block) -> dict:
+            """Seconds ramps back to beats at the dialog's tempo, the
+            same constant-BPM conversion as the block edges (v1.7)."""
+            kwargs = {"crossfade": getattr(block, "crossfade", False)}
+            if hasattr(block, "ramp_in"):
+                kwargs["ramp_in_beats"] = block.ramp_in / seconds_per_beat
+                kwargs["ramp_out_beats"] = block.ramp_out / seconds_per_beat
+            return kwargs
+
         # Convert dimmer blocks
         dimmer_blocks = []
         for db in self.block.dimmer_blocks:
@@ -177,7 +186,8 @@ class SaveRiffDialog(QDialog):
                 strobe_speed=db.strobe_speed,
                 iris=db.iris,
                 effect_type=db.effect_type,
-                effect_speed=db.effect_speed
+                effect_speed=db.effect_speed,
+                **ramp_beats(db),
             ))
 
         # Convert colour blocks
@@ -200,7 +210,8 @@ class SaveRiffDialog(QDialog):
                 hue=cb.hue,
                 saturation=cb.saturation,
                 value=cb.value,
-                color_wheel_position=cb.color_wheel_position
+                color_wheel_position=cb.color_wheel_position,
+                **ramp_beats(cb),
             ))
 
         # Convert movement blocks
@@ -225,7 +236,8 @@ class SaveRiffDialog(QDialog):
                 tilt_amplitude=mb.tilt_amplitude,
                 lissajous_ratio=mb.lissajous_ratio,
                 phase_offset_enabled=mb.phase_offset_enabled,
-                phase_offset_degrees=mb.phase_offset_degrees
+                phase_offset_degrees=mb.phase_offset_degrees,
+                **ramp_beats(mb),
             ))
 
         # Convert special blocks
