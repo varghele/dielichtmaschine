@@ -916,7 +916,8 @@ native stays as it is.
   exports change (CHANGELOG names the counts); everything else is
   byte-identical. Census: 0 mismatching instants in every file, the
   Sunstrip exclusion removed (SBD before: 11577 instants in 59
-  envelopes). Yoke pan/tilt is the one difference left (D17).
+  envelopes). Yoke pan/tilt is the one difference left: planned in
+  `docs/yoke-export-parity-plan.md`.
 
 ## Stages
 
