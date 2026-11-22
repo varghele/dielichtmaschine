@@ -13,6 +13,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Added
 
+- **Yoke parity census for developers.** `scripts/yoke_parity_census.py`
+  compares the exported pan/tilt of every mover with a real yoke (coarse and
+  fine) with what native output puts on the wire, at every export sample
+  instant, and counts the full-turn and half-turn pan swings on each side
+  (`docs/yoke-export-parity-plan.md`, Stage 0, which records the baseline).
+  Run it as `python scripts/yoke_parity_census.py [FILES...]`; without
+  files it covers the demo shows, the reference project and the test
+  fixtures. Nothing in the app or the export changes.
+
 - **Project files carry a schema version.** Every save (`.lms`, YAML and the
   crash-recovery autosave) now writes one extra top-level line,
   `schema_version: 2`; apart from the dropped movement key below (see

@@ -1,6 +1,7 @@
 # Yoke pan/tilt: export parity with native output (plan, 2026-11-22)
 
-Status: PLAN, nothing implemented. Follows D16 of
+Status: all stages approved by the user (2026-11-22). Stage 0 done
+(see the Status log at the end). Follows D16 of
 `docs/timeline-ramps-plan.md`: after it, pan/tilt of yoke-converted
 movers is the one place where the `.qxw` export and the app's own output
 still differ. Everything else matches native exactly at every export
@@ -45,7 +46,8 @@ These figures compare the export with the native WIRE frame (the
 arbiter's conversion applied to the native frame) at every export
 sample instant of every movement envelope. The scratch scripts were
 `yoke_census.py`, `jumps.py` and `probe_big.py`. Stage 0 commits a
-version of them.
+version of them (`scripts/yoke_parity_census.py`); its baseline, which
+reproduces this table, is under Stage 0 below.
 
 | File | Mover | Pan exact / ±1 / more | Tilt exact / ±1 / more |
 |---|---|---|---|
@@ -91,6 +93,64 @@ copy.
     version first read the first song's player and invented large SBD
     differences.
 - Record today's numbers in this doc as the baseline.
+
+**Baseline (2026-11-22, `scripts/yoke_parity_census.py` at the Stage 0
+commit, Linux machine, no GDTF files resolved: every mover is its
+`custom_fixtures/` .qxf with the synthetic yoke).** Coarse byte, export
+minus wire, at every sample instant of every export Sequence with a
+movement block (envelope and lane path). "exact16" is coarse and fine
+equal; the error is the 16-bit distance in degrees at the map's range.
+Swings are pan jumps between consecutive steps of one Sequence: full
+turn 270 degrees or more (the other alias of the 540 degree pan), half
+turn 120 to 270 degrees (the pan swinging round while the beam passes
+near the pan axis, tilt unchanged; measured 150 to 210 degrees), per
+side and how many land on the same step on both sides.
+
+| File | Mover | Axis | n | exact / ±1 / more | exact16 | mean / max deg |
+|---|---|---|---|---|---|---|
+| SBD_touring (no fine) | Hero Spot 60 | pan | 17160 | 9721 / 7109 / 330 | 9721 | 7.73 / 356.49 |
+| | | tilt | 17160 | 4548 / 1974 / 10638 | 4548 | 1.01 / 1.48 |
+| band_midsize | MAC Aura | pan | 682 | 323 / 274 / 85 | 0 | 5.53 / 181.57 |
+| | | tilt | 682 | 154 / 328 / 200 | 144 | 1.14 / 4.27 |
+| | Hero Spot 60 | pan | 1588 | 566 / 978 / 44 | 0 | 7.36 / 358.59 |
+| | | tilt | 1588 | 94 / 516 / 978 | 90 | 1.14 / 3.16 |
+| club_band | Hero Spot 60 | pan | 782 | 320 / 425 / 37 | 0 | 11.10 / 358.59 |
+| | | tilt | 782 | 84 / 264 / 434 | 84 | 0.92 / 3.16 |
+| dj_edm | MagicBlade R | pan | 4072 | 1342 / 2472 / 258 | 0 | 8.07 / 358.59 |
+| | | tilt | 4072 | 1770 / 522 / 1780 | 0 | 3.66 / 7.73 |
+| | MAC Aura | pan | 1612 | 721 / 654 / 237 | 0 | 4.74 / 359.51 |
+| | | tilt | 1612 | 132 / 982 / 498 | 126 | 1.30 / 4.27 |
+| festival_mainstage | MagicBlade R | pan | 8012 | 2483 / 4891 / 638 | 0 | 8.52 / 361.05 |
+| | | tilt | 8012 | 2578 / 1050 / 4384 | 0 | 4.29 / 7.73 |
+| | MAC Aura | pan | 3224 | 720 / 1634 / 870 | 0 | 5.70 / 358.47 |
+| | | tilt | 3224 | 26 / 1396 / 1802 | 0 | 2.14 / 4.27 |
+| | Hero Spot 60 | pan | 8200 | 3288 / 4415 / 497 | 719 | 19.34 / 360.70 |
+| | | tilt | 8200 | 77 / 4126 / 3997 | 57 | 1.06 / 3.16 |
+| legacy_band_midsize | (as band_midsize) | | | | | |
+| ramps_crossfade | Hero Spot 60 | pan | 102 | 66 / 36 / 0 | 0 | 1.38 / 2.11 |
+| | | tilt | 102 | 54 / 18 / 30 | 54 | 0.31 / 0.94 |
+
+`theatre_static` has no movers.
+
+| File | Mover | Full turns native / export / same step | Half turns native / export / same step |
+|---|---|---|---|
+| SBD_touring | Hero Spot 60 | 244 / 244 / 0 | 0 / 0 / 0 |
+| band_midsize | MAC Aura | 8 / 8 / 8 | 44 / 44 / 28 |
+| | Hero Spot 60 | 8 / 10 / 0 | 32 / 32 / 6 |
+| club_band | Hero Spot 60 | 5 / 5 / 0 | 16 / 16 / 0 |
+| dj_edm | MagicBlade R | 36 / 36 / 0 | 88 / 82 / 62 |
+| | MAC Aura | 24 / 24 / 17 | 88 / 88 / 72 |
+| festival_mainstage | MagicBlade R | 47 / 42 / 25 | 148 / 148 / 28 |
+| | MAC Aura | 3 / 13 / 0 | 36 / 36 / 0 |
+| | Hero Spot 60 | 30 / 42 / 12 | 79 / 81 / 5 |
+| legacy_band_midsize | (as band_midsize) | | |
+| ramps_crossfade | Hero Spot 60 | 2 / 2 / 2 | 0 / 0 / 0 |
+
+Two findings beyond the table above it: `ramps_crossfade.lms` has a
+converted mover too (102 samples, not all exact), so Stage 1 is
+expected to change its export hash as well, contrary to item 6 below;
+and the half turns are a second kind of mid-figure swing next to the
+full-turn aliases, for Stage 3 to look at.
 
 ### Stage 1: one wire conversion for both sides (export only)
 
@@ -204,3 +264,27 @@ fixtures that have fine channels.
 - Fixtures with fine channels the export never wrote before: an
   older QLC+ workspace imported over a new export keeps the fine
   channels at 0. Nothing to migrate, but say so in the CHANGELOG.
+
+## Status log
+
+- 2026-11-22, Stage 0: `scripts/yoke_parity_census.py` committed, the
+  baseline above recorded. It wraps the two step generators of the
+  export (`generate_unified_sequence_steps` and
+  `generate_lane_segment_steps`), so it covers the lane-sampled path
+  too, and renders native with a `DMXManager` per song (the song
+  structure the export caller holds), converted by the arbiter's own
+  `_hardware_frame`. A FadeIn step is compared where it reaches its
+  values (the end of its fade). Design decisions: only movers the
+  arbiter rewrites are counted (a resolved yoke chain or an inverted
+  pan/tilt); the swing thresholds are 270 degrees (full turn) and 120
+  degrees (half turn), chosen from the measured jump sizes (none
+  between 30 and 150 degrees in `club_band` and
+  `festival_mainstage`); native renders with
+  `emit_safe_idle=False`, like the parity tests. Its pan/tilt coarse
+  figures match the scratch census exactly. Test:
+  `tests/unit/test_yoke_parity_census.py` (runs the census on
+  `tests/fixtures/ramps_crossfade.lms`; the oracle case is an
+  invert-only mover at two tempos, exact on every sample, which fails
+  when the census renders with the first song's manager or samples
+  off the step instant). No behaviour change: rig and show export
+  hashes unchanged.
