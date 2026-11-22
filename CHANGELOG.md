@@ -299,6 +299,26 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   dimmed to that share. The app's own output (playback, Live, Render
   Video) is unchanged.
 
+- **Every dimmer channel of a fixture follows the dimmer in the QLC+
+  export, like in the app.** The app drives all of a fixture's intensity
+  channels as dimmers: both dimmer presets, and a channel of the
+  Intensity group without a preset (the MagicBlade R's "Color Presets
+  Dimmer"). The export wrote only the first dimmer preset, so that
+  channel stayed dark in QLC+. A fixture with several dimmer channels
+  also runs its effect with one value per channel, as in the app, so a
+  sparkle twinkles each channel on its own (the export wrote the first
+  value to all of them). This changes the exported `.qxw` of
+  `demos/shows/dj_edm.lms` (7 of 33 effects, 453 steps, 3190 values) and
+  `festival_mainstage.lms` (14 of 61 effects, 788 steps, 7218 values),
+  both for the MagicBlade R, and of `demos/reference/SBD_touring.yaml`
+  (59 of 846 effects, 11577 steps, 206751 values: the Sunstrip Active's
+  sparkle); step counts and timing are unchanged. The other demo shows,
+  the demo rigs, `tests/fixtures/legacy_band_midsize.yaml` and
+  `tests/fixtures/ramps_crossfade.lms` export byte-identically. The app
+  now counts a channel listed under a dimmer preset and the Intensity
+  group once, not as two dimmer channels; no shipped definition has
+  such a channel, so its output is unchanged.
+
 - **An effect that plays past a tempo change keeps the new tempo in the
   QLC+ export.** An effect without fades ran in the export at the tempo of
   the song part it starts in, while the app's own output reads the tempo

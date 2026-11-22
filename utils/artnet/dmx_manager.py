@@ -126,7 +126,10 @@ class FixtureChannelMap:
 
         # Store channel mappings (property -> list of channel offsets)
         # Include "Intensity" group for fixtures that use that naming
-        self.dimmer_channels = self._get_channel_offsets(channels_dict, ["IntensityMasterDimmer", "IntensityDimmer", "Intensity"])
+        # Each channel once: a channel matching a dimmer preset AND the
+        # "Intensity" group would otherwise count as two segments (the
+        # export's dimmer_channels follows the same rule).
+        self.dimmer_channels = list(dict.fromkeys(self._get_channel_offsets(channels_dict, ["IntensityMasterDimmer", "IntensityDimmer", "Intensity"])))
         self.red_channels = self._get_channel_offsets(channels_dict, ["IntensityRed"])
         self.green_channels = self._get_channel_offsets(channels_dict, ["IntensityGreen"])
         self.blue_channels = self._get_channel_offsets(channels_dict, ["IntensityBlue"])

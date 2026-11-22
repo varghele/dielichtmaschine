@@ -889,6 +889,34 @@ levels like 208.675), the reference has whole levels.
   (group Intensity, no preset): native drives it as a dimmer
   (`get_channels_by_property` matches the group), the export writes only
   the preset dimmer, 10392 values in `dj_edm` and `festival_mainstage`.
+  Closed by D16.
+
+### D16. The export drives every native dimmer channel (2026-11-22, user decision)
+
+The user's call on the D15 leftover: the export follows the dimmer,
+native stays as it is.
+
+- **The list.** `unified_sequence.dimmer_channels` gives the native
+  list, `FixtureChannelMap.dimmer_channels`: both dimmer presets and the
+  "Intensity" GROUP, in that order (`_ALL_PRESETS` now asks for the
+  group). The export used to write only the first dimmer preset present.
+  The blend class table and the pixel-bar segment class use the same
+  list.
+- **Several dimmer channels on a non-segmented fixture.** Native runs
+  the effect with one segment per dimmer channel and writes each channel
+  its own value (sparkle), the block level past the list.
+  `_multi_dimmer_plan` does the same. This also closes the Sunstrip
+  Active difference the earlier censuses excluded (SBD: typed as a
+  plain fixture, ten dimmer channels, sparkle).
+- **Each channel once.** A channel with a dimmer preset AND group
+  Intensity was listed twice natively (counted as two segments); both
+  sides now list it once. No shipped definition has one (only the test
+  mock), so native output does not change.
+- **Impact.** `dj_edm`, `festival_mainstage` and `SBD_touring.yaml`
+  exports change (CHANGELOG names the counts); everything else is
+  byte-identical. Census: 0 mismatching instants in every file, the
+  Sunstrip exclusion removed (SBD before: 11577 instants in 59
+  envelopes). Yoke pan/tilt is the one difference left (D17).
 
 ## Stages
 
@@ -1294,3 +1322,16 @@ directory shows ZERO pixel difference.
   reference and the ramp fixture unchanged; all five demo shows change
   (old and new hashes in the scratch `run7/new_baselines.txt`). Gates:
   unit, e2e, visual (serial) green.
+- 2026-11-22: D16, every dimmer channel follows the dimmer in the
+  export (the user's call on the D15 leftover). `dimmer_channels` and
+  `_multi_dimmer_plan` in `utils/to_xml/unified_sequence.py`; native
+  lists a channel once (`FixtureChannelMap.dimmer_channels`). Tests:
+  `TestIntensityGroupChannelParity` in
+  `tests/unit/test_export_live_parity.py` (every dimmer case at both
+  levels on a master plus an intensity-group channel, per-channel
+  sparkle, the envelope and ramp path, a channel listed twice), 52 of
+  which fail on the old export. Census, yoke pan/tilt left out and the
+  Sunstrip exclusion removed: 0 mismatching instants everywhere (before:
+  1241 in the demos, 11577 in SBD). Export hashes: `dj_edm`
+  `62698001...`, `festival_mainstage` `ba718cb5...`, SBD `5e9b07fa...`;
+  the rest unchanged. Gates: unit 4277 passed, e2e 62.

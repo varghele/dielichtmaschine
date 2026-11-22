@@ -272,6 +272,25 @@ def _dimmer_dmx(intensity: float, factor: float = 1.0,
 _COLOUR_SEGMENT_PRESETS = ("IntensityRed", "IntensityGreen",
                            "IntensityBlue", "IntensityWhite")
 
+# The keys native playback files a fixture's dimmer channels under, in
+# its order (FixtureChannelMap.dimmer_channels): both dimmer presets and
+# the "Intensity" GROUP, which catches an intensity channel without a
+# preset (the MagicBlade R's "Color Presets Dimmer").
+DIMMER_CHANNEL_KEYS = ("IntensityMasterDimmer", "IntensityDimmer",
+                       "Intensity")
+
+
+def dimmer_channels(channels_dict) -> List[dict]:
+    """Every dimmer channel of a fixture, in native order, each channel
+    once: the export drives all of them, like native playback."""
+    seen, out = set(), []
+    for key in DIMMER_CHANNEL_KEYS:
+        for ch in channels_dict.get(key, ()):
+            if ch['channel'] not in seen:
+                seen.add(ch['channel'])
+                out.append(ch)
+    return out
+
 
 def _segmented_dimmer_plan(fixture, channels_dict, active_block, time_s,
                            fixture_idx, total_fixtures, bpm, max_intensity):
@@ -292,23 +311,21 @@ def _segmented_dimmer_plan(fixture, channels_dict, active_block, time_s,
     if active_block is None:
         return None, None, None
     fixture_type = getattr(fixture, "type", "") or ""
+    dimmers = dimmer_channels(channels_dict)
     if fixture_type not in ("PIXELBAR", "BAR", "SUNSTRIP"):
-        return None, None, None
-    dimmer_channels = []
-    for preset in ("IntensityMasterDimmer", "IntensityDimmer"):
-        if preset in channels_dict:
-            dimmer_channels = channels_dict[preset]
-            break
+        return _multi_dimmer_plan(fixture, len(dimmers), active_block,
+                                  time_s, fixture_idx, total_fixtures,
+                                  bpm, max_intensity)
     has_color_segments = bool(channels_dict.get("IntensityRed")
                               or channels_dict.get("IntensityWhite"))
-    if not (has_color_segments or len(dimmer_channels) > 1):
+    if not (has_color_segments or len(dimmers) > 1):
         return None, None, None
 
     if has_color_segments:
         num_segments = max(max(len(channels_dict.get(p, []))
                                for p in _COLOUR_SEGMENT_PRESETS), 1)
     else:
-        num_segments = len(dimmer_channels)
+        num_segments = len(dimmers)
     ctx = _dimmer_context(active_block, time_s, fixture_idx, total_fixtures,
                           bpm, fixture.name, num_segments=num_segments,
                           is_segmented=True)
@@ -328,7 +345,29 @@ def _segmented_dimmer_plan(fixture, channels_dict, active_block, time_s,
         # native takes the regular per-fixture path.
         return None, None, None
     value = _dimmer_dmx(level, result.intensity_multiplier, max_intensity)
-    return None, None, [value] * len(dimmer_channels)
+    return None, None, [value] * len(dimmers)
+
+
+def _multi_dimmer_plan(fixture, num_channels, active_block, time_s,
+                       fixture_idx, total_fixtures, bpm, max_intensity):
+    """A NON-segmented fixture with several dimmer channels (a master
+    plus an intensity-group channel): native runs the effect with one
+    segment per dimmer channel and writes each channel its own value
+    (sparkle), the block level past the list, or the scalar result on
+    all of them. One channel: None, the per-fixture path applies."""
+    if num_channels <= 1:
+        return None, None, None
+    ctx = _dimmer_context(active_block, time_s, fixture_idx, total_fixtures,
+                          bpm, fixture.name, num_segments=num_channels)
+    result = _run_dimmer_effect(ctx, active_block.effect_type)
+    level = active_block.intensity
+    if result.segment_intensities is not None:
+        factors = list(result.segment_intensities)[:num_channels]
+        factors += [1.0] * (num_channels - len(factors))
+        return None, None, [_dimmer_dmx(level, f, max_intensity)
+                            for f in factors]
+    value = _dimmer_dmx(level, result.intensity_multiplier, max_intensity)
+    return None, None, [value] * num_channels
 
 
 def sample_dimmer_at_time(
@@ -686,7 +725,7 @@ def sample_special_at_time(
 # Every channel preset the step builder reads, per fixture.
 _ALL_PRESETS = [
     "PositionPan", "PositionPanFine", "PositionTilt", "PositionTiltFine",
-    "IntensityMasterDimmer", "IntensityDimmer",
+    "IntensityMasterDimmer", "IntensityDimmer", "Intensity",
     "IntensityRed", "IntensityGreen", "IntensityBlue", "IntensityWhite",
     "IntensityAmber", "IntensityCyan", "IntensityMagenta", "IntensityYellow", "IntensityUV",
     "IntensityLime",
@@ -768,21 +807,18 @@ def _fixture_parts(
     if segment_factors is _DERIVE:
         segment_factors = derived_factors
 
-    # Dimmer
-    for preset in ["IntensityMasterDimmer", "IntensityDimmer"]:
-        if preset in channels_dict:
-            for seg_idx, ch in enumerate(channels_dict[preset]):
-                if dimmer_per_channel is not None:
-                    dimmer_to_use = (dimmer_per_channel[seg_idx]
-                                     if seg_idx < len(dimmer_per_channel) else 0)
-                elif master_override is not None:
-                    # Colour-segmented bar: the master holds the block
-                    # level, the effect modulates the colour channels.
-                    dimmer_to_use = master_override
-                else:
-                    dimmer_to_use = dimmer_value
-                parts["dimmer"].append((ch['channel'], dimmer_to_use))
-            break  # Only use one dimmer preset
+    # Dimmer: every dimmer channel, in native order (dimmer_channels).
+    for seg_idx, ch in enumerate(dimmer_channels(channels_dict)):
+        if dimmer_per_channel is not None:
+            dimmer_to_use = (dimmer_per_channel[seg_idx]
+                             if seg_idx < len(dimmer_per_channel) else 0)
+        elif master_override is not None:
+            # Colour-segmented bar: the master holds the block
+            # level, the effect modulates the colour channels.
+            dimmer_to_use = master_override
+        else:
+            dimmer_to_use = dimmer_value
+        parts["dimmer"].append((ch['channel'], dimmer_to_use))
 
     # Color channels
     if colour_values:
@@ -1463,7 +1499,7 @@ def _blend_class_table(channels_dict) -> Dict[int, str]:
         (("IntensityAmber",), "amber"),
         (("IntensityUV",), "uv"),
         (("IntensityLime",), "lime"),
-        (("IntensityMasterDimmer", "IntensityDimmer"), "dimmer"),
+        (DIMMER_CHANNEL_KEYS, "dimmer"),
     )
     table: Dict[int, str] = {}
     for presets, kind in kinds:
@@ -1559,8 +1595,7 @@ def build_blended_step(
         dimmer = fold_contributions(contributions, classes)
         folded_segments = None
         if segment_layers:
-            has_dimmer = any(channels_dict.get(p) for p in
-                             ("IntensityMasterDimmer", "IntensityDimmer"))
+            has_dimmer = bool(dimmer_channels(channels_dict))
             segment_class = LERP if has_dimmer else SCALE
             folded = None
             for segments, weight in segment_layers:

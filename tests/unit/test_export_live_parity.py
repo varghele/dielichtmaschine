@@ -36,10 +36,6 @@ Intentional differences, NOT covered here:
   only; the tests run at the default 255, except
   TestFractionalLevelParity, which pins that a lower one plays like
   native playing the block at level * max / 255.
-- Sparkle on a NON-segmented fixture with several dimmer channels:
-  native draws one random value per dimmer channel, the export writes
-  the first one to every dimmer channel (identical for the usual single
-  dimmer channel, which is what the tests use).
 - Native pan/tilt speed limiting (set_max_pan_tilt_speed) has no
   export equivalent; it is off by default.
 - Ramps, crossfades and overlaps (v1.7 stage 3, the lane-level classes
@@ -147,9 +143,9 @@ def _case_id(case):
 
 def _single_dimmer_def(mock_fixture_def):
     """The shared mock with its dimmer in no channel group, like real
-    definitions: preset IntensityMasterDimmer AND group Intensity would
-    list channel 0 twice in the native map (a mock-only artefact that
-    makes the native side write the dimmer twice)."""
+    definitions (preset IntensityMasterDimmer AND group Intensity lists
+    channel 0 under both keys; both sides count it once, see
+    TestIntensityGroupChannelParity)."""
     import copy
     definition = copy.deepcopy(mock_fixture_def)
     for channel in definition["channels"]:
@@ -1501,3 +1497,129 @@ class TestFractionalLevelParity:
                                            got.get(ch, 0), native))
         assert not mismatches, \
             f"(t, fixture, channel, export, native): {mismatches[:6]}"
+
+
+# ── intensity-group channels without a dimmer preset ─────────────────
+# Native files every channel of group "Intensity" under the fixture's
+# dimmer channels (FixtureChannelMap.dimmer_channels), so a channel such
+# as the MagicBlade R's "Color Presets Dimmer" (group Intensity, no
+# preset) follows the dimmer. The export wrote the master dimmer only;
+# it now drives the same list (unified_sequence.dimmer_channels), and a
+# non-segmented fixture with several dimmer channels runs the effect
+# with one segment per channel, like native (per-channel sparkle).
+
+from utils.to_xml.unified_sequence import dimmer_channels  # noqa: E402
+
+BLADE_KEY = "TestMfr_ParityBlade"
+BLADE_CHANNELS = 3
+
+
+def _blade_def():
+    """Master dimmer, an intensity-group channel without a preset, and
+    a pan channel (an LTP channel neither side may touch as a dimmer)."""
+    channels = [
+        {"name": "Dimmer", "preset": "IntensityMasterDimmer", "group": "",
+         "capabilities": []},
+        {"name": "Color Presets Dimmer", "preset": None,
+         "group": "Intensity", "capabilities": []},
+        {"name": "Pan", "preset": "PositionPan", "group": "Pan",
+         "capabilities": []},
+    ]
+    return {"manufacturer": "TestMfr", "model": "ParityBlade",
+            "channels": channels,
+            "modes": [{"name": "Standard", "channels": [
+                {"number": i, "name": c["name"]}
+                for i, c in enumerate(channels)]}]}
+
+
+@pytest.fixture
+def blade_lane():
+    fixtures = [_mover(i, model="ParityBlade", channels=BLADE_CHANNELS)
+                for i in range(N_FIXTURES)]
+    defs = {BLADE_KEY: _blade_def()}
+    manager = DMXManager(_config(fixtures), defs)
+    id_map = {(f.universe, f.address): i for i, f in enumerate(fixtures)}
+    return fixtures, manager, defs, id_map
+
+
+@pytest.fixture
+def blade_rig():
+    fixtures = [_mover(i, model="ParityBlade", channels=BLADE_CHANNELS)
+                for i in range(2)]
+    return _LaneRig(fixtures, {BLADE_KEY: _blade_def()}, BLADE_CHANNELS)
+
+
+class TestIntensityGroupChannelParity:
+    @pytest.mark.parametrize("level", LEVELS)
+    @pytest.mark.parametrize("case", DIMMER_CASES, ids=_case_id)
+    def test_every_dimmer_channel_matches_native(self, blade_lane, case,
+                                                 level):
+        fixtures, manager, defs, id_map = blade_lane
+        block = _dimmer_block(intensity=level, **case)
+        mismatches = []
+        for time_s in TIMES:
+            step = build_unified_step(
+                0, time_s, 50, fixtures, id_map, defs, [block], [], [], [],
+                1, all_lane_fixtures=fixtures, bpm=120.0)
+            exported = _parse_step(step)
+            for idx, fixture in enumerate(fixtures):
+                fmap = manager.fixture_maps[fixture.name]
+                manager.clear_all_dmx()
+                manager._apply_dimmer_block(fmap, block, time_s, idx,
+                                            len(fixtures))
+                got = exported.get(
+                    id_map[(fixture.universe, fixture.address)], {})
+                for ch in range(BLADE_CHANNELS):
+                    universe, channel = fmap.get_absolute_address(ch)
+                    native = manager.dmx_state[universe][channel]
+                    if got.get(ch, 0) != native:
+                        mismatches.append((time_s, idx, ch,
+                                           got.get(ch, 0), native))
+        assert not mismatches, \
+            f"(t, fixture, channel, export, native): {mismatches[:6]}"
+
+    def test_the_group_channel_follows_the_dimmer(self, blade_lane):
+        fixtures, _, defs, id_map = blade_lane
+        block = _dimmer_block(intensity=FRACTIONAL, effect_type="throb")
+        step = build_unified_step(
+            0, 0.37, 50, fixtures, id_map, defs, [block], [], [], [], 1,
+            all_lane_fixtures=fixtures, bpm=120.0)
+        values = _parse_step(step)[0]
+        assert values[1] == values[0] > 0
+        assert 2 not in values          # pan is no dimmer
+
+    def test_sparkle_draws_per_channel(self, blade_lane):
+        """Native runs sparkle with one segment per dimmer channel; the
+        two channels twinkle independently on both sides."""
+        fixtures, _, defs, id_map = blade_lane
+        block = _dimmer_block(effect_type="sparkle")
+        differ = False
+        for time_s in TIMES:
+            step = build_unified_step(
+                0, time_s, 50, fixtures, id_map, defs, [block], [], [],
+                [], 1, all_lane_fixtures=fixtures, bpm=120.0)
+            for values in _parse_step(step).values():
+                differ |= values[0] != values[1]
+        assert differ
+
+    def test_envelope_and_ramp_paths_match_native(self, blade_rig):
+        lane = [_env(_dimmer_block(start_time=0.0, end_time=4.0,
+                                   intensity=FRACTIONAL,
+                                   effect_type="pulse", ramp_in=0.8))]
+        bad, steps = _sample_mismatches(blade_rig, lane)
+        assert len(steps) > 10
+        assert not bad, bad[:6]
+
+    def test_a_channel_listed_twice_counts_once(self, mock_fixture_def):
+        """The shared mock's dimmer carries preset IntensityMasterDimmer
+        AND group Intensity: both sides list it once (native used to
+        count it as two dimmer channels)."""
+        from utils.effects_utils import get_channels_by_property
+        from utils.to_xml.unified_sequence import _ALL_PRESETS
+        channels = get_channels_by_property(mock_fixture_def, "Standard",
+                                            _ALL_PRESETS)
+        assert [ch["channel"] for ch in dimmer_channels(channels)] == [0]
+        fixture = _mover(0)
+        manager = DMXManager(_config([fixture]),
+                             {DEF_KEY: mock_fixture_def})
+        assert manager.fixture_maps[fixture.name].dimmer_channels == [0]
