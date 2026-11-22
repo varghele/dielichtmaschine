@@ -6,9 +6,10 @@ Branch `v1.7-timeline-ergonomics`, cut from `v1.5.6-housekeeping` at
 `60cab6f` on 2026-11-22. This document is the design and the build
 plan; the status log at the end records what landed in which commit.
 
-Written 2026-11-22 from a trace of the code at `60cab6f`. Decisions
-marked **(confirm)** are the ones the user should confirm before
-stage 1 starts; the rest follow from the trace.
+Written 2026-11-22 from a trace of the code at `60cab6f`. The user
+confirmed D4, D5, the movement rule (crossfade, no edge ramps, D3) and
+the colour fade to black on dimmerless fixtures (D3) on 2026-11-22;
+the rest follow from the trace.
 
 ## Goals
 
@@ -258,7 +259,7 @@ resumes when it ends. That is "latest start wins while active", the rule
 the Live engine already documents, the native result for play-through
 without the holdover bug, and what QLC+ LTP does for the second of two
 overlapping sequences. It becomes the defined legacy overlap rule
-**(confirm, D5)**.
+(D5, confirmed 2026-11-22).
 
 `blend` is per channel class, the same table on both sides
 (`utils/timeline_sampling.py`, stage 1):
@@ -315,7 +316,7 @@ Trim (envelope or sublane edge) keeps ramp lengths, clamped to the new
 duration (Reaper keeps fade lengths on trim); stretch scales them with
 the block; move keeps them.
 
-### D4. Crossfade on overlap: flagged on the later block **(confirm)**
+### D4. Crossfade on overlap: flagged on the later block (confirmed 2026-11-22)
 
 An always-on crossfade (any overlap crossfades) would change the output
 of every existing overlap the moment v1.7 loads it. No repo file has
@@ -355,7 +356,7 @@ stamp so every re-saved file changes. The flag is additive, invisible
 in normal use, and lets an older build open a v1.7 file (it simply
 ignores the key).
 
-### D5. The legacy overlap rule is "latest start wins while active" **(confirm)**
+### D5. The legacy overlap rule is "latest start wins while active" (confirmed 2026-11-22)
 
 Native and export cannot both keep their current overlap behaviour and
 agree, and the native one holds a block past its end. v1.7 defines the
@@ -915,9 +916,6 @@ directory shows ZERO pixel difference.
   Fade out like every other dialog field, outside the undo stack (no
   sublane block dialog edit has undo today); a `SublaneEditCommand` around
   `open_sublane_dialog` would cover all fields at once.
-- The user's confirmation of D4 (crossfade flag on the later block) and
-  D5 (legacy rule: latest start wins while active); both were built as
-  written.
 
 ## Status log
 
@@ -1002,3 +1000,7 @@ directory shows ZERO pixel difference.
   the ROADMAP edge-ramp note now states that movement blocks carry no
   edge ramps (D3). Everything else promised in stages 1-4 is in the
   tree; dialog undo and the D4/D5 confirmation moved to Open items.
+- 2026-11-22: the user confirmed D4 (crossfade flag on the later
+  block), D5 (legacy overlaps: latest start wins while active), movement
+  without edge ramps and the colour fade to black on dimmerless
+  fixtures, all as built.
