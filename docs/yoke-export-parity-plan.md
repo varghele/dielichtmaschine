@@ -457,3 +457,24 @@ fixtures that have fine channels.
   - Open items: whether the exported position scenes should become the
     Live pool's presets; the XY pad's fine byte (fractional X/Y) after
     a desk check of QLC+'s pad mapping.
+- 2026-11-22, Stage 2 review follow-up (tests only). The single-axis
+  gate of `export_aim_wire` (`pan_and_tilt`, the arbiter's "both pan
+  and tilt channels" condition) had no test: with it removed every
+  test still passed. A mode with only pan or only tilt gets no
+  hardware pass natively, so the node receives the Live pool's solver
+  aim unconverted, inverted head or not; the export must do the same.
+  Closed in `TestStaticAimWireParity`:
+  `test_single_axis_mode_exports_the_unconverted_aim` (pan-only and
+  tilt-only modes, fine and coarse-only, on converted inverted heads:
+  the position scenes equal the wire) and
+  `test_single_axis_first_fixture_pad_preset_is_unconverted`. The XY
+  pad only exists when some fixture in the group has both axes, so
+  its `pan_and_tilt` argument matters only when the group's FIRST
+  fixture (the one the pad aims for) is single-axis; the test builds
+  that mixed group (`_StaticAimRig(first_axes=...)`, `_yoke_def(axes=...)`)
+  and checks the pad's coordinate on that fixture's axis against the
+  wire. Mutations checked: the gate removed in `export_aim_wire`
+  (6 failures), the scene caller passing `pan_and_tilt=True` (4), the
+  pad caller passing `pan_and_tilt=True` (2). Export hashes and native
+  output unchanged (no code change; no demo, reference or fixture file
+  has a single-axis mover).

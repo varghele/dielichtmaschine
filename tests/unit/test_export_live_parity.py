@@ -1647,9 +1647,11 @@ from utils.to_xml.step_fades import parse_step_values  # noqa: E402
 YOKE_RANGES = (630.0, 265.0)
 
 
-def _yoke_def(model, fine, ranges=YOKE_RANGES):
-    names = ["Dimmer", "Pan", "Tilt"] + (["Pan Fine", "Tilt Fine"]
-                                         if fine else [])
+def _yoke_def(model, fine, ranges=YOKE_RANGES, axes=("Pan", "Tilt")):
+    """A mover definition; ``axes`` names the position axes the mode
+    has (a pan-only or tilt-only mode passes one)."""
+    names = (["Dimmer"] + list(axes)
+             + ([f"{axis} Fine" for axis in axes] if fine else []))
     presets = {"Dimmer": "IntensityMasterDimmer", "Pan": "PositionPan",
                "Tilt": "PositionTilt", "Pan Fine": "PositionPanFine",
                "Tilt Fine": "PositionTiltFine"}
@@ -1940,26 +1942,36 @@ class _StaticAimRig:
     without, their own fields carry the same hanging aim."""
 
     def __init__(self, monkeypatch, fine=True, flipped=True,
-                 invert=False, ranges=YOKE_RANGES, group_defaults=True):
+                 invert=False, ranges=YOKE_RANGES, group_defaults=True,
+                 axes=("Pan", "Tilt"), first_axes=None):
+        """``axes`` are the position axes of every fixture's mode;
+        ``first_axes`` overrides them for the group's first fixture
+        (the one the XY pad aims for)."""
         import utils.yoke as yoke
-        model = "YokeFine" if fine else "YokeCoarse"
         own = dict(z=0.0, mounting="standing", pitch=0.0) \
             if group_defaults else dict(z=5.5, mounting="hanging",
                                         yaw=20.0, pitch=90.0)
-        self.fixtures = [
-            Fixture(universe=1, address=1 + i * 20, manufacturer="TestMfr",
-                    model=model, name=f"SA{i}", group="Movers",
-                    current_mode="Standard",
-                    available_modes=[FixtureMode(
-                        name="Standard", channels=5 if fine else 3)],
-                    type="MH", x=2.5 * i - 1.5, y=1.0,
-                    orientation_uses_group_default=group_defaults,
-                    z_uses_group_default=group_defaults,
-                    invert_pan=invert, invert_tilt=invert, **own)
-            for i in range(2)]
-        monkeypatch.setitem(yoke._YOKE_CACHE,
-                            ("TestMfr", model, "Standard"), (True, flipped))
-        self.defs = {f"TestMfr_{model}": _yoke_def(model, fine, ranges)}
+        self.fixtures = []
+        self.defs = {}
+        for i in range(2):
+            fx_axes = first_axes if (i == 0 and first_axes) else axes
+            model = ("YokeFine" if fine else "YokeCoarse") + "".join(fx_axes)
+            self.fixtures.append(Fixture(
+                universe=1, address=1 + i * 20, manufacturer="TestMfr",
+                model=model, name=f"SA{i}", group="Movers",
+                current_mode="Standard",
+                available_modes=[FixtureMode(
+                    name="Standard",
+                    channels=1 + len(fx_axes) * (2 if fine else 1))],
+                type="MH", x=2.5 * i - 1.5, y=1.0,
+                orientation_uses_group_default=group_defaults,
+                z_uses_group_default=group_defaults,
+                invert_pan=invert, invert_tilt=invert, **own))
+            monkeypatch.setitem(yoke._YOKE_CACHE,
+                                ("TestMfr", model, "Standard"),
+                                (True, flipped))
+            self.defs[f"TestMfr_{model}"] = _yoke_def(model, fine, ranges,
+                                                      fx_axes)
         group = FixtureGroup(name="Movers", fixtures=list(self.fixtures),
                              default_mounting="hanging", default_yaw=20.0,
                              default_pitch=90.0, default_z_height=5.5)
@@ -2073,3 +2085,39 @@ class TestStaticAimWireParity:
         engine, _ = _StaticAimRig(monkeypatch, fine=False).workspace()
         assert {ch for _, ch in _StaticAimRig.scene(
             None, engine, "Center")} == {1, 2}
+
+    @pytest.mark.parametrize("fine", [True, False],
+                             ids=["fine", "coarse_only"])
+    @pytest.mark.parametrize("axes", [("Pan",), ("Tilt",)],
+                             ids=["pan_only", "tilt_only"])
+    def test_single_axis_mode_exports_the_unconverted_aim(
+            self, monkeypatch, axes, fine):
+        """A mode with only pan or only tilt: the arbiter skips its
+        hardware pass (the yoke conversion needs both axes), so the
+        node gets the pool's solver aim as is, even on a converted,
+        inverted head. The export must skip the conversion too."""
+        rig = _StaticAimRig(monkeypatch, fine=fine, invert=True,
+                            axes=axes)
+        engine, _ = rig.workspace()
+        for position in STATIC_POSITIONS:
+            wire = rig.wire(MOVEMENT_PRESETS_POS[position])
+            assert wire, position
+            assert rig.scene(engine, position) == wire, position
+
+    @pytest.mark.parametrize("axis", ["Pan", "Tilt"],
+                             ids=["pan_only", "tilt_only"])
+    def test_single_axis_first_fixture_pad_preset_is_unconverted(
+            self, monkeypatch, axis):
+        """The pad exists when a fixture in the group has both axes,
+        but aims for the group's FIRST fixture: when that one's mode
+        has a single axis, the pad's coordinate on that axis is its
+        wire byte, unconverted like the node gets it."""
+        rig = _StaticAimRig(monkeypatch, fine=True, invert=True,
+                            first_axes=(axis,))
+        _, root = rig.workspace()
+        first = rig.id_map[(1, 1)]
+        for position in STATIC_POSITIONS:
+            wire = rig.wire(MOVEMENT_PRESETS_POS[position])
+            x, y = rig.pad_preset(root, position)
+            assert (x if axis == "Pan" else y) == wire[(first, 1)], \
+                position
