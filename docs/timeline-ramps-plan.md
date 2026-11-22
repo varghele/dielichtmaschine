@@ -765,6 +765,18 @@ fixed (two of them were the same morph defect):
   crossfade (`CROSSFADE_ATTRS`), so a special block added or pasted over
   another stays a hard cut, as with paste before; the CHANGELOG says so.
 
+- **Morph cut edges (D8).** `_clip_block` now drops `ramp_in` and the
+  crossfade flag on a piece whose start is a cut and `ramp_out` on a
+  piece whose end is a cut; the piece that owns an original edge keeps
+  that edge's ramp as written (the sampler clamps at use, D3).
+- **Morph fan-in vs authored overlaps.** `_resolve_fan_in` no longer
+  treats an overlap inside ONE contribution as a conflict when it is
+  authored v1.7 data (a flagged crossfade or a faded insert, the same
+  `needs_attention` rule as above), so a segue survives a second stream
+  fanning into the target. A contribution can merge several source
+  lanes of one group, so unauthored overlaps inside it (two lanes'
+  blocks, duplicated edges) still resolve as before; that is what the
+  existing fan-in tests pin.
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -970,3 +982,7 @@ directory shows ZERO pixel difference.
   Shows-tab screens (Shows tab, timeline lane, timeline block, master
   timeline, dark and light, 14 screens each) byte-identical to
   `f9af198`.
+- 2026-11-22: review fix 3 of 3 (`fix(morph): ...`, D13): fan-in
+  clipping drops the ramps and the crossfade flag of cut edges, and an
+  authored crossfade or faded insert inside one stream is no fan-in
+  conflict. Gates as above; morphs of files without ramps unchanged.

@@ -157,6 +157,16 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   that spans a part boundary with a tempo change samples each step at the
   tempo playing at that moment, as native playback does, so a crossfade
   into a faster part runs the later effect at its own part's BPM.
+- **Morphing keeps fades and crossfades where they belong (v1.7).** When
+  the morph compile cuts a block around a higher-priority stream, only
+  the piece that still owns the block's original start keeps its fade in
+  and crossfade mark, and only the piece that owns the original end keeps
+  its fade out, so a faded wash no longer fades to black just before the
+  winning block and back up after it. A crossfade or faded insert authored
+  inside one source stream is no longer treated as a conflict when a
+  second stream fans into the same group: it reaches the morphed show as
+  authored (an unmarked overlap still resolves as before). Morphs of
+  projects without fades or crossfades are unchanged.
 - **UI colours come from the theme tokens.** The hard-coded chrome colours
   left in the UI code (about 90 hex values and 16 colour names in widget
   stylesheets and custom painters: the render and progress dialogs, the

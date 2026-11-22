@@ -234,9 +234,21 @@ def _is_clip_safe(sublane: str, block) -> bool:
     return False
 
 
+def _authored_overlap(a, b) -> bool:
+    """True when ``a`` and ``b`` overlap only the way the v1.7 editor
+    authors it (a flagged crossfade or a faded insert), the timeline's
+    own rule (utils.timeline_sampling.needs_attention)."""
+    from utils.timeline_sampling import find_overlaps, needs_attention
+    overlaps = find_overlaps([a, b])
+    return bool(overlaps) and not any(needs_attention(o) for o in overlaps)
+
+
 def _clip_block(block, winners) -> list:
     """The non-overlapping remainder of ``block`` against winner spans;
-    may come back as 0, 1 or 2 pieces."""
+    may come back as 0, 1 or 2 pieces. A cut edge drops its v1.7 ramp
+    (docs/timeline-ramps-plan.md D8): only the piece that still owns the
+    block's original start keeps ``ramp_in`` and the crossfade flag,
+    only the piece that owns the original end keeps ``ramp_out``."""
     spans = [(block.start_time, block.end_time)]
     for w in winners:
         next_spans = []
@@ -255,6 +267,13 @@ def _clip_block(block, winners) -> list:
             continue
         piece = copy.deepcopy(block)
         piece.start_time, piece.end_time = s, e
+        if s > block.start_time:
+            if hasattr(piece, "ramp_in"):
+                piece.ramp_in = 0.0
+            if hasattr(piece, "crossfade"):
+                piece.crossfade = False
+        if e < block.end_time and hasattr(piece, "ramp_out"):
+            piece.ramp_out = 0.0
         pieces.append(piece)
     return pieces
 
@@ -305,27 +324,34 @@ def _resolve_fan_in(contributions: List[Tuple[MorphEdge, list]],
     if len(contributions) == 1:
         return contributions[0][1]
 
+    # An AUTHORED v1.7 overlap inside one contribution (a crossfade
+    # segue or a faded insert, docs/timeline-ramps-plan.md D4) is not a
+    # conflict: it stays as it would with a single contribution. Every
+    # other overlap resolves as before.
     tagged = []
-    for edge, blocks in contributions:
+    for index, (edge, blocks) in enumerate(contributions):
         for block in blocks:
             if sublane == "dimmer":
                 rank = (float(getattr(block, "intensity", 0.0)),
                         edge.priority)
             else:
                 rank = (float(edge.priority),)
-            tagged.append((rank, edge, block))
+            tagged.append((rank, index, edge, block))
     # Highest rank first; stable for equal ranks (plan edge order).
     tagged.sort(key=lambda item: item[0], reverse=True)
 
-    kept: list = []
-    for rank, edge, block in tagged:
-        overlapping = [k for k in kept if _overlaps(k, block)]
+    kept: list = []         # (contribution index, block)
+    for rank, index, edge, block in tagged:
+        overlapping = [k for owner, k in kept
+                       if _overlaps(k, block)
+                       and not (owner == index
+                                and _authored_overlap(k, block))]
         if not overlapping:
-            kept.append(block)
+            kept.append((index, block))
             continue
         if _is_clip_safe(sublane, block):
             pieces = _clip_block(block, overlapping)
-            kept.extend(pieces)
+            kept.extend((index, piece) for piece in pieces)
             report.add("fanin_loss", song,
                        f"{sublane} block {block.start_time:.2f}-"
                        f"{block.end_time:.2f}s clipped to "
@@ -337,8 +363,9 @@ def _resolve_fan_in(contributions: List[Tuple[MorphEdge, list]],
                        f"{block.end_time:.2f}s dropped (overlaps a "
                        f"higher-priority stream; cycled blocks are "
                        f"never clipped)", edge.edge_id)
-    kept.sort(key=lambda b: b.start_time)
-    return kept
+    blocks = [block for _owner, block in kept]
+    blocks.sort(key=lambda b: b.start_time)
+    return blocks
 
 
 # ---------------------------------------------------------------------------

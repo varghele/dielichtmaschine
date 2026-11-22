@@ -274,6 +274,86 @@ class TestFanIn:
         assert loss and "never clipped" in loss[0].message
 
 
+
+class TestFanInRamps:
+    """v1.7 ramps and crossfades through fan-in clipping
+    (docs/timeline-ramps-plan.md D8: a cut edge drops its ramp; an
+    authored overlap inside one stream is no conflict)."""
+
+    @staticmethod
+    def _resolve(streams, sublane="colour"):
+        from utils.morph.compile import MorphReport, _resolve_fan_in
+        report = MorphReport()
+        contributions = [
+            (MorphEdge(source_group=f"S{i}", sublane=sublane,
+                       target_group="T", priority=10 - i), blocks)
+            for i, blocks in enumerate(streams)]
+        return _resolve_fan_in(contributions, sublane, "S", report), report
+
+    def test_a_cut_edge_drops_its_ramp(self):
+        hit = ColourBlock(8.0, 12.0, red=255.0)
+        wash = ColourBlock(0.0, 20.0, blue=255.0, ramp_in=2.0, ramp_out=2.0)
+        out, _ = self._resolve([[hit], [wash]])
+        assert [(b.start_time, b.end_time, b.ramp_in, b.ramp_out)
+                for b in out] == [(0.0, 8.0, 2.0, 0.0), (8.0, 12.0, 0.0, 0.0),
+                                  (12.0, 20.0, 0.0, 2.0)]
+        assert (wash.ramp_in, wash.ramp_out) == (2.0, 2.0)   # source intact
+
+    def test_dimmer_clip_drops_the_ramps_at_both_cuts(self):
+        winner = DimmerBlock(4.0, 6.0, intensity=250.0)
+        loser = DimmerBlock(0.0, 10.0, intensity=90.0, ramp_in=2.0,
+                            ramp_out=2.0)
+        out, _ = self._resolve([[winner], [loser]], sublane="dimmer")
+        pieces = [(b.start_time, b.end_time, b.ramp_in, b.ramp_out)
+                  for b in out if b.intensity == 90.0]
+        assert pieces == [(0.0, 4.0, 2.0, 0.0), (6.0, 10.0, 0.0, 2.0)]
+
+    def test_a_cut_head_drops_the_crossfade_flag(self):
+        winner = ColourBlock(0.0, 5.0, red=255.0)
+        segue = ColourBlock(4.0, 10.0, blue=255.0, crossfade=True,
+                            ramp_out=1.0)
+        out, _ = self._resolve([[winner], [segue]])
+        (piece,) = [b for b in out if b.blue == 255.0]
+        assert (piece.start_time, piece.crossfade, piece.ramp_out) == \
+            (5.0, False, 1.0)
+
+    def test_a_segue_inside_one_stream_survives_a_second_stream(self):
+        a = ColourBlock(0.0, 6.0, red=255.0)
+        b = ColourBlock(4.0, 10.0, blue=255.0, crossfade=True)
+        other = ColourBlock(30.0, 40.0, green=255.0)
+        out, report = self._resolve([[a, b], [other]])
+        assert [(x.start_time, x.end_time, x.crossfade) for x in out] == \
+            [(0.0, 6.0, False), (4.0, 10.0, True), (30.0, 40.0, False)]
+        assert not report.of_kind("fanin_loss")
+
+    def test_a_faded_insert_inside_one_stream_survives(self):
+        wash = DimmerBlock(0.0, 12.0, intensity=120.0)
+        hit = DimmerBlock(4.0, 7.0, intensity=255.0, ramp_out=1.5)
+        other = DimmerBlock(30.0, 40.0, intensity=200.0)
+        out, report = self._resolve([[wash, hit], [other]],
+                                    sublane="dimmer")
+        assert [(x.start_time, x.end_time) for x in out] == \
+            [(0.0, 12.0), (4.0, 7.0), (30.0, 40.0)]
+        assert not report.of_kind("fanin_loss")
+
+    def test_an_unflagged_overlap_inside_one_stream_still_resolves(self):
+        a = ColourBlock(0.0, 6.0, red=255.0)
+        b = ColourBlock(4.0, 10.0, blue=255.0)
+        other = ColourBlock(30.0, 40.0, green=255.0)
+        out, report = self._resolve([[a, b], [other]])
+        assert [(x.start_time, x.end_time) for x in out] == \
+            [(0.0, 6.0), (6.0, 10.0), (30.0, 40.0)]
+        assert report.of_kind("fanin_loss")
+
+    def test_a_cycled_segue_partner_is_not_dropped(self):
+        a = MovementBlock(0.0, 6.0, effect_type="circle")
+        b = MovementBlock(4.0, 10.0, effect_type="bounce", crossfade=True)
+        other = MovementBlock(30.0, 40.0, effect_type="circle")
+        out, _ = self._resolve([[a, b], [other]], sublane="movement")
+        assert [(x.start_time, x.effect_type) for x in out] == \
+            [(0.0, "circle"), (4.0, "bounce"), (30.0, "circle")]
+
+
 class TestSpecialsRule:
     def test_same_definition_routes_different_drops(self):
         src_fix = [_fixture("s1", manufacturer="Mfr", model="Spot")]
