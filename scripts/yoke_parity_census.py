@@ -32,7 +32,14 @@ axis it reports:
   picked the other alias of a 540 degree pan, 360 degrees away) and
   HALF turns (HALF_TURN_DEGREES up to a full turn: the pan swings round
   while the beam passes near the pan axis, where the pan angle is
-  degenerate).
+  degenerate). Full turns are also split by where the step pair lies:
+  inside ONE movement block, inside a movement crossfade, or across a
+  block boundary (Stage 3: a block keeps its pan alias, so the first
+  should be 0 except where a figure cannot stay inside the yoke).
+
+Native renders with the playback layer's pan alias references (each
+movement block's pan track, utils/pan_track), as the arbiter applies
+them to the frame bound for the node.
 
 Usage (from anywhere; PYTHONHASHSEED does not matter here):
     python scripts/yoke_parity_census.py                (default files)
@@ -118,17 +125,26 @@ def swing_kind(degrees):
     return None
 
 
+#: Where a step pair lies (Stage 3 of the plan): both instants inside
+#: the same single movement block, either inside a movement crossfade,
+#: or across a block boundary.
+CONTEXTS = ("block", "crossfade", "boundary")
+
+
 @dataclass
 class FlipStats:
     """Pan swings between consecutive steps of one Sequence:
     {kind: count} per side, and how many land on the same step with the
-    same kind on both sides."""
+    same kind on both sides; FULL turns also per context
+    ({context: {side: count}}, CONTEXTS)."""
     pairs: int = 0
     native: dict = field(default_factory=lambda: {"full": 0, "half": 0})
     export: dict = field(default_factory=lambda: {"full": 0, "half": 0})
     both: dict = field(default_factory=lambda: {"full": 0, "half": 0})
+    full_by_context: dict = field(default_factory=lambda: {
+        context: {"native": 0, "export": 0} for context in CONTEXTS})
 
-    def add(self, native_degrees, export_degrees):
+    def add(self, native_degrees, export_degrees, context="block"):
         self.pairs += 1
         nat, exp = swing_kind(native_degrees), swing_kind(export_degrees)
         if nat:
@@ -137,6 +153,10 @@ class FlipStats:
             self.export[exp] += 1
         if nat and nat == exp:
             self.both[nat] += 1
+        if nat == "full":
+            self.full_by_context[context]["native"] += 1
+        if exp == "full":
+            self.full_by_context[context]["export"] += 1
 
 
 @dataclass
@@ -222,6 +242,26 @@ def _exported16(values, fid, coarse, fine):
     return value
 
 
+def _movement_state(manager):
+    """The census lane's movement layers this frame, as
+    ((id(block), weight), ...); () when no movement plays."""
+    entry = manager.active_blocks.get("L", {}).get("movement")
+    if not entry:
+        return ()
+    return tuple((id(block), weight) for block, weight in entry[1])
+
+
+def _context(previous_state, state):
+    """CONTEXTS entry for a step pair from its two movement states."""
+    single = (len(previous_state) == 1 and previous_state[0][1] >= 1.0
+              and len(state) == 1 and state[0][1] >= 1.0)
+    if single and previous_state[0][0] == state[0][0]:
+        return "block"
+    if len(previous_state) > 1 or len(state) > 1:
+        return "crossfade"
+    return "boundary"
+
+
 def census_config(config):
     """{(manufacturer, model): MoverReport} for one loaded project."""
     arbiter = OutputArbiter(sender=_NoSender())
@@ -264,9 +304,12 @@ def census_config(config):
             manager.clear_active_blocks()
             manager.schedule_lane("L", kw["all_lane_fixtures"], envelopes, t)
             manager.update_dmx(t)
+            # The playback layer's pan alias references go with its
+            # frame (Stage 3; the arbiter merges them per mover).
             wire = arbiter._hardware_frame(
                 {u: bytearray(buf) for u, buf in manager.dmx_state.items()},
-                manager.fixture_maps)
+                manager.fixture_maps, dict(manager.pan_references))
+            state = _movement_state(manager)
             values = parse_step_values(step.text)
             for fx, fmap, fid in movers:
                 mover = report[(fx.manufacturer, fx.model.strip())]
@@ -286,9 +329,10 @@ def census_config(config):
                 last = previous.get(fx.name)
                 if last is not None:
                     scale = fmap.pan_range / 65535.0
-                    mover.flips.add(abs(pans[0] - last[0]) * scale,
-                                    abs(pans[1] - last[1]) * scale)
-                previous[fx.name] = pans
+                    mover.flips.add(abs(pans[0] - last[0][0]) * scale,
+                                    abs(pans[1] - last[0][1]) * scale,
+                                    _context(last[1], state))
+                previous[fx.name] = (pans, state)
     return dict(report)
 
 
@@ -316,6 +360,9 @@ def format_report(label, report):
                 f"pairs: native {flips.native[kind]}  "
                 f"export {flips.export[kind]}  "
                 f"same step {flips.both[kind]}")
+        lines.append("      full turns by context: " + "  ".join(
+            f"{context} native {counts['native']} export {counts['export']}"
+            for context, counts in flips.full_by_context.items()))
     return "\n".join(lines)
 
 

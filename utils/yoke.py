@@ -259,7 +259,8 @@ def export_solver_aim_dmx(fixture, fixture_z: float,
 def convert_solver_dmx(fixture, pan_dmx: float, tilt_dmx: float,
                        ranges: Optional[Tuple[float, float]] = None,
                        fine: Tuple[Optional[int], Optional[int]] = (None,
-                                                                    None)
+                                                                    None),
+                       pan_reference: Optional[float] = None
                        ) -> WirePanTilt:
     """A SOLVER-convention pan/tilt pair -> the wire bytes for the .qxw
     export's movement steps: exactly what native output puts on the
@@ -276,7 +277,9 @@ def convert_solver_dmx(fixture, pan_dmx: float, tilt_dmx: float,
     frame holds on the fine channel under a movement (the safe idle
     byte, which a movement leaves in place), or None when the mode has
     no fine channel; the result carries a fine byte exactly where the
-    input does.
+    input does. ``pan_reference`` is the movement block's pan track at
+    this instant, as native's frame carries it to the arbiter
+    (docs/yoke-export-parity-plan.md, Stage 3).
 
     A fixture the arbiter does not rewrite (no resolvable yoke chain
     and no inversion) passes through as the truncated coarse bytes
@@ -295,7 +298,8 @@ def convert_solver_dmx(fixture, pan_dmx: float, tilt_dmx: float,
     pan_fine, tilt_fine = fine
     wire = wire_pan_tilt(pan_in, pan_fine, tilt_in, tilt_fine,
                          pan_range, tilt_range, flipped, convert=convert,
-                         invert_pan=invert_pan, invert_tilt=invert_tilt)
+                         invert_pan=invert_pan, invert_tilt=invert_tilt,
+                         pan_reference=pan_reference)
     return WirePanTilt(wire.pan, None if pan_fine is None else wire.pan_fine,
                        wire.tilt,
                        None if tilt_fine is None else wire.tilt_fine)
@@ -333,11 +337,29 @@ def _decode16(coarse: Optional[int], fine: Optional[int],
     return ((coarse * 256 + (fine or 0)) / 65535.0 - 0.5) * rng
 
 
+def solver_wire_pan(pan_dmx: float, tilt_dmx: float,
+                    fine: Tuple[Optional[int], Optional[int]],
+                    pan_range: float, tilt_range: float,
+                    flipped: bool) -> float:
+    """The principal real-yoke pan (degrees, -180 to 180) native's
+    wire gives a solver pair: truncated like
+    DMXManager._write_movement, decoded with the fine byte the frame
+    holds (``fine``, None reads 0), converted. The sample a block's pan
+    track (utils/pan_track) is built from."""
+    pan_in = int(max(0.0, min(255.0, float(pan_dmx))))
+    tilt_in = int(max(0.0, min(255.0, float(tilt_dmx))))
+    pan_g, _ = solver_to_gdtf_axes(
+        _decode16(pan_in, fine[0], pan_range),
+        _decode16(tilt_in, fine[1], tilt_range), flipped)
+    return pan_g
+
+
 def wire_pan_tilt(pan_coarse: Optional[int], pan_fine: Optional[int],
                   tilt_coarse: Optional[int], tilt_fine: Optional[int],
                   pan_range: float, tilt_range: float, flipped: bool,
                   convert: bool = True, invert_pan: bool = False,
-                  invert_tilt: bool = False) -> WirePanTilt:
+                  invert_tilt: bool = False,
+                  pan_reference: Optional[float] = None) -> WirePanTilt:
     """One mover's solver-convention pan/tilt bytes -> the bytes the
     physical node gets: the per-mover arithmetic of the arbiter's
     hardware pass (apply_yoke_to_universe), pure, so the .qxw export
@@ -348,12 +370,21 @@ def wire_pan_tilt(pan_coarse: Optional[int], pan_fine: Optional[int],
     the centre). ``convert`` runs the real-yoke conversion
     (solver_to_gdtf_axes, then a 16-bit encode at the ranges);
     without it the bytes pass through. The per-fixture DMX direction
-    inversion (v1.5a) then mirrors the 16-bit value."""
+    inversion (v1.5a) then mirrors the 16-bit value.
+
+    ``pan_reference`` (degrees, the movement block's pan track at this
+    instant, utils/pan_track) picks which of the equivalent pan values
+    a yoke with more than 360 degrees of travel gets: the one nearest
+    the reference (:func:`utils.pan_track.pan_alias`). None keeps the
+    principal value, -180 to 180 (producers without a block)."""
     if convert:
         pan_solver = _decode16(pan_coarse, pan_fine, pan_range)
         tilt_solver = _decode16(tilt_coarse, tilt_fine, tilt_range)
         pan_g, tilt_g = solver_to_gdtf_axes(pan_solver, tilt_solver,
                                             flipped)
+        if pan_reference is not None:
+            from utils.pan_track import pan_alias
+            pan_g = pan_alias(pan_g, pan_reference, pan_range / 2.0)
         pan_c, pan_f, tilt_c, tilt_f = pan_tilt_to_dmx16(
             pan_g, tilt_g, pan_range, tilt_range)
     else:
@@ -369,14 +400,15 @@ def wire_pan_tilt(pan_coarse: Optional[int], pan_fine: Optional[int],
 def apply_yoke_to_universe(buf: bytearray, fmap, flipped: bool,
                            convert: bool = True,
                            invert_pan: bool = False,
-                           invert_tilt: bool = False) -> None:
+                           invert_tilt: bool = False,
+                           pan_reference: Optional[float] = None) -> None:
     """In place: rewrite one mover's pan/tilt (coarse + fine) in a
     universe buffer from solver convention to the real yoke, then apply
     the per-fixture DMX direction inversion (v1.5a: a head whose
     physical rotation runs opposite to its definition). ``convert=False``
     skips the yoke math (no resolvable chain) but still inverts. No-op
     if the map has no pan/tilt channels. The arithmetic is
-    :func:`wire_pan_tilt`."""
+    :func:`wire_pan_tilt`; ``pan_reference`` is its alias reference."""
     if not (fmap.pan_channels and fmap.tilt_channels):
         return
     wire = wire_pan_tilt(
@@ -385,7 +417,8 @@ def apply_yoke_to_universe(buf: bytearray, fmap, flipped: bool,
         _byte(buf, fmap, fmap.tilt_channels),
         _byte(buf, fmap, fmap.tilt_fine_channels),
         fmap.pan_range, fmap.tilt_range, flipped, convert=convert,
-        invert_pan=invert_pan, invert_tilt=invert_tilt)
+        invert_pan=invert_pan, invert_tilt=invert_tilt,
+        pan_reference=pan_reference)
     _write(buf, fmap, fmap.pan_channels, wire.pan)
     _write(buf, fmap, fmap.pan_fine_channels, wire.pan_fine)
     _write(buf, fmap, fmap.tilt_channels, wire.tilt)

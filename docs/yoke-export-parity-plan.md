@@ -1,7 +1,8 @@
 # Yoke pan/tilt: export parity with native output (plan, 2026-11-22)
 
-Status: all stages approved by the user (2026-11-22). Stages 0, 1 and
-2 done (see the Status log at the end). Follows D16 of
+Status: all stages approved by the user (2026-11-22). Stages 0 to 3
+done (see the Status log at the end); Stage 3 changes native output and
+waits for the desk check under "Stage 3: desk check" below. Follows D16 of
 `docs/timeline-ramps-plan.md`: after it, pan/tilt of yoke-converted
 movers is the one place where the `.qxw` export and the app's own output
 still differ. Everything else matches native exactly at every export
@@ -233,6 +234,61 @@ block's start (or at its centre aim) and hold it for the whole block.
   protocol in `docs/coordinate-frames-and-orientation.md`.
 - It belongs with that doc's owner decisions, not in an export fix.
 - Separate commit, after Stage 1.
+
+#### Stage 3: desk check (Hero Spot 60 bench)
+
+Stage 3 shipped without hardware; this is the check to run before a
+release. It uses the bench setup of
+`docs/coordinate-frames-and-orientation.md` section 5 (one Hero Spot 60,
+14-channel mode, through the Showtec NET-2, rigged as in the 2026-07-13
+session; record whether it stands or hangs and set the mounting to
+match). What it verifies: the head never swings a full turn inside a
+figure, the beam still lands where the 3D view puts it, and QLC+
+playing the export does the same.
+
+**Setup.** Open `demos/shows/festival_mainstage.lms` or a scratch
+project with the Hero Spot 60 patched as on the bench. Make a lane with
+three blocks, 8 s each, on the Hero Spot 60:
+
+1. A `linear_sweep` with the centre at pan 170, tilt 127, pan amplitude
+   25, tilt amplitude 0, speed 1 (the case in
+   `tests/unit/test_pan_track.py`: on a 540 degree yoke the converted pan
+   crosses the -180/180 boundary four times per cycle).
+2. A `circle` aimed at a floor mark about 2 m from the fixture, pan and
+   tilt amplitude 30, speed 1/2.
+3. A `static` block aimed at the same mark, with crossfade on and 2 s
+   of overlap with block 2.
+
+**Test E: no full turn mid-figure.** Play the lane with output to the
+rig, the 3D view beside it.
+
+- Block 1: the head sweeps back and forth over the same arc, never
+  spinning round. Before Stage 3 it spun a full turn at every crossing
+  of the boundary. Record: spins seen inside the block (expected 0).
+- Block 2: the beam traces the circle on the floor around the mark,
+  with no full turn. Record the same.
+- The crossfade into block 3: the beam settles on the mark. A full
+  turn here is allowed only if the two blocks' pans are a turn apart
+  (the census reports these as "crossfade"); note whether one happens.
+
+**Test F: same beam as before.** Pause in each block at three moments
+and compare the rig with the 3D view: the beam lands on the same spot
+(the alias changes which pan value carries the beam, never the beam).
+Repeat Test D of the coordinate-frames protocol once (Live POSITION
+pool on the mark): Live aims keep the old choice, so this must land as
+it did on 2026-07-13.
+
+**Test G: QLC+ follows.** Export the project (`.qxw`, QLC+ 5.2.1),
+load it in QLC+ on the desk with the same node, and play the same lane's
+Sequence: the head moves exactly as in Test E, including where a
+crossfade swing happens.
+
+**Bring back:** mounting (standing or hanging); per block the spins
+seen inside it; for the crossfade whether a full turn happened; Test F
+landing per moment (on the mark or the error in cm); Test G same or
+different from the app. If a head still spins inside block 1 or 2, or a
+beam lands elsewhere than the 3D view, Stage 3 is wrong for that
+mounting: revert to the principal value (pass no reference) and report.
 
 ### Stage 4: 16-bit solver output in native (optional, native change)
 
@@ -478,3 +534,137 @@ fixtures that have fine channels.
   pad caller passing `pan_and_tilt=True` (2). Export hashes and native
   output unchanged (no code change; no demo, reference or fixture file
   has a single-axis mover).
+- 2026-11-22, Stage 3: no full-turn swings mid-figure (native output
+  changes; the desk check above is still to run).
+  - **The rule (`utils/pan_track`).** A block's figure is periodic in
+    its cycle position `x = progress * total_cycles` (every shape in
+    `effects.MOVEMENT_REGISTRY` repeats once per cycle and depends on
+    the product only). The block's PAN TRACK samples the figure over one
+    cycle (32 samples, bisected where the pan moves more than 30
+    degrees, depth 6; a block shorter than a cycle samples the part it
+    covers and is not cyclic; a `static` block is one sample), each
+    sample converted as the wire does (`yoke.solver_wire_pan`: native's
+    truncated byte, the fine byte the frame holds), and unwraps the
+    principal pan into one curve. A jump still over 90 degrees after
+    refinement is the beam passing the pan axis (a half turn) and its
+    direction is free; the track searches those directions (up to 10)
+    and the placement among the 360 degree aliases, in this order: the
+    curve closes over a cycle (no net turn), the least travel outside
+    the yoke, the smallest span, the middle nearest the yoke's centre.
+    Every frame then takes the alias nearest the track at its own cycle
+    position (`pan_alias`, inside `wire_pan_tilt` via `pan_reference`).
+    The beam direction never changes, so a stale or approximate track
+    can only cause a swing, never a wrong aim.
+  - **Deterministic from the block.** Tracks are cached by content
+    (`figure_key`: the figure's fields, the fixture's place and
+    orientation from its primary group, the target's position, cycle
+    coverage, ranges, posture and fine input), not by identity, so the
+    export builds the same track from the same block, equal figures
+    share one, and an edit during playback builds a new one.
+  - **Native path.** `DMXManager` computes the reference wherever a
+    movement block writes a converted mover (`_pan_reference`, through
+    the new `_movement_phase` / `_movement_target_at`, a byte-identical
+    split of `_movement_target`) and publishes `pan_references` per
+    frame. The playback layers (`ShowsArtNetController`, which keeps
+    the last frame's references for a paused show, and Auto's
+    `AutoDMXController`) offer them through `pan_references()`; the
+    arbiter's `merge_pan_references` gives each mover the reference of
+    the layer whose claim WINS its pan channel, and `_hardware_frame`
+    passes it to `apply_yoke_to_universe`.
+  - **Export path.** `unified_sequence.movement_pan_reference` builds
+    the track from the export's own solver positions
+    (`movement_phase` / `movement_solver_at`, a split of
+    `movement_solver_position`) through the same `utils/pan_track` code
+    and passes it to `convert_solver_dmx`; `sample_movement_wire` and
+    `build_blended_step` use it.
+  - Design decisions:
+    - **Producers without a block keep today's choice** (no reference,
+      principal value): the Live POSITION pool and busk layer, the
+      pause look, the preflight, and the export's static aims
+      (`export_aim_wire`). A Live claim on top of a playing show clears
+      the show's reference for that mover. No clear reason to change
+      them: a static aim does not move, so it cannot swing mid-figure.
+      Auto mode does get the references: it plays movement blocks
+      through the same `DMXManager`, so it had the same swings.
+    - **Crossfades** blend the two layers' references exactly like the
+      solver pan (`blend_references`, the first layer's weight ignored
+      as in D10). When the two blocks' tracks agree (the common case)
+      the alias holds through the crossfade
+      (`test_a_crossfade_between_agreeing_blocks_does_not_flip`). When
+      their own choices are a turn apart along the blend (the
+      `ramps_crossfade` fixture: two fixed aims whose blend passes the
+      boundary, and the second block's own alias is the principal one)
+      a full turn somewhere between the first block alone and the
+      second alone is unavoidable while each block's choice comes from
+      the block alone; it happens mid-crossfade, where the head is
+      moving anyway, and the census reports it as "crossfade".
+    - **The placement tie-break** (middle nearest centre) was measured
+      against two alternatives on the native 50 ms grid: preferring a
+      track whose ends lie in the principal window, and the least time
+      outside it. Both put more full turns at block entries and exits
+      (59 against 55 over `dj_edm` and `festival_mainstage`), so the
+      simplest rule stays.
+    - **The 3D visualizer is unchanged and stays truthful.** It reads
+      the solver frame (mirror and local callback, never the hardware
+      frame) and converts with `solver_to_gdtf_axes`; a pan a full turn
+      away is the same pose, so the drawn mesh and beam are right.
+      Only the motion between two frames (the swing the rig no longer
+      makes) is not drawn, as before. Visual goldens unchanged.
+    - **Half turns are not touched.** Where a figure passes near the pan
+      axis the pan still swings about 180 degrees with the tilt
+      unchanged (counts unchanged: 44, 32, 16, 82, 88, 148, 36, 81 in the
+      census). The other way out, the tilt crossing zero with the pan
+      turned half round (`pan +- 180`, `-tilt`), is the second alias of
+      a yoke; using it is a separate change (open item), and it would
+      also let the 24 remaining in-block full turns below fit.
+  - **Measured.** Census (`scripts/yoke_parity_census.py`, which now
+    also splits full turns by where the step pair lies: inside one
+    block, in a crossfade, across a boundary): pan and tilt exact16 on
+    every sample of every file as before; full turns inside a block 0
+    in every file and mover except `festival_mainstage` Hero Spot 60, 24
+    on both sides: the eight wall-mounted Side Tower heads, three circle
+    blocks each, whose circle covers about 280 degrees of pan straddling
+    the end of the 540 degree travel (both placements leave it, so the
+    figure cannot stay in range with pan alone). `ramps_crossfade`
+    keeps its 2 crossfade turns (above). Before: 244 in `SBD_touring`,
+    8 + 7 in `band_midsize`, 5, 36 + 24, 47 + 0 + 30, 2 (all inside
+    Sequences). Native frames on a 50 ms grid over every song of every
+    demo show and rig, the reference and the fixtures (show playback,
+    safe idle on): the solver frames (the visualizer feed) 0 changed;
+    the wire frames 1969 of 416754 (`SBD_touring`), 186 of 476
+    (`band_midsize`, `legacy_band_midsize` alike), 133 of 476
+    (`club_band`), 413 of 476 (`dj_edm`), 547 of 1428
+    (`festival_mainstage`), 14 of 401 (`ramps_crossfade`), the rest 0;
+    only pan and pan fine bytes. Full-turn swings on that grid over the
+    whole show: `SBD_touring` 249 to 0, `band_midsize` 18 to 0,
+    `club_band` 5 to 0, `dj_edm` 60 to 18 (12 where a block ends and
+    the head returns to the idle centre, 6 between two blocks),
+    `festival_mainstage` 97 to 37 (21 the Side Tower circles, the rest
+    at block starts, ends and boundaries), `ramps_crossfade` 2 to 2. A
+    swing at a block's start or end is what remains of a figure that
+    crosses the boundary once: one of its ends must sit on the
+    non-principal alias, and the neighbour (the idle centre, another
+    block) is not known from the block. Cost: under 1 ms per track
+    (built once per figure), 0.2 ms per frame on `festival_mainstage`.
+  - Export hashes: the rigs unchanged; changed `band_midsize`,
+    `club_band`, `dj_edm`, `festival_mainstage`, `SBD_touring`,
+    `legacy_band_midsize` and `ramps_crossfade` (counts in the
+    CHANGELOG), only pan and pan fine values inside Sequences (every
+    byte outside the Sequences compared identical; `theatre_static`
+    byte-identical).
+  - Tests: `tests/unit/test_pan_track.py` (the alias choice, the track
+    over the boundary, free half turns closing the cycle, short blocks,
+    the cache, the arbiter's merge of references by pan claim, and real
+    playback through `ShowsArtNetController` and the arbiter: no full
+    turn inside a sweep, the same beam as the principal conversion, the
+    mirror untouched, a paused show re-sending its reference, a Live
+    claim on top keeping the principal value), `TestPanAliasPerBlock`
+    in `tests/unit/test_export_live_parity.py` (export equals the wire
+    and neither side turns inside a sweep, five figures on the
+    boundary, a crossfade between agreeing blocks; all but the premise
+    check fail on the Stage 2 code), and the context split in
+    `tests/unit/test_yoke_parity_census.py`. The existing parity rigs
+    (`_WireRig.wire`) now pass the playback frame's references, as the
+    arbiter does.
+  - Open items: the desk check above; the tilt-flip alias for figures
+    that cannot fit with pan alone and for the half turns.

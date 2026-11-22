@@ -1700,14 +1700,15 @@ class _WireRig:
                        for i, f in enumerate(self.fixtures)}
 
     def wire(self, envelopes, time_s):
-        """{(fixture id, channel): byte} the node gets (channels 1..)."""
+        """{(fixture id, channel): byte} the node gets (channels 1..),
+        with the playback frame's pan alias references (Stage 3)."""
         manager = self.manager
         manager.clear_active_blocks()
         manager.schedule_lane("L", self.fixtures, envelopes, time_s)
         manager.update_dmx(time_s)
         frame = self.arbiter._hardware_frame(
             {u: bytearray(b) for u, b in manager.dmx_state.items()},
-            manager.fixture_maps)
+            manager.fixture_maps, dict(manager.pan_references))
         out = {}
         for fixture in self.fixtures:
             fmap = manager.fixture_maps[fixture.name]
@@ -1903,6 +1904,98 @@ class TestYokeWireParity:
             for key in fine_keys:
                 assert played.get(key, 0) == wire[key], (t_ms, key)
             at += int(step.get("FadeIn", "0")) + int(step.get("Hold", "0"))
+
+
+class TestPanAliasPerBlock:
+    """docs/yoke-export-parity-plan.md, Stage 3: within one movement
+    block a converted mover keeps its pan alias (utils/pan_track), on
+    the wire and in the export alike. At _WireRig's 630 degree pan a
+    sweep of solver pan 124 to 204 carries the converted pan from 81
+    through 180 to -82 degrees, where the principal value swings a full
+    turn."""
+
+    SWEEP = dict(effect_type="linear_sweep", pan=164.0, tilt=127.0,
+                 pan_amplitude=40.0, tilt_amplitude=0.0)
+
+    @staticmethod
+    def _pans(rig, envelopes, steps, start_ms, fid=40):
+        """(export, wire) 16-bit pans at every step's sample instant."""
+        seg_start = min(envelope_bounds(env)[0] for env in envelopes)
+        out, at = [], start_ms
+        for step in steps:
+            fade = int(step.get("FadeIn", "0"))
+            t = max((at + fade) / 1000.0, seg_start)
+            at += fade + int(step.get("Hold", "0"))
+            got = parse_step_values(step.text)
+            wire = rig.wire(envelopes, t)
+            out.append((((got.get((fid, 1), 0) << 8) | got.get((fid, 3), 0)),
+                        ((wire[(fid, 1)] << 8) | wire[(fid, 3)])))
+        return out
+
+    @staticmethod
+    def _full_turns(values):
+        scale = YOKE_RANGES[0] / 65535.0
+        return sum(abs(b - a) * scale >= 270.0
+                   for a, b in zip(values, values[1:]))
+
+    def test_premise_the_principal_value_swings(self, monkeypatch):
+        from utils.yoke import wire_pan_tilt
+        pans = [wire_pan_tilt(p, 127, 127, 127, *YOKE_RANGES, True)
+                for p in (124, 204)]
+        degrees = [((w.pan << 8 | w.pan_fine) / 65535.0 - 0.5)
+                   * YOKE_RANGES[0] for w in pans]
+        assert degrees[0] > 60.0 and degrees[1] < -60.0
+
+    @pytest.mark.parametrize("path", ["envelope", "lane"])
+    def test_a_sweep_across_the_boundary_keeps_its_alias(self, monkeypatch,
+                                                         path):
+        rig = _WireRig(monkeypatch)
+        env = _env(_movement_block(end_time=8.0, **self.SWEEP))
+        steps, start_ms = (rig.envelope_export(env) if path == "envelope"
+                           else rig.lane_export([env]))
+        assert not rig.mismatches([env], steps, start_ms)
+        pans = self._pans(rig, [env], steps, start_ms)
+        export, wire = zip(*pans)
+        assert self._full_turns(wire) == 0
+        assert self._full_turns(export) == 0
+        span = (max(wire) - min(wire)) / 65535.0 * YOKE_RANGES[0]
+        assert span > 60.0   # it does cross: 360 - span is the old swing
+
+    @pytest.mark.parametrize("shape", ["circle", "figure_8", "square",
+                                       "bounce", "random"])
+    def test_figures_on_the_boundary_match_the_wire(self, monkeypatch,
+                                                    shape):
+        rig = _WireRig(monkeypatch)
+        env = _env(_movement_block(end_time=6.0, effect_type=shape,
+                                   pan=164.0, tilt=110.0,
+                                   pan_amplitude=30.0, tilt_amplitude=20.0,
+                                   phase_offset_enabled=True,
+                                   phase_offset_degrees=90.0))
+        for collapse in (False, True):
+            steps, start_ms = rig.lane_export([env], collapse=collapse)
+            assert not rig.mismatches([env], steps, start_ms)
+        pans = self._pans(rig, [env], *rig.envelope_export(env))
+        assert self._full_turns([w for _, w in pans]) == 0
+
+    def test_a_crossfade_between_agreeing_blocks_does_not_flip(
+            self, monkeypatch):
+        """Two sweeps on the same stretch of the boundary: their tracks
+        agree, so the blended reference (utils/pan_track.blend_references)
+        keeps the alias through the crossfade, where the principal value
+        swung."""
+        rig = _WireRig(monkeypatch)
+        a = _env(_movement_block(end_time=6.0, **self.SWEEP))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 crossfade=True,
+                                 **dict(self.SWEEP, pan=170.0,
+                                        effect_speed="2")))
+        for collapse in (False, True):
+            steps, start_ms = rig.lane_export([a, b], collapse=collapse)
+            assert not rig.mismatches([a, b], steps, start_ms)
+        steps, start_ms = rig.lane_export([a, b])
+        export, wire = zip(*self._pans(rig, [a, b], steps, start_ms))
+        assert self._full_turns(wire) == 0
+        assert self._full_turns(export) == 0
 
 
 # ── static aims: preset scenes and the VC XY pad vs the native WIRE ──

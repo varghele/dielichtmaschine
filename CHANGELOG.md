@@ -347,6 +347,47 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   aliases in `festival_mainstage` (171 values, the same beam direction).
   `theatre_static` (no movers) exports byte-identically.
 
+- **Moving heads no longer swing a full turn in the middle of a figure.**
+  A yoke with more than 360 degrees of pan (540 on the Hero Spot 60)
+  reaches most beam directions at two pan values a full turn apart, and
+  the conversion to the real yoke picked one per frame on its own: a
+  figure crossing the boundary between the two sent the head round a
+  full turn mid-figure, on the rig and in the QLC+ export alike (244
+  times in the reference project). Each movement block now keeps one
+  continuous pan for its whole figure (`utils/pan_track`: the block's
+  figure sampled over one cycle, placed inside the yoke's travel, chosen
+  from the block alone so the export reproduces it step by step), and
+  a crossfade blends the two blocks' choices like the pan it blends.
+  The beam lands exactly where it did before; only which of the two
+  equal pan values carries it changes. Live tab aims, the pause look
+  and the preflight keep the old choice, and so does the 3D view (a
+  full turn draws the same pose). This changes the app's own output to
+  the node: on a 50 ms grid over every song of the demos, the reference
+  and the fixtures, 1969 of 416754 frames of `SBD_touring`, 186 of 476
+  of `band_midsize`, 133 of 476 of `club_band`, 413 of 476 of `dj_edm`,
+  547 of 1428 of `festival_mainstage` and 14 of 401 of
+  `ramps_crossfade` (the visualizer feed: none). Full-turn swings on
+  that grid drop from 249 to 0 (`SBD_touring`), 18 to 0
+  (`band_midsize`), 5 to 0 (`club_band`), 60 to 18 (`dj_edm`) and 97
+  to 37 (`festival_mainstage`); the ones left sit at a block's start or
+  end, in a crossfade between two fixed aims a turn apart, or (21) in
+  the wall-mounted Hero Spot 60 circles of `festival_mainstage`, whose
+  figure cannot fit the 540 degree travel. The QLC+ export follows the
+  app exactly (`scripts/yoke_parity_census.py`: every sample equal);
+  only pan and pan fine values in Sequences change:
+  `demos/shows/band_midsize.lms` 10 of 45 effects, 322 steps (2338 stay
+  2338), 648 values; `club_band.lms` 5 of 28 effects, 160 steps (1286
+  stay 1286), 320 values; `dj_edm.lms` 14 of 33 effects, 564 steps
+  (1691 stay 1691), 2372 values; `festival_mainstage.lms` 24 of 61
+  effects, 633 steps (3632 stay 3632), 3328 values;
+  `demos/reference/SBD_touring.yaml` (no fine channels) 44 of 846
+  effects, 2037 steps (77325 stay 77325), 2037 values;
+  `tests/fixtures/ramps_crossfade.lms` 1 of 5 effects, 16 steps (146
+  stay 146), 64 values; `tests/fixtures/legacy_band_midsize.yaml` like
+  `band_midsize`. `theatre_static.lms` and the demo rigs export
+  byte-identically. Needs the desk check on real hardware before a
+  release (`docs/yoke-export-parity-plan.md`, Stage 3).
+
 - **A dimmer level with a fraction exports at the value the app plays.**
   The app turns a block's level times the effect's momentary factor into a
   DMX value once, dropping the fraction (a throb at level 208.675 plays

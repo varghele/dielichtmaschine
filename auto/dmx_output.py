@@ -147,3 +147,11 @@ class AutoDMXController:
             universe_int = int(universe_id)
             frames[universe_int] = self.dmx_manager.get_frame(universe_int)
         return frames
+
+    def pan_references(self) -> Dict[str, float]:
+        """Fixture name -> the movement block's pan track (degrees) for
+        the last frame: Auto's movement blocks keep their pan alias
+        like the timeline's (utils/pan_track)."""
+        if not self._running:
+            return {}
+        return self.dmx_manager.pan_references

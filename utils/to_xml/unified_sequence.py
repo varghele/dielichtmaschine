@@ -10,6 +10,7 @@ from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
 from utils.to_xml.step_compaction import compact_step_values
 from utils.to_xml.step_fades import collapse_linear_runs
+from utils.pan_track import blend_references
 from utils.timeline_sampling import (
     CHANNEL_CLASSES, DEFAULT_CLASS, LERP, SCALE, SUBLANE_ATTRS,
     LaneSublanePlan, active_layers, blend_channels, block_ramps,
@@ -452,22 +453,89 @@ def movement_ranges(fixture_def):
     return definition_ranges(fixture_def)
 
 
+def _wire_fine(channels_dict):
+    """Per axis, the fine byte native's frame holds under a movement:
+    the safe idle byte where the mode has the fine channel, else None."""
+    from utils.artnet.dmx_manager import SAFE_IDLE_PAN_TILT
+    channels_dict = channels_dict or {}
+    return tuple(SAFE_IDLE_PAN_TILT if channels_dict.get(preset) else None
+                 for preset in ("PositionPanFine", "PositionTiltFine"))
+
+
 def movement_wire(fixture, pan: float, tilt: float, fixture_def=None,
-                  channels_dict=None):
+                  channels_dict=None, pan_reference=None):
     """A solver-space (pan, tilt) -> the wire bytes (WirePanTilt: coarse
     and fine) native output sends for it (utils/yoke.convert_solver_dmx
     at the definition dict's ranges). A mode with fine channels
     converts with the fine byte native's frame holds there (the safe
     idle byte, which a movement leaves in place) and gets its fine
-    bytes back; without ``channels_dict`` no fine channel is known."""
-    from utils.artnet.dmx_manager import SAFE_IDLE_PAN_TILT
+    bytes back; without ``channels_dict`` no fine channel is known.
+    ``pan_reference`` is the block's pan track at this instant
+    (:func:`movement_pan_reference`), which picks the pan alias."""
     from utils.yoke import convert_solver_dmx
-    channels_dict = channels_dict or {}
-    fine = tuple(SAFE_IDLE_PAN_TILT if channels_dict.get(preset) else None
-                 for preset in ("PositionPanFine", "PositionTiltFine"))
     return convert_solver_dmx(fixture, pan, tilt,
                               ranges=movement_ranges(fixture_def),
-                              fine=fine)
+                              fine=_wire_fine(channels_dict),
+                              pan_reference=pan_reference)
+
+
+#: The export's pan tracks (utils/pan_track), by figure content.
+_PAN_TRACKS = None
+
+
+def movement_pan_reference(time_s: float, active_block, fixture_idx: int,
+                           total_fixtures: int, bpm: float = 120.0,
+                           config: Any = None, fixture: Any = None,
+                           fixture_def: Any = None,
+                           channels_dict: Any = None) -> Optional[float]:
+    """The movement block's pan track at ``time_s`` for one fixture
+    (docs/yoke-export-parity-plan.md, Stage 3): what native's
+    DMXManager._pan_reference hands the arbiter for the same frame,
+    built by the same utils/pan_track code from this module's solver
+    positions. None where native has none: no fixture, no yoke chain,
+    not both pan and tilt channels, or a pan travel under 360 degrees."""
+    global _PAN_TRACKS
+    from utils.pan_track import PanTrackCache, cycle_position, figure_key
+    from utils.yoke import (
+        _physical_ranges, fixture_yoke, solver_wire_pan)
+    if fixture is None:
+        return None
+    if channels_dict is not None and not (
+            channels_dict.get("PositionPan")
+            and channels_dict.get("PositionTilt")):
+        return None
+    ranges = movement_ranges(fixture_def) or _physical_ranges(
+        fixture.manufacturer, fixture.model)
+    half_range = ranges[0] / 2.0
+    if half_range < 180.0:
+        return None
+    convert, flipped = fixture_yoke(fixture.manufacturer, fixture.model,
+                                    getattr(fixture, "current_mode", ""))
+    if not convert:
+        return None
+    if _PAN_TRACKS is None:
+        _PAN_TRACKS = PanTrackCache()
+    fine = _wire_fine(channels_dict)
+    progress, total_cycles = movement_phase(time_s, active_block, bpm)
+    plane = None
+    if getattr(active_block, 'target_plane_name', None) and config:
+        plane = _stage_planes_for(config).get(active_block.target_plane_name)
+    key = figure_key(active_block, fixture, config, fixture_idx,
+                     total_fixtures, total_cycles, plane,
+                     (tuple(ranges), flipped, fine))
+
+    def principal_at(x):
+        pan, tilt = movement_solver_at(
+            x, 1.0, active_block, fixture_idx, total_fixtures,
+            config=config, fixture=fixture, ranges=movement_ranges(
+                fixture_def))
+        return solver_wire_pan(pan, tilt, fine, ranges[0], ranges[1],
+                               flipped)
+
+    return _PAN_TRACKS.reference(
+        key, principal_at, total_cycles,
+        cycle_position(progress, total_cycles), half_range,
+        static=active_block.effect_type == "static")
 
 
 def _stage_planes_for(config):
@@ -575,10 +643,15 @@ def sample_movement_wire(time_s: float, movement_blocks: List,
         ranges=movement_ranges(fixture_def))
 
     # Convert the finished solver-space step to the fixture's real
-    # yoke - the per-step equivalent of the arbiter's hardware pass.
+    # yoke - the per-step equivalent of the arbiter's hardware pass,
+    # with the block's pan alias (Stage 3).
     if fixture is not None:
+        reference = movement_pan_reference(
+            time_s, active_block, fixture_idx, total_fixtures, bpm,
+            config=config, fixture=fixture, fixture_def=fixture_def,
+            channels_dict=channels_dict)
         return movement_wire(fixture, pan, tilt, fixture_def,
-                             channels_dict)
+                             channels_dict, pan_reference=reference)
     return (int(pan), None, int(tilt), None)
 
 
@@ -592,6 +665,42 @@ def movement_solver_position(time_s: float, active_block, fixture_idx: int,
     real yoke: what DMXManager._movement_target computes natively. The
     crossfade (docs/timeline-ramps-plan.md D3, D10) interpolates these
     floats across layers before the single conversion."""
+    progress, total_cycles = movement_phase(time_s, active_block, bpm)
+    return movement_solver_at(progress, total_cycles, active_block,
+                              fixture_idx, total_fixtures, config=config,
+                              fixture=fixture, ranges=ranges)
+
+
+def movement_phase(time_s: float, active_block,
+                   bpm: float = 120.0) -> Tuple[float, float]:
+    """(progress, total_cycles) of a movement block at ``time_s``, as
+    DMXManager._movement_phase computes them natively."""
+    speed_mult = parse_speed(active_block.effect_speed)
+
+    # Movement counts in beats (4 per bar unit) whatever the meter, the
+    # same rule native playback uses (effects.timing); ``signature`` no
+    # longer changes the cycle rate.
+    seconds_per_bar = movement_seconds_per_bar(bpm)
+
+    # Calculate time within block
+    block_duration = active_block.end_time - active_block.start_time
+    time_in_block = time_s - active_block.start_time
+
+    # Calculate relative position for progress (0 to 1)
+    progress = time_in_block / block_duration if block_duration > 0 else 0
+
+    # Shared movement rate (matches ArtNet preview + shows_to_xml export).
+    total_cycles = movement_total_cycles(block_duration, seconds_per_bar, speed_mult)
+    return progress, total_cycles
+
+
+def movement_solver_at(progress: float, total_cycles: float, active_block,
+                       fixture_idx: int, total_fixtures: int,
+                       config: Any = None, fixture: Any = None,
+                       ranges=None) -> Tuple[float, float]:
+    """movement_solver_position at a given progress and cycle count
+    (the shapes depend on their product only, the cycle position; the
+    pan track samples a figure through it)."""
     # Check if we have a target spot - if so, calculate pan/tilt to point at it
     spot = None
     if active_block.target_spot_name and config and fixture and hasattr(config, 'spots'):
@@ -632,23 +741,6 @@ def movement_solver_position(time_s: float, active_block, fixture_idx: int,
     pan_max = active_block.pan_max
     tilt_min = active_block.tilt_min
     tilt_max = active_block.tilt_max
-
-    speed_mult = parse_speed(active_block.effect_speed)
-
-    # Movement counts in beats (4 per bar unit) whatever the meter, the
-    # same rule native playback uses (effects.timing); ``signature`` no
-    # longer changes the cycle rate.
-    seconds_per_bar = movement_seconds_per_bar(bpm)
-
-    # Calculate time within block
-    block_duration = active_block.end_time - active_block.start_time
-    time_in_block = time_s - active_block.start_time
-
-    # Calculate relative position for progress (0 to 1)
-    progress = time_in_block / block_duration if block_duration > 0 else 0
-
-    # Shared movement rate (matches ArtNet preview + shows_to_xml export).
-    total_cycles = movement_total_cycles(block_duration, seconds_per_bar, speed_mult)
 
     # Calculate phase offset for this fixture (t-based shapes; the
     # polygon shapes apply it from progress inside the registry)
@@ -1673,17 +1765,24 @@ def build_blended_step(
         movement_pairs = []
         if movement_layers:
             pan = tilt = None
+            references = []
             for block, weight in movement_layers:
                 own_pan, own_tilt = movement_solver_position(
                     time_s, block, gidx, total, bpm, config=config,
                     fixture=fixture, ranges=movement_ranges(fixture_def))
+                references.append((movement_pan_reference(
+                    time_s, block, gidx, total, bpm, config=config,
+                    fixture=fixture, fixture_def=fixture_def,
+                    channels_dict=channels_dict), weight))
                 if pan is None:
                     pan, tilt = own_pan, own_tilt
                 else:
                     pan = pan * (1.0 - weight) + own_pan * weight
                     tilt = tilt * (1.0 - weight) + own_tilt * weight
             position = movement_wire(fixture, pan, tilt, fixture_def,
-                                     channels_dict)
+                                     channels_dict,
+                                     pan_reference=blend_references(
+                                         references))
             movement_pairs = parts_for(movement_values=position)[0]["movement"]
 
         special_pairs = []

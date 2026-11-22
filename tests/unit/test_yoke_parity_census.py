@@ -123,3 +123,19 @@ def test_the_converted_mover_is_exact_on_the_wire(census):
     flips = mover.flips
     assert flips.native["full"] > 0
     assert flips.native == flips.export == flips.both
+
+
+def test_full_turns_are_split_by_where_they_happen(census):
+    """Stage 3: a movement block keeps its pan alias, so no full turn
+    falls inside one block; the fixture's two (one per mover) happen in
+    its crossfade between two fixed aims whose own aliases are a turn
+    apart along the blend, the case the plan names unavoidable."""
+    flips = census.census_file(FIXTURE)[MOVER].flips
+    by_context = flips.full_by_context
+    assert set(by_context) == set(census.CONTEXTS)
+    assert by_context["block"] == {"native": 0, "export": 0}
+    assert by_context["crossfade"] == {"native": 2, "export": 2}
+    assert sum(c["native"] for c in by_context.values()) == \
+        flips.native["full"]
+    assert "full turns by context" in census.format_report(
+        "ramps", {MOVER: census.MoverReport(flips=flips)})

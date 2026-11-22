@@ -13,6 +13,11 @@ from utils.yoke import (
     DEFAULT_PAN_RANGE as YOKE_DEFAULT_PAN_RANGE,
     DEFAULT_TILT_RANGE as YOKE_DEFAULT_TILT_RANGE,
     definition_ranges,
+    fixture_yoke,
+    solver_wire_pan,
+)
+from utils.pan_track import (
+    PanTrackCache, blend_references, cycle_position, figure_key,
 )
 from effects import (
     DimmerContext, DimmerResult, MovementContext,
@@ -304,6 +309,15 @@ class DMXManager:
 
         # Stage planes for world-space movement (set by live mode)
         self._stage_planes: Dict[str, 'StagePlane'] = {}
+
+        # The pan alias per movement block (docs/yoke-export-parity-plan.md,
+        # Stage 3): fixture name -> the block's pan track (degrees) at
+        # this frame, for every yoke-converted mover a movement block
+        # drove. Rebuilt by every update_dmx; the playback layers hand
+        # it to the arbiter, whose hardware pass picks the pan alias
+        # nearest it. Tracks are cached by figure content.
+        self.pan_references: Dict[str, float] = {}
+        self._pan_tracks = PanTrackCache()
 
         logger.info(f"DMX Manager initialized with {len(self.dmx_state)} universes")
 
@@ -611,6 +625,7 @@ class DMXManager:
         """
         # Clear all DMX values first - only fixtures with active blocks should be lit
         self.clear_all_dmx()
+        self.pan_references = {}
 
         # Set safe default values for ALL fixtures to prevent strobe/weird modes
         # This ensures shutters are open, dimmers at 0, etc. for non-targeted fixtures
@@ -900,10 +915,14 @@ class DMXManager:
         conversion), interpolated bottom up (LERP), and only then
         passed through the optional speed limiter and written."""
         pan = tilt = None
+        references = []
         for block, weight in layers:
             own_pan, own_tilt = self._movement_target(
                 fixture_map, block, current_time, fixture_index,
                 total_fixtures)
+            references.append((self._pan_reference(
+                fixture_map, block, current_time, fixture_index,
+                total_fixtures), weight))
             if pan is None:
                 pan, tilt = own_pan, own_tilt
             else:
@@ -911,6 +930,10 @@ class DMXManager:
                 tilt = tilt * (1.0 - weight) + own_tilt * weight
         if pan is not None:
             self._write_movement(fixture_map, pan, tilt)
+            # The crossfade's alias reference blends like the pan it
+            # comes with (utils/pan_track.blend_references).
+            self._store_pan_reference(fixture_map,
+                                      blend_references(references))
 
     def _apply_dimmer_block(self, fixture_map: FixtureChannelMap, block: DimmerBlock, current_time: float,
                             fixture_index: int = 0, total_fixtures: int = 1):
@@ -1141,18 +1164,69 @@ class DMXManager:
         pan, tilt = self._movement_target(fixture_map, block, current_time,
                                           fixture_index, total_fixtures)
         self._write_movement(fixture_map, pan, tilt)
+        self._store_pan_reference(fixture_map, self._pan_reference(
+            fixture_map, block, current_time, fixture_index,
+            total_fixtures))
 
-    def _movement_target(self, fixture_map: FixtureChannelMap, block: MovementBlock,
-                         current_time: float, fixture_index: int = 0,
-                         total_fixtures: int = 1) -> Tuple[float, float]:
-        """(pan, tilt) in DMX units for one block, clamped to the
-        block's limits, before speed limiting."""
+    # -- the pan alias per block (docs/yoke-export-parity-plan.md, Stage 3)
+
+    def _pan_reference(self, fixture_map: FixtureChannelMap,
+                       block: MovementBlock, current_time: float,
+                       fixture_index: int = 0,
+                       total_fixtures: int = 1) -> Optional[float]:
+        """The block's pan track (utils/pan_track) at ``current_time``
+        for one fixture, or None when the arbiter does not convert the
+        fixture's yoke (no chain, or not both pan and tilt) or its pan
+        travel has no second alias (under 360 degrees)."""
+        if not (fixture_map.pan_channels and fixture_map.tilt_channels):
+            return None
+        half_range = fixture_map.pan_range / 2.0
+        if half_range < 180.0:
+            return None
+        fixture = fixture_map.fixture
+        convert, flipped = fixture_yoke(fixture.manufacturer, fixture.model,
+                                        getattr(fixture_map, 'mode_name', ''))
+        if not convert:
+            return None
+        # The fine bytes the wire decodes under a movement: the safe
+        # idle byte where the frame claims it, else the cleared 0.
+        fine = tuple(
+            (SAFE_IDLE_PAN_TILT if self.emit_safe_idle else 0)
+            if offsets else None
+            for offsets in (fixture_map.pan_fine_channels,
+                            fixture_map.tilt_fine_channels))
+        progress, total_cycles = self._movement_phase(block, current_time)
+        plane = (self._stage_planes.get(block.target_plane_name)
+                 if block.target_plane_name and self._stage_planes else None)
+        ranges = (fixture_map.pan_range, fixture_map.tilt_range)
+        key = figure_key(block, fixture, self.config, fixture_index,
+                         total_fixtures, total_cycles, plane,
+                         (ranges, flipped, fine))
+
+        def principal_at(x):
+            pan, tilt = self._movement_target_at(
+                fixture_map, block, x, 1.0, fixture_index, total_fixtures)
+            return solver_wire_pan(pan, tilt, fine, ranges[0], ranges[1],
+                                   flipped)
+
+        return self._pan_tracks.reference(
+            key, principal_at, total_cycles,
+            cycle_position(progress, total_cycles), half_range,
+            static=block.effect_type == "static")
+
+    def _store_pan_reference(self, fixture_map: FixtureChannelMap,
+                             reference: Optional[float]) -> None:
+        name = fixture_map.fixture.name
+        if reference is None:
+            self.pan_references.pop(name, None)
+        else:
+            self.pan_references[name] = reference
+
+    def _movement_phase(self, block: MovementBlock,
+                        current_time: float) -> Tuple[float, float]:
+        """(progress, total_cycles) of a block at ``current_time``."""
         time_in_block = current_time - block.start_time
         block_duration = block.end_time - block.start_time
-        pan_min = block.pan_min
-        pan_max = block.pan_max
-        tilt_min = block.tilt_min
-        tilt_max = block.tilt_max
 
         # Compute timing parameters (shared by both rendering modes)
         speed_multiplier = parse_speed(block.effect_speed)
@@ -1165,6 +1239,30 @@ class DMXManager:
             progress = time_in_block / block_duration
         else:
             progress = 0
+        return progress, total_cycles
+
+    def _movement_target(self, fixture_map: FixtureChannelMap, block: MovementBlock,
+                         current_time: float, fixture_index: int = 0,
+                         total_fixtures: int = 1) -> Tuple[float, float]:
+        """(pan, tilt) in DMX units for one block, clamped to the
+        block's limits, before speed limiting."""
+        progress, total_cycles = self._movement_phase(block, current_time)
+        return self._movement_target_at(fixture_map, block, progress,
+                                        total_cycles, fixture_index,
+                                        total_fixtures)
+
+    def _movement_target_at(self, fixture_map: FixtureChannelMap,
+                            block: MovementBlock, progress: float,
+                            total_cycles: float, fixture_index: int = 0,
+                            total_fixtures: int = 1) -> Tuple[float, float]:
+        """_movement_target at a given ``progress`` and cycle count
+        (every shape depends on their product only, the cycle position;
+        the pan track samples a figure through it)."""
+        pan_min = block.pan_min
+        pan_max = block.pan_max
+        tilt_min = block.tilt_min
+        tilt_max = block.tilt_max
+
         t = 2 * math.pi * total_cycles * progress
 
         # Apply phase offset for t-based shapes

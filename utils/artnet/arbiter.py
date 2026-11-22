@@ -237,6 +237,49 @@ def compose(universes: Iterable[int], floor: Frame, layers: List[Frame],
     return out
 
 
+def merge_pan_references(rendered, fixture_maps) -> Dict[str, float]:
+    """The pan alias references for one merged frame
+    (docs/yoke-export-parity-plan.md, Stage 3): fixture name ->
+    degrees, from the layer whose claim WINS the mover's pan channel.
+
+    ``rendered`` is ``[(layer, frame)]`` bottom up. A layer offers
+    references through an optional ``pan_references()`` (the playback
+    producers, whose DMXManager tracks each movement block's pan); a
+    layer that claims the pan channel without offering one (the Live
+    busk, the pause look) clears it, so its aim keeps the principal
+    value as before. Pure apart from calling ``pan_references()``."""
+    offered = []
+    for layer, frame in rendered:
+        getter = getattr(layer, "pan_references", None)
+        refs = None
+        if getter is not None:
+            try:
+                refs = getter() or None
+            except Exception:
+                logger.exception("pan_references failed: %r", layer)
+        offered.append((frame, refs))
+    if not any(refs for _, refs in offered):
+        return {}
+    out: Dict[str, float] = {}
+    for fmap in fixture_maps.values():
+        fx = getattr(fmap, "fixture", None)
+        pans = getattr(fmap, "pan_channels", None)
+        if fx is None or not pans:
+            continue
+        universe, channel = fmap.get_absolute_address(pans[0])
+        if not 0 <= channel < 512:
+            continue
+        reference = None
+        for frame, refs in offered:
+            pair = frame.get(universe)
+            if pair is None or not pair[1][channel]:
+                continue
+            reference = (refs or {}).get(fx.name)
+        if reference is not None:
+            out[fx.name] = reference
+    return out
+
+
 # ---------------------------------------------------------------------------
 # The arbiter
 # ---------------------------------------------------------------------------
@@ -520,16 +563,19 @@ class OutputArbiter:
         a frame whose run was stopped while it rendered is not sent."""
         with self._lock:
             frames: List[Frame] = []
+            rendered = []
             # Bottom-up: pause look, playback, live.
             for layer in (self._pause_look_layer, self._playback_layer,
                           self._live_layer):
                 if layer is None:
                     continue
                 try:
-                    frames.append(layer.render(now) or {})
+                    frame = layer.render(now) or {}
                 except Exception:
                     logger.exception("output layer render failed: %r", layer)
-                    frames.append({})
+                    frame = {}
+                frames.append(frame)
+                rendered.append((layer, frame))
             merged = compose(self._universes, self._floor, frames,
                              self._htp_masks, self._grandmaster, self._dbo,
                              self._gm_masks)
@@ -537,12 +583,13 @@ class OutputArbiter:
             callback = self._local_dmx_callback
             mirror = self._mirror_sender if self._mirror_enabled else None
             fixture_maps = dict(self._fixture_maps)
+            references = merge_pan_references(rendered, fixture_maps)
 
         # Hardware gets the real-yoke conversion (utils/yoke); the mirror
         # and local callback keep the solver-convention frame because
         # the visualizer converts in its own renderer. So the rig and
         # the 3D view agree. Every mover with a definition is converted.
-        hw = self._hardware_frame(merged, fixture_maps)
+        hw = self._hardware_frame(merged, fixture_maps, references)
 
         with self._send_lock:
             if stop_event is not None and stop_event.is_set():
@@ -570,12 +617,17 @@ class OutputArbiter:
         return merged
 
     def _hardware_frame(self, merged: Dict[int, bytearray],
-                        fixture_maps: Dict) -> Dict[int, bytearray]:
+                        fixture_maps: Dict,
+                        pan_references: Optional[Dict[str, float]] = None
+                        ) -> Dict[int, bytearray]:
         """A copy of the merged frame with each GDTF-chain mover's
         pan/tilt converted from solver convention to the real yoke, for
         the physical node only. Returns ``merged`` itself when nothing
         needs converting (the common no-movers / no-GDTF case), so the
-        hot path allocates nothing extra."""
+        hot path allocates nothing extra. ``pan_references`` (fixture
+        name -> degrees, :func:`merge_pan_references`) picks the pan
+        alias of the movers a movement block drives; the others keep
+        the principal value."""
         from utils.yoke import apply_yoke_to_universe, fixture_yoke
 
         converted: Dict[int, bytearray] = {}
@@ -600,10 +652,10 @@ class OutputArbiter:
                 continue
             if universe not in converted:
                 converted[universe] = bytearray(buf)
-            apply_yoke_to_universe(converted[universe], fmap, flipped,
-                                   convert=uses_chain,
-                                   invert_pan=invert_pan,
-                                   invert_tilt=invert_tilt)
+            apply_yoke_to_universe(
+                converted[universe], fmap, flipped, convert=uses_chain,
+                invert_pan=invert_pan, invert_tilt=invert_tilt,
+                pan_reference=(pan_references or {}).get(fx.name))
         if not converted:
             return merged
         return {u: converted.get(u, merged[u]) for u in merged}

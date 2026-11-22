@@ -100,6 +100,9 @@ class ShowsArtNetController(QObject):
         self._render_lock = threading.RLock()
         self._state = _STOPPED
         self._last_frames: Frame = {}
+        # The pan alias references of the last rendered frame
+        # (pan_references, docs/yoke-export-parity-plan.md Stage 3).
+        self._last_pan_refs: Dict[str, float] = {}
 
         # Current playback time (set from ShowsTab or callback)
         self.current_time = 0.0
@@ -329,7 +332,15 @@ class ShowsArtNetController(QObject):
                 universe_int = int(universe_id)
                 frames[universe_int] = self.dmx_manager.get_frame(universe_int)
             self._last_frames = frames
+            self._last_pan_refs = dict(self.dmx_manager.pan_references)
             return frames
+
+    def pan_references(self) -> Dict[str, float]:
+        """Fixture name -> the movement block's pan track (degrees) for
+        the frame render() returned last (a paused show re-sends that
+        frame, and its references with it). The arbiter's hardware pass
+        picks each driven mover's pan alias by it (utils/pan_track)."""
+        return self._last_pan_refs
 
     # -- lane block scheduling ------------------------------------------------
 

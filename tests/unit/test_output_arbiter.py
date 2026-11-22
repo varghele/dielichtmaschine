@@ -545,7 +545,8 @@ class TestHardwareYokeConversion:
         monkeypatch.setattr(yoke, "fixture_yoke", lambda *a: (True, True))
 
         def fake_convert(buf, fmap, flipped, convert=True,
-                         invert_pan=False, invert_tilt=False):
+                         invert_pan=False, invert_tilt=False,
+                         pan_reference=None):
             _, ch = fmap.get_absolute_address(fmap.pan_channels[0])
             buf[ch] = 222
         monkeypatch.setattr(yoke, "apply_yoke_to_universe", fake_convert)
