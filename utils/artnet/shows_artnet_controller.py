@@ -41,7 +41,7 @@ class ShowsArtNetController(QObject):
     thread: it renders (values, mask) frames on demand as the
     arbiter's PLAYBACK layer, at the arbiter's 44 Hz cadence (the old
     private loop ran at 30). The DMXManager stays the renderer; block
-    scheduling from the light lanes is unchanged.
+    scheduling goes through the shared timeline sampler (v1.7).
 
     The arbiter is created here (private) in phase 1; phase 2 shares
     one arbiter between timeline and Auto via the ``arbiter`` kwarg.
@@ -107,8 +107,8 @@ class ShowsArtNetController(QObject):
         # Position callback for getting fresh audio position each frame.
         self._position_callback: Optional[Callable[[], float]] = None
 
-        # Track active blocks per lane - used for detecting block endings
-        # lane_key -> {sublane_type -> set of block ids}
+        # Kept for callers that reset it; scheduling is stateless per
+        # frame since v1.7 (_process_lane_blocks), so it stays empty.
         self.active_block_ids: Dict[str, Dict[str, set]] = {}
 
         # Reference to light lanes (set from ShowsTab)
@@ -331,7 +331,7 @@ class ShowsArtNetController(QObject):
             self._last_frames = frames
             return frames
 
-    # -- lane block scheduling (unchanged behaviour) -------------------------
+    # -- lane block scheduling ------------------------------------------------
 
     def _get_resolved_fixtures_cached(self, lane) -> Tuple[List, List]:
         """Resolved and sorted fixtures for a lane, cached per targets."""
@@ -354,12 +354,22 @@ class ShowsArtNetController(QObject):
         return resolved, sorted_fixtures
 
     def _process_lane_blocks(self, current_time: Optional[float] = None):
-        """Process blocks for all lanes at ``current_time`` (default:
-        the controller's current time). Lanes and blocks are iterated
-        over copies - the UI edits them while this runs on the arbiter
+        """Schedule every lane at ``current_time`` (default: the
+        controller's current time).
+
+        STATELESS per frame, like the Live engine (v1.7 stage 2,
+        docs/timeline-ramps-plan.md): the manager's active blocks are
+        rebuilt from scratch each call through the shared timeline
+        sampler (DMXManager.schedule_lane), so a seek lands exactly
+        where play-through would, a block contained in another one
+        stops at its own end, and a lane muted or removed mid-song
+        goes dark on the next frame. Lanes and blocks are iterated over
+        copies - the UI edits them while this runs on the arbiter
         thread (see render())."""
         if current_time is None:
             current_time = self.current_time
+        manager = self.dmx_manager
+        manager.clear_active_blocks()
         for lane in tuple(self.light_lanes):
             if lane.muted:
                 continue
@@ -375,42 +385,5 @@ class ShowsArtNetController(QObject):
             # Unique lane key - id + name (multiple lanes can share a name).
             lane_key = f"{id(lane)}_{lane.name}" if lane.name else f"{id(lane)}_{targets[0]}" if targets else f"{id(lane)}_unknown"
 
-            if lane_key not in self.active_block_ids:
-                self.active_block_ids[lane_key] = {
-                    'dimmer': set(), 'colour': set(),
-                    'movement': set(), 'special': set(),
-                }
-
-            currently_active = {
-                'dimmer': set(), 'colour': set(),
-                'movement': set(), 'special': set(),
-            }
-
-            for light_block in tuple(lane.light_blocks):
-                for sublane_type, sub_blocks in (
-                    ('dimmer', light_block.dimmer_blocks),
-                    ('colour', light_block.colour_blocks),
-                    ('movement', light_block.movement_blocks),
-                    ('special', light_block.special_blocks),
-                ):
-                    for sub_block in tuple(sub_blocks):
-                        block_id = id(sub_block)
-                        if sub_block.start_time <= current_time < sub_block.end_time:
-                            currently_active[sublane_type].add(block_id)
-                            if block_id not in self.active_block_ids[lane_key][sublane_type]:
-                                if DEBUG_PRINTS:
-                                    logger.debug(f"[{current_time:.2f}s] Starting {sublane_type} block on lane {lane.name}")
-                                self.dmx_manager.block_started(
-                                    lane_key, resolved_fixtures, sub_block,
-                                    sublane_type, current_time)
-                                self.active_block_ids[lane_key][sublane_type].add(block_id)
-
-            # End blocks that are no longer active (granular per sublane)
-            for sublane_type in ('dimmer', 'colour', 'movement', 'special'):
-                ended_blocks = self.active_block_ids[lane_key][sublane_type] - currently_active[sublane_type]
-                if ended_blocks:
-                    if not currently_active[sublane_type]:
-                        if DEBUG_PRINTS:
-                            logger.debug(f"[{current_time:.2f}s] Ending {sublane_type} blocks on lane {lane.name}")
-                        self.dmx_manager.block_ended(lane_key, sublane_type)
-                    self.active_block_ids[lane_key][sublane_type] = currently_active[sublane_type]
+            manager.schedule_lane(lane_key, resolved_fixtures,
+                                  lane.light_blocks, current_time)

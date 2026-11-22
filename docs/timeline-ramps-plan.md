@@ -518,6 +518,71 @@ and pinned by `tests/unit/test_timeline_sampling.py`:
   English like the other config-load entries (`user_warnings` are not
   translated, see the i18n done-note).
 
+### D10. Stage 2 refinements (2026-11-22, while wiring native playback)
+
+Settled in `utils/timeline_sampling.py` (`active_layers`,
+`visible_layers`) and `utils/artnet/dmx_manager.py`, pinned by
+`tests/unit/test_native_ramps.py` and
+`tests/unit/test_timeline_sampling.py::TestActiveLayers`:
+
+- **Occlusion trim.** A renderer applies `visible_layers(resolve(...))`:
+  every layer below the topmost FULL-weight layer is dropped. The fold
+  over the full stack gives the same values on every channel the top
+  layer writes; the only difference is that a SCALE channel written
+  only by a hidden layer stays unwritten (unclaimed) instead of being
+  written as 0. That makes an unramped, unflagged overlap render
+  exactly as the top block alone, claim mask included, which is the
+  D5 rule. Stage 3 uses the same function (an absent channel is 0 in
+  QLC+ anyway).
+- **Fast path without sorting.** `active_layers` scans the lane
+  sublane once; exactly one active block with no ramps and no flag is
+  returned as `[(block, 1.0)]` without building a `LaneSublanePlan`
+  (such a block can neither crossfade nor have a ramp changed by one).
+  Anything else goes through the plan. A single full-weight layer is
+  installed with `block_started` and rendered by the unchanged
+  single-block code, so shows without ramps and overlaps are
+  byte-identical (all 23 demo, reference and fixture songs, every
+  frame on a 50 ms grid, values and claim masks, hashed before and
+  after).
+- **Capture and fold.** Blended layers run the existing `_apply_*`
+  per fixture with `set_dmx_value` redirected into a dict, fold the
+  dicts with `fold_contributions` (one rounding, half up) and write the
+  result once. The per-fixture class table is derived from the channel
+  lists; where a channel is listed twice the emitter wins over the
+  colour wheel (`get_channels_by_property` also files RGB channels of
+  group "Colour" under the wheel), and the dimmer wins over everything.
+- **Pixel-bar segment factors** fold per layer before the colour pass
+  reads them: SCALE on bars without a dimmer channel (the factors are
+  the only intensity there), LERP on bars with a master (the master
+  already carries the fade; scaling both would square it).
+- **Movement crossfade** interpolates the float pan/tilt of each layer
+  (solver convention, before the arbiter's GDTF conversion), then runs
+  the optional speed limiter and the existing `int()` write. Not the
+  half-up rounding: the single-block path truncates, and blending before
+  the same truncation lands the crossfade exactly on the single-block
+  value at both ends. Stage 3 must sample movement the same way.
+- **Stateless scheduling, consequences.** `_process_lane_blocks`
+  clears the manager's blocks every frame and reinstalls them through
+  `DMXManager.schedule_lane`. Besides the holdover fix (D5) and seek
+  equals play-through, a lane muted or removed during playback now goes
+  dark on the next frame (it used to freeze on its last blocks until
+  stop). `active_block_ids` stays as an always-empty attribute for the
+  callers that reset it.
+- **Same resolve in Live and in the video render.** The Live engine
+  calls `schedule_lane` per synthetic lane, so the pick is now over the
+  whole lane (latest start across envelopes) instead of per envelope
+  with the last envelope winning; a lane whose envelopes do not overlap
+  in time renders exactly as before (at most one envelope has an
+  active block). The offline video renderer
+  (`utils/render/offline_renderer.py`) had its own copy of the stateful
+  scheduler, holdover included; it was not in the stage brief but now
+  uses `schedule_lane` too, otherwise rendered videos would ignore
+  fades.
+- **Performance** (CLAUDE.md PERF RULE): `SBD_touring.yaml` three times
+  over on one timeline (201 lanes, 3441 sublane blocks, about 1 MB),
+  1000 random frames, best of 5: 8.47 to 8.91 ms per frame before,
+  8.53 to 8.62 ms after (two runs each), well within 10%.
+
 ## Stages
 
 Exactly four, in this order, each its own commit with green gates
@@ -668,3 +733,13 @@ directory shows ZERO pixel difference.
   (compared against a save from `3023186`: only the random lane ids of
   lanes saved without one differ, as on every load). Stages 2-4 not
   started.
+- 2026-11-22: stage 2 landed (commit `feat(playback): ...` on
+  `v1.7-timeline-ergonomics`, see `git log --grep "stage 2"`): native
+  playback, the Live engine and the offline video renderer schedule
+  through `DMXManager.schedule_lane` and `timeline_sampling.active_layers`;
+  blended layers are captured and folded per fixture. Refinements
+  recorded as D10. Gates: unit, e2e, visual (serial) green; rig and
+  show export hashes identical to the baselines (export untouched);
+  native frames of every demo, reference and fixture song identical to
+  `9271536`; no Shows-tab code touched, so no timeline pixels can move.
+  Stages 3-4 not started.

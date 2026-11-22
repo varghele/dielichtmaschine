@@ -246,6 +246,42 @@ def resolve_lane_sublane(blocks: Sequence, t: float,
     return plan.resolve(t)
 
 
+def visible_layers(resolved: Sequence[Tuple[object, float]]
+                   ) -> List[Tuple[object, float]]:
+    """``resolved`` (bottom up) without the layers a full-weight layer
+    hides: everything below the topmost layer at weight 1 is dropped.
+    The fold over the full stack gives that layer's own values on every
+    channel it writes; the trim leaves the channels only the hidden
+    layers write UNWRITTEN instead of the fold's SCALE zero, so the
+    legacy overlap rule reproduces the single-block frame exactly,
+    claim mask included (D10)."""
+    for pos in range(len(resolved) - 1, -1, -1):
+        if resolved[pos][1] >= 1.0:
+            return list(resolved[pos:])
+    return list(resolved)
+
+
+def active_layers(blocks: Sequence, t: float,
+                  plan: Optional[LaneSublanePlan] = None
+                  ) -> List[Tuple[object, float]]:
+    """The layers a renderer applies at ``t`` for one lane sublane
+    (``blocks`` in lane iteration order): resolve_lane_sublane followed
+    by visible_layers. FAST PATH, the common case: when exactly one
+    block is active and it has no ramps and no crossfade flag, the
+    answer is that block at weight 1 without sorting the lane (a lone
+    unramped block can neither crossfade nor be a crossfade's
+    predecessor that matters, so the plan would say the same)."""
+    active = [b for b in blocks if b.start_time <= t < b.end_time]
+    if not active:
+        return []
+    if len(active) == 1:
+        only = active[0]
+        if (not getattr(only, "crossfade", False)
+                and block_ramps(only) == (0.0, 0.0)):
+            return [(only, 1.0)]
+    return visible_layers(resolve_lane_sublane(blocks, t, plan))
+
+
 # -- blending ---------------------------------------------------------------
 
 def blend_channels(under: Optional[Mapping], own: Mapping, w: float,

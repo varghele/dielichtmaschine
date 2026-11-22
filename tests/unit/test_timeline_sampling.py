@@ -232,6 +232,51 @@ class TestCrossfade:
         assert _weights([a, b], 5.0) == [(0, 1.0), (1, 0.5)]
 
 
+class TestActiveLayers:
+    """active_layers / visible_layers: what a renderer applies (stage
+    2). Same answer as resolve_lane_sublane, minus the layers a
+    full-weight layer hides (D10)."""
+
+    def test_lone_unramped_block_fast_path(self):
+        blocks = [D(0, 4), D(4, 8)]
+        assert ts.active_layers(blocks, 5.0) == [(blocks[1], 1.0)]
+        assert ts.active_layers(blocks, 8.0) == []
+
+    def test_full_weight_layer_hides_what_is_beneath(self):
+        blocks = [D(0, 10), D(4, 8)]
+        assert ts.active_layers(blocks, 5.0) == [(blocks[1], 1.0)]
+
+    def test_partial_layer_keeps_the_stack(self):
+        blocks = [D(0, 10), D(4, 8, ramp_in=2.0)]
+        layers = ts.active_layers(blocks, 5.0)
+        assert [b for b, _ in layers] == blocks
+        assert layers[1][1] == pytest.approx(0.5)
+
+    def test_trim_stops_at_the_topmost_full_layer(self):
+        bottom, middle, top = D(0, 10), D(2, 9), D(3, 6, ramp_in=2.0)
+        layers = ts.active_layers([bottom, middle, top], 4.0)
+        assert [b for b, _ in layers] == [middle, top]
+
+    def test_lone_ramped_or_flagged_block_resolves(self):
+        ramped = D(0, 4, ramp_out=2.0)
+        assert ts.active_layers([ramped], 3.0) == \
+            [(ramped, pytest.approx(0.5))]
+        # A flagged block whose predecessor already ended: its own ramp
+        # out is clamped to what the crossfade leaves (D9).
+        pred = D(0, 4)
+        flagged = D(2, 6, ramp_out=10.0, crossfade=True)
+        expected = ts.resolve_lane_sublane([pred, flagged], 5.0)
+        assert ts.active_layers([pred, flagged], 5.0) == expected
+
+    def test_matches_resolve_whenever_nothing_is_hidden(self):
+        blocks = [D(0, 6, ramp_out=1.0), D(4, 10, crossfade=True),
+                  D(7, 9, ramp_in=0.5, ramp_out=0.5)]
+        for i in range(100):
+            t = i * 0.1
+            full = ts.resolve_lane_sublane(blocks, t)
+            assert ts.active_layers(blocks, t) == ts.visible_layers(full)
+
+
 class TestBlend:
     def test_single_block_at_full_weight_returns_ints_unchanged(self):
         own = {"dim": 200, "red": 17, "pan": 32768 + 77, "wheel": 33}

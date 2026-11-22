@@ -14,6 +14,10 @@ from effects import (
     DIMMER_REGISTRY, MOVEMENT_REGISTRY, parse_speed, get_bpm, movement_total_cycles,
     movement_seconds_per_bar,
 )
+from utils.timeline_sampling import (
+    CHANNEL_CLASSES, DEFAULT_CLASS, LERP, SCALE, SUBLANE_ATTRS,
+    active_layers, blend_channels, fold_contributions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -267,10 +271,19 @@ class DMXManager:
         self.fixture_maps: Dict[str, FixtureChannelMap] = {}
         self._build_fixture_maps()
 
-        # Track active blocks (LTP - Latest Takes Priority)
-        # Dictionary: lane_key -> {sublane_type -> (fixtures, block, start_time)}
+        # Active blocks per lane and sublane type, as LAYERS from the
+        # timeline sampler (docs/timeline-ramps-plan.md, stage 2):
+        # lane_key -> {sublane_type -> (fixtures, [(block, weight)], time)}
+        # bottom up. One layer at weight 1 (every show without ramps or
+        # overlaps) renders through the unchanged single-block path;
+        # several layers, or one inside a ramp, are blended.
         # fixtures is a list of Fixture objects resolved from the lane's targets
-        self.active_blocks: Dict[str, Dict[str, Tuple[List[Fixture], object, float]]] = {}
+        self.active_blocks: Dict[str, Dict[str, Tuple[List[Fixture], List[Tuple[object, float]], float]]] = {}
+
+        # While not None, set_dmx_value records (universe, channel) ->
+        # value here instead of writing the buffers: the blended path
+        # captures each layer's writes, folds them and writes once.
+        self._capture: Optional[Dict[Tuple[int, int], int]] = None
 
         # Movement speed limiting
         self._max_pan_tilt_speed: float = 0.0  # degrees/sec, 0 = unlimited
@@ -461,6 +474,9 @@ class DMXManager:
             return
 
         if 0 <= channel < 512:
+            if self._capture is not None:
+                self._capture[(universe, channel)] = max(0, min(255, value))
+                return
             self.dmx_state[universe][channel] = max(0, min(255, value))
             self.dmx_touched[universe][channel] = 1
 
@@ -520,8 +536,47 @@ class DMXManager:
         if lane_key not in self.active_blocks:
             self.active_blocks[lane_key] = {}
 
-        # Store fixtures, block, and start time (LTP)
-        self.active_blocks[lane_key][block_type] = (fixtures, block, current_time)
+        # One full-weight layer: the single-block path in update_dmx.
+        self.active_blocks[lane_key][block_type] = (
+            fixtures, [(block, 1.0)], current_time)
+
+    def set_block_layers(self, lane_key: str, fixtures: List[Fixture],
+                         layers: List[Tuple[object, float]],
+                         block_type: str, current_time: float):
+        """Install the sampler's layers ``[(block, weight)]`` (bottom
+        up) for one lane and sublane type; an empty list drops it."""
+        if not layers:
+            self.block_ended(lane_key, block_type)
+            return
+        self.active_blocks.setdefault(lane_key, {})[block_type] = (
+            fixtures, list(layers), current_time)
+
+    def schedule_lane(self, lane_key: str, fixtures: List[Fixture],
+                      light_blocks, current_time: float):
+        """Stateless scheduling of one lane at ``current_time``: per
+        sublane type the active blocks across EVERY envelope of the
+        lane, resolved by the shared timeline sampler
+        (utils/timeline_sampling.active_layers: latest start wins while
+        active, ramps and crossfades weighted). A single full-weight
+        block goes through block_started, anything else through
+        set_block_layers. The caller clears the previous frame's
+        blocks first (clear_active_blocks). Collections are copied
+        before they are read: the UI edits them on another thread."""
+        envelopes = tuple(light_blocks)
+        for attr, block_type in SUBLANE_ATTRS.items():
+            blocks = [sub for envelope in envelopes
+                      for sub in tuple(getattr(envelope, attr, None) or ())]
+            if not blocks:
+                continue
+            layers = active_layers(blocks, current_time)
+            if not layers:
+                continue
+            if len(layers) == 1 and layers[0][1] >= 1.0:
+                self.block_started(lane_key, fixtures, layers[0][0],
+                                   block_type, current_time)
+            else:
+                self.set_block_layers(lane_key, fixtures, layers,
+                                      block_type, current_time)
 
     def block_ended(self, lane_key: str, block_type: str):
         """
@@ -561,16 +616,19 @@ class DMXManager:
             movement_data = active.get('movement')
             special_data = active.get('special')
 
-            # Extract fixtures and blocks from the stored data
-            # Each data entry is (fixtures, block, start_time)
-            dimmer_fixtures = dimmer_data[0] if dimmer_data else []
-            dimmer_block = dimmer_data[1] if dimmer_data else None
-            colour_fixtures = colour_data[0] if colour_data else []
-            colour_block = colour_data[1] if colour_data else None
-            movement_fixtures = movement_data[0] if movement_data else []
-            movement_block = movement_data[1] if movement_data else None
-            special_fixtures = special_data[0] if special_data else []
-            special_block = special_data[1] if special_data else None
+            # Extract fixtures and layers from the stored data. Each
+            # entry is (fixtures, [(block, weight)], time); a single
+            # full-weight layer takes the single-block path below
+            # (byte-identical to the pre-ramp renderer), anything else
+            # the blended one.
+            dimmer_fixtures, dimmer_block, dimmer_layers = \
+                self._split_layers(dimmer_data)
+            colour_fixtures, colour_block, colour_layers = \
+                self._split_layers(colour_data)
+            movement_fixtures, movement_block, movement_layers = \
+                self._split_layers(movement_data)
+            special_fixtures, special_block, special_layers = \
+                self._split_layers(special_data)
 
             # Apply dimmer block to its resolved fixtures
             if dimmer_block and dimmer_fixtures:
@@ -618,6 +676,15 @@ class DMXManager:
                     fixture_map = self.fixture_maps[fixture.name]
                     self._apply_dimmer_block(fixture_map, dimmer_block, current_time,
                                             fixture_index, total_fixtures)
+            elif dimmer_layers and dimmer_fixtures:
+                sorted_fixtures = sorted(dimmer_fixtures, key=lambda f: f.x)
+                total_fixtures = len(sorted_fixtures)
+                for fixture_index, fixture in enumerate(sorted_fixtures):
+                    fixture_map = self.fixture_maps.get(fixture.name)
+                    if fixture_map is not None:
+                        self._apply_dimmer_layers(
+                            fixture_map, dimmer_layers, current_time,
+                            fixture_index, total_fixtures)
 
             # Apply colour block to its resolved fixtures
             if colour_block and colour_fixtures:
@@ -639,6 +706,14 @@ class DMXManager:
                         continue
                     fixture_map = self.fixture_maps[fixture.name]
                     self._apply_colour_block(fixture_map, colour_block, current_time)
+            elif colour_layers and colour_fixtures:
+                for fixture in colour_fixtures:
+                    fixture_map = self.fixture_maps.get(fixture.name)
+                    if fixture_map is not None:
+                        self._apply_layers(
+                            fixture_map, colour_layers,
+                            lambda fm, block: self._apply_colour_block(
+                                fm, block, current_time))
 
             # Apply movement block to its resolved fixtures
             if movement_block and movement_fixtures:
@@ -661,6 +736,16 @@ class DMXManager:
                     fixture_map = self.fixture_maps[fixture.name]
                     self._apply_movement_block(fixture_map, movement_block, current_time,
                                                fixture_index, total_movement_fixtures)
+            elif movement_layers and movement_fixtures:
+                sorted_movement_fixtures = sorted(movement_fixtures,
+                                                  key=lambda f: f.x)
+                total_movement_fixtures = len(sorted_movement_fixtures)
+                for fixture_index, fixture in enumerate(sorted_movement_fixtures):
+                    fixture_map = self.fixture_maps.get(fixture.name)
+                    if fixture_map is not None:
+                        self._apply_movement_layers(
+                            fixture_map, movement_layers, current_time,
+                            fixture_index, total_movement_fixtures)
 
             # Apply special block to its resolved fixtures
             if special_block and special_fixtures:
@@ -669,6 +754,151 @@ class DMXManager:
                         continue
                     fixture_map = self.fixture_maps[fixture.name]
                     self._apply_special_block(fixture_map, special_block, current_time)
+            elif special_layers and special_fixtures:
+                for fixture in special_fixtures:
+                    fixture_map = self.fixture_maps.get(fixture.name)
+                    if fixture_map is not None:
+                        self._apply_layers(
+                            fixture_map, special_layers,
+                            lambda fm, block: self._apply_special_block(
+                                fm, block, current_time))
+
+    # -- blended layers (docs/timeline-ramps-plan.md stage 2) -------------
+
+    @staticmethod
+    def _split_layers(data):
+        """(fixtures, single full-weight block or None, layers or None)
+        from one active_blocks entry."""
+        if not data:
+            return [], None, None
+        fixtures, layers = data[0], data[1]
+        if len(layers) == 1 and layers[0][1] >= 1.0:
+            return fixtures, layers[0][0], None
+        return fixtures, None, layers
+
+    def _blend_classes(self, fixture_map: FixtureChannelMap) -> Dict:
+        """(universe, channel) -> blend class for one fixture, from its
+        channel lists through timeline_sampling.CHANNEL_CLASSES (built
+        once per map). Later lists win where a channel is listed twice:
+        get_channels_by_property also files RGB channels with group
+        "Colour" under the colour wheel, and those must blend as
+        emitters, not snap as a wheel."""
+        cached = getattr(fixture_map, '_blend_class_table', None)
+        if cached is not None:
+            return cached
+        kinds = (
+            ('colour_wheel', fixture_map.color_wheel_channels),
+            ('gobo', fixture_map.gobo_channels),
+            ('prism', fixture_map.prism_channels),
+            ('shutter', fixture_map.strobe_channels),
+            ('focus', fixture_map.focus_channels),
+            ('zoom', fixture_map.zoom_channels),
+            ('pan', fixture_map.pan_channels),
+            ('tilt', fixture_map.tilt_channels),
+            ('pan', fixture_map.pan_fine_channels),
+            ('tilt', fixture_map.tilt_fine_channels),
+            ('cyan', fixture_map.cyan_channels),
+            ('magenta', fixture_map.magenta_channels),
+            ('yellow', fixture_map.yellow_channels),
+            ('red', fixture_map.red_channels),
+            ('green', fixture_map.green_channels),
+            ('blue', fixture_map.blue_channels),
+            ('white', fixture_map.white_channels),
+            ('amber', fixture_map.amber_channels),
+            ('uv', fixture_map.uv_channels),
+            ('lime', fixture_map.lime_channels),
+            ('dimmer', fixture_map.dimmer_channels),
+        )
+        table = {}
+        for kind, offsets in kinds:
+            cls = CHANNEL_CLASSES.get(kind, DEFAULT_CLASS)
+            for offset in offsets:
+                table[fixture_map.get_absolute_address(offset)] = cls
+        fixture_map._blend_class_table = table
+        return table
+
+    def _capture_writes(self, apply) -> Dict[Tuple[int, int], int]:
+        """Run ``apply()`` with set_dmx_value redirected into a dict."""
+        previous, self._capture = self._capture, {}
+        try:
+            apply()
+            return self._capture
+        finally:
+            self._capture = previous
+
+    def _write_folded(self, fixture_map: FixtureChannelMap,
+                      contributions) -> None:
+        folded = fold_contributions(contributions,
+                                    self._blend_classes(fixture_map))
+        for (universe, channel), value in folded.items():
+            self.set_dmx_value(universe, channel, value)
+
+    def _apply_layers(self, fixture_map: FixtureChannelMap, layers,
+                      apply_one) -> None:
+        """Blend ``layers`` on one fixture: each block's writes are
+        captured, folded bottom up per channel class (one rounding,
+        half up) and written once, so the claim mask is exactly the
+        union of what the layers drive."""
+        contributions = [
+            (self._capture_writes(lambda b=block: apply_one(fixture_map, b)),
+             weight)
+            for block, weight in layers]
+        self._write_folded(fixture_map, contributions)
+
+    def _apply_dimmer_layers(self, fixture_map: FixtureChannelMap, layers,
+                             current_time: float, fixture_index: int,
+                             total_fixtures: int) -> None:
+        """Blended dimmer layers on one fixture. Besides the channels,
+        each layer may leave pixel-bar segment factors for the colour
+        pass (``_segment_intensities``); those fold too, BEFORE the
+        colour pass reads them: SCALE on bars without a dimmer channel
+        (the factors are the only intensity there), LERP where a master
+        dimmer carries the fade (scaling both would square it)."""
+        contributions = []
+        segment_layers = []
+        for block, weight in layers:
+            values = self._capture_writes(
+                lambda b=block: self._apply_dimmer_block(
+                    fixture_map, b, current_time, fixture_index,
+                    total_fixtures))
+            contributions.append((values, weight))
+            segments = getattr(fixture_map, '_segment_intensities', None)
+            segment_layers.append(
+                (None if segments is None else dict(enumerate(segments)),
+                 weight))
+        self._write_folded(fixture_map, contributions)
+
+        segment_class = LERP if fixture_map.dimmer_channels else SCALE
+        folded = None
+        for segments, weight in segment_layers:
+            folded = blend_channels(folded, segments or {}, weight,
+                                    default=segment_class)
+        if hasattr(fixture_map, '_segment_intensities'):
+            delattr(fixture_map, '_segment_intensities')
+        if folded:
+            fixture_map._segment_intensities = [
+                folded.get(i, 0.0) for i in range(max(folded) + 1)]
+
+    def _apply_movement_layers(self, fixture_map: FixtureChannelMap, layers,
+                               current_time: float, fixture_index: int,
+                               total_fixtures: int) -> None:
+        """Blended movement layers on one fixture (the crossfade, D3):
+        each layer's pan/tilt is computed as the single-block path
+        does, in SOLVER convention (before the arbiter's GDTF axis
+        conversion), interpolated bottom up (LERP), and only then
+        passed through the optional speed limiter and written."""
+        pan = tilt = None
+        for block, weight in layers:
+            own_pan, own_tilt = self._movement_target(
+                fixture_map, block, current_time, fixture_index,
+                total_fixtures)
+            if pan is None:
+                pan, tilt = own_pan, own_tilt
+            else:
+                pan = pan * (1.0 - weight) + own_pan * weight
+                tilt = tilt * (1.0 - weight) + own_tilt * weight
+        if pan is not None:
+            self._write_movement(fixture_map, pan, tilt)
 
     def _apply_dimmer_block(self, fixture_map: FixtureChannelMap, block: DimmerBlock, current_time: float,
                             fixture_index: int = 0, total_fixtures: int = 1):
@@ -896,6 +1126,15 @@ class DMXManager:
             fixture_index: This fixture's index within the group (for phase offset)
             total_fixtures: Total fixtures in the group (for phase offset)
         """
+        pan, tilt = self._movement_target(fixture_map, block, current_time,
+                                          fixture_index, total_fixtures)
+        self._write_movement(fixture_map, pan, tilt)
+
+    def _movement_target(self, fixture_map: FixtureChannelMap, block: MovementBlock,
+                         current_time: float, fixture_index: int = 0,
+                         total_fixtures: int = 1) -> Tuple[float, float]:
+        """(pan, tilt) in DMX units for one block, clamped to the
+        block's limits, before speed limiting."""
         time_in_block = current_time - block.start_time
         block_duration = block.end_time - block.start_time
         pan_min = block.pan_min
@@ -1051,6 +1290,11 @@ class DMXManager:
             pan = max(pan_min, min(pan_max, result.pan))
             tilt = max(tilt_min, min(tilt_max, result.tilt))
 
+        return pan, tilt
+
+    def _write_movement(self, fixture_map: FixtureChannelMap, pan: float,
+                        tilt: float) -> None:
+        """Speed-limit (when enabled) and write pan/tilt."""
         # Apply speed limiting (max degrees/sec)
         if self._max_pan_tilt_speed > 0:
             fixture_key = f"{fixture_map.fixture.universe}_{fixture_map.fixture.address}"

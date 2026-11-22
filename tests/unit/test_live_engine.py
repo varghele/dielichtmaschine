@@ -330,6 +330,66 @@ class TestSafeIdleFlag:
         assert SLOTS == ("effect", "intensity", "movement")
 
 
+class TestSharedResolver:
+    """v1.7 stage 2: the engine resolves its lanes through the same
+    sampler as timeline playback (DMXManager.schedule_lane), so a
+    riff's ramps and crossfades fade in Live too."""
+
+    def test_riff_ramp_fades_in_live(self, qapp, mock_fixture_def):
+        engine, fixtures = _engine(mock_fixture_def)
+        engine.set_bpm(120)
+        riff = Riff(name="Swell", category="basics", length_beats=4.0)
+        riff.dimmer_blocks.append(RiffDimmerBlock(
+            start_beat=0.0, end_beat=4.0, intensity=200.0,
+            ramp_in_beats=2.0))
+        block = riff.to_light_block(0.0, OnePartStructure(120.0))
+        engine.stage("effect", [(fixtures, [block])], loop_beats=4,
+                     bpm=120)
+        values, _ = engine.render(0.0)[1]
+        assert values[DIMMER] == 0
+        values, _ = engine.render(0.5)[1]     # beat 1 of a 2-beat ramp
+        assert values[DIMMER] == 100
+        values, _ = engine.render(1.5)[1]     # beat 3: flat
+        assert values[DIMMER] == 200
+
+    def test_crossfade_between_envelopes_of_one_lane(self, qapp,
+                                                     mock_fixture_def):
+        engine, fixtures = _engine(mock_fixture_def)
+        engine.set_bpm(120)
+        first = LightBlock(start_time=0.0, end_time=1.5, effect_name="")
+        first.dimmer_blocks.append(
+            DimmerBlock(start_time=0.0, end_time=1.5, intensity=100.0))
+        second = LightBlock(start_time=1.0, end_time=2.0, effect_name="")
+        second.dimmer_blocks.append(
+            DimmerBlock(start_time=1.0, end_time=2.0, intensity=200.0,
+                        crossfade=True))
+        engine.stage("effect", [(fixtures, [first, second])],
+                     loop_beats=4, bpm=120)
+        engine.render(0.0)
+        values, _ = engine.render(1.25)[1]    # mid-overlap
+        assert values[DIMMER] == 150
+
+    def test_latest_start_wins_across_envelopes(self, qapp,
+                                                mock_fixture_def):
+        # The later-starting block wins even when its envelope comes
+        # FIRST in the lane (the old per-envelope pick let the last
+        # envelope win).
+        engine, fixtures = _engine(mock_fixture_def)
+        engine.set_bpm(120)
+        late = LightBlock(start_time=0.5, end_time=2.0, effect_name="")
+        late.dimmer_blocks.append(
+            DimmerBlock(start_time=0.5, end_time=2.0, intensity=200.0))
+        early = LightBlock(start_time=0.0, end_time=2.0, effect_name="")
+        early.dimmer_blocks.append(
+            DimmerBlock(start_time=0.0, end_time=2.0, intensity=100.0))
+        engine.stage("effect", [(fixtures, [late, early])],
+                     loop_beats=4, bpm=120)
+        values, _ = engine.render(0.0)[1]
+        assert values[DIMMER] == 100
+        values, _ = engine.render(1.0)[1]
+        assert values[DIMMER] == 200
+
+
 def _riff():
     """Pulse: dimmer 255 for beats 0-2, dimmer 100 for beats 2-4. At
     build bpm 120 that is seconds 0-1 and 1-2 - the same A/B timing as

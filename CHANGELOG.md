@@ -59,8 +59,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   seconds, and dimmer, colour and movement blocks a `crossfade` flag; riff
   blocks store the fades in beats (`ramp_in_beats` / `ramp_out_beats`) and
   convert them through the song's tempo map on insertion, and Save as Riff
-  converts back. Nothing plays, exports or draws them yet, and nothing in the
-  interface sets them yet: they are the data model for the fades and
+  converts back. Timeline playback plays them since stage 2 (see Changed);
+  the export does not and nothing draws or sets them in the interface yet: they are the data model for the fades and
   crossfades of `docs/timeline-ramps-plan.md`. The keys are written only
   when set, so every existing project saves byte for byte as before, with no
   schema step; an older build opening a file that has fades drops them on
@@ -71,11 +71,30 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   fades over what is beneath it. Loading a project now adds one Help >
   Warnings line per song that has blocks overlapping in one sub-lane without
   a crossfade (none of the demos do), and `scripts/overlap_census.py` counts
-  such overlaps in any project file. Export output and native playback are
-  unchanged.
+  such overlaps in any project file. Export output is unchanged.
 
 ### Changed
 
+- **Timeline playback plays fades and crossfades, and overlapping blocks
+  follow one rule (v1.7, stage 2).** Native ArtNet playback, the Live tab
+  and Render Video now pick the blocks of a lane through the shared
+  `utils/timeline_sampling.py`: a block with a fade in or out ramps linearly
+  at its edges, a crossfade block fades over the block it overlaps, and
+  where blocks of one sub-lane overlap without fades the block that started
+  last wins while it runs and the one beneath resumes when it ends. Dimmers
+  and colour emitters fade, pan, tilt and CMY interpolate, colour wheel,
+  gobo and shutter switch at the halfway point; a fading pixel bar fades its
+  master (or, without one, its cells). Every frame is worked out from the
+  current time alone, so three things change: a block lying inside a longer
+  one now stops at its own end (it used to keep playing until the longer
+  block ended), a seek into an overlap shows what playing through would
+  show, and a lane muted during playback goes dark on the next frame (it
+  used to freeze on its last blocks until stop). The Live tab picks the
+  latest start across a riff lane's envelopes instead of the last envelope's
+  block. Apart from muting during playback, projects without overlapping
+  blocks play exactly as before: every frame of every demo, reference and
+  fixture song is byte-identical, claim masks included. The `.qxw` export is
+  unchanged and does not include the fades yet (stage 3).
 - **UI colours come from the theme tokens.** The hard-coded chrome colours
   left in the UI code (about 90 hex values and 16 colour names in widget
   stylesheets and custom painters: the render and progress dialogs, the

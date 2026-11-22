@@ -18,10 +18,11 @@ beat clock replays them forever:
   time handed to update_dmx is ``beat_pos * 60 / build_bpm``. The
   private manager's song structure carries the same build tempo, so
   bar-relative effect speeds stay consistent with the block times.
-- Scheduling per render is stateless: the active sublane block per
-  type at the virtual time is installed via block_started (latest
-  start wins inside a lane, mirroring playback LTP), everything else
-  is dropped. Loop wrap-around therefore needs no bookkeeping.
+- Scheduling per render is stateless: each lane is resolved at the
+  virtual time by the same sampler timeline playback uses
+  (DMXManager.schedule_lane: latest start wins while active, ramps
+  and crossfades blended), everything else is dropped. Loop
+  wrap-around therefore needs no bookkeeping.
 
 Slots run concurrently; their frames merge in SLOT order with later
 slots overriding earlier ones per claimed channel ("effect" under
@@ -49,8 +50,6 @@ SLOTS = ("effect", "intensity", "movement")
 
 def _slot_category(slot: str) -> str:
     return slot.split(":", 1)[0]
-
-_SUBLANES = ("dimmer", "colour", "movement", "special")
 
 
 class OnePartStructure:
@@ -234,18 +233,12 @@ class LiveEngine:
     def _render_lanes(manager, lanes, t: float) -> Frame:
         manager.clear_active_blocks()
         for index, (fixtures, light_blocks) in enumerate(lanes):
-            lane_key = f"live_lane_{index}"
-            for light_block in light_blocks:
-                for block_type in _SUBLANES:
-                    blocks = getattr(light_block, f"{block_type}_blocks",
-                                     None) or []
-                    active = [b for b in blocks
-                              if b.start_time <= t < b.end_time]
-                    if active:
-                        # Latest start wins - the playback LTP call.
-                        block = max(active, key=lambda b: b.start_time)
-                        manager.block_started(lane_key, fixtures, block,
-                                              block_type, t)
+            # The playback resolve (utils/timeline_sampling via
+            # schedule_lane): latest start wins while active, across
+            # the lane's envelopes, and a riff's ramps and crossfades
+            # fade exactly as on the timeline.
+            manager.schedule_lane(f"live_lane_{index}", fixtures,
+                                  light_blocks, t)
         manager.update_dmx(t)
         frame: Frame = {}
         for universe in manager.dmx_state:

@@ -380,68 +380,18 @@ class OfflineRenderer:
                         self._lane_fixtures[lane_key] = (lane, resolved)
                         self._light_lanes.append((lane_key, lane, resolved))
 
-        # Track active block IDs per lane (same structure as ShowsArtNetController)
-        self._active_block_ids = {}
-
     def _update_dmx_at_time(self, time_s: float, song_structure: SongStructure):
         """Compute DMX state at a given time by processing all lane blocks.
 
-        Maintains persistent block tracking across frames (same as real-time controller).
-        DMX state is NOT cleared — active blocks continuously write their values via update_dmx().
+        Stateless per frame, like the real-time controller since v1.7:
+        each lane is resolved at ``time_s`` by the shared timeline
+        sampler (DMXManager.schedule_lane), so ramps and crossfades
+        render into the video exactly as they play.
         """
+        self._dmx_manager.clear_active_blocks()
         for lane_key, lane, resolved_fixtures in self._light_lanes:
-            if lane_key not in self._active_block_ids:
-                self._active_block_ids[lane_key] = {
-                    'dimmer': set(), 'colour': set(), 'movement': set(), 'special': set()
-                }
-
-            currently_active = {
-                'dimmer': set(), 'colour': set(), 'movement': set(), 'special': set()
-            }
-
-            for light_block in lane.light_blocks:
-                # Dimmer blocks
-                for block in light_block.dimmer_blocks:
-                    block_id = id(block)
-                    if block.start_time <= time_s < block.end_time:
-                        currently_active['dimmer'].add(block_id)
-                        if block_id not in self._active_block_ids[lane_key]['dimmer']:
-                            self._dmx_manager.block_started(lane_key, resolved_fixtures, block, 'dimmer', time_s)
-                            self._active_block_ids[lane_key]['dimmer'].add(block_id)
-
-                # Colour blocks
-                for block in light_block.colour_blocks:
-                    block_id = id(block)
-                    if block.start_time <= time_s < block.end_time:
-                        currently_active['colour'].add(block_id)
-                        if block_id not in self._active_block_ids[lane_key]['colour']:
-                            self._dmx_manager.block_started(lane_key, resolved_fixtures, block, 'colour', time_s)
-                            self._active_block_ids[lane_key]['colour'].add(block_id)
-
-                # Movement blocks
-                for block in light_block.movement_blocks:
-                    block_id = id(block)
-                    if block.start_time <= time_s < block.end_time:
-                        currently_active['movement'].add(block_id)
-                        if block_id not in self._active_block_ids[lane_key]['movement']:
-                            self._dmx_manager.block_started(lane_key, resolved_fixtures, block, 'movement', time_s)
-                            self._active_block_ids[lane_key]['movement'].add(block_id)
-
-                # Special blocks
-                for block in light_block.special_blocks:
-                    block_id = id(block)
-                    if block.start_time <= time_s < block.end_time:
-                        currently_active['special'].add(block_id)
-                        if block_id not in self._active_block_ids[lane_key]['special']:
-                            self._dmx_manager.block_started(lane_key, resolved_fixtures, block, 'special', time_s)
-                            self._active_block_ids[lane_key]['special'].add(block_id)
-
-            # End blocks no longer active
-            for sublane_type in ['dimmer', 'colour', 'movement', 'special']:
-                ended = self._active_block_ids[lane_key][sublane_type] - currently_active[sublane_type]
-                if ended and not currently_active[sublane_type]:
-                    self._dmx_manager.block_ended(lane_key, sublane_type)
-                self._active_block_ids[lane_key][sublane_type] = currently_active[sublane_type]
+            self._dmx_manager.schedule_lane(lane_key, resolved_fixtures,
+                                            lane.light_blocks, time_s)
 
         # Compute final DMX values
         self._dmx_manager.update_dmx(time_s)
