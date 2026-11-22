@@ -911,6 +911,13 @@ directory shows ZERO pixel difference.
 - Non-linear fade curves (one more optional key; export via the sampled
   path, the collapse simply does not apply).
 - A win32 golden for the ramp/crossfade paint (desk regeneration).
+- Undo for dialog edits: the dimmer and colour dialogs write Fade in /
+  Fade out like every other dialog field, outside the undo stack (no
+  sublane block dialog edit has undo today); a `SublaneEditCommand` around
+  `open_sublane_dialog` would cover all fields at once.
+- The user's confirmation of D4 (crossfade flag on the later block) and
+  D5 (legacy rule: latest start wins while active); both were built as
+  written.
 
 ## Status log
 
@@ -986,3 +993,12 @@ directory shows ZERO pixel difference.
   clipping drops the ramps and the crossfade flag of cut edges, and an
   authored crossfade or faded insert inside one stream is no fan-in
   conflict. Gates as above; morphs of files without ramps unchanged.
+- 2026-11-22: completeness check of all commits since `60cab6f`
+  against this plan and the ROADMAP v1.7 items (`fix(timeline): ...`,
+  see `git log --grep "edit lock"`): the dialog Fade in / Fade out
+  write now holds `TIMELINE_EDIT_LOCK` (D7 "all writes under the lock";
+  it briefly cleared the fade out outside it), pinned by
+  `tests/unit/test_fade_dialog_fields.py::test_accept_writes_the_fades_under_the_edit_lock`;
+  the ROADMAP edge-ramp note now states that movement blocks carry no
+  edge ramps (D3). Everything else promised in stages 1-4 is in the
+  tree; dialog undo and the D4/D5 confirmation moved to Open items.

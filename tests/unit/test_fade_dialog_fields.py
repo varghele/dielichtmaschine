@@ -49,6 +49,43 @@ class TestFadeFields:
         finally:
             dialog.deleteLater()
 
+    def test_accept_writes_the_fades_under_the_edit_lock(
+            self, qapp, make, block_cls, monkeypatch):
+        """Playback reads the blocks on the arbiter thread: the fade in /
+        fade out pair changes inside TIMELINE_EDIT_LOCK, never torn."""
+        import timeline_ui.fade_fields as fade_fields
+
+        writes = []
+
+        class RecordingBlock(block_cls):
+            def __setattr__(self, name, value):
+                if name in ("ramp_in", "ramp_out"):
+                    writes.append((name, recorder.held))
+                super().__setattr__(name, value)
+
+        class Recorder:
+            held = False
+
+            def __enter__(self):
+                Recorder.held = True
+
+            def __exit__(self, *exc):
+                Recorder.held = False
+
+        recorder = Recorder()
+        monkeypatch.setattr(fade_fields, "TIMELINE_EDIT_LOCK", recorder)
+        block = RecordingBlock(start_time=0.0, end_time=4.0)
+        dialog = make(block)
+        try:
+            writes.clear()
+            dialog.fade_in_spin.setValue(1.0)
+            dialog.fade_out_spin.setValue(0.5)
+            dialog.accept()
+            assert writes and all(held for _, held in writes)
+            assert (block.ramp_in, block.ramp_out) == (1.0, 0.5)
+        finally:
+            dialog.deleteLater()
+
     def test_accept_clamps_the_fades_to_the_block(self, qapp, make, block_cls):
         block = block_cls(start_time=0.0, end_time=4.0)
         dialog = make(block)

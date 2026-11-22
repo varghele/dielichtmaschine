@@ -11,6 +11,7 @@ the editor's clamp (the two fades never exceed the block together).
 from PyQt6.QtWidgets import QDoubleSpinBox
 
 from utils import sublane_edit
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 
 
 class FadeFields:
@@ -39,13 +40,17 @@ class FadeFields:
 
     def apply(self) -> None:
         """Write the fades to the block: the fade in as entered, the fade
-        out clamped to what the fade in leaves of the block."""
+        out clamped to what the fade in leaves of the block. Both fields
+        change under TIMELINE_EDIT_LOCK, so a playback frame never sees
+        the new fade in with the fade out still cleared."""
         block = self.block
-        duration = max(0.0, block.end_time - block.start_time)
-        ramp_in = max(0.0, min(self.fade_in.value(), duration))
-        block.ramp_in = ramp_in
-        block.ramp_out = 0.0
-        sublane_edit.set_ramp(block, "out", self.fade_out.value())
+        fade_in = self.fade_in.value()
+        fade_out = self.fade_out.value()
+        with TIMELINE_EDIT_LOCK:
+            duration = max(0.0, block.end_time - block.start_time)
+            block.ramp_in = max(0.0, min(fade_in, duration))
+            block.ramp_out = 0.0
+            sublane_edit.set_ramp(block, "out", fade_out)
 
 
 def beat_seconds(bpm) -> float:
