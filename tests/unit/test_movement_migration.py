@@ -117,11 +117,20 @@ class TestForwardTrace:
         assert face == "Floor"
         assert math.dist(point, target) < 1e-6
 
-    def test_dmx_degree_decode_matches_the_yoke_convention(self):
-        assert solver_dmx_to_degrees(127, 127, 540, 270) == (0.0, 0.0)
-        pan, tilt = solver_dmx_to_degrees(254, 0, 540, 270)
+    def test_dmx_degree_decode_matches_the_wire(self):
+        """The decode is the wire's and the 3D view's, (value * 256 /
+        65535 - 0.5) * range: 127.998 is the centre, 0 and 65535/256 the
+        ends, and 127 sits half a step low (docs/yoke-export-parity-plan.md,
+        centre convention, 2026-11-23)."""
+        centre = 32767.5 / 256
+        assert solver_dmx_to_degrees(centre, centre, 540, 270) == \
+            pytest.approx((0.0, 0.0), abs=1e-9)
+        pan, tilt = solver_dmx_to_degrees(65535 / 256, 0, 540, 270)
         assert pan == pytest.approx(270.0)
         assert tilt == pytest.approx(-135.0)
+        pan, tilt = solver_dmx_to_degrees(127, 127, 540, 270)
+        assert pan == pytest.approx((127 * 256 / 65535 - 0.5) * 540)
+        assert pan < -1.0 and tilt < -0.5
 
     def test_wall_hit_reports_the_wall(self):
         """A horizontal beam lands on a bounding wall, not the floor.
@@ -225,8 +234,10 @@ class TestScope:
 
     def test_report_carries_song_lane_and_time_range(self):
         fixture = _mover("MH1", x=0.0, y=0.0)
+        # 128 is the centre byte (the 16-bit decode's 127.998; 127 reads
+        # half a step low, so its beam tilts up into the sky).
         config = _with_song(_config([fixture]),
-                            _block(127, 127, start_time=4.0, end_time=12.0))
+                            _block(128, 128, start_time=4.0, end_time=12.0))
         entry = plan_migration(config)[0]
         assert entry.song == "Song A"
         assert entry.lane == "Movers"

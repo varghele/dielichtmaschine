@@ -235,13 +235,50 @@ def calculate_pan_tilt(
     return pan_degrees, tilt_degrees
 
 
+def pan_tilt_fraction(degrees: float, full_range: float,
+                      inverted: bool = False) -> float:
+    """An angle (0 = centre) as a fraction of the axis' travel, 0..1:
+    the ONE angle -> DMX mapping (docs/yoke-export-parity-plan.md,
+    "centre convention", 2026-11-23). ``degrees / full_range + 0.5``,
+    mirrored when ``inverted``, clamped to the travel. Every encoder
+    scales it to its channel: :func:`pan_tilt_to_dmx16` to 0..65535,
+    :func:`pan_tilt_to_dmx` to the coarse byte, utils/yoke.solver_aim_dmx
+    to solver DMX units. The decode everywhere (the arbiter, the 3D
+    view, real 16-bit heads) is its inverse, (coarse * 256 + fine) /
+    65535, so the centre is 32767.5 and the ends are 0 and 65535."""
+    half = full_range / 2
+    normalized = degrees / half if half > 0 else 0.0
+    if inverted:
+        normalized = -normalized
+    normalized = max(-1.0, min(1.0, normalized))
+    return (normalized + 1.0) / 2.0
+
+
+def dmx_to_degrees(value: float, full_range: float) -> float:
+    """Inverse of the one mapping for a value in 8-bit DMX units (a
+    coarse byte with the fraction of a step, ``(coarse * 256 + fine) /
+    256``): the 16-bit decode, ``(value * 256 / 65535 - 0.5) *
+    full_range``. A raw DMX pan or tilt (a manual movement block's) means
+    what the wire and the 3D view make of it."""
+    return (float(value) * 256.0 / 65535.0 - 0.5) * full_range
+
+
 def pan_tilt_to_dmx(
     pan_degrees: float, tilt_degrees: float,
     pan_range: float = 540.0, tilt_range: float = 270.0,
     pan_inverted: bool = False, tilt_inverted: bool = False
 ) -> Tuple[int, int]:
     """
-    Convert pan/tilt angles to DMX values (0-255).
+    Convert pan/tilt angles to whole 8-bit DMX bytes (0-255), for an
+    axis without a fine channel.
+
+    The byte is the one whose 16-bit decode (``coarse * 256 / 65535``,
+    fine 0: the arbiter, the 3D view) lands nearest the angle: the
+    travel fraction (:func:`pan_tilt_fraction`) times 65535 / 256,
+    rounded, at most 255. Centre (0 degrees) is 128. Before 2026-11-23
+    this was ``int(127 + n * 127)`` (centre 127, travel 0..254), a
+    second convention that put every solved aim up to 4.2 degrees short
+    on a 540 degree pan.
 
     Args:
         pan_degrees: Pan angle in degrees (0 = center)
@@ -254,30 +291,10 @@ def pan_tilt_to_dmx(
     Returns:
         Tuple of (pan_dmx, tilt_dmx) values in range 0-255
     """
-    # Convert from degrees to 0-255 DMX range
-    # 0 degrees = 127 (center), -half_range = 0, +half_range = 255
-    half_pan = pan_range / 2
-    half_tilt = tilt_range / 2
-
-    # Normalize to -1 to 1 range
-    pan_normalized = pan_degrees / half_pan if half_pan > 0 else 0
-    tilt_normalized = tilt_degrees / half_tilt if half_tilt > 0 else 0
-
-    # Apply inversion if needed
-    if pan_inverted:
-        pan_normalized = -pan_normalized
-    if tilt_inverted:
-        tilt_normalized = -tilt_normalized
-
-    # Convert to 0-255 (127 = center)
-    pan_dmx = int(127 + pan_normalized * 127)
-    tilt_dmx = int(127 + tilt_normalized * 127)
-
-    # Clamp to valid range
-    pan_dmx = max(0, min(255, pan_dmx))
-    tilt_dmx = max(0, min(255, tilt_dmx))
-
-    return pan_dmx, tilt_dmx
+    pan_f = pan_tilt_fraction(pan_degrees, pan_range, pan_inverted)
+    tilt_f = pan_tilt_fraction(tilt_degrees, tilt_range, tilt_inverted)
+    return (min(255, round(pan_f * 65535 / 256.0)),
+            min(255, round(tilt_f * 65535 / 256.0)))
 
 
 def pan_tilt_to_dmx16(
@@ -291,25 +308,16 @@ def pan_tilt_to_dmx16(
     ~2.1 degrees per step (~18 cm at a 5 m throw); fixtures with fine
     channels resolve ~0.008 degrees. Consumers decode the standard way,
     value16 = coarse * 256 + fine (the visualizer's MovementComponent
-    and real 16-bit fixtures alike).
+    and real 16-bit fixtures alike): the travel fraction
+    (:func:`pan_tilt_fraction`) times 65535, rounded.
 
     Returns:
         (pan_coarse, pan_fine, tilt_coarse, tilt_fine), each 0-255.
     """
-    half_pan = pan_range / 2
-    half_tilt = tilt_range / 2
-
-    pan_normalized = pan_degrees / half_pan if half_pan > 0 else 0.0
-    tilt_normalized = tilt_degrees / half_tilt if half_tilt > 0 else 0.0
-    if pan_inverted:
-        pan_normalized = -pan_normalized
-    if tilt_inverted:
-        tilt_normalized = -tilt_normalized
-    pan_normalized = max(-1.0, min(1.0, pan_normalized))
-    tilt_normalized = max(-1.0, min(1.0, tilt_normalized))
-
-    pan16 = round((pan_normalized + 1.0) / 2.0 * 65535)
-    tilt16 = round((tilt_normalized + 1.0) / 2.0 * 65535)
+    pan16 = round(pan_tilt_fraction(pan_degrees, pan_range,
+                                    pan_inverted) * 65535)
+    tilt16 = round(pan_tilt_fraction(tilt_degrees, tilt_range,
+                                     tilt_inverted) * 65535)
     return pan16 >> 8, pan16 & 0xFF, tilt16 >> 8, tilt16 & 0xFF
 
 

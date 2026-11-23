@@ -112,8 +112,10 @@ class TestToolsMenu:
 
 class TestMigrationConfirmationFlow:
     def _config(self):
+        # 128 is the centre byte of the 16-bit decode (127 reads half a
+        # step low and its beam can miss the stage).
         return _add_movement_song(_mover_config(),
-                                  _block(pan=127.0, tilt=127.0))
+                                  _block(pan=128.0, tilt=128.0))
 
     def test_cancel_changes_nothing(self, qapp):
         from PyQt6.QtWidgets import QDialog
@@ -141,7 +143,7 @@ class TestMigrationConfirmationFlow:
         assert result == 1
         assert block.target_point is not None
         # pan/tilt stay as authored fallback
-        assert (block.pan, block.tilt) == (127.0, 127.0)
+        assert (block.pan, block.tilt) == (128.0, 128.0)
 
     def test_dialog_lists_the_full_report_before_apply(self, qapp):
         from gui.dialogs.movement_migration_dialog import (

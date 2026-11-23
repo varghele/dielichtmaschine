@@ -2150,17 +2150,18 @@ class TestSolver16BitParity:
 
 
 class TestTargetAimPrecision:
-    """docs/yoke-export-parity-plan.md, Stage 4 review: a target aim
-    (spot, point, plane) is the solver's unrounded value on an axis
-    whose mode has the fine channel (utils/yoke.solver_aim_dmx), so a
-    static aim and every plane figure (the Live tab's shapes included)
-    carry the sub-step fraction. Before, the aim was truncated to a
-    whole byte upstream: fine 0 under every static aim and every plane
-    figure, the beam at the bottom of its step. The coarse byte is the
-    same truncated byte either way."""
+    """docs/yoke-export-parity-plan.md, Stage 4 review and the centre
+    convention (2026-11-23): a target aim (spot, point, plane) is the
+    16-bit encode of the solved angle on an axis whose mode has the fine
+    channel (utils/yoke.solver_aim_dmx), so a static aim and every plane
+    figure (the Live tab's shapes included) carry the sub-step fraction,
+    and a coarse-only axis gets the whole byte the decode puts nearest
+    the angle. Before the Stage 4 review the aim was truncated to a
+    whole byte upstream (fine 0); before the centre convention it was
+    encoded with centre 127 and travel 0..254."""
 
     def test_a_static_spot_aim_carries_the_fraction(self, monkeypatch):
-        from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx
+        from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx16
         rig = _WireRig(monkeypatch, convert=False)
         env = _env(_movement_block(end_time=2.0, effect_type="static",
                                    target_spot_name="Mark"))
@@ -2174,16 +2175,11 @@ class TestTargetAimPrecision:
             target_x=1.0, target_y=-2.0, target_z=0.0,
             mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
             pan_range=YOKE_RANGES[0], tilt_range=YOKE_RANGES[1])
-        exact = [127 + deg / (full / 2) * 127
-                 for deg, full in ((pan_deg, YOKE_RANGES[0]),
-                                   (tilt_deg, YOKE_RANGES[1]))]
-        # The coarse bytes are the 8-bit aim, as before.
-        assert (wire[(40, 1)], wire[(40, 2)]) == pan_tilt_to_dmx(
+        # The wire carries exactly the 16-bit encode of the solved
+        # angle, the Live POSITION pool's bytes for the same aim.
+        assert (wire[(40, 1)], wire[(40, 3)], wire[(40, 2)],
+                wire[(40, 4)]) == pan_tilt_to_dmx16(
             pan_deg, tilt_deg, *YOKE_RANGES)
-        for coarse, fine, value in ((wire[(40, 1)], wire[(40, 3)], exact[0]),
-                                    (wire[(40, 2)], wire[(40, 4)],
-                                     exact[1])):
-            assert (coarse << 8 | fine) == int(value * 256)
         assert (wire[(40, 3)], wire[(40, 4)]) != (0, 0)
         steps, start_ms = rig.envelope_export(env)
         assert not rig.mismatches([env], steps, start_ms)
@@ -2204,13 +2200,20 @@ class TestTargetAimPrecision:
             assert not bad, bad[:6]
 
     def test_a_coarse_only_mode_keeps_the_whole_byte(self, monkeypatch):
-        from utils.orientation import pan_tilt_to_dmx
+        from utils.orientation import pan_tilt_to_dmx, pan_tilt_to_dmx16
         from utils.yoke import solver_aim_dmx
         for degrees in ((33.3, -20.1), (-400.0, 200.0), (0.0, 0.0)):
             whole = pan_tilt_to_dmx(*degrees, 540.0, 270.0)
             assert solver_aim_dmx(*degrees, 540.0, 270.0) == whole
             exact = solver_aim_dmx(*degrees, 540.0, 270.0, (True, True))
-            assert tuple(int(v) for v in exact) == whole
+            pan_c, pan_f, tilt_c, tilt_f = pan_tilt_to_dmx16(
+                *degrees, 540.0, 270.0)
+            assert tuple(v * 256 for v in exact) == (
+                pan_c * 256 + pan_f, tilt_c * 256 + tilt_f)
+            # The whole byte is the 16-bit encode's nearest coarse step
+            # (the top of the travel clamps to 255).
+            assert all(abs(w - v) <= 0.5 or w == 255
+                       for w, v in zip(whole, exact))
         rig = _WireRig(monkeypatch, fine=False, convert=False)
         env = _env(_movement_block(effect_type="circle", end_time=4.0,
                                    target_plane_name="Floor",

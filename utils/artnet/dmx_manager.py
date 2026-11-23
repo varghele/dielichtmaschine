@@ -1153,9 +1153,10 @@ class DMXManager:
     def _solver_aim(fixture_map: FixtureChannelMap, pan_degrees: float,
                     tilt_degrees: float) -> Tuple[float, float]:
         """A solved aim in solver DMX units (utils/yoke.solver_aim_dmx):
-        the whole 8-bit byte, unrounded on an axis whose mode has the
-        fine channel, so the 16-bit write carries the aim's fraction
-        (docs/yoke-export-parity-plan.md, Stage 4)."""
+        the whole 8-bit byte, the 16-bit encode on an axis whose mode has
+        the fine channel, so the 16-bit write carries the aim's fraction
+        (docs/yoke-export-parity-plan.md, Stage 4 and the centre
+        convention)."""
         return solver_aim_dmx(
             pan_degrees, tilt_degrees,
             fixture_map.pan_range, fixture_map.tilt_range,

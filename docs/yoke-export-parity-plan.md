@@ -1,7 +1,8 @@
 # Yoke pan/tilt: export parity with native output (plan, 2026-11-22)
 
 Status: all stages approved by the user (2026-11-22). Stages 0 to 4
-done (see the Status log at the end); Stages 3 and 4 change native
+done, and the centre convention (approved 2026-11-23) too (see the
+Status log at the end); Stages 3 and 4 change native
 output, and Stage 3 waits for the desk check under "Stage 3: desk
 check" below. Follows D16 of
 `docs/timeline-ramps-plan.md`: after it, pan/tilt of yoke-converted
@@ -892,3 +893,125 @@ fixtures that have fine channels.
     reaches the fine channel since Stage 4), and the slider no longer
     truncates a typed fraction. The model fields stay so old files
     round-trip. Tests: `tests/unit/test_movement_dialog_position.py`.
+- 2026-11-23, centre convention (approved by the user 2026-11-23; native
+  output and export change).
+  - **The difference.** The solver's aims were encoded with
+    `pan_tilt_to_dmx`'s convention, `127 + n * 127` (centre 127, travel
+    0..254), and `solver_aim_dmx`'s unrounded version of it, while the
+    wire (the arbiter's `_decode16`), the 3D view and the Live POSITION
+    pool (`pan_tilt_to_dmx16`) use the standard `(coarse * 256 + fine) /
+    65535` over the full travel (centre 32767.5, about 127.998 in 8-bit
+    units). A solved aim therefore landed 0 degrees (at DMX 0) to about
+    4.2 degrees (at the top end) short on a 540 degree pan.
+  - **The fix: one mapping.** `utils/orientation.pan_tilt_fraction`
+    turns an angle into a fraction of the travel, `deg / range + 0.5`
+    (inverted and clamped as before). Every encoder scales it:
+    `pan_tilt_to_dmx16` to 0..65535 (bit-identical arithmetic, so the
+    Live pool, the preflight and the export's static aims are
+    unchanged), `pan_tilt_to_dmx` to the coarse byte, and
+    `utils/yoke.solver_aim_dmx` to solver DMX units. The inverse,
+    `orientation.dmx_to_degrees` (`(v * 256 / 65535 - 0.5) * range`), is
+    what `movement_migration.solver_dmx_to_degrees` now uses to trace a
+    manual block's beam. Native (`DMXManager._solver_aim`) and the export
+    (`export_solver_aim_dmx`) both call `solver_aim_dmx`, so they stay
+    byte-identical with no forked arithmetic.
+  - Design decisions:
+    - **Fine axis: the 16-bit encode divided by 256.** `solver_aim_dmx`
+      returns `(coarse * 256 + fine) / 256` of `pan_tilt_to_dmx16`, so
+      `solver_dmx16` of it writes exactly that encode (division by 256 is
+      exact in floating point) and a static target aim on a timeline
+      block sends the same bytes as the Live POSITION pool aimed at the
+      same point. Rounding (not truncating `fraction * 65535`) halves
+      the error, 0.004 instead of 0.008 degree on a 540 degree pan.
+    - **Coarse-only axis: the byte the decode puts nearest the angle**,
+      `min(255, round(fraction * 65535 / 256))`, centre 128. The other
+      candidate, the 8-bit standard `round(fraction * 255)`, assumes a
+      decode `coarse / 255`, but every consumer here (the arbiter, the 3D
+      view, the wire's 16-bit re-encode) reads a byte without a fine
+      channel as `coarse * 256 / 65535`; under that decode the standard
+      byte is up to 3.1 degrees off (540 degree pan) against 1.05 for
+      the chosen one. It is also the 16-bit encode's nearest coarse step,
+      so a head with and without fine channels agrees within half a step.
+    - **Raw DMX keeps its meaning.** A manual block's pan and tilt, the
+      shape amplitudes (offsets in DMX units), the block limits and
+      `solver_dmx16` are untouched: a manual 127 is still coarse 127,
+      fine 0, and still reads half a step below centre on the wire, as
+      it always did there. New blocks still default to 127.5 (the dialog,
+      the lane widgets, the pause show); making 128 the default is a UI
+      question, left open.
+    - **Parks stay 127.** The safe idle (`SAFE_IDLE_PAN_TILT`, coarse and
+      fine) and the arbiter's visible-floor centre are a park position,
+      not an aim: 127/127 is 0.5 degree off centre on a 540 degree pan.
+      Changing them would move every idle frame of every mover; left as
+      is.
+    - **The top of the travel.** `solver_dmx16` and the block limits
+      clamp at 255.0, so the top 255 of 65535 16-bit values (2.1 degrees
+      of a 540 degree pan) cannot be reached by a movement block, before
+      and after. Opening it would change the meaning of the limits (a
+      `pan_max` of 255 would have to mean 65535); left open.
+  - **Measured** (scratch `measure.py`, 200000 random angles per range,
+    error of the wire's 16-bit decode against the solved angle, below the
+    top 1/256 of the travel; full travel in brackets). 540 degree pan,
+    fine channel: 2.10 mean / 4.20 max before, 0.0021 / 0.0041 after
+    (top step included: 0.0063 / 2.10). Coarse only: 3.15 / 6.30 before,
+    0.53 / 1.05 after (the standard `round(f * 255)` would give 1.14 /
+    3.13). 270 degree tilt: fine 1.05 / 2.10 before, 0.0010 / 0.0021
+    after; coarse 1.58 / 3.14 before, 0.26 / 0.53 after.
+  - **Native frames** (`native_frames4.py`, 50 ms grid over every song of
+    every demo show, the reference and the fixtures; show playback and
+    the Live engine's managers alike, internal and wire alike):
+    `band_midsize` and `legacy_band_midsize` 325 of 476 instants,
+    `club_band` 325 of 476, `dj_edm` 475 of 476, `festival_mainstage`
+    475 of 476, `SBD_touring` 2681 of 69459 (its coarse-only Hero Spot
+    60: the whole byte now rounds to the decode); `theatre_static` and
+    `ramps_crossfade` 0 (manual values only). Every changed instant moves
+    coarse bytes; only pan, tilt and their fine channels change, every
+    other channel identical. The 3D view decodes these frames with the
+    standard decode, so an aimed beam now lands on its target within
+    0.004 degree on a fine-channel mode (it was up to 4.2 degrees off).
+    No visual golden renders a `DMXManager` frame: pixels unchanged.
+    Full-turn swings on the grid (show playback): `dj_edm` 16 to 16 (all
+    hand-overs; the Live managers 4 to 2), `festival_mainstage` 43 to 46
+    (inside the Side Tower circles 24 to 24, hand-overs 19 to 22: three
+    Back Beam Truss heads at 13.75 s and 18.75 s where one was, and one
+    more Side Tower R head at 10 s), `ramps_crossfade` 2 to 2.
+  - **Census** (`scripts/yoke_parity_census.py`): identical to the
+    baseline taken at the previous commit: pan and tilt exact and
+    exact16 at every sample of every file and mover, sample counts
+    unchanged, full turns 0 everywhere except the 24 in-block Side Tower
+    turns of `festival_mainstage` on both sides, half turns unchanged
+    (44, 32, 16, 82, 88, 148, 36, 81), every swing on the same step on
+    both sides.
+  - Export hashes: the rigs, `theatre_static` and `ramps_crossfade`
+    unchanged; changed `band_midsize` (12 of 45 effects, 740 steps, 6576
+    values), `club_band` (7, 393, 2250), `dj_edm` (14, 920, 20078),
+    `festival_mainstage` (42, 2776, 66191), `SBD_touring` (11 of 846, 11
+    steps, 22 values: pan and tilt only), `legacy_band_midsize` like
+    `band_midsize`; step totals unchanged; only pan, tilt and their fine
+    values inside Sequences; every byte outside the Sequences identical
+    (counts per channel in the CHANGELOG).
+  - Tests: `TestAimingThroughTheWire` in `tests/unit/test_orientation.py`
+    (a static spot aim played through `DMXManager`: the 3D view's
+    `MovementComponent` decode of the frame lands the beam on the target
+    within 0.01 degree on a fine-channel mode and within half a coarse
+    step without; the arbiter's wire for a converted yoke is the solved
+    aim on the real yoke's axes within 0.01 degree; the export's solver
+    aim converts to the same wire bytes). `TestPanTiltToDmx` (centre 128,
+    the ends 0 and 255, every random angle within half a step of the
+    decode) and `test_one_mapping_for_8_and_16_bits` in the same file,
+    `TestTargetAimPrecision` in `tests/unit/test_export_live_parity.py`
+    (the static aim's wire is exactly `pan_tilt_to_dmx16`),
+    `test_dmx_degree_decode_matches_the_wire` in
+    `tests/unit/test_movement_migration.py`. On the previous code 12
+    cases fail (every landing case; the export parity case passes, it is
+    a guard). Followed: `test_live_engine.py` (the plane shape's coarse
+    bytes come from the 16-bit aim) and the migration tests whose manual
+    block sat at 127 (now 128: with the true decode 127 tilts half a step
+    up and the hanging beam at tilt 0 missed the stage).
+  - Open items: the Hero Spot 60 desk check of Stage 3 now covers this
+    too (Test F: the beam on the mark, as the 3D view draws it); the
+    default 127.5 of new blocks and the parks at 127 (above); the unreachable top 1/256 of the travel; the wire's 16-bit
+    re-encode for a coarse-only converted head still truncates to the
+    coarse byte (`wire_pan_tilt` takes `pan_tilt_to_dmx16`'s coarse),
+    so `SBD_touring`'s node gets up to one step below the converted
+    angle; rounding there is a separate native change.

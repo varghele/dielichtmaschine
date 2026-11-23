@@ -202,6 +202,46 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   `band_midsize`. `demos/reference/SBD_touring.yaml`, `theatre_static.lms`
   and the demo rigs export byte-identically
   (`docs/yoke-export-parity-plan.md`, Stage 4 and its review follow-up).
+- **Aimed moving heads land exactly on their target.** The app encoded a
+  solved aim with its own convention (centre at 127, end of travel at 254),
+  while the wire, the 3D view, real 16-bit heads and the Live POSITION pool
+  decode the standard way (centre at 32767.5 of 65535, the ends at 0 and
+  65535). A movement block aimed at a spot, point or stage plane therefore
+  landed up to 4.2 degrees short on a 540 degree pan. Now there is one
+  mapping, angle to fraction of travel (`utils/orientation.pan_tilt_fraction`):
+  an axis with a fine channel gets the 16-bit encode, the same bytes the
+  Live POSITION pool sends for that point, and an axis without one gets
+  the whole byte the decode puts nearest the angle (centre 128). Measured
+  over 200000 random angles on a 540 degree pan, the decoded error against
+  the solved angle drops from 2.10 degrees mean (4.20 maximum) to 0.002
+  (0.004) with a fine channel, and from 3.15 (6.30) to 0.53 (1.05)
+  without; the 3D view draws the beam on the target. Raw DMX values keep
+  their meaning: a manual pan or tilt, the figure amplitudes and the
+  block limits are unchanged, and so are the Live POSITION pool, the
+  preflight and the idle park position. The Convert Movement to World
+  Targets tool traces a manual block's beam with the same decode, so a
+  block left at 127 now reads half a step below centre, where the rig
+  actually puts it. The app's own output: on a 50 ms grid, 325 of 476
+  instants of `band_midsize` and `legacy_band_midsize`, 325 of 476 of
+  `club_band`, 475 of 476 of `dj_edm` and of `festival_mainstage`, 2681
+  of 69459 of `SBD_touring`, none of `theatre_static` and
+  `ramps_crossfade`; only pan, tilt and their fine channels. Full-turn
+  swings on that grid: `dj_edm` 16 stay 16, `festival_mainstage` 43
+  become 46 (three more where one block hands over to the next). The
+  QLC+ export follows exactly (`scripts/yoke_parity_census.py`: every
+  sample equal, swings on the same steps). Only pan, tilt and their fine
+  values in Sequences change, step totals unchanged:
+  `demos/shows/band_midsize.lms` 12 of 45 effects, 740 steps, 6576 values
+  (1610 pan, 1630 tilt, 1688 pan fine, 1648 tilt fine); `club_band.lms`
+  7 of 28 effects, 393 steps, 2250 values (548, 584, 518, 600);
+  `dj_edm.lms` 14 of 33 effects, 920 steps, 20078 values (4354, 5510,
+  4680, 5534); `festival_mainstage.lms` 42 of 61 effects, 2776 steps,
+  66191 values (15359, 16321, 17962, 16549);
+  `demos/reference/SBD_touring.yaml` 11 of 846 effects, 11 steps, 22
+  values (11 pan, 11 tilt); `tests/fixtures/legacy_band_midsize.yaml`
+  like `band_midsize`. `theatre_static.lms`,
+  `tests/fixtures/ramps_crossfade.lms` and the demo rigs export
+  byte-identically (`docs/yoke-export-parity-plan.md`, centre convention).
 
 - **Timeline playback plays fades and crossfades, and overlapping blocks
   follow one rule (v1.7, stage 2).** Native ArtNet playback, the Live tab

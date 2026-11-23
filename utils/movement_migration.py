@@ -36,7 +36,7 @@ import numpy as np
 
 from config.models import primary_group
 from utils import user_warnings
-from utils.orientation import fixture_rotation_matrix
+from utils.orientation import dmx_to_degrees, fixture_rotation_matrix
 
 #: fixtures further than this from the group's centroid landing point
 #: get a divergence warning on the report entry (metres).
@@ -52,10 +52,12 @@ _EPS = 1e-9
 def solver_dmx_to_degrees(pan_dmx: float, tilt_dmx: float,
                           pan_range: float, tilt_range: float
                           ) -> Tuple[float, float]:
-    """Inverse of pan_tilt_to_dmx's 8-bit encode (127 = centre)."""
-    pan_deg = (float(pan_dmx) - 127.0) / 127.0 * (pan_range / 2.0)
-    tilt_deg = (float(tilt_dmx) - 127.0) / 127.0 * (tilt_range / 2.0)
-    return pan_deg, tilt_deg
+    """Where a raw solver pan/tilt (8-bit DMX units, a manual block's
+    values) points, in degrees: the 16-bit decode the wire and the 3D
+    view use (utils/orientation.dmx_to_degrees, the inverse of the one
+    angle -> DMX mapping; centre 32767.5 of 65535, about 127.998)."""
+    return (dmx_to_degrees(pan_dmx, pan_range),
+            dmx_to_degrees(tilt_dmx, tilt_range))
 
 
 def beam_direction(yaw: float, pitch: float, roll: float,

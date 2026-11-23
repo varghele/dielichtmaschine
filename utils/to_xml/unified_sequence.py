@@ -436,7 +436,7 @@ def _solver_aim(config, fixture, target, ranges=None,
                 fine=(False, False)):
     """Solver-convention aim at a world target, real ranges (``ranges``
     from the definition dict, see movement_wire): the whole 8-bit byte,
-    the unrounded value on an axis whose mode has the fine channel
+    the 16-bit encode on an axis whose mode has the fine channel
     (``fine``, :func:`_wire_fine`; utils/yoke.solver_aim_dmx)."""
     from utils.yoke import export_solver_aim_dmx
     group = primary_group(config, fixture)
@@ -672,7 +672,8 @@ def movement_solver_position(time_s: float, active_block, fixture_idx: int,
     crossfade (docs/timeline-ramps-plan.md D3, D10) interpolates these
     floats across layers before the single conversion. ``fine`` says,
     per axis, whether the mode has the fine channel (:func:`_wire_fine`):
-    there a target aim stays unrounded, as natively (Stage 4)."""
+    there a target aim carries its 16-bit encode, as natively (Stage 4,
+    centre convention)."""
     progress, total_cycles = movement_phase(time_s, active_block, bpm)
     return movement_solver_at(progress, total_cycles, active_block,
                               fixture_idx, total_fixtures, config=config,

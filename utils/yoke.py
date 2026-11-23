@@ -237,26 +237,25 @@ def solver_aim_dmx(pan_deg: float, tilt_deg: float, pan_range: float,
                    ) -> Tuple[float, float]:
     """A solved aim (degrees) in SOLVER DMX units, as a movement block
     carries it (DMXManager._movement_target, the export's
-    movement_solver_at; docs/yoke-export-parity-plan.md, Stage 4).
+    movement_solver_at; docs/yoke-export-parity-plan.md, Stage 4 and
+    the centre convention entry of 2026-11-23).
 
-    Per axis: where the mode has the fine channel, the unrounded value
-    of the 8-bit encode (127 is the centre, clamped to 0..255), so the
-    16-bit write (:func:`solver_dmx16`) carries the aim's fraction; on
-    an axis without the fine channel, :func:`pan_tilt_to_dmx`'s whole
-    byte, exactly as before. ``int()`` of the float is that same byte,
-    so a static aim or a plane figure keeps every coarse byte and only
-    gains the fine one."""
+    The one mapping (utils/orientation.pan_tilt_fraction), per axis:
+    where the mode has the fine channel, the 16-bit encode
+    (:func:`pan_tilt_to_dmx16`, the Live POSITION pool's) divided by
+    256, so :func:`solver_dmx16` of it writes exactly that encode and
+    the wire's decode lands on the solved angle within half a 16-bit
+    step; on an axis without the fine channel, :func:`pan_tilt_to_dmx`'s
+    whole byte, the one the decode puts nearest the angle."""
     pan8, tilt8 = pan_tilt_to_dmx(pan_deg, tilt_deg, pan_range, tilt_range)
+    pan_c, pan_f, tilt_c, tilt_f = pan_tilt_to_dmx16(
+        pan_deg, tilt_deg, pan_range, tilt_range)
     values = []
-    for whole, degrees, full_range, fine in (
-            (pan8, pan_deg, pan_range, fine_channels[0]),
-            (tilt8, tilt_deg, tilt_range, fine_channels[1])):
-        if not fine:
-            values.append(float(whole))
-            continue
-        half = full_range / 2
-        normalized = degrees / half if half > 0 else 0
-        values.append(max(0.0, min(255.0, 127 + normalized * 127)))
+    for whole, coarse, fine_byte, fine in (
+            (pan8, pan_c, pan_f, fine_channels[0]),
+            (tilt8, tilt_c, tilt_f, fine_channels[1])):
+        values.append((coarse * 256 + fine_byte) / 256.0 if fine
+                      else float(whole))
     return values[0], values[1]
 
 
@@ -269,8 +268,8 @@ def export_solver_aim_dmx(fixture, fixture_z: float,
                           ) -> Tuple[float, float]:
     """SOLVER-convention pan/tilt for a spot aim at the definition's
     physical ranges - NO yoke conversion: :func:`solver_aim_dmx`, the
-    whole 8-bit byte on an axis without a fine channel, the unrounded
-    value where ``fine_channels`` says the mode has one.
+    whole 8-bit byte on an axis without a fine channel, the 16-bit
+    encode where ``fine_channels`` says the mode has one.
 
     The export's movement-sequence path builds its shape math on this
     (offsets in solver DMX space, exactly like the native renderer),

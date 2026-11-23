@@ -834,13 +834,14 @@ class TestMovementBinder:
         a shape orbiting ``anchor`` (radius in meters, horizontal
         plane) at loop position ``beat_pos`` (build bpm 120, 16-beat
         loop = exactly one shape cycle). Mirrors
-        dmx_manager._apply_movement_block's plane branch. ``fine``:
-        the (pan fine, tilt fine) bytes a mode with fine channels gets
-        instead, the unrounded aim's fraction (utils/yoke.solver_aim_dmx
-        and solver_dmx16, docs/yoke-export-parity-plan.md Stage 4)."""
+        dmx_manager._apply_movement_block's plane branch on the mock
+        mode, which has fine channels: the coarse bytes, or with
+        ``fine`` the fine bytes, of the 16-bit aim (utils/yoke.solver_aim_dmx
+        and solver_dmx16, docs/yoke-export-parity-plan.md Stage 4 and the
+        centre convention of 2026-11-23)."""
         import math
         from effects import MOVEMENT_REGISTRY, MovementContext
-        from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx
+        from utils.orientation import calculate_pan_tilt
         progress = beat_pos / 16.0
         ctx = MovementContext(
             t=2 * math.pi * 1.0 * progress, progress=progress,
@@ -866,15 +867,11 @@ class TestMovementBinder:
             mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
             pan_range=540.0, tilt_range=270.0,
         )
-        if fine:
-            from utils.yoke import solver_aim_dmx, solver_dmx16
-            pan_v, tilt_v = solver_aim_dmx(pan_deg, tilt_deg, 540.0, 270.0,
-                                           (True, True))
-            return solver_dmx16(pan_v)[1], solver_dmx16(tilt_v)[1]
-        pan_dmx, tilt_dmx = pan_tilt_to_dmx(
-            pan_deg, tilt_deg, 540.0, 270.0)
-        return (int(max(0.0, min(255.0, float(pan_dmx)))),
-                int(max(0.0, min(255.0, float(tilt_dmx)))))
+        from utils.yoke import solver_aim_dmx, solver_dmx16
+        pan_v, tilt_v = solver_aim_dmx(pan_deg, tilt_deg, 540.0, 270.0,
+                                       (True, True))
+        part = 1 if fine else 0
+        return solver_dmx16(pan_v)[part], solver_dmx16(tilt_v)[part]
 
     def test_circle_traces_around_the_centre_anchor(
             self, qapp, mock_fixture_def):
