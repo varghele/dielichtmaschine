@@ -558,8 +558,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Fan Out, Floor and Ceiling give each head its own point) with the same
   aim and conversion, so every pan, tilt and fine byte equals what the
   app sends the node while the Live tab holds the group on that
-  position; a mark whose name another position already carries gets
-  " (Mark)" appended. The XY pad lists the same positions (aimed for the
+  position; a mark whose name another position or another of the
+  group's exported functions already carries (a mark "Centre", "Red",
+  "100%" or "Circle") gets " (Mark)" appended, so no two functions of
+  the export share a name. The XY pad lists the same positions (aimed for the
   group's first fixture, as before) and grows 25 pixels per position.
   The old five scenes are gone. Changed `.qxw` exports (position scenes
   before and after, total scenes, other functions renumbered because the

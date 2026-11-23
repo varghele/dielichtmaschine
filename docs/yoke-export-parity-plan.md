@@ -1411,3 +1411,26 @@ fixtures that have fine channels.
   - Open items: recalling the per-fixture scenes from the Virtual
     Console (above, QLC+ desk check); the XY pad's fine byte (already
     open).
+- 2026-11-23, review of the position scenes entry (export only, no
+  hash change).
+  - **Verified:** every rig and show hash, the census (line for line)
+    and the pool parity census (185 scenes, 3854 scene bytes, 370 pad
+    values, 0 mismatching) reproduce the entry's numbers on this tree.
+  - **Defect fixed:** the scene names were unique among the positions
+    only. A mark named like one of the group's other exported functions
+    (a colour scene "Red" or "Blackout", an intensity scene "100%", a
+    movement EFX "Circle") exported a second function of the same name
+    ("Movers - Red" twice in QLC+'s Function Manager, one a colour, one
+    a position). `export_positions` now reserves the colour, intensity
+    and movement EFX preset names (`COLOR_PRESETS_RGB`,
+    `INTENSITY_PRESETS`, the new `MOVEMENT_EFX_PATTERNS`, which the EFX
+    loop now reads too), case-insensitively, so such a mark gets
+    " (Mark)". No demo, reference or fixture file has such a mark: rig
+    and show hashes and the census unchanged. Test:
+    `TestStaticAimWireParity::test_mark_names_never_repeat_another_group_function`
+    (fails on the previous commit). Gates: unit 4528 passed, 22
+    skipped; e2e 62; visual (serial) 32 passed, 63 skipped.
+  - Checked and left as is: the pad presets of Cross, Fan Out, Floor
+    and Ceiling carry the first fixture's aim for every head (already
+    the entry's open item); the export's `has_movement` gate versus the
+    pool's `group_has_movers` (documented above).

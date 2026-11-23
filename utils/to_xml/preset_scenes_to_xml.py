@@ -117,8 +117,13 @@ INTENSITY_PRESETS = {
 # (docs/yoke-export-parity-plan.md, Stage 2 and its 2026-11-23 entry).
 
 # Appended to a mark whose name another position already carries (a
-# mark called "Centre"): the export's names stay unique per group.
+# mark called "Centre"), or one of the group's other preset functions
+# (a mark called "Red" or "Circle"): the export's names stay unique per
+# group.
 MARK_NAME_SUFFIX = " (Mark)"
+
+# The movement EFX each mover group gets next to its position scenes.
+MOVEMENT_EFX_PATTERNS = ("Circle", "Eight", "Line", "Lissajous", "Triangle")
 
 
 def _qlc_safe_name(name: str, fallback: str) -> str:
@@ -136,11 +141,14 @@ def export_positions(config) -> List[Tuple[str, str]]:
     """The positions the export offers each mover group, as (position
     id, scene label): the Live POSITION pool's positions in the pool's
     order with its displayed names, made QLC+-safe and unique
-    (case-insensitively; a clashing mark gets MARK_NAME_SUFFIX, then a
-    number). The scene is "<group> - <label>"; the preset scenes and
-    the Virtual Console both read this list, so they agree."""
+    (case-insensitively, also against the group's colour, intensity
+    and movement EFX preset names; a clashing mark gets
+    MARK_NAME_SUFFIX, then a number). The scene is "<group> - <label>";
+    the preset scenes and the Virtual Console both read this list, so
+    they agree."""
     positions = []
-    taken = set()
+    taken = {name.casefold() for name in (
+        *COLOR_PRESETS_RGB, *INTENSITY_PRESETS, *MOVEMENT_EFX_PATTERNS)}
     for position_id, label in pool_positions(config):
         is_mark = position_id.startswith(MARK_PREFIX)
         name = _qlc_safe_name(label, "Mark" if is_mark else "Position")
@@ -820,7 +828,7 @@ def generate_all_preset_functions(
                 function_id += 1
 
             # Movement patterns (as EFX)
-            for pattern in ["Circle", "Eight", "Line", "Lissajous", "Triangle"]:
+            for pattern in MOVEMENT_EFX_PATTERNS:
                 efx = create_movement_efx_pattern(
                     engine, function_id, group_name, pattern,
                     group, fixture_id_map, fixture_definitions

@@ -2640,3 +2640,33 @@ class TestStaticAimWireParity:
         functions, presets = export(config)
         assert "Movers - Downstage" in functions
         assert "Movers - Downstage" in presets
+
+    def test_mark_names_never_repeat_another_group_function(
+            self, tmp_path):
+        """A mark named like one of the group's other exported
+        functions (a colour scene "Red", an intensity scene "100%", a
+        movement EFX "Circle") gets " (Mark)" too: no two functions of
+        the export share a name, so the operator can tell the position
+        scene from the colour scene in QLC+'s Function Manager."""
+        import collections
+        import os
+        from utils.create_workspace import create_qlc_workspace
+        config = Configuration.load(os.path.join(
+            os.path.dirname(__file__), "..", "..", "demos", "rigs",
+            "club_band.lms"))
+        clashing = ["Red", "circle", "100%", "Blackout"]
+        config.spots = {name: Spot(name=name, x=1.0, y=-2.0, z=0.0)
+                        for name in clashing}
+        assert [label for _, label in export_positions(config)][6:] == \
+            [f"{name} (Mark)" for name in clashing]
+        out = str(tmp_path / "workspace.qxw")
+        create_qlc_workspace(config, {
+            "generate_vc": True, "group_controls": True,
+            "movement_presets": True, "scene_presets": True},
+            output_path=out)
+        names = collections.Counter(
+            fn.get("Name") for fn in ET.parse(out).getroot().iter()
+            if fn.tag.endswith("Function") and fn.get("Name"))
+        assert [n for n, c in names.items() if c > 1] == []
+        for name in clashing:
+            assert f"Movers - {name} (Mark)" in names
