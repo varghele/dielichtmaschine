@@ -527,7 +527,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   and the fixtures): in-block half turns 527 to 42 (the rest are Ayrton
   MagicBlade R figures passing the far end of the axis, which this does
   not cover), in-block full turns 24 to 0; at block hand-overs full turns
-  38 to 40 and half turns 234 to 253, in crossfades unchanged (2). The
+  38 to 40, half turns 234 to 253 and tilt swings without a pan swing (90
+  degrees or more in one frame, the tilt mirrored back across the pan
+  axis) 30 to 50, in crossfades unchanged (2). The
   beam is the same at every instant (the 3D view is unchanged). The export
   follows exactly (`scripts/yoke_parity_census.py`: every sample equal);
   only pan, tilt and their fine values in Sequences change, step totals

@@ -37,7 +37,11 @@ axis it reports:
   block boundary (Stage 3: a block keeps its pan alias, so in-block
   full turns should be 0 except where a figure cannot stay inside the
   yoke; the tilt-flip alias of 2026-11-23 removes the in-block half
-  turns where the figure allows it).
+  turns where the figure allows it);
+- tilt swings by the same context: a tilt jump of TILT_SWING_DEGREES or
+  more between consecutive steps while the pan stays under a half turn
+  (the tilt-flip alias can mirror the tilt across the pan axis without
+  a pan swing, which the pan counts cannot see).
 
 Native renders with the playback layer's pan alias references (each
 movement block's pan track, utils/pan_track), as the arbiter applies
@@ -77,6 +81,10 @@ from utils.yoke import fixture_yoke                        # noqa: E402
 #: demos sit between 150 and 210 degrees with the tilt unchanged.
 FULL_TURN_DEGREES = 270.0
 HALF_TURN_DEGREES = 120.0
+#: A tilt jump this large between consecutive samples is a swing too:
+#: the tilt mirrored across the pan axis (the tilt-flip alias) where the
+#: pan does not swing with it.
+TILT_SWING_DEGREES = 90.0
 
 DEFAULT_PATTERNS = ("demos/shows/*.lms", "demos/reference/*.yaml",
                     "tests/fixtures/*.yaml", "tests/fixtures/*.lms")
@@ -138,7 +146,8 @@ class FlipStats:
     """Pan swings between consecutive steps of one Sequence:
     {kind: count} per side, and how many land on the same step with the
     same kind on both sides; both kinds also per context
-    ({context: {side: count}}, CONTEXTS)."""
+    ({context: {side: count}}, CONTEXTS); and the tilt swings without a
+    pan swing per context (``tilt_by_context``, TILT_SWING_DEGREES)."""
     pairs: int = 0
     native: dict = field(default_factory=lambda: {"full": 0, "half": 0})
     export: dict = field(default_factory=lambda: {"full": 0, "half": 0})
@@ -147,8 +156,11 @@ class FlipStats:
         context: {"native": 0, "export": 0} for context in CONTEXTS})
     half_by_context: dict = field(default_factory=lambda: {
         context: {"native": 0, "export": 0} for context in CONTEXTS})
+    tilt_by_context: dict = field(default_factory=lambda: {
+        context: {"native": 0, "export": 0} for context in CONTEXTS})
 
-    def add(self, native_degrees, export_degrees, context="block"):
+    def add(self, native_degrees, export_degrees, context="block",
+            native_tilt=0.0, export_tilt=0.0):
         self.pairs += 1
         nat, exp = swing_kind(native_degrees), swing_kind(export_degrees)
         if nat:
@@ -165,6 +177,10 @@ class FlipStats:
             self.half_by_context[context]["native"] += 1
         if exp == "half":
             self.half_by_context[context]["export"] += 1
+        if not nat and native_tilt >= TILT_SWING_DEGREES:
+            self.tilt_by_context[context]["native"] += 1
+        if not exp and export_tilt >= TILT_SWING_DEGREES:
+            self.tilt_by_context[context]["export"] += 1
 
 
 @dataclass
@@ -322,7 +338,7 @@ def census_config(config):
             for fx, fmap, fid in movers:
                 mover = report[(fx.manufacturer, fx.model.strip())]
                 buf = wire[fmap.universe]
-                pans = []
+                pans, tilts = [], []
                 for stats, coarse, fine, rng in (
                         (mover.pan, fmap.pan_channels, fmap.pan_fine_channels,
                          fmap.pan_range),
@@ -334,13 +350,18 @@ def census_config(config):
                     stats.add(exp16, wire16, rng)
                     if not pans:
                         pans = [wire16, exp16]
+                    else:
+                        tilts = [wire16, exp16]
                 last = previous.get(fx.name)
                 if last is not None:
                     scale = fmap.pan_range / 65535.0
+                    tilt_scale = fmap.tilt_range / 65535.0
                     mover.flips.add(abs(pans[0] - last[0][0]) * scale,
                                     abs(pans[1] - last[0][1]) * scale,
-                                    _context(last[1], state))
-                previous[fx.name] = (pans, state)
+                                    _context(last[1], state),
+                                    abs(tilts[0] - last[2][0]) * tilt_scale,
+                                    abs(tilts[1] - last[2][1]) * tilt_scale)
+                previous[fx.name] = (pans, state, tilts)
     return dict(report)
 
 
@@ -374,6 +395,9 @@ def format_report(label, report):
         lines.append("      half turns by context: " + "  ".join(
             f"{context} native {counts['native']} export {counts['export']}"
             for context, counts in flips.half_by_context.items()))
+        lines.append("      tilt swings by context: " + "  ".join(
+            f"{context} native {counts['native']} export {counts['export']}"
+            for context, counts in flips.tilt_by_context.items()))
     return "\n".join(lines)
 
 

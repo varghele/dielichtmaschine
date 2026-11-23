@@ -1260,3 +1260,47 @@ fixtures that have fine channels.
     of tilt (the 42 remaining MagicBlade R half turns); a hand-over
     aware choice (the neighbour's end pose); the flip for heads with
     under 360 degrees of pan, together with the 3D view's clamp.
+- 2026-11-23, review of the tilt-flip alias (no output change).
+  - **Finding: the hand-over numbers counted only the pan.** A block that
+    ends (or starts) in the flipped pose hands over to a neighbour or the
+    idle park in the principal pose, and the head then mirrors its tilt
+    back across the pan axis. Where the two beams differ, the pan can
+    move less than a half turn while the tilt jumps by 90 degrees or
+    more in one frame: a swing the pan counts (native 50 ms grid and
+    `scripts/yoke_parity_census.py` alike) could not see. Measured on
+    the native 50 ms grid (the same files and contexts as the entry
+    above, `legacy_band_midsize` counted once; scratch `nat_both.py`),
+    tilt jumps of 90 degrees or more with the pan under 120, before ->
+    after: in-block 0 -> 0, crossfade 0 -> 0, hand-over 30 -> 50
+    (`band_midsize` Hero 0 -> 3, `club_band` Hero 0 -> 2, `dj_edm`
+    MagicBlade R 22 -> 11, `festival_mainstage` Hero 0 -> 5 and MagicBlade
+    R 8 -> 29). Every hand-over tilt jump of 90 degrees or more, with or
+    without a pan swing: 36 -> 108. So the hand-over cost of the chosen
+    order is 302 -> 343 swings in all (pan full and half plus tilt
+    only), not 272 -> 293; the in-block gain (551 -> 42) still dominates,
+    but the user's decision on the ordering (open item of the entry
+    above) should weigh these numbers.
+  - **Fix: the census counts tilt swings.** `FlipStats.tilt_by_context`
+    counts, per context and side, a tilt jump of `TILT_SWING_DEGREES`
+    (90) or more between consecutive steps while the pan stays under a
+    half turn (a tilt swing with a pan swing is already counted there).
+    On every demo, the reference and the fixtures it finds 0 in every
+    context (its step pairs lie inside Sequences; the hand-overs to the
+    idle park fall between Sequences, which only the native grid sees).
+    Pan and tilt still exact and exact16 everywhere, every other census
+    line unchanged. Tests:
+    `tests/unit/test_yoke_parity_census.py::test_tilt_swings_without_a_pan_swing_are_counted`
+    and `test_tilt_swings_come_from_the_wire_run` (both fail on the
+    previous script).
+  - **Checked, no defect found:** the flipped pose is the same beam on
+    the chain formula (`Rz(180)` of `Rx(-t)(-Z)` equals `Rx(t)(-Z)`); the
+    principal tilt is always on one side (`-acos`, -180..0), so the
+    mirror is inside the travel exactly when the principal tilt is; every
+    caller of the changed reference convention (arbiter, DMXManager,
+    Auto, the shows controller, the export's envelope, lane and blended
+    paths, the census) passes a `YokeReference`; a static block never
+    flips; the export hashes and per-channel counts in the CHANGELOG
+    match a re-export (sequence diff against the previous commit's
+    exports); the census matches the implementer's run line for line.
+  - **Open item added:** a hand-over aware choice (already open) should
+    count the tilt swings as well as the pan turns.

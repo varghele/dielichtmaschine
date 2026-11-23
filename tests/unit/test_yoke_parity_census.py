@@ -155,3 +155,31 @@ def test_half_turns_are_split_by_where_they_happen(census):
     assert flips.full_by_context["crossfade"] == {"native": 1, "export": 1}
     assert "half turns by context" in census.format_report(
         "x", {MOVER: census.MoverReport(flips=flips)})
+
+
+def test_tilt_swings_without_a_pan_swing_are_counted(census):
+    """The tilt-flip alias can mirror the tilt across the pan axis at a
+    block's edge while the pan moves less than a half turn; the pan
+    counts cannot see that swing, so the census counts it apart (a tilt
+    swing that comes with a pan swing is already counted there)."""
+    flips = census.FlipStats()
+    flips.add(20.0, 20.0, "boundary", 120.0, 120.0)
+    flips.add(180.0, 20.0, "boundary", 120.0, 30.0)
+    flips.add(10.0, 10.0, "block", 30.0, 95.0)
+    assert flips.tilt_by_context == {
+        "block": {"native": 0, "export": 1},
+        "crossfade": {"native": 0, "export": 0},
+        "boundary": {"native": 1, "export": 1}}
+    assert flips.half_by_context["boundary"] == {"native": 1, "export": 0}
+    assert "tilt swings by context" in census.format_report(
+        "x", {MOVER: census.MoverReport(flips=flips)})
+
+
+def test_tilt_swings_come_from_the_wire_run(census):
+    """The census run feeds each step pair's tilt jump on both sides:
+    the fixture's tilt swings land on the same steps natively and in
+    the export, and the report carries them."""
+    flips = census.census_file(FIXTURE)[MOVER].flips
+    assert set(flips.tilt_by_context) == set(census.CONTEXTS)
+    for counts in flips.tilt_by_context.values():
+        assert counts["native"] == counts["export"]
