@@ -419,8 +419,9 @@ def wire_pan_tilt(pan_coarse: Optional[int], pan_fine: Optional[int],
     The input decodes as 16 bits, coarse * 256 + fine (a fine of None
     reads 0, a coarse of None, a channel outside the universe, reads as
     the centre). ``convert`` runs the real-yoke conversion
-    (solver_to_gdtf_axes, then a 16-bit encode at the ranges);
-    without it the bytes pass through. The per-fixture DMX direction
+    (solver_to_gdtf_axes, then a 16-bit encode at the ranges; an axis
+    whose fine is None gets :func:`pan_tilt_to_dmx`'s nearest whole
+    byte); without it the bytes pass through. The per-fixture DMX direction
     inversion (v1.5a) then mirrors the 16-bit value.
 
     ``pan_reference`` (degrees, the movement block's pan track at this
@@ -438,6 +439,18 @@ def wire_pan_tilt(pan_coarse: Optional[int], pan_fine: Optional[int],
             pan_g = pan_alias(pan_g, pan_reference, pan_range / 2.0)
         pan_c, pan_f, tilt_c, tilt_f = pan_tilt_to_dmx16(
             pan_g, tilt_g, pan_range, tilt_range)
+        if pan_fine is None or tilt_fine is None:
+            # An axis without the fine channel gets the whole byte the
+            # decode puts nearest the angle (pan_tilt_to_dmx, the one
+            # mapping), not the 16-bit encode's coarse byte, which
+            # truncates (docs/yoke-export-parity-plan.md, centre
+            # convention review).
+            pan8, tilt8 = pan_tilt_to_dmx(pan_g, tilt_g, pan_range,
+                                          tilt_range)
+            if pan_fine is None:
+                pan_c, pan_f = pan8, 0
+            if tilt_fine is None:
+                tilt_c, tilt_f = tilt8, 0
     else:
         pan_c, pan_f = pan_coarse or 0, pan_fine or 0
         tilt_c, tilt_f = tilt_coarse or 0, tilt_fine or 0

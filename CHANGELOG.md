@@ -220,8 +220,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   block limits are unchanged, and so are the Live POSITION pool, the
   preflight and the idle park position. The Convert Movement to World
   Targets tool traces a manual block's beam with the same decode, so a
-  block left at 127 now reads half a step below centre, where the rig
-  actually puts it. The app's own output: on a 50 ms grid, 325 of 476
+  block left at 127 now reads a whole step below centre (127.998), where
+  the rig actually puts it. The app's own output: on a 50 ms grid, 325 of 476
   instants of `band_midsize` and `legacy_band_midsize`, 325 of 476 of
   `club_band`, 475 of 476 of `dj_edm` and of `festival_mainstage`, 2681
   of 69459 of `SBD_touring`, none of `theatre_static` and
@@ -242,6 +242,29 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   like `band_midsize`. `theatre_static.lms`,
   `tests/fixtures/ramps_crossfade.lms` and the demo rigs export
   byte-identically (`docs/yoke-export-parity-plan.md`, centre convention).
+- **A moving head without fine channels gets the nearest pan and tilt
+  byte on the wire.** The output's yoke conversion re-encoded the
+  converted angle with the 16-bit encode's coarse byte, which truncates,
+  so a converted head without fine channels (every resolved mover is
+  converted) still landed up to a whole step low, and the centre
+  convention's coarse-only gain never reached the node: over random aims
+  on a 540 degree pan the beam on the real yoke's axes was 1.25 degrees
+  off on average, 3.16 at most. The conversion now writes the byte the
+  decode puts nearest the converted angle (`utils/yoke.wire_pan_tilt`, the
+  one mapping's `pan_tilt_to_dmx`), 0.82 average and 1.76 at most; heads
+  with fine channels are unchanged. Native output: only
+  `demos/reference/SBD_touring.yaml` (its Hero Spot 60 runs without fine
+  channels) changes, every changed byte a coarse pan or tilt one value
+  up: all 69459 instants of show playback (the idle park's wire bytes
+  move too, 169 to 170 and 5 to 6 on that rig) and 18050 of 69459 for
+  the Live managers. The export follows exactly (census exact): in
+  `demos/reference/SBD_touring.yaml` 56 of 846 effects, 17165 steps,
+  29749 values (17165 pan, 12584 tilt), steps 77325 to 77356, plus the
+  4 movement position scenes and the 4 XY pad presets (pan and tilt one
+  up each). The demo shows, the demo rigs,
+  `tests/fixtures/legacy_band_midsize.yaml` and
+  `tests/fixtures/ramps_crossfade.lms` export byte-identically
+  (`docs/yoke-export-parity-plan.md`, centre convention review).
 
 - **Timeline playback plays fades and crossfades, and overlapping blocks
   follow one rule (v1.7, stage 2).** Native ArtNet playback, the Live tab

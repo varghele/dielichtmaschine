@@ -935,13 +935,14 @@ fixtures that have fine channels.
     - **Raw DMX keeps its meaning.** A manual block's pan and tilt, the
       shape amplitudes (offsets in DMX units), the block limits and
       `solver_dmx16` are untouched: a manual 127 is still coarse 127,
-      fine 0, and still reads half a step below centre on the wire, as
-      it always did there. New blocks still default to 127.5 (the dialog,
+      fine 0, and still reads a whole step below centre (127.998) on the
+      wire, as it always did there. New blocks still default to 127.5 (the dialog,
       the lane widgets, the pause show); making 128 the default is a UI
       question, left open.
     - **Parks stay 127.** The safe idle (`SAFE_IDLE_PAN_TILT`, coarse and
       fine) and the arbiter's visible-floor centre are a park position,
-      not an aim: 127/127 is 0.5 degree off centre on a 540 degree pan.
+      not an aim: 127/127 (coarse/fine) is about 1.06 degree off centre
+      on a 540 degree pan, 127 alone (no fine channel) about 2.1.
       Changing them would move every idle frame of every mover; left as
       is.
     - **The top of the travel.** `solver_dmx16` and the block limits
@@ -1006,12 +1007,65 @@ fixtures that have fine channels.
     cases fail (every landing case; the export parity case passes, it is
     a guard). Followed: `test_live_engine.py` (the plane shape's coarse
     bytes come from the 16-bit aim) and the migration tests whose manual
-    block sat at 127 (now 128: with the true decode 127 tilts half a step
+    block sat at 127 (now 128: with the true decode 127 tilts a whole step
     up and the hanging beam at tilt 0 missed the stage).
   - Open items: the Hero Spot 60 desk check of Stage 3 now covers this
     too (Test F: the beam on the mark, as the 3D view draws it); the
     default 127.5 of new blocks and the parks at 127 (above); the unreachable top 1/256 of the travel; the wire's 16-bit
-    re-encode for a coarse-only converted head still truncates to the
-    coarse byte (`wire_pan_tilt` takes `pan_tilt_to_dmx16`'s coarse),
-    so `SBD_touring`'s node gets up to one step below the converted
-    angle; rounding there is a separate native change.
+    re-encode for a coarse-only converted head still truncated to the
+    coarse byte (fixed by the review entry below).
+- 2026-11-23, centre convention review (native output and export change,
+  `demos/reference/SBD_touring.yaml` only).
+  - **Found.** The wire's conversion (`utils/yoke.wire_pan_tilt`, the
+    arbiter's hardware pass and the export alike) re-encoded the
+    converted angle as `pan_tilt_to_dmx16`'s coarse byte, a truncation,
+    on an axis without a fine channel too. Every resolved mover is
+    converted, so the centre convention's coarse-only rule (the byte the
+    decode puts nearest the angle) never reached a node: measured on the
+    real yoke's axes over random aims (scratch `rev/conv_coarse.py`, 540
+    degree pan, 270 degree tilt, tilt inside the travel), 1.25 degree
+    mean, 3.16 max, worse at the maximum than the `round(f * 255)` rule
+    the convention rejected. The convention's coarse-only figures (0.53 /
+    1.05) hold only for a head the arbiter does not convert. Also
+    corrected above: a manual 127 reads a whole step (not half a step)
+    below the decode's centre, and the 127/127 park sits about 1.06
+    degree (not 0.5) off centre on a 540 degree pan.
+  - **Fix.** `wire_pan_tilt` encodes an axis whose fine is None with
+    `pan_tilt_to_dmx` (the one mapping's nearest whole byte); axes with
+    a fine channel keep the 16-bit encode. One shared function, so
+    native and the export stay byte-identical. Through the wire: 0.82
+    mean, 1.76 max (flipped and not alike); fine-channel modes
+    unchanged (0.004 / 0.008 through both quantisations). Inversion is
+    untouched (a coarse-only invert stays `255 - c`).
+  - **Native frames** (`native_frames4.py`, 50 ms grid, against the
+    centre convention commit): only `SBD_touring` changes, only its wire
+    frames (internal frames identical), every changed byte a coarse pan
+    or tilt one value up: 69459 of 69459 instants of show playback (the
+    safe idle's wire bytes move, 169 to 170 pan and 5 to 6 tilt on that
+    rig, so every frame) and 18050 of 69459 for the Live managers.
+    Every other file 0. Full-turn swings unchanged (`dj_edm` 16,
+    `festival_mainstage` 46, `ramps_crossfade` 2).
+  - **Census:** pan and tilt exact and exact16 at every sample of every
+    file and mover; only the `SBD_touring` Hero Spot 60 sample count
+    moves, 17134 to 17165 (its Sequences gained steps); full and half
+    turns unchanged everywhere (0 and 0 there).
+  - **Export hashes:** the demo rigs, the demo shows,
+    `legacy_band_midsize` and `ramps_crossfade` unchanged; changed
+    `SBD_touring` (56 of 846 effects, 17165 steps, 29749 values: 17165
+    pan, 12584 tilt, each one up; steps 77325 to 77356) plus its 4
+    movement position scenes and 4 XY pad presets (pan and tilt one up,
+    the Live POSITION pool's wire for the same marks).
+  - Tests: `tests/unit/test_yoke.py::TestApplyYokeToUniverse::test_a_coarse_only_axis_gets_the_nearest_byte`
+    (500 random coarse bytes through the arbiter's pass: within half a
+    step of the converted angle) and
+    `TestAimingThroughTheWire::test_a_coarse_only_node_gets_the_nearest_byte`
+    in `tests/unit/test_orientation.py` (static spot aims through
+    `DMXManager` and the arbiter), both failing on the previous code;
+    `test_the_export_aims_like_the_node` now runs coarse-only too (a
+    guard, passes on both).
+  - Open: the Live POSITION pool and the preflight still write
+    `pan_tilt_to_dmx16`'s truncated coarse byte as the SOLVER byte of a
+    coarse-only head (the wire then rounds the conversion of it), so a
+    pool aim and a timeline aim at the same mark can differ by one solver
+    step on such a head; the Hero Spot 60 desk check now also covers the
+    moved idle park of the coarse-only mode.

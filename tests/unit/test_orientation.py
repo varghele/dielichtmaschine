@@ -487,13 +487,18 @@ class TestAimingThroughTheWire:
                               _local_beam_gdtf(want_pan, want_tilt,
                                                flipped)) <= 0.01, target
 
-    def test_the_export_aims_like_the_node(self, monkeypatch):
+    @pytest.mark.parametrize("fine", [True, False],
+                             ids=["fine", "coarse_only"])
+    def test_the_export_aims_like_the_node(self, monkeypatch, fine):
         """The .qxw export's solver aim (export_solver_aim_dmx) and the
-        conversion give the same wire bytes as native for the target."""
+        conversion give the same wire bytes as native for the target,
+        with and without fine channels."""
         from utils.yoke import convert_solver_dmx, export_solver_aim_dmx
         config, fixture, manager, arbiter, names = self._rig(
-            monkeypatch, True, convert=True)
+            monkeypatch, fine, convert=True)
         fmap = manager.fixture_maps[fixture.name]
+        channels = (("Pan", "Pan Fine", "Tilt", "Tilt Fine") if fine
+                    else ("Pan", "Tilt"))
         for target in self.TARGETS:
             self._play(config, fixture, manager, target)
             wire = arbiter._hardware_frame(
@@ -501,12 +506,55 @@ class TestAimingThroughTheWire:
                 manager.fixture_maps, dict(manager.pan_references))[1]
             native = tuple(
                 wire[fmap.get_absolute_address(names.index(n))[1]]
-                for n in ("Pan", "Pan Fine", "Tilt", "Tilt Fine"))
+                for n in channels)
             pan_v, tilt_v = export_solver_aim_dmx(
                 fixture, fixture.z, target, "hanging", fixture.yaw,
                 fixture.pitch, fixture.roll, ranges=self.RANGES,
-                fine_channels=(True, True))
+                fine_channels=(fine, fine))
             exported = convert_solver_dmx(
-                fixture, pan_v, tilt_v, self.RANGES, (True, True),
+                fixture, pan_v, tilt_v, self.RANGES, (fine, fine),
                 pan_reference=manager.pan_references.get(fixture.name))
-            assert tuple(exported) == native, target
+            assert tuple(v for v in exported if v is not None) == native, \
+                target
+
+    def test_a_coarse_only_node_gets_the_nearest_byte(self, monkeypatch):
+        """A converted yoke without fine channels: the node's bytes are
+        the ones the decode puts nearest the converted aim, within half
+        a coarse step of the frame's solver bytes on the real yoke's
+        axes (utils/yoke.wire_pan_tilt). Before the review fix of
+        2026-11-23 the re-encode truncated, up to a whole step low."""
+        import random
+        flipped = True
+        config, fixture, manager, arbiter, names = self._rig(
+            monkeypatch, False, convert=True, flipped=flipped)
+        fmap = manager.fixture_maps[fixture.name]
+        half = [r * 256 / 65535 / 2 + 1e-9 for r in self.RANGES]
+        rnd = random.Random(11)
+        targets = self.TARGETS + [
+            (rnd.uniform(-6, 6), rnd.uniform(-4, 4), rnd.uniform(0, 2))
+            for _ in range(60)]
+        for target in targets:
+            self._play(config, fixture, manager, target)
+            frame = manager.dmx_state[1]
+            wire = arbiter._hardware_frame(
+                {u: bytearray(b) for u, b in manager.dmx_state.items()},
+                manager.fixture_maps, dict(manager.pan_references))[1]
+
+            def addr(name):
+                return fmap.get_absolute_address(names.index(name))[1]
+
+            pan_s = (frame[addr("Pan")] * 256 / 65535.0 - 0.5) \
+                * self.RANGES[0]
+            tilt_s = (frame[addr("Tilt")] * 256 / 65535.0 - 0.5) \
+                * self.RANGES[1]
+            want_pan, want_tilt = solver_to_gdtf_axes(pan_s, tilt_s,
+                                                      flipped)
+            if abs(want_tilt) > self.RANGES[1] / 2 - half[1]:
+                continue
+            pan_g = (wire[addr("Pan")] * 256 / 65535.0 - 0.5) \
+                * self.RANGES[0]
+            tilt_g = (wire[addr("Tilt")] * 256 / 65535.0 - 0.5) \
+                * self.RANGES[1]
+            pan_off = (pan_g - want_pan + 180.0) % 360.0 - 180.0
+            assert abs(pan_off) <= half[0], target
+            assert abs(tilt_g - want_tilt) <= half[1], target

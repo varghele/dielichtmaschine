@@ -81,6 +81,42 @@ class TestApplyYokeToUniverse:
         apply_yoke_to_universe(buf, _StubMap(), flipped=True)
         assert buf[1] != 0 or buf[3] != 0
 
+    def test_a_coarse_only_axis_gets_the_nearest_byte(self):
+        """Without fine channels the converted angle is re-encoded as
+        the whole byte the decode (coarse * 256 / 65535) puts nearest
+        it, the one angle -> DMX mapping (utils/orientation.
+        pan_tilt_to_dmx): within half a coarse step on both axes. The
+        16-bit encode's coarse byte truncated, up to a whole step off
+        (docs/yoke-export-parity-plan.md, centre convention review)."""
+        import random
+
+        class CoarseOnly(_StubMap):
+            pan_fine_channels = []
+            tilt_fine_channels = []
+        rnd = random.Random(7)
+        half_pan = 540.0 * 256 / 65535 / 2 + 1e-9
+        half_tilt = 270.0 * 256 / 65535 / 2 + 1e-9
+        worst = 0.0
+        for _ in range(500):
+            buf = bytearray(512)
+            buf[0], buf[2] = rnd.randrange(256), rnd.randrange(256)
+            pan_s = (buf[0] * 256 / 65535.0 - 0.5) * 540.0
+            tilt_s = (buf[2] * 256 / 65535.0 - 0.5) * 270.0
+            want_pan, want_tilt = solver_to_gdtf_axes(pan_s, tilt_s,
+                                                      flipped=True)
+            if abs(want_tilt) > 135.0 - half_tilt:
+                continue    # outside the travel: the clamp decides
+            apply_yoke_to_universe(buf, CoarseOnly(), flipped=True)
+            got_pan = (buf[0] * 256 / 65535.0 - 0.5) * 540.0
+            got_tilt = (buf[2] * 256 / 65535.0 - 0.5) * 270.0
+            pan_off = abs((got_pan - want_pan + 180.0) % 360.0 - 180.0)
+            assert pan_off <= half_pan, (pan_s, tilt_s)
+            assert abs(got_tilt - want_tilt) <= half_tilt, (pan_s, tilt_s)
+            assert buf[1] == buf[3] == 0
+            worst = max(worst, pan_off / half_pan,
+                        abs(got_tilt - want_tilt) / half_tilt)
+        assert worst > 0.5   # the sweep reaches past a quarter step
+
 
 
 

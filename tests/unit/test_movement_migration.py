@@ -120,7 +120,7 @@ class TestForwardTrace:
     def test_dmx_degree_decode_matches_the_wire(self):
         """The decode is the wire's and the 3D view's, (value * 256 /
         65535 - 0.5) * range: 127.998 is the centre, 0 and 65535/256 the
-        ends, and 127 sits half a step low (docs/yoke-export-parity-plan.md,
+        ends, and 127 sits a whole step low (docs/yoke-export-parity-plan.md,
         centre convention, 2026-11-23)."""
         centre = 32767.5 / 256
         assert solver_dmx_to_degrees(centre, centre, 540, 270) == \
@@ -235,7 +235,7 @@ class TestScope:
     def test_report_carries_song_lane_and_time_range(self):
         fixture = _mover("MH1", x=0.0, y=0.0)
         # 128 is the centre byte (the 16-bit decode's 127.998; 127 reads
-        # half a step low, so its beam tilts up into the sky).
+        # a whole step low, so its beam tilts up into the sky).
         config = _with_song(_config([fixture]),
                             _block(128, 128, start_time=4.0, end_time=12.0))
         entry = plan_migration(config)[0]
