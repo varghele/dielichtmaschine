@@ -2320,17 +2320,22 @@ class TestTargetAimPrecision:
 
 # ── static aims: preset scenes and the VC XY pad vs the native WIRE ──
 #
-# docs/yoke-export-parity-plan.md, Stage 2. The exported movement
-# position scenes ("<group> - Center" etc., recalled from the Virtual
-# Console's buttons) and the XY pad's Position presets are a static aim
-# an operator recalls: natively that is the Live POSITION pool (the busk
-# layer's position claim, live_layer.aim_fixture_at_position), not a
-# timeline movement block. It writes the 16-bit solver aim, coarse and
-# fine, and the arbiter's hardware pass converts it for the node. The
-# export calls the same aim (live_layer.aim_point_dmx16) and the same
-# conversion (yoke.wire_pan_tilt), so every exported byte equals the
-# wire, fine bytes included; the pad stores the coarse bytes.
+# docs/yoke-export-parity-plan.md, Stage 2 and its 2026-11-23 entry. The
+# exported movement position scenes ("<group> - Centre" etc.) and the
+# XY pad's Position presets are the Live POSITION pool's positions (the
+# geometry presets, the stage element presets and the spike marks,
+# utils/position_presets.pool_positions), a static aim an operator
+# recalls: natively the busk layer's position claim
+# (live_layer.aim_fixture_at_position), not a timeline movement block.
+# It aims each fixture at the pool's target FOR THAT FIXTURE (a pattern
+# such as Fan Out or Cross gives each head its own point), writes the
+# 16-bit solver aim, coarse and fine, and the arbiter's hardware pass
+# converts it for the node. The export calls the same target resolver,
+# the same aim (live_layer.aim_point_dmx16) and the same conversion
+# (yoke.wire_pan_tilt), so every exported byte equals the wire, fine
+# bytes included; the pad stores the first fixture's coarse bytes.
 
+from config.models import StageElement  # noqa: E402
 from gui.tabs.live_tab import COLOUR_SWATCHES, LiveState  # noqa: E402
 from utils.artnet.live_layer import LiveBuskLayer  # noqa: E402
 from utils.fixture_utils import (  # noqa: E402
@@ -2338,13 +2343,19 @@ from utils.fixture_utils import (  # noqa: E402
 )
 from utils.position_presets import mark_id  # noqa: E402
 from utils.to_xml.preset_scenes_to_xml import (  # noqa: E402
-    MOVEMENT_PRESETS_POS, generate_all_preset_functions,
+    export_positions, generate_all_preset_functions,
 )
 from utils.to_xml.virtual_console_to_xml import (  # noqa: E402
     build_virtual_console,
 )
 
-STATIC_POSITIONS = sorted(MOVEMENT_PRESETS_POS)
+# The rig's pool, in the pool's order: the six geometry presets, the
+# drum riser's element preset, then the marks. The mark "Centre" clashes
+# with the geometry preset and is exported as "Centre (Mark)".
+STATIC_POSITION_NAMES = [
+    "Centre", "Audience", "Cross", "Fan Out", "Floor", "Ceiling",
+    "Drums", "DS Left", "Centre (Mark)",
+]
 
 
 class _StaticAimRig:
@@ -2352,7 +2363,9 @@ class _StaticAimRig:
     layer and the arbiter's hardware pass as the oracle. With
     ``group_defaults`` the fixtures' orientation and height come from
     the GROUP defaults (their own fields say floor level, standing);
-    without, their own fields carry the same hanging aim."""
+    without, their own fields carry the same hanging aim. The config
+    carries a drum riser (an element preset) and two spike marks, so
+    the pool holds every kind of position."""
 
     def __init__(self, monkeypatch, fine=True, flipped=True,
                  invert=False, ranges=YOKE_RANGES, group_defaults=True,
@@ -2390,20 +2403,26 @@ class _StaticAimRig:
                              default_pitch=90.0, default_z_height=5.5)
         self.config = Configuration(
             fixtures=list(self.fixtures), groups={"Movers": group},
-            universes={1: Universe(id=1, name="U1", output={})})
+            universes={1: Universe(id=1, name="U1", output={})},
+            spots={"DS Left": Spot(name="DS Left", x=-2.0, y=-2.0, z=1.0),
+                   "Centre": Spot(name="Centre", x=1.0, y=0.5, z=0.0)},
+            stage_elements=[StageElement(kind="drum-riser", x=0.5,
+                                         y=2.0, element_id="riser")])
         self.maps = DMXManager(self.config, self.defs).fixture_maps
         self.arbiter = OutputArbiter(sender=_NoSend())
         self.id_map = {(f.universe, f.address): 60 + i
                        for i, f in enumerate(self.fixtures)}
 
-    def wire(self, point):
+    def positions(self):
+        """[(pool position id, scene label)] the export offers."""
+        return export_positions(self.config)
+
+    def wire(self, position_id):
         """{(fixture id, channel): byte} the node gets while the Live
-        POSITION pool holds the group on a mark at ``point``."""
-        self.config.spots = {"Aim": Spot(name="Aim", x=point["x"],
-                                         y=point["y"], z=point["z"])}
+        POSITION pool holds the group on ``position_id``."""
         state = LiveState()
         state.update_from_config(self.config.groups.keys())
-        state.positions = {"Movers": mark_id("Aim")}
+        state.positions = {"Movers": position_id}
         layer = LiveBuskLayer(state, config_provider=lambda: self.config,
                               swatches=COLOUR_SWATCHES)
         layer.set_fixture_maps(self.maps)
@@ -2472,8 +2491,8 @@ class TestStaticAimWireParity:
         rig = _StaticAimRig(monkeypatch, fine=fine, flipped=flipped,
                             invert=invert, group_defaults=group_defaults)
         engine, _ = rig.workspace()
-        for position in STATIC_POSITIONS:
-            wire = rig.wire(MOVEMENT_PRESETS_POS[position])
+        for position_id, position in rig.positions():
+            wire = rig.wire(position_id)
             assert rig.scene(engine, position) == wire, position
 
     @pytest.mark.parametrize("fine", [True, False],
@@ -2485,8 +2504,8 @@ class TestStaticAimWireParity:
         rig = _StaticAimRig(monkeypatch, fine=fine, invert=True)
         _, root = rig.workspace()
         first = rig.id_map[(1, 1)]
-        for position in STATIC_POSITIONS:
-            wire = rig.wire(MOVEMENT_PRESETS_POS[position])
+        for position_id, position in rig.positions():
+            wire = rig.wire(position_id)
             assert rig.pad_preset(root, position) == \
                 (wire[(first, 1)], wire[(first, 2)]), position
 
@@ -2494,10 +2513,10 @@ class TestStaticAimWireParity:
             self, monkeypatch):
         engine, _ = _StaticAimRig(monkeypatch, fine=True).workspace()
         assert {ch for _, ch in _StaticAimRig.scene(
-            None, engine, "Center")} == {1, 2, 3, 4}
+            None, engine, "Centre")} == {1, 2, 3, 4}
         engine, _ = _StaticAimRig(monkeypatch, fine=False).workspace()
         assert {ch for _, ch in _StaticAimRig.scene(
-            None, engine, "Center")} == {1, 2}
+            None, engine, "Centre")} == {1, 2}
 
     @pytest.mark.parametrize("fine", [True, False],
                              ids=["fine", "coarse_only"])
@@ -2512,8 +2531,8 @@ class TestStaticAimWireParity:
         rig = _StaticAimRig(monkeypatch, fine=fine, invert=True,
                             axes=axes)
         engine, _ = rig.workspace()
-        for position in STATIC_POSITIONS:
-            wire = rig.wire(MOVEMENT_PRESETS_POS[position])
+        for position_id, position in rig.positions():
+            wire = rig.wire(position_id)
             assert wire, position
             assert rig.scene(engine, position) == wire, position
 
@@ -2529,8 +2548,95 @@ class TestStaticAimWireParity:
                             first_axes=(axis,))
         _, root = rig.workspace()
         first = rig.id_map[(1, 1)]
-        for position in STATIC_POSITIONS:
-            wire = rig.wire(MOVEMENT_PRESETS_POS[position])
+        for position_id, position in rig.positions():
+            wire = rig.wire(position_id)
             x, y = rig.pad_preset(root, position)
             assert (x if axis == "Pan" else y) == wire[(first, 1)], \
                 position
+
+    def test_position_scenes_are_the_pool_positions(self, monkeypatch):
+        """One scene per Live POSITION pool position, in the pool's
+        order with its displayed names (the element preset and the
+        marks included); the old fixed points (Center, Front, Up,
+        Left, Right) are gone."""
+        rig = _StaticAimRig(monkeypatch)
+        assert [label for _, label in rig.positions()] == \
+            STATIC_POSITION_NAMES
+        engine, root = rig.workspace()
+        scene_names = [fn.get("Name")[len("Movers - "):]
+                       for fn in engine.iter("Function")
+                       if fn.get("Type") == "Scene"
+                       and fn.get("Name", "").startswith("Movers - ")
+                       and fn.get("Name")[len("Movers - "):]
+                       in STATIC_POSITION_NAMES + [
+                           "Center", "Front", "Up", "Left", "Right"]]
+        assert scene_names == STATIC_POSITION_NAMES
+        pad_names = [p.findtext("Name") for p in root.iter("Preset")
+                     if p.findtext("Type") == "Position"]
+        assert pad_names == [f"Movers - {name}"
+                             for name in STATIC_POSITION_NAMES]
+
+    def test_pattern_positions_aim_each_head_at_its_own_point(
+            self, monkeypatch):
+        """Fan Out and Cross give each fixture its own target (the two
+        heads sit either side of the centreline), so the scene is not
+        one shared aim: each head's bytes are its own wire."""
+        from utils.position_presets import (
+            compute_presets, resolve_position_target,
+        )
+        rig = _StaticAimRig(monkeypatch)
+        engine, _ = rig.workspace()
+        presets = {p.preset_id: p for p in compute_presets(rig.config)}
+        for position_id, label in (("preset:fanout", "Fan Out"),
+                                   ("preset:cross", "Cross")):
+            first, second = (resolve_position_target(
+                rig.config, presets, position_id, fixture)
+                for fixture in rig.fixtures)
+            assert first != second, label
+            assert rig.scene(engine, label) == rig.wire(position_id), \
+                label
+
+    def test_scene_names_are_unique_and_qlc_safe(self):
+        """A mark that clashes with another position (case-insensitive)
+        gets " (Mark)", then a number; control characters become
+        spaces and an empty name falls back to "Mark"."""
+        config = Configuration(spots={
+            "centre": Spot(name="centre"),
+            "Line\nBreak\t ": Spot(name="Line\nBreak\t "),
+            "\x01": Spot(name="\x01"),
+            "Centre (Mark)": Spot(name="Centre (Mark)"),
+        })
+        names = [label for _, label in export_positions(config)]
+        assert names[6:] == ["centre (Mark)", "Line Break", "Mark",
+                             "Centre (Mark) (Mark)"]
+        assert len({n.casefold() for n in names}) == len(names)
+
+    def test_a_placed_mark_appears_in_the_export(self, tmp_path):
+        """A spike mark placed on the Stage tab becomes a position
+        scene of every mover group and a Position preset of its XY
+        pad, as it becomes a cell of the Live POSITION pool."""
+        import os
+        from utils.create_workspace import create_qlc_workspace
+        rig = os.path.join(os.path.dirname(__file__), "..", "..",
+                           "demos", "rigs", "club_band.lms")
+
+        def export(config):
+            out = str(tmp_path / "workspace.qxw")
+            create_qlc_workspace(config, {
+                "generate_vc": True, "group_controls": True,
+                "movement_presets": True, "scene_presets": True},
+                output_path=out)
+            root = ET.parse(out).getroot()
+            return ({fn.get("Name") for fn in root.iter()
+                     if fn.tag.endswith("Function")},
+                    {p.findtext("{*}Name") or p.findtext("Name")
+                     for p in root.iter() if p.tag.endswith("Preset")})
+
+        config = Configuration.load(rig)
+        functions, presets = export(config)
+        assert "Movers - Downstage" not in functions
+        config.spots["Downstage"] = Spot(name="Downstage", x=1.0,
+                                         y=-2.0, z=0.0)
+        functions, presets = export(config)
+        assert "Movers - Downstage" in functions
+        assert "Movers - Downstage" in presets

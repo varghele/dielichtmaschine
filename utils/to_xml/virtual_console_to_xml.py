@@ -6,7 +6,7 @@ from typing import Dict, List, Tuple, Any, Optional
 from config.models import Configuration, FixtureGroup, FixtureGroupCapabilities
 from utils.effects_utils import get_channels_by_property
 from utils.sublane_presets import COLOUR_PRESETS, DIMMER_PRESETS, MOVEMENT_PRESETS, SPECIAL_PRESETS
-from utils.to_xml.preset_scenes_to_xml import MOVEMENT_PRESETS_POS
+from utils.to_xml.preset_scenes_to_xml import export_positions
 
 
 # Constants
@@ -163,7 +163,7 @@ def create_vc_xypad(
     height: int = XYPAD_SIZE,
     fixtures: List[Tuple[int, int, int]] = None,  # [(fixture_id, pan_ch, tilt_ch), ...]
     efx_presets: List[Tuple[str, int]] = None,  # [(efx_name, function_id), ...]
-    position_presets: List[Tuple[str, int]] = None,  # [(position_name, function_id), ...]
+    position_presets: List[Tuple[str, int, str]] = None,  # [(position_name, function_id, position_id), ...]
     bg_color: str = "Default",
     fixture_obj: Any = None,  # Actual fixture object for calculating positions
     config: Optional[Configuration] = None,
@@ -172,10 +172,12 @@ def create_vc_xypad(
     """Create a Virtual Console XY Pad widget with embedded presets.
 
     A Position preset's X/Y are the coarse pan/tilt bytes native output
-    sends for ``fixture_obj`` aimed at the position (the Live POSITION
-    pool's aim, converted for the wire: utils/yoke.export_aim_wire);
-    ``config`` and ``fixture_definitions`` give the primary group's
-    orientation and the definition's ranges and fine channels."""
+    sends for ``fixture_obj`` while the Live POSITION pool holds it on
+    the position (``position_id``, a pool id: the pool's own target for
+    that fixture, the pool's aim converted for the wire,
+    utils/yoke.export_aim_wire); ``config`` and ``fixture_definitions``
+    give the pool's targets, the primary group's orientation and the
+    definition's ranges and fine channels."""
     xypad = ET.SubElement(parent, "XYPad")
     xypad.set("Caption", caption)
     xypad.set("ID", str(widget_id))
@@ -227,34 +229,35 @@ def create_vc_xypad(
 
     # Add Position presets
     if position_presets and fixture_obj:
+        from utils.position_presets import (
+            compute_presets, resolve_position_target,
+        )
+        from utils.yoke import export_aim_wire
+        presets_by_id = {p.preset_id: p for p in compute_presets(config)}
+        channels_dict, _ = get_fixture_channels_for_preset(
+            fixture_obj, fixture_definitions or {},
+            list(MOVEMENT_PRESETS))
         # Calculate actual DMX values for each position preset
-        for position_name, func_id in position_presets:
+        for position_name, func_id, position_id in position_presets:
+            # The pool's target for the fixture the pad aims for; a
+            # stale id (cannot happen within one export) is skipped.
+            target = resolve_position_target(config, presets_by_id,
+                                             position_id, fixture_obj)
+            if target is None:
+                continue
             preset = ET.SubElement(xypad, "Preset")
             preset.set("ID", str(preset_id_counter))
 
             ET.SubElement(preset, "Type").text = "Position"
             ET.SubElement(preset, "Name").text = position_name
 
-            # Extract the position type from the full name (e.g., "Group - Center" -> "Center")
-            pos_type = position_name.split(" - ")[-1] if " - " in position_name else position_name
-
-            # Get target world coordinates from MOVEMENT_PRESETS_POS
-            target_pos = MOVEMENT_PRESETS_POS.get(pos_type, {"x": 0.0, "y": 0.0, "z": 2.0})
-            target_x = target_pos.get("x", 0.0)
-            target_y = target_pos.get("y", 0.0)
-            target_z = target_pos.get("z", 2.0)
-
-            # Aim like the Live POSITION pool aims the fixture at a
-            # point, converted for the wire (docs/yoke-export-parity-
-            # plan.md, Stage 2). The pad stores one 8-bit position, so
-            # it takes the coarse bytes; the fine channel still decodes
-            # into them, as on the wire.
-            from utils.yoke import export_aim_wire
-            channels_dict, _ = get_fixture_channels_for_preset(
-                fixture_obj, fixture_definitions or {},
-                list(MOVEMENT_PRESETS))
+            # Aim like the Live POSITION pool aims the fixture, converted
+            # for the wire (docs/yoke-export-parity-plan.md, Stage 2).
+            # The pad stores one 8-bit position, so it takes the coarse
+            # bytes; the fine channel still decodes into them, as on
+            # the wire.
             wire = export_aim_wire(
-                fixture_obj, config, (target_x, target_y, target_z),
+                fixture_obj, config, target,
                 (fixture_definitions or {}).get(
                     f"{fixture_obj.manufacturer}_{fixture_obj.model}"),
                 fine_channels=(bool(channels_dict.get("PositionPanFine")),
@@ -271,7 +274,7 @@ def create_vc_xypad(
             preset_id_counter += 1
     elif position_presets:
         # Fallback if no fixture object provided
-        for position_name, func_id in position_presets:
+        for position_name, func_id, _position_id in position_presets:
             preset = ET.SubElement(xypad, "Preset")
             preset.set("ID", str(preset_id_counter))
             ET.SubElement(preset, "Type").text = "Position"
@@ -807,11 +810,21 @@ def generate_group_controls(
         position_presets = []
 
         if preset_functions:
+            # The scenes' labels back to the pool's position ids (the
+            # one list both builders read).
+            position_ids = {label: position_id for position_id, label
+                            in export_positions(config)} \
+                if config is not None else {}
             for key, func_id in preset_functions.items():
                 if key.startswith("Position_"):
                     # Extract position name and add as position preset
                     position_name = key.split("_", 1)[1]
-                    position_presets.append((f"{group_name} - {position_name}", func_id))
+                    position_id = position_ids.get(position_name)
+                    if position_id is None:
+                        continue
+                    position_presets.append(
+                        (f"{group_name} - {position_name}", func_id,
+                         position_id))
 
         # Get first fixture for position calculations
         first_fixture = group.fixtures[0] if group.fixtures else None

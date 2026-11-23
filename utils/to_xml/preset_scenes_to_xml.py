@@ -5,6 +5,9 @@ import xml.etree.ElementTree as ET
 from typing import Dict, List, Tuple, Any, Optional
 from config.models import Configuration, FixtureGroup, FixtureGroupCapabilities
 from utils.effects_utils import get_channels_by_property
+from utils.position_presets import (
+    MARK_PREFIX, compute_presets, pool_positions, resolve_position_target,
+)
 from utils.sublane_presets import COLOUR_PRESETS, DIMMER_PRESETS, MOVEMENT_PRESETS
 
 
@@ -108,16 +111,48 @@ INTENSITY_PRESETS = {
     "100%": 255,
 }
 
-# Movement preset positions (world coordinates in meters)
-# Stage coordinate system: +X = stage right, +Y = upstage (back), +Z = up
-# Origin (0,0,0) = center of stage floor
-MOVEMENT_PRESETS_POS = {
-    "Center": {"x": 0.0, "y": 0.0, "z": 2.0},     # Center of stage, at head height
-    "Front": {"x": 0.0, "y": -4.0, "z": 2.0},     # Front of stage (toward audience)
-    "Up": {"x": 0.0, "y": 0.0, "z": 5.0},         # Straight up toward ceiling
-    "Left": {"x": -4.0, "y": 0.0, "z": 2.0},      # Stage left
-    "Right": {"x": 4.0, "y": 0.0, "z": 2.0},      # Stage right
-}
+# Movement position scenes: the Live POSITION pool's positions
+# (utils/position_presets.pool_positions), one scene per mover group and
+# position, each fixture aimed as the pool aims it natively
+# (docs/yoke-export-parity-plan.md, Stage 2 and its 2026-11-23 entry).
+
+# Appended to a mark whose name another position already carries (a
+# mark called "Centre"): the export's names stay unique per group.
+MARK_NAME_SUFFIX = " (Mark)"
+
+
+def _qlc_safe_name(name: str, fallback: str) -> str:
+    """A user name as a QLC+ function name: control characters (not
+    allowed in XML 1.0, and a line break in a function name breaks the
+    QLC+ lists) become spaces, runs of whitespace collapse, and an
+    empty result takes ``fallback``."""
+    cleaned = "".join(" " if (ord(ch) < 32 or ord(ch) == 127) else ch
+                      for ch in str(name))
+    cleaned = " ".join(cleaned.split())
+    return cleaned or fallback
+
+
+def export_positions(config) -> List[Tuple[str, str]]:
+    """The positions the export offers each mover group, as (position
+    id, scene label): the Live POSITION pool's positions in the pool's
+    order with its displayed names, made QLC+-safe and unique
+    (case-insensitively; a clashing mark gets MARK_NAME_SUFFIX, then a
+    number). The scene is "<group> - <label>"; the preset scenes and
+    the Virtual Console both read this list, so they agree."""
+    positions = []
+    taken = set()
+    for position_id, label in pool_positions(config):
+        is_mark = position_id.startswith(MARK_PREFIX)
+        name = _qlc_safe_name(label, "Mark" if is_mark else "Position")
+        if name.casefold() in taken and is_mark:
+            name = name + MARK_NAME_SUFFIX
+        base, count = name, 1
+        while name.casefold() in taken:
+            count += 1
+            name = f"{base} {count}"
+        taken.add(name.casefold())
+        positions.append((position_id, name))
+    return positions
 
 
 def create_scene_function(
@@ -580,40 +615,50 @@ def create_movement_preset_scene(
     function_id: int,
     group_name: str,
     position_name: str,
-    position: Dict[str, float],
+    position_id: str,
     group: FixtureGroup,
     fixture_id_map: Dict[int, int],
     fixture_definitions: Dict[str, Any],
-    config: Optional[Configuration] = None
+    config: Configuration,
+    presets_by_id: Optional[Dict[str, Any]] = None
 ) -> ET.Element:
-    """Create a movement position preset scene for a fixture group.
+    """Create a movement position scene for a fixture group: the group
+    held on a Live POSITION pool position.
 
     Args:
         engine: Engine XML element
         function_id: Unique function ID
         group_name: Name of the fixture group
-        position_name: Name of the position preset
-        position: Dict with 'x', 'y', 'z' world coordinates (meters)
+        position_name: The position's scene label (export_positions)
+        position_id: The pool's position id (``preset:``,
+            ``preset:element:`` or ``mark:``)
         group: FixtureGroup object
         fixture_id_map: Mapping of fixture object IDs to QLC+ fixture IDs
         fixture_definitions: Dictionary of fixture definitions
-        config: the Configuration (the primary group's orientation
-            defaults, as native aims); None aims with the fixture's own
+        config: the Configuration (the pool's targets, the primary
+            group's orientation defaults)
+        presets_by_id: ``compute_presets(config)`` by id (computed when
+            None)
 
     Returns:
         Scene function element
     """
+    from utils.yoke import export_aim_wire
+    if presets_by_id is None:
+        presets_by_id = {p.preset_id: p for p in compute_presets(config)}
     scene_name = f"{group_name} - {position_name}"
     fixture_values = []
-
-    # Get target position from preset
-    target_x = position.get("x", 0.0)
-    target_y = position.get("y", 0.0)
-    target_z = position.get("z", 2.0)
 
     for fixture in group.fixtures:
         fixture_id = fixture_id_map.get((fixture.universe, fixture.address))
         if fixture_id is None:
+            continue
+        # The pool's own target for THIS fixture: a point preset or a
+        # mark is one shared point, a pattern (Cross, Fan Out, Floor,
+        # Ceiling) gives each head its own.
+        target = resolve_position_target(config, presets_by_id,
+                                         position_id, fixture)
+        if target is None:
             continue
 
         channels_by_preset, total_channels = get_fixture_channel_info(
@@ -625,13 +670,12 @@ def create_movement_preset_scene(
         # conversion, fine bytes where the mode has them
         # (utils/yoke.export_aim_wire; docs/yoke-export-parity-plan.md,
         # Stage 2).
-        from utils.yoke import export_aim_wire
         pan_chs = channels_by_preset.get("PositionPan", [])
         tilt_chs = channels_by_preset.get("PositionTilt", [])
         pan_fine_chs = channels_by_preset.get("PositionPanFine", [])
         tilt_fine_chs = channels_by_preset.get("PositionTiltFine", [])
         wire = export_aim_wire(
-            fixture, config, (target_x, target_y, target_z),
+            fixture, config, target,
             fixture_definitions.get(
                 f"{fixture.manufacturer}_{fixture.model}"),
             fine_channels=(bool(pan_fine_chs), bool(tilt_fine_chs)),
@@ -732,6 +776,9 @@ def generate_all_preset_functions(
     """
     preset_function_map = {}
     function_id = function_id_start
+    if include_movement:
+        positions = export_positions(config)
+        presets_by_id = {p.preset_id: p for p in compute_presets(config)}
 
     for group_name, group in config.groups.items():
         if not group.fixtures:
@@ -762,12 +809,12 @@ def generate_all_preset_functions(
 
         # Movement presets (if group has movement capability)
         if include_movement and capabilities.has_movement:
-            # Position presets (as scenes)
-            for pos_name, position in MOVEMENT_PRESETS_POS.items():
+            # Position scenes: the Live POSITION pool's positions
+            for position_id, pos_name in positions:
                 create_movement_preset_scene(
                     engine, function_id, group_name, pos_name,
-                    position, group, fixture_id_map, fixture_definitions,
-                    config=config
+                    position_id, group, fixture_id_map,
+                    fixture_definitions, config, presets_by_id
                 )
                 group_presets[f"Position_{pos_name}"] = function_id
                 function_id += 1

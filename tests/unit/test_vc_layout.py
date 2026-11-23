@@ -128,3 +128,50 @@ def test_group_frames_clear_right_column(rig_name, tmp_path):
         assert x + w <= right_band_x, (
             f"{_label(c)} (right edge {x + w}) intrudes into right column at x={right_band_x}"
         )
+
+
+def test_many_positions_lay_out_without_overlaps(tmp_path):
+    """The position scenes are the Live POSITION pool's positions, so
+    their number follows the project (stage element presets and spike
+    marks). With many of them every XY pad grows to hold its Position
+    presets (one row each), lists them in the pool's order, and no
+    VC widgets overlap or reach into the right column."""
+    from config.models import Spot, StageElement
+    from utils.to_xml.preset_scenes_to_xml import export_positions
+    from utils.to_xml.virtual_console_to_xml import XYPAD_SIZE
+
+    config = Configuration.load(os.path.join(RIGS_DIR,
+                                             "festival_mainstage.lms"))
+    config.stage_elements = list(config.stage_elements) + [
+        StageElement(kind="drum-riser", x=0.0, y=2.0, element_id="d1"),
+        StageElement(kind="mic-stand", x=-2.0, y=-3.0, element_id="m1"),
+    ]
+    config.spots = {f"Mark {i}": Spot(name=f"Mark {i}", x=i - 10.0,
+                                      y=-2.0, z=0.0) for i in range(20)}
+    labels = [label for _, label in export_positions(config)]
+    assert len(labels) == 28
+    out = str(tmp_path / "workspace.qxw")
+    create_qlc_workspace(config, VC_OPTIONS, output_path=out)
+    root = ET.parse(out).getroot()
+    for el in root.iter():
+        if "}" in el.tag:
+            el.tag = el.tag.split("}", 1)[1]
+    main_frame = root.find("VirtualConsole").find("Frame")
+    overlaps = []
+    _collect_overlaps(main_frame, "MainFrame", overlaps)
+    assert not overlaps, "overlapping VC widgets:\n  " + "\n  ".join(overlaps)
+
+    pads = list(main_frame.iter("XYPad"))
+    assert pads
+    for pad in pads:
+        names = [p.findtext("Name") for p in pad.iter("Preset")
+                 if p.findtext("Type") == "Position"]
+        group = names[0].split(" - ", 1)[0]
+        assert names == [f"{group} - {label}" for label in labels]
+        assert _rect(pad)[3] >= XYPAD_SIZE + 25 * len(names)
+    top = [(c, _rect(c)) for c in main_frame
+           if c.tag in WIDGET_TAGS and _rect(c) is not None]
+    right_band_x = max(x for _, (x, _y, _w, _h) in top)
+    for c, (x, _y, w, _h) in top:
+        if x != right_band_x:
+            assert x + w <= right_band_x, _label(c)

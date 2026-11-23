@@ -1159,6 +1159,13 @@ class TestPositionPool:
         assert list(position_tab._position_cells) == \
             GEOMETRY_PRESET_IDS + ["mark:DS Centre", "mark:Drum Riser"]
 
+    def test_cells_are_the_pool_positions(self, position_tab):
+        # utils/position_presets.pool_positions is the pool's list (the
+        # .qxw export's position scenes read it): ids, labels, order.
+        from utils.position_presets import pool_positions
+        assert list(position_tab._position_labels.items()) == \
+            pool_positions(position_tab.config)
+
     def test_cells_carry_card_role_and_coordinate_tag(self, position_tab):
         cell = position_tab._position_cells["mark:DS Centre"]
         assert cell.property("role") == "card"
@@ -1191,6 +1198,9 @@ class TestPositionPool:
         tab = LiveTab(cfg, parent=None)
         try:
             cell = tab._position_cells["preset:element:drums1"]
+            from utils.position_presets import pool_positions
+            assert list(tab._position_labels.items()) == \
+                pool_positions(cfg)
             # DisplayLabel renders caps.
             assert cell.name_label.text() == "DRUMS"
             assert cell.tag_label.text() == "0.0 · 1.5"

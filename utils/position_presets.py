@@ -242,6 +242,21 @@ def element_preset_ids(config) -> List[str]:
     return ids
 
 
+def pool_positions(config) -> List[Tuple[str, str]]:
+    """The Live POSITION pool's positions, as (position id, displayed
+    label) in the pool's order: the PRESETS (``compute_presets``), then
+    the MARKS (``config.spots`` in config order, labelled with the spot
+    name). The pool offers the same list to every mover group. The
+    .qxw export builds its position scenes and XY pad presets from it
+    (utils/to_xml/preset_scenes_to_xml.export_positions), so the export
+    offers what the Live tab offers."""
+    positions = [(preset.preset_id, preset.label)
+                 for preset in compute_presets(config)]
+    positions.extend((mark_id(name), name)
+                     for name in (getattr(config, "spots", None) or {}))
+    return positions
+
+
 def resolve_position_target(config, presets_by_id, position_id, fixture):
     """The stage-space (x, y, z) a position id aims ``fixture`` at, or
     None when the id is stale (a mark whose spot left the config, an

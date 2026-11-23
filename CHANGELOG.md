@@ -545,6 +545,46 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   export byte-identically. Joins the Stage 3 desk check on real hardware
   before a release (`docs/yoke-export-parity-plan.md`, tilt-flip alias).
 
+- **The QLC+ export's position scenes are the Live POSITION pool's
+  positions.** The export used to give every mover group five scenes at
+  fixed points ("Center", "Front", "Up", "Left" and "Right", the same
+  points whatever the stage size), plus the same five as Position
+  presets on the group's XY pad. It now offers what the Live tab's
+  POSITION pool offers that project: Centre, Audience, Cross, Fan Out,
+  Floor and Ceiling, one preset per placed drum riser, keys, FOH or mic
+  stand, and every spike mark placed on the Stage tab, in the pool's
+  order and under the pool's names ("<group> - Centre", "<group> -
+  Crowd"). Each scene aims every fixture where the pool aims it (Cross,
+  Fan Out, Floor and Ceiling give each head its own point) with the same
+  aim and conversion, so every pan, tilt and fine byte equals what the
+  app sends the node while the Live tab holds the group on that
+  position; a mark whose name another position already carries gets
+  " (Mark)" appended. The XY pad lists the same positions (aimed for the
+  group's first fixture, as before) and grows 25 pixels per position.
+  The old five scenes are gone. Changed `.qxw` exports (position scenes
+  before and after, total scenes, other functions renumbered because the
+  scene count moved; no other function changes content, the Virtual
+  Console changes only in its pad presets and the sizes and positions
+  that follow from the taller pads): the demo rigs `club_band` 5 to 6
+  scenes (139 to 140), 102 of 132 functions renumbered, XY pad 5 to 6
+  presets (325 to 350 pixels high); `band_midsize` 10 to 12 (224 to 226),
+  177 of 217, 2 pads 10 to 12; `dj_edm` 10 to 12 (199 to 201), 182 of
+  192, 2 pads 10 to 12; `festival_mainstage` 30 to 36 (459 to 465), 442
+  of 452, 6 pads 30 to 36. The demo shows carry two marks (Crowd and
+  Stage): `band_midsize.lms` 10 to 16 scenes (231 to 237), 177 of 270
+  functions renumbered, 2 pads 10 to 16 presets (325 to 400 pixels);
+  `club_band.lms` 5 to 8 (143 to 146), 102 of 165, pad 5 to 8, the VC
+  canvas 970 to 1005 pixels high; `dj_edm.lms` 10 to 16 (204 to 210), 182
+  of 231, 2 pads 10 to 16; `festival_mainstage.lms` 30 to 48 (468 to
+  486), 442 of 523, 6 pads 30 to 48; `demos/reference/SBD_touring.yaml`
+  (one mark, Spot1) 5 to 7 (211 to 213), 127 of 1067, pad 5 to 7 (325 to
+  375 pixels), the VC canvas 970 to 980; `tests/fixtures/legacy_band_midsize.yaml`
+  like `band_midsize.lms`; `tests/fixtures/ramps_crossfade.lms` 5 to 8
+  (143 to 146), 102 of 142, pad 5 to 8, the VC canvas 970 to 1005.
+  `theatre_static` (rig and show, no pan/tilt) exports byte-identically;
+  Sequences and show timing are unchanged. The app's own output is
+  unchanged (`docs/yoke-export-parity-plan.md`, 2026-11-23).
+
 - **A dimmer level with a fraction exports at the value the app plays.**
   The app turns a block's level times the effect's momentary factor into a
   DMX value once, dropping the fraction (a throb at level 208.675 plays

@@ -1,7 +1,8 @@
 # Yoke pan/tilt: export parity with native output (plan, 2026-11-22)
 
 Status: all stages approved by the user (2026-11-22). Stages 0 to 4
-done, and the centre convention and the tilt-flip alias (both approved
+done, and the centre convention, the tilt-flip alias and the exported
+position scenes as the Live POSITION pool's positions (all approved
 2026-11-23) too (see the Status log at the end); Stages 3 and 4 and the
 tilt flip change native output, and they wait for the desk check under
 "Stage 3: desk check" below (Tests E to H). Follows D16 of
@@ -549,7 +550,8 @@ fixtures that have fine channels.
     `tests/unit/test_yoke.py`, `tests/unit/test_dmx_invert.py`
     (inversion mirrors the 16-bit value).
   - Open items: whether the exported position scenes should become the
-    Live pool's presets; the XY pad's fine byte (fractional X/Y) after
+    Live pool's presets (closed 2026-11-23: they do, see the position
+    scenes entry at the end); the XY pad's fine byte (fractional X/Y) after
     a desk check of QLC+'s pad mapping.
 - 2026-11-22, Stage 2 review follow-up (tests only). The single-axis
   gate of `export_aim_wire` (`pan_and_tilt`, the arbiter's "both pan
@@ -919,7 +921,8 @@ fixtures that have fine channels.
     Side Tower circles and the half-turn swings. Native output changes
     again, so it joins the same Hero Spot 60 desk check. Not started.
   - **Centre convention and the exported position scenes:** explained,
-    still open.
+    still open. (Both approved later that day: the centre convention
+    and the position scenes entries below.)
   - **Movement dialog "Fine Adjustment" fields removed.** They wrote
     `MovementBlock.pan_fine` / `tilt_fine`, which no output path reads.
     The Pan and Tilt fields carry two decimals instead (the fraction
@@ -1304,3 +1307,107 @@ fixtures that have fine channels.
     exports); the census matches the implementer's run line for line.
   - **Open item added:** a hand-over aware choice (already open) should
     count the tilt swings as well as the pan turns.
+- 2026-11-23, the exported position scenes are the Live POSITION pool's
+  positions (approved by the user 2026-11-23, the Stage 2 open item;
+  export only, native output unchanged).
+  - **The change.** `generate_all_preset_functions` no longer exports
+    five scenes per mover group at fixed points (`MOVEMENT_PRESETS_POS`:
+    Center, Front, Up, Left, Right, whatever the stage size; removed).
+    It exports one scene per position of the Live POSITION pool:
+    `utils/position_presets.pool_positions(config)` (new) is the pool's
+    list, (id, label) in the pool's order: the six geometry presets
+    (`compute_presets`: Centre, Audience, Cross, Fan Out, Floor,
+    Ceiling), the stage element presets (drum riser, keys, FOH, mic
+    stand), then the spike marks (`config.spots` order, the spot name).
+    `create_movement_preset_scene` takes the pool's position id and aims
+    each fixture at `resolve_position_target(config, presets, id,
+    fixture)`, the busk layer's own resolver, so a pattern (Cross, Fan
+    Out, Floor, Ceiling) gives each head its own point; then
+    `export_aim_wire` as before (`live_layer.aim_point_dmx16`, then
+    `wire_pan_tilt`). The XY pad's Position presets carry the pool's id
+    and aim the same way for the group's first fixture.
+  - Design decisions:
+    - **Names.** `preset_scenes_to_xml.export_positions(config)` turns
+      the pool's displayed labels into scene labels: control characters
+      become spaces (XML 1.0 forbids most of them; a line break breaks
+      the QLC+ lists), whitespace collapses, an empty mark name becomes
+      "Mark"; a mark whose name another position already carries
+      (case-insensitive, e.g. a mark "Centre") gets " (Mark)", then a
+      number while it still clashes. The labels are English: the pool's
+      preset labels are untranslated constants, and these are QLC+
+      strings. The scene is "<group> - <label>" as before; the VC reads
+      the same list to map a scene back to its pool id, so the two
+      builders cannot disagree.
+    - **No fallback for an empty pool.** The pool cannot be empty for a
+      group: `compute_presets` always returns the six geometry presets
+      (stage dimensions have defaults), so every mover group gets at
+      least six scenes. The old five fixed points are not kept: they
+      were not something the app could recall, so keeping them would
+      reintroduce export-only looks.
+    - **Which groups.** The export keeps its own gate
+      (`capabilities.has_movement`, pan/tilt channels in the definition).
+      The pool's `group_has_movers` adds a fixture-type fallback for
+      configs whose capabilities were never scanned; a group without
+      pan/tilt channels has nothing to aim, so the export has no scene to
+      write for it either.
+    - **XY pad.** Format unchanged: a Position preset stores one 8-bit
+      position for all the pad's fixtures, aimed for the group's first
+      fixture (as before). For a pattern the other heads therefore get
+      the first head's bytes from the pad, not their own; the scenes
+      carry the per-fixture aims. Correction to the Stage 2 entry: the
+      scenes have no VC buttons ("recalled from the VC's position
+      buttons" was wrong). `generate_group_controls` collects the
+      position buttons only to size the pad, so the pad presets are the
+      VC's only way to the positions. Recalling the per-fixture scenes
+      from the VC (Scene-type pad presets or a Positions button frame)
+      needs QLC+'s pad semantics checked at a desk: open item.
+    - **VC geometry.** The pad keeps its rule, 200 pixels plus 25 per
+      Position preset (one row per preset: an upper bound for QLC+'s
+      preset flow, so the presets never crowd the pad), and the group
+      frame and the packing follow. New
+      `tests/unit/test_vc_layout.py::test_many_positions_lay_out_without_overlaps`
+      (festival rig, two element presets and 20 marks: 28 positions):
+      no sibling widgets overlap, no group frame enters the right
+      column, every pad lists the positions in the pool's order and is
+      tall enough for them.
+    - **Function IDs move.** The number of position scenes changes, so
+      every function created after them is renumbered; no other
+      function changes content.
+  - Measured (scratch `yoke2/pool/pool_census.py`, `qxw_cmp.py`): every
+    position scene byte and XY pad value, read from the exported `.qxw`,
+    equals the native wire of the Live pool holding the group on that
+    position (busk layer, then the arbiter's `_hardware_frame`) in every
+    demo rig and show, the reference and the fixtures: 185 scenes, 3854
+    scene bytes and 370 pad values, 0 mismatching. Comparing the
+    exports with the previous commit's modulo function renumbering:
+    only the position scenes (removed and added), the pad presets, the
+    pad, frame and canvas sizes and positions differ; every other
+    function is identical. Counts per file in the CHANGELOG (rigs: 5,
+    10, 10, 30 scenes become 6, 12, 12, 36; shows with two marks: 5,
+    10, 10, 30 become 8, 16, 16, 48; `SBD_touring` 5 to 7);
+    `theatre_static` (rig and show) unchanged. Census
+    (`scripts/yoke_parity_census.py`) identical to the previous commit,
+    line for line: pan and tilt exact and exact16 at every sample of
+    every file and mover; full turns 2 native, 2 export (2 on the same
+    step, `ramps_crossfade`), half turns 42 and 42 (42 same step), all
+    unchanged. Native: no native code path changed (`pool_positions` is
+    new and only the export and the tests call it).
+  - Tests: `TestStaticAimWireParity` in
+    `tests/unit/test_export_live_parity.py` now runs every pool
+    position (the rig carries a drum riser and two marks, one of them
+    "Centre") for the scenes and the pad presets, plus
+    `test_position_scenes_are_the_pool_positions` (names and order,
+    old five gone), `test_pattern_positions_aim_each_head_at_its_own_point`,
+    `test_scene_names_are_unique_and_qlc_safe` and
+    `test_a_placed_mark_appears_in_the_export` (club_band rig: a mark
+    placed on the config becomes a scene and a pad preset);
+    `TestPositionPool` in `tests/unit/test_live_tab.py` pins that the
+    Live tab's cells are `pool_positions` (ids, labels, order, with an
+    element preset). On the previous code every new or changed case
+    fails except the naming test (it tests the new helper alone); with
+    the scene aiming every head at the first fixture's target, 21 of
+    the 29 static-aim cases fail. Gates: unit 4527 passed, 22 skipped;
+    e2e 62; visual (serial) 32 passed, 63 skipped, no golden touched.
+  - Open items: recalling the per-fixture scenes from the Virtual
+    Console (above, QLC+ desk check); the XY pad's fine byte (already
+    open).
