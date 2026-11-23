@@ -1,10 +1,10 @@
 # Yoke pan/tilt: export parity with native output (plan, 2026-11-22)
 
 Status: all stages approved by the user (2026-11-22). Stages 0 to 4
-done, and the centre convention (approved 2026-11-23) too (see the
-Status log at the end); Stages 3 and 4 change native
-output, and Stage 3 waits for the desk check under "Stage 3: desk
-check" below. Follows D16 of
+done, and the centre convention and the tilt-flip alias (both approved
+2026-11-23) too (see the Status log at the end); Stages 3 and 4 and the
+tilt flip change native output, and they wait for the desk check under
+"Stage 3: desk check" below (Tests E to H). Follows D16 of
 `docs/timeline-ramps-plan.md`: after it, pan/tilt of yoke-converted
 movers is the one place where the `.qxw` export and the app's own output
 still differ. Everything else matches native exactly at every export
@@ -285,12 +285,45 @@ load it in QLC+ on the desk with the same node, and play the same lane's
 Sequence: the head moves exactly as in Test E, including where a
 crossfade swing happens.
 
+**Test H: the tilt flip (added 2026-11-23).** A fourth block on the same
+lane, 8 s, after block 3 with a gap of 2 s (the head parks at the idle
+centre in between): a `circle` with the centre at pan 170 and the tilt
+at the value whose beam is straight along the pan axis (straight down
+for a hanging head, straight up for a standing one: find it in the 3D
+view, it is about 213 on a 270 degree tilt, 249 on the Hero Spot 60's
+190), pan and tilt amplitude 25, speed 1. The beam passes through the
+point under (or over) the head twice per cycle.
+
+- Before the tilt flip the head swung its pan half round at each pass
+  (twice per cycle, in one frame). Now it must take the mirrored pose:
+  the tilt passes through the axis to the other side and the pan keeps
+  going, with no swing anywhere inside the block. Record: swings seen
+  inside the block (expected 0) and whether the tilt visibly crosses to
+  the other side.
+- At the block's start and end the head may turn half round once (from
+  or to the idle park): note whether it does; the census and the native
+  frame count call these hand-overs.
+- Pause at three moments, one of them on the mirrored side: the beam
+  lands where the 3D view puts it (the 3D view draws the principal pose,
+  a different pose of the same beam, so compare the BEAM spot on the
+  floor, not the yoke angle).
+- Repeat with the export in QLC+ (as Test G): the same moves.
+- If the bench can rig the head on its side like the `festival_mainstage`
+  Side Tower heads (mounting `wall_left`, yaw 90), play one of their circles
+  too: no full turn inside the block (before: one per cycle).
+
 **Bring back:** mounting (standing or hanging); per block the spins
 seen inside it; for the crossfade whether a full turn happened; Test F
 landing per moment (on the mark or the error in cm); Test G same or
-different from the app. If a head still spins inside block 1 or 2, or a
-beam lands elsewhere than the 3D view, Stage 3 is wrong for that
-mounting: revert to the principal value (pass no reference) and report.
+different from the app; Test H swings inside the block, whether the tilt
+crossed over, the hand-over turns at its ends, the landings. If a head
+still spins inside block 1 or 2, or a beam lands elsewhere than the 3D
+view, Stage 3 is wrong for that mounting: revert to the principal value
+(pass no reference) and report. If the head swings inside block 4 or its
+beam leaves the floor point the 3D view shows, the tilt flip is wrong for
+that mounting: `FLIP_TILT_DEGREES` 0 in `utils/pan_track.py` disables
+the in-figure flip (a figure wider than the pan travel may still take the
+mirrored pose as a whole), and report.
 
 ### Stage 4: 16-bit solver output in native (optional, native change)
 
@@ -1069,3 +1102,161 @@ fixtures that have fine channels.
     pool aim and a timeline aim at the same mark can differ by one solver
     step on such a head; the Hero Spot 60 desk check now also covers the
     moved idle park of the coarse-only mode.
+- 2026-11-23, the tilt-flip alias (approved by the user 2026-11-23, the
+  Stage 3 open item; native output and export change).
+  - **The alias.** A yoke reaches the beam `(pan, tilt)` on the real
+    yoke's axes also as `(pan +- 180, -tilt)`: on the hanging chain
+    `Rx(180) Rz(p) Rx(t) (-Z)` with `p + 180, -t` is the same vector
+    (and the bench-calibrated negation of both keeps it). The principal
+    pose (`solver_to_gdtf_axes`) always has the tilt on one side, so a
+    figure through the pan axis swung the pan half round there, and a
+    figure wider than the pan travel allowed with whole turns could not
+    fit.
+  - **The change (`utils/pan_track`).** A block's track samples the
+    principal POSE (pan and tilt, `yoke.solver_wire_pose`, which
+    replaces `solver_wire_pan`) and each free jump (the beam passing the
+    axis) has three options: the short way, the long way (both a half
+    turn kept), or the tilt flip (the pan carries on, the tilt crosses
+    zero). The placement steps by 180 degrees, an odd step being the
+    whole curve in the flipped pose. The track stores the flipped
+    segments' tilt mirrored (`PanTrack.vs`); a reference is a
+    `YokeReference(pan, tilt)`. Every frame (`wire_pan_tilt`, the
+    arbiter's pass and the export alike) takes the pose nearest the
+    reference over both axes among the whole-turn pans and the flipped
+    poses inside the pan travel (`yoke_alias`; a pose outside the tilt
+    travel only when none fits; ties to the unflipped pose, then to the
+    centre). A bare number reference keeps the old pan-only choice
+    (`pan_alias`). Native (`DMXManager._pan_reference` ->
+    `pan_references` -> the arbiter's `merge_pan_references` ->
+    `apply_yoke_to_universe`) and the export (`movement_pan_reference`
+    -> `convert_solver_dmx`) call the same functions, so parity stays
+    exact16. Crossfades blend both components of the two references
+    (`blend_references`).
+  - **Choice order** (`build_pan_track`): a closed cycle (net turn in
+    half turns), the least pan travel outside the yoke, the fewest half
+    turns kept; then, ranked only for options that use the flipped pose
+    (an unflipped option scores 0 there, so a figure that fits unflipped
+    keeps its Stage 3 track and a static block never flips): the fewest
+    block ends whose pan lies beyond -180..180, the fewest ends in a pose
+    other than the principal one, the middle nearest the centre; then
+    the least of the cycle flipped, the span, the middle as before. The
+    block's ends are its start and where it stops (the end of the
+    covered part, or `total_cycles` modulo 1 for a cyclic block), so the
+    cache key (`figure_key`) now carries that fraction for whole-cycle
+    blocks (it carried only "cycle").
+  - **Design decisions.**
+    - **A flip only where the tilt crosses zero** (`FLIP_TILT_DEGREES`,
+      the two samples' tilts together at most 90 degrees from 0). A
+      head with more than 360 degrees of tilt (MagicBlade R, 540) also
+      passes the FAR end of the axis (tilt near 180), where the mirrored
+      tilt would swing almost a full turn; the continuous pose there is
+      the tilt's own full-turn alias (`tilt - 360`), which this change
+      does not add. Those passes stay half turns (42 in-block, all
+      MagicBlade R): open item.
+    - **Hand-overs measured, ordering chosen on them.** Native 50 ms
+      grid over every demo show, the reference and the fixtures
+      (scratch `nat_swings.py`, show playback; `legacy_band_midsize`
+      counted once), swings by context (inside one block / crossfade /
+      hand-over to another block or the idle park), before -> after:
+      in-block full 24 -> 0, in-block half 527 -> 42, crossfade full 2
+      -> 2, hand-over full 38 -> 40, hand-over half 234 -> 253. The
+      candidates measured (same files): halves first and then the least
+      flipped time (in-block half 42, hand-over full 55 / half 242);
+      the ends before the half turns (in-block half 290, hand-over 40 /
+      239, so most half turns stay); the end and centring criteria for
+      every option, flipped or not (hand-over full 22, half 234 over all
+      files, but it re-poses figures that fit unflipped: the reference
+      project, which had no swing at all, got 5 full and 17 half
+      hand-over turns, and its exports change). The chosen order keeps
+      every file that needs no flip byte-identical and removes every
+      in-block swing it can; it trades them for 2 more full and 19 more
+      half turns at hand-overs. Per file and mover (hand-over full / half
+      before -> after): `festival_mainstage` Hero Spot 60 16/59 -> 8/63,
+      MAC Aura 0/44 -> 7/49, MagicBlade R 6/71 -> 11/71; `dj_edm` MAC
+      Aura 2/5 -> 2/5, MagicBlade R 14/19 -> 12/35; `band_midsize` Hero
+      22 -> 18 half, MAC 2 -> 2; `club_band` 10 -> 8 half;
+      `ramps_crossfade` unchanged (its 2 crossfade full turns and 2
+      hand-over half turns). The new full hand-overs are figures that
+      cannot keep the principal pose at their start without a half turn
+      inside (a 0.375-cycle circle whose pan with the flip spans 288
+      degrees, so it starts on the flipped side): the hand-over is
+      paid once per block edge, the in-block swing once or twice per
+      cycle. A choice that knows the neighbour (the previous block's
+      end pose) could avoid some of them, but the track would then
+      depend on the neighbour, which neither side's cache does today:
+      open item. Whole-show full turns of `native_frames4.py` (every
+      grid instant): `festival_mainstage` 46 -> 26, `dj_edm` 16 -> 14,
+      `ramps_crossfade` 2 -> 2.
+    - **Producers without a block keep the principal pose** (Live,
+      pause look, preflight, the export's static aims); a static block
+      never flips (one sample, no free jump; the unflipped option always
+      wins).
+    - **Pan travel under 360 degrees keeps no reference** (as before).
+      The flip could reach pans such a head now clamps, but the 3D
+      view's GDTF chassis (`gdtf_mesh_chassis`) clamps the principal
+      pose too, so the two would part; left as an open item.
+    - **The 3D view stays truthful.** It reads the solver frame (the
+      mirror and the local callback), which the alias never touches, and
+      draws the principal pose; a flipped pose is the same beam
+      (`test_every_alias_is_the_same_beam` checks it through the chain
+      formula of `solver_to_gdtf_axes` for 200 random aims,
+      `TestPlaybackFlipsTheTilt::test_same_beam_as_the_principal_conversion`
+      on real playback frames). The tilt clamp is symmetric, so a clamped
+      principal pose and its flipped pose are the same clamped beam.
+      Only the yoke angle the 3D view draws differs from the rig's while
+      a block holds the flipped pose (the Test H note above). Visual
+      goldens unchanged.
+    - **Cost.** Up to 3 options per free jump, `MAX_FREE_JUMPS` 7 (was 10
+      with 2): measured on the demos 0.7 to 1.0 ms mean, 16 ms max per
+      track (built once per figure); a synthetic figure crossing the
+      axis 16 times per cycle takes 57 ms, once, at its block's start.
+  - **Measured.** Native frames (`native_frames4.py`, against the
+    previous commit): `band_midsize`, `club_band`, `dj_edm`,
+    `festival_mainstage` and `legacy_band_midsize` 275 of 476 instants
+    each on the wire (the figure blocks from 10 s to 23.75 s), show
+    playback and the Live managers alike, only pan, tilt and their fine
+    bytes; internal frames (the visualizer feed) 0 changed everywhere;
+    `SBD_touring`, `theatre_static`, `ramps_crossfade` and the rigs 0.
+    Census (`scripts/yoke_parity_census.py`, which now also splits half
+    turns by context): pan and tilt exact and exact16 at every sample of
+    every file and mover, sample counts unchanged; full turns 0
+    everywhere except the 2 `ramps_crossfade` crossfade turns (the 24
+    in-block Side Tower turns are gone); half turns in-block 44, 32, 16,
+    82, 88, 148, 36, 81 -> 0, 0, 0, 18, 0, 24, 0, 0 (`band_midsize` MAC
+    and Hero, `club_band`, `dj_edm` MagicBlade R and MAC,
+    `festival_mainstage` MagicBlade R, MAC and Hero), every swing on the
+    same step on both sides.
+  - **Export hashes:** the rigs, `theatre_static`, `SBD_touring` and
+    `ramps_crossfade` unchanged; changed `band_midsize` (10 of 45
+    effects, 408 steps, 3264 values), `club_band` (5 of 28, 333, 1332),
+    `dj_edm` (10 of 33, 442, 8248), `festival_mainstage` (30 of 61,
+    1585, 27090), `legacy_band_midsize` like `band_midsize`; step totals
+    unchanged; only pan, tilt and their fine values inside Sequences;
+    every byte outside the Sequences identical (per channel in the
+    CHANGELOG).
+  - **Tests:** `tests/unit/test_pan_track.py`: `TestYokeAlias` (the
+    flipped pose nearest the reference, the whole-turn alias kept, the
+    distance over both axes, the pan travel, no pose fitting, every
+    alias the same beam), the flip cases of `TestBuildPanTrack` (a pass
+    through the axis flips the tilt and every sample is a pose of the
+    principal one; the unflipped part keeps the principal pose at the
+    start; a pass near tilt 180 stays a half turn; a figure too wide for
+    whole turns fits flipped; a figure that fits unflipped keeps its
+    Stage 3 track), `TestPlaybackFlipsTheTilt` (real playback through
+    `ShowsArtNetController` and the arbiter: no half turn inside the
+    block, the tilt does flip, the same beam as the principal pose on
+    every frame); `TestTiltFlipAlias` in
+    `tests/unit/test_export_live_parity.py` (the premise; export equals
+    the wire and neither side swings for a circle through the axis, on
+    the envelope and lane paths, collapsed, and crossfading from a
+    static). On the previous code every new case fails except the
+    premise and the two parity guards (collapsed, crossfade); the
+    existing track and cache tests follow the pose samples.
+    `tests/unit/test_yoke_parity_census.py::test_half_turns_are_split_by_where_they_happen`
+    pins the census's new split. Gates: unit 4519 passed, 22 skipped;
+    e2e 62; visual (serial) 32 passed, 63 skipped, no golden touched.
+  - **Open items:** the desk check (Test H above, with Tests E to G);
+    the tilt's own full-turn alias for heads with more than 360 degrees
+    of tilt (the 42 remaining MagicBlade R half turns); a hand-over
+    aware choice (the neighbour's end pose); the flip for heads with
+    under 360 degrees of pan, together with the 3D view's clamp.

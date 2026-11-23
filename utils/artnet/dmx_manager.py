@@ -16,7 +16,7 @@ from utils.yoke import (
     fixture_yoke,
     solver_aim_dmx,
     solver_dmx16,
-    solver_wire_pan,
+    solver_wire_pose,
 )
 from utils.pan_track import (
     PanTrackCache, blend_references, cycle_position, figure_key,
@@ -318,7 +318,7 @@ class DMXManager:
         # drove. Rebuilt by every update_dmx; the playback layers hand
         # it to the arbiter, whose hardware pass picks the pan alias
         # nearest it. Tracks are cached by figure content.
-        self.pan_references: Dict[str, float] = {}
+        self.pan_references: Dict[str, Tuple[float, float]] = {}
         self._pan_tracks = PanTrackCache()
 
         logger.info(f"DMX Manager initialized with {len(self.dmx_state)} universes")
@@ -1186,11 +1186,13 @@ class DMXManager:
     def _pan_reference(self, fixture_map: FixtureChannelMap,
                        block: MovementBlock, current_time: float,
                        fixture_index: int = 0,
-                       total_fixtures: int = 1) -> Optional[float]:
-        """The block's pan track (utils/pan_track) at ``current_time``
-        for one fixture, or None when the arbiter does not convert the
-        fixture's yoke (no chain, or not both pan and tilt) or its pan
-        travel has no second alias (under 360 degrees)."""
+                       total_fixtures: int = 1):
+        """The block's track (utils/pan_track: a YokeReference, pan and
+        tilt on the real yoke) at ``current_time`` for one fixture, or
+        None when the arbiter does not convert the fixture's yoke (no
+        chain, or not both pan and tilt) or its pan travel is under 360
+        degrees (the 3D view's GDTF chassis clamps the principal pose
+        there, so the wire keeps it too)."""
         if not (fixture_map.pan_channels and fixture_map.tilt_channels):
             return None
         half_range = fixture_map.pan_range / 2.0
@@ -1216,8 +1218,8 @@ class DMXManager:
         def principal_at(x):
             pan, tilt = self._movement_target_at(
                 fixture_map, block, x, 1.0, fixture_index, total_fixtures)
-            return solver_wire_pan(pan, tilt, fine, ranges[0], ranges[1],
-                                   flipped)
+            return solver_wire_pose(pan, tilt, fine, ranges[0], ranges[1],
+                                    flipped)
 
         return self._pan_tracks.reference(
             key, principal_at, total_cycles,

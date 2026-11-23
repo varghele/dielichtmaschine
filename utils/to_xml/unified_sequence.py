@@ -491,9 +491,11 @@ def movement_pan_reference(time_s: float, active_block, fixture_idx: int,
                            total_fixtures: int, bpm: float = 120.0,
                            config: Any = None, fixture: Any = None,
                            fixture_def: Any = None,
-                           channels_dict: Any = None) -> Optional[float]:
-    """The movement block's pan track at ``time_s`` for one fixture
-    (docs/yoke-export-parity-plan.md, Stage 3): what native's
+                           channels_dict: Any = None):
+    """The movement block's track (a utils/pan_track.YokeReference,
+    pan and tilt) at ``time_s`` for one fixture
+    (docs/yoke-export-parity-plan.md, Stage 3 and the tilt-flip alias):
+    what native's
     DMXManager._pan_reference hands the arbiter for the same frame,
     built by the same utils/pan_track code from this module's solver
     positions. None where native has none: no fixture, no yoke chain,
@@ -501,7 +503,7 @@ def movement_pan_reference(time_s: float, active_block, fixture_idx: int,
     global _PAN_TRACKS
     from utils.pan_track import PanTrackCache, cycle_position, figure_key
     from utils.yoke import (
-        _physical_ranges, fixture_yoke, solver_wire_pan)
+        _physical_ranges, fixture_yoke, solver_wire_pose)
     if fixture is None:
         return None
     if channels_dict is not None and not (
@@ -533,8 +535,8 @@ def movement_pan_reference(time_s: float, active_block, fixture_idx: int,
             x, 1.0, active_block, fixture_idx, total_fixtures,
             config=config, fixture=fixture, ranges=movement_ranges(
                 fixture_def), fine=fine)
-        return solver_wire_pan(pan, tilt, fine, ranges[0], ranges[1],
-                               flipped)
+        return solver_wire_pose(pan, tilt, fine, ranges[0], ranges[1],
+                                flipped)
 
     return _PAN_TRACKS.reference(
         key, principal_at, total_cycles,

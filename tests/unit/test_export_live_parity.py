@@ -2050,6 +2050,102 @@ class TestPanAliasPerBlock:
         assert self._full_turns(export) == 0
 
 
+class TestTiltFlipAlias:
+    """docs/yoke-export-parity-plan.md, the tilt-flip alias (2026-11-23):
+    a yoke reaches every beam also with the pan turned half round and
+    the tilt mirrored. A figure crossing solver tilt +90 degrees passes
+    straight through the real yoke's pan axis, where the principal pan
+    swings half round (tilt unchanged near 0). The block's track flips
+    the tilt there instead, the pan carries on, and the export picks the
+    same pose at every step."""
+
+    #: Solver tilt +90 degrees (the real yoke's pan axis) at 265 degrees
+    #: of tilt is DMX 214.9; the circle crosses it twice per cycle.
+    THROUGH_AXIS = dict(effect_type="circle", pan=150.0, tilt=210.0,
+                        pan_amplitude=30.0, tilt_amplitude=25.0)
+
+    @staticmethod
+    def _poses(rig, envelopes, steps, start_ms, fid=40):
+        """(export, wire) (pan, tilt) in degrees at every step's sample
+        instant."""
+        seg_start = min(envelope_bounds(env)[0] for env in envelopes)
+        pan_range, tilt_range = YOKE_RANGES
+        out, at = [], start_ms
+        for step in steps:
+            fade = int(step.get("FadeIn", "0"))
+            t = max((at + fade) / 1000.0, seg_start)
+            at += fade + int(step.get("Hold", "0"))
+            got = parse_step_values(step.text)
+            wire = rig.wire(envelopes, t)
+            poses = []
+            for source in (got, wire):
+                pan16 = ((source.get((fid, 1), 0) << 8)
+                         | source.get((fid, 3), 0))
+                tilt16 = ((source.get((fid, 2), 0) << 8)
+                          | source.get((fid, 4), 0))
+                poses.append(((pan16 / 65535.0 - 0.5) * pan_range,
+                              (tilt16 / 65535.0 - 0.5) * tilt_range))
+            out.append(tuple(poses))
+        return out
+
+    @staticmethod
+    def _swings(pans):
+        """(full, half) pan swings between consecutive samples."""
+        jumps = [abs(b - a) for a, b in zip(pans, pans[1:])]
+        return (sum(j >= 270.0 for j in jumps),
+                sum(120.0 <= j < 270.0 for j in jumps))
+
+    def test_premise_the_principal_pose_swings_half_round(self):
+        """Without a reference the conversion of two solver tilts either
+        side of the axis puts the pan half a turn apart, the tilt near 0
+        on the same side."""
+        from utils.yoke import wire_pan_tilt
+        poses = []
+        for tilt in (212, 218):
+            w = wire_pan_tilt(150, 0, tilt, 0, *YOKE_RANGES, True)
+            poses.append((((w.pan << 8 | w.pan_fine) / 65535.0 - 0.5)
+                          * YOKE_RANGES[0],
+                          ((w.tilt << 8 | w.tilt_fine) / 65535.0 - 0.5)
+                          * YOKE_RANGES[1]))
+        assert 150.0 < abs(poses[1][0] - poses[0][0]) < 210.0
+        assert abs(poses[0][1]) < 5.0 and abs(poses[1][1]) < 5.0
+        assert poses[0][1] * poses[1][1] >= 0.0
+
+    @pytest.mark.parametrize("path", ["envelope", "lane"])
+    def test_a_figure_through_the_axis_flips_the_tilt(self, monkeypatch,
+                                                      path):
+        rig = _WireRig(monkeypatch)
+        env = _env(_movement_block(end_time=8.0, **self.THROUGH_AXIS))
+        steps, start_ms = (rig.envelope_export(env) if path == "envelope"
+                           else rig.lane_export([env]))
+        assert not rig.mismatches([env], steps, start_ms)
+        poses = self._poses(rig, [env], steps, start_ms)
+        export, wire = zip(*poses)
+        assert export == wire
+        assert self._swings([p for p, _ in wire]) == (0, 0)
+        tilts = [t for _, t in wire]
+        assert min(tilts) < -1.0 and max(tilts) > 1.0   # it does flip
+
+    def test_collapsed_lane_export_matches_the_wire(self, monkeypatch):
+        rig = _WireRig(monkeypatch)
+        env = _env(_movement_block(end_time=8.0, **self.THROUGH_AXIS))
+        steps, start_ms = rig.lane_export([env], collapse=True)
+        assert not rig.mismatches([env], steps, start_ms)
+
+    def test_a_crossfade_into_a_flipping_figure_matches_the_wire(
+            self, monkeypatch):
+        """The blended reference (pan and tilt) is the same on both
+        sides, whichever pose each layer's track holds."""
+        rig = _WireRig(monkeypatch)
+        a = _env(_movement_block(end_time=6.0, effect_type="static",
+                                 pan=150.0, tilt=190.0))
+        b = _env(_movement_block(start_time=4.0, end_time=10.0,
+                                 crossfade=True, **self.THROUGH_AXIS))
+        for collapse in (False, True):
+            steps, start_ms = rig.lane_export([a, b], collapse=collapse)
+            assert not rig.mismatches([a, b], steps, start_ms)
+
+
 class TestSolver16BitParity:
     """docs/yoke-export-parity-plan.md, Stage 4: native writes the
     solver value at 16 bits (utils/yoke.solver_dmx16: coarse int(v),

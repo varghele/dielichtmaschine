@@ -315,8 +315,7 @@ def _solver_bytes(pan_dmx: float, tilt_dmx: float,
 def convert_solver_dmx(fixture, pan_dmx: float, tilt_dmx: float,
                        ranges: Optional[Tuple[float, float]] = None,
                        fine_channels: Tuple[bool, bool] = (False, False),
-                       pan_reference: Optional[float] = None
-                       ) -> WirePanTilt:
+                       pan_reference=None) -> WirePanTilt:
     """A SOLVER-convention pan/tilt pair -> the wire bytes for the .qxw
     export's movement steps: exactly what native output puts on the
     node for the same solver pair (docs/yoke-export-parity-plan.md,
@@ -331,8 +330,8 @@ def convert_solver_dmx(fixture, pan_dmx: float, tilt_dmx: float,
     map reads; the library definition's when None). ``fine_channels``
     says, per axis, whether the mode has the fine channel; the result
     carries a fine byte exactly there. ``pan_reference`` is the
-    movement block's pan track at this instant, as native's frame
-    carries it to the arbiter (Stage 3).
+    movement block's track (pan and tilt) at this instant, as native's
+    frame carries it to the arbiter (Stage 3, the tilt-flip alias).
 
     A fixture the arbiter does not rewrite (no resolvable yoke chain
     and no inversion) passes through as native's own bytes, coarse and
@@ -388,21 +387,20 @@ def _decode16(coarse: Optional[int], fine: Optional[int],
     return ((coarse * 256 + (fine or 0)) / 65535.0 - 0.5) * rng
 
 
-def solver_wire_pan(pan_dmx: float, tilt_dmx: float,
-                    fine_channels: Tuple[bool, bool],
-                    pan_range: float, tilt_range: float,
-                    flipped: bool) -> float:
-    """The principal real-yoke pan (degrees, -180 to 180) native's
-    wire gives a solver pair: split like DMXManager._write_movement
-    (:func:`solver_dmx16`, the fine byte where ``fine_channels`` says
-    the mode has one), decoded, converted. The sample a block's pan
-    track (utils/pan_track) is built from."""
+def solver_wire_pose(pan_dmx: float, tilt_dmx: float,
+                     fine_channels: Tuple[bool, bool],
+                     pan_range: float, tilt_range: float,
+                     flipped: bool) -> Tuple[float, float]:
+    """The principal real-yoke pose (pan -180 to 180, tilt; degrees)
+    native's wire gives a solver pair: split like
+    DMXManager._write_movement (:func:`solver_dmx16`, the fine byte
+    where ``fine_channels`` says the mode has one), decoded, converted.
+    The sample a block's track (utils/pan_track) is built from."""
     pan_in, pan_fine, tilt_in, tilt_fine = _solver_bytes(
         pan_dmx, tilt_dmx, fine_channels)
-    pan_g, _ = solver_to_gdtf_axes(
+    return solver_to_gdtf_axes(
         _decode16(pan_in, pan_fine, pan_range),
         _decode16(tilt_in, tilt_fine, tilt_range), flipped)
-    return pan_g
 
 
 def wire_pan_tilt(pan_coarse: Optional[int], pan_fine: Optional[int],
@@ -410,7 +408,7 @@ def wire_pan_tilt(pan_coarse: Optional[int], pan_fine: Optional[int],
                   pan_range: float, tilt_range: float, flipped: bool,
                   convert: bool = True, invert_pan: bool = False,
                   invert_tilt: bool = False,
-                  pan_reference: Optional[float] = None) -> WirePanTilt:
+                  pan_reference=None) -> WirePanTilt:
     """One mover's solver-convention pan/tilt bytes -> the bytes the
     physical node gets: the per-mover arithmetic of the arbiter's
     hardware pass (apply_yoke_to_universe), pure, so the .qxw export
@@ -424,19 +422,27 @@ def wire_pan_tilt(pan_coarse: Optional[int], pan_fine: Optional[int],
     byte); without it the bytes pass through. The per-fixture DMX direction
     inversion (v1.5a) then mirrors the 16-bit value.
 
-    ``pan_reference`` (degrees, the movement block's pan track at this
-    instant, utils/pan_track) picks which of the equivalent pan values
-    a yoke with more than 360 degrees of travel gets: the one nearest
-    the reference (:func:`utils.pan_track.pan_alias`). None keeps the
-    principal value, -180 to 180 (producers without a block)."""
+    ``pan_reference`` (the movement block's track at this instant,
+    utils/pan_track) picks which of the equivalent poses the yoke gets.
+    A :class:`utils.pan_track.YokeReference` (pan, tilt; degrees) picks
+    the pose nearest it among the pan plus or minus whole turns and the
+    tilt-flipped pose, pan turned half round with the tilt mirrored
+    (:func:`utils.pan_track.yoke_alias`), all inside the travel; a bare
+    number picks among the whole-turn pan values only
+    (:func:`utils.pan_track.pan_alias`). None keeps the principal pose,
+    pan -180 to 180 (producers without a block)."""
     if convert:
         pan_solver = _decode16(pan_coarse, pan_fine, pan_range)
         tilt_solver = _decode16(tilt_coarse, tilt_fine, tilt_range)
         pan_g, tilt_g = solver_to_gdtf_axes(pan_solver, tilt_solver,
                                             flipped)
-        if pan_reference is not None:
+        if isinstance(pan_reference, (int, float)):
             from utils.pan_track import pan_alias
             pan_g = pan_alias(pan_g, pan_reference, pan_range / 2.0)
+        elif pan_reference is not None:
+            from utils.pan_track import yoke_alias
+            pan_g, tilt_g = yoke_alias(pan_g, tilt_g, pan_reference,
+                                       pan_range / 2.0, tilt_range / 2.0)
         pan_c, pan_f, tilt_c, tilt_f = pan_tilt_to_dmx16(
             pan_g, tilt_g, pan_range, tilt_range)
         if pan_fine is None or tilt_fine is None:
@@ -465,7 +471,7 @@ def apply_yoke_to_universe(buf: bytearray, fmap, flipped: bool,
                            convert: bool = True,
                            invert_pan: bool = False,
                            invert_tilt: bool = False,
-                           pan_reference: Optional[float] = None) -> None:
+                           pan_reference=None) -> None:
     """In place: rewrite one mover's pan/tilt (coarse + fine) in a
     universe buffer from solver convention to the real yoke, then apply
     the per-fixture DMX direction inversion (v1.5a: a head whose

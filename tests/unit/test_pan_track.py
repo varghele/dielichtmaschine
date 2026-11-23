@@ -24,8 +24,8 @@ from utils.artnet.arbiter import OutputArbiter, merge_pan_references
 from utils.artnet.dmx_manager import FixtureChannelMap
 from utils.artnet.shows_artnet_controller import ShowsArtNetController
 from utils.pan_track import (
-    PanTrackCache, blend_references, build_pan_track, figure_key,
-    pan_alias, track_reference,
+    PanTrackCache, YokeReference, blend_references, build_pan_track,
+    figure_key, pan_alias, track_reference, yoke_alias,
 )
 from utils.yoke import solver_to_gdtf_axes, wire_pan_tilt
 
@@ -57,10 +57,86 @@ class TestPanAlias:
         assert pan_alias(170.0, -170.0, 150.0) == pytest.approx(170.0)
 
 
+# ── yoke_alias (the tilt-flip alias, 2026-11-23) ──────────────────
+
+def _chain_beam(pan_deg, tilt_deg):
+    """The beam of the real (hanging-authored, flipped) yoke at PHYSICAL
+    pan/tilt: the GDTF chain of solver_to_gdtf_axes, whose angles are
+    the negated physical values."""
+    p, t = math.radians(-pan_deg), math.radians(-tilt_deg)
+    return (-math.sin(p) * math.sin(t), -math.cos(p) * math.sin(t),
+            math.cos(t))
+
+
+def _solver_beam(pan_deg, tilt_deg):
+    p, t = math.radians(pan_deg), math.radians(tilt_deg)
+    return (math.cos(t) * math.cos(p), math.cos(t) * math.sin(p),
+            math.sin(t))
+
+
+class TestYokeAlias:
+    def test_picks_the_flipped_pose_nearest_the_reference(self):
+        assert yoke_alias(170.0, -30.0, (-10.0, 30.0), 270.0, 95.0) == \
+            pytest.approx((-10.0, 30.0))
+        assert yoke_alias(-170.0, -30.0, (10.0, 28.0), 270.0, 95.0) == \
+            pytest.approx((10.0, 30.0))
+
+    def test_keeps_the_full_turn_alias(self):
+        assert yoke_alias(-170.0, -30.0, (190.0, -30.0), 270.0, 95.0) == \
+            pytest.approx((190.0, -30.0))
+        assert yoke_alias(-170.0, -30.0, (-170.0, -25.0), 270.0, 95.0) == \
+            pytest.approx((-170.0, -30.0))
+
+    def test_nearest_over_both_axes(self):
+        """Pan alone would take the flipped pose (100 is nearer 40 than
+        -80 is); the tilt, mirrored 120 degrees away, keeps the
+        unflipped one."""
+        assert yoke_alias(-80.0, -60.0, (40.0, -60.0), 270.0, 135.0) == \
+            pytest.approx((-80.0, -60.0))
+
+    def test_stays_inside_the_pan_travel(self):
+        # The flipped pose of pan 100 is -80 or 280; 280 (the reference
+        # itself) is outside a 540 degree travel.
+        assert yoke_alias(100.0, -20.0, (280.0, 20.0), 270.0, 95.0) == \
+            pytest.approx((100.0, -20.0))
+
+    def test_no_pose_fits_the_pan_keeps_the_principal_one(self):
+        # 120 and its flipped -60 both lie outside 100 degrees of pan.
+        assert yoke_alias(120.0, -30.0, (-60.0, 30.0), 50.0, 95.0) == \
+            pytest.approx((120.0, -30.0))
+
+    def test_every_alias_is_the_same_beam(self):
+        """The flipped pose (pan +- 180, tilt mirrored) and the full-turn
+        pan carry the beam the solver aimed, through the chain the 3D
+        view and the bench verified (solver_to_gdtf_axes)."""
+        import random
+        rng = random.Random(5)
+        for _ in range(200):
+            solver = (rng.uniform(-180, 180), rng.uniform(-89, 89))
+            pan_g, tilt_g = solver_to_gdtf_axes(*solver, True)
+            want = _solver_beam(*solver)
+            assert _chain_beam(pan_g, tilt_g) == pytest.approx(want,
+                                                               abs=1e-9)
+            flipped = yoke_alias(pan_g, tilt_g, YokeReference(
+                _wrap180(pan_g + 180.0), -tilt_g), 270.0, 135.0)
+            assert flipped[1] == pytest.approx(-tilt_g)
+            assert _chain_beam(*flipped) == pytest.approx(want, abs=1e-9)
+            turned = pan_g - 360.0 if pan_g > 0 else pan_g + 360.0
+            other = yoke_alias(pan_g, tilt_g, YokeReference(turned, tilt_g),
+                               270.0, 135.0)
+            assert _chain_beam(*other) == pytest.approx(want, abs=1e-9)
+
+
 # ── build_pan_track ─────────────────────────────────────────────────
 
-def _principal(unwrapped):
-    return lambda x: _wrap180(unwrapped(x))
+#: The tilt of the synthetic figures below (the principal pose's, on
+#: the real yoke's axes: never positive).
+FIGURE_TILT = -40.0
+
+
+def _principal(unwrapped, tilt=FIGURE_TILT):
+    """The principal pose (pan, tilt) of an unwrapped pan curve."""
+    return lambda x: (_wrap180(unwrapped(x)), tilt)
 
 
 class TestBuildPanTrack:
@@ -69,7 +145,7 @@ class TestBuildPanTrack:
         track = build_pan_track(_principal(figure), 2.0, 270.0)
         assert track.cyclic
         for x in (0.0, 0.1, 0.25, 0.5, 0.75, 0.9):
-            assert track_reference(track, x) == pytest.approx(
+            assert track_reference(track, x).pan == pytest.approx(
                 figure(x), abs=1.0)
         # Cyclic: a later cycle reads the same curve.
         assert track_reference(track, 3.25) == pytest.approx(
@@ -80,7 +156,7 @@ class TestBuildPanTrack:
         figure = lambda x: 250.0 + 50.0 * math.sin(2 * math.pi * x)
         track = build_pan_track(_principal(figure), 1.0, 270.0)
         assert max(track.us) <= 270.0 and min(track.us) >= -270.0
-        assert track_reference(track, 0.25) == pytest.approx(-60.0, abs=1)
+        assert track_reference(track, 0.25).pan == pytest.approx(-60.0, abs=1)
 
     def test_free_half_turns_close_the_cycle(self):
         """The beam passing the pan axis: the pan jumps 180 degrees at
@@ -88,8 +164,8 @@ class TestBuildPanTrack:
         curve closes over a cycle (no net turn per cycle)."""
         def principal(x):
             base = 20.0 * math.sin(2 * math.pi * x)
-            return _wrap180(base + (180.0 if 0.25 <= x % 1.0 < 0.75
-                                    else 0.0))
+            return (_wrap180(base + (180.0 if 0.25 <= x % 1.0 < 0.75
+                                     else 0.0)), FIGURE_TILT)
         track = build_pan_track(principal, 4.0, 270.0)
         assert track.us[-1] == pytest.approx(track.us[0], abs=1e-6)
         assert max(track.us) - min(track.us) < 270.0
@@ -118,19 +194,89 @@ class TestBuildPanTrack:
         track = build_pan_track(_principal(figure), 0.4, 270.0)
         assert not track.cyclic
         assert track.xs[-1] == pytest.approx(0.4)
-        assert track_reference(track, 0.0) == pytest.approx(-190.0, abs=1)
-        assert track_reference(track, 0.4) == pytest.approx(-150.0, abs=1)
-        assert track_reference(track, 9.0) == pytest.approx(-150.0, abs=1)
+        assert track_reference(track, 0.0).pan == pytest.approx(-190.0, abs=1)
+        assert track_reference(track, 0.4).pan == pytest.approx(-150.0, abs=1)
+        assert track_reference(track, 9.0).pan == pytest.approx(-150.0, abs=1)
 
     def test_a_fixed_aim_is_one_sample(self):
         calls = []
 
         def principal(x):
             calls.append(x)
-            return 175.0
+            return (175.0, FIGURE_TILT)
         track = build_pan_track(principal, 3.0, 270.0, samples=1)
         assert calls == [0.0]
-        assert track_reference(track, 0.7) == pytest.approx(175.0)
+        assert track_reference(track, 0.7) == pytest.approx(
+            (175.0, FIGURE_TILT))
+
+    @staticmethod
+    def _through_the_axis(x):
+        """The beam crossing the pan axis twice per cycle (tilt through
+        0): the principal tilt bounces off 0 and the pan jumps half
+        round, where the continuous pose is a tilt crossing zero."""
+        signed = 30.0 * math.sin(2 * math.pi * x)       # continuous tilt
+        pan = 40.0 + 20.0 * math.cos(2 * math.pi * x)
+        if signed > 0:
+            return (_wrap180(pan + 180.0), -signed)
+        return (_wrap180(pan), signed)
+
+    def test_a_pass_through_the_axis_flips_the_tilt(self):
+        track = build_pan_track(self._through_the_axis, 2.0, 270.0)
+        steps = [abs(b - a) for a, b in zip(track.us, track.us[1:])]
+        assert max(steps) < 30.0                       # no half turn
+        assert min(track.vs) < -20.0 and max(track.vs) > 20.0
+        assert track.us[-1] == pytest.approx(track.us[0], abs=1e-6)
+        # Every sample is a pose of the principal one: the pan the same
+        # or half round, the tilt the same or mirrored with it.
+        for x, u, v in zip(track.xs, track.us, track.vs):
+            pan, tilt = self._through_the_axis(x)
+            turned = _wrap180(u - pan)
+            if abs(turned) < 1e-6:
+                assert v == pytest.approx(tilt)
+            else:
+                assert abs(turned) == pytest.approx(180.0)
+                assert v == pytest.approx(-tilt)
+
+    def test_the_unflipped_part_keeps_the_principal_pose(self):
+        """Half the cycle flips; the track starts (the block's entry,
+        the hand-over from its neighbour) in the principal pose."""
+        track = build_pan_track(self._through_the_axis, 2.0, 270.0)
+        assert track_reference(track, 0.0) == pytest.approx(
+            self._through_the_axis(0.0))
+
+    def test_a_pass_near_tilt_180_stays_a_half_turn(self):
+        """The far end of the pan axis (inside the travel of a head with
+        more than 360 degrees of tilt): the mirrored tilt would swing
+        almost a full turn, so the jump stays a half turn."""
+        def principal(x):
+            signed = 30.0 * math.sin(2 * math.pi * x)
+            pan = 40.0 + 20.0 * math.cos(2 * math.pi * x)
+            if signed > 0:
+                return (_wrap180(pan + 180.0), -180.0 + signed)
+            return (_wrap180(pan), -180.0 - signed)
+        track = build_pan_track(principal, 2.0, 270.0)
+        assert max(track.vs) <= 0.0
+        steps = [abs(b - a) for a, b in zip(track.us, track.us[1:])]
+        assert max(steps) > 120.0
+
+    def test_a_figure_too_wide_for_whole_turns_fits_flipped(self):
+        """The festival_mainstage Side Tower circles: about 280 degrees
+        of pan around +-180 on a 540 degree yoke. No whole-turn placement
+        fits (one end always leaves the travel, a full turn mid-figure);
+        the flipped placement, half a turn round with the tilt mirrored,
+        does."""
+        figure = lambda x: 180.0 + 140.0 * math.sin(2 * math.pi * x)
+        track = build_pan_track(_principal(figure), 3.0, 270.0)
+        assert max(track.us) <= 270.0 and min(track.us) >= -270.0
+        assert all(v == pytest.approx(-FIGURE_TILT) for v in track.vs)
+        assert track_reference(track, 0.25).pan == pytest.approx(140.0,
+                                                                 abs=1)
+
+    def test_a_figure_that_fits_unflipped_keeps_its_stage_3_track(self):
+        """Even where the flipped placement would sit nearer centre."""
+        figure = lambda x: 150.0 + 100.0 * math.sin(2 * math.pi * x)
+        track = build_pan_track(_principal(figure), 2.0, 270.0)
+        assert all(v == pytest.approx(FIGURE_TILT) for v in track.vs)
 
 
 class TestPanTrackCache:
@@ -139,7 +285,7 @@ class TestPanTrackCache:
 
         def principal(x):
             calls.append(x)
-            return 10.0
+            return (10.0, FIGURE_TILT)
         cache = PanTrackCache()
         for position in (0.1, 0.5, 0.9):
             cache.reference(("k",), principal, 2.0, position, 270.0)
@@ -153,8 +299,8 @@ class TestPanTrackCache:
     def test_is_bounded(self):
         cache = PanTrackCache(limit=2)
         for key in range(5):
-            cache.reference((key,), lambda x: 0.0, 1.0, 0.0, 270.0,
-                            static=True)
+            cache.reference((key,), lambda x: (0.0, FIGURE_TILT), 1.0, 0.0,
+                            270.0, static=True)
         assert len(cache) <= 2
 
 
@@ -281,9 +427,11 @@ class TestFigureKey:
 
 
 def test_crossfade_references_blend_like_the_pan():
-    assert blend_references([(100.0, 1.0), (200.0, 0.25)]) == \
-        pytest.approx(125.0)
-    assert blend_references([(100.0, 1.0), (None, 0.5)]) is None
+    """Pan and tilt alike."""
+    assert blend_references([((100.0, -10.0), 1.0),
+                             ((200.0, 30.0), 0.25)]) == \
+        pytest.approx((125.0, 0.0))
+    assert blend_references([((100.0, -10.0), 1.0), (None, 0.5)]) is None
     assert blend_references([]) is None
 
 
@@ -531,6 +679,56 @@ class TestPlaybackKeepsTheAlias:
         principal = wire_pan_tilt(170, 0, 127, 0, 540.0, 270.0, True)
         assert {(w[PAN], w[PAN_FINE]) for w in wires} == {
             (principal.pan, principal.pan_fine)}
+
+
+def _tilt_degrees(data):
+    return ((data[TILT] * 256 + data[TILT + 2]) / 65535.0 - 0.5) * 270.0
+
+
+class TestPlaybackFlipsTheTilt:
+    """The tilt-flip alias in real playback: a circle crossing solver
+    tilt +90 degrees (DMX 213.3 at 270 degrees, the real yoke's pan axis)
+    twice per cycle. The principal pose swings the pan half round at
+    every crossing; the block's track flips the tilt instead."""
+    TIMES = [i * 0.02 for i in range(400)]
+    CIRCLE = dict(effect_type="circle", pan=170.0, tilt=212.0,
+                  pan_amplitude=25.0, tilt_amplitude=25.0)
+
+    def test_no_half_turn_inside_the_block(self, monkeypatch,
+                                           mock_fixture_def):
+        controller, arbiter, sender, _ = _playback(
+            monkeypatch, mock_fixture_def, [_sweep(**self.CIRCLE)])
+        frames = _play(controller, arbiter, sender, self.TIMES)
+        pans = [_pan_degrees(d) for d in frames]
+        tilts = [_tilt_degrees(d) for d in frames]
+        jumps = [abs(b - a) for a, b in zip(pans, pans[1:])]
+        assert max(jumps) < 60.0
+        assert min(tilts) < -5.0 and max(tilts) > 5.0   # it does flip
+
+    def test_same_beam_as_the_principal_conversion(self, monkeypatch,
+                                                   mock_fixture_def):
+        """The flipped pose lands the beam where the principal one does
+        (and where the 3D view, which reads the solver frame, draws
+        it)."""
+        controller, arbiter, sender, mirror = _playback(
+            monkeypatch, mock_fixture_def, [_sweep(**self.CIRCLE)])
+        frames = _play(controller, arbiter, sender, self.TIMES[::3])
+        mirrors = [d for _, d in mirror.sent][-len(frames):]
+        flipped = 0
+        for wire, solver in zip(frames, mirrors):
+            principal = wire_pan_tilt(solver[PAN], solver[PAN_FINE],
+                                      solver[TILT], solver[TILT + 2],
+                                      540.0, 270.0, True)
+            want = _chain_beam(
+                ((principal.pan * 256 + principal.pan_fine) / 65535.0
+                 - 0.5) * 540.0,
+                ((principal.tilt * 256 + principal.tilt_fine) / 65535.0
+                 - 0.5) * 270.0)
+            got = _chain_beam(_pan_degrees(wire), _tilt_degrees(wire))
+            assert got == pytest.approx(want, abs=1e-3)
+            flipped += (wire[TILT], wire[TILT + 2]) != (principal.tilt,
+                                                       principal.tilt_fine)
+        assert flipped > 0
 
 
 class TestAutoKeepsTheAlias:

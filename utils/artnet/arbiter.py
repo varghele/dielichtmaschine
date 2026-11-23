@@ -237,10 +237,12 @@ def compose(universes: Iterable[int], floor: Frame, layers: List[Frame],
     return out
 
 
-def merge_pan_references(rendered, fixture_maps) -> Dict[str, float]:
-    """The pan alias references for one merged frame
-    (docs/yoke-export-parity-plan.md, Stage 3): fixture name ->
-    degrees, from the layer whose claim WINS the mover's pan channel.
+def merge_pan_references(rendered,
+                         fixture_maps) -> Dict[str, Tuple[float, float]]:
+    """The yoke alias references for one merged frame
+    (docs/yoke-export-parity-plan.md, Stage 3 and the tilt-flip alias):
+    fixture name -> the block's track (pan, tilt; degrees), from the
+    layer whose claim WINS the mover's pan channel.
 
     ``rendered`` is ``[(layer, frame)]`` bottom up. A layer offers
     references through an optional ``pan_references()`` (the playback
@@ -260,7 +262,7 @@ def merge_pan_references(rendered, fixture_maps) -> Dict[str, float]:
         offered.append((frame, refs))
     if not any(refs for _, refs in offered):
         return {}
-    out: Dict[str, float] = {}
+    out: Dict[str, Tuple[float, float]] = {}
     for fmap in fixture_maps.values():
         fx = getattr(fmap, "fixture", None)
         pans = getattr(fmap, "pan_channels", None)
@@ -618,16 +620,17 @@ class OutputArbiter:
 
     def _hardware_frame(self, merged: Dict[int, bytearray],
                         fixture_maps: Dict,
-                        pan_references: Optional[Dict[str, float]] = None
+                        pan_references: Optional[Dict] = None
                         ) -> Dict[int, bytearray]:
         """A copy of the merged frame with each GDTF-chain mover's
         pan/tilt converted from solver convention to the real yoke, for
         the physical node only. Returns ``merged`` itself when nothing
         needs converting (the common no-movers / no-GDTF case), so the
         hot path allocates nothing extra. ``pan_references`` (fixture
-        name -> degrees, :func:`merge_pan_references`) picks the pan
-        alias of the movers a movement block drives; the others keep
-        the principal value."""
+        name -> the block's track, pan and tilt in degrees,
+        :func:`merge_pan_references`) picks the yoke alias of the
+        movers a movement block drives; the others keep the principal
+        pose."""
         from utils.yoke import apply_yoke_to_universe, fixture_yoke
 
         converted: Dict[int, bytearray] = {}

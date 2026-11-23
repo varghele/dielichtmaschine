@@ -32,10 +32,12 @@ axis it reports:
   picked the other alias of a 540 degree pan, 360 degrees away) and
   HALF turns (HALF_TURN_DEGREES up to a full turn: the pan swings round
   while the beam passes near the pan axis, where the pan angle is
-  degenerate). Full turns are also split by where the step pair lies:
+  degenerate). Both kinds are also split by where the step pair lies:
   inside ONE movement block, inside a movement crossfade, or across a
-  block boundary (Stage 3: a block keeps its pan alias, so the first
-  should be 0 except where a figure cannot stay inside the yoke).
+  block boundary (Stage 3: a block keeps its pan alias, so in-block
+  full turns should be 0 except where a figure cannot stay inside the
+  yoke; the tilt-flip alias of 2026-11-23 removes the in-block half
+  turns where the figure allows it).
 
 Native renders with the playback layer's pan alias references (each
 movement block's pan track, utils/pan_track), as the arbiter applies
@@ -135,13 +137,15 @@ CONTEXTS = ("block", "crossfade", "boundary")
 class FlipStats:
     """Pan swings between consecutive steps of one Sequence:
     {kind: count} per side, and how many land on the same step with the
-    same kind on both sides; FULL turns also per context
+    same kind on both sides; both kinds also per context
     ({context: {side: count}}, CONTEXTS)."""
     pairs: int = 0
     native: dict = field(default_factory=lambda: {"full": 0, "half": 0})
     export: dict = field(default_factory=lambda: {"full": 0, "half": 0})
     both: dict = field(default_factory=lambda: {"full": 0, "half": 0})
     full_by_context: dict = field(default_factory=lambda: {
+        context: {"native": 0, "export": 0} for context in CONTEXTS})
+    half_by_context: dict = field(default_factory=lambda: {
         context: {"native": 0, "export": 0} for context in CONTEXTS})
 
     def add(self, native_degrees, export_degrees, context="block"):
@@ -157,6 +161,10 @@ class FlipStats:
             self.full_by_context[context]["native"] += 1
         if exp == "full":
             self.full_by_context[context]["export"] += 1
+        if nat == "half":
+            self.half_by_context[context]["native"] += 1
+        if exp == "half":
+            self.half_by_context[context]["export"] += 1
 
 
 @dataclass
@@ -363,6 +371,9 @@ def format_report(label, report):
         lines.append("      full turns by context: " + "  ".join(
             f"{context} native {counts['native']} export {counts['export']}"
             for context, counts in flips.full_by_context.items()))
+        lines.append("      half turns by context: " + "  ".join(
+            f"{context} native {counts['native']} export {counts['export']}"
+            for context, counts in flips.half_by_context.items()))
     return "\n".join(lines)
 
 

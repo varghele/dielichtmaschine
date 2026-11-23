@@ -139,3 +139,19 @@ def test_full_turns_are_split_by_where_they_happen(census):
         flips.native["full"]
     assert "full turns by context" in census.format_report(
         "ramps", {MOVER: census.MoverReport(flips=flips)})
+
+
+def test_half_turns_are_split_by_where_they_happen(census):
+    """The tilt-flip alias (2026-11-23) removes in-block half turns, so
+    the census splits them by context like the full turns."""
+    flips = census.FlipStats()
+    flips.add(180.0, 180.0, "block")
+    flips.add(10.0, 170.0, "boundary")
+    flips.add(360.0, 360.0, "crossfade")
+    assert flips.half_by_context == {
+        "block": {"native": 1, "export": 1},
+        "crossfade": {"native": 0, "export": 0},
+        "boundary": {"native": 0, "export": 1}}
+    assert flips.full_by_context["crossfade"] == {"native": 1, "export": 1}
+    assert "half turns by context" in census.format_report(
+        "x", {MOVER: census.MoverReport(flips=flips)})

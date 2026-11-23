@@ -10,7 +10,7 @@ ran at 30); universe remapping and the broadcast visualizer mirror
 are arbiter features now instead of a second private sender.
 """
 
-from typing import Optional, Dict, Callable
+from typing import Optional, Dict, Callable, Tuple
 
 from utils.artnet.arbiter import Frame, IDLE_BLACKOUT, OutputArbiter
 from utils.artnet.dmx_manager import DMXManager
@@ -148,10 +148,10 @@ class AutoDMXController:
             frames[universe_int] = self.dmx_manager.get_frame(universe_int)
         return frames
 
-    def pan_references(self) -> Dict[str, float]:
-        """Fixture name -> the movement block's pan track (degrees) for
-        the last frame: Auto's movement blocks keep their pan alias
-        like the timeline's (utils/pan_track)."""
+    def pan_references(self) -> Dict[str, Tuple[float, float]]:
+        """Fixture name -> the movement block's track (pan and tilt,
+        degrees) for the last frame: Auto's movement blocks keep their
+        yoke alias like the timeline's (utils/pan_track)."""
         if not self._running:
             return {}
         return self.dmx_manager.pan_references

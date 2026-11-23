@@ -512,6 +512,37 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   byte-identically. Needs the desk check on real hardware before a
   release (`docs/yoke-export-parity-plan.md`, Stage 3).
 
+- **Moving heads no longer swing half round where a figure passes over
+  the pan axis.** A yoke reaches every beam a second way: pan turned half
+  round with the tilt mirrored. A figure whose beam crossed the pan axis
+  (the straight-up or straight-down point of the yoke) swung the pan
+  about 180 degrees there in one frame; each movement block now chooses,
+  from the block alone, where its figure takes that mirrored pose, so the
+  tilt passes through zero and the pan carries on. The same choice lets a
+  figure too wide for the pan travel with whole turns alone fit: the
+  `festival_mainstage` wall-mounted Hero Spot 60 circles no longer swing a
+  full turn inside the block. A figure that fits without the mirrored
+  pose keeps its previous pose, and Live aims keep theirs. Measured on
+  native playback (every 50 ms of every demo show, the reference project
+  and the fixtures): in-block half turns 527 to 42 (the rest are Ayrton
+  MagicBlade R figures passing the far end of the axis, which this does
+  not cover), in-block full turns 24 to 0; at block hand-overs full turns
+  38 to 40 and half turns 234 to 253, in crossfades unchanged (2). The
+  beam is the same at every instant (the 3D view is unchanged). The export
+  follows exactly (`scripts/yoke_parity_census.py`: every sample equal);
+  only pan, tilt and their fine values in Sequences change, step totals
+  unchanged: `demos/shows/band_midsize.lms` 10 of 45 effects, 408 steps,
+  3264 values (816 each of pan, tilt, pan fine and tilt fine);
+  `club_band.lms` 5 of 28 effects, 333 steps, 1332 values (333 each);
+  `dj_edm.lms` 10 of 33 effects, 442 steps, 8248 values (2281 pan and pan
+  fine, 1843 tilt and tilt fine); `festival_mainstage.lms` 30 of 61
+  effects, 1585 steps, 27090 values (7018 pan and pan fine, 6528 tilt,
+  6526 tilt fine); `tests/fixtures/legacy_band_midsize.yaml` like
+  `band_midsize`. `theatre_static.lms`, the demo rigs,
+  `demos/reference/SBD_touring.yaml` and `tests/fixtures/ramps_crossfade.lms`
+  export byte-identically. Joins the Stage 3 desk check on real hardware
+  before a release (`docs/yoke-export-parity-plan.md`, tilt-flip alias).
+
 - **A dimmer level with a fraction exports at the value the app plays.**
   The app turns a block's level times the effect's momentary factor into a
   DMX value once, dropping the fraction (a throb at level 208.675 plays
