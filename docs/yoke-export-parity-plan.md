@@ -878,3 +878,17 @@ fixtures that have fine channels.
     `test_live_engine.py::test_busk_position_claim_suppressed_for_covered_groups`
     pinned the fine 0 of a Live plane shape and now requires the
     unrounded aim's fraction.
+- 2026-11-23, decisions after the stages (user).
+  - **The tilt-flip alias is approved** (the second yoke position: pan
+    turned half round, tilt mirrored), as the next step of Stage 3: it
+    should remove the in-block full turns of the `festival_mainstage`
+    Side Tower circles and the half-turn swings. Native output changes
+    again, so it joins the same Hero Spot 60 desk check. Not started.
+  - **Centre convention and the exported position scenes:** explained,
+    still open.
+  - **Movement dialog "Fine Adjustment" fields removed.** They wrote
+    `MovementBlock.pan_fine` / `tilt_fine`, which no output path reads.
+    The Pan and Tilt fields carry two decimals instead (the fraction
+    reaches the fine channel since Stage 4), and the slider no longer
+    truncates a typed fraction. The model fields stay so old files
+    round-trip. Tests: `tests/unit/test_movement_dialog_position.py`.

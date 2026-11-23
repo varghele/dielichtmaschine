@@ -506,8 +506,8 @@ class MovementBlock:
     end_time: float
     pan: float = 127.5  # 0-255 (center position for shapes, or static position)
     tilt: float = 127.5  # 0-255 (center position for shapes, or static position)
-    pan_fine: float = 0.0  # Fine adjustment
-    tilt_fine: float = 0.0  # Fine adjustment
+    pan_fine: float = 0.0  # Unused; kept so old files round-trip
+    tilt_fine: float = 0.0  # Unused; kept so old files round-trip
     speed: float = 255.0  # Movement speed (DMX)
 
     # Effect type and speed (similar to DimmerBlock)

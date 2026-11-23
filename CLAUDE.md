@@ -295,8 +295,11 @@ detail.)
   callbacks stay in solver convention). Physical pan/tilt rotate
   opposite-handed about the GDTF axes (hardware-verified on a Hero
   Spot 60). `.qxf` movers get the synthetic yoke
-  (`utils/yoke.fixture_yoke`) and the `.qxw` export aims like native
-  output (`export_aim_dmx`).
+  (`utils/yoke.fixture_yoke`). The `.qxw` export converts through the
+  arbiter's own `utils/yoke.wire_pan_tilt` (movement steps via
+  `convert_solver_dmx`, static aims via `export_aim_wire`), so it is
+  byte-identical to the wire; `scripts/yoke_parity_census.py` checks
+  that (docs/yoke-export-parity-plan.md).
 - The composable renderer is the default; `FIXTURE_RENDERER=legacy`
   and failed capability detection fall back to the legacy classes in
   `visualizer/renderer/fixtures.py`. `QLC_GDTF_MESHES=0` disables GDTF

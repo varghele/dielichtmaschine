@@ -548,7 +548,10 @@ class MovementBlockDialog(QDialog):
         self.pan_slider.setRange(0, 255)
         self.pan_spinbox = QDoubleSpinBox()
         self.pan_spinbox.setRange(0, 255)
-        self.pan_spinbox.setDecimals(1)
+        # Two decimals: a movement writes its pan/tilt at 16 bits where
+        # the mode has fine channels, so the fraction reaches the head
+        # (docs/yoke-export-parity-plan.md, Stage 4).
+        self.pan_spinbox.setDecimals(2)
         pan_row.addWidget(self.pan_slider, 1)
         pan_row.addWidget(self.pan_spinbox)
         center_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Pan:"), pan_row)
@@ -559,7 +562,7 @@ class MovementBlockDialog(QDialog):
         self.tilt_slider.setRange(0, 255)
         self.tilt_spinbox = QDoubleSpinBox()
         self.tilt_spinbox.setRange(0, 255)
-        self.tilt_spinbox.setDecimals(1)
+        self.tilt_spinbox.setDecimals(2)
         tilt_row.addWidget(self.tilt_slider, 1)
         tilt_row.addWidget(self.tilt_spinbox)
         center_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Tilt:"), tilt_row)
@@ -573,23 +576,6 @@ class MovementBlockDialog(QDialog):
 
         center_group.setLayout(center_layout)
         numeric_layout.addWidget(center_group)
-
-        # Fine adjustment controls
-        fine_group = QGroupBox(QCoreApplication.translate("MovementBlockDialog", "Fine Adjustment"))
-        fine_layout = QFormLayout()
-
-        self.pan_fine_spinbox = QDoubleSpinBox()
-        self.pan_fine_spinbox.setRange(0, 255)
-        self.pan_fine_spinbox.setDecimals(1)
-        fine_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Pan Fine:"), self.pan_fine_spinbox)
-
-        self.tilt_fine_spinbox = QDoubleSpinBox()
-        self.tilt_fine_spinbox.setRange(0, 255)
-        self.tilt_fine_spinbox.setDecimals(1)
-        fine_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Tilt Fine:"), self.tilt_fine_spinbox)
-
-        fine_group.setLayout(fine_layout)
-        numeric_layout.addWidget(fine_group)
 
         position_layout.addLayout(numeric_layout)
         position_group.setLayout(position_layout)
@@ -733,13 +719,18 @@ class MovementBlockDialog(QDialog):
     def _connect_signals(self):
         """Connect all widget signals."""
         # Pan/tilt slider/spinbox sync
-        self.pan_slider.valueChanged.connect(lambda v: self.pan_spinbox.setValue(v))
+        # The slider holds whole bytes, the spin box the fraction too: a
+        # slider step only overwrites the spin box when the whole byte
+        # differs, so typing 150.75 keeps its fraction.
+        self.pan_slider.valueChanged.connect(
+            lambda v: self._sync_spin_from_slider(self.pan_spinbox, v))
         self.pan_spinbox.valueChanged.connect(lambda v: self.pan_slider.setValue(int(v)))
-        self.pan_slider.valueChanged.connect(self._on_position_changed)
+        self.pan_spinbox.valueChanged.connect(self._on_position_changed)
 
-        self.tilt_slider.valueChanged.connect(lambda v: self.tilt_spinbox.setValue(v))
+        self.tilt_slider.valueChanged.connect(
+            lambda v: self._sync_spin_from_slider(self.tilt_spinbox, v))
         self.tilt_spinbox.valueChanged.connect(lambda v: self.tilt_slider.setValue(int(v)))
-        self.tilt_slider.valueChanged.connect(self._on_position_changed)
+        self.tilt_spinbox.valueChanged.connect(self._on_position_changed)
 
         # Amplitude slider/spinbox sync
         self.pan_amplitude_slider.valueChanged.connect(lambda v: self.pan_amplitude_spinbox.setValue(v / 10.0))
@@ -837,6 +828,13 @@ class MovementBlockDialog(QDialog):
         self.phase_slider.setEnabled(enabled)
         self.phase_spinbox.setEnabled(enabled)
 
+    @staticmethod
+    def _sync_spin_from_slider(spin, value):
+        """Slider -> spin box, keeping the spin box's fraction when its
+        whole byte already matches the slider."""
+        if int(spin.value()) != value:
+            spin.setValue(value)
+
     def _on_position_widget_changed(self, pan, tilt):
         """Handle position change from 2D widget."""
         self.pan_slider.blockSignals(True)
@@ -906,10 +904,8 @@ class MovementBlockDialog(QDialog):
         # Position
         self.pan_slider.setValue(int(self.block.pan))
         self.pan_spinbox.setValue(self.block.pan)
-        self.pan_fine_spinbox.setValue(self.block.pan_fine)
         self.tilt_slider.setValue(int(self.block.tilt))
         self.tilt_spinbox.setValue(self.block.tilt)
-        self.tilt_fine_spinbox.setValue(self.block.tilt_fine)
         self.pan_tilt_widget.set_position(self.block.pan, self.block.tilt)
 
         # Bounds
@@ -965,8 +961,6 @@ class MovementBlockDialog(QDialog):
             # Position
             "pan": kept_value(self.pan_spinbox, self.block.pan),
             "tilt": kept_value(self.tilt_spinbox, self.block.tilt),
-            "pan_fine": kept_value(self.pan_fine_spinbox, self.block.pan_fine),
-            "tilt_fine": kept_value(self.tilt_fine_spinbox, self.block.tilt_fine),
             # Bounds
             "pan_min": kept_value(self.pan_min_spinbox, self.block.pan_min),
             "pan_max": kept_value(self.pan_max_spinbox, self.block.pan_max),

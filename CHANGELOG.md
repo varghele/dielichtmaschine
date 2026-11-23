@@ -142,6 +142,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Changed
 
+- **The movement block editor drops its "Fine Adjustment" fields.**
+  Pan Fine and Tilt Fine were stored but never reached the output. Since
+  a movement writes its pan and tilt at 16 bits where the mode has fine
+  channels, the fraction of the Pan and Tilt fields is the fine
+  adjustment: they now carry two decimals, and moving the slider no
+  longer cuts a typed fraction back to the whole byte. Old files keep
+  their stored values. Tests: `tests/unit/test_movement_dialog_position.py`.
 - **Moving heads with fine channels aim at full 16-bit precision.** A
   movement block used to write only the coarse pan and tilt bytes, a
   whole step of about 2 degrees of pan on a 540 degree head; the fine

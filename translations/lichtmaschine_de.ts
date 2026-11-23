@@ -5410,7 +5410,7 @@ EBENE: die Bewegungsform auf dieser Bühnenfläche im Weltraum ausführen.</tran
       <translation>Ziel:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="822" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="801" />
       <location filename="..\timeline_ui\movement_block_dialog.py" line="515" />
       <source>When a target is selected, pan/tilt values are calculated
 automatically for each fixture based on its position and orientation.</source>
@@ -5423,107 +5423,125 @@ für jedes Fixture anhand von Position und Ausrichtung automatisch berechnet.</t
       <translation>Position &amp; Vorschau</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="568" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="571" />
       <location filename="..\timeline_ui\movement_block_dialog.py" line="540" />
       <source>Center Position</source>
       <translation>Mittelposition</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="554" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="557" />
       <source>Pan:</source>
       <translation>Pan:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="565" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="568" />
       <source>Tilt:</source>
       <translation>Tilt:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="578" />
-      <source>Fine Adjustment</source>
-      <translation>Feineinstellung</translation>
-    </message>
-    <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="584" />
-      <source>Pan Fine:</source>
-      <translation>Pan fein:</translation>
-    </message>
-    <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="589" />
-      <source>Tilt Fine:</source>
-      <translation>Tilt fein:</translation>
-    </message>
-    <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="599" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="585" />
       <source>Boundaries (Hard Limits)</source>
       <translation>Grenzen (harte Limits)</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="620" />
       <location filename="..\timeline_ui\movement_block_dialog.py" line="606" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="592" />
       <source>Min:</source>
       <translation>Min:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="625" />
       <location filename="..\timeline_ui\movement_block_dialog.py" line="611" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="597" />
       <source>Max:</source>
       <translation>Max:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="616" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="602" />
       <source>Pan Bounds:</source>
       <translation>Pan-Grenzen:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="630" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="616" />
       <source>Tilt Bounds:</source>
       <translation>Tilt-Grenzen:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="633" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="619" />
       <source>Reset to Full Range</source>
       <translation>Auf vollen Bereich zurücksetzen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="643" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="629" />
       <source>Amplitude (Effect Size)</source>
       <translation>Amplitude (Effektgröße)</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="657" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="643" />
       <source>Pan Amplitude:</source>
       <translation>Pan-Amplitude:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="668" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="654" />
       <source>Tilt Amplitude:</source>
       <translation>Tilt-Amplitude:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="676" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="662" />
       <source>Phase Offset</source>
       <translation>Phasenversatz</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="681" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="667" />
       <source>Enable phase offset between fixtures</source>
       <translation>Phasenversatz zwischen Fixtures aktivieren</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="695" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="681" />
       <source>Offset:</source>
       <translation>Versatz:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="702" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="688" />
       <source>Movement Options</source>
       <translation>Bewegungsoptionen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="715" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="701" />
       <source>Speed (DMX):</source>
       <translation>Geschwindigkeit (DMX):</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="782" />
+      <source>Fixtures will automatically point at '{0}'.
+Manual pan/tilt values serve as offsets for effects.</source>
+      <translation>Fixtures zeigen automatisch auf '{0}'.
+Manuelle Pan/Tilt-Werte dienen als Offsets für Effekte.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="788" />
+      <source>The movement shape runs on the stage's {0} face
+in world space; amplitude maps to metres on the plane.</source>
+      <translation>Die Bewegungsform läuft auf der Bühnenfläche {0}
+im Weltraum; die Amplitude entspricht Metern auf der Ebene.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="794" />
+      <source>Fixtures aim at the stored world point (set via the
+Stage tab's AIM click). Pan/tilt values stay as fallback.</source>
+      <translation>Fixtures zielen auf den gespeicherten Weltpunkt (gesetzt per
+AIM-Klick im Bühnen-Tab). Pan/Tilt-Werte bleiben als Fallback.</translation>
+    </message>
+    <message>
+      <source>Fine Adjustment</source>
+      <translation type="vanished">Feineinstellung</translation>
+    </message>
+    <message>
+      <source>Pan Fine:</source>
+      <translation type="vanished">Pan fein:</translation>
+    </message>
+    <message>
+      <source>Tilt Fine:</source>
+      <translation type="vanished">Tilt fein:</translation>
     </message>
     <message>
       <source>Interpolate from previous position</source>
@@ -5534,27 +5552,6 @@ für jedes Fixture anhand von Position und Ausrichtung automatisch berechnet.</t
 position to this block's position during any gap before this block.</source>
       <translation type="vanished">Wenn aktiv, bewegt sich das Fixture in einer Lücke vor diesem Block
 allmählich von seiner vorherigen Position zur Position dieses Blocks.</translation>
-    </message>
-    <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="803" />
-      <source>Fixtures will automatically point at '{0}'.
-Manual pan/tilt values serve as offsets for effects.</source>
-      <translation>Fixtures zeigen automatisch auf '{0}'.
-Manuelle Pan/Tilt-Werte dienen als Offsets für Effekte.</translation>
-    </message>
-    <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="809" />
-      <source>The movement shape runs on the stage's {0} face
-in world space; amplitude maps to metres on the plane.</source>
-      <translation>Die Bewegungsform läuft auf der Bühnenfläche {0}
-im Weltraum; die Amplitude entspricht Metern auf der Ebene.</translation>
-    </message>
-    <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="815" />
-      <source>Fixtures aim at the stored world point (set via the
-Stage tab's AIM click). Pan/tilt values stay as fallback.</source>
-      <translation>Fixtures zielen auf den gespeicherten Weltpunkt (gesetzt per
-AIM-Klick im Bühnen-Tab). Pan/Tilt-Werte bleiben als Fallback.</translation>
     </message>
   </context>
   <context>
@@ -9003,52 +9000,52 @@ Die Konfiguration speichern, damit Audio beim nächsten Laden unter &lt;config_d
   <context>
     <name>UndoCommands</name>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="54" />
+      <location filename="..\timeline_ui\undo_commands.py" line="74" />
       <source>Insert Riff</source>
       <translation>Riff einfügen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="120" />
+      <location filename="..\timeline_ui\undo_commands.py" line="138" />
       <source>Delete Block</source>
       <translation>Block löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="167" />
+      <location filename="..\timeline_ui\undo_commands.py" line="185" />
       <source>Move Block</source>
       <translation>Block verschieben</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="232" />
+      <location filename="..\timeline_ui\undo_commands.py" line="250" />
       <source>Trim Block</source>
       <translation>Block trimmen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="279" />
+      <location filename="..\timeline_ui\undo_commands.py" line="297" />
       <source>Resize Block</source>
       <translation>Blockgröße ändern</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="320" />
+      <location filename="..\timeline_ui\undo_commands.py" line="338" />
       <source>Add Lane</source>
       <translation>Lane hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="350" />
+      <location filename="..\timeline_ui\undo_commands.py" line="368" />
       <source>Remove Lane</source>
       <translation>Lane entfernen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="377" />
+      <location filename="..\timeline_ui\undo_commands.py" line="395" />
       <source>Add Block</source>
       <translation>Block hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="411" />
+      <location filename="..\timeline_ui\undo_commands.py" line="431" />
       <source>Edit Sublane Block</source>
       <translation>Sublane-Block bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\undo_commands.py" line="446" />
+      <location filename="..\timeline_ui\undo_commands.py" line="466" />
       <source>Add Sublane Block</source>
       <translation>Sublane-Block hinzufügen</translation>
     </message>
