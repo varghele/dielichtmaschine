@@ -3113,6 +3113,7 @@ class LiveTab(BaseTab):
 
         flash = QPushButton(QCoreApplication.translate("LiveTab", "FLASH"))
         flash.setProperty("role", "output-select")
+        flash.setProperty("density", "performance")
         flash.setFont(mono_font(8, QFont.Weight.Medium))
         flash.setCursor(Qt.CursorShape.PointingHandCursor)
         flash.setToolTip(QCoreApplication.translate(
@@ -3399,8 +3400,8 @@ class LiveTab(BaseTab):
         return row
 
     def _refresh_playback_rows(self) -> None:
-        """Rebuild the ACTIVE PLAYBACKS stack and the NEXT UP queue rows
-        from state. In SHOW mode a pinned show row leads the stack; the
+        """Rebuild the ACTIVE PLAYBACKS stack (newest first) and the NEXT
+        UP queue rows (next first) from state. In SHOW mode a pinned show row leads the stack; the
         empty hints show when nothing runs (LIVE mode) / nothing is
         queued; GO is enabled only with a queue head to fire."""
         state = self.state
@@ -3411,7 +3412,7 @@ class LiveTab(BaseTab):
         self._pinned_show_marker = None
         if state.mode == "show":
             self._playbacks_box.addWidget(self._make_pinned_show_row())
-        for index, record in enumerate(state.running):
+        for index, record in reversed(list(enumerate(state.running))):
             self._playbacks_box.addWidget(
                 self._make_running_row(index, record))
         self._active_playbacks_label.setVisible(

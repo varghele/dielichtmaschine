@@ -1500,6 +1500,16 @@ class TestRunningStack:
         for btn in live_tab._kill_buttons:
             assert btn.property("role") == "destructive"
 
+    def test_the_newest_playback_is_on_top(self, live_tab):
+        """User decision 2026-12-23. The buttons act on their own row."""
+        live_tab.state.toggle_group("Movers")
+        live_tab.state.stage_intensity("intensity/Pulse")
+        live_tab.state.set_scene("looks/Warm Wash")
+        assert [r["kind"] for r in live_tab.state.running] == [
+            "intensity", "scene"]
+        live_tab._kill_buttons[0].click()
+        assert [r["kind"] for r in live_tab.state.running] == ["intensity"]
+
     def test_kill_removes_record_and_releases_its_groups(self, live_tab):
         live_tab.state.toggle_group("Movers")
         live_tab.state.stage_intensity("intensity/Pulse")
