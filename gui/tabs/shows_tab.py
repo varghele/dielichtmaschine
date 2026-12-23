@@ -8,7 +8,7 @@ _audio_logger = logging.getLogger("shows.audio")
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QComboBox, QPushButton,
                              QLabel, QSlider, QWidget,
                              QSplitter, QMessageBox,
-                             QApplication, QDialog, QButtonGroup, QMenu)
+                             QDialog, QButtonGroup, QMenu)
 from PyQt6.QtCore import QCoreApplication, Qt, QTimer, QEvent, QPoint, QRect
 from PyQt6.QtGui import QShortcut, QKeySequence, QActionGroup
 from config.models import Configuration, Song, TimelineData
@@ -171,6 +171,10 @@ class ShowsTab(BaseTab):
         self.playhead_position = 0.0
         self._is_activating = False
         self._config_dirty = True
+        # A song load must not start inside another one: the inner lanes
+        # and the outer lanes would end up in the same timeline.
+        self._loading_song = False
+        self._queued_song = None
 
         # Song audio: the shared pygame player once this tab has opened
         # it (lazy, on first play). Only drive it while it is ours
@@ -1261,7 +1265,26 @@ class ShowsTab(BaseTab):
                 _audio_logger.warning(f"Failed to load audio into the player: {e}", exc_info=True)
 
     def _load_show(self, show_name: str):
-        """Load show into timeline."""
+        """Load show into timeline. Requested while a load is running,
+        the song is opened right after it (the last request wins)."""
+        if self._loading_song:
+            self._queued_song = show_name
+            return
+        self._loading_song = True
+        try:
+            self._build_song(show_name)
+            while self._queued_song is not None:
+                show_name, self._queued_song = self._queued_song, None
+                self._build_song(show_name)
+        finally:
+            self._loading_song = False
+            self._queued_song = None
+
+    def _build_song(self, show_name: str):
+        """Tear the timeline down and build it for ``show_name``. Runs
+        only from _load_show and never pumps events: a key press or wheel
+        step handled in here would switch songs on a half-built timeline,
+        and saving that empties the song (#41, review 2026-12)."""
         # Stop playback
         self._stop_playback()
 
@@ -1296,12 +1319,10 @@ class ShowsTab(BaseTab):
         total_duration = self.song_structure.get_total_duration() if self.song_structure else 0
         self.total_time_label.setText(f"/ {self._format_time(total_duration)}")
 
-        # Clear and rebuild light lanes. Drain deferred deletes from the
-        # previous show's lane widgets BEFORE adding new ones - otherwise a
-        # pending deleteLater can fire mid-rebuild and leave the layout
-        # half-built with a phantom row from the old show.
+        # Clear and rebuild light lanes. The old lane widgets are hidden
+        # and detached at once; their deleteLater runs from the event loop
+        # after this method, so it cannot hit the half-built layout.
         self._clear_light_lanes()
-        QApplication.processEvents()
 
         if show.timeline_data:
             # Load audio file if available, or clear if not
@@ -1854,6 +1875,8 @@ class ShowsTab(BaseTab):
 
     def save_to_config(self):
         """Save timeline state to configuration."""
+        if self._loading_song:
+            return   # half-built timeline: nothing to save yet
         if not self.current_song_name or self.current_song_name not in self.config.songs:
             return
 

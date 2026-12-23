@@ -192,6 +192,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the song was silent after a reboot or on another PC. Checking a project's
   identity for these screens now leaves the project untouched. Saved morph
   plans and pre-flight checklists stay valid.
+- **Stepping quickly through the song selector no longer empties songs.**
+  A second key press or wheel step while a song was still opening on the
+  Shows tab stored the half-built, empty timeline in that song.
 
 ### Removed
 

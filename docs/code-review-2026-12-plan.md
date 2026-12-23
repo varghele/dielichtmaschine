@@ -14,6 +14,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 
 - 2026-12-23: plan written, fixes of the high findings started.
 - 2026-12-23: #5 done, `fix(morph): config_hash and the autosave fallback leave the live project's location alone`. New `Configuration.write_copy` (same bytes as `save`, so the hash is unchanged). Tests: `tests/e2e/test_project_file_safety.py::TestConfigHashLeavesTheProjectAlone`.
+- 2026-12-23: #41 done, `fix(shows): opening a song never handles input on a half-built timeline`. The load no longer pumps events, and a load requested during a load runs after it. Tests: `tests/e2e/test_shows_tab_sync.py::TestSteppingThroughTheSelector`.
 
 ## high (20)
 
