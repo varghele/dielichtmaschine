@@ -31,7 +31,7 @@ from timeline_ui.light_block_widget import (bar_range_label,
 from gui.icons import line_icon, shell_icon
 from gui.theme_style import active_theme_name
 from gui.typography import DisplayLabel, MicroLabel, mono_font
-from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
+from gui.ui_metrics import TOOLBAR_BTN_WIDTH
 from timeline_ui.locking import flash_locked
 from timeline_ui.selection_manager import SelectionManager
 from timeline_ui.selection_overlay import SelectionOverlay

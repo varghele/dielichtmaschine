@@ -21,6 +21,7 @@ from PyQt6.QtCore import Qt, pyqtSignal, QCoreApplication
 from config.models import Configuration, Universe
 from gui.theme_style import active_tokens
 from gui.theme_tokens import PAINTED
+from gui.ui_metrics import ACTION_STRIP_HEIGHT
 from utils.dmx_device_detection import (
     get_device_display_names, get_device_port_by_display_name,
 )
@@ -28,11 +29,8 @@ from .base_tab import BaseTab
 
 logger = logging.getLogger(__name__)
 
-# Kept for import compatibility (FixturesTab and tests import these).
+# Kept for import compatibility.
 _DISABLED_FG = QBrush(QColor(PAINTED["disabled_cell_text"]))
-TOOLBAR_BTN_WIDTH = 40
-TOOLBAR_BTN_SIZE = TOOLBAR_BTN_WIDTH
-_TOOLBAR_BTN_WIDTH = TOOLBAR_BTN_WIDTH
 
 PROTOCOLS = ("ArtNet", "E1.31", "DMX USB")
 
@@ -296,7 +294,7 @@ class ConfigurationTab(BaseTab):
         # between the two tabs. No tab title: the shell subnav names the
         # screen (reference 03).
         strip = QtWidgets.QWidget()
-        strip.setFixedHeight(38)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         strip_row = QtWidgets.QHBoxLayout(strip)
         strip_row.setContentsMargins(16, 0, 16, 0)
         strip_row.setSpacing(12)

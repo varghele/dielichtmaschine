@@ -49,6 +49,9 @@ from utils.app_settings import app_settings
 from config.models import Configuration, primary_group_name
 from .base_tab import BaseTab
 from gui.theme_style import active_tokens, bind_style, unbind_style
+from gui.ui_metrics import (
+    ACTION_STRIP_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
+)
 from gui.StageView import StageView
 from gui.stage_items import FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
@@ -59,12 +62,10 @@ logger = logging.getLogger(__name__)
 # Reference column widths.
 LIBRARY_WIDTH = 260
 RIGHT_COLUMN_WIDTH = 448
-STRIP_HEIGHT = 38
 
 #: clicking within this radius (metres) of an existing mark selects it
 #: instead of stacking a near-duplicate on top of it
 MARK_SNAP_M = 0.5
-PREVIEW_HEADER_HEIGHT = 30
 
 # The stage-element kinds the reference screen shows first, in its
 # order. Every other catalog kind follows so the palette keeps its full
@@ -357,7 +358,7 @@ class StageTab(BaseTab):
         strip.setObjectName("StageActionStrip")
         strip.setProperty("role", "tab-page")
         strip.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        strip.setFixedHeight(STRIP_HEIGHT)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         strip_row = QtWidgets.QHBoxLayout(strip)
         strip_row.setContentsMargins(16, 0, 16, 0)
         strip_row.setSpacing(8)
@@ -748,7 +749,6 @@ class StageTab(BaseTab):
         # -- MARKS: named reference points on the plan, managed like the
         # LAYERS list below - select and press Delete or right-click to
         # remove, double-click or Rename to rename.
-        from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
         # No inner card or repeated caption: the collapsible section header
         # already says MARKS, so the list and buttons sit straight in it.
         marks_section = subsection(QCoreApplication.translate(
@@ -1127,7 +1127,7 @@ class StageTab(BaseTab):
         column_layout.setSpacing(0)
 
         header = QtWidgets.QWidget()
-        header.setFixedHeight(PREVIEW_HEADER_HEIGHT)
+        header.setFixedHeight(PANE_HEADER_HEIGHT)
         header_row = QtWidgets.QHBoxLayout(header)
         header_row.setContentsMargins(14, 0, 10, 0)
         header_row.setSpacing(10)

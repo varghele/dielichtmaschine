@@ -770,8 +770,10 @@ class TestActionStrip:
         tab.deleteLater()
 
     def test_strip_height(self, tab):
-        from gui.tabs.stage_tab import STRIP_HEIGHT
-        assert STRIP_HEIGHT == 38
+        from PyQt6.QtWidgets import QWidget
+        from gui.ui_metrics import ACTION_STRIP_HEIGHT
+        strip = tab.findChild(QWidget, "StageActionStrip")
+        assert strip.height() == ACTION_STRIP_HEIGHT == 38
 
     def test_active_chip_is_accent_filled_not_just_bordered(self, tab):
         """The chip wears role="segment"; the theme's rule fills the

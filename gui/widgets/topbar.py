@@ -1,6 +1,6 @@
 """North Star shell chrome: the 48px topbar and the section subnav.
 
-Anatomy (docs/design/README.md, "App-Struktur"):
+Anatomy (docs/design/README.md, "App-Struktur", history):
 left the rotor glyph + DIE LICHTMASCHINE wordmark, then the section
 tabs (SETUP · SHOW · LIVE), on the right 30x30 icon buttons, the
 config filename in mono, and the output status chips. Below it a
@@ -24,6 +24,9 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.typography import MicroLabel, display_font
+from gui.ui_metrics import (
+    SUBNAV_HEIGHT, TEXT_ACTION, TEXT_TITLE, TOPBAR_HEIGHT,
+)
 from utils.app_identity import APP_WORDMARK, app_icon_path
 
 
@@ -82,8 +85,8 @@ class NavButton(QPushButton):
         self.setProperty("role", "nav")
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFont(display_font(13, QFont.Weight.Bold, tracking_em=0.08))
-        self.setFixedHeight(48)
+        self.setFont(display_font(TEXT_TITLE, QFont.Weight.Bold, tracking_em=0.08))
+        self.setFixedHeight(TOPBAR_HEIGHT)
 
 
 class SubNavButton(QPushButton):
@@ -94,8 +97,9 @@ class SubNavButton(QPushButton):
         self.setProperty("role", "subnav")
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFont(display_font(11, QFont.Weight.DemiBold, tracking_em=0.08))
-        self.setFixedHeight(30)
+        self.setFont(display_font(TEXT_ACTION, QFont.Weight.DemiBold,
+                                  tracking_em=0.08))
+        self.setFixedHeight(SUBNAV_HEIGHT)
 
 
 class TopBarIconButton(QToolButton):
@@ -151,7 +155,7 @@ class TopBar(QWidget):
     def __init__(self, sections, parent=None):
         super().__init__(parent)
         self.setObjectName("TopBar")
-        self.setFixedHeight(48)
+        self.setFixedHeight(TOPBAR_HEIGHT)
         self._sections = list(sections)
         self._buttons = {}
 
@@ -234,7 +238,7 @@ class SubNav(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("SubNav")
-        self.setFixedHeight(30)
+        self.setFixedHeight(SUBNAV_HEIGHT)
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(12, 0, 12, 0)
         self._layout.setSpacing(2)

@@ -74,6 +74,9 @@ from gui.fonts import FONT_MONO
 from gui.theme_style import active_theme_name, active_tokens, bind_style
 from gui.icons import shell_icon
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
+from gui.ui_metrics import (
+    HERO_BTN_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
+)
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from auto.engine import AutoShowEngine
 from auto.dmx_output import AutoDMXController
@@ -99,7 +102,6 @@ METER_BAR_SIZE = (110, 10)
 INTENSITY_BAR_SIZE = (120, 8)
 COLOR_WHEEL_BUTTON_SIZE = 34
 SWATCH_SIZE = 26
-PANE_HEADER_HEIGHT = 30
 
 # Data colors. Group fallbacks mirror the Fixtures screen palette; the
 # vocals meter takes the reference's cyan (a data color, not a token).
@@ -799,7 +801,7 @@ class AutoTab(BaseTab):
         self._fill_btn.setProperty("role", "cta-accent")
         self._fill_btn.setFont(display_font(20, QFont.Weight.ExtraBold,
                                             tracking_em=0.1))
-        self._fill_btn.setFixedHeight(66)
+        self._fill_btn.setFixedHeight(HERO_BTN_HEIGHT)
         self._fill_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._fill_btn.setStyleSheet(
             'QPushButton[role="cta-accent"] { padding: 20px 44px; }')
@@ -815,7 +817,7 @@ class AutoTab(BaseTab):
             button.setProperty("role", "cta-outline")
             button.setFont(display_font(15, QFont.Weight.Bold,
                                         tracking_em=0.08))
-            button.setFixedHeight(66)
+            button.setFixedHeight(HERO_BTN_HEIGHT)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setStyleSheet("QPushButton { padding: 20px 30px; }")
             actions.addWidget(button)
@@ -940,7 +942,6 @@ class AutoTab(BaseTab):
     # -- Right panel: preview, log, readouts, setup -------------------------
 
     def _build_right_panel(self) -> QWidget:
-        from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
 
         panel = QWidget()
         panel.setObjectName("AutoPreviewPanel")

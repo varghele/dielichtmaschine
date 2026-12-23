@@ -486,7 +486,7 @@ def test_an_imported_group_colour_wins_over_the_remembered_one(
 
 
 def test_group_add_button_exists(qapp, sample_configuration):
-    from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
+    from gui.ui_metrics import TOOLBAR_BTN_WIDTH
 
     tab = _make_tab(qapp, sample_configuration)
     try:

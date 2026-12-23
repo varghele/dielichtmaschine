@@ -1,7 +1,7 @@
 """Brand typography helpers.
 
 The North Star design uses three text voices (see
-docs/design/README.md, "Typografie"):
+docs/design/GUIDE.md, "Type"):
 
 - display: Barlow Condensed 600-800, ALL CAPS, tracked 0.04-0.12em -
   headlines, tab labels, panel titles
@@ -19,6 +19,7 @@ from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QLabel
 
 from gui.fonts import FONT_DISPLAY, FONT_MONO
+from gui.ui_metrics import TEXT_HEADLINE, TEXT_MICRO
 
 
 def _apply_tracking(font: QFont, tracking_em: float) -> QFont:
@@ -57,7 +58,7 @@ class _CapsLabel(QLabel):
 class DisplayLabel(_CapsLabel):
     """Condensed-caps display text (headlines, panel titles, wordmark)."""
 
-    def __init__(self, text: str = "", point_size: int = 15,
+    def __init__(self, text: str = "", point_size: int = TEXT_HEADLINE,
                  weight: QFont.Weight = QFont.Weight.DemiBold,
                  tracking_em: float = 0.06, parent=None):
         super().__init__(parent)
@@ -69,7 +70,7 @@ class DisplayLabel(_CapsLabel):
 class MicroLabel(_CapsLabel):
     """Tiny tracked mono caps (BPM/DMX tags, filenames, status text)."""
 
-    def __init__(self, text: str = "", point_size: int = 8,
+    def __init__(self, text: str = "", point_size: int = TEXT_MICRO,
                  weight: QFont.Weight = QFont.Weight.Medium,
                  tracking_em: float = 0.12, parent=None):
         super().__init__(parent)

@@ -152,10 +152,11 @@ class Ui_MainWindow(object):
         # 26px mono status strip: contextual hint left, version right.
         # showMessage() still works for transient messages (saves etc.).
         from gui.typography import MicroLabel
+        from gui.ui_metrics import STATUS_STRIP_HEIGHT
         from utils.app_identity import APP_VERSION
 
         self.statusbar = QtWidgets.QStatusBar(parent=MainWindow)
-        self.statusbar.setFixedHeight(26)
+        self.statusbar.setFixedHeight(STATUS_STRIP_HEIGHT)
         self.statusbar.setSizeGripEnabled(False)
         self.status_hint = MicroLabel(
             QtCore.QCoreApplication.translate("Shell", "Ready"),

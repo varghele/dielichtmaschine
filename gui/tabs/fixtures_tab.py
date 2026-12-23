@@ -52,6 +52,9 @@ from config.models import (
 )
 from gui.theme_tokens import THEMES
 from gui.theme_style import active_tokens
+from gui.ui_metrics import (
+    ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT, TOOLBAR_BTN_WIDTH,
+)
 from utils.fixture_utils import get_cached_fixture_definitions
 from utils.dmx_conflicts import (
     AddressConflict,
@@ -501,7 +504,7 @@ class FixturesTab(BaseTab):
 
         # -- Action strip (38px): conflict chip left, accent CTA right --
         strip = QtWidgets.QWidget()
-        strip.setFixedHeight(38)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         strip_row = QtWidgets.QHBoxLayout(strip)
         strip_row.setContentsMargins(16, 0, 16, 0)
         strip_row.setSpacing(12)
@@ -543,7 +546,7 @@ class FixturesTab(BaseTab):
 
         # -- Status strip: counts + per-universe usage --------------------
         status = QtWidgets.QWidget()
-        status.setFixedHeight(26)
+        status.setFixedHeight(STATUS_STRIP_HEIGHT)
         status_row = QtWidgets.QHBoxLayout(status)
         status_row.setContentsMargins(16, 0, 16, 0)
         status_row.setSpacing(24)
@@ -561,7 +564,6 @@ class FixturesTab(BaseTab):
     def _build_groups_panel(self) -> QtWidgets.QWidget:
         """The 280px GROUPS panel (reference left column)."""
         from gui.typography import MicroLabel
-        from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
 
         panel = QtWidgets.QWidget()
         panel.setObjectName("GroupsPanel")

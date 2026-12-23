@@ -83,6 +83,7 @@ from config.models import (Configuration, Song, ShowPart, TimelineData,
                            SetlistEntry)
 from gui.theme_style import active_tokens, bind_style, ink_on, unbind_style
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
+from gui.ui_metrics import ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT
 from gui.widgets.chip import Chip
 from timeline.song_structure import SongStructure
 from utils import user_warnings
@@ -1115,7 +1116,7 @@ class StructureTab(BaseTab):
         """
         strip = QWidget()
         strip.setObjectName("StructureActionStrip")
-        strip.setFixedHeight(38)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         row = QHBoxLayout(strip)
         row.setContentsMargins(16, 0, 16, 0)
         row.setSpacing(10)
@@ -1211,7 +1212,7 @@ class StructureTab(BaseTab):
         """26px mono footer: "N PARTS · N BARS · mm:ss"."""
         strip = QWidget()
         strip.setObjectName("StructureStatusStrip")
-        strip.setFixedHeight(26)
+        strip.setFixedHeight(STATUS_STRIP_HEIGHT)
         row = QHBoxLayout(strip)
         row.setContentsMargins(16, 0, 16, 0)
         row.setSpacing(24)

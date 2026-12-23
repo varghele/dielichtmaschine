@@ -13,15 +13,13 @@ from PyQt6.QtWidgets import (
     QAbstractItemView, QHeaderView, QTableView, QTableWidget,
 )
 
-
-_DEFAULT_ROW_HEIGHT = 32
-_DEFAULT_HEADER_HEIGHT = 36
+from gui.ui_metrics import TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT
 
 
 def apply_modern_table_style(
     table,
-    row_height: int = _DEFAULT_ROW_HEIGHT,
-    header_height: int = _DEFAULT_HEADER_HEIGHT,
+    row_height: int = TABLE_ROW_HEIGHT,
+    header_height: int = TABLE_HEADER_HEIGHT,
     select_rows: bool = True,
 ) -> None:
     """Apply consistent modern-look settings to a QTableView/QTableWidget.
