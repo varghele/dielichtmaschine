@@ -474,6 +474,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   standalone visualizer gets edits from the Fixtures tab without a detour
   over the Stage tab.
 
+- **The standalone visualizer shows the open project.** After opening
+  another project the viewer could keep the old rig: always when the feed
+  had been stopped in between, and also for projects without songs.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

@@ -91,6 +91,33 @@ class TestPatchEdits:
         assert viewer.shows({"P1": (1, 7)})
 
 
+class TestProjectSwitch:
+    """#77"""
+
+    @staticmethod
+    def _other(songs):
+        config = make_config([par("X1", 51)])
+        if not songs:
+            config.songs.clear()
+            config.setlist.entries.clear()
+        return config
+
+    @pytest.mark.parametrize("songs", [True, False])
+    def test_while_the_feed_runs(self, feed, songs):
+        feed.shows_tab.toggle_tcp()
+        viewer = feed.connect_viewer()
+        assert viewer.shows({"P1": (1, 0)})
+        open_config(feed, self._other(songs))
+        assert viewer.shows({"X1": (51, 0)})
+
+    def test_while_it_is_stopped(self, feed):
+        feed.shows_tab.toggle_tcp()
+        feed.shows_tab.toggle_tcp()
+        open_config(feed, self._other(songs=False))
+        feed.shows_tab.toggle_tcp()
+        assert feed.connect_viewer().shows({"X1": (51, 0)})
+
+
 class _NoSender:
     def __init__(self, target_ip="", target_port=6454):
         self.target_ip = target_ip

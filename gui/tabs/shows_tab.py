@@ -2556,6 +2556,8 @@ class ShowsTab(BaseTab):
             if self.tcp_server is None:
                 self._init_tcp_server()
             elif self.tcp_server and not self.tcp_server.is_running():
+                # The project may be another one than last time.
+                self.tcp_server.update_config(self.config)
                 self.tcp_server.start()
         else:
             # Stop server

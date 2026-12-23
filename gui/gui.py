@@ -909,6 +909,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         # Repaint all three embedded 3D previews with the new fixture set.
         self.on_visualizer_config_changed()
+        self.shows_tab.refresh_viewer_feed()
 
         self._rebind_output(output_was_on)
 
