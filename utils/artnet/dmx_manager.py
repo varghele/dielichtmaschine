@@ -766,10 +766,12 @@ class DMXManager:
                  if hasattr(m, '_segment_intensities')]
         if not stale:
             return
+        # Read once: Auto's FILL NOW ends blocks from the UI thread.
+        running = [active.get('dimmer')
+                   for active in list(self.active_blocks.values())]
         dimmed = {id(channel_map_of(self.fixture_maps, fixture))
-                  for active in list(self.active_blocks.values())
-                  if active.get('dimmer')
-                  for fixture in active['dimmer'][0]}
+                  for dimmer in running if dimmer
+                  for fixture in dimmer[0]}
         for fixture_map in stale:
             if id(fixture_map) not in dimmed:
                 del fixture_map._segment_intensities

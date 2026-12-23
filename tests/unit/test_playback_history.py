@@ -83,3 +83,22 @@ def test_colour_block_outlasts_its_dimmer_block(bar_rig, effect, lanes):
     # a lane below the colour's.
     assert any(min(frame) < 255 for frame in during[1:])
     assert _reds(player, bars, 3.0) == sought
+
+
+def test_a_dimmer_block_ended_from_another_thread_mid_frame(bar_rig):
+    """Auto's FILL NOW ends the blocks on the UI thread while the output
+    thread renders: that frame must still come out."""
+    config, bars = bar_rig
+    player = _player(config, [_lane("Both", bars, "strobe", True)])
+    _reds(player, bars, 1.0)
+    manager = player.dmx_manager
+
+    class EndedAfterTheFirstLook(dict):
+        def get(self, key, default=None):
+            value = super().get(key, default)
+            self.pop(key, None)
+            return value
+    for key, active in list(manager.active_blocks.items()):
+        manager.active_blocks[key] = EndedAfterTheFirstLook(active)
+    manager.update_dmx(1.1)
+    assert any(manager.dmx_touched[bars[0].universe])
