@@ -81,6 +81,7 @@ PART_MIME_TYPE = "application/x-lichtmaschine-part"
 SETLIST_MIME_TYPE = "application/x-lichtmaschine-setlist-entry"
 from config.models import (Configuration, Song, ShowPart, TimelineData,
                            SetlistEntry)
+from gui.group_palette import GROUP_PALETTE
 from gui.theme_style import active_tokens, bind_style, ink_on, unbind_style
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.ui_metrics import ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT
@@ -144,12 +145,6 @@ def vocal_words(vocal_presence: float) -> str:
         return QCoreApplication.translate("StructureTab", "PRESENT")
     return QCoreApplication.translate("StructureTab", "ABSENT")
 
-
-# Data-colour fallback palette for song colour edges: the group palette
-# the Auto / Stage / Live screens share (gui/tabs/live_tab.py
-# GROUP_PALETTE). Used when a song has no parts to borrow a colour from.
-SONG_COLOR_PALETTE = ("#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-                      "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299")
 
 _NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F",
                "F#", "G", "G#", "A", "A#", "B")
@@ -242,7 +237,7 @@ def song_edge_color(name: str, song=None) -> str:
         if tint.isValid():
             return tint.name()
     index = zlib.crc32((name or "").encode("utf-8"))
-    return SONG_COLOR_PALETTE[index % len(SONG_COLOR_PALETTE)]
+    return GROUP_PALETTE[index % len(GROUP_PALETTE)]
 
 
 class StatTile(QFrame):

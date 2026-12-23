@@ -72,6 +72,7 @@ from audio.realtime_spectral import RealtimeSpectralAnalyzer, LiveFeatureFrame
 from gui.live_feature_bridge import LiveFeatureBridge
 from gui.fonts import FONT_MONO
 from gui.theme_style import active_theme_name, active_tokens, bind_style
+from gui.group_palette import group_color
 from gui.icons import shell_icon
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.ui_metrics import (
@@ -103,12 +104,7 @@ INTENSITY_BAR_SIZE = (120, 8)
 COLOR_WHEEL_BUTTON_SIZE = 34
 SWATCH_SIZE = 26
 
-# Data colors. Group fallbacks mirror the Fixtures screen palette; the
-# vocals meter takes the reference's cyan (a data color, not a token).
-GROUP_PALETTE = (
-    "#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-    "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299",
-)
+# The vocals meter takes the reference's cyan (a data color, not a token).
 VOCAL_COLOR = "#4ECBD4"
 # The raw input level meter (what the mic delivers, post-gain): amber,
 # first in the meter row - signal-chain order, input feeds analysis.
@@ -1284,13 +1280,6 @@ class AutoTab(BaseTab):
 
         self._rebuild_group_rows(group_names)
 
-    def _group_color(self, index: int, group_name: str) -> str:
-        group = self.config.groups.get(group_name)
-        saved = getattr(group, "color", None) if group is not None else None
-        if saved and saved != "#808080" and QColor(saved).isValid():
-            return QColor(saved).name()
-        return GROUP_PALETTE[index % len(GROUP_PALETTE)]
-
     def _rebuild_group_rows(self, group_names) -> None:
         while self._groups_layout.count() > 1:
             item = self._groups_layout.takeAt(0)
@@ -1302,7 +1291,7 @@ class AutoTab(BaseTab):
 
         submaster_values = self._submasters.get_values()
         for index, name in enumerate(group_names):
-            color = self._group_color(index, name)
+            color = group_color(self.config, name, index)
             self._group_colors[name] = color
             row = _GroupRow(name, color, self._riff_prefix)
             row.mode_clicked.connect(self._on_mode_chip)

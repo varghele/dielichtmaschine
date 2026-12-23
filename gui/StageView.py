@@ -3,6 +3,7 @@ from math import cos, radians, sin
 from PyQt6 import QtWidgets, QtGui, QtCore
 from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
+from gui.group_palette import NO_GROUP_COLOR
 from gui.stage_items import FixtureItem, SpotItem
 from gui.theme_tokens import PAINTED
 from config.models import Spot, primary_group, primary_group_name
@@ -309,7 +310,7 @@ class StageView(QtWidgets.QGraphicsView):
         # Update fixtures
         if hasattr(self.config, 'fixtures'):
             for fixture in self.config.fixtures:
-                group_color = '#808080'
+                group_color = NO_GROUP_COLOR
                 group = None
                 if hasattr(self.config, 'groups'):
                     group = primary_group(self.config, fixture)

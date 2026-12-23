@@ -71,6 +71,7 @@ from PyQt6.QtWidgets import (
 
 from auto.bpm_detector import TapBPM
 from config.models import Configuration
+from gui.group_palette import NO_GROUP_COLOR, group_color
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.theme_style import active_tokens, ink_on
 from utils.artnet.live_layer import level_local
@@ -96,14 +97,6 @@ SWATCH_SIZE = 92
 
 #: Least width of a pool cell with a text label.
 LIBRARY_CELL_WIDTH = 84
-
-# Group fallback palette (mirrors the Auto / Stage screens) for groups
-# that carry the default gray or no color.
-GROUP_PALETTE = (
-    "#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-    "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299",
-)
-DEFAULT_GROUP_COLOR = "#808080"
 
 # COLOUR PALETTES pool: (id, label, primary, secondary). ``secondary`` is
 # None for a solid swatch and an rgb for a two-colour diagonal split. The
@@ -3030,13 +3023,6 @@ class LiveTab(BaseTab):
 
     # -- group rebuild ---------------------------------------------------
 
-    def _group_color(self, index: int, group_name: str) -> str:
-        group = self.config.groups.get(group_name)
-        saved = getattr(group, "color", None) if group is not None else None
-        if saved and saved != DEFAULT_GROUP_COLOR and QColor(saved).isValid():
-            return QColor(saved).name()
-        return GROUP_PALETTE[index % len(GROUP_PALETTE)]
-
     def _rebuild_groups(self) -> None:
         """Rebuild the SELECT tiles + submaster bank from ``config.groups``
         when what they show of the groups changed."""
@@ -3057,7 +3043,8 @@ class LiveTab(BaseTab):
 
         self._group_colors = {}
         for index, name in enumerate(group_names):
-            self._group_colors[name] = self._group_color(index, name)
+            self._group_colors[name] = group_color(
+                self.config, name, index)
 
         self._rebuild_select_tiles(group_names)
         self._rebuild_submaster_bank(group_names)
@@ -3444,7 +3431,7 @@ class LiveTab(BaseTab):
                 column = fader.parentWidget()
                 if column is not None:
                     self._restyle_submaster_column(
-                        column, self._group_colors.get(name, DEFAULT_GROUP_COLOR))
+                        column, self._group_colors.get(name, NO_GROUP_COLOR))
             # Re-tint the GRAND master column + divider in the new accent.
             accent = active_tokens()["accent"]
             if getattr(self, "_grand_column", None) is not None:

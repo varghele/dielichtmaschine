@@ -939,12 +939,12 @@ class TestRailTextHelpers:
         assert song_edge_color("X", song).lower() == "#4ecbd4"
 
     def test_song_edge_color_falls_back_to_stable_palette_pick(self):
-        from gui.tabs.structure_tab import song_edge_color, \
-            SONG_COLOR_PALETTE
+        from gui.group_palette import GROUP_PALETTE
+        from gui.tabs.structure_tab import song_edge_color
 
         empty = Song(name="X", parts=[], effects=[], timeline_data=None)
         color = song_edge_color("X", empty)
-        assert color in SONG_COLOR_PALETTE
+        assert color in GROUP_PALETTE
         assert color == song_edge_color("X", None)     # name-stable
         assert song_edge_color("X") == song_edge_color("X")
 

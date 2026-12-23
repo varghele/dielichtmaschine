@@ -51,6 +51,7 @@ from config.models import (
     primary_group_name,
 )
 from gui.dialog_buttons import dialog_buttons
+from gui.group_palette import GROUP_PALETTE, saved_group_color
 from gui.theme_tokens import THEMES
 from gui.theme_style import active_tokens
 from gui.ui_metrics import (
@@ -113,15 +114,6 @@ TYPE_LABELS = {
     "PIXELBAR": "PIXEL BAR",
     "SUNSTRIP": "SUNSTRIP",
 }
-
-# Group data colors, reference-flavoured (amber / cyan / magenta /
-# green / blue / terracotta / violet / gray). Saturated mid-tones so
-# they read as foreground text on the dark theme and as a tint at
-# GROUP_TINT_ALPHA on both themes.
-GROUP_PALETTE = (
-    "#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-    "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299",
-)
 
 LIGHTING_ROLES = ("", "wash", "key", "texture", "accent")
 
@@ -1079,13 +1071,13 @@ class FixturesTab(BaseTab):
     def _ensure_group_color(self, group_name: str) -> str:
         """The group's data color as '#rrggbb', assigning one if new.
 
-        Saved config colors win (unless the '#808080' default); new
+        Saved config colors win (unless it is the grey default); new
         groups take the next unused palette color. The chosen color is
         written back to the config group so every tab agrees.
         """
         group = self.config.groups.get(group_name)
-        saved = getattr(group, "color", None) if group else None
-        if saved and saved != "#808080" and QtGui.QColor(saved).isValid():
+        saved = saved_group_color(group)
+        if saved:
             # Also over a remembered one: an import may bring its own.
             color = QtGui.QColor(saved)
             self.group_colors[group_name] = color

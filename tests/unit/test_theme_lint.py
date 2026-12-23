@@ -85,8 +85,7 @@ def _in(scope, *literals):
     return {(lit, scope): literals.count(lit) for lit in literals}
 
 
-#: The default group/song data palette (the Fixtures-screen palette and
-#: its copies).
+#: The default group/song data palette.
 DATA_PALETTE = ("#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
                 "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299")
 
@@ -100,11 +99,10 @@ DATA_PALETTE = ("#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
 #: lane palette), so a value-only list would let those come back.
 HEX_ALLOWLIST = {
     # The group palette, and the "no colour set" group default.
-    "gui/tabs/fixtures_tab.py": {
+    "gui/group_palette.py": {
         **_in("GROUP_PALETTE", *DATA_PALETTE),
-        **_in("FixturesTab._ensure_group_color", "#808080")},
+        **_in("NO_GROUP_COLOR", "#808080")},
     "gui/tabs/structure_tab.py": {
-        **_in("SONG_COLOR_PALETTE", *DATA_PALETTE),
         # ColorButton: its default colour.
         **_in("ColorButton.__init__", "#FFFFFF"),
         # The default part colour of a new part / song.
@@ -112,17 +110,13 @@ HEX_ALLOWLIST = {
         **_in("StructureTab._add_new_part", "#4CAF50"),
         **_in("StructureTab._create_new_show", "#4CAF50")},
     "gui/tabs/auto_tab.py": {
-        **_in("GROUP_PALETTE", *DATA_PALETTE),
         **_in("VOCAL_COLOR", "#4ECBD4"),
         **_in("INPUT_LEVEL_COLOR", "#D9A441"),
-        **_in("AutoTab._group_color", "#808080"),
         # Colour-override presets + the hue-ring gradient (light colours).
         **_in("COLOR_PRESETS", "#FF2850", "#C95FD0", "#4ECBD4"),
         **_in("_ColorWheelButton.paintEvent", "#FF4040", "#F0562E",
               "#40FF70", "#40C8FF", "#8040FF", "#FF40C0", "#FF4040")},
     "gui/tabs/live_tab.py": {
-        **_in("GROUP_PALETTE", *DATA_PALETTE),
-        **_in("DEFAULT_GROUP_COLOR", "#808080"),
         # The busk COLOUR pool: light colours sent to fixtures.
         **_in("COLOUR_SWATCHES", "#FFFFFF", "#FFB43C", "#FF2850",
               "#C95FD0", "#4ECBD4", "#4060FF", "#40FF70", "#FF2850",
@@ -133,7 +127,6 @@ HEX_ALLOWLIST = {
         **_in("LANE_COLOURS", "#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
               "#F0562E", "#8D9299")},
     # Group data-colour default when a fixture's group has none.
-    "gui/StageView.py": _in("StageView.update_from_config", "#808080"),
     "visualizer/tcp/client.py": _in(
         "VisualizerTCPClient._handle_groups", "#808080"),
     # The initial black preview.
