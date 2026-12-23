@@ -869,6 +869,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.redo_action.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
         self.menuEdit.addAction(self.redo_action)
 
+        # Qt wires both straight to the stack, past the song lock. The
+        # actions keep their text and enabled state from it.
+        self.undo_action.triggered.disconnect()
+        self.undo_action.triggered.connect(
+            lambda: self._step_history(self.undo_stack.undo))
+        self.redo_action.triggered.disconnect()
+        self.redo_action.triggered.connect(
+            lambda: self._step_history(self.undo_stack.redo))
+
         # Connect clean state changed for save indicator (optional)
         self.undo_stack.cleanChanged.connect(self._on_undo_clean_changed)
 
@@ -878,6 +887,20 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.undo_stack.indexChanged.connect(self._on_undo_index_changed)
 
         self._init_autosave()
+
+    def _step_history(self, step) -> None:
+        """Undo or redo, unless the open song is locked. The stack only
+        ever holds commands of the song open on the Shows tab (opening
+        another one clears it), and it stays as it is until the unlock."""
+        shows_tab = getattr(self, "shows_tab", None)
+        if shows_tab is not None and shows_tab.is_current_song_locked():
+            self.statusBar().showMessage(
+                QCoreApplication.translate(
+                    "MainWindow", "The song \"{0}\" is locked: unlock it "
+                    "to undo or redo.").format(shows_tab.current_song_name),
+                6000)
+            return
+        step()
 
     def _on_undo_index_changed(self, _index: int) -> None:
         shows_tab = getattr(self, "shows_tab", None)

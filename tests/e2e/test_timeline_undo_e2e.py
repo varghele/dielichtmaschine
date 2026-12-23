@@ -1,6 +1,7 @@
 """Undo and redo on the Shows tab through the real MainWindow: deleting
 an effect with an empty undo stack, and commands whose lane was removed
-and restored in between (code review 2026-12: #44, #45)."""
+and restored in between (code review 2026-12: #44, #45); a
+locked song and the place of a restored lane."""
 from __future__ import annotations
 
 import sys
@@ -9,7 +10,7 @@ import pytest
 from PyQt6.QtCore import QEvent
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from tests.e2e.conftest import TAB_SHOWS, goto_tab
+from tests.e2e.conftest import TAB_SHOWS, TAB_STRUCTURE, goto_tab
 from tests.e2e.test_project_file_safety import project  # noqa: F401 (fixture)
 from tests.e2e.test_shows_tab_sync import (  # noqa: F401
     add_block, lane, songs)
@@ -147,3 +148,74 @@ def test_undoing_a_paste_removes_the_copy_not_its_equal(
     songs.undo_action.trigger()
     assert in_sync(songs) == [1]
     assert widget.lane.light_blocks[0] is original
+
+
+class TestLockedSong:
+    """Undo and redo leave a locked song alone and keep the history."""
+
+    @staticmethod
+    def _press(window, name):
+        """The key itself, wherever its shortcut lives."""
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtTest import QTest
+        window.show()
+        window.activateWindow()
+        QApplication.processEvents()
+        modifiers = Qt.KeyboardModifier.ControlModifier
+        action = getattr(window, f"{name}_action")
+        if "Shift" in action.shortcut().toString():
+            modifiers |= Qt.KeyboardModifier.ShiftModifier
+        key = Qt.Key.Key_Y if action.shortcut().toString().endswith("Y") \
+            else Qt.Key.Key_Z
+        QTest.keyClick(window, key, modifiers)
+        QApplication.processEvents()
+
+    @pytest.mark.parametrize("how", ["menu", "key"])
+    @pytest.mark.parametrize("lock_on", ["shows", "structure"])
+    def test_undo_and_redo_wait_for_the_unlock(
+            self, songs, tab, how, lock_on):  # noqa: F811
+        def step(name):
+            if how == "menu":
+                getattr(songs, f"{name}_action").trigger()
+            else:
+                self._press(songs, name)
+
+        def lock_chip():
+            if lock_on == "shows":
+                tab.lock_chip.click()
+                return
+            goto_tab(songs, TAB_STRUCTURE)
+            songs.structure_tab._load_show("A")
+            songs.structure_tab.lock_song_btn.click()
+
+        def lanes():
+            """On screen and in the song."""
+            return (len(tab.lane_widgets), len(
+                songs.config.songs["A"].timeline_data.lanes))
+
+        tab.add_lane_btn.click()
+        tab.add_lane_btn.click()
+        step("undo")
+        assert lanes() == (2, 2)
+        lock_chip()
+        assert songs.config.songs["A"].locked
+        for name in ("undo", "redo"):
+            songs.statusBar().clearMessage()
+            step(name)
+            assert lanes() == (2, 2)
+            assert "locked" in songs.statusBar().currentMessage()
+        lock_chip()
+        assert not songs.config.songs["A"].locked
+        step("redo")
+        assert lanes() == (3, 3)
+        step("undo")
+        step("undo")
+        assert lanes() == (1, 1)
+
+    def test_the_history_ends_with_its_song(self, songs, tab):  # noqa: F811
+        """So the lock of the open song is the only one that counts."""
+        tab.add_lane_btn.click()
+        songs.config.songs["A"].locked = True
+        tab._load_show("B")
+        assert songs.undo_stack.count() == 0
+        assert len(songs.config.songs["A"].timeline_data.lanes) == 2

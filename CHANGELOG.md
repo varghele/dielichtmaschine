@@ -329,6 +329,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   pasted onto. When Autogen replaces the lanes of the open song, the undo
   history ends there, because it belongs to the lanes that are gone; appending
   keeps it.
+- **Undo and redo no longer change a locked song.** Ctrl+Z, the redo shortcut
+  and the Edit menu went past the lock. They now do nothing while the open song is
+  locked, and the status bar says so. The history is kept: after unlocking it
+  continues where it was.
 
 - **The Stage tab's orientation panel changes only what you edit.** Any edit
   there, for example the height, switched off Invert pan and Invert tilt, so
