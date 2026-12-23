@@ -3713,7 +3713,7 @@ Wiederherstellen?</translation>
       <translation>Projekt speichern</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2518" />
+      <location filename="..\gui\gui.py" line="2520" />
       <location filename="..\gui\gui.py" line="2012" />
       <location filename="..\gui\gui.py" line="1478" />
       <location filename="..\gui\gui.py" line="1364" />
@@ -3727,9 +3727,9 @@ Wiederherstellen?</translation>
       <translation>Konfiguration gespeichert unter {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2621" />
-      <location filename="..\gui\gui.py" line="2552" />
-      <location filename="..\gui\gui.py" line="2528" />
+      <location filename="..\gui\gui.py" line="2623" />
+      <location filename="..\gui\gui.py" line="2554" />
+      <location filename="..\gui\gui.py" line="2530" />
       <location filename="..\gui\gui.py" line="2021" />
       <location filename="..\gui\gui.py" line="1692" />
       <location filename="..\gui\gui.py" line="1486" />
@@ -4025,14 +4025,14 @@ Importieren?</translation>
       <translation>Show-Dateien</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2295" />
+      <location filename="..\gui\gui.py" line="2297" />
       <location filename="..\gui\gui.py" line="2164" />
       <location filename="..\gui\gui.py" line="2054" />
       <source>Import Failed</source>
       <translation>Import fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2296" />
+      <location filename="..\gui\gui.py" line="2298" />
       <location filename="..\gui\gui.py" line="2055" />
       <source>Could not import {0}:
 {1}</source>
@@ -4054,9 +4054,9 @@ Overwrite it with the imported one?</source>
 Mit der importierten überschreiben?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2371" />
-      <location filename="..\gui\gui.py" line="2336" />
-      <location filename="..\gui\gui.py" line="2265" />
+      <location filename="..\gui\gui.py" line="2373" />
+      <location filename="..\gui\gui.py" line="2338" />
+      <location filename="..\gui\gui.py" line="2267" />
       <location filename="..\gui\gui.py" line="2082" />
       <source>Imported</source>
       <translation>Importiert</translation>
@@ -4084,13 +4084,13 @@ Zum Übernehmen die Konfiguration speichern.</translation>
       <translation>Showstruktur exportieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2403" />
+      <location filename="..\gui\gui.py" line="2405" />
       <location filename="..\gui\gui.py" line="2122" />
       <source>Export Failed</source>
       <translation>Export fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2404" />
+      <location filename="..\gui\gui.py" line="2406" />
       <location filename="..\gui\gui.py" line="2123" />
       <source>Could not export to {0}:
 {1}</source>
@@ -4098,7 +4098,7 @@ Zum Übernehmen die Konfiguration speichern.</translation>
 {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2408" />
+      <location filename="..\gui\gui.py" line="2410" />
       <location filename="..\gui\gui.py" line="2128" />
       <source>Exported</source>
       <translation>Exportiert</translation>
@@ -4114,11 +4114,6 @@ Zum Übernehmen die Konfiguration speichern.</translation>
       <location filename="..\gui\gui.py" line="2147" />
       <source>Import Shows from Config</source>
       <translation>Shows aus Konfiguration importieren</translation>
-    </message>
-    <message>
-      <location filename="..\gui\gui.py" line="2149" />
-      <source>Config files</source>
-      <translation>Konfigurationsdateien</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2155" />
@@ -4138,7 +4133,7 @@ Zum Übernehmen die Konfiguration speichern.</translation>
 {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2537" />
+      <location filename="..\gui\gui.py" line="2539" />
       <location filename="..\gui\gui.py" line="2170" />
       <source>No Shows</source>
       <translation>Keine Shows</translation>
@@ -4209,6 +4204,7 @@ Zum Übernehmen die Konfiguration speichern.</translation>
       <translation>- {0}: übersprungen (Name existiert)</translation>
     </message>
     <message>
+      <location filename="..\gui\gui.py" line="2252" />
       <location filename="..\gui\gui.py" line="2248" />
       <source> as '{0}'</source>
       <translation> als '{0}'</translation>
@@ -4219,17 +4215,17 @@ Zum Übernehmen die Konfiguration speichern.</translation>
       <translation>, Audio kopiert</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2252" />
+      <location filename="..\gui\gui.py" line="2254" />
       <source>, AUDIO FILE NOT FOUND</source>
       <translation>, AUDIODATEI NICHT GEFUNDEN</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2254" />
+      <location filename="..\gui\gui.py" line="2256" />
       <source>, missing groups: {0}</source>
       <translation>, fehlende Gruppen: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2257" />
+      <location filename="..\gui\gui.py" line="2259" />
       <source>Imported {0} show(s) from {1}:
 
 </source>
@@ -4238,7 +4234,7 @@ Zum Übernehmen die Konfiguration speichern.</translation>
 </translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2261" />
+      <location filename="..\gui\gui.py" line="2263" />
       <source>
 
 Lanes targeting missing groups stay dormant until you re-point them at this config's groups.</source>
@@ -4247,7 +4243,7 @@ Lanes targeting missing groups stay dormant until you re-point them at this conf
 Lanes mit fehlenden Zielgruppen bleiben inaktiv, bis sie auf Gruppen dieser Konfiguration umgestellt werden.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2264" />
+      <location filename="..\gui\gui.py" line="2266" />
       <source>
 
 Save the config to persist the imported shows.</source>
@@ -4256,28 +4252,28 @@ Save the config to persist the imported shows.</source>
 Zum Übernehmen der importierten Shows die Konfiguration speichern.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2309" />
-      <location filename="..\gui\gui.py" line="2284" />
+      <location filename="..\gui\gui.py" line="2311" />
+      <location filename="..\gui\gui.py" line="2286" />
       <source>Import Fixture List</source>
       <translation>Fixture-Liste importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2286" />
+      <location filename="..\gui\gui.py" line="2288" />
       <source>Fixture lists</source>
       <translation>Fixture-Listen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2301" />
+      <location filename="..\gui\gui.py" line="2303" />
       <source>Nothing to Import</source>
       <translation>Nichts zu importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2302" />
+      <location filename="..\gui\gui.py" line="2304" />
       <source>{0} contains no fixtures.</source>
       <translation>{0} enthält keine Fixtures.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2311" />
+      <location filename="..\gui\gui.py" line="2313" />
       <source>The config already has {0} fixture(s).
 
 Replace the current rig with the {1} imported fixture(s), or add them to it?</source>
@@ -4286,23 +4282,23 @@ Replace the current rig with the {1} imported fixture(s), or add them to it?</so
 Das aktuelle Rig durch die {1} importierten Fixture(s) ersetzen oder sie hinzufügen?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2314" />
+      <location filename="..\gui\gui.py" line="2316" />
       <source>Replace</source>
       <translation>Ersetzen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2315" />
+      <location filename="..\gui\gui.py" line="2317" />
       <source>Add</source>
       <translation>Hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2332" />
+      <location filename="..\gui\gui.py" line="2334" />
       <source>Imported {0} fixture(s) from {1}.</source>
       <translation>{0} Fixture(s) aus {1} importiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2369" />
-      <location filename="..\gui\gui.py" line="2334" />
+      <location filename="..\gui\gui.py" line="2371" />
+      <location filename="..\gui\gui.py" line="2336" />
       <source>
 
 Warnings:
@@ -4313,8 +4309,8 @@ Warnungen:
 - </translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2370" />
-      <location filename="..\gui\gui.py" line="2335" />
+      <location filename="..\gui\gui.py" line="2372" />
+      <location filename="..\gui\gui.py" line="2337" />
       <source>
 
 Save the config to persist the imported rig.</source>
@@ -4323,80 +4319,80 @@ Save the config to persist the imported rig.</source>
 Zum Übernehmen des importierten Rigs die Konfiguration speichern.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2366" />
+      <location filename="..\gui\gui.py" line="2368" />
       <source>Imported {0} fixture(s) from the lighting table.</source>
       <translation>{0} Fixture(s) aus der Lichttabelle importiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2383" />
+      <location filename="..\gui\gui.py" line="2385" />
       <source>No Fixtures</source>
       <translation>Keine Fixtures</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2384" />
+      <location filename="..\gui\gui.py" line="2386" />
       <source>Add fixtures in the Fixtures tab before exporting a fixture list.</source>
       <translation>Vor dem Export einer Fixture-Liste Fixtures im Tab Fixtures hinzufügen.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2391" />
+      <location filename="..\gui\gui.py" line="2393" />
       <source>Export Fixture List</source>
       <translation>Fixture-Liste exportieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2409" />
+      <location filename="..\gui\gui.py" line="2411" />
       <source>Exported {0} fixture(s) to {1}:
 {2}</source>
       <translation>{0} Fixture(s) als {1} exportiert:
 {2}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2436" />
+      <location filename="..\gui\gui.py" line="2438" />
       <source>Venue pre-flight incomplete</source>
       <translation>Venue-Pre-Flight unvollständig</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2439" />
+      <location filename="..\gui\gui.py" line="2441" />
       <source>Continue Anyway</source>
       <translation>Trotzdem fortfahren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2465" />
+      <location filename="..\gui\gui.py" line="2467" />
       <source>Creating Workspace</source>
       <translation>Workspace wird erstellt</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2466" />
+      <location filename="..\gui\gui.py" line="2468" />
       <source>Saving configuration...</source>
       <translation>Konfiguration wird gespeichert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2471" />
+      <location filename="..\gui\gui.py" line="2473" />
       <source>Saving tab data...</source>
       <translation>Tab-Daten werden gespeichert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2480" />
+      <location filename="..\gui\gui.py" line="2482" />
       <source>Generating Virtual Console...</source>
       <translation>Virtual Console wird generiert...</translation>
     </message>
     <message>
+      <location filename="..\gui\gui.py" line="2485" />
       <location filename="..\gui\gui.py" line="2483" />
-      <location filename="..\gui\gui.py" line="2481" />
       <source>Generating QLC+ workspace XML...</source>
       <translation>QLC+-Workspace-XML wird generiert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2495" />
+      <location filename="..\gui\gui.py" line="2497" />
       <source>Done!</source>
       <translation>Fertig!</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2506" />
+      <location filename="..\gui\gui.py" line="2508" />
       <source>Workspace created with warnings</source>
       <translation>Workspace mit Warnungen erstellt</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2508" />
+      <location filename="..\gui\gui.py" line="2510" />
       <source>Workspace created at {0}
 
 {1} warning(s) during export - parts of the show may be missing from the file.</source>
@@ -4405,39 +4401,43 @@ Zum Übernehmen des importierten Rigs die Konfiguration speichern.</translation>
 {1} Warnung(en) beim Export - Teile der Show fehlen möglicherweise in der Datei.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2510" />
+      <location filename="..\gui\gui.py" line="2512" />
       <source>View Warnings</source>
       <translation>Warnungen anzeigen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2519" />
+      <location filename="..\gui\gui.py" line="2521" />
       <source>Workspace created at {0}</source>
       <translation>Workspace erstellt unter {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2529" />
+      <location filename="..\gui\gui.py" line="2531" />
       <source>Failed to create workspace: {0}</source>
       <translation>Workspace konnte nicht erstellt werden: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2537" />
+      <location filename="..\gui\gui.py" line="2539" />
       <source>No shows available to render.</source>
       <translation>Keine Shows zum Rendern vorhanden.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2552" />
+      <location filename="..\gui\gui.py" line="2554" />
       <source>Failed to open render dialog: {0}</source>
       <translation>Render-Dialog konnte nicht geöffnet werden: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2592" />
+      <location filename="..\gui\gui.py" line="2594" />
       <source>Converted {0} movement block(s) to world targets (save the config to persist)</source>
       <translation>{0} Bewegungsblock/-blöcke in Weltziele umgewandelt (zum Übernehmen die Konfiguration speichern)</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2622" />
+      <location filename="..\gui\gui.py" line="2624" />
       <source>Failed to open audio settings: {0}</source>
       <translation>Audioeinstellungen konnten nicht geöffnet werden: {0}</translation>
+    </message>
+    <message>
+      <source>Config files</source>
+      <translation type="vanished">Konfigurationsdateien</translation>
     </message>
     <message>
       <source>Loading fixture definitions...</source>

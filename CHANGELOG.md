@@ -362,6 +362,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   so closing without saving leaves the project as it was. Files outside the
   project's `audiofiles` folder are never deleted.
 
+- **Imported songs bring their own audio.** File > Import Shows from Config
+  attached the open project's file when it had the same name as the imported
+  song's (`track.wav` in both), so the song played the wrong track. The
+  imported file is now copied under a free name (`track-2.wav`) and the result
+  message says so. With "Copy audio files" switched off, such a song refers to
+  the original file in the other project.
+- **Import Shows from Config lists .lms projects.** The file dialog offered
+  only .yaml and .yml.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

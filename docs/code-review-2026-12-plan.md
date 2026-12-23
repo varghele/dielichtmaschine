@@ -48,6 +48,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #15 done, `fix(config): a project with only empty effect blocks keeps their times and names`. Load only: `expand_compact` skipped a file that has `light_block_defs` but no `block_defs`; the file format is unchanged, so no schema step. Tests: `tests/unit/test_compact_serializer.py::TestBackwardCompat::test_all_empty_blocks_keep_time_and_name`.
 - 2026-12-23: #14 done, `fix(fixtures): duplicate and the JSON rig export keep the pan/tilt invert flags`. Duplicate is a deep copy with a new name and patch. The CSV rig sheet has fixed columns and still carries no invert flags. Tests: `tests/unit/test_fixtures_tab.py::test_duplicate_copies_every_property`, `tests/unit/test_fixture_io.py::TestJsonRoundTrip::test_invert_flags_and_calibration`.
 - 2026-12-23: #8 done, `fix(structure): deleting a song keeps audio other songs still use`. The bundled file is remembered at delete and removed after the next real save if no song of the project resolves to it (`utils/audio_bundle.py::delete_unused_audio`). Tests: `tests/e2e/test_song_audio_files.py::TestDeletingASong`.
+- 2026-12-23: #9 and #13 done, `fix(import): imported shows bring their own audio, and .lms projects can be picked`. `utils/config_merge.py` copies through `bundle_audio_file`; without copying, a song whose name would resolve to another file refers to the original. Tests: `tests/e2e/test_song_audio_files.py::TestImportShowsFromConfig`, `tests/unit/test_config_merge.py::TestAudioCopy`.
 
 ## high (20)
 

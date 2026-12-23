@@ -2146,7 +2146,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self,
             QCoreApplication.translate("MainWindow", "Import Shows from Config"),
             default_dir,
-            QCoreApplication.translate("MainWindow", "Config files") + " (*.yaml *.yml)"
+            app_identity.project_open_filter()
         )
         if not file_path:
             return
@@ -2248,6 +2248,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 line += QCoreApplication.translate("MainWindow", " as '{0}'").format(r.final_name)
             if r.audio_action == 'copied':
                 line += QCoreApplication.translate("MainWindow", ", audio copied")
+                if r.audio_renamed_to:
+                    line += QCoreApplication.translate("MainWindow", " as '{0}'").format(r.audio_renamed_to)
             elif r.audio_action == 'not-found':
                 line += QCoreApplication.translate("MainWindow", ", AUDIO FILE NOT FOUND")
             if r.missing_groups:

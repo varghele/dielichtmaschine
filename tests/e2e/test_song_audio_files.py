@@ -77,3 +77,59 @@ class TestDeletingASong:
             project.config.songs.pop(name)
         save(project, message_boxes)
         assert (bundle / "mix.wav").is_file()
+
+
+class TestImportShowsFromConfig:
+    def _import(self, window, path, dialogs, message_boxes, monkeypatch,
+                handler=lambda dialog: 1):
+        asked = {}
+
+        def pick(_parent, _title, _dir, name_filter):
+            asked["filter"] = name_filter
+            return str(path), ""
+        monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                            staticmethod(pick))
+        dialogs.on(f"Import Shows from {os.path.basename(path)}", handler)
+        message_boxes.expect("Imported")
+        window.actionImportShowsFromConfig.trigger()
+        return asked["filter"], message_boxes.shown[-1][2]
+
+    @pytest.fixture
+    def last_year(self, tmp_path):
+        source = Configuration(fixtures=[], groups={}, universes={})
+        source.songs = {"Old": make_song("Old", audio="mix.wav")}
+        path = tmp_path / "last year" / "tour.lms"
+        make_wav(path.parent / "audiofiles" / "mix.wav", 77)
+        source.save(str(path))
+        return path
+
+    def test_the_other_songs_file_is_not_attached(
+            self, project, bundle, last_year, dialogs,  # noqa: F811
+            message_boxes, monkeypatch):
+        name_filter, text = self._import(
+            project, last_year, dialogs, message_boxes, monkeypatch)
+        assert "*.lms" in name_filter.split(";;")[0]
+        assert "audio copied as 'mix-2.wav'" in text
+
+        goto_tab(project, TAB_SHOWS)
+        tab = project.shows_tab
+        tab.show_combo.setCurrentIndex(tab.show_combo.findData("Old"))
+        wait_audio(tab.audio_lane)
+        with open(tab.audio_lane.audio_file_path, "rb") as f:
+            assert f.read() == (
+                last_year.parent / "audiofiles" / "mix.wav").read_bytes()
+        saved = save(project, message_boxes)
+        assert saved.songs["Old"].timeline_data.audio_file_path == "mix-2.wav"
+
+    def test_without_copying_it_refers_to_the_original(
+            self, project, bundle, last_year, dialogs,  # noqa: F811
+            message_boxes, monkeypatch):
+        def no_copy(dialog):
+            dialog.findChild(QCheckBox).setChecked(False)
+            return 1
+        self._import(project, last_year, dialogs, message_boxes, monkeypatch,
+                     no_copy)
+        original = str(last_year.parent / "audiofiles" / "mix.wav")
+        assert project.config.songs["Old"].timeline_data.audio_file_path \
+            == original
+        assert sorted(os.listdir(bundle)) == ["mix.wav"]
