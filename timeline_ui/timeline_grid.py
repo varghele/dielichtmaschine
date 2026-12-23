@@ -206,20 +206,7 @@ class TimelineGrid(QWidget):
     def add_light_lane(self, lane_widget) -> None:
         """Embed a light lane as a new row below the existing ones."""
         header, stripe = lane_widget.detach_pieces()
-        # The row must fit the header's control rows even when the lane
-        # renders a single sublane: a dimmer-only lane's stripe is
-        # 1 x 50 px, which crushed the name row and put mute/solo out
-        # of reach (2026-07-16, the SBD Sunstrips lane). Mirror the
-        # standalone widget's min_lane_height; headers and stripes sit
-        # in SEPARATE columns, so both take the same row height - the
-        # sublane band keeps its own geometry at the top of the taller
-        # stripe.
-        row_height = max(stripe.minimumHeight() or 80,
-                         getattr(lane_widget, "min_lane_height", 105))
-        header.setMinimumHeight(row_height)
-        header.setMaximumHeight(row_height)
-        stripe.setMinimumHeight(row_height)
-        stripe.setMaximumHeight(row_height)
+        self._pin_row_height(lane_widget, header, stripe)
         self._insert_row(header, stripe)
         # The lane_widget shell is now empty — its header + stripe live in the
         # grid rows above. It's kept alive only for signal wiring, so hide it;
@@ -229,6 +216,7 @@ class TimelineGrid(QWidget):
         lane_widget.hide()
         self._lane_rows.append({"lane": lane_widget, "header": header, "stripe": stripe})
 
+        lane_widget.canvas_height_changed.connect(self._on_canvas_height_changed)
         lane_widget.playhead_moved.connect(self.playhead_moved.emit)
         lane_widget.zoom_changed.connect(self.zoom_changed.emit)
 
@@ -254,6 +242,32 @@ class TimelineGrid(QWidget):
                 cb.blockSignals(True)
                 cb.setChecked(master_tw.snap_to_grid)
                 cb.blockSignals(False)
+
+    @staticmethod
+    def _pin_row_height(lane_widget, header, stripe) -> None:
+        """Give header and stripe of a lane the same row height."""
+        # The row must fit the header's control rows even when the lane
+        # renders a single sublane: a dimmer-only lane's stripe is
+        # 1 x 50 px, which crushed the name row and put mute/solo out
+        # of reach (2026-07-16, the SBD Sunstrips lane). Mirror the
+        # standalone widget's min_lane_height; headers and stripes sit
+        # in SEPARATE columns, so both take the same row height - the
+        # sublane band keeps its own geometry at the top of the taller
+        # stripe.
+        row_height = max(stripe.minimumHeight() or 80,
+                         getattr(lane_widget, "min_lane_height", 105))
+        header.setMinimumHeight(row_height)
+        header.setMaximumHeight(row_height)
+        stripe.setMinimumHeight(row_height)
+        stripe.setMaximumHeight(row_height)
+
+    def _on_canvas_height_changed(self, lane_widget) -> None:
+        """The lane shows more or fewer sublanes: align its row again."""
+        for entry in self._lane_rows:
+            if entry["lane"] is lane_widget:
+                self._pin_row_height(lane_widget, entry["header"],
+                                     entry["stripe"])
+                return
 
     def remove_light_lane(self, lane_widget) -> None:
         """Find the row owned by ``lane_widget`` and tear it down."""

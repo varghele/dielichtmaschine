@@ -30,6 +30,7 @@ class LightLaneWidget(QFrame):
     zoom_changed = pyqtSignal(float)  # Emits zoom factor
     playhead_moved = pyqtSignal(float)  # Emits playhead position
     block_edited = pyqtSignal()  # Emitted when any block is edited (for auto-save)
+    canvas_height_changed = pyqtSignal(object)  # Emits self when the sublane count changed
 
     def __init__(self, lane: LightLane, fixture_groups: list = None, parent=None, config=None):
         """Create a new light lane widget.
@@ -716,7 +717,18 @@ class LightLaneWidget(QFrame):
         self.lane.fixture_targets = targets
         self._update_targets_display()
 
-        # Re-detect capabilities for the new targets
+        self._refresh_capabilities()
+
+        # Trigger repaint
+        self.timeline_widget.update()
+        self.update()
+
+        # Emit block_edited to trigger auto-save
+        self.block_edited.emit()
+
+    def _refresh_capabilities(self):
+        """Detect what the targeted fixtures can do and rebuild the sublane
+        rows from it: header labels, lane height and effect widgets."""
         self.capabilities = self._detect_group_capabilities()
         old_num_sublanes = self.num_sublanes
         self.num_sublanes = self._count_sublanes()
@@ -739,13 +751,10 @@ class LightLaneWidget(QFrame):
             timeline_height = self.num_sublanes * self.sublane_height
             self.timeline_widget.setMinimumHeight(timeline_height)
             self.timeline_widget.setMaximumHeight(timeline_height)
-
-        # Trigger repaint
-        self.timeline_widget.update()
-        self.update()
-
-        # Emit block_edited to trigger auto-save
-        self.block_edited.emit()
+            # The grid pins header and canvas to one row height again.
+            self.canvas_height_changed.emit(self)
+            for block_widget in self.light_block_widgets:
+                block_widget.update_position()
 
     def on_mute_toggled(self, checked):
         self.lane.muted = checked
@@ -869,12 +878,9 @@ class LightLaneWidget(QFrame):
         # Update the targets display (names may have changed)
         self._update_targets_display()
 
-        # Refresh local capabilities (fixtures may have been added/removed from groups)
-        self.capabilities = self._detect_group_capabilities()
-        self.timeline_widget.capabilities = self.capabilities
-
-        # Header micro-labels track the active sublanes (slice T1)
-        self.refresh_sublane_labels()
+        # Fixtures may have been added to or removed from the groups
+        self._refresh_capabilities()
+        self.timeline_widget.update()
 
     def on_riff_dropped(self, riff_path: str, drop_time: float):
         """Handle a riff being dropped onto the timeline.

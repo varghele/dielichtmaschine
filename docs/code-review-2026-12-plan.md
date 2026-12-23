@@ -81,6 +81,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #35 done, `fix(export): master effects and scenes count a fixture in two groups once`. Under its primary group (first group wins). Tests: `tests/unit/test_master_presets.py::TestFixtureInTwoGroups` (whose export helper fails on any scene with a fixture twice).
 - 2026-12-23: #36 done, `fix(export): master presets open every dimmer and use the fixture's own colour wheel`. One helper (`_color_look`) for colours, scenes and Party, following the group colour scenes, and `_dimmer_channels` for every effect. Hashes: 5 of 5 demo rigs and 5 of 5 demo shows change, each in the same 35 scenes (7 Scene, 5 Color, 7 Party, 8 Pulse, 8 Sparkle steps). Tests: `tests/unit/test_master_presets.py::TestMastersOpenEveryDimmer`.
 - 2026-12-23: #46 done, `fix(timeline): SNAP off applies to moving, resizing and drawing effects`. An effect reads the state of its lane instead of keeping a copy that nothing updated. Tests: `tests/e2e/test_timeline_editing.py::TestSnapChip`.
+- 2026-12-23: #47 done, `fix(timeline): a lane's row and effects follow the targets it gets`. The lane tells the grid when its sublane count changed, also after a group change on the Fixtures tab; an effect's height comes from the sublane bands, so a zoom step no longer stretches it on short lanes. Tests: `tests/e2e/test_timeline_editing.py::TestLaneTargets`.
 
 ## high (20)
 

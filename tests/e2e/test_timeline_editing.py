@@ -8,9 +8,10 @@ from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from config.models import (ColourBlock, DimmerBlock, LightBlock,
+from config.models import (ColourBlock, DimmerBlock, FixtureGroup,
                            MovementBlock, SpecialBlock)
 from tests.e2e.conftest import TAB_SHOWS, goto_tab
+from tests.e2e.test_output_follows_rig import head, par
 from tests.e2e.test_project_file_safety import project  # noqa: F401 (fixture)
 from tests.e2e.test_shows_tab_sync import songs  # noqa: F401 (fixture)
 from tests.e2e.test_timeline_undo_e2e import (  # noqa: F401 (fixtures)
@@ -128,3 +129,81 @@ class TestSnapChip:
         lane.add_block_button.click()
         assert [w.snap_to_grid for w in lane.light_block_widgets] == [
             False, False]
+
+
+@pytest.fixture
+def rig(songs):  # noqa: F811
+    """Two PARs (dimmer, colour), two movers with more sublanes."""
+    config = songs.config
+    config.fixtures = [par("P1", 1), par("P2", 11),
+                       head("M1", 21, group="Movers"),
+                       head("M2", 41, group="Movers")]
+    config.groups = {
+        "Pars": FixtureGroup("Pars", config.fixtures[:2]),
+        "Movers": FixtureGroup("Movers", config.fixtures[2:])}
+    songs._rebind_tabs_to_config()
+    goto_tab(songs, TAB_SHOWS)
+    return songs
+
+
+def assert_rows_aligned(tab):  # noqa: F811
+    """Header and canvas of every lane share place and height, and the
+    effects cover all sublane bands."""
+    QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+    for lane in tab.lane_widgets:
+        header, canvas = lane.controls_widget, lane.timeline_widget
+        assert header.height() == canvas.height()
+        assert header.mapTo(tab, QPoint(0, 0)).y() == \
+            canvas.mapTo(tab, QPoint(0, 0)).y()
+        for block in lane.light_block_widgets:
+            assert block.height() == lane.num_sublanes * lane.sublane_height
+
+
+class TestLaneTargets:
+    """#47: the lane's row, its header and its effects follow the number
+    of sublanes the new targets have."""
+
+    @pytest.fixture
+    def two_lanes(self, rig, tab):  # noqa: F811
+        rig.show()
+        tab.lane_widgets[0].on_targets_changed(["Pars"])
+        tab.add_lane_btn.click()
+        tab.lane_widgets[1].on_targets_changed(["Pars"])
+        assert_rows_aligned(tab)
+        yield tab
+        rig.hide()
+
+    def test_more_and_fewer_sublanes(self, two_lanes):
+        lane = two_lanes.lane_widgets[0]
+        few = lane.num_sublanes
+        lane.on_targets_changed(["Movers"])
+        assert lane.num_sublanes > few
+        assert_rows_aligned(two_lanes)
+        lane.on_targets_changed(["Pars"])
+        assert lane.num_sublanes == few
+        assert_rows_aligned(two_lanes)
+
+    def test_movement_row_of_an_old_effect_can_be_used(self, two_lanes):
+        lane = two_lanes.lane_widgets[0]
+        (effect,) = lane.light_block_widgets
+        lane.on_targets_changed(["Movers"])
+        effect.block.end_time = 6.0
+        effect.update_position()
+        point = at(effect, "movement", 1.0)
+        assert effect.rect().contains(point)
+        drag(effect, point, 60)
+        assert len(effect.block.movement_blocks) == 1
+
+    def test_fixtures_added_to_the_targeted_group(self, rig, two_lanes):
+        lane = two_lanes.lane_widgets[0]
+        few = lane.num_sublanes
+        mover = rig.config.fixtures[2]
+        mover.groups.append("Pars")
+        rig.config.groups["Pars"].fixtures.append(mover)
+        two_lanes.update_fixture_groups_only()
+        assert lane.num_sublanes > few
+        assert_rows_aligned(two_lanes)
+
+    def test_zoom_keeps_the_heights(self, two_lanes):
+        two_lanes.zoom_slider.setValue(150)
+        assert_rows_aligned(two_lanes)

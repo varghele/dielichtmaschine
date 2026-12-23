@@ -557,6 +557,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   trimming, resizing and drawing an effect or one of its blocks still jumped
   to the beat grid. They now end where the mouse is.
 
+- **Lanes stay aligned when their targets change.** Giving a lane targets with
+  more or fewer kinds of blocks (dimmer, colour, movement, special) shifted the
+  timelines of all lanes below against their headers, and the lane's effects
+  kept their old height, so the new rows could not be seen or clicked until the
+  song was opened again. The same happened when fixtures of another kind joined
+  the lane's group.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

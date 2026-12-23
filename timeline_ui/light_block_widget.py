@@ -474,8 +474,10 @@ class LightBlockWidget(QWidget):
         width = int(self.timeline_widget.time_to_pixel(duration))
         width = max(20, width)  # Minimum width
 
-        # Height: fill entire timeline height (spans all sublanes)
-        height = self.timeline_widget.height()
+        # Height: the strip zone and all sublane bands. The canvas may be
+        # taller, to fit the lane header.
+        strip, bands = self.band_geometry()
+        height = round(strip + sum(h for _y, h in bands))
 
         # Position at top of timeline (y=0)
         self.setGeometry(x, 0, width, height)
