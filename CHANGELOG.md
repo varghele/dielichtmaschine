@@ -13,6 +13,19 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Added
 
+- **The app asks before unsaved work is lost.** Closing the app, opening
+  another project (menu, recent list), starting from a template and importing
+  a workspace now ask Save / Don't Save / Cancel when the open project has
+  changes that are not saved. Cancel leaves everything running, and a save
+  that is cancelled or fails keeps the project open. After Don't Save the
+  changes are not offered for recovery at the next start either.
+
+- **German in the release builds, picked in View > Language.** The release
+  workflow compiles the translations into the app; the choice takes effect at
+  the next start. A source checkout offers the languages whose catalog was
+  compiled (`docs/releasing.md`). `scripts/review_translations.py` writes a
+  translation to a spreadsheet and reads corrections back.
+
 - **Project files carry a schema version.** Every save (`.lms`, YAML and the
   crash-recovery autosave) now writes one extra top-level line,
   `schema_version`; nothing else in the saved file changes. On load,
@@ -50,11 +63,26 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   `scripts/update_translations.py` now scans the `gui`, `timeline_ui` and
   `visualizer` packages whole and keeps the catalog's layout stable on any
   OS, and `tests/unit/test_i18n_coverage.py` fails on any UI string without
-  a German entry. To use it, set `ui/language` to `de` and compile the
-  catalog with `lrelease` (there is no language picker yet). Export output
+  a German entry. Pick it in View > Language
+  (see below). Export output
   is unchanged.
 
 ### Changed
+
+- **The rig stays dark between songs while following timecode.** With the
+  chase armed, SETUP and SHOW no longer light the whole rig full white before
+  the first song and while the next one loads; the pause look of the setlist
+  still shows. Disarming brings the authoring light back.
+
+- **Questions about a loss default to No.** Deleting a song, part, mark or
+  layer, overwriting a song, and a morph that destroys hand edits had Yes as
+  the button Enter presses. After generating lanes, Enter now appends them
+  instead of replacing the existing ones.
+
+- **Live: FLASH has the size of TAP** (at least 64 x 36 px), **and the newest
+  playback is at the top** of ACTIVE PLAYBACKS.
+
+- **The standalone 3D viewer follows the language of the app.**
 
 - **UI colours come from the theme tokens.** The hard-coded chrome colours
   left in the UI code (about 90 hex values and 16 colour names in widget

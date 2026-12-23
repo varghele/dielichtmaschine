@@ -41,6 +41,21 @@ short and user-facing (what changed for someone using the app), not a commit log
    [`scripts/changelog_release_notes.py`](../scripts/changelog_release_notes.py)).
 9. **Publish:** GitHub -> **Releases** -> open the `vX.Y.Z` draft -> review -> **Publish**.
 
+## Translations
+
+The release workflow compiles `translations/*.ts` to the `.qm` files the app
+loads; the picker (View > Language) offers every language that has one. For a
+source checkout run `python scripts/update_translations.py` with `lrelease`
+on the PATH (`pip install PySide6-Essentials` in an environment of its own).
+
+To review a language, write its texts to a table, fill the `correction`
+column where a text should change, and read it back:
+
+```sh
+python scripts/review_translations.py export german.csv
+python scripts/review_translations.py apply german.csv
+```
+
 ## Notes
 
 - The release body is the changelog section verbatim - edit the changelog, not
