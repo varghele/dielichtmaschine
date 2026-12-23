@@ -568,15 +568,20 @@ class LightLaneWidget(QFrame):
         block = block_widget.block
         undo_stack = self._get_undo_stack() if use_undo else None
 
-        if undo_stack:
+        # "is not None": an empty QUndoStack has length 0 and is falsy.
+        if undo_stack is not None:
             # Use undo command
             cmd = DeleteBlockCommand(self, block, QCoreApplication.translate("LightLaneWidget", "Delete Block"))
             undo_stack.push(cmd)
         else:
             # Direct removal
+            shows_tab = self._get_shows_tab()
+            if shows_tab is not None:
+                shows_tab.selection_manager.remove_block(block_widget)
             self.lane.remove_light_block(block)
             self.light_block_widgets.remove(block_widget)
             block_widget.deleteLater()
+            self.block_edited.emit()
 
     def on_timeline_zoom_changed(self, zoom_factor):
         """Handle timeline zoom changes."""

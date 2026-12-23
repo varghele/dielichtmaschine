@@ -306,6 +306,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   group, which decides colour, orientation and export intensity, stays the
   same. Projects saved with an empty half are repaired by morphing again.
 
+- **The first effect deleted from its context menu comes back with Ctrl+Z.**
+  Right after opening a song, "Delete Entire Effect" removed the effect for
+  good: undo had nothing to restore. The deleted effect also stayed selected,
+  and the next click on the timeline reported an error.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
