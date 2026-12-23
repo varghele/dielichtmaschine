@@ -216,13 +216,14 @@ menu, `→` leads to, `✓` done. No emoji. Check: `test_guide_lint.py` [glyph].
 ### German
 
 Keep it short, without "Bitte" where an instruction will do, and without
-addressing anybody: "Zuerst einen Song auswählen." The About text is the
-author's own.
+addressing anybody: "Zuerst einen Song auswählen." Only the About text
+speaks to the reader, and it says du.
 
 | Rule | Check |
 |---|---|
 | Lighting and music jargon stays English: Fixture, Dimmer, Strobe, Flash, Beam, Truss, Release, Hold, Clear, Play, Stop, Speed, Beat, Yaw, Pitch, Roll, DMX-Output | `test_ui_wording.py::test_german_keeps_the_jargon` |
 | A stage layer is a Layer. Ebene is only the plane a movement runs on | same |
+| A mark is a Markierung (theatre: Bühnenmarkierung); the intensity FX are Dimmer-FX | same |
 | Autogenerate is "Autogen", with or without caps | same |
 | Tabs: "im Tab Bühne", not "im Bühnen-Tab" | same |
 

@@ -7,7 +7,7 @@
       <location filename="..\gui\dialogs\about_dialog.py" line="33" />
       <source>Hello and welcome, you have found the Lichtmaschine! Step right up! If you read this: first of all, thank you very much for checking out the code, it means a lot to me. Now, this little program is meant to take care of the light-show needs of your band, be you big or be you small. With it you can pre-program light shows the way you would arrange sound in a DAW, and run them live via LTC, MTC (WIP) or MIDI (WIP). If you want to see how it works, you can run the automatic generation, or busk along with the Live tab. Check out the visualizer too, so you get immediate 3D renderings of your show! We work with the GDTF lighting standard, but also support import and export from QLC+, another marvelous free lighting program (seriously, check them out, they might fit your needs even better). I'll keep working on this to support MIDI controllers, custom effect creation and much more, so check in regularly. And last but not least: this is free, but non-commercial. If you want to do a good deed, spend your money on an animal shelter, or on literally any other worthwhile online project (might I recommend Wikipedia?), because I already earn a comfortable living. Take code from this project if you like, but please do not commercialise it. That would be so not radical of you. Otherwise, have fun, good luck with your project, and if you wish for a feature or encounter a bug, let me know on the repo! Cheers! -V</source>
       <extracomment>The human paragraph - the author's own words (2026-07-23). Each line is a separate string literal, so keep a trailing space on every line but the last, or sentences run together at the joins. QT_TRANSLATE_NOOP marks it for pylupdate6 and returns it unchanged; the dialog translates it when it builds the label.</extracomment>
-      <translation>Hallo und willkommen, Sie haben die Lichtmaschine gefunden! Immer hereinspaziert! Wenn Sie das hier lesen: Zuallererst vielen Dank, dass Sie sich den Code ansehen, das bedeutet mir sehr viel. Dieses kleine Programm soll sich um die Lichtshow-Bedürfnisse Ihrer Band kümmern, ob groß oder klein. Damit lassen sich Lichtshows so vorprogrammieren, wie man Sound in einer DAW arrangiert, und live über LTC, MTC (WIP) oder MIDI (WIP) abspielen. Wer sehen will, wie es funktioniert, startet die automatische Generierung oder buskt im Live-Tab mit. Schauen Sie sich auch den Visualizer an, dort gibt es sofort 3D-Renderings der Show! Wir arbeiten mit dem GDTF-Lichtstandard, unterstützen aber auch Import und Export von QLC+, einem weiteren großartigen freien Lichtprogramm (ehrlich, schauen Sie es sich an, vielleicht passt es sogar noch besser zu Ihren Anforderungen). Ich arbeite weiter daran, MIDI-Controller, eigene Effekte und vieles mehr zu unterstützen, also schauen Sie regelmäßig vorbei. Und zu guter Letzt: Das hier ist kostenlos, aber nicht kommerziell. Wer eine gute Tat tun will, spendet sein Geld lieber einem Tierheim oder buchstäblich jedem anderen lohnenden Online-Projekt (darf ich Wikipedia empfehlen?), denn ich verdiene bereits gut. Nehmen Sie gern Code aus diesem Projekt, aber bitte vermarkten Sie ihn nicht kommerziell. Das wäre so gar nicht radikal. Ansonsten viel Spaß, viel Erfolg mit Ihrem Projekt, und wenn Sie sich ein Feature wünschen oder auf einen Bug stoßen, melden Sie sich im Repo! Cheers! -V</translation>
+      <translation>Hallo und willkommen, du hast die Lichtmaschine gefunden! Immer hereinspaziert! Wenn du das hier liest: Erst mal vielen Dank, dass du dir den Code ansiehst, das bedeutet mir sehr viel. Dieses kleine Programm kümmert sich um die Lichtshow deiner Band, egal ob groß oder klein. Du kannst damit Lichtshows so vorprogrammieren, wie du Sound in einer DAW arrangierst, und sie live über LTC, MTC (WIP) oder MIDI (WIP) abspielen. Wenn du sehen willst, wie es funktioniert, starte Autogen oder buske im Tab Live mit. Schau dir auch den Visualizer an, da siehst du deine Show sofort in 3D! Wir arbeiten mit dem GDTF-Lichtstandard, unterstützen aber auch Import und Export von QLC+, einem weiteren großartigen freien Lichtprogramm (ehrlich, schau es dir an, vielleicht passt es sogar noch besser zu dir). Ich arbeite weiter an MIDI-Controllern, eigenen Effekten und vielem mehr, also schau regelmäßig vorbei. Und zu guter Letzt: Das hier ist kostenlos, aber nicht kommerziell. Wenn du etwas Gutes tun willst, gib dein Geld lieber einem Tierheim oder buchstäblich jedem anderen lohnenden Online-Projekt (darf ich Wikipedia empfehlen?), denn ich verdiene schon gut. Nimm gern Code aus diesem Projekt, aber bitte vermarkte ihn nicht. Das wäre so gar nicht radikal. Ansonsten viel Spaß, viel Erfolg mit deinem Projekt, und wenn du dir ein Feature wünschst oder auf einen Bug stößt, melde dich im Repo! Cheers! -V</translation>
     </message>
     <message>
       <location filename="..\gui\dialogs\about_dialog.py" line="67" />
@@ -243,7 +243,7 @@
     <message>
       <location filename="..\gui\tabs\auto_tab.py" line="152" />
       <source>CURATED</source>
-      <translation>KURATIERT</translation>
+      <translation>AUSWAHL</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\auto_tab.py" line="153" />
@@ -523,7 +523,7 @@
     <message>
       <location filename="..\gui\tabs\auto_tab.py" line="1349" />
       <source>{0}: mode CURATED</source>
-      <translation>{0}: Modus KURATIERT</translation>
+      <translation>{0}: Modus AUSWAHL</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\auto_tab.py" line="1363" />
@@ -3447,7 +3447,7 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2281" />
       <source>Marks</source>
-      <translation>Marken</translation>
+      <translation>Markierungen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2302" />
@@ -3502,7 +3502,7 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2434" />
       <source>No marks yet · add spike marks on the Stage tab</source>
-      <translation>Noch keine Marken · im Tab Bühne anlegen</translation>
+      <translation>Noch keine Markierungen · im Tab Bühne anlegen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2443" />
@@ -3512,7 +3512,7 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2488" />
       <source>Intensity FX</source>
-      <translation>Intensitäts-FX</translation>
+      <translation>Dimmer-FX</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2490" />
@@ -3522,7 +3522,7 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2513" />
       <source>No intensity FX · bundled riffs missing</source>
-      <translation>Keine Intensitäts-FX · mitgelieferte Riffs fehlen</translation>
+      <translation>Keine Dimmer-FX · mitgelieferte Riffs fehlen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2520" />
@@ -3532,7 +3532,7 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2536" />
       <source>NO GROUP SELECTED · INTENSITY FX RUN ON SELECTED GROUPS</source>
-      <translation>KEINE GRUPPE GEWÄHLT · INTENSITÄTS-FX BRAUCHEN EINE GRUPPE</translation>
+      <translation>KEINE GRUPPE GEWÄHLT · DIMMER-FX BRAUCHEN EINE GRUPPE</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2550" />
@@ -3552,7 +3552,7 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2649" />
       <source>{0} · {1} + {2} · sets the intensity FX and movement shape on the selected groups · touch again to release</source>
-      <translation>{0} · {1} + {2} · setzt Intensitäts-FX und Bewegungsform der gewählten Gruppen · nochmal antippen: Release</translation>
+      <translation>{0} · {1} + {2} · setzt Dimmer-FX und Bewegungsform der gewählten Gruppen · nochmal antippen: Release</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2667" />
@@ -5891,7 +5891,7 @@ PLANE: run the movement shape on that stage face in world space.</source>
 MANUELL: Pan/Tilt-Regler unten.
 PUNKT: im Block gespeicherte Weltkoordinate (Werkzeuge &gt;
 Bewegungen in Weltziele umwandeln).
-Marke: alle Fixtures zielen auf diese Marke.
+Markierung: alle Fixtures zielen auf diese Markierung.
 EBENE: die Bewegungsform läuft auf dieser Bühnenfläche.</translation>
     </message>
     <message>
@@ -6869,7 +6869,7 @@ Alles gerendert!</translation>
     <message>
       <location filename="..\gui\widgets\auto\riff_palette.py" line="190" />
       <source>CURATED</source>
-      <translation>KURATIERT</translation>
+      <translation>AUSWAHL</translation>
     </message>
     <message>
       <source>Select All</source>
@@ -8169,16 +8169,16 @@ Alles gerendert!</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="439" />
       <source>PLACE MARK</source>
-      <translation>MARKE SETZEN</translation>
+      <translation>MARKIERUNG SETZEN</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="446" />
       <source>Click the stage plan to drop one mark there, on the floor.
 Hold Shift to keep placing. Movement effects and the Live
 tab aim at marks.</source>
-      <translation>Auf den Bühnenplan klicken, um eine Marke auf den Boden zu setzen.
+      <translation>Auf den Bühnenplan klicken, um eine Markierung auf den Boden zu setzen.
 Shift halten für mehrere. Bewegungen und der Tab Live
-zielen auf Marken.</translation>
+zielen auf Markierungen.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="453" />
@@ -8291,7 +8291,7 @@ Auf den Plan ziehen; ein Klick setzt es in die Bühnenmitte</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="755" />
       <source>Marks</source>
-      <translation>Marken</translation>
+      <translation>Markierungen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="760" />
@@ -8299,18 +8299,18 @@ Auf den Plan ziehen; ein Klick setzt es in die Bühnenmitte</translation>
 Select one and press Delete, or right-click, to delete it.
 Double-click (or Rename) to rename it.</source>
       <translation>Bezugspunkte auf dem Bühnenplan.
-Löschen: Marke wählen und Entf, oder Rechtsklick.
+Löschen: Markierung wählen und Entf, oder Rechtsklick.
 Umbenennen: Doppelklick.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="773" />
       <source>Add a mark at stage centre</source>
-      <translation>Marke in der Bühnenmitte hinzufügen</translation>
+      <translation>Markierung in der Bühnenmitte hinzufügen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="777" />
       <source>Delete the selected mark</source>
-      <translation>Gewählte Marke löschen</translation>
+      <translation>Gewählte Markierung löschen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="779" />
@@ -8320,7 +8320,7 @@ Umbenennen: Doppelklick.</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="781" />
       <source>Rename the selected mark</source>
-      <translation>Gewählte Marke umbenennen</translation>
+      <translation>Gewählte Markierung umbenennen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1327" />
@@ -8436,12 +8436,12 @@ Bedienung:
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1012" />
       <source>FIXTURE (OTHER LAYER)</source>
-      <translation>FIXTURE (INAKTIV)</translation>
+      <translation>INAKTIV</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1015" />
       <source>FIXTURE (ACTIVE)</source>
-      <translation>FIXTURE (AKTIV)</translation>
+      <translation>AKTIV</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1079" />
@@ -8542,17 +8542,17 @@ Sie übernehmen dessen Höhe (Z)
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1476" />
       <source>PLACE MARK: click the stage plan to drop ONE mark there · Shift-click to keep placing</source>
-      <translation>MARKE SETZEN: auf den Bühnenplan klicken · Shift-Klick setzt mehrere</translation>
+      <translation>MARKIERUNG SETZEN: auf den Bühnenplan klicken · Shift-Klick setzt mehrere</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1521" />
       <source>PLACE MARK: '{0}' is already here - selected it</source>
-      <translation>MARKE SETZEN: '{0}' ist schon hier und jetzt ausgewählt</translation>
+      <translation>MARKIERUNG SETZEN: '{0}' ist schon hier und jetzt ausgewählt</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1535" />
       <source>PLACE MARK: '{0}' at ({1:.2f}, {2:.2f}) m - rename it in the MARKS list</source>
-      <translation>MARKE SETZEN: '{0}' bei ({1:.2f}, {2:.2f}) m - umbenennen in der Liste MARKEN</translation>
+      <translation>MARKIERUNG SETZEN: '{0}' bei ({1:.2f}, {2:.2f}) m - umbenennen in der Liste MARKIERUNGEN</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1539" />
@@ -8734,7 +8734,7 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2159" />
       <source>Rename Mark</source>
-      <translation>Marke umbenennen</translation>
+      <translation>Markierung umbenennen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2412" />
@@ -8910,7 +8910,7 @@ Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
     <message>
       <location filename="..\gui\StageView.py" line="771" />
       <source>Delete Mark?</source>
-      <translation>Marke löschen?</translation>
+      <translation>Markierung löschen?</translation>
     </message>
     <message>
       <location filename="..\gui\StageView.py" line="773" />

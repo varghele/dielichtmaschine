@@ -133,6 +133,8 @@ BANNED_GERMAN = {
     r"(?i)\bSTOPP\b": "Stop",
     r"(?i)geschwindigkeit": "Speed",
     r"DMX-Ausgabe": "DMX-Output",
+    r"\b(Marken?|MARKEN?)\b": "Markierung, the German stage word",
+    r"(?i)intensitäts-fx": "Dimmer-FX",
     r"(?i)\bebenen? (zuweisen|hinzufügen|löschen|umbenennen)"
     r"|aktive[nr]? ebene|bühnenebene": "Layer (Ebene is a movement plane)",
     r"(?i)auto-generier": "Autogen",
