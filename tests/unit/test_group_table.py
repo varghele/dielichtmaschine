@@ -163,3 +163,59 @@ def test_a_random_song(seed):
 @pytest.mark.parametrize("seed", range(3))
 def test_a_random_song_with_the_live_tab(seed):
     assert differences(seed, live=True) == ""
+
+
+def _same_as_new(engine, config) -> None:
+    """``engine`` after a change gives what one built just now gives."""
+    fresh = TableEngine(config, SONG)
+    for position in (4.0, 4.1, 9.7):
+        for a, b in zip(engine.frame(position, 1.0),
+                        fresh.frame(position, 1.0)):
+            assert a == b
+
+
+def test_a_changed_block_is_taken_over():
+    config = random_show(1)
+    engine = TableEngine(config, SONG)
+    before = engine.frame(4.0, 1.0)
+    changed = 0
+    for lane in config.songs[SONG].timeline_data.lanes:
+        for envelope in lane.light_blocks:
+            for block in envelope.dimmer_blocks:
+                block.intensity = 255.0 - block.intensity
+                block.end_time += 0.3
+                block.effect_type = "wave"
+            if envelope.movement_blocks:
+                envelope.movement_blocks.pop()
+            if not lane.muted:
+                engine.block_changed(lane, *envelope.dimmer_blocks)
+                changed += 1
+    assert changed and engine.frame(4.0, 1.0) != before
+    _same_as_new(engine, config)
+
+
+def test_a_changed_rig_and_a_muted_lane_are_taken_over():
+    config = random_show(2)
+    engine = TableEngine(config, SONG)
+    before = engine.frame(4.0, 1.0)
+    for lane in config.songs[SONG].timeline_data.lanes[::2]:
+        lane.muted = not lane.muted
+    engine.lanes_changed()
+    assert engine.frame(4.0, 1.0) != before
+    _same_as_new(engine, config)
+    for fixture in config.fixtures:
+        fixture.x, fixture.y = -fixture.x, fixture.y + 1.0
+        fixture.universe = 4 - fixture.universe
+    engine.rig_changed()
+    _same_as_new(engine, config)
+
+
+def test_a_rig_it_cannot_do_runs_as_today():
+    config = random_show(0)
+    config.fixtures[1].address = config.fixtures[0].address
+    engine = TableEngine(config, SONG)
+    try:
+        assert "shares its channels" in engine.fallback_reason
+        assert engine.frame(4.0, 1.0)[0]
+    finally:
+        engine.close()

@@ -141,17 +141,23 @@ def _solver_units(degrees, travel, fine):
 
 def targets(shape: str, progress, cycles, r, plane):
     """(pan, tilt) in solver DMX units of rows with the same shape."""
-    return finish(*SHAPES.get(shape, static)(progress, cycles, r), r, plane)
+    return finish(*SHAPES.get(shape, static)(progress, cycles, r), r,
+                  on_planes(r, plane))
 
 
-def finish(pan, tilt, r, plane):
-    """The shape of a row on a plane is drawn around 127.5 with size 50."""
+def on_planes(r, plane):
+    """What ``finish`` needs of the rows on a plane."""
     on = np.flatnonzero(r["on_plane"])
+    return on, plane[:, on], {name: r[name][on] for name in (
+        "pan_range", "tilt_range", "pan_fine", "tilt_fine")}
+
+
+def finish(pan, tilt, r, planes):
+    """The shape of a row on a plane is drawn around 127.5 with size 50."""
+    on, plane, some = planes
     if len(on):
-        some = {name: r[name][on] for name in (
-            "pan_range", "tilt_range", "pan_fine", "tilt_fine")}
         pan, tilt = np.array(pan), np.array(tilt)
-        pan[on], tilt[on] = aim(plane[:, on], (pan[on] - 127.5) / 50.0,
+        pan[on], tilt[on] = aim(plane, (pan[on] - 127.5) / 50.0,
                                 (tilt[on] - 127.5) / 50.0, some)
     return (np.maximum(r["pan_min"], np.minimum(r["pan_max"], pan)),
             np.maximum(r["tilt_min"], np.minimum(r["tilt_max"], tilt)))

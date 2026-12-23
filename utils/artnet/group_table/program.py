@@ -658,9 +658,9 @@ class Epoch:
             self.shape_numbers = [
                 {k: v[a:b] for k, v in self.numbers.items()}
                 for _f, a, b in self.shapes]
-            self.plane = np.concatenate([p.plane for p in parts], axis=1)
+            self.planes = moves.on_planes(self.numbers, np.concatenate(
+                [p.plane for p in parts], axis=1))
             self.row_clock = np.repeat([c for _p, c in self.moving], counts)
-            self.on_plane = bool(self.numbers["on_plane"].any())
 
         # The writes in their order.
         pixels = Folds(whole=False)
@@ -906,7 +906,7 @@ class Epoch:
         for (shape, a, b), some in zip(self.shapes, self.shape_numbers):
             pan[a:b], tilt[a:b] = shape(progress[a:b], self.row_cycles[a:b],
                                         some)
-        pan, tilt = moves.finish(pan, tilt, r, self.plane)
+        pan, tilt = moves.finish(pan, tilt, r, self.planes)
         n, at = self.rows, self.heads_at
         for place, value in ((0, pan), (2, tilt)):
             coarse, fine = moves.split(value)
