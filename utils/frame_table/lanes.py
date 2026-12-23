@@ -30,7 +30,8 @@ from .rig import COLOURS
 
 SCALE, LERP, SNAP = 0, 1, 2
 TYPES = tuple(SUBLANE_ATTRS)
-PROGRAMS_KEPT = 512
+#: Memory for prepared states of the song, in bytes.
+PROGRAM_BYTES = 200e6
 
 
 class Lane:
@@ -72,6 +73,8 @@ class LaneSet:
         self._tracks = {}
         self._number_of_lamps = {}
         self.planes = dict(planes or {})
+        #: A state takes about 40 bytes for each channel (measured).
+        self.programs_kept = max(8, int(PROGRAM_BYTES / (40 * rig.size)))
         #: Levels of the colour segments after the last frame.
         self.kept = np.ones(rig.segment_count)
 
@@ -474,7 +477,7 @@ class LaneSet:
         if program is None:
             program = Program(self, rows.tolist(), grade.tolist())
             self._programs[key] = program
-            if len(self._programs) > PROGRAMS_KEPT:
+            if len(self._programs) > self.programs_kept:
                 self._programs.popitem(last=False)
         else:
             self._programs.move_to_end(key)
@@ -489,7 +492,7 @@ class LaneSet:
         """All programs of the song ahead, as far as ``until`` allows."""
         done = 0
         for start, end in zip(self.edges, self.edges[1:]):
-            if until() or done >= PROGRAMS_KEPT:
+            if until() or done >= self.programs_kept:
                 break
             self.program_at(np.array([(start + end) / 2]))
             done += 1
@@ -553,7 +556,6 @@ class Program:
     def __init__(self, lanes: LaneSet, running, grades):
         self.lanes = lanes
         rig = lanes.rig
-        self.blocks = []            # the running blocks, as [stack, position]
         by_stack = OrderedDict()
         for row, grade in zip(running, grades):
             number, position = lanes._stack_of[row]
@@ -591,7 +593,9 @@ class Program:
         self._build_rows()
         self._build_channels(rig)
         self._build_heads(rig)
-        del self._layers
+        # Only needed to put it together.
+        del self._layers, self._owner, self._heads_order, self._fades, \
+            self._weights, self._rows_of, self._fade_places
 
     # -- rows ----------------------------------------------------------------
 
