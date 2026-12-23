@@ -649,7 +649,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   "Save Configuration" and opened a dialog titled "Save Project"; other
   messages said "config" or "config.yaml". It is Save Project, Save Project
   As... and Open Project... now, and all messages and their German texts
-  follow.
+  follow. So do the messages of the morph report and of the pre-flight check
+  before an export.
 
 - **A song is called a song.** Dialogs, menus and tooltips still said "show"
   for one song of the setlist: "No Show Selected", "Import Show

@@ -216,7 +216,7 @@ class MorphPlan:
                 if edge.target_group not in known_groups:
                     problems.append(
                         f"edge {edge.edge_id}: target group "
-                        f"'{edge.target_group}' not in the target config")
+                        f"'{edge.target_group}' not in the target project")
         if source_config is not None:
             known_groups = set(source_config.groups)
             for edge in self._all_edges():
@@ -224,7 +224,7 @@ class MorphPlan:
                         edge.source_base_group not in known_groups:
                     problems.append(
                         f"edge {edge.edge_id}: source group "
-                        f"'{edge.source_group}' not in the source config")
+                        f"'{edge.source_group}' not in the source project")
         return problems
 
     # -- migration ---------------------------------------------------------

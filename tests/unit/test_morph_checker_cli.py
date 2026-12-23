@@ -150,7 +150,7 @@ class TestMorphCli:
                               "--target", str(dst), "--out",
                               str(tmp_path / "x.lms")])
         assert code == 2
-        assert "not in the target config" in capsys.readouterr().err
+        assert "not in the target project" in capsys.readouterr().err
 
     def test_missing_file_exits_1(self, tmp_path, capsys):
         from utils.morph_cli import run_morph_cli

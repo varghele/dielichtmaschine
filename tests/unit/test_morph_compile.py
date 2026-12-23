@@ -481,7 +481,7 @@ class TestSetlistWidePlan:
         ])
         result = compile_setlist(a, plan, b)
         errors = result.report.of_kind("error")
-        assert errors and "not in the source config" in errors[0].format()
+        assert errors and "not in the source project" in errors[0].format()
 
     def test_song_without_that_group_notes_rather_than_errors(self):
         """A rig-level edge naturally covers groups some songs do not
@@ -587,7 +587,7 @@ class TestSpotBaking:
         plan = MorphPlan(edges=[_edge(lane, "movement", "HEADS")])
         result = compile_setlist(a, plan, b)
         notes = " ".join(e.message for e in result.report.of_kind("note"))
-        assert "exists in neither config" in notes
+        assert "exists in neither project" in notes
 
 
 class TestSetlistAdoption:

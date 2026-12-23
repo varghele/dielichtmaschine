@@ -303,7 +303,7 @@ def _bake_dangling_spots(blocks: list, source_config, target_config,
                    f"no spot of that name)", edge.edge_id)
     for name in sorted(dropped):
         report.add("note", song_name,
-                   f"movement spot '{name}' exists in neither config; "
+                   f"movement spot '{name}' exists in neither project; "
                    f"blocks keep their authored pan/tilt", edge.edge_id)
 
 
@@ -443,7 +443,7 @@ def _regenerate_autogen(edge: MorphEdge, song: Song, target_config,
     if not had_spots and spot_names:
         report.add("note", song.name,
                    f"default spots {spot_names} created in the target "
-                   f"config for autogen movement targets", edge.edge_id)
+                   f"project for autogen movement targets", edge.edge_id)
 
     energies = relative_energies(analysis)
     blocks = []

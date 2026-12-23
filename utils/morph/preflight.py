@@ -333,7 +333,7 @@ def export_guard_message(checklist_path: str,
                 f"export will not.")
     if checklist.completed_target_hash and \
             current_target_hash != checklist.completed_target_hash:
-        return ("The config changed AFTER the pre-flight checklist was "
+        return ("The project changed AFTER the pre-flight checklist was "
                 "completed - the export would bake geometry the "
                 "checklist never verified. Re-run the affected items "
                 "or re-complete the checklist.")
