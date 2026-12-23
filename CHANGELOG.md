@@ -251,6 +251,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   with Auto. A refused Auto start no longer redirects the running show, and
   a node or universe the output moves away from goes dark instead of holding
   its last look.
+- **Switching OUTPUT on during a song joins the song.** The rig showed the
+  full-white idle look (or stayed dark on the Live tab) until the song was
+  paused or stopped and started again. It now shows the song from the
+  current position with the first frame, also after OUTPUT off and on.
 
 ### Removed
 

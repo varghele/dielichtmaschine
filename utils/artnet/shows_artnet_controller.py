@@ -240,6 +240,17 @@ class ShowsArtNetController(QObject):
         logger.info("ArtNet output started")
         return True
 
+    def join_playback(self, position: float) -> bool:
+        """Switch the output on with the song in it, from ``position``.
+        The slot is claimed before the loop starts, so no frame of the
+        idle floor flashes in between. False when another producer holds
+        the slot (the output is on all the same)."""
+        self.update_position(position)
+        self.output_enabled = True
+        joined = self.start_playback()
+        self.enable_output()
+        return joined
+
     def pause_playback(self):
         """Playback paused: hold (and keep refreshing) the last frame
         instead of dropping to the idle floor mid-song. The slot stays

@@ -26,6 +26,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #1 review follow-up, `fix(render): the video render finds song audio in the project's audiofiles folder`: the open song is stored by name since the fix, and `OfflineRenderer` looked such names up only under `shows_directory`. Tests: `tests/e2e/test_shows_tab_sync.py::TestAudioReference::test_video_render_finds_the_open_songs_audio`.
 - 2026-12-23: #1 review follow-up, `fix(audio): Save As also takes along bundled files stored by absolute path`: older versions stored the open song's bundled file by absolute path, and Save As skipped those. Tests: `tests/e2e/test_shows_tab_sync.py::TestAudioReference::test_save_as_takes_absolute_references_into_the_bundle_along`.
 - 2026-12-23: #18 done, `fix(output): stopping Auto mode no longer stops an output others still need`. The arbiter's loop has owners (`start(owner)` / `release_loop(owner)`), used by the OUTPUT switch, Auto and the pre-flight. Found on the way and fixed with it: after Auto the shared output stayed on Auto's node and preview, and a refused Auto start redirected the playing show. Tests: `tests/e2e/test_output_follows_rig.py::TestAutoAndOutputShareTheLoop`, `tests/unit/test_output_arbiter.py::TestSharedLoop`.
+- 2026-12-23: #21 done, `fix(shows): switching OUTPUT on during a song joins it at the current position`. New `ShowsArtNetController.join_playback` claims the slot before the loop starts, so no idle frame flashes. Tests: `tests/e2e/test_output_follows_rig.py::TestOutputOnMidSong`.
 
 ## high (20)
 

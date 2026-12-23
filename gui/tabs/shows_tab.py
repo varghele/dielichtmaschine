@@ -2188,23 +2188,7 @@ class ShowsTab(BaseTab):
 
         # Initialize and start ArtNet if enabled
         if ARTNET_AVAILABLE and self.artnet_enabled:
-            if self.artnet_controller is None:
-                self._init_artnet_controller()
-            if self.artnet_controller:
-                # Set initial position before starting playback
-                self.artnet_controller.update_position(self.playhead_position)
-                # The exclusive playback slot is contended at PLAY
-                # time (timeline XOR auto); a refusal keeps the audio
-                # transport running, only DMX stays with Auto.
-                if not self.artnet_controller.start_playback():
-                    self.show_error(
-                        QCoreApplication.translate("ShowsTab", "DMX output busy"),
-                        QCoreApplication.translate(
-                            "ShowsTab",
-                            "Auto mode holds the DMX output. Stop Auto "
-                            "mode to send this show to the rig - playback "
-                            "continues without DMX."),
-                    )
+            self._send_song_to_output()
 
         # Switch the embedded preview to live so the show drives it via
         # local_dmx_callback. If ArtNet is off the callback never fires
@@ -2213,6 +2197,25 @@ class ShowsTab(BaseTab):
             self.embedded_visualizer.set_preview_mode("live")
 
         self.playback_timer.start()
+
+    def _send_song_to_output(self):
+        """Switch the output on with the playing song in it, from the
+        current position."""
+        if self.artnet_controller is None:
+            self._init_artnet_controller()
+        # The exclusive playback slot is contended at PLAY time
+        # (timeline XOR auto); a refusal keeps the audio transport
+        # running, only DMX stays with Auto.
+        if self.artnet_controller and not \
+                self.artnet_controller.join_playback(self.playhead_position):
+            self.show_error(
+                QCoreApplication.translate("ShowsTab", "DMX output busy"),
+                QCoreApplication.translate(
+                    "ShowsTab",
+                    "Auto mode holds the DMX output. Stop Auto "
+                    "mode to send this show to the rig - playback "
+                    "continues without DMX."),
+            )
 
     def _pause_playback(self):
         """Pause playback."""
@@ -2340,7 +2343,7 @@ class ShowsTab(BaseTab):
             self.simple_audio_player.set_muted(muted)
 
     def _init_artnet_controller(self):
-        """Initialize ArtNet controller on first use."""
+        """Build the ArtNet controller on first use, output still off."""
         if not ARTNET_AVAILABLE:
             return
 
@@ -2389,12 +2392,6 @@ class ShowsTab(BaseTab):
                 # This allows ArtNet to get fresh audio position on each DMX update
                 self.artnet_controller.set_position_callback(self._get_current_position)
 
-                # Enable output if checkbox is checked. The master
-                # switch never contends the playback slot - refusal
-                # happens at PLAY time (timeline XOR auto).
-                if self.artnet_enabled:
-                    self.artnet_controller.enable_output()
-
                 logger.info("ArtNet controller initialized")
 
             except Exception as e:
@@ -2427,17 +2424,20 @@ class ShowsTab(BaseTab):
         self.artnet_enabled = checked
 
         if checked:
-            # Initialize and enable. The master switch never contends
-            # the playback slot; timeline XOR auto applies at PLAY time.
             if self.artnet_controller is None:
                 self._init_artnet_controller()
             elif self.artnet_controller:
-                self.artnet_controller.enable_output()
                 # Update song structure and lanes
                 self.artnet_controller.set_song_structure(self.song_structure)
                 self.artnet_controller.set_light_lanes(
                     [widget.lane for widget in self.lane_widgets]
                 )
+            if self.is_playing:
+                self._send_song_to_output()
+            elif self.artnet_controller:
+                # The master switch alone never contends the playback
+                # slot; timeline XOR auto applies at PLAY time.
+                self.artnet_controller.enable_output()
         else:
             # Disable
             if self.artnet_controller:

@@ -268,3 +268,32 @@ class TestAutoAndOutputShareTheLoop:
         rig.shows_tab.embedded_visualizer.fed.clear()
         assert settle(wire)
         assert rig.shows_tab.embedded_visualizer.fed
+
+
+class TestOutputOnMidSong:
+    """#21: switching OUTPUT on joins the running song at once."""
+
+    def test_off_and_on_again(self, rig, wire):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        rig._toggle_artnet()
+        assert wait_for(lambda: wire.value(1) == 0)
+        wire.seen.clear()
+        rig._toggle_artnet()
+        assert settle(wire)
+        # Not even one frame of the full-white idle look.
+        assert {f[2][0] for f in wire.seen} == {LEVEL}
+
+    def test_on_after_the_song_started(self, rig, wire):
+        rig.shows_tab.artnet_enabled = False
+        play(rig)
+        rig.shows_tab._seek_to(3.0)
+        assert not settle(wire)
+        rig._toggle_artnet()
+        assert settle(wire)
+        assert {f[2][0] for f in wire.seen} == {LEVEL}
+        assert rig.shows_tab.artnet_controller.current_time >= 3.0
+
+    def test_on_with_nothing_playing_shows_the_idle_look(self, rig, wire):
+        rig._toggle_artnet()
+        assert wait_for(lambda: wire.value(1) == 255)
