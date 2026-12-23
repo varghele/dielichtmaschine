@@ -172,6 +172,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The time display of the Timeline is wide enough on Windows.** Its width is
+  measured from the text now; in German it cut off 8 px of a late position.
+
 - **Switching the theme (View > Theme) restyles everything.** Several
   surfaces kept the old theme's colours until the app was restarted: the
   Stage plan's title block, legend, layer badge, layer rows and group
