@@ -85,6 +85,10 @@ def test_a_click_without_a_selection_is_not_kept_for_the_next_one(stage):
     panel = select(stage)
     panel.invert_tilt_checkbox.click()
     assert not panel.invert_tilt_checkbox.isChecked()
+    boxes = (panel.invert_pan_checkbox, panel.invert_tilt_checkbox)
+    assert not any(box.isEnabled() for box in boxes)
+    select(stage, "MH1")
+    assert all(box.isEnabled() for box in boxes)
     select(stage, "MH2").z_spin.setValue(2.0)
     assert flags(stage) == [(True, True), (False, False)]
 

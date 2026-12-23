@@ -632,6 +632,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Close now. DRIVE takes a click or the space bar, never Enter, even when it
   has the focus.
 
+- **The INVERT boxes on the Stage tab are off while nothing is selected**,
+  like every other field of the orientation panel.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

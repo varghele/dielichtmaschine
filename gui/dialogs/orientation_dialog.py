@@ -2357,6 +2357,8 @@ class OrientationPanel(QWidget):
             btn.setEnabled(enabled)
         for btn in self.preset_buttons.values():
             btn.setEnabled(enabled)
+        for box in (self.invert_pan_checkbox, self.invert_tilt_checkbox):
+            box.setEnabled(enabled)
         if hasattr(self, "preview_widget") and self.preview_widget is not None:
             # Disabling the QOpenGLWidget greys it out and stops mouse interaction.
             self.preview_widget.setEnabled(enabled)
