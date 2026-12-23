@@ -1,5 +1,14 @@
-# timeline_ui/slider_link.py
-# A slider beside a spinbox for the same value in the block dialogs
+# timeline_ui/dialog_values.py
+# How the block dialogs show a value and write it back
+
+
+def write_changes(block, opened_with: dict, shown: dict) -> None:
+    """Write the fields that differ from what the dialog showed when it
+    opened. It cannot show every value a block can hold (fractions of an
+    intensity, an unlisted speed), so an untouched field is left alone."""
+    for name, value in shown.items():
+        if value != opened_with[name]:
+            setattr(block, name, value)
 
 
 def link_slider(slider, spinbox, scale: int = 1) -> None:

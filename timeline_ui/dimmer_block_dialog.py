@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import DimmerBlock
-from timeline_ui.slider_link import link_slider
+from timeline_ui.dialog_values import link_slider, write_changes
 
 
 class DimmerBlockDialog(QDialog):
@@ -29,6 +29,7 @@ class DimmerBlockDialog(QDialog):
 
         self.setup_ui()
         self.load_current_values()
+        self._opened_with = self._shown_values()
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
@@ -266,7 +267,9 @@ class DimmerBlockDialog(QDialog):
         self.effect_type_combo.setCurrentText(self.block.effect_type)
         self.effect_speed_combo.setCurrentText(self.block.effect_speed)
 
-        # Rudiment-specific parameters
+        # Rudiment-specific parameters. First their controls: the effect
+        # decides which directions there are to choose from.
+        self._on_effect_type_changed(self.block.effect_type)
         direction = getattr(self.block, 'direction', 'down')
         self.direction_combo.setCurrentText(direction)
         chase_scope = getattr(self.block, 'chase_scope', 'fixture')
@@ -275,9 +278,6 @@ class DimmerBlockDialog(QDialog):
         self.phase_offset_check.setChecked(phase_offset)
         build_fraction = getattr(self.block, 'build_fraction', 0.7)
         self.build_fraction_spin.setValue(build_fraction)
-
-        # Trigger visibility update
-        self._on_effect_type_changed(self.block.effect_type)
 
         # Intensity
         self.intensity_slider.setValue(int(self.block.intensity))
@@ -293,28 +293,22 @@ class DimmerBlockDialog(QDialog):
         # Iris
         self.iris_slider.setValue(int(self.block.iris))
 
+    def _shown_values(self) -> dict:
+        """The block's fields as the dialog shows them now."""
+        return {
+            "effect_type": self.effect_type_combo.currentText(),
+            "effect_speed": self.effect_speed_combo.currentText(),
+            "direction": self.direction_combo.currentText(),
+            "chase_scope": self.chase_scope_combo.currentText(),
+            "phase_offset_per_fixture": self.phase_offset_check.isChecked(),
+            "build_fraction": self.build_fraction_spin.value(),
+            "intensity": float(self.intensity_spinbox.value()),
+            "strobe_speed": (self.strobe_spinbox.value()
+                             if self.strobe_enabled.isChecked() else 0.0),
+            "iris": float(self.iris_spinbox.value()),
+        }
+
     def accept(self):
-        """Save parameters to block and close."""
-        # Effect parameters
-        self.block.effect_type = self.effect_type_combo.currentText()
-        self.block.effect_speed = self.effect_speed_combo.currentText()
-
-        # Rudiment-specific parameters
-        self.block.direction = self.direction_combo.currentText()
-        self.block.chase_scope = self.chase_scope_combo.currentText()
-        self.block.phase_offset_per_fixture = self.phase_offset_check.isChecked()
-        self.block.build_fraction = self.build_fraction_spin.value()
-
-        # Intensity
-        self.block.intensity = float(self.intensity_spinbox.value())
-
-        # Strobe
-        if self.strobe_enabled.isChecked():
-            self.block.strobe_speed = self.strobe_spinbox.value()
-        else:
-            self.block.strobe_speed = 0.0
-
-        # Iris
-        self.block.iris = float(self.iris_spinbox.value())
-
+        """Save what was changed to the block and close."""
+        write_changes(self.block, self._opened_with, self._shown_values())
         super().accept()

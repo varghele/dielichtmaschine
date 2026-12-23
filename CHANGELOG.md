@@ -618,6 +618,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   their fraction when the dialog was opened again. The movement preview follows
   the typed value.
 
+- **OK in the other effect dialogs changes only what you changed, too.**
+  Opening the dimmer dialog on an upward waterfall or a fade out and pressing
+  OK turned the direction around, the movement dialog dropped a target mark or
+  plane the project does not have, showed the stored speed value as 0 and
+  saved that, and all of them rounded values they show without their fraction.
+  Such a target is listed in the movement dialog now.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

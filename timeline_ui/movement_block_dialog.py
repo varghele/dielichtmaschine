@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
 from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QPen, QBrush, QPainterPath
 from config.models import MovementBlock
-from timeline_ui.slider_link import link_slider
+from timeline_ui.dialog_values import link_slider, write_changes
 from gui.theme_style import active_tokens, token_color
 
 
@@ -398,6 +398,8 @@ class MovementBlockDialog(QDialog):
 
         self.setup_ui()
         self.load_current_values()
+        self._opened_with = self._shown_values()
+        self._opened_target = self._selected_target()
         self._connect_signals()
         self._update_ui_visibility()
 
@@ -934,6 +936,7 @@ class MovementBlockDialog(QDialog):
 
         # Speed
         self.speed_slider.setValue(int(self.block.speed))
+        self.speed_spinbox.setValue(int(self.block.speed))
 
         # Interpolation
         self.interpolate_checkbox.setChecked(self.block.interpolate_from_previous)
@@ -948,68 +951,55 @@ class MovementBlockDialog(QDialog):
             wanted = ("point", None)
         else:
             wanted = ("manual", None)
-        self.target_combo.setCurrentIndex(0)  # MANUAL
-        for i in range(self.target_combo.count()):
-            if self.target_combo.itemData(i) == wanted:
-                self.target_combo.setCurrentIndex(i)
-                break
+        choices = [self.target_combo.itemData(i)
+                   for i in range(self.target_combo.count())]
+        if wanted not in choices:
+            # A mark or plane this project does not have (from a riff or
+            # another project) stays the block's until another is chosen.
+            self.target_combo.addItem(wanted[1], wanted)
+            choices.append(wanted)
+        self.target_combo.setCurrentIndex(choices.index(wanted))
 
         # Update preview
         self._on_effect_params_changed()
         self._on_target_changed(self.target_combo.currentIndex())
 
+    def _shown_values(self) -> dict:
+        """The block's fields as the dialog shows them now, but for the
+        target."""
+        return {
+            "effect_type": self.effect_type_combo.currentText(),
+            "effect_speed": self.effect_speed_combo.currentText(),
+            "lissajous_ratio": self.lissajous_ratio_combo.currentText(),
+            "pan": self.pan_spinbox.value(),
+            "tilt": self.tilt_spinbox.value(),
+            "pan_fine": self.pan_fine_spinbox.value(),
+            "tilt_fine": self.tilt_fine_spinbox.value(),
+            "pan_min": self.pan_min_spinbox.value(),
+            "pan_max": self.pan_max_spinbox.value(),
+            "tilt_min": self.tilt_min_spinbox.value(),
+            "tilt_max": self.tilt_max_spinbox.value(),
+            "pan_amplitude": self.pan_amplitude_spinbox.value(),
+            "tilt_amplitude": self.tilt_amplitude_spinbox.value(),
+            "phase_offset_enabled": self.phase_enabled_checkbox.isChecked(),
+            "phase_offset_degrees": self.phase_spinbox.value(),
+            "speed": float(self.speed_spinbox.value()),
+            "interpolate_from_previous":
+                self.interpolate_checkbox.isChecked(),
+        }
+
     def accept(self):
-        """Save parameters to block and close."""
-        # Effect parameters
-        self.block.effect_type = self.effect_type_combo.currentText()
-        self.block.effect_speed = self.effect_speed_combo.currentText()
-        self.block.lissajous_ratio = self.lissajous_ratio_combo.currentText()
-
-        # Position
-        self.block.pan = self.pan_spinbox.value()
-        self.block.tilt = self.tilt_spinbox.value()
-        self.block.pan_fine = self.pan_fine_spinbox.value()
-        self.block.tilt_fine = self.tilt_fine_spinbox.value()
-
-        # Bounds
-        self.block.pan_min = self.pan_min_spinbox.value()
-        self.block.pan_max = self.pan_max_spinbox.value()
-        self.block.tilt_min = self.tilt_min_spinbox.value()
-        self.block.tilt_max = self.tilt_max_spinbox.value()
-
-        # Amplitude
-        self.block.pan_amplitude = self.pan_amplitude_spinbox.value()
-        self.block.tilt_amplitude = self.tilt_amplitude_spinbox.value()
-
-        # Phase offset
-        self.block.phase_offset_enabled = self.phase_enabled_checkbox.isChecked()
-        self.block.phase_offset_degrees = self.phase_spinbox.value()
-
-        # Speed
-        self.block.speed = float(self.speed_spinbox.value())
-
-        # Interpolation
-        self.block.interpolate_from_previous = self.interpolate_checkbox.isChecked()
+        """Save what was changed to the block and close."""
+        write_changes(self.block, self._opened_with, self._shown_values())
 
         # Target: selecting a spot or plane clears the other targets;
         # POINT keeps the stored world point; MANUAL clears everything
         # (back to the raw pan/tilt sliders).
-        kind, name = self._selected_target()
-        if kind == "spot":
-            self.block.target_spot_name = name
-            self.block.target_plane_name = None
-            self.block.target_point = None
-        elif kind == "plane":
-            self.block.target_plane_name = name
-            self.block.target_spot_name = None
-            self.block.target_point = None
-        elif kind == "point":
-            self.block.target_spot_name = None
-            self.block.target_plane_name = None
-            # target_point stays as stored (read-only display here)
-        else:
-            self.block.target_spot_name = None
-            self.block.target_plane_name = None
-            self.block.target_point = None
+        kind, name = target = self._selected_target()
+        if target != self._opened_target:
+            self.block.target_spot_name = name if kind == "spot" else None
+            self.block.target_plane_name = name if kind == "plane" else None
+            if kind != "point":
+                self.block.target_point = None
 
         super().accept()

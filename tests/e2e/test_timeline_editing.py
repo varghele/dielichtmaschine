@@ -531,6 +531,87 @@ class TestSaveAsRiff:
                     if key.startswith("target_")]
 
 
+class TestUntouchedFieldsOfTheBlockDialogs:
+    """#53 to #55: OK in the dimmer, movement and special dialogs writes
+    what the user changed there and nothing else."""
+
+    BLOCKS = {
+        "fractions": DimmerBlock(3.0, 5.0, 187.4, strobe_speed=2.345,
+                                 iris=99.5),
+        "speed not in the list": DimmerBlock(3.0, 5.0, effect_speed="3"),
+        "waterfall up": DimmerBlock(3.0, 5.0, effect_type="waterfall",
+                                    direction="up"),
+        "fade out": DimmerBlock(3.0, 5.0, effect_type="fade",
+                                direction="out"),
+        "fade of the generator": DimmerBlock(3.0, 5.0, effect_type="fade",
+                                             direction="down"),
+        "movement": MovementBlock(
+            3.0, 5.0, pan=100.123, tilt=20.55, speed=200.0,
+            effect_type="circle", pan_amplitude=33.333,
+            phase_offset_degrees=22.25),
+        "movement defaults": MovementBlock(3.0, 5.0),
+        "unknown mark": MovementBlock(
+            3.0, 5.0, target_spot_name="Gone", target_point=[1.0, 2.0, 3.0]),
+        "unknown plane": MovementBlock(3.0, 5.0, target_plane_name="Gone"),
+        "special": SpecialBlock(3.0, 5.0, focus=12.5, zoom=99.9,
+                                gobo_index=99, gobo_rotation=1.234),
+    }
+
+    @staticmethod
+    def _edit(effect, dialogs, block, change=lambda dialog: None):
+        name = type(block).__name__
+        sublane = name.removesuffix("Block").lower()
+        setattr(effect.block, f"{sublane}_blocks", [block])
+        effect.block.modified = False
+        effect.block.provenance = "morphed:e1"
+
+        def ok(dialog):
+            change(dialog)
+            dialog.ok_button.click()
+            return dialog.result()
+        dialogs.on(f"{name}Dialog", ok)
+        effect.open_sublane_dialog(sublane, block)
+
+    @pytest.mark.parametrize("case", BLOCKS)
+    def test_untouched_ok_changes_nothing(self, effect, dialogs, case):
+        block = replace(self.BLOCKS[case])
+        self._edit(effect, dialogs, block)
+        assert block == self.BLOCKS[case]
+        assert (effect.block.modified, effect.block.provenance) == (
+            False, "morphed:e1")
+
+    def test_one_change_leaves_the_rest(self, effect, dialogs):
+        block = replace(self.BLOCKS["waterfall up"], intensity=187.4)
+        self._edit(effect, dialogs, block,
+                   lambda dialog: dialog.effect_speed_combo.setCurrentText(
+                       "4"))
+        assert block == replace(self.BLOCKS["waterfall up"],
+                                intensity=187.4, effect_speed="4")
+        assert effect.block.modified
+
+    def test_another_effect_brings_its_direction(self, effect, dialogs):
+        block = replace(self.BLOCKS["waterfall up"])
+        self._edit(effect, dialogs, block,
+                   lambda dialog: dialog.effect_type_combo.setCurrentText(
+                       "fade"))
+        assert (block.effect_type, block.direction) == ("fade", "in")
+
+    def test_an_unknown_mark_is_shown_and_can_be_cleared(
+            self, effect, dialogs):
+        block = replace(self.BLOCKS["unknown mark"])
+
+        def manual(dialog):
+            assert dialog.target_combo.currentText() == "Gone"
+            dialog.target_combo.setCurrentIndex(0)
+        self._edit(effect, dialogs, block, manual)
+        assert (block.target_spot_name, block.target_point) == (None, None)
+
+    def test_the_stored_movement_speed_is_shown(self, effect, dialogs):
+        def shown(dialog):
+            assert dialog.speed_spinbox.value() == 200
+        self._edit(effect, dialogs, replace(self.BLOCKS["movement"]), shown)
+
+
 class TestFractionsInTheBlockDialogs:
     """#55: a value between two steps of the slider can be typed and is
     kept."""

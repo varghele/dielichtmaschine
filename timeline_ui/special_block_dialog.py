@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import SpecialBlock
-from timeline_ui.slider_link import link_slider
+from timeline_ui.dialog_values import link_slider, write_changes
 
 
 class SpecialBlockDialog(QDialog):
@@ -29,6 +29,7 @@ class SpecialBlockDialog(QDialog):
 
         self.setup_ui()
         self.load_current_values()
+        self._opened_with = self._shown_values()
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
@@ -224,18 +225,18 @@ class SpecialBlockDialog(QDialog):
         self.prism_rotation_spinbox.setValue(self.block.prism_rotation)
         self._on_prism_toggled(self.block.prism_enabled)
 
+    def _shown_values(self) -> dict:
+        """The block's fields as the dialog shows them now."""
+        return {
+            "gobo_index": self.gobo_combo.currentData(),
+            "gobo_rotation": self.gobo_rotation_spinbox.value(),
+            "focus": float(self.focus_spinbox.value()),
+            "zoom": float(self.zoom_spinbox.value()),
+            "prism_enabled": self.prism_enabled.isChecked(),
+            "prism_rotation": self.prism_rotation_spinbox.value(),
+        }
+
     def accept(self):
-        """Save parameters to block and close."""
-        # Gobo
-        self.block.gobo_index = self.gobo_combo.currentData()
-        self.block.gobo_rotation = self.gobo_rotation_spinbox.value()
-
-        # Beam
-        self.block.focus = float(self.focus_spinbox.value())
-        self.block.zoom = float(self.zoom_spinbox.value())
-
-        # Prism
-        self.block.prism_enabled = self.prism_enabled.isChecked()
-        self.block.prism_rotation = self.prism_rotation_spinbox.value()
-
+        """Save what was changed to the block and close."""
+        write_changes(self.block, self._opened_with, self._shown_values())
         super().accept()
