@@ -54,7 +54,7 @@ class DiagnosticsDialog(QtWidgets.QDialog):
 
         bottom = QtWidgets.QHBoxLayout()
         self.copy_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "DiagnosticsDialog", "COPY TO CLIPBOARD"))
+            "DiagnosticsDialog", "Copy to clipboard"))
         self.copy_btn.setAutoDefault(False)
         self.copy_btn.clicked.connect(self._copy)
         bottom.addWidget(self.copy_btn)

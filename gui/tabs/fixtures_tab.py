@@ -838,9 +838,9 @@ class FixturesTab(BaseTab):
         self.duplicate_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Duplicate"))
         self.duplicate_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Duplicate Fixture"))
         footer.addWidget(self.duplicate_btn, 1)
-        self.remove_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Remove"))
+        self.remove_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Delete"))
         self.remove_btn.setProperty("role", "destructive")
-        self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Remove Fixture"))
+        self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Delete Fixture"))
         footer.addWidget(self.remove_btn, 1)
         layout.addLayout(footer)
 
@@ -1708,7 +1708,7 @@ class FixturesTab(BaseTab):
 
         duplicate_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Duplicate"))
         duplicate_action.triggered.connect(self._duplicate_fixture)
-        remove_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Remove"))
+        remove_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Delete"))
         remove_action.triggered.connect(self._remove_fixture)
 
         # Assign to group: MEMBERSHIP editing over every selected row.

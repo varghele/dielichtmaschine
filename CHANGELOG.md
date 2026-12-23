@@ -660,6 +660,17 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   VISUALIZER in the top bar) and an "AIM click" on the Stage tab, which was
   removed.
 
+- **One spelling and one label per action.** "Color", "center" and
+  "Analyzed" are "Colour", "centre" and "Analysed" like the text around
+  them. The buttons that generate a song, pop out the 3D view, copy to the
+  clipboard, refresh the devices or select all or none carry the same words
+  everywhere, and buttons in dialogs use sentence case. A fixture, a
+  universe, a part or a palette role is deleted, not "removed" in one place
+  and "deleted" in the next.
+
+- **The movement dialog's "Position and Preview" box shows its name.** The
+  "&" in it was read as a shortcut mark and drawn as an underline.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

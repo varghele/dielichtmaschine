@@ -41,7 +41,7 @@ class GDTFShareAccountDialog(QtWidgets.QDialog):
         layout.addWidget(self.account)
 
         test_row = QtWidgets.QHBoxLayout()
-        self.test_btn = QtWidgets.QPushButton(QCoreApplication.translate("GDTFShareAccountDialog", "TEST LOGIN"))
+        self.test_btn = QtWidgets.QPushButton(QCoreApplication.translate("GDTFShareAccountDialog", "Test login"))
         self.test_btn.clicked.connect(self._test_login)
         test_row.addWidget(self.test_btn)
         self.status_label = QtWidgets.QLabel("")

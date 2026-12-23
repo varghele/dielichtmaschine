@@ -943,7 +943,7 @@ class ColorPaletteWidget(QWidget):
         p.setPen(QPen(TEXT_COLOR, 1))
         p.setFont(QFont("Arial", 8, QFont.Weight.Bold))
         p.drawText(QPointF(4, 12), QCoreApplication.translate(
-            "GenerationInspector", "Color Palette"))
+            "GenerationInspector", "Colour Palette"))
 
         # Wheel center and radius
         cx = w / 2

@@ -208,7 +208,7 @@ class TestToolbarStructure:
                        shows_tab.grid_group_frame, shows_tab.lock_chip):
             assert toolbar.isAncestorOf(widget), widget
 
-    def test_compact_action_texts_match_the_mock(self, shows_tab):
+    def test_action_texts(self, shows_tab):
         assert shows_tab.add_lane_btn.text() == "+ LANE"
         assert shows_tab.autogen_btn.text() == "AUTOGEN"
 

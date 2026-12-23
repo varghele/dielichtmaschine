@@ -81,12 +81,12 @@ class WarningsDialog(QtWidgets.QDialog):
 
         bottom = QtWidgets.QHBoxLayout()
         self.copy_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "WarningsDialog", "COPY TO CLIPBOARD"))
+            "WarningsDialog", "Copy to clipboard"))
         self.copy_btn.setAutoDefault(False)
         self.copy_btn.clicked.connect(self._copy)
         bottom.addWidget(self.copy_btn)
         self.clear_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "WarningsDialog", "CLEAR"))
+            "WarningsDialog", "Clear"))
         self.clear_btn.setAutoDefault(False)
         self.clear_btn.clicked.connect(self._clear)
         bottom.addWidget(self.clear_btn)

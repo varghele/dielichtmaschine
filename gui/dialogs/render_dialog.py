@@ -93,10 +93,10 @@ class RenderDialog(QDialog):
         # Select all / none buttons
         btn_row = QHBoxLayout()
         select_all_btn = QPushButton(QCoreApplication.translate(
-            "RenderDialog", "Select All"))
+            "RenderDialog", "Select all"))
         select_all_btn.clicked.connect(lambda: self._set_all_checked(True))
         select_none_btn = QPushButton(QCoreApplication.translate(
-            "RenderDialog", "Select None"))
+            "RenderDialog", "Select none"))
         select_none_btn.clicked.connect(lambda: self._set_all_checked(False))
         # Enter belongs to Render; an auto-default button takes it as soon
         # as it has the focus, and the first one has it on opening.

@@ -69,7 +69,7 @@ def test_duplicate_remove_live_in_inspector_footer(qapp,
         panel = tab.findChild(QWidget, "FixtureInspector")
         assert panel is not None
         assert tab.duplicate_btn.text() == "Duplicate"
-        assert tab.remove_btn.text() == "Remove"
+        assert tab.remove_btn.text() == "Delete"
         assert tab.remove_btn.property("role") == "destructive"
         assert panel.isAncestorOf(tab.duplicate_btn)
         assert panel.isAncestorOf(tab.remove_btn)
@@ -627,10 +627,10 @@ def test_context_menu_actions_dispatch_to_crud(qapp, sample_configuration,
         actions = {a.text(): a for a in menu.actions() if a.text()}
         # Duplicate and Remove are the top-level CRUD items (an "Assign to
         # group" submenu also lives here now).
-        assert {"Duplicate", "Remove"} <= set(actions)
+        assert {"Duplicate", "Delete"} <= set(actions)
 
         actions["Duplicate"].trigger()
-        actions["Remove"].trigger()
+        actions["Delete"].trigger()
         assert called == ["duplicate", "remove"]
     finally:
         tab.deleteLater()
@@ -687,7 +687,7 @@ def test_row_menu_offers_add_fixture(qapp, sample_configuration):
         menu = tab._build_table_context_menu(has_row=True)
         labels = [a.text() for a in menu.actions() if a.text()]
         assert "Add fixture..." in labels
-        assert {"Duplicate", "Remove"} <= set(labels)
+        assert {"Duplicate", "Delete"} <= set(labels)
     finally:
         tab.deleteLater()
 

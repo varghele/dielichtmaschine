@@ -959,7 +959,7 @@ class AutoTab(BaseTab):
             "3D preview · live DMX"), point_size=8,
                                         tracking_em=0.12))
         header_row.addStretch()
-        self._pop_out_btn = QPushButton(QCoreApplication.translate("AutoTab", "POP-OUT"))
+        self._pop_out_btn = QPushButton(QCoreApplication.translate("AutoTab", "POP OUT"))
         self._pop_out_btn.setFlat(True)
         self._pop_out_btn.setFont(mono_font(8))
         self._pop_out_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1111,7 +1111,7 @@ class AutoTab(BaseTab):
 
         self._mirror_checkbox = QCheckBox(QCoreApplication.translate(
             "AutoTab",
-            "Mirror to visualiser broadcast"))
+            "Mirror to visualizer broadcast"))
         self._mirror_checkbox.setChecked(self._settings.mirror_to_visualizer)
         self._mirror_checkbox.toggled.connect(self._on_mirror_toggled)
         artnet_layout.addWidget(self._mirror_checkbox)

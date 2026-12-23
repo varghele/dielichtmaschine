@@ -165,7 +165,7 @@ class TestStructureWritesSurvive:
         structure = songs.structure_tab
         structure._autogen_job = AutogenJob(songs.config,
                                             songs.config.songs["A"])
-        message_boxes.expect("Auto-Generate")
+        message_boxes.expect("Autogenerate")
         structure._on_autogen_finished([lane("Gen 1"), lane("Gen 2")])
 
         assert [w.lane.name for w in songs.shows_tab.lane_widgets] == [

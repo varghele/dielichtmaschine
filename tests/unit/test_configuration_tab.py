@@ -238,7 +238,7 @@ class TestContextMenu:
                     "texts", [act.text() for act in menu.actions()]))
             tab._show_card_context_menu(2, QPoint(0, 0))
             assert tab._selected_id == 2      # right-click selected the card
-            assert captured["texts"] == ["Add Universe", "Remove Universe"]
+            assert captured["texts"] == ["Add Universe", "Delete Universe"]
         finally:
             tab.deleteLater()
 
@@ -266,7 +266,7 @@ class TestContextMenu:
         try:
             def fake_exec(menu, *a, **k):
                 for act in menu.actions():
-                    if act.text() == "Remove Universe":
+                    if act.text() == "Delete Universe":
                         act.trigger()
             monkeypatch.setattr(QtWidgets.QMenu, "exec", fake_exec)
             tab._exec_universe_menu(QPoint(0, 0), 2)

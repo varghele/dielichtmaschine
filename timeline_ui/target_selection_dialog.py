@@ -57,11 +57,11 @@ class TargetSelectionDialog(QDialog):
         # Quick action buttons
         btn_layout = QHBoxLayout()
 
-        select_all_btn = QPushButton(QCoreApplication.translate("TargetSelectionDialog", "Select All"))
+        select_all_btn = QPushButton(QCoreApplication.translate("TargetSelectionDialog", "Select all"))
         select_all_btn.clicked.connect(self._select_all)
         btn_layout.addWidget(select_all_btn)
 
-        clear_btn = QPushButton(QCoreApplication.translate("TargetSelectionDialog", "Clear All"))
+        clear_btn = QPushButton(QCoreApplication.translate("TargetSelectionDialog", "Select none"))
         clear_btn.clicked.connect(self._clear_all)
         btn_layout.addWidget(clear_btn)
 

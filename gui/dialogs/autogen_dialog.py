@@ -92,7 +92,7 @@ class AutogenWorker(QThread):
     def run(self):
         try:
             from autogen.generator import generate_show
-            self.progress.emit(QCoreApplication.translate("AutogenDialog", "Analyzing audio..."))
+            self.progress.emit(QCoreApplication.translate("AutogenDialog", "Analysing audio..."))
             lanes, report = generate_show(
                 self.audio_path,
                 self.song_structure,
@@ -274,7 +274,7 @@ class _ColorButton(QPushButton):
 
     def _pick_color(self):
         r, g, b = self.color
-        color = QColorDialog.getColor(QColor(r, g, b), self, QCoreApplication.translate("AutogenDialog", "Pick Color"))
+        color = QColorDialog.getColor(QColor(r, g, b), self, QCoreApplication.translate("AutogenDialog", "Pick Colour"))
         if color.isValid():
             self.color = (color.red(), color.green(), color.blue())
             self._update_style()

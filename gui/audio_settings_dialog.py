@@ -59,7 +59,7 @@ class AudioSettingsDialog(QtWidgets.QDialog):
         device_row.setSpacing(6)
         self.device_combo = QtWidgets.QComboBox()
         self.device_combo.setMinimumWidth(300)
-        refresh = QtWidgets.QPushButton(QCoreApplication.translate("AudioSettingsDialog", "Refresh"))
+        refresh = QtWidgets.QPushButton(QCoreApplication.translate("AudioSettingsDialog", "Refresh devices"))
         refresh.clicked.connect(self.refresh_devices)
         device_row.addWidget(self.device_combo, 1)
         device_row.addWidget(refresh)

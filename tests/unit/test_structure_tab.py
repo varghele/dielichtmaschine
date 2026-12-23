@@ -250,11 +250,11 @@ class TestStrips:
         tab.current_show.timeline_data.audio_file_path = "neon_ruinen.wav"
         tab._autogen_report = _Report()
         tab._update_audio_readout()
-        assert tab.audio_status.text() == "ANALYZED"
+        assert tab.audio_status.text() == "ANALYSED"
         assert THEMES["dark"]["success"] in tab.audio_status.styleSheet()
 
     def test_autogen_button_caps_label(self, tab):
-        assert tab.autogen_btn.text() == "AUTOGENERATE SONG..."
+        assert tab.autogen_btn.text() == "AUTOGEN"
 
 
 # ---------------------------------------------------------------------------
@@ -354,7 +354,7 @@ class TestSelection:
             assert row.isHidden()
         assert not tab.analysis_empty_hint.isHidden()
         assert tab.analysis_empty_hint.text() == \
-            "No analysis yet · runs with autogen"
+            "No analysis yet · runs with Autogenerate"
 
     def test_analysis_rows_render_report_values(self, tab):
         class _Section:

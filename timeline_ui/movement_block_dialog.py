@@ -533,7 +533,7 @@ class MovementBlockDialog(QDialog):
         # Position/Preview group with 2D widget
         position_group = QGroupBox(QCoreApplication.translate(
             "MovementBlockDialog",
-            "Position & Preview"))
+            "Position and Preview"))
         position_layout = QHBoxLayout()
 
         # 2D control widget
@@ -546,7 +546,7 @@ class MovementBlockDialog(QDialog):
         # Center position controls
         center_group = QGroupBox(QCoreApplication.translate(
             "MovementBlockDialog",
-            "Center Position"))
+            "Centre position"))
         center_layout = QFormLayout()
 
         # Pan center
@@ -574,7 +574,7 @@ class MovementBlockDialog(QDialog):
         # Center button
         center_btn = QPushButton(QCoreApplication.translate(
             "MovementBlockDialog",
-            "Center Position"))
+            "Centre position"))
         center_btn.clicked.connect(self._center_position)
         center_layout.addRow(center_btn)
 
@@ -639,7 +639,7 @@ class MovementBlockDialog(QDialog):
         # Reset bounds button
         reset_bounds_btn = QPushButton(QCoreApplication.translate(
             "MovementBlockDialog",
-            "Reset to Full Range"))
+            "Reset to full range"))
         reset_bounds_btn.clicked.connect(self._reset_bounds)
         bounds_layout.addRow(reset_bounds_btn)
 

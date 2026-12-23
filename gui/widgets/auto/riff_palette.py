@@ -45,9 +45,9 @@ class _RiffChecklistMenu(QMenu):
 
         self.addSeparator()
 
-        select_all = self.addAction(QCoreApplication.translate("RiffPalette", "Select All"))
+        select_all = self.addAction(QCoreApplication.translate("RiffPalette", "Select all"))
         select_all.triggered.connect(self._select_all)
-        clear_all = self.addAction(QCoreApplication.translate("RiffPalette", "Clear All"))
+        clear_all = self.addAction(QCoreApplication.translate("RiffPalette", "Select none"))
         clear_all.triggered.connect(self._clear_all)
 
     def get_selected(self) -> Set[str]:

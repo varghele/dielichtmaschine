@@ -113,7 +113,7 @@ class PaletteEditorDialog(QDialog):
         self._rows_layout.setSpacing(4)
         layout.addLayout(self._rows_layout)
 
-        add_btn = QPushButton(QCoreApplication.translate("ColourBlockDialog", "Add Role"))
+        add_btn = QPushButton(QCoreApplication.translate("ColourBlockDialog", "Add role"))
         add_btn.clicked.connect(lambda: self.add_role("", (255, 255, 255)))
         layout.addWidget(add_btn)
         layout.addStretch()
@@ -149,7 +149,7 @@ class PaletteEditorDialog(QDialog):
                                self._pick_colour(c))
         row.addWidget(swatch)
 
-        remove = QPushButton(QCoreApplication.translate("ColourBlockDialog", "Remove"))
+        remove = QPushButton(QCoreApplication.translate("ColourBlockDialog", "Delete"))
         remove.clicked.connect(lambda _=False, c=container:
                                self._remove_row(c))
         row.addWidget(remove)
@@ -294,7 +294,7 @@ class ColourBlockDialog(QDialog):
         layout.addWidget(timing_group)
 
         # Color preview and hex picker
-        preview_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Color Preview"))
+        preview_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Colour Preview"))
         preview_layout = QVBoxLayout()
 
         self.color_preview = ColorPreviewWidget()
@@ -304,7 +304,7 @@ class ColourBlockDialog(QDialog):
         hex_layout = QHBoxLayout()
         self.pick_color_btn = QPushButton(QCoreApplication.translate(
             "ColourBlockDialog",
-            "Pick Color..."))
+            "Pick colour..."))
         self.pick_color_btn.clicked.connect(self._open_color_picker)
         self.hex_label = QLabel("#000000")
         self.hex_label.setFont(mono_font(11))
@@ -336,7 +336,7 @@ class ColourBlockDialog(QDialog):
 
         self.edit_palette_btn = QPushButton(QCoreApplication.translate(
             "ColourBlockDialog",
-            "Edit Palette..."))
+            "Edit palette..."))
         self.edit_palette_btn.clicked.connect(self._edit_palette)
         if self.song is None:
             self.edit_palette_btn.setEnabled(False)
@@ -371,7 +371,7 @@ class ColourBlockDialog(QDialog):
 
         # Color wheel (only if fixture has one)
         if self.color_wheel_options:
-            wheel_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Color Wheel"))
+            wheel_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Colour Wheel"))
             wheel_layout = QFormLayout()
 
             # Explicit output mode (decision 2026-10-12): RGB drives the

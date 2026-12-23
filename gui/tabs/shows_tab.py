@@ -460,7 +460,8 @@ class ShowsTab(BaseTab):
         toolbar.addWidget(self.add_lane_btn)
 
         # Auto-generate button - the single loud CTA of the toolbar
-        # ("AUTOGEN" in the 06b mock): accent-filled display caps, the
+        # ("AUTOGEN" in the 06b mock, the same label as on the Structure
+        # tab): accent-filled display caps, the
         # only accent-filled button in the strip.
         self.autogen_btn = QPushButton(QCoreApplication.translate("ShowsTab", "AUTOGEN"))
         self.autogen_btn.setProperty("role", "cta-accent")
@@ -1788,7 +1789,7 @@ class ShowsTab(BaseTab):
         self._reset_autogen_button()
         song_name = job.song_name(self.config) if job is not None else None
         if song_name is None:
-            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Auto-Generate"),
+            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Autogenerate"),
                 QCoreApplication.translate(
                     "ShowsTab",
                     "The song this generation was started for is no longer "
@@ -1810,7 +1811,7 @@ class ShowsTab(BaseTab):
             self.inspector_btn.setEnabled(report is not None)
 
         if not lanes:
-            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Auto-Generate"),
+            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Autogenerate"),
                 QCoreApplication.translate(
                     "ShowsTab",
                     "No lanes were generated. Check fixture groups and song structure."),
@@ -1826,7 +1827,7 @@ class ShowsTab(BaseTab):
                 "Generated {0} lanes with light blocks for \"{1}\"."
                 ).format(len(lanes), song_name)
         result = QMessageBox.question(
-            self, QCoreApplication.translate("ShowsTab", "Auto-Generate Complete"),
+            self, QCoreApplication.translate("ShowsTab", "Autogenerate Complete"),
             generated + "\n\n"
             + QCoreApplication.translate("ShowsTab", "Replace existing lanes or append to them?"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel,
@@ -1852,7 +1853,7 @@ class ShowsTab(BaseTab):
                 song.timeline_data.lanes = new_lanes
             else:
                 song.timeline_data.lanes.extend(new_lanes)
-            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Auto-Generate"),
+            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Autogenerate"),
                 QCoreApplication.translate("ShowsTab", "Successfully generated {0} lanes for \"{1}\".").format(
                     len(lanes), song_name),
                 QMessageBox.StandardButton.Ok)
@@ -1885,7 +1886,7 @@ class ShowsTab(BaseTab):
         # Save to config
         self.save_to_config()
 
-        QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Auto-Generate"),
+        QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Autogenerate"),
             QCoreApplication.translate("ShowsTab", "Successfully generated {0} lanes.").format(len(lanes)),
             QMessageBox.StandardButton.Ok)
 
@@ -1893,7 +1894,7 @@ class ShowsTab(BaseTab):
         """Handle auto-generation error."""
         self._autogen_job = None
         self._reset_autogen_button()
-        QMessageBox.critical(self, QCoreApplication.translate("ShowsTab", "Auto-Generate Error"),
+        QMessageBox.critical(self, QCoreApplication.translate("ShowsTab", "Autogenerate Error"),
             QCoreApplication.translate("ShowsTab", "Generation failed:\n{0}").format(error_msg),
             QMessageBox.StandardButton.Ok)
 

@@ -38,6 +38,18 @@ BANNED = {
     r"(?i)\b(no|selected|imported|existing|predefined|each) shows?\b"
     r"|\bshow(\(s\)| name| structure| files?| trigger| transport)"
     r"|\bshows (to|from)\b": "song",
+    r"\b[Cc]olors?\b(?!:)|\bCOLORS?\b": "colour",  # "color:" is style code
+    r"(?i)\bcenter|analyz": "centre, analyse",
+    r"(?i)visualiser": "visualizer (the program's name)",
+    # One label per action.
+    r"POP-OUT|\bPop[ -][Oo]ut\b": "POP OUT",
+    r"\b[Aa]uto-[Gg]enerat|AUTOGENERATE|\b[Aa]utogen\b":
+        "Autogenerate, AUTOGEN on a button",
+    r"COPY TO CLIPBOARD": "Copy to clipboard",
+    r"^(Refresh|REFRESH|Refresh Devices)$": "Refresh devices",
+    r"^(Clear All|Select All|Select None)$": "Select all / Select none",
+    # Qt reads a single & in a title as a shortcut marker and hides it.
+    r"(?<!&)&(?!&|\w+;)": "and",
 }
 
 

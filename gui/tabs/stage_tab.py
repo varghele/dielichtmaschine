@@ -1135,7 +1135,7 @@ class StageTab(BaseTab):
         header_row.addStretch()
 
         self.popout_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "StageTab", "POP-OUT"))
+            "StageTab", "POP OUT"))
         self.popout_btn.setProperty("role", "nav")
         self.popout_btn.setFont(mono_font(8, tracking_em=0.1))
         self.popout_btn.setCursor(Qt.CursorShape.PointingHandCursor)

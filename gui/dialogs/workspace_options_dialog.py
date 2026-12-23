@@ -71,7 +71,8 @@ class WorkspaceOptionsDialog(QDialog):
             QCoreApplication.translate(
                 "WorkspaceOptionsDialog",
                 "Creates sliders, XY pads, and buttons for each fixture group\n"
-                "based on their capabilities (dimmer, color, movement, special)")
+                "based on their capabilities (dimmer, colour, movement, "
+                "special)")
         )
         self.generate_vc_checkbox.toggled.connect(self._on_vc_toggled)
         vc_layout.addWidget(self.generate_vc_checkbox)
@@ -93,7 +94,7 @@ class WorkspaceOptionsDialog(QDialog):
                 "WorkspaceOptionsDialog",
                 "Creates control widgets for each fixture group:\n"
                 "- Master dimmer slider\n"
-                "- RGB/Color sliders (if group has color capability)\n"
+                "- RGB/Colour sliders (if group has colour capability)\n"
                 "- XY Pad for pan/tilt (if group has movement capability)\n"
                 "- Focus/Zoom sliders (if group has special capability)")
         )
@@ -102,13 +103,13 @@ class WorkspaceOptionsDialog(QDialog):
         # Scene presets
         self.scene_presets_checkbox = QCheckBox(QCoreApplication.translate(
             "WorkspaceOptionsDialog",
-            "Color and intensity preset scenes"))
+            "Colour and intensity preset scenes"))
         self.scene_presets_checkbox.setChecked(True)
         self.scene_presets_checkbox.setToolTip(
             QCoreApplication.translate(
                 "WorkspaceOptionsDialog",
                 "Creates preset scenes for each fixture group:\n"
-                "- Colors: Red, Green, Blue, White, Amber, Blackout\n"
+                "- Colours: Red, Green, Blue, White, Amber, Blackout\n"
                 "- Intensities: 25%, 50%, 75%, 100%")
         )
         sub_layout.addWidget(self.scene_presets_checkbox)
@@ -122,7 +123,7 @@ class WorkspaceOptionsDialog(QDialog):
             QCoreApplication.translate(
                 "WorkspaceOptionsDialog",
                 "Creates movement EFX functions for moving head groups:\n"
-                "- Center position\n"
+                "- Centre position\n"
                 "- Circle pattern\n"
                 "- Sweep pattern")
         )

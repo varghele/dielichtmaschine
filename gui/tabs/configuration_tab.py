@@ -521,7 +521,7 @@ class ConfigurationTab(BaseTab):
         self.device_combo.currentTextChanged.connect(self._on_device_changed)
         usb_form.addWidget(self.device_combo)
         self.refresh_devices_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "ConfigurationTab", "Refresh Devices"))
+            "ConfigurationTab", "Refresh devices"))
         self.refresh_devices_btn.setToolTip(QCoreApplication.translate(
             "ConfigurationTab", "Refresh USB DMX device list"))
         usb_form.addWidget(self.refresh_devices_btn)
@@ -547,7 +547,7 @@ class ConfigurationTab(BaseTab):
         layout.addStretch(1)
 
         self.remove_universe_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "ConfigurationTab", "Remove Universe"))
+            "ConfigurationTab", "Delete Universe"))
         self.remove_universe_btn.setProperty("role", "destructive")
         layout.addWidget(self.remove_universe_btn)
 
@@ -854,18 +854,18 @@ class ConfigurationTab(BaseTab):
         if count == 1:
             text = QCoreApplication.translate(
                 "ConfigurationTab",
-                "Universe {0} still has 1 fixture patched to it. Removing "
-                "the universe leaves that fixture with no output.\n"
-                "\nRemove it anyway?").format(universe_id)
+                "Universe {0} still has 1 fixture patched to it. Deleting the "
+                "universe leaves that fixture with no output.\n\n"
+                "Delete it anyway?").format(universe_id)
         else:
             text = QCoreApplication.translate(
                 "ConfigurationTab",
-                "Universe {0} still has {1} fixtures patched to it. Removing "
-                "the universe leaves them with no output.\n"
-                "\nRemove it anyway?").format(universe_id, count)
+                "Universe {0} still has {1} fixtures patched to it. Deleting "
+                "the universe leaves them with no output.\n\n"
+                "Delete it anyway?").format(universe_id, count)
         resp = QtWidgets.QMessageBox.question(
             self, QCoreApplication.translate(
-                "ConfigurationTab", "Remove universe"),
+                "ConfigurationTab", "Delete universe"),
             text,
             QtWidgets.QMessageBox.StandardButton.Yes
             | QtWidgets.QMessageBox.StandardButton.No,
@@ -894,7 +894,7 @@ class ConfigurationTab(BaseTab):
         if universe_id is not None:
             menu.addAction(
                 QCoreApplication.translate(
-                    "ConfigurationTab", "Remove Universe"),
+                    "ConfigurationTab", "Delete Universe"),
                 lambda: self._remove_universe_by_id(universe_id))
         menu.exec(global_pos)
 

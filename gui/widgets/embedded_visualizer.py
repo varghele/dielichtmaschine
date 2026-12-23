@@ -63,11 +63,11 @@ class EmbeddedVisualizer(QWidget):
         toolbar.setContentsMargins(4, 2, 4, 2)
         toolbar.setSpacing(6)
 
-        self._reset_btn = QPushButton(QCoreApplication.translate("EmbeddedVisualizer", "Reset Camera"))
-        self._reset_btn.setToolTip(QCoreApplication.translate("EmbeddedVisualizer", "Recenter the orbit camera"))
+        self._reset_btn = QPushButton(QCoreApplication.translate("EmbeddedVisualizer", "RESET CAMERA"))
+        self._reset_btn.setToolTip(QCoreApplication.translate("EmbeddedVisualizer", "Recentre the orbit camera"))
         toolbar.addWidget(self._reset_btn)
 
-        self._popout_btn = QPushButton(QCoreApplication.translate("EmbeddedVisualizer", "Pop Out"))
+        self._popout_btn = QPushButton(QCoreApplication.translate("EmbeddedVisualizer", "POP OUT"))
         self._popout_btn.setToolTip(QCoreApplication.translate("EmbeddedVisualizer", "Launch the standalone visualizer subprocess"))
         toolbar.addWidget(self._popout_btn)
 
