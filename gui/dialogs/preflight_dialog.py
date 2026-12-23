@@ -64,8 +64,8 @@ GUIDANCE = {
         "re-test this item."),
     "scrub": QT_TRANSLATE_NOOP(
         "PreflightDialog",
-        "Fix the offending looks on the Shows timeline (or the "
-        "geometry in the Stage tab), then re-run the scrub."),
+        "Fix the offending looks in the Timeline tab (or the geometry in the "
+        "Stage tab), then re-run the scrub."),
 }
 
 

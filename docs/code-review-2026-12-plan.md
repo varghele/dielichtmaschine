@@ -99,6 +99,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: PLACE MARK tooltip: done, same commit. Tests: `tests/unit/test_stage_layers.py::TestActionStrip::test_place_mark_tooltip_says_what_a_click_does`.
 - 2026-12-23: The project file has three names done, `fix(ui): the project file is called project everywhere`. About 35 strings. Words like "configured" stay. The lint list is `BANNED` in the test. Tests: `tests/unit/test_ui_wording.py`.
 - 2026-12-23: "Show" and "song" are mixed done, `fix(ui): a song is not called a show`. Tests: `tests/unit/test_ui_wording.py`.
+- 2026-12-23: Messages point to tabs and controls that do not exist done, `fix(ui): messages name tabs and controls that exist`. Also the "AIM click" in two tooltips of the movement dialog and "Live Controls" on the Fixtures tab. The titles of the hidden tab bar match the navigation. Tests: `tests/unit/test_ui_wording.py`, which checks "X tab" in every string against the navigation.
 
 ## high (20)
 

@@ -457,7 +457,7 @@ class MovementBlockDialog(QDialog):
         layout.addWidget(effect_group)
 
         # Target group (v1.5a): MANUAL / ad-hoc world point (read-only
-        # display, written by the Stage tab's click-to-aim) / each named
+        # display, written by the movement migration) / each named
         # spot / each stage bounding plane. Item data carries a
         # (kind, name) tuple; resolution priority is plane > spot >
         # point > manual pan/tilt (utils/to_xml + dmx_manager).
@@ -471,7 +471,7 @@ class MovementBlockDialog(QDialog):
             QCoreApplication.translate("MovementBlockDialog", "MANUAL (pan/tilt below)"), ("manual", None))
 
         # Ad-hoc world point - only offered while the block carries one
-        # (click-to-aim writes it); selecting MANUAL clears it.
+        # (the movement migration writes it); selecting MANUAL clears it.
         if getattr(self.block, 'target_point', None):
             x, y, z = self.block.target_point
             self.target_combo.addItem(
@@ -500,12 +500,20 @@ class MovementBlockDialog(QDialog):
                 pass  # a partial config offers no planes
 
         self.target_combo.setToolTip(
-            QCoreApplication.translate("MovementBlockDialog", "Where the fixtures point.\n"
-                                                              "MANUAL: the pan/tilt sliders below.\n"
-                                                              "POINT: the world coordinate set by the Stage tab's AIM click.\n"
-                                                              "Spot: aim every fixture at the named stage mark.\n"
-                                                              "PLANE: run the movement shape on that stage face in world "
-                                                              "space.")
+            QCoreApplication.translate("MovementBlockDialog", "Where the fixtures "
+                                                              "point.\n"
+                                                              "MANUAL: the pan/tilt "
+                                                              "sliders below.\n"
+                                                              "POINT: the world "
+                                                              "coordinate stored in the "
+                                                              "block (Tools > Convert\n"
+                                                              "Movement to World "
+                                                              "Targets).\n"
+                                                              "Spot: aim every fixture "
+                                                              "at the named stage mark.\n"
+                                                              "PLANE: run the movement "
+                                                              "shape on that stage face "
+                                                              "in world space.")
         )
         target_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Target:"), self.target_combo)
 
@@ -806,8 +814,8 @@ class MovementBlockDialog(QDialog):
             self.target_info_label.setText(
                 QCoreApplication.translate(
                     "MovementBlockDialog",
-                    "Fixtures aim at the stored world point (set via the\n"
-                    "Stage tab's AIM click). Pan/tilt values stay as fallback.")
+                    "Fixtures aim at the world point stored in the block.\n"
+                    "Pan/tilt values stay as fallback.")
             )
         else:
             self.target_info_label.setText(

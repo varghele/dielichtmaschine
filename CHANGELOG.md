@@ -654,6 +654,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Structure...", "Shows to Render", the song picker on the LIVE tab, the
   song buttons in the QLC+ export options. "Show" is the whole setlist now.
 
+- **Messages name tabs and controls that exist.** They sent you to a
+  "Configuration tab" (it is Universes), a "Shows tab" and a "Show tab's
+  timeline" (Timeline), a "Visualizer Server" switch (OPEN next to
+  VISUALIZER in the top bar) and an "AIM click" on the Stage tab, which was
+  removed.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

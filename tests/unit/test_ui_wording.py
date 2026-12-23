@@ -44,3 +44,31 @@ BANNED = {
 @pytest.mark.parametrize("pattern", sorted(BANNED))
 def test_banned_words(pattern):
     assert _matching(pattern) == [], f"write {BANNED[pattern]!r}"
+
+
+def test_messages_name_tabs_that_exist():
+    from gui.widgets.topbar import default_sections
+    known = {label for section in default_sections()
+             for _key, label, _index in section.screens}
+    known |= {"SHARE",  # GDTF SHARE, a tab of the fixture browser
+              "Updating", "Saving"}  # progress texts: "Updating tabs..."
+    wrong = [(context, name) for context, text in _strings()
+             for names in re.findall(r"\b([A-Z]\w+(?: and [A-Z]\w+)?)\s+tabs?\b",
+                                     text)
+             for name in names.split(" and ") if name not in known]
+    assert wrong == []
+    assert _matching(r"(?i)live controls|visualizer server|aim click") == []
+
+
+def test_the_hidden_tab_titles_match_the_navigation(qapp):
+    from PyQt6.QtWidgets import QMainWindow
+    from gui.Ui_MainWindow import Ui_MainWindow
+    from gui.widgets.topbar import default_sections
+    window = QMainWindow()
+    ui = Ui_MainWindow()
+    ui.setupUi(window)
+    ui.retranslateUi(window)
+    for section in default_sections():
+        for _key, label, index in section.screens:
+            assert ui.tabWidget.tabText(index) == label
+    window.deleteLater()

@@ -601,8 +601,9 @@ class FixturesTab(BaseTab):
         # role yet (see NEEDED-QSS in the report); colors come from the
         # active theme's tokens.
         self.groups_hint = QtWidgets.QLabel(
-            QCoreApplication.translate("FixturesTab", "Groups are the unit the timeline, Autogen and Live Controls "
-            "address. Keep them role-based."))
+            QCoreApplication.translate("FixturesTab", "Groups are what the "
+            "timeline, Autogenerate and the Live tab address. Keep them "
+            "role-based."))
         self.groups_hint.setObjectName("GroupsHint")
         self.groups_hint.setWordWrap(True)
         hint_font = self.groups_hint.font()

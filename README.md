@@ -87,7 +87,7 @@ The five-minute path from blank project to a working show:
 3. **Stage** - drag fixtures into position on the 2D plot. The right pane previews the rig in 3D with all channels at full so you can see what you're placing.
 4. **Structure** - define the song: parts, BPM per part, time signature, bar counts, transitions.
 5. **Shows** - drop riffs onto the timeline, or paint dimmer / colour / movement / special blocks lane by lane. Enable ArtNet output and / or the embedded visualizer to preview as you go.
-6. **Play or export** - drive your rig live over ArtNet from the Shows tab, or `File → Export QLC+ Workspace` to run the `.qxw` from QLC+.
+6. **Play or export** - drive your rig live over ArtNet from the Timeline tab, or `File → Export QLC+ Workspace` to run the `.qxw` from QLC+.
 
 For batch workflows there is a headless export (no window, no display needed):
 

@@ -2081,9 +2081,8 @@ class AutoTab(BaseTab):
                     QCoreApplication.translate("AutoTab", "DMX output refused"),
                     QCoreApplication.translate(
                         "AutoTab",
-                        "The Show tab's timeline is playing and holds the "
-                        "DMX output. Stop timeline playback before "
-                        "starting Auto mode."),
+                        "The Timeline tab is playing and holds the DMX "
+                        "output. Stop it before starting Auto mode."),
                 )
                 self._cleanup()
                 self._resume_idle_monitoring()

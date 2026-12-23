@@ -1784,9 +1784,8 @@ class StageTab(BaseTab):
                                 "StageTab", "Cannot Start Server"),
                             QCoreApplication.translate(
                                 "StageTab",
-                                "TCP server initialization not available.\n"
-                                "Please enable 'Visualizer Server' in the "
-                                "Shows tab.")
+                                "The TCP server cannot be started from here.\n"
+                                "Use OPEN next to VISUALIZER in the top bar.")
                         )
                         return False
 
@@ -1804,7 +1803,8 @@ class StageTab(BaseTab):
                             QCoreApplication.translate(
                                 "StageTab",
                                 "Failed to start TCP server.\n"
-                                "Please check the Shows tab for errors.")
+                                "The log file has the details (Help > Open "
+                                "Log Folder).")
                         )
                         return False
 

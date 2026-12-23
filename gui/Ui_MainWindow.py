@@ -107,8 +107,8 @@ class Ui_MainWindow(object):
         self.tabWidget.addTab(self.tab, "Fixtures")
         self.tabWidget.addTab(self.tab_stage, "Stage")
         self.tabWidget.addTab(self.tab_structure, "Structure")
-        self.tabWidget.addTab(self.tab_2, "Shows")
-        self.tabWidget.addTab(self.tab_auto, "Auto(Experimental)")
+        self.tabWidget.addTab(self.tab_2, "Timeline")
+        self.tabWidget.addTab(self.tab_auto, "Auto")
         self.tabWidget.addTab(self.tab_live, "Live")
 
         # The shell topbar + subnav are the visible navigation; the tab
@@ -141,8 +141,8 @@ class Ui_MainWindow(object):
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab), QtCore.QCoreApplication.translate("Shell", "Fixtures"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_stage), QtCore.QCoreApplication.translate("Shell", "Stage"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_structure), QtCore.QCoreApplication.translate("Shell", "Structure"))
-        self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_2), QtCore.QCoreApplication.translate("Shell", "Shows"))
-        self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_auto), QtCore.QCoreApplication.translate("Shell", "Auto(Experimental)"))
+        self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_2), QtCore.QCoreApplication.translate("Shell", "Timeline"))
+        self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_auto), QtCore.QCoreApplication.translate("Shell", "Auto"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_live), QtCore.QCoreApplication.translate("Shell", "Live"))
         # Toolbar actions
         self.saveAction.setText(QtCore.QCoreApplication.translate("Shell", "Save Project"))

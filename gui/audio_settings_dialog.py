@@ -46,9 +46,9 @@ class AudioSettingsDialog(QtWidgets.QDialog):
         layout.setSpacing(12)
 
         intro = QtWidgets.QLabel(QCoreApplication.translate("AudioSettingsDialog", 
-            "Where song audio plays in the Shows and Structure tabs. "
-            "Changes apply immediately, also during playback. Live "
-            "audio input is chosen on the Auto tab."))
+            "Where song audio plays in the Structure and Timeline tabs. "
+            "Changes apply immediately, also during playback. Live audio "
+            "input is chosen on the Auto tab."))
         intro.setWordWrap(True)
         layout.addWidget(intro)
 
