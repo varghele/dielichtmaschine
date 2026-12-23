@@ -1825,6 +1825,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             arbiter_provider=self.output_arbiter,
             parent=self)
         dialog.exec()
+        # It writes orientation and height to the config. The Stage tab
+        # edits copies of them and would write the old ones back.
+        self.stage_tab.update_from_config()
+        self.on_visualizer_config_changed()
 
     def import_legacy_csv_songs(self):
         """File > Import Legacy CSV Songs: pick a folder of pre-v1.0

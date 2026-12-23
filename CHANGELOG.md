@@ -330,6 +330,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   which sets them for the whole selection. The same goes for the invert
   settings in the Set Orientation dialog and the pre-flight.
 
+- **Corrections from the venue pre-flight stay.** Orientation and height set
+  in Tools > Venue Pre-Flight were put back to the old values by the next edit
+  on the Stage tab, which kept showing the old ones.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

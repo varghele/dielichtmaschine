@@ -135,3 +135,26 @@ def test_the_dialog_keeps_the_flags_of_a_mixed_selection(stage, dialogs):
     stage.stage_view.set_orientation_requested.emit(items)
     assert [f.z for f in stage.config.fixtures] == [2.5, 2.5]
     assert flags(stage) == [(True, True), (False, False)]
+
+
+def test_a_venue_preflight_correction_survives_the_next_stage_edit(
+        main_window, stage, dialogs):
+    """Tools > Venue Pre-Flight over the open Stage tab: the plan and the
+    panel used to keep the old pose and write it back."""
+    def aim_check(dialog):
+        dialog.apply_orientation_values("Movers", {
+            "mounting": "standing", "yaw": 15.0, "pitch": -90.0,
+            "roll": 0.0, "z_height": 2.0, "apply_to_group": False,
+            "invert_pan": False})
+        return QDialog.DialogCode.Accepted
+    dialogs.on("PreflightDialog", aim_check)
+    select(stage, "MH1")
+    main_window.open_venue_preflight()
+
+    panel = select(stage, "MH1")
+    assert (panel.z_spin.value(), panel.yaw_spin.value()) == (2.0, 15.0)
+    assert not panel.invert_pan_checkbox.isChecked()
+    panel.invert_tilt_checkbox.click()
+    assert flags(stage) == [(False, False), (False, False)]
+    assert [(pose(f), f.z) for f in stage.config.fixtures] == [
+        (("standing", 15.0, -90.0, 0.0, False), 2.0)] * 2
