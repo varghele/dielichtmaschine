@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 PUMP_MS = 20            # frames for the 3D view, edits
 SLOW_PUMP_S = 1.0       # everything that is compared as a whole
-LANES_PER_PUMP = 4      # searched for changes nobody announced
+LANES_PER_PUMP = 1      # searched for changes nobody announced
 HOT_S = 1.0             # an edited lane is looked at first for this long
 
 
