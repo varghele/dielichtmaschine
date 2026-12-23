@@ -405,7 +405,9 @@ class PreflightDialog(QtWidgets.QDialog):
         if item is None or item.kind == "scrub":
             self.drive_btn.setChecked(False)
             return
-        if self._arbiter_provider is not None:
+        # Asked once: every call puts the project's own node and numbers
+        # back on the output, which a venue file must not lose.
+        if self._arbiter_provider is not None and not self.layer.attached:
             try:
                 arbiter = self._arbiter_provider()
             except Exception:

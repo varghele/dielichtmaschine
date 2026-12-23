@@ -753,6 +753,9 @@ class TestConfiguredUniverseNumber:
         venue.universes[1].output["parameters"]["universe"] = "9"
         dialog = self._drive(rig, venue)
         assert self._sent(wire) == {("10.5.5.5", 9), (MIRROR, 0)}
+        dialog.drive_btn.setChecked(False)      # the next item
+        dialog.drive_btn.setChecked(True)
+        assert self._sent(wire) == {("10.5.5.5", 9), (MIRROR, 0)}
         dialog.done(0)
         assert self._sent(wire) == {(self.BROADCAST, 0), (MIRROR, 0)}
 
