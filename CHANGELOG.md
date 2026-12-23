@@ -699,6 +699,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   LOCK show when they are switched on. The +90 buttons on the Stage tab turn
   grey when nothing is selected.
 
+- **The same action looks the same on every tab.** TAP is the same small
+  button on AUTO and LIVE, POP OUT is the same plain header button on the
+  Stage, Timeline and Auto tabs, and every delete button in a panel is
+  outlined in red. Filled red is left for STOP.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

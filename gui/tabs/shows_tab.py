@@ -687,7 +687,8 @@ class ShowsTab(BaseTab):
         row = header.layout()
 
         self.pane_popout_btn = QPushButton(QCoreApplication.translate("ShowsTab", "POP OUT"))
-        self.pane_popout_btn.setProperty("role", "cta-outline")
+        self.pane_popout_btn.setProperty("role", "pane-icon")
+        self.pane_popout_btn.setFont(mono_font(8))
         self.pane_popout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.pane_popout_btn.setToolTip(QCoreApplication.translate(
             "ShowsTab",

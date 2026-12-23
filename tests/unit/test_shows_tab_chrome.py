@@ -376,7 +376,7 @@ class TestBarReadout:
 
 class TestPaneHeader:
     def test_header_has_popout_and_collapse_chevron(self, shows_tab):
-        assert shows_tab.pane_popout_btn.property("role") == "cta-outline"
+        assert shows_tab.pane_popout_btn.property("role") == "pane-icon"
         assert shows_tab.pane_collapse_btn.text() == ""
         assert not shows_tab.pane_collapse_btn.icon().isNull()
 
@@ -637,11 +637,12 @@ class TestButtonCoherence:
 
     def test_toolbar_action_roles(self, shows_tab):
         # Add semantic -> success; the sole loud CTA -> cta-accent; every
-        # other text action -> cta-outline (bordered display caps).
+        # other toolbar text action -> cta-outline (bordered display
+        # caps); POP OUT is a pane-header button.
         assert shows_tab.add_lane_btn.property("role") == "success"
         assert shows_tab.autogen_btn.property("role") == "cta-accent"
         assert shows_tab.inspector_btn.property("role") == "cta-outline"
-        assert shows_tab.pane_popout_btn.property("role") == "cta-outline"
+        assert shows_tab.pane_popout_btn.property("role") == "pane-icon"
         # The SAVE button's old slot: the LOCK chip (2026-07-22; SAVE
         # was a no-op relic - save_to_config runs on every edit).
         assert shows_tab.lock_chip.property("role") == "output-select"

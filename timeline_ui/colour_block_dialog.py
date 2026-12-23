@@ -158,6 +158,7 @@ class PaletteEditorDialog(QDialog):
         row.addWidget(swatch)
 
         remove = QPushButton(QCoreApplication.translate("ColourBlockDialog", "Delete"))
+        remove.setProperty("role", "destructive-outline")
         remove.clicked.connect(lambda _=False, c=container:
                                self._remove_row(c))
         row.addWidget(remove)

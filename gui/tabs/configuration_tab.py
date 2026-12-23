@@ -548,7 +548,8 @@ class ConfigurationTab(BaseTab):
 
         self.remove_universe_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "ConfigurationTab", "Delete Universe"))
-        self.remove_universe_btn.setProperty("role", "destructive")
+        self.remove_universe_btn.setProperty(
+            "role", "destructive-outline")
         layout.addWidget(self.remove_universe_btn)
 
         self._page_for = {"ArtNet": 0, "E1.31": 1, "DMX USB": 2}

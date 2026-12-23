@@ -1138,8 +1138,8 @@ class StageTab(BaseTab):
 
         self.popout_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "StageTab", "POP OUT"))
-        self.popout_btn.setProperty("role", "nav")
-        self.popout_btn.setFont(mono_font(8, tracking_em=0.1))
+        self.popout_btn.setProperty("role", "pane-icon")
+        self.popout_btn.setFont(mono_font(8))
         self.popout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.popout_btn.setToolTip(QCoreApplication.translate(
             "StageTab", "Pop the 3D preview out to a second screen"))

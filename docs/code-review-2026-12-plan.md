@@ -109,6 +109,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: Neighbouring caps buttons use two typefaces done, `style(ui): caps buttons in one row share one typeface and show their state`. The buttons that lacked a display role got one; a delete button in a caps row takes the display font through `caps="true"`. The same role rule had hidden the checked state of outlined toggles. Tests: `tests/visual/test_720p_layout.py::test_caps_buttons_in_a_row_share_one_typeface` (all tabs), `tests/visual/test_button_states.py::test_a_toggle_shows_that_it_is_on`.
 FILL NOW has a dead style rule| The local rule names the button's real role now. Test: `tests/visual/test_720p_layout.py::test_local_sheets_name_the_role_of_their_widget` (every local sheet in the window).
 DELETE is clipped on the Structure tab| Not only on Windows: the width was measured in the condensed font while the button drew in the wider text font. Family and weight are pinned in the theme now, and the three buttons are in the clipping sweep. Test: `tests/visual/test_720p_layout.py::test_the_song_buttons_have_room_for_their_text`.
+- 2026-12-23: The same action is styled differently in different places done, `style(ui): TAP, POP OUT and delete look the same on every tab`. TAP is an `output-select` chip, POP OUT a `pane-icon` header button, delete in panels `destructive-outline`. Test: `tests/unit/test_button_typography.py::TestSameActionSameStyle` (all tabs and the palette editor).
 
 ## high (20)
 

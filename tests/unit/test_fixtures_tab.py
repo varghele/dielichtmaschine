@@ -70,7 +70,7 @@ def test_duplicate_remove_live_in_inspector_footer(qapp,
         assert panel is not None
         assert tab.duplicate_btn.text() == "Duplicate"
         assert tab.remove_btn.text() == "Delete"
-        assert tab.remove_btn.property("role") == "destructive"
+        assert tab.remove_btn.property("role") == "destructive-outline"
         assert panel.isAncestorOf(tab.duplicate_btn)
         assert panel.isAncestorOf(tab.remove_btn)
     finally:

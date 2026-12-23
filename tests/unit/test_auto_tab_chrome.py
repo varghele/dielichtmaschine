@@ -278,7 +278,7 @@ class TestBpmRow:
         assert auto_tab._tap_btn.isEnabled()
 
     def test_chip_roles(self, auto_tab):
-        assert auto_tab._tap_btn.property("role") == "primary"
+        assert auto_tab._tap_btn.property("role") == "output-select"
         assert auto_tab._auto_bpm_checkbox.property("role") == "output-select"
         assert auto_tab._bpm_set_btn.property("role") == "output-select"
 

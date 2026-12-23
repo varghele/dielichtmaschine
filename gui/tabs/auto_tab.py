@@ -730,7 +730,8 @@ class AutoTab(BaseTab):
         chips.addWidget(self._auto_bpm_checkbox)
 
         self._tap_btn = QPushButton(QCoreApplication.translate("AutoTab", "TAP"))
-        self._tap_btn.setProperty("role", "primary")
+        # The same chip as TAP on the Live tab, between its neighbours.
+        self._tap_btn.setProperty("role", "output-select")
         self._tap_btn.setFont(mono_font(8, QFont.Weight.DemiBold))
         self._tap_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tap_btn.clicked.connect(self._on_tap_bpm)

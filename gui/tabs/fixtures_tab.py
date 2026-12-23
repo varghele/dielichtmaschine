@@ -839,7 +839,7 @@ class FixturesTab(BaseTab):
         self.duplicate_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Duplicate Fixture"))
         footer.addWidget(self.duplicate_btn, 1)
         self.remove_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Delete"))
-        self.remove_btn.setProperty("role", "destructive")
+        self.remove_btn.setProperty("role", "destructive-outline")
         self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Delete Fixture"))
         footer.addWidget(self.remove_btn, 1)
         layout.addLayout(footer)
