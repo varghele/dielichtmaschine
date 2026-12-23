@@ -106,16 +106,17 @@ def _copy_show_audio(source: Configuration, target: Configuration,
     if not (show.timeline_data and show.timeline_data.audio_file_path):
         return 'none'
     audio_path = show.timeline_data.audio_file_path
-    basename = os.path.basename(audio_path)
-    show.timeline_data.audio_file_path = basename
+    show.timeline_data.audio_file_path = os.path.basename(audio_path)
 
     src = _locate_source_audio(source, audio_path)
     if src is None:
         return 'not-found'
     target_dir = target.audio_bundle_dir(create=True)
     if target_dir is None:
-        # Target config has never been saved — nowhere to bundle to.
-        return 'not-found'
+        # Never saved: nowhere to bundle to yet, so it refers to the
+        # original, like audio loaded into an unsaved project.
+        show.timeline_data.audio_file_path = os.path.abspath(src)
+        return 'none'
     before = set(os.listdir(target_dir))
     stored = bundle_audio_file(src, target_dir)
     show.timeline_data.audio_file_path = stored
@@ -124,14 +125,14 @@ def _copy_show_audio(source: Configuration, target: Configuration,
 
 def _keep_audio_apart(source: Configuration, target: Configuration,
                       show: Song) -> None:
-    """Without copying: a show must not pick up another file that has its
-    audio's name in the target bundle, so it refers to the original."""
+    """Without copying: a show whose audio the target bundle does not have
+    (or has another file of that name) refers to the original."""
     reference = show.timeline_data.audio_file_path \
         if show.timeline_data else None
     src = _locate_source_audio(source, reference) if reference else None
     found = resolve_audio_file(reference, target.audio_bundle_dir()) \
         if src else None
-    if found and not same_audio(src, found):
+    if src and not (found and same_audio(src, found)):
         show.timeline_data.audio_file_path = os.path.abspath(src)
 
 

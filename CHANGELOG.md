@@ -367,8 +367,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   attached the open project's file when it had the same name as the imported
   song's (`track.wav` in both), so the song played the wrong track. The
   imported file is now copied under a free name (`track-2.wav`) and the result
-  message says so. With "Copy audio files" switched off, such a song refers to
-  the original file in the other project.
+  message says so. With "Copy audio files" switched off, or while the open
+  project has never been saved, the song refers to the original file in the
+  other project; importing into an unsaved project used to lose the audio.
 - **Import Shows from Config lists .lms projects.** The file dialog offered
   only .yaml and .yml.
 

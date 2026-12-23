@@ -150,6 +150,17 @@ class TestImportShowsFromConfig:
         saved = save(project, message_boxes)
         assert saved.songs["Old"].timeline_data.audio_file_path == "mix-2.wav"
 
+    def test_into_a_project_that_was_never_saved(
+            self, main_window, last_year, dialogs, message_boxes,
+            monkeypatch):
+        """No bundle yet: it plays the original, as loaded audio does."""
+        _filter, text = self._import(
+            main_window, last_year, dialogs, message_boxes, monkeypatch)
+        assert "NOT FOUND" not in text
+        assert main_window.config.songs["Old"].timeline_data \
+            .audio_file_path == str(
+                last_year.parent / "audiofiles" / "mix.wav")
+
     def test_without_copying_it_refers_to_the_original(
             self, project, bundle, last_year, dialogs,  # noqa: F811
             message_boxes, monkeypatch):
