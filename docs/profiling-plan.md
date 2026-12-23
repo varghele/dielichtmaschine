@@ -1,0 +1,340 @@
+# Many universes: measurements and plan
+
+Status: measured 2026-12-23 on branch `profiling-universes` (from
+`v1.6b-matrix-effects`). Nothing is fixed yet, the decisions are at the end.
+
+## The answer
+
+**What happens with 10 to 20 universes?** The light still moves, but not
+smoothly, and the window becomes slow.
+
+- **Up to 5 universes (about 110 lamps) it runs well:** 40 to 44 frames a
+  second, the window stays usable.
+- **10 universes (about 260 lamps) is the limit:** 37 to 39 frames a second
+  with the timeline open, the window hangs for 0.2 s at a time.
+- **20 universes (about 510 lamps) is too much:** 21 to 24 frames a second,
+  the window hangs for up to 0.8 s.
+- **Several Art-Net nodes do not work at any size.** Everything goes to the
+  first IP address, the other nodes get nothing. A large rig needs this first.
+
+**What breaks first** is not the network. Sending 20 universes takes 0.1 ms of
+the 22.7 ms a frame has. The effects are calculated in Python, and in Python
+only one thread works at a time: the output and the window wait for each other.
+
+**What to change:** send each universe to its own node, repair four small
+things that cost far too much, and move the output into a process of its own.
+For 20 universes with room to spare, the calculation then has to be split over
+several processor cores as well.
+
+## How it was measured
+
+AMD Ryzen 7 9800X3D (16 threads), 29 GB, Linux, Python 3.13.16. Rigs and shows
+from `demos/generate_large_rig.py`: every universe full (512 channels), a
+192 s song with a lane for each group and two for all lamps. "Mixed" rotates
+moving heads (16 bit), pixel bars and washes. All packets went to 127.x, in a
+network of their own.
+
+"Load" is how busy the computer was just before, in percent. Runs that were
+disturbed were repeated, unless noted.
+
+```sh
+python scripts/benchmark_universes.py ticks          # also: wire, project, 3d, viewer
+python scripts/benchmark_window.py --universes 20    # the real window
+```
+
+Both write JSON with `--json FILE`.
+
+**Limits of these numbers**
+
+- The window ran on a virtual screen, where the processor draws the 3D view.
+  Rows with 3D look worse than on a real screen. The rows without 3D do not
+  have this problem.
+- One computer, and a fast one. A laptop will manage less.
+- The show is busy on purpose. A quiet show needs less.
+- No real nodes were involved.
+
+## Measurements
+
+### One output frame, without a window
+
+Milliseconds, mixed rig, load 2 to 38 except where noted. The budget is
+22.7 ms; "late" is the share of frames above it.
+
+| Universes | Lamps | Timeline median / p95 / p99 / worst | late | Timeline + look | late | Everything | late |
+|---|---|---|---|---|---|---|---|
+| 1 | 18 | 0.6 / 1.5 / 1.7 / 5.1 | 0 % | 0.8 | 0 % | 1.1 | 0 % |
+| 3 | 80 | 2.0 / 2.7 / 3.0 / 11.7 | 0 % | 2.7 | 0 % | 3.6 | 0 % |
+| 5 | 109 | 3.8 / 5.1 / 5.5 / 19.8 | 0 % | 4.9 | 0 % | 6.0 | 0 % |
+| 10 | 258 | 7.3 / 10.0 / 11.1 / 42.5 | 1 % | 15.3 (load 66) | 1 % | 13.5 (load 90) | 7 % |
+| 16 | 418 | 10.5 / 16.6 / 17.2 / 58.3 | 1 % | 13.8 | 0 % | 19.4 | 18 % |
+| 20 | 509 | 12.6 / 32.9 / 34.5 / 70.2 | 10 % | 16.7 | 10 % | 23.5 to 29.4 | 100 % |
+| 32 | 829 | 21.7 / 29.7 / 33.7 / 109.6 | 21 % | 95.5 | 100 % | 113.4 | 100 % |
+
+"Everything" is the timeline, a look and live effects on all groups.
+
+The parts at 20 universes, median in ms:
+
+| Part | ms |
+|---|---|
+| Timeline playback | 11.4 |
+| Live: colours only | 1.9 |
+| Live: a look | 3.3 |
+| Live: effects | 8.5 to 10.8 |
+| Live: effects with stagger | 23.8 to 25.1 |
+| Merging the layers, masters | 0.3 to 1.2 |
+| Yoke conversion | 0.3 to 0.5 |
+| Sending | 0.06 |
+| Mirror to 127.0.0.1 | 0.05 |
+
+The kind of lamp matters more than the number of universes (20 universes):
+
+| Rig | Lamps | Timeline median / p95 | late | Look | Timeline + look |
+|---|---|---|---|---|---|
+| Pixel bars | 220 | 8.8 / 15.1 | 1 % | 2.5 | 11.3 |
+| Moving heads | 360 | 13.9 / 24.0 | 10 % | 3.9 | 17.1 |
+| Washes | 1020 | 14.2 / 22.3 | 2 % | 19.6 | 47.3 |
+
+### On the wire
+
+Packets counted by a second process on 127.0.0.1. "Busy" adds a thread that
+calculates in Python without a pause: the worst case for a busy window.
+
+| Universes | Timeline: rate | gap p95 / worst | Busy: rate | gap p95 / worst | One frame takes, busy |
+|---|---|---|---|---|---|
+| 3 | 43.9 Hz | 23 / 24 ms | 35.6 Hz | 33 / 43 ms | 10 ms |
+| 10 | 43.8 Hz | 25 / 28 ms | 10.8 Hz | 116 / 123 ms | 71 ms |
+| 20 | 43.2 Hz | 24 / 34 ms | 5.1 Hz | 221 / 228 ms | 152 ms |
+| 32 | 42.3 Hz | 29 / 32 ms | 2.8 Hz | 388 / 393 ms | 278 ms |
+
+Undisturbed, 20 universes leave within 0.1 ms.
+
+### The real window
+
+Mixed rig. "Hang" is how long the window did not answer, p95 / worst.
+
+| Universes | What runs | Output | gap p95 / worst | Hang |
+|---|---|---|---|---|
+| 3 | song, timeline and 3D | 42.1 Hz | 28 / 30 ms | 31 / 35 ms |
+| 3 | song, timeline without 3D | 43.4 Hz | 26 / 30 ms | 26 / 31 ms |
+| 5 | song, timeline and 3D | 41.6 Hz | 31 / 35 ms | 48 / 59 ms |
+| 5 | song, timeline without 3D | 43.5 Hz | 28 / 32 ms | 33 / 37 ms |
+| 10 | song, timeline and 3D | 38.5 Hz | 41 / 49 ms | 191 / 212 ms |
+| 10 | song, timeline without 3D | 40.7 Hz | 34 / 47 ms | 136 / 151 ms |
+| 10 | song and look, Live tab | 43.2 Hz | 27 / 104 ms | 24 / 109 ms |
+| 20 | song, Setup tab | 43.0 Hz | 26 / 86 ms | 23 / 69 ms |
+| 20 | song, timeline and 3D | 22.7 Hz | 156 / 193 ms | 767 / 805 ms |
+| 20 | the same, dragging a block | 23.6 Hz | 153 / 200 ms | 655 / 661 ms |
+| 20 | the same, with autosave | 21.0 Hz | 161 / 450 ms | 693 / 699 ms |
+| 20 | song, timeline without 3D | 28.2 Hz | 51 / 172 ms | 509 / 524 ms |
+| 20 | song and look, Live tab | 40.5 Hz | 37 / 41 ms | 48 / 363 ms |
+
+Load 8 to 19, at 20 universes 61. The song itself kept its speed (it follows
+the audio).
+
+### The rest of the program
+
+| | 3 | 10 | 20 universes |
+|---|---|---|---|
+| Start | 0.9 s | 1.1 s | 0.9 s |
+| Open the project | 0.2 s | 0.8 s | 1.0 s |
+| Fixtures tab, first time | 1.0 s | 0.6 s | 0.5 s |
+| Stage tab, first time | 0.8 s | 1.1 s | 1.3 s |
+| Timeline tab, first time | 0.3 s | 0.7 s | 1.0 s |
+| Auto tab, first time | 0.4 s | 0.7 s | 1.0 s |
+| Any tab again, slowest | 0.2 s | 0.3 s | 0.5 s |
+| Groups changed | 0.05 s | 0.08 s | 0.2 s |
+| Save | 0.08 s | 0.14 s | 0.3 s |
+| Fingerprint for the autosave | 2 ms | 4 ms | 9 ms |
+| Project file | 0.2 MB | 0.5 MB | 0.9 MB |
+| Memory, all tabs opened | 0.9 GB | 1.7 GB | 3.0 GB |
+| QLC+ export | 22 s | 76 s | **215 s** |
+| Exported file | 20 MB | 69 MB | **134 MB** |
+| Steps in it | 28,959 | 101,134 | 191,288 |
+
+The export is for **one** song of 192 s. The window was not opened with 600
+and more lamps; the 20 universe rig has 509.
+
+3D view on the integrated graphics chip, 1280 x 720, without a window:
+
+| Universes | Lamps | New DMX values | Drawing | Chip busy after that |
+|---|---|---|---|---|
+| 3 | 80 | 0.2 ms | 2.2 ms | 0.5 ms |
+| 10 | 258 | 0.6 ms | 7.2 ms | 0.2 ms |
+| 20 | 509 | 1.3 ms | 14.5 ms | 0.2 ms |
+| 32 | 829 | 2.2 ms | 24.0 ms | 0.2 ms |
+
+The graphics chip is idle. The time goes into Python, one lamp after another.
+
+### Correct at that size?
+
+- **Universe numbers above 16: correct.** 32 universes arrive as 0 to 31.
+- **Packet loss: none** on one computer. The separate viewer received every
+  packet up to 32 universes; at 32 it drew 35 pictures a second and up to 63
+  packets were waiting.
+- **Several nodes: broken.** Four nodes with 5 universes each: all 20
+  universes went to the first one.
+
+## Findings, by what they cost at 20 universes
+
+Size: S is up to half a day, M a few days, L one to two weeks (estimates).
+"Tried" means a throwaway patch was measured, not kept.
+
+### 1. Output and window wait for each other
+
+- **Cost:** 44 Hz become 21 to 28 Hz, the window hangs for 0.5 to 0.8 s.
+- **Evidence:** song playing, timeline open, no 3D, 20 universes. Output off:
+  the longest hang is 16 ms. Output on: 117 ms, while the window itself uses
+  only 14 % of a core. In the call stacks 94 % of the window's time is inside
+  Qt, waiting for its next turn in Python.
+- **Not the cause:** the painting of the timeline.
+- **Tried:** shorter turns (`sys.setswitchinterval` 0.5 ms instead of 5 ms).
+  It helps in a simple test, but in the real window it was slightly worse
+  (20.9 instead of 22.7 Hz with 3D, 21.1 instead of 28.2 without).
+- **Fix:** the output runs in a process of its own. The window sends it the
+  project, edits, the song position and the state of the Live tab, and gets
+  the frames back for the 3D view.
+- **Size L, risk high.** Edits during playback, the Live tab, Auto mode, time
+  code and the pause look all touch the output thread directly today. A gain:
+  the light goes on if the window hangs.
+
+### 2. All nodes get the same address
+
+- **Cost:** with several nodes, only the first one works.
+- **Evidence:** `artnet_target_from_config`, `utils/artnet/arbiter.py:65`,
+  returns the first IP. Without any IP it falls back to broadcast, which
+  Art-Net 4 forbids for DMX data.
+- **Fix:** a target for each universe. Broadcast only if the user picks it.
+- **Size M, risk low** (small rigs with one node behave as before).
+
+### 3. Each packet gives up the turn
+
+- **Cost:** in the worst case 44 Hz become 5 Hz.
+- **Evidence:** `sendto` in `utils/artnet/sender.py:147` lets go of Python for
+  every packet, 40 times a frame with the mirror. A busy thread then keeps it
+  for up to 5 ms each time. One frame needs 152 ms instead of 0.1 ms.
+- **Tried:** sending without letting go: 33 to 36 Hz instead of 5.
+- **Fix:** hand over all packets of a frame in one call (`sendmmsg` on Linux;
+  Windows needs its own way).
+- **Size S to M, risk medium** (system calls on two platforms). Not needed any
+  more once finding 1 is done.
+
+### 4. The live effects calculate every universe for every group
+
+- **Cost:** 8.5 to 25 ms.
+- **Evidence:** `LiveEngine._render_lanes`, `utils/artnet/live_engine.py:242`
+  to `:246`, clears and scans all universes for each effect and each step of
+  the stagger. `_drop_ended_segment_intensities`, `dmx_manager.py:1051`,
+  looks at every lamp each time. The rotation of a lamp
+  (`utils/orientation.py:125`) is recalculated in every frame.
+- **Tried:** only the universes and lamps an effect uses, rotation kept:
+  effects 9.7 to 7.2 ms, with stagger 26.3 to 10.6 ms.
+- **Size S, risk low.**
+
+### 5. Looks collapse above 64 groups
+
+- **Cost:** none in the mixed rig (59 groups); with washes (80 groups) a look
+  costs 19.6 ms. At 32 universes 40.5 ms.
+- **Evidence:** `_LANE_GRIDS_KEPT = 64`, `utils/matrix_grid.py:386`. With more
+  groups, every grid is thrown away and rebuilt in every frame.
+- **Tried:** a larger limit: 40.5 to 7.0 ms at 32 universes, with the timeline
+  95.5 to 27.7 ms.
+- **Size S, risk very low.** One number, better bound to the project.
+
+### 6. The timeline playback itself
+
+- **Cost:** 11.4 ms median, up to 33 ms where many blocks overlap.
+- **Evidence:** 35 % dimmer, 18 % movement, 12 % colour, 10 % finding the
+  running blocks. A third of the dimmer part is a new random generator for
+  every pixel in `sparkle`, `effects/dimmer_effects.py:341`.
+- **Tried:** keeping the random numbers, together with 4: 12.8 to 10.8 ms, p95
+  32.7 to 17.4 ms, late frames 10 % to 3 %. The values stay the same.
+- **Fix beyond that:** split the lamps over several processes by universe.
+  This follows from finding 1 and has not been tried.
+- **Size S for `sparkle`, L for the split.**
+
+### 7. A jolt when many blocks start together
+
+- **Cost:** one frame of 70 to 120 ms, a visible hitch on the first beat.
+- **Evidence:** at 8.0 s all lanes start a block. Two thirds of the frame go
+  into 132 pan paths of the moving heads (`build_pan_track`, `utils/pan_track.py:169`),
+  a sixth into the grids.
+- **Fix:** prepare both shortly before the block starts.
+- **Size M, risk low.**
+
+### 8. QLC+ export
+
+- **Cost:** 215 s and 134 MB for one song.
+- **Evidence:** 88 % in `generate_lane_segment_steps`,
+  `utils/to_xml/unified_sequence.py`. `get_channels_by_property`
+  (`utils/effects_utils.py`) searches the fixture definition again for every
+  lamp in every step.
+- **Tried:** keeping the result: 29.3 to 12.9 s with 2 universes, same file
+  size and number of steps. Whether the file is identical was not checked.
+- **Size S, risk low** (check with the export hashes). The file size is a
+  separate question. Whether QLC+ opens such a file was not tried.
+
+### 9. The 3D view draws every lamp on its own
+
+- **Cost:** 14.5 ms a picture, all of it time the output cannot use.
+- **Evidence:** `FixtureManager.render`, `visualizer/renderer/fixtures.py:3711`
+  and `:3715`: 62 % light beams, 36 % bodies. `:3706` also compares every lamp
+  with every other.
+- **Fix:** draw equal lamps together (instancing). Before that: fewer pictures
+  a second while a large rig plays.
+- **Size L for instancing, S for fewer pictures. Risk medium** (the picture
+  has to stay the same, golden screenshots).
+
+### 10. Memory
+
+- **Cost:** 3 GB. The Fixtures, Stage, Timeline, Auto and Live tabs add 0.3 to
+  0.6 GB each.
+- **Cause:** not examined. Part of it may be the processor drawing the 3D view.
+- **Size:** unknown.
+
+### 11. What the Art-Net 4 specification says
+
+| Topic | Today | Matters with 20 universes and several nodes? |
+|---|---|---|
+| Target | one IP for all | **Yes**, see 2 |
+| Sequence number | one counter for all universes, uses 0 | Little. The order stays right, but 0 means "switched off" and losses cannot be counted. Fix it along with 2 (S). |
+| ArtSync | not sent | Not at first. Optional; useful if pixel surfaces on several nodes tear. |
+| All packets at once | yes | No. 20 universes are about 4 Mbit/s. |
+| Unchanged universes | sent every time | No. Sending costs almost nothing. The specification allows once per 0.8 to 1 s. |
+| Searching for nodes (ArtPoll) | not done | No, as long as the user types in the addresses. |
+
+## Plan
+
+**Stage 1: correct and cheap** (about a week)
+1. A target for each universe, a counter for each universe (2, 11).
+2. The small repairs (4, 5, `sparkle` in 6, 8).
+3. Grids and pan paths ready before the block starts (7).
+
+Expected, without a window, 20 universes: the timeline late in 3 % of the
+frames or less, effects with stagger never late, timeline and live effects
+together still late in about 19 %. With the window open it stays too slow.
+
+**Stage 2: output in its own process** (one to two weeks)
+
+Expected: the numbers without a window also hold with the window open. That is
+an estimate. The first step is a small trial that shows whether it is true.
+
+**Stage 3: room to spare**
+1. Split the calculation over several cores.
+2. Draw equal lamps together in the 3D view (9).
+
+**Later:** memory (10), a smaller export file, ArtSync.
+
+The benchmarks run again after every stage.
+
+## Decisions for the user
+
+1. **How large should it get?** If 5 to 10 universes are enough, stage 1 may
+   do. For 20, stage 2 is needed. *Suggestion: stage 1 now, then decide.*
+2. **Where does stage 1 belong?** *Suggestion: a milestone of its own after the
+   matrix effects, because it changes files they work on.*
+3. **No IP address set: still broadcast?** Convenient at home, but against the
+   specification. *Suggestion: keep it, but show a warning.*
+4. **3D view with large rigs:** fewer pictures a second while a song plays?
+   *Suggestion: yes, automatically, once the output runs late.*
+5. **Is the QLC+ export needed at that size?** *Suggestion: only make it
+   faster, leave the file size.*
