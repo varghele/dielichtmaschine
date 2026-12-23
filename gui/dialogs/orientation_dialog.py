@@ -1384,7 +1384,9 @@ class OrientationPreviewWidget(QOpenGLWidget):
         qt_fbo_id = self.defaultFramebufferObject()
         self.ctx.fbo = self.ctx.detect_framebuffer(qt_fbo_id)
         self.ctx.fbo.use()
-        self.ctx.viewport = (0, 0, self.width(), self.height())
+        # Framebuffer pixels, not logical ones (docs/gl-gotchas.md #5).
+        size = self.size() * self.devicePixelRatioF()
+        self.ctx.viewport = (0, 0, size.width(), size.height())
 
         # Clear
         self.ctx.fbo.clear(0.15, 0.15, 0.18, 1.0)

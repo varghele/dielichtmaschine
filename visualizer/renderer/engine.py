@@ -204,7 +204,10 @@ class RenderEngine(QOpenGLWidget):
         qt_fbo = self.ctx.detect_framebuffer(qt_fbo_id)
         self.ctx.fbo = qt_fbo
 
-        w, h = self.width(), self.height()
+        # Framebuffer pixels: Qt sizes the widget in logical ones, which
+        # are fewer on a scaled display (docs/gl-gotchas.md #5).
+        size = self.size() * self.devicePixelRatioF()
+        w, h = size.width(), size.height()
         self.ctx.viewport = (0, 0, w, h)
 
         # Get view-projection matrix

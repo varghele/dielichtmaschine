@@ -715,6 +715,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Radio buttons are round. The same boxes appear in lists. The angle fields
   of the orientation panel are wide enough for their value.
 
+- **The 3D views are right on a scaled display.** At 150 or 200 percent
+  display scaling the orientation preview was small in the lower left corner
+  and its rings could not be grabbed where they were drawn, and the main 3D
+  view was blurred with its axis cross in the middle of the stage.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
