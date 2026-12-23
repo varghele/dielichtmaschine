@@ -221,6 +221,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   was always intended. A running show or an armed timecode chase keeps its
   song. AUTOGENERATE SONG on the Structure tab always works on the song
   shown there.
+- **Importing over the open song sticks.** Import Show Structure and Import
+  Shows from Config reported success, but when the overwritten song was open
+  on the Shows tab the next save put the old timeline back.
 
 ### Removed
 

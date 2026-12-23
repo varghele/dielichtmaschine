@@ -1831,7 +1831,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     category="import")
         if imported:
             self.structure_tab.update_from_config()
-            self.shows_tab.update_from_config()
+            self.shows_tab.sync_from_config()
             QMessageBox.information(
                 self, QCoreApplication.translate("MainWindow", "Shows Imported"),
                 QCoreApplication.translate("MainWindow", "Imported {0} legacy CSV show(s) into the config.\nSave the config to persist them.").format(imported)
@@ -1991,6 +1991,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             idx = self.structure_tab.show_combo.findText(show.name)
             if idx >= 0:
                 self.structure_tab.show_combo.setCurrentIndex(idx)
+        # Also when the song was already selected there: an overwritten
+        # one is a new object the Shows tab has to load.
+        self.on_show_selected(show.name, 'structure')
         # Remember this directory for the next import/export dialog.
         self.config.shows_directory = os.path.dirname(file_path)
 
@@ -2149,8 +2152,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             copy_audio=copy_audio_check.isChecked(),
         )
 
-        # Refresh the Structure tab so the imported shows appear.
+        # Refresh both song tabs so the imported shows appear and an
+        # overwritten open one is loaded anew.
         self.structure_tab.update_from_config()
+        self.shows_tab.sync_from_config()
 
         lines = []
         for r in results:

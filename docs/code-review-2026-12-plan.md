@@ -18,6 +18,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #49 done, `fix(audio): files with the same name no longer overwrite each other in the project`. Shared helper `utils/audio_bundle.py` (never overwrites, reuses equal content); #9 can use it in `utils/config_merge.py`. Tests: `tests/e2e/test_project_file_safety.py::TestSameNamedAudioFiles`.
 - 2026-12-23: #1 and #2 done, `fix(shows): the Shows tab writes back only its own edits and picks up outside changes`. One rule for the tab's widget copy: `save_to_config` writes only lanes or audio changed on the tab since the last load or write, into the song object it loaded; `sync_from_config` is the one call for everything that writes to songs from outside. Because the open song now stores its audio by name like every other song, Save As copies the bundle along. Tests: `tests/e2e/test_shows_tab_sync.py::TestStructureWritesSurvive` and `::TestAudioReference`.
 - 2026-12-23: #3 done, `fix(structure): the Structure and Shows tabs follow each other's song, also after rename and delete`. The hook goes through `window()`; `MainWindow.on_show_selected` uses `sync_from_config` and does not follow while a show runs or a chase is armed. Tests: `tests/e2e/test_shows_tab_sync.py::TestSongSelectionSync`.
+- 2026-12-23: #43 done, `fix(import): a song imported over the open one is loaded on the Shows tab and saved`. Tests: `tests/e2e/test_shows_tab_sync.py::TestImportOverTheOpenSong`.
 
 ## high (20)
 

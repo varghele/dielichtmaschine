@@ -314,3 +314,59 @@ class TestSongSelectionSync:
             songs.shows_tab.show_combo.setCurrentIndex(
                 songs.shows_tab.show_combo.findData(name))
             wait_audio(audio)
+
+
+class TestImportOverTheOpenSong:
+    """#43: the imported song replaces the open one, on screen and in
+    the next save."""
+
+    @pytest.fixture
+    def imported(self, songs, monkeypatch):
+        goto_tab(songs, TAB_SHOWS)
+        songs.shows_tab.lane_widgets[0].lane.name = "Overwritten"
+        monkeypatch.setattr(QMessageBox, "question", staticmethod(
+            lambda *a, **k: QMessageBox.StandardButton.Yes))
+        song = make_song("A")
+        song.timeline_data.lanes = [lane(f"Imported {i}") for i in range(3)]
+
+        def pick(path):
+            monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(
+                lambda *a, **k: (str(path), "")))
+        return song, pick
+
+    def _check(self, window, message_boxes):
+        names = ["Imported 0", "Imported 1", "Imported 2"]
+        assert [w.lane.name for w in window.shows_tab.lane_widgets] == names
+        saved = save(window, message_boxes)
+        assert lanes(saved, "A") == names
+        assert lanes(saved, "B") == ["B lane"]
+
+    def test_show_structure_import(self, songs, imported, tmp_path,
+                                   message_boxes):
+        from utils.show_io import write_show
+        song, pick = imported
+        path = tmp_path / "A.yaml"
+        write_show(str(path), song)
+        pick(path)
+        message_boxes.expect("Imported")
+        songs.actionImportShowStructure.trigger()
+        self._check(songs, message_boxes)
+
+    def test_shows_from_config_import(self, songs, imported, tmp_path,
+                                      dialogs, message_boxes):
+        from PyQt6.QtWidgets import QComboBox
+        song, pick = imported
+        source = Configuration(fixtures=[], groups={}, universes={})
+        source.songs = {"A": song}
+        path = tmp_path / "source.yaml"
+        source.save(str(path))
+        pick(path)
+
+        def overwrite(dialog):
+            combo = dialog.findChild(QComboBox)
+            combo.setCurrentIndex(combo.findData("overwrite"))
+            return 1
+        dialogs.on("Import Shows from source.yaml", overwrite)
+        message_boxes.expect("Imported")
+        songs.import_shows_from_config_file()
+        self._check(songs, message_boxes)
