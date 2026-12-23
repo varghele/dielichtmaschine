@@ -225,6 +225,36 @@ QDoubleSpinBox:disabled {
    the previous value and carries state="invalid" until the next edit. */
 QLineEdit[state="invalid"] { border-color: $warning$; }
 QComboBox::drop-down { border: none; width: 20px; }
+/* Control marks: one SVG per theme and state, written from the tokens by
+   scripts/generate_theme_marks.py. */
+QComboBox::down-arrow {
+    image: url("$marks$-down.svg");
+    width: 10px; height: 10px;
+}
+QComboBox::down-arrow:disabled { image: url("$marks$-down-disabled.svg"); }
+QAbstractSpinBox::up-button,
+QAbstractSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 16px;
+    background-color: transparent;
+    border: none;
+}
+QAbstractSpinBox::up-button { subcontrol-position: top right; }
+QAbstractSpinBox::down-button { subcontrol-position: bottom right; }
+QAbstractSpinBox::up-button:hover,
+QAbstractSpinBox::down-button:hover { background-color: $accent_tint$; }
+QAbstractSpinBox::up-arrow {
+    image: url("$marks$-up.svg");
+    width: 10px; height: 10px;
+}
+QAbstractSpinBox::down-arrow {
+    image: url("$marks$-down.svg");
+    width: 10px; height: 10px;
+}
+QAbstractSpinBox::up-arrow:disabled,
+QAbstractSpinBox::up-arrow:off { image: url("$marks$-up-disabled.svg"); }
+QAbstractSpinBox::down-arrow:disabled,
+QAbstractSpinBox::down-arrow:off { image: url("$marks$-down-disabled.svg"); }
 QComboBox QAbstractItemView {
     background-color: $raised$;
     color: $text$;
@@ -354,16 +384,50 @@ QScrollBar::sub-line:horizontal { width: 0; }
 /* -- Checkbox / radio -------------------------------------------------- */
 QCheckBox, QRadioButton { spacing: 6px; }
 QCheckBox:disabled, QRadioButton:disabled { color: $text_disabled$; }
+/* Also the check marks of list and tree items. ::indicator is safe there,
+   ::item is not (see the table rules above). */
 QCheckBox::indicator,
-QRadioButton::indicator {
+QAbstractItemView::indicator {
     width: 16px; height: 16px;
     background-color: $raised$;
     border: 1px solid $border$;
 }
 QCheckBox::indicator:checked,
-QRadioButton::indicator:checked {
+QAbstractItemView::indicator:checked {
     background-color: $accent$;
     border-color: $accent$;
+    image: url("$marks$-check.svg");
+}
+/* Partly checked (a selection that disagrees): a dash, no fill. */
+QCheckBox::indicator:indeterminate,
+QAbstractItemView::indicator:indeterminate {
+    border-color: $accent_line$;
+    image: url("$marks$-dash.svg");
+}
+QCheckBox::indicator:disabled,
+QAbstractItemView::indicator:disabled {
+    background-color: $panel$;
+    border-color: $border$;
+}
+QCheckBox::indicator:checked:disabled,
+QAbstractItemView::indicator:checked:disabled {
+    image: url("$marks$-check-disabled.svg");
+}
+QCheckBox::indicator:indeterminate:disabled,
+QAbstractItemView::indicator:indeterminate:disabled {
+    image: url("$marks$-dash-disabled.svg");
+}
+/* Item rows are lower than a check box. */
+QAbstractItemView::indicator { width: 11px; height: 11px; }
+/* Radio buttons are round: the whole ring is the image. */
+QRadioButton::indicator {
+    width: 18px; height: 18px;
+    image: url("$marks$-radio.svg");
+}
+QRadioButton::indicator:checked { image: url("$marks$-radio-on.svg"); }
+QRadioButton::indicator:disabled { image: url("$marks$-radio-disabled.svg"); }
+QRadioButton::indicator:checked:disabled {
+    image: url("$marks$-radio-on-disabled.svg");
 }
 
 /* -- Splitters --------------------------------------------------------- */

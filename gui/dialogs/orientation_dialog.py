@@ -2126,8 +2126,8 @@ class OrientationPanel(QWidget):
             adjust_layout.addWidget(label, row_index, 0)
             # Cap width tightly: the spinbox min-size-hint (arrows + suffix)
             # otherwise drives this group past the two-column budget for the
-            # Stage tab's right inspector. 64px still shows "-180°".
-            spin.setMaximumWidth(64)
+            # Stage tab's right inspector. 86px still shows "-180.00°".
+            spin.setMaximumWidth(86)
             spin.setMinimumWidth(1)
             adjust_layout.addWidget(spin, row_index, 1)
             if rotate_btn is not None:

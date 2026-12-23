@@ -40,8 +40,8 @@ from utils.paths import get_project_root
 TEMPLATE_RELPATH = os.path.join("resources", "themes", "theme.qss.template")
 
 
-def _grid_tile(name: str) -> str:
-    """Absolute forward-slash path of an engineering-grid tile, for a
+def _theme_file(name: str) -> str:
+    """Absolute forward-slash path of a file in resources/themes, for a
     QSS url(). Computed at import so it follows the install location
     (source tree or PyInstaller _MEIPASS)."""
     return os.path.join(get_project_root(), "resources", "themes",
@@ -198,8 +198,10 @@ DARK = {
     **_FONTS,
     **_FUNCTION,
     **PAINTED,
-    # Engineering-grid background tile (scripts/generate_grid_tiles.py)
-    "grid_tile": _grid_tile("grid-dark.png"),
+    # Engineering-grid background tile (scripts/generate_theme_files.py)
+    "grid_tile": _theme_file("grid-dark.png"),
+    # Control marks, "<marks>-<name>.svg" (scripts/generate_theme_marks.py)
+    "marks": _theme_file("marks/dark"),
     # Surfaces
     "window": "#141416",
     "panel": "#1E1E1E",
@@ -270,8 +272,10 @@ LIGHT = {
     **_FONTS,
     **_FUNCTION,
     **PAINTED,
-    # Engineering-grid background tile (scripts/generate_grid_tiles.py)
-    "grid_tile": _grid_tile("grid-light.png"),
+    # Engineering-grid background tile (scripts/generate_theme_files.py)
+    "grid_tile": _theme_file("grid-light.png"),
+    # Control marks, "<marks>-<name>.svg" (scripts/generate_theme_marks.py)
+    "marks": _theme_file("marks/light"),
     # Surfaces
     "window": "#ECE9E2",
     "panel": "#F4F1EA",

@@ -708,6 +708,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   It was plain in many dialogs and green in the render dialog. The buttons
   of the orientation dialog are in the same order as everywhere else.
 
+- **Drop-downs, number fields and check boxes show their usual marks.**
+  Drop-downs and number fields have arrows, a ticked box has a tick, and a
+  box that is only partly on (several fixtures that disagree, or a group
+  with some of its fixtures picked) shows a dash instead of looking empty.
+  Radio buttons are round. The same boxes appear in lists. The angle fields
+  of the orientation panel are wide enough for their value.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
