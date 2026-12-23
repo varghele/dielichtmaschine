@@ -39,6 +39,16 @@ def element_kind_from_mime(mime) -> str:
     return bytes(mime.data(ELEMENT_MIME_TYPE)).decode("utf-8", "replace")
 
 
+def _write_changed(target, **values):
+    """Set only the attributes whose value differs. The dirty marker
+    compares pickles, which tell apart 0.0 from -0.0 and two equal
+    strings from one shared one, so writing back an unmoved fixture
+    would mark the project as changed."""
+    for name, value in values.items():
+        if getattr(target, name) != value:
+            setattr(target, name, value)
+
+
 class StageView(QtWidgets.QGraphicsView):
     # Signal emitted when fixture positions/rotations/heights change
     fixtures_changed = QtCore.pyqtSignal()
@@ -384,37 +394,31 @@ class StageView(QtWidgets.QGraphicsView):
                 pos = fixture_item.pos()
                 x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
 
-                # Update fixture properties directly
-                config_fixture.x = x_m
-                config_fixture.y = y_m
-                config_fixture.z = fixture_item.z_height
-                config_fixture.yaw = fixture_item.rotation_angle  # Use yaw for 2D rotation
-
-                # Save orientation fields
-                config_fixture.mounting = fixture_item.mounting
-                config_fixture.pitch = fixture_item.pitch
-                config_fixture.roll = fixture_item.roll
-                config_fixture.orientation_uses_group_default = fixture_item.orientation_uses_group_default
-                config_fixture.z_uses_group_default = fixture_item.z_uses_group_default
-                config_fixture.layer = fixture_item.layer
-                config_fixture.docked_to = getattr(fixture_item, 'docked_to', "")
+                _write_changed(
+                    config_fixture, x=x_m, y=y_m, z=fixture_item.z_height,
+                    yaw=fixture_item.rotation_angle,  # Use yaw for 2D rotation
+                    mounting=fixture_item.mounting,
+                    pitch=fixture_item.pitch,
+                    roll=fixture_item.roll,
+                    orientation_uses_group_default=fixture_item.orientation_uses_group_default,
+                    z_uses_group_default=fixture_item.z_uses_group_default,
+                    layer=fixture_item.layer,
+                    docked_to=getattr(fixture_item, 'docked_to', ""))
 
         # Save spot positions
         for spot_name, spot_item in self.spots.items():
             if spot_name in self.config.spots:
                 pos = spot_item.pos()
                 x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
-                self.config.spots[spot_name].x = x_m
-                self.config.spots[spot_name].y = y_m
-                self.config.spots[spot_name].z = spot_item.z_height
+                _write_changed(self.config.spots[spot_name],
+                               x=x_m, y=y_m, z=spot_item.z_height)
 
         # Save stage element positions (items hold their model directly;
         # rotation/label/layer are written by the item's own actions)
         for item in self.stage_element_items:
             pos = item.pos()
             x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
-            item.element.x = x_m
-            item.element.y = y_m
+            _write_changed(item.element, x=x_m, y=y_m)
 
         # Emit signal to notify listeners (e.g., for TCP visualizer updates)
         self.fixtures_changed.emit()

@@ -503,6 +503,17 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   fixture in any group it showed "not enough values to unpack"; now it asks
   you to check the fixture groups and the song structure.
 
+- **A second QLC+ export follows the changed stage.** Movements aimed at a
+  stage plane (for example Back) kept the pan and tilt values of the first
+  export until the project was opened again, even after the stage size or a
+  fixture height had changed. Every export now works from the current stage.
+  Single exports do not change (5 of 5 demo rigs and 5 of 5 demo shows are
+  identical).
+
+- **Exporting no longer marks the project as changed.** The asterisk and a
+  later recovery offer appeared after an export although nothing had been
+  edited.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

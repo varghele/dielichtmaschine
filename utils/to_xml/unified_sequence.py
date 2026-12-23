@@ -379,19 +379,11 @@ def _solver_aim(config, fixture, target):
 
 
 def _stage_planes_for(config):
-    """Stage planes for world-space movement export, cached per config
-    (compute_stage_planes walks the whole rig; exports sample hundreds
-    of steps)."""
-    cache = getattr(config, '_export_stage_planes', None)
-    if cache is None:
-        from autogen.spatial import compute_stage_planes
-        cache = {plane.name: plane
-                 for plane in compute_stage_planes(config)}
-        try:
-            config._export_stage_planes = cache
-        except AttributeError:
-            pass
-    return cache
+    """Stage planes by name, computed fresh: they follow the stage size
+    and the fixture heights. compute_stage_planes walks the whole rig,
+    so a sequence computes them once and hands them to its steps."""
+    from autogen.spatial import compute_stage_planes
+    return {plane.name: plane for plane in compute_stage_planes(config)}
 
 
 def _solver_shape_position(t, progress, total_cycles, active_block,
@@ -427,7 +419,8 @@ def sample_movement_at_time(
     bpm: float = 120.0,
     signature: str = "4/4",
     config: Any = None,
-    fixture: Any = None
+    fixture: Any = None,
+    stage_planes: Optional[Dict[str, Any]] = None
 ) -> Optional[Tuple[int, int]]:
     """
     Sample the pan/tilt position at a given time.
@@ -443,6 +436,7 @@ def sample_movement_at_time(
         signature: Time signature (e.g., "4/4")
         config: Configuration object (for spot lookup)
         fixture: Fixture object (for position and orientation)
+        stage_planes: Stage planes by name; computed from config if omitted
 
     Returns:
         Tuple of (pan, tilt) values (0-255) or None if no movement block at this time
@@ -532,7 +526,9 @@ def sample_movement_at_time(
     # priority over spot/point/manual centres, matching dmx_manager.
     plane = None
     if getattr(active_block, 'target_plane_name', None) and config and fixture:
-        plane = _stage_planes_for(config).get(active_block.target_plane_name)
+        if stage_planes is None:
+            stage_planes = _stage_planes_for(config)
+        plane = stage_planes.get(active_block.target_plane_name)
     if plane is not None:
         norm_pan, norm_tilt = _solver_shape_position(
             t, progress, total_cycles, active_block,
@@ -655,7 +651,8 @@ def build_unified_step(
     bpm: float = 120.0,  # BPM for timing calculations
     signature: str = "4/4",  # Time signature for movement calculations
     config: Any = None,  # Configuration object for spot targeting
-    export_overrides: dict = None
+    export_overrides: dict = None,
+    stage_planes: Optional[Dict[str, Any]] = None
 ) -> ET.Element:
     """
     Build a single unified step with all channel values for all fixtures.
@@ -676,6 +673,7 @@ def build_unified_step(
         bpm: BPM for timing calculations
         signature: Time signature for movement calculations
         config: Configuration object for spot targeting
+        stage_planes: Stage planes by name (see sample_movement_at_time)
 
     Returns:
         ET.Element for the Step
@@ -740,7 +738,7 @@ def build_unified_step(
         # Use global_fixture_idx and total_fixtures_for_effects for cross-group effects
         _max_intensity = export_overrides.get('group_max_intensity', 255) if export_overrides else 255
         dimmer_value = sample_dimmer_at_time(time_s, dimmer_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, max_intensity=_max_intensity, fixture_name=fixture.name)
-        movement_values = sample_movement_at_time(time_s, movement_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, signature, config, fixture)
+        movement_values = sample_movement_at_time(time_s, movement_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, signature, config, fixture, stage_planes)
         colour_values = sample_colour_at_time(time_s, colour_blocks)
         special_values = sample_special_at_time(time_s, special_blocks)
 
@@ -1014,6 +1012,10 @@ def generate_unified_sequence_steps(
 
     total_steps = len(step_times_ms)
     steps = []
+    stage_planes = None
+    if config and any(getattr(b, 'target_plane_name', None)
+                      for b in movement_blocks):
+        stage_planes = _stage_planes_for(config)
 
     for step_idx, step_time_ms in enumerate(step_times_ms):
         time_s = step_time_ms / 1000.0
@@ -1034,7 +1036,8 @@ def generate_unified_sequence_steps(
             bpm=bpm,  # Pass BPM for timing-based effects like ping-pong
             signature=signature,  # Pass signature for movement timing
             config=config,  # Pass config for spot targeting
-            export_overrides=export_overrides
+            export_overrides=export_overrides,
+            stage_planes=stage_planes
         )
 
         steps.append(step)
