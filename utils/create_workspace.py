@@ -8,6 +8,7 @@ from utils import user_warnings
 from utils.export_memo import one_export
 from utils.to_xml.setup_to_xml import (create_universe_elements, create_fixture_elements,
                                        create_channels_groups)
+from utils.to_xml.compact import compact
 from utils.to_xml.pretty_xml import write_pretty
 from utils.to_xml.shows_to_xml import create_shows
 from utils.to_xml.preset_scenes_to_xml import generate_all_preset_functions, create_master_presets
@@ -34,6 +35,8 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
             - speed_dial: bool - Include tap BPM SpeedDial
             - master_presets: bool - Include master presets (scenes/chasers for all fixtures)
             - dark_mode: bool - Use dark/black background
+            - compact: bool - The same show in a smaller file
+              (utils/to_xml/compact.py). Default: off.
             - qlc_target_version: str - Version stamped into <Creator><Version>.
               Cosmetic only; the workspace XML schema is identical between
               QLC+ 4.x and 5.x. Default: "4.14.4".
@@ -111,6 +114,9 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
         'group_intensities',
         {name: group.export_intensity
          for name, group in config.groups.items()})}
+    compacted = bool((vc_options or {}).get('compact'))
+    if compacted:
+        export_overrides['written'] = {}
     function_id_counter = create_shows(engine, config, fixture_id_map, fixture_definitions,
                                        export_overrides=export_overrides)
 
@@ -138,6 +144,13 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
         master_presets, function_id_counter = create_master_presets(
             engine, function_id_counter, config, fixture_id_map, fixture_definitions
         )
+
+    if compacted:
+        compact(engine, export_overrides['written'],
+                {fixture_id_map[f.universe, f.address]: f
+                 for f in config.fixtures
+                 if (f.universe, f.address) in fixture_id_map},
+                fixture_definitions)
 
     # Create VirtualConsole section
     if vc_options and vc_options.get('generate_vc'):

@@ -1243,9 +1243,13 @@ def _new_step(step_idx: int, hold_ms: int) -> ET.Element:
     return step
 
 
-def _finish_step(step: ET.Element, values: List[Tuple[int, List]]
-                 ) -> ET.Element:
+def _finish_step(step: ET.Element, values: List[Tuple[int, List]],
+                 export_overrides: Optional[dict] = None) -> ET.Element:
     """``values``: (fixture id, [(channel, value)]) of each fixture."""
+    written = (export_overrides or {}).get('written')
+    if written is not None:     # utils/to_xml/compact.py
+        written.update((fixture_id, ch) for fixture_id, pairs in values
+                       for ch, _value in pairs)
     # Drop zero-valued channels to match QLC+'s native saver convention
     # (engine/src/chaserstep.cpp:293). Absent channels render as 0 in the
     # scene, so playback is byte-identical and the file is ~30% smaller
@@ -1348,7 +1352,7 @@ def build_unified_step(
         values.append((fixture_id, [pair for part in _PART_ORDER
                                     for pair in parts[part]]))
 
-    return _finish_step(step, values)
+    return _finish_step(step, values, export_overrides)
 
 
 def _exact_timing(start_time: float, time_ms: float, length_ms: int,
@@ -1962,7 +1966,7 @@ def build_blended_step(
             *shutter_values_to_export(fixture_def,
                                       fixture.current_mode).items(),
             *colour.items(), *special_pairs]))
-    return _finish_step(step, values)
+    return _finish_step(step, values, export_overrides)
 
 
 def _dark_start_ok(fixtures, fixture_definitions) -> bool:

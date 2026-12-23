@@ -88,11 +88,11 @@ def native_output(config, song, length_ms):
         controller.cleanup()
 
 
-def play_in_qlcplus(version, config, song, tmp_path):
+def play_in_qlcplus(version, config, song, tmp_path, **options):
     """[(ms, universe, frame)] as QLC+ sends the exported song."""
     from utils.create_workspace import create_qlc_workspace
     workspace = str(tmp_path / "show.qxw")
-    create_qlc_workspace(config, {"generate_vc": False}, workspace)
+    create_qlc_workspace(config, {"generate_vc": False, **options}, workspace)
     show = next(f for f in ET.parse(workspace).getroot().iter(NS + "Function")
                 if f.get("Type") == "Show" and f.get("Name") == song.name)
     home = tmp_path / "home"
@@ -202,13 +202,13 @@ def differences(lamps, native, played, length_ms, latency):
     return found, checked
 
 
-def compare(version, config, song, tmp_path):
+def compare(version, config, song, tmp_path, **options):
     from timeline.song_structure import SongStructure
     SongStructure().load_from_show_parts(song.parts)
     length_ms = int(sum(p.duration for p in song.parts) * 1000)
     native, maps = native_output(config, song, length_ms)
     lamps = [Lamp(f, maps[f.name], song, config) for f in config.fixtures]
-    played = play_in_qlcplus(version, config, song, tmp_path)
+    played = play_in_qlcplus(version, config, song, tmp_path, **options)
     # How long QLC+ took to start is unknown: the best fit counts.
     best = min((differences(lamps, native, played, length_ms, latency)
                 for latency in range(0, 201, 20)), key=lambda r: len(r[0]))
@@ -231,6 +231,19 @@ def test_a_demo_show_plays_the_same(qapp, tmp_path, name, version):
         os.path.join(sandbox.REPO_ROOT, "demos", "shows", name + ".lms"))
     song = next(iter(config.songs.values()))
     (found, checked), _ = compare(version, config, song, tmp_path)
+    assert len(found) <= checked * 0.002, (
+        f"{len(found)} of {checked}\n{report(found)}")
+
+
+@VERSIONS
+@pytest.mark.parametrize("name", SHOWS)
+def test_a_compact_export_plays_the_same(qapp, tmp_path, name, version):
+    """utils/to_xml/compact.py: values in the Scenes, blocks used again."""
+    config = Configuration.load(
+        os.path.join(sandbox.REPO_ROOT, "demos", "shows", name + ".lms"))
+    song = next(iter(config.songs.values()))
+    (found, checked), _ = compare(version, config, song, tmp_path,
+                                  compact=True)
     assert len(found) <= checked * 0.002, (
         f"{len(found)} of {checked}\n{report(found)}")
 

@@ -204,6 +204,9 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
             track_overrides = dict(export_overrides)
             group_intensity = export_overrides.get('group_intensities', {}).get(group_name, 255)
             track_overrides['group_max_intensity'] = group_intensity
+            if 'written' in export_overrides:   # utils/to_xml/compact.py
+                track_overrides['written'] = export_overrides[
+                    'written'].setdefault(scene.get("ID"), set())
 
             # Process light blocks using unified sequence approach
             # This creates ONE sequence per LightBlock with ALL effects

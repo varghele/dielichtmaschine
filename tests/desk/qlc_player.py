@@ -48,6 +48,8 @@ class Remote:
                 time.sleep(0.25)
         else:
             raise AssertionError("QLC+ did not open its web interface")
+        # QLC+ 5 opens the port first and answers once it has read the file.
+        self.socket.settimeout(900)
         key = base64.b64encode(os.urandom(16)).decode()
         self.socket.sendall((
             "GET /qlcplusWS HTTP/1.1\r\nHost: localhost\r\n"

@@ -65,6 +65,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dark-mode", action="store_true",
         help="dark Virtual Console background")
+    parser.add_argument(
+        "--compact", action="store_true",
+        help="the same show in a smaller file (trial)")
     return parser
 
 
@@ -126,6 +129,7 @@ def run_export_cli(argv) -> int:
         vc_options["generate_vc"] = False
     if args.dark_mode:
         vc_options["dark_mode"] = True
+    vc_options["compact"] = args.compact
 
     from utils import user_warnings
     try:
