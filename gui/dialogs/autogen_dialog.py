@@ -447,6 +447,9 @@ class AutogenDialog(QDialog):
         body.addWidget(self._build_left_column())
         body.addWidget(self._build_right_pane(), 1)
         outer.addLayout(body, 1)
+        # Only once it is in the dialog; before that Qt forgets it, and
+        # CANCEL took Enter after the focus had passed over it.
+        self.generate_btn.setDefault(True)
 
     def _build_header(self) -> QWidget:
         header = QWidget()
@@ -510,7 +513,6 @@ class AutogenDialog(QDialog):
         self.generate_btn.setObjectName("AutogenGenerateButton")
         self.generate_btn.setProperty("role", "cta-accent")
         self.generate_btn.setFixedHeight(44)
-        self.generate_btn.setDefault(True)
         self.generate_btn.clicked.connect(self._on_accepted)
         layout.addWidget(self.generate_btn)
 

@@ -2628,13 +2628,19 @@ class OrientationDialog(QDialog):
             QCoreApplication.translate("OrientationDialog", "Apply"),
             QDialogButtonBox.ButtonRole.AcceptRole)
         self.apply_btn.setProperty("role", "primary")
-        self.apply_btn.setDefault(True)
         self.cancel_btn = buttons.addButton(
             QCoreApplication.translate("OrientationDialog", "Cancel"),
             QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+        # Enter is Apply, on opening and from an angle field: it used to
+        # press the first preset and set the mounting to Hanging. The
+        # default counts only once the button is in the dialog.
+        for button in self.panel.findChildren(QPushButton):
+            button.setAutoDefault(False)
+        self.apply_btn.setDefault(True)
 
     # ── Pass-throughs that preserve the dialog's existing public API ──
 

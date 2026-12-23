@@ -3,11 +3,12 @@
 Qt hands Enter to the first auto-default button when none is set, and an
 auto-default button takes it whenever it has the focus. That made Enter
 "Select All" in the render dialog, "COPY TO CLIPBOARD" in two viewers,
-"FROM AUDIO" in the generator and DRIVE in the venue pre-flight, which
-moves the rig.
+"FROM AUDIO" in the generator, the Hanging preset in Set Orientation and
+DRIVE in the venue pre-flight, which moves the rig.
 """
 
 import ast
+import contextlib
 import os
 from pathlib import Path
 
@@ -16,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QPushButton
+from PyQt6.QtWidgets import QAbstractSpinBox, QPushButton
 
 from config.models import Configuration, ShowPart, Song
 from tests.unit.test_preflight_dialog import _config
@@ -51,29 +52,71 @@ def _autogen():
     return AutogenDialog()
 
 
+def _orientation():
+    from gui.dialogs.orientation_dialog import OrientationDialog
+    from gui.dialogs.preflight_dialog import _OrientationTarget
+    return OrientationDialog([_OrientationTarget(_config().fixtures[0])])
+
+
 def _crash():
     from gui.dialogs.crash_dialog import CrashDialog
     return CrashDialog(ValueError, ValueError("x"), None)
 
 
 CASES = [(_render, "Render"), (_warnings, "Close"), (_diagnostics, "Close"),
-         (_preflight, "Close"), (_autogen, "GENERATE"), (_crash, "Close")]
+         (_preflight, "Close"), (_autogen, "GENERATE"), (_crash, "Close"),
+         (_orientation, "Apply")]
+
+
+def _record_presses(dialog):
+    pressed = []
+    for button in dialog.findChildren(QPushButton):
+        with contextlib.suppress(TypeError):  # nothing was connected
+            button.clicked.disconnect()
+        button.clicked.connect(
+            lambda _=False, b=button: pressed.append(b.text()))
+    return pressed
 
 
 @pytest.mark.parametrize("build, text", CASES,
                          ids=[build.__name__[1:] for build, _ in CASES])
 def test_enter_on_opening_presses_the_main_button(qapp, build, text):
     dialog = build()
-    pressed = []
-    for button in dialog.findChildren(QPushButton):
-        if button.receivers(button.clicked):
-            button.clicked.disconnect()
-        button.clicked.connect(
-            lambda _=False, b=button: pressed.append(b.text()))
+    pressed = _record_presses(dialog)
     dialog.show()
     try:
-        QTest.keyClick(dialog.focusWidget() or dialog, Qt.Key.Key_Return)
+        # Some desktops let Enter press whatever button has the focus.
+        focus = dialog.focusWidget()
+        assert not isinstance(focus, QPushButton) or focus.text() == text
+        QTest.keyClick(focus or dialog, Qt.Key.Key_Return)
         assert pressed == [text]
+    finally:
+        dialog.hide()
+        dialog.deleteLater()
+
+
+@pytest.mark.parametrize("build, text", [(_autogen, "GENERATE"),
+                                         (_orientation, "Apply")])
+def test_enter_in_a_number_field_presses_the_main_button(qapp, build, text):
+    """Also after Tab went over another button: a default set before the
+    button is in the dialog is forgotten, and Enter in a number field was
+    CANCEL in the generator and the Hanging preset in Set Orientation."""
+    dialog = build()
+    pressed = _record_presses(dialog)
+    dialog.show()
+    dialog.activateWindow()  # focus moves the default only when active
+    assert QTest.qWaitForWindowActive(dialog)
+    try:
+        fields = [f for f in dialog.findChildren(QAbstractSpinBox)
+                  if f.isVisible()]
+        for button in dialog.findChildren(QPushButton):
+            if button.isVisible() and button.focusPolicy() & \
+                    Qt.FocusPolicy.TabFocus:
+                button.setFocus()
+                fields[0].setFocus()
+                pressed.clear()
+                QTest.keyClick(fields[0], Qt.Key.Key_Return)
+                assert pressed == [text], f"after {button.text()!r}"
     finally:
         dialog.hide()
         dialog.deleteLater()

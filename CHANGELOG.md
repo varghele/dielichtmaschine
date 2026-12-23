@@ -630,7 +630,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   and Diagnostics, a palette mode in the generator, and DRIVE in the Venue
   Pre-Flight, which moves the rig. It presses Render, Close, GENERATE and
   Close now. DRIVE takes a click or the space bar, never Enter, even when it
-  has the focus.
+  has the focus. In Set Orientation Enter set the mounting to Hanging, also
+  after typing an angle; it is Apply now. In the generator Enter could be
+  CANCEL after Tab had passed over that button; it stays GENERATE.
 
 - **The INVERT boxes on the Stage tab are off while nothing is selected**,
   like every other field of the orientation panel.
