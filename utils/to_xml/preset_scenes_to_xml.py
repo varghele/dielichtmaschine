@@ -789,6 +789,55 @@ def generate_all_preset_functions(
     return preset_function_map, function_id
 
 
+def _dimmer_channels(channels_dict: Dict[str, List[int]]) -> List[int]:
+    """Every dimmer channel of a fixture; the definitions name it
+    either way."""
+    return (channels_dict.get("IntensityMasterDimmer", [])
+            + channels_dict.get("IntensityDimmer", []))
+
+
+def _color_look(
+    fixture,
+    fixture_definitions: Dict[str, Any],
+    rgb: Tuple[int, int, int],
+    white: Optional[int] = None,
+    color_name: Optional[str] = None
+) -> Dict[int, int]:
+    """Channel values that light a fixture in a colour: dimmer open, RGB
+    channels set, or the closest colour of its wheel when it has no RGB.
+    Like create_color_preset_scene does for a group.
+
+    Args:
+        white: Value for the white channels, None to leave them alone
+        color_name: Name to look for on the wheel before comparing colours
+    """
+    channels_dict, _ = get_fixture_channels_for_preset(
+        fixture, fixture_definitions,
+        list(DIMMER_PRESETS) + list(COLOUR_PRESETS)
+    )
+    channel_vals = {ch: 255 for ch in _dimmer_channels(channels_dict)}
+
+    has_rgb = False
+    for preset, value in zip(("IntensityRed", "IntensityGreen", "IntensityBlue"), rgb):
+        for ch in channels_dict.get(preset, []):
+            channel_vals[ch] = value
+            has_rgb = True
+    if white is not None:
+        for ch in channels_dict.get("IntensityWhite", []):
+            channel_vals[ch] = white
+
+    if not has_rgb:
+        wheel_ch, color_options = get_color_wheel_info(fixture, fixture_definitions)
+        if wheel_ch is not None:
+            target_hex = "#{:02X}{:02X}{:02X}".format(*rgb)
+            dmx_value = find_color_wheel_dmx(
+                color_name or target_hex, color_options, target_hex)
+            if dmx_value is not None:
+                channel_vals[wheel_ch] = dmx_value
+
+    return channel_vals
+
+
 def create_master_presets(
     engine: ET.Element,
     function_id: int,
@@ -810,7 +859,7 @@ def create_master_presets(
 
     # Collect all fixtures across all groups, categorized
     all_fixtures = []  # [(fixture_id, fixture), ...]
-    all_rgb_fixtures = []  # [(fixture_id, fixture, channels_dict), ...]
+    all_rgb_fixtures = []  # [(fixture_id, fixture), ...]
     all_color_wheel_fixtures = []  # [(fixture_id, fixture), ...]
     all_moving_head_fixtures = []  # [(fixture_id, fixture, channels_dict), ...]
 
@@ -840,7 +889,7 @@ def create_master_presets(
             group_fixtures_list.append((fixture_id, fixture))
 
             if channels_dict.get("IntensityRed") or channels_dict.get("IntensityGreen") or channels_dict.get("IntensityBlue"):
-                all_rgb_fixtures.append((fixture_id, fixture, channels_dict))
+                all_rgb_fixtures.append((fixture_id, fixture))
             elif get_color_wheel_channel(fixture, fixture_definitions) is not None:
                 all_color_wheel_fixtures.append((fixture_id, fixture))
 
@@ -873,30 +922,11 @@ def create_master_presets(
             rgb_val = palette[group_idx % len(palette)]
 
             for fixture_id, fixture in group_fixture_list:
-                channels_dict, _ = get_fixture_channels_for_preset(
-                    fixture, fixture_definitions,
-                    list(DIMMER_PRESETS) + list(COLOUR_PRESETS)
-                )
-
-                channel_vals = {}
-
-                for ch in channels_dict.get("IntensityDimmer", []):
-                    channel_vals[ch] = 255
-                for ch in channels_dict.get("IntensityRed", []):
-                    channel_vals[ch] = rgb_val[0]
-                for ch in channels_dict.get("IntensityGreen", []):
-                    channel_vals[ch] = rgb_val[1]
-                for ch in channels_dict.get("IntensityBlue", []):
-                    channel_vals[ch] = rgb_val[2]
-
-                if scene_key == "Warm_White":
-                    for ch in channels_dict.get("IntensityWhite", []):
-                        channel_vals[ch] = warm_white_white
-
-                # Color wheel fallback
-                color_ch = get_color_wheel_channel(fixture, fixture_definitions)
-                if color_ch is not None and not (channels_dict.get("IntensityRed") or channels_dict.get("IntensityGreen") or channels_dict.get("IntensityBlue")):
-                    channel_vals[color_ch] = 12  # Default white
+                warm = scene_key == "Warm_White"
+                channel_vals = _color_look(
+                    fixture, fixture_definitions, rgb_val,
+                    white=warm_white_white if warm else None,
+                    color_name="White" if warm else None)
 
                 if channel_vals:
                     channel_str = ",".join(f"{ch},{val}" for ch, val in sorted(channel_vals.items()))
@@ -921,30 +951,10 @@ def create_master_presets(
         fixture_values = []
 
         for fixture_id, fixture in all_fixtures:
-            channels_dict, _ = get_fixture_channels_for_preset(
-                fixture, fixture_definitions,
-                list(DIMMER_PRESETS) + list(COLOUR_PRESETS)
-            )
-
-            channel_vals = {}
-            for ch in channels_dict.get("IntensityDimmer", []):
-                channel_vals[ch] = 255
-            for ch in channels_dict.get("IntensityRed", []):
-                channel_vals[ch] = rgb_val[0]
-            for ch in channels_dict.get("IntensityGreen", []):
-                channel_vals[ch] = rgb_val[1]
-            for ch in channels_dict.get("IntensityBlue", []):
-                channel_vals[ch] = rgb_val[2]
-
-            if color_name == "White":
-                for ch in channels_dict.get("IntensityWhite", []):
-                    channel_vals[ch] = 255
-
-            # Color wheel fallback
-            color_ch = get_color_wheel_channel(fixture, fixture_definitions)
-            if color_ch is not None and not (channels_dict.get("IntensityRed") or channels_dict.get("IntensityGreen") or channels_dict.get("IntensityBlue")):
-                wheel_map = {"Red": 37, "Blue": 188, "Green": 113, "White": 12, "Amber": 63}
-                channel_vals[color_ch] = wheel_map.get(color_name, 12)
+            channel_vals = _color_look(
+                fixture, fixture_definitions, rgb_val,
+                white=255 if color_name == "White" else None,
+                color_name=color_name)
 
             if channel_vals:
                 channel_str = ",".join(f"{ch},{val}" for ch, val in sorted(channel_vals.items()))
@@ -962,12 +972,7 @@ def create_master_presets(
         channels_dict, _ = get_fixture_channels_for_preset(
             fixture, fixture_definitions, list(DIMMER_PRESETS)
         )
-        chs = []
-        for ch in channels_dict.get("IntensityMasterDimmer", []):
-            chs.append(ch)
-        for ch in channels_dict.get("IntensityDimmer", []):
-            chs.append(ch)
-        return chs
+        return _dimmer_channels(channels_dict)
 
     # Helper: create chaser from step scenes
     def _make_chaser(name, step_scene_ids, duration_ms, key, run_order="Loop"):
@@ -1110,7 +1115,7 @@ def create_master_presets(
 
     # --- Party (color cycle chaser) ---
     function_id = create_party_chaser(
-        engine, function_id, all_rgb_fixtures, all_color_wheel_fixtures,
+        engine, function_id, all_rgb_fixtures + all_color_wheel_fixtures,
         fixture_definitions, master_presets
     )
 
@@ -1139,8 +1144,7 @@ def _cycle_palette(colors, num_groups):
 def create_party_chaser(
     engine: ET.Element,
     function_id: int,
-    rgb_fixtures: List[Tuple[int, Any, Dict]],
-    color_wheel_fixtures: List[Tuple[int, Any]],
+    colour_fixtures: List[Tuple[int, Any]],
     fixture_definitions: Dict[str, Any],
     master_presets: Dict[str, int]
 ) -> int:
@@ -1156,41 +1160,14 @@ def create_party_chaser(
         (255, 0, 255),    # Purple
     ]
 
-    party_colors_wheel = [37, 63, 88, 113, 138, 163, 188]
-
     # Create scene for each color
     step_scene_ids = []
 
-    for i, (rgb_val, wheel_val) in enumerate(zip(party_colors_rgb, party_colors_wheel)):
+    for i, rgb_val in enumerate(party_colors_rgb):
         fixture_values = []
 
-        # RGB fixtures
-        for fixture_id, fixture, channels_dict in rgb_fixtures:
-            channel_vals = {}
-            for ch in channels_dict.get("IntensityDimmer", []):
-                channel_vals[ch] = 255
-            for ch in channels_dict.get("IntensityRed", []):
-                channel_vals[ch] = rgb_val[0]
-            for ch in channels_dict.get("IntensityGreen", []):
-                channel_vals[ch] = rgb_val[1]
-            for ch in channels_dict.get("IntensityBlue", []):
-                channel_vals[ch] = rgb_val[2]
-
-            if channel_vals:
-                channel_str = ",".join(f"{ch},{val}" for ch, val in sorted(channel_vals.items()))
-                fixture_values.append((fixture_id, channel_str))
-
-        # Color wheel fixtures
-        for fixture_id, fixture in color_wheel_fixtures:
-            channels_dict, _ = get_fixture_channels_for_preset(
-                fixture, fixture_definitions, list(DIMMER_PRESETS) + list(COLOUR_PRESETS)
-            )
-            channel_vals = {}
-            for ch in channels_dict.get("IntensityDimmer", []):
-                channel_vals[ch] = 255
-            color_ch = get_color_wheel_channel(fixture, fixture_definitions)
-            if color_ch is not None:
-                channel_vals[color_ch] = wheel_val
+        for fixture_id, fixture in colour_fixtures:
+            channel_vals = _color_look(fixture, fixture_definitions, rgb_val)
 
             if channel_vals:
                 channel_str = ",".join(f"{ch},{val}" for ch, val in sorted(channel_vals.items()))
@@ -1260,7 +1237,7 @@ def create_pulse_chaser(
             )
 
             channel_vals = {}
-            for ch in channels_dict.get("IntensityDimmer", []):
+            for ch in _dimmer_channels(channels_dict):
                 channel_vals[ch] = intensity
 
             if channel_vals:
@@ -1340,7 +1317,7 @@ def create_sparkle_chaser(
             # Set bright or dim based on selection
             intensity = 255 if (fixture_id, fixture) in bright_fixtures else 0
 
-            for ch in channels_dict.get("IntensityDimmer", []):
+            for ch in _dimmer_channels(channels_dict):
                 channel_vals[ch] = intensity
 
             if channel_vals:

@@ -544,6 +544,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   shared fixtures export as before (5 of 5 demo rigs and 5 of 5 demo shows
   are identical).
 
+- **The master buttons of the exported Virtual Console light every fixture.**
+  Master colours, scenes, Party, Pulse and Sparkle opened the dimmer only on
+  fixtures whose definition calls it a plain dimmer; heads and washes with a
+  "master dimmer" channel stayed dark. They now light like the colour buttons
+  of their group. Fixtures with a colour wheel show the closest colour of
+  their own wheel: Amber gave Yellow on the Hero Spot 60, and scenes left it
+  on white. This changes every export with master presets (5 of 5 demo rigs
+  and 5 of 5 demo shows, only in the master functions; 35 of them in each).
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

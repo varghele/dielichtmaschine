@@ -155,6 +155,70 @@ class TestFixtureInTwoGroups:
         assert [fire[ch] for ch in (0, 1, 2, 3)] == [255, 255, 60, 0]
 
 
+class TestMastersOpenEveryDimmer:
+    """A definition calls its dimmer IntensityDimmer or
+    IntensityMasterDimmer; the masters knew only the first (#36)."""
+
+    # club_band: wheel spot (dimmer 5, wheel 7), RGB wash (dimmer 0)
+    SPOT_DIMMER, SPOT_WHEEL, WASH_DIMMER = 5, 7, 0
+
+    @pytest.fixture
+    def club(self, tmp_path):
+        config = _demo_rig("club_band")
+        looks, chases = _export_functions(config, tmp_path)
+        spots, washes = ([i for i, f in enumerate(config.fixtures)
+                          if f.groups == [group]]
+                         for group in ("Movers", "Back Wash"))
+        assert spots and washes
+        return looks, chases, spots, washes
+
+    @pytest.mark.parametrize("colour", ["Red", "Blue", "Green", "White",
+                                        "Amber"])
+    def test_colours_match_the_group_buttons(self, club, colour):
+        looks, _, spots, washes = club
+        for group, members in (("Movers", spots), ("Back Wash", washes)):
+            for i in members:
+                assert (looks[f"Color - {colour}"][i]
+                        == looks[f"{group} - {colour}"][i])
+
+    def test_scenes_and_party_light_them(self, club):
+        looks, chases, spots, washes = club
+        shown = [v for name, v in looks.items() if name.startswith("Scene - ")]
+        shown += chases["Master - Party"]
+        assert len(shown) == 7 + 7
+        for look in shown:
+            assert all(look[i][self.SPOT_DIMMER] == 255 for i in spots)
+            assert all(look[i][self.WASH_DIMMER] == 255 for i in washes)
+
+    def test_wheel_shows_the_nearest_colour(self, club):
+        looks, chases, spots, _ = club
+        wheel = {"white": 12, "red": 37, "yellow": 63, "light blue": 88,
+                 "green": 113, "amber": 138, "violet": 163, "blue": 188}
+        assert [step[spots[0]][self.SPOT_WHEEL]
+                for step in chases["Master - Party"]] == [
+            wheel[c] for c in ("red", "amber", "yellow", "green",
+                               "light blue", "blue", "violet")]
+        assert (looks["Scene - Warm White"][spots[0]][self.SPOT_WHEEL]
+                == wheel["white"])
+
+    @pytest.mark.parametrize("name", ["Master - Pulse", "Master - Sparkle"])
+    def test_dimmer_effects_reach_them(self, club, name):
+        _, chases, spots, washes = club
+        for step in chases[name]:
+            assert all(set(step[i]) == {self.SPOT_DIMMER} for i in spots)
+            assert all(set(step[i]) == {self.WASH_DIMMER} for i in washes)
+
+    def test_a_fixture_without_dimmer_gets_colour_only(self, tmp_path):
+        config = _demo_rig("dj_edm")
+        looks, chases = _export_functions(config, tmp_path)
+        bar = next(i for i, f in enumerate(config.fixtures)
+                   if f.groups == ["Pixel Bars"])
+        assert looks["Color - Red"][bar] == {
+            ch: 255 if ch % 4 == 0 else 0
+            for ch in range(40) if ch % 4 != 3}
+        assert all(bar not in step for step in chases["Master - Pulse"])
+
+
 class TestVirtualConsoleConstants:
 
     def test_button_size(self):
