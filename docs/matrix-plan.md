@@ -1,7 +1,7 @@
 # Matrix effects and pixel mapping (v1.6b)
 
-Status: draft 2026-12-23, nothing built. The open decisions at the end are
-the user's. Background and console survey: ROADMAP v1.6b.
+Status: decided 2026-12-23 (see the end), stage 1 in progress on branch
+`v1.6b-matrix-effects` (from `v1.9-midi-control`). Background and console survey: ROADMAP v1.6b.
 
 ## What we want
 
@@ -73,16 +73,12 @@ Each stage is usable alone and ships with its tests.
   pixels, target below 5 ms for the looks.
 - Export size: steps and file size of the festival show before and after.
 
-## To decide
+## Decided (2026-12-23)
 
-1. **Where the grid comes from.** Proposal: groups across trusses, as above.
-   Alternative: the groups selected on the Live tab form a surface on the
-   spot. Quicker while busking, but nothing can be corrected or saved.
-2. **Place on the Live tab.** Proposal: a section MATRIX in the EFFECTS
-   pool. A sixth column does not fit at 1280x720.
-3. **Place on the timeline.** Proposal: looks are blocks in the colour
-   sublane. Alternative: a sublane of their own, clearer but one more row in
-   each lane.
-4. **QLC+ export.** Proposal: bake the looks into the steps, as for all other
-   effects. Alternative: looks only from the app, export stays small.
-5. **First set of looks**: is one missing, is one not needed?
+1. **The grid comes from a saved group** across trusses, not from the
+   selection on the Live tab.
+2. **Live tab:** a section MATRIX in the EFFECTS pool.
+3. **Timeline:** looks are blocks in the colour sublane.
+4. **QLC+ export:** looks are baked into the steps, like all other effects.
+5. **First set:** roll, wave, ripple, plasma, rain, sparkle, checker,
+   gradient, rainbow.
