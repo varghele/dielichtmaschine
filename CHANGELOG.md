@@ -409,7 +409,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **No outdated recovery offer after a save.** Saving in the moment an
   autosave was being written left the older state behind as "newer changes".
   Recovered work of a project that was never saved is also not offered a
-  second time once it is saved.
+  second time once it is saved. A save clears only its own project's
+  recovery file: unsaved work in one project used to lose its backup when
+  you opened another project and saved that one.
 
 - **Opening a project no longer marks it as changed.** The asterisk appeared
   at once and an autosave file was written, so the next open offered to

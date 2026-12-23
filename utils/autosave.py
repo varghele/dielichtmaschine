@@ -119,7 +119,10 @@ class AutosaveManager:
 
     def prime(self) -> None:
         """Mark the current content as clean. Call after a load or new so a
-        just-opened, unchanged project is not backed up on the next tick."""
+        just-opened, unchanged project is not backed up on the next tick.
+        The previous project's backup is no longer this one's to clear:
+        its unsaved work can still be recovered."""
+        self._last_backup = None
         self._clean_fp = self._fingerprint_fn()
 
     def adopt(self, path: str) -> None:

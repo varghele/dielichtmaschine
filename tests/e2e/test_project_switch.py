@@ -231,6 +231,23 @@ class TestNoRecoveryFileOutlivesASave:
             is None
         assert list(path.parent.glob("*.autosave")) == []
 
+    def test_the_other_projects_backup_is_not_cleared(
+            self, main_window, tmp_path, message_boxes):
+        """Unsaved work in A, then B is opened and saved."""
+        from utils.autosave import find_recoverable
+        a = write_rig(tmp_path / "a" / "a.lms", "#4477cc")
+        b = write_rig(tmp_path / "b" / "b.lms", "#123456")
+        open_project(main_window, a)
+        main_window.config.fixtures[0].x = 1.5
+        main_window._autosave_tick()
+        main_window.wait_for_background_workers()
+        backup = find_recoverable(str(a), str(tmp_path))
+        assert backup
+        open_project(main_window, b)
+        save(main_window, message_boxes)
+        assert find_recoverable(str(a), str(tmp_path)) == backup
+        assert Configuration.load(backup).fixtures[0].x == 1.5
+
     def test_recovered_untitled_work_that_was_saved(
             self, main_window, tmp_path, monkeypatch, message_boxes):
         """Saved before the next autosave tick: the next launch offered
