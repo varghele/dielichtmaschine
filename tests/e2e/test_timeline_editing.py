@@ -2,6 +2,8 @@
 real MainWindow (code review 2026-12: #46, #47, #51, #52, #53)."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt6.QtGui import QMouseEvent
@@ -9,7 +11,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from config.models import (ColourBlock, DimmerBlock, FixtureGroup,
-                           MovementBlock, SpecialBlock)
+                           FixtureMode, MovementBlock, SpecialBlock)
 from tests.e2e.conftest import TAB_SHOWS, goto_tab
 from tests.e2e.test_output_follows_rig import head, par
 from tests.e2e.test_project_file_safety import project  # noqa: F401 (fixture)
@@ -344,3 +346,101 @@ class TestPasteLane:
         tab.add_lane_btn.click()
         assert [w.lane.name for w in tab.lane_widgets] == [
             "A lane", "Lane 3", "Lane 4"]
+
+
+class TestColourDialog:
+    """#53: OK in the colour dialog writes what the user changed there and
+    nothing else, whatever the lane targets."""
+
+    @pytest.fixture
+    def wheels(self, rig):
+        """The movers in the mode that has a colour wheel."""
+        for mover in rig.config.groups["Movers"].fixtures:
+            mover.current_mode = "14 Channel"
+            mover.available_modes = [FixtureMode("14 Channel", 14)]
+        return rig
+
+    @pytest.fixture(params=[["Movers"], ["Movers:0"], ["Pars", "Movers:1"],
+                            ["Pars:0"], []],
+                    ids=["group", "one mover", "PARs and a mover",
+                         "one PAR", "none"])
+    def lane(self, wheels, request):
+        lane = wheels.shows_tab.lane_widgets[0]
+        lane.on_targets_changed(request.param)
+        return lane
+
+    @staticmethod
+    def _edit(lane, dialogs, colour, change=lambda dialog: None):
+        """Double-click ``colour``, ``change`` the dialog and press OK."""
+        (effect,) = lane.light_block_widgets
+        effect.block.modified = False
+        effect.block.provenance = "morphed:e1"
+        effect.block.end_time = 4.0
+        effect.block.colour_blocks = [colour]
+        effect.update_position()
+
+        def ok(dialog):
+            change(dialog)
+            dialog.ok_button.click()
+            return dialog.result()
+        dialogs.on("ColourBlockDialog", ok)
+        QTest.mouseDClick(effect, LEFT, PLAIN, at(effect, "colour", 1.0))
+        assert dialogs.seen == ["ColourBlockDialog"]
+        return effect.block
+
+    @pytest.mark.parametrize("colour", [
+        ColourBlock(0.0, 4.0, "Wheel", color_wheel_position=77),
+        ColourBlock(0.0, 4.0, "RGB", red=127.5, green=10.0),
+        ColourBlock(0.0, 4.0, "HSV", hue=200.0),
+        ColourBlock(0.0, 4.0, "RGB", red=9.0, palette_role="primary"),
+    ], ids=["unknown slot", "fraction", "HSV", "role"])
+    def test_untouched_ok_changes_nothing(
+            self, wheels, lane, dialogs, colour):
+        wheels.config.songs["A"].palette = {"primary": [240, 86, 46]}
+        colour = replace(colour)
+        before = colour.to_dict()
+        block = self._edit(lane, dialogs, colour)
+        assert colour.to_dict() == before
+        assert (block.modified, block.provenance) == (False, "morphed:e1")
+
+    @pytest.mark.parametrize("targets", [["Movers"], ["Movers:0"],
+                                         ["Pars", "Movers:1"]])
+    def test_the_wheel_is_offered(self, wheels, dialogs, targets):
+        lane = wheels.shows_tab.lane_widgets[0]
+        lane.on_targets_changed(targets)
+        colour = ColourBlock(0.0, 4.0, "Wheel", color_wheel_position=77)
+        slots = []
+
+        def pick(dialog):
+            assert dialog.has_rgb is ("Pars" in targets)
+            dialog.wheel_combo.setCurrentIndex(2)
+            slots.append(dialog.wheel_combo.currentData()[0])
+        block = self._edit(lane, dialogs, colour, pick)
+        assert colour.color_mode == "Wheel"
+        assert colour.color_wheel_position == slots[0]
+        assert (block.modified, block.provenance) == (True, "hand_edited")
+
+    @pytest.mark.parametrize("mode", ["RGB", "Wheel"])
+    def test_the_first_slot_can_be_picked(self, wheels, dialogs, mode):
+        """It is not shown as if it were chosen already."""
+        lane = wheels.shows_tab.lane_widgets[0]
+        lane.on_targets_changed(["Movers:0"])
+        colour = ColourBlock(0.0, 4.0, mode, red=255.0,
+                             color_wheel_position=77)
+        slots = []
+
+        def pick(dialog):
+            assert dialog.wheel_combo.currentIndex() != 0
+            dialog.wheel_combo.setCurrentIndex(0)
+            slots.append(dialog.wheel_combo.currentData()[0])
+        self._edit(lane, dialogs, colour, pick)
+        assert colour.color_mode == "Wheel"
+        assert colour.color_wheel_position == slots[0]
+
+    def test_a_colour_for_fixtures_without_a_wheel(self, wheels, dialogs):
+        lane = wheels.shows_tab.lane_widgets[0]
+        lane.on_targets_changed(["Pars:0"])
+        colour = ColourBlock(0.0, 4.0, "Wheel", color_wheel_position=77)
+        self._edit(lane, dialogs, colour,
+                   lambda dialog: dialog.sliders["red"][1].setValue(255))
+        assert (colour.color_mode, colour.red) == ("RGB", 255.0)

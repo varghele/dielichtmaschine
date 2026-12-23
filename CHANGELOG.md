@@ -585,6 +585,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   keep their lanes. Ctrl+V can be undone now, and a new lane gets a number no
   other lane has.
 
+- **OK in the colour dialog changes only what you changed.** On a lane that
+  targets single fixtures, or groups of which only a later one has a colour
+  wheel, the dialog did not offer the wheel, and pressing OK turned a wheel
+  colour into RGB. The wheel is offered there now. OK without a change leaves
+  the block as it is, also a slot the lane's fixtures do not have (the slot
+  list is empty then), and it no longer marks the effect as edited by hand,
+  which a morph would have reported.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

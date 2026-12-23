@@ -267,6 +267,7 @@ class ColourBlockDialog(QDialog):
         self.setup_ui()
         self.load_current_values()
         self._update_preview_from_sliders()
+        self._opened_with = self._shown_values()
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
@@ -665,24 +666,56 @@ class ColourBlockDialog(QDialog):
 
         # Color wheel (if available)
         if self.color_wheel_options and hasattr(self, 'wheel_combo'):
-            # Try to find matching wheel position
-            for i in range(self.wheel_combo.count()):
-                dmx_value, _ = self.wheel_combo.itemData(i)
-                if dmx_value == self.block.color_wheel_position:
-                    self.wheel_combo.setCurrentIndex(i)
-                    break
+            self._show_slot()
             wheel_mode = (self.block.color_mode == "Wheel"
                           or not self.has_rgb)
             (self.mode_wheel_btn if wheel_mode
              else self.mode_rgb_btn).setChecked(True)
 
+    def _show_slot(self):
+        """Select the block's wheel slot. OK only writes changes, so a slot
+        that is not the block's must not look chosen: a wheel block with a
+        slot these fixtures do not have shows none, and an RGB block on
+        wheel-only fixtures shows the slot closest to its colour."""
+        wheel = self.block.color_mode == "Wheel"
+        if not wheel and not self.has_rgb:
+            index = self._find_closest_wheel_color(
+                int(self.block.red), int(self.block.green),
+                int(self.block.blue))
+        else:
+            index = next(
+                (i for i in range(self.wheel_combo.count())
+                 if self.wheel_combo.itemData(i)[0]
+                 == self.block.color_wheel_position), -1 if wheel else 0)
+        self.wheel_combo.setCurrentIndex(index)
+
+    def _shown_values(self) -> dict:
+        """What the dialog shows now; accept writes the differences to
+        what it showed when it opened."""
+        values = {channel: spinbox.value()
+                  for channel, (_slider, spinbox) in self.sliders.items()}
+        values["role"] = self.selected_role()
+        if self.color_wheel_options:
+            values["slot"] = self.wheel_combo.currentIndex()
+            values["wheel"] = self.mode_wheel_btn.isChecked()
+        return values
+
     def accept(self):
-        """Save parameters to block and close."""
+        """Save parameters to block and close. The dialog cannot show
+        everything a block can hold (another colour mode, a wheel slot
+        these fixtures do not have, fractions), so what was not touched
+        stays as it is."""
+        shown = self._shown_values()
+        changed = {key for key, value in shown.items()
+                   if value != self._opened_with[key]}
+        if not changed:
+            super().accept()
+            return
+
         # Save RGBW values
-        self.block.red = float(self.sliders["red"][1].value())
-        self.block.green = float(self.sliders["green"][1].value())
-        self.block.blue = float(self.sliders["blue"][1].value())
-        self.block.white = float(self.sliders["white"][1].value())
+        for channel in self.sliders:
+            if channel in changed:
+                setattr(self.block, channel, float(shown[channel]))
 
         # Palette role. A role that RESOLVES wins over the sliders: the
         # block IS the role's colour, and the next Song.apply_palette()
@@ -690,7 +723,7 @@ class ColourBlockDialog(QDialog):
         # so letting them win here only shows a colour the block will
         # not keep. An unresolvable role (brand new, or one the palette
         # has no entry for) leaves the literals alone.
-        role = self.selected_role()
+        role = shown["role"]
         self.block.palette_role = role
         rgb = self._palette_rgb(role)
         if rgb is not None:
@@ -699,12 +732,12 @@ class ColourBlockDialog(QDialog):
 
         # Colour mode: the explicit RGB / WHEEL switch decides. The slot
         # is kept either way, so switching back to WHEEL later finds it.
-        if self.color_wheel_options and hasattr(self, 'wheel_combo'):
-            dmx_value, _ = self.wheel_combo.currentData()
-            self.block.color_wheel_position = dmx_value
-            self.block.color_mode = (
-                "Wheel" if self.mode_wheel_btn.isChecked() else "RGB")
-        else:
+        was_wheel = self.block.color_mode == "Wheel"
+        if shown.get("wheel"):
+            self.block.color_mode = "Wheel"
+        elif "wheel" in shown or changed & set(self.sliders):
             self.block.color_mode = "RGB"
+        if "slot" in changed or (shown.get("wheel") and not was_wheel):
+            self.block.color_wheel_position, _ = self.wheel_combo.currentData()
 
         super().accept()

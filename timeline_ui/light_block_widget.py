@@ -2224,6 +2224,7 @@ class LightBlockWidget(QWidget):
             flash_locked(self)
             return
         dialog = None
+        before = sublane_block.to_dict()
 
         if sublane_type == "dimmer":
             from .dimmer_block_dialog import DimmerBlockDialog
@@ -2237,7 +2238,7 @@ class LightBlockWidget(QWidget):
                                        color_wheel_options=color_wheel_options,
                                        parent=self,
                                        song=self._find_owning_song(),
-                                       has_rgb=self._group_has_rgb())
+                                       has_rgb=self._target_has_rgb())
         elif sublane_type == "movement":
             from .movement_block_dialog import MovementBlockDialog
             # Pass config for spot selection
@@ -2248,8 +2249,8 @@ class LightBlockWidget(QWidget):
             dialog = SpecialBlockDialog(sublane_block, parent=self)
 
         if dialog and dialog.exec():
-            # Mark effect as modified since sublane was changed
-            self._mark_hand_edit()
+            if sublane_block.to_dict() != before:
+                self._mark_hand_edit()
             self.update_display()
             if sublane_type == "colour":
                 # EDIT PALETTE re-resolves every role-tagged colour block
@@ -2293,46 +2294,29 @@ class LightBlockWidget(QWidget):
         song = self._find_owning_song()
         return bool(song is not None and getattr(song, "locked", False))
 
-    def _group_has_rgb(self) -> bool:
-        """Whether the lane's fixtures have RGB channels (True when the
-        group cannot be resolved, so the colour editor never locks)."""
-        try:
-            if not self.lane_widget or not self.lane_widget.config:
-                return True
-            group_name = self.lane_widget.lane.fixture_group
-            group = self.lane_widget.config.groups.get(group_name)
-            if group is None:
-                return True
-            from utils.fixture_utils import group_has_rgb
-            return group_has_rgb(group.fixtures)
-        except Exception:
-            return True
+    def _target_fixtures(self) -> list:
+        """The fixtures the lane drives (empty without a config)."""
+        config = self.lane_widget.config if self.lane_widget else None
+        if not config:
+            return []
+        from utils.target_resolver import resolve_targets_unique
+        return resolve_targets_unique(
+            self.lane_widget.lane.fixture_targets, config)
+
+    def _target_has_rgb(self) -> bool:
+        """Whether the lane's fixtures have RGB channels (True without
+        fixtures, so the colour editor never locks)."""
+        from utils.fixture_utils import group_has_rgb
+        return group_has_rgb(self._target_fixtures())
 
     def _get_color_wheel_options(self):
-        """Get color wheel options from fixture group if available.
+        """Colour wheel slots of the lane's fixtures.
 
         Returns:
             List of (name, dmx_value, hex_color) tuples, or empty list
         """
-        try:
-            # Check if we have access to config through lane_widget
-            if not self.lane_widget or not self.lane_widget.config:
-                return []
-
-            # Get fixture group
-            group_name = self.lane_widget.lane.fixture_group
-            if group_name not in self.lane_widget.config.groups:
-                return []
-
-            group = self.lane_widget.config.groups[group_name]
-
-            # Get color wheel options from fixtures
-            from utils.fixture_utils import get_color_wheel_options
-            return get_color_wheel_options(group.fixtures)
-
-        except Exception:
-            # If anything goes wrong, just return empty list
-            return []
+        from utils.fixture_utils import get_color_wheel_options
+        return get_color_wheel_options(self._target_fixtures())
 
     def _delete_sublane_block(self, sublane_type: str, sublane_block):
         """Delete a specific sublane block.
