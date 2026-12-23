@@ -132,10 +132,12 @@ class _StubShowsTab:
     def __init__(self):
         self.lane_widgets = []
 
-    def _add_lane_widget(self, lane):
+    def _add_lane_widget(self, lane, index=None):
         widget = _StubLaneWidget()
         widget.lane = lane
-        self.lane_widgets.append(widget)
+        if index is None:
+            index = len(self.lane_widgets)
+        self.lane_widgets.insert(index, widget)
 
     def _remove_lane_widget(self, widget):
         self.lane_widgets.remove(widget)

@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from tests.e2e.conftest import TAB_SHOWS, TAB_STRUCTURE, goto_tab
 from tests.e2e.test_project_file_safety import project  # noqa: F401 (fixture)
 from tests.e2e.test_shows_tab_sync import (  # noqa: F401
-    add_block, lane, songs)
+    add_block, lane, lanes, songs)
 
 
 @pytest.fixture(autouse=True)
@@ -219,3 +219,64 @@ class TestLockedSong:
         tab._load_show("B")
         assert songs.undo_stack.count() == 0
         assert len(songs.config.songs["A"].timeline_data.lanes) == 2
+
+
+class TestLaneOrder:
+    """A lane that comes back takes its old row: the lower of two lanes
+    wins on a channel they share."""
+
+    @pytest.fixture
+    def tab(self, songs):  # noqa: F811
+        songs.config.songs["A"].timeline_data.lanes = [
+            lane(name, blocks) for name, blocks in
+            (("Top", 1), ("Middle", 2), ("Bottom", 1))]
+        songs.shows_tab._load_show("A")
+        goto_tab(songs, TAB_SHOWS)
+        return songs.shows_tab
+
+    @staticmethod
+    def order(window):
+        """The lane order, the same on screen, at runtime and saved."""
+        tab = window.shows_tab
+        QApplication.processEvents()
+        names = [w.lane.name for w in tab.lane_widgets]
+        grid = tab.timeline_grid
+        assert grid.light_lanes() == tab.lane_widgets
+        for column, piece in ((grid._headers_layout, "header"),
+                              (grid._stripes_layout, "stripe")):
+            rows = [row[piece] for row in grid._lane_rows]
+            shown = [column.itemAt(i).widget()
+                     for i in range(column.count())]
+            assert [w for w in shown if w in rows] == rows
+            assert shown.index(rows[0]) == len(shown) - 1 - len(rows)
+        assert lanes(window.config, "A") == names
+        return names
+
+    @pytest.mark.parametrize("row", [0, 1, 2])
+    def test_a_removed_lane_returns_to_its_row(
+            self, songs, tab, row):  # noqa: F811
+        names = ["Top", "Middle", "Bottom"]
+        left = names[:row] + names[row + 1:]
+        tab.lane_widgets[row].remove_button.click()
+        for _ in range(3):
+            assert self.order(songs) == left
+            songs.undo_action.trigger()
+            assert self.order(songs) == names
+            songs.redo_action.trigger()
+        songs.undo_action.trigger()
+        assert in_sync(songs) == [1, 2, 1]
+
+    def test_all_lanes_and_an_added_one(self, songs, tab):  # noqa: F811
+        tab.add_lane_btn.click()
+        full = self.order(songs)
+        for row in (1, 0, 1, 0):
+            tab.lane_widgets[row].remove_button.click()
+        assert not tab.lane_widgets
+        for _ in range(4):
+            songs.undo_action.trigger()
+        assert self.order(songs) == full
+        songs.undo_action.trigger()             # the added lane
+        assert self.order(songs) == full[:3]
+        for _ in range(3):
+            songs.redo_action.trigger()
+        assert self.order(songs) == [full[2], full[3]]

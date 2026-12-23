@@ -1595,8 +1595,12 @@ class ShowsTab(BaseTab):
         self.lane_widgets.clear()
         self._update_status_line()
 
-    def _add_lane_widget(self, lane: LightLane):
-        """Add a lane widget for the given lane data."""
+    def _add_lane_widget(self, lane: LightLane, index: int = None):
+        """Add a lane widget for the given lane data: at ``index``, or
+        below the others. Lane order is a setting: on a channel two lanes
+        share, the lower one wins."""
+        if index is None or index > len(self.lane_widgets):
+            index = len(self.lane_widgets)
         # Get fixture groups from config
         fixture_groups = list(self.config.groups.keys())
 
@@ -1619,8 +1623,8 @@ class ShowsTab(BaseTab):
 
         # Hand the lane's pieces over to the grid; this also re-parents header
         # and stripe and inserts a new aligned row.
-        self.timeline_grid.add_light_lane(lane_widget)
-        self.lane_widgets.append(lane_widget)
+        self.timeline_grid.add_light_lane(lane_widget, index)
+        self.lane_widgets.insert(index, lane_widget)
         self._update_status_line()
 
         # Every add path (button, show load, undo-restore) keeps the

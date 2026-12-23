@@ -147,6 +147,11 @@ class ShowsArtNetController(QObject):
         with self._render_lock:
             self.light_lanes = lanes
             self._resolved_fixtures_cache.clear()
+            # The renderer applies the lanes in the order they started
+            # in: the running blocks start over, so that a lane put back
+            # between two others comes before the lower one again.
+            self.active_block_ids.clear()
+            self.dmx_manager.clear_active_blocks()
             # Song switch is the natural refresh point for the planes
             # too: stage geometry may have changed on the Stage tab
             # since the last song (cheap - one walk over the fixtures).

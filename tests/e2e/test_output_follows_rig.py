@@ -1076,3 +1076,30 @@ class TestUndrivenFixturesDuringASong:
         assert dialog.layer.attached
         assert self._lit(wire) > self.IDLE - {15, 16}
         dialog.done(0)
+
+
+@pytest.mark.parametrize("removed_while", ["playing", "stopped"])
+def test_a_restored_lane_loses_to_the_lower_one_again(
+        rig, wire, removed_while):
+    """Two lanes dim the same lamp; the lower one wins, also after the
+    upper one was removed and brought back in the running song."""
+    config = make_config([par("P1", 1)])
+    lower = LightBlock(start_time=0.0, end_time=16.0, effect_name="")
+    lower.dimmer_blocks.append(DimmerBlock(0.0, 16.0, intensity=90))
+    config.songs["Song"].timeline_data.lanes.append(LightLane(
+        name="Lower", fixture_targets=["Pars"], light_blocks=[lower]))
+    open_config(rig, config)
+    goto_tab(rig, TAB_SHOWS)
+    if removed_while == "stopped":
+        rig.shows_tab.lane_widgets[0].remove_button.click()
+    play(rig)
+    assert wait_for(lambda: wire.value(1) == 90)
+    if removed_while == "playing":
+        rig.shows_tab.lane_widgets[0].remove_button.click()
+    assert settle(wire) and wire.value(1) == 90
+    rig.undo_action.trigger()
+    assert [w.lane.name for w in rig.shows_tab.lane_widgets] \
+        == ["Lane", "Lower"]
+    wire.seen.clear()
+    assert settle(wire, 20)
+    assert {data[0] for _ip, _u, data in wire.seen} == {90}

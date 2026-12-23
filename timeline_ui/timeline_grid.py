@@ -125,11 +125,14 @@ class TimelineGrid(QWidget):
         outer.addWidget(self.headers_scroll)
         outer.addWidget(self.stripes_scroll, 1)
 
-    def _insert_row(self, header: QWidget, stripe: QWidget) -> None:
-        """Insert a (header, stripe) pair just before the trailing stretch."""
+    def _insert_row(self, header: QWidget, stripe: QWidget,
+                    rows_below: int = 0) -> None:
+        """Insert a (header, stripe) pair above the last ``rows_below``
+        rows."""
         # Both layouts have a trailing stretch; insert before it.
-        self._headers_layout.insertWidget(self._headers_layout.count() - 1, header)
-        self._stripes_layout.insertWidget(self._stripes_layout.count() - 1, stripe)
+        for layout, widget in ((self._headers_layout, header),
+                               (self._stripes_layout, stripe)):
+            layout.insertWidget(layout.count() - 1 - rows_below, widget)
 
     def _remove_row(self, header: QWidget, stripe: QWidget) -> None:
         for layout, widget in ((self._headers_layout, header),
@@ -203,18 +206,21 @@ class TimelineGrid(QWidget):
         audio_lane.playhead_moved.connect(self.playhead_moved.emit)
         audio_lane.zoom_changed.connect(self.zoom_changed.emit)
 
-    def add_light_lane(self, lane_widget) -> None:
-        """Embed a light lane as a new row below the existing ones."""
+    def add_light_lane(self, lane_widget, index: int = None) -> None:
+        """Embed a light lane as a new row: at ``index`` among the light
+        lanes, or below the existing ones."""
+        if index is None:
+            index = len(self._lane_rows)
         header, stripe = lane_widget.detach_pieces()
         self._pin_row_height(lane_widget, header, stripe)
-        self._insert_row(header, stripe)
+        self._insert_row(header, stripe, len(self._lane_rows) - index)
         # The lane_widget shell is now empty — its header + stripe live in the
         # grid rows above. It's kept alive only for signal wiring, so hide it;
         # otherwise its themed QFrame background/border lingers at (0,0) over
         # the tab as a stray panel. (header/stripe are already re-parented into
         # the grid by _insert_row, so hiding the shell can't hide them.)
         lane_widget.hide()
-        self._lane_rows.append({"lane": lane_widget, "header": header, "stripe": stripe})
+        self._lane_rows.insert(index, {"lane": lane_widget, "header": header, "stripe": stripe})
 
         lane_widget.canvas_height_changed.connect(self._on_canvas_height_changed)
         lane_widget.playhead_moved.connect(self.playhead_moved.emit)

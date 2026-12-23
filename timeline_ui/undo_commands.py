@@ -305,59 +305,66 @@ class ResizeBlockCommand(_BlockCommand):
             widget.update_position()
 
 
-class AddLaneCommand(QUndoCommand):
+class _LaneCommand(QUndoCommand):
+    """Base of the commands that add or remove a whole lane.
+
+    Works on the SAME runtime lane object through the tab's helpers (its
+    widget is rebuilt from lane.light_blocks), so block identities
+    survive round trips. A removal remembers the lane's row: which lane
+    wins on a shared channel follows from the lane order."""
+
+    def __init__(self, shows_tab, lane, text: str):
+        super().__init__(text)
+        self.shows_tab = shows_tab
+        self.lane = lane
+        self._index = None
+
+    def _remove(self):
+        for index, widget in enumerate(self.shows_tab.lane_widgets):
+            if widget.lane is self.lane:
+                self._index = index
+                self.shows_tab._remove_lane_widget(widget)
+                break
+
+    def _restore(self):
+        self.shows_tab._add_lane_widget(self.lane, self._index)
+
+
+class AddLaneCommand(_LaneCommand):
     """Command for adding a whole lane to the Shows tab timeline.
 
     Built AFTER the lane was created and its widget added (the first
-    redo is a no-op); undo/redo then remove/re-add the SAME runtime
-    lane object through the tab's helpers, so block identities (and
-    every block widget's ``.block`` reference) survive round trips.
-    """
+    redo is a no-op)."""
 
     def __init__(self, shows_tab, lane, description: str = None):
-        super().__init__(description or QCoreApplication.translate(
-            "UndoCommands", "Add Lane"))
-        self.shows_tab = shows_tab
-        self.lane = lane
+        super().__init__(shows_tab, lane,
+                         description or QCoreApplication.translate(
+                             "UndoCommands", "Add Lane"))
         self._skip_first_redo = True
 
     def redo(self):
         if self._skip_first_redo:
             self._skip_first_redo = False
             return
-        self.shows_tab._add_lane_widget(self.lane)
+        self._restore()
 
     def undo(self):
-        for widget in list(self.shows_tab.lane_widgets):
-            if widget.lane is self.lane:
-                self.shows_tab._remove_lane_widget(widget)
-                break
+        self._remove()
 
 
-class RemoveLaneCommand(QUndoCommand):
-    """Command for removing a lane.
-
-    Undo re-adds the SAME runtime lane object (its widget is rebuilt
-    from lane.light_blocks by the LightLaneWidget constructor, so every
-    block survives). The restored lane appears at the BOTTOM of the
-    timeline - the grid only appends rows; index-preserving restore is
-    a future nicety.
-    """
+class RemoveLaneCommand(_LaneCommand):
+    """Command for removing a lane."""
 
     def __init__(self, shows_tab, lane_widget, description: str = None):
-        super().__init__(description or QCoreApplication.translate(
-            "UndoCommands", "Remove Lane"))
-        self.shows_tab = shows_tab
-        self.lane = lane_widget.lane
+        super().__init__(shows_tab, lane_widget.lane,
+                         description or QCoreApplication.translate(
+                             "UndoCommands", "Remove Lane"))
 
     def redo(self):
-        for widget in list(self.shows_tab.lane_widgets):
-            if widget.lane is self.lane:
-                self.shows_tab._remove_lane_widget(widget)
-                break
+        self._remove()
 
     def undo(self):
-        self.shows_tab._add_lane_widget(self.lane)
+        self._restore()
 
 
 class AddBlockCommand(_BlockCommand):

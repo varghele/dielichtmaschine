@@ -329,6 +329,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   pasted onto. When Autogen replaces the lanes of the open song, the undo
   history ends there, because it belongs to the lanes that are gone; appending
   keeps it.
+- **Undoing a lane removal puts the lane back in its old place.** It came back
+  at the bottom of the timeline, and because the lower of two lanes wins where
+  they drive the same lamp, the show could look different than before. The
+  same goes for redo, also in the middle of a playing song.
 - **Undo and redo no longer change a locked song.** Ctrl+Z, the redo shortcut
   and the Edit menu went past the lock. They now do nothing while the open song is
   locked, and the status bar says so. The history is kept: after unlocking it
