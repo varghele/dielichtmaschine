@@ -218,6 +218,14 @@ class TestJsonRoundTrip:
             'export_intensity': 200,
         }
 
+    def test_invert_flags_and_calibration(self, rig_config, tmp_path):
+        head = rig_config.fixtures[0]
+        head.invert_pan = head.invert_tilt = True
+        head.calibration = {"focus": 132}
+        path = str(tmp_path / "rig.json")
+        write_fixture_list_json(path, rig_config)
+        assert read_fixture_list_json(path)[0] == rig_config.fixtures
+
     def test_definitions_deduplicated(self, rig_config, tmp_path):
         import json
         path = str(tmp_path / "rig.json")

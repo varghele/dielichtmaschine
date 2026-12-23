@@ -21,8 +21,8 @@ Two formats, mirroring utils/show_io.py's CSV/YAML split:
 - **JSON** (.json): full fidelity. Fixture definitions (manufacturer,
   model, type, modes) are deduplicated into a ``definitions`` list that
   fixtures reference by index, group metadata (color, defaults, lighting
-  role) is preserved, and the group-default override flags survive the
-  round-trip exactly.
+  role) is preserved, and the group-default override flags, the pan/tilt
+  invert flags and the venue calibration survive the round-trip exactly.
 
 Neither read function touches the QLC+ fixture library; CSV rows fall back
 to a single synthesized mode. Call ``resolve_modes_from_library`` afterwards
@@ -219,6 +219,9 @@ def write_fixture_list_json(path: str, config) -> None:
             'roll': fixture.roll,
             'orientation_uses_group_default': fixture.orientation_uses_group_default,
             'z_uses_group_default': fixture.z_uses_group_default,
+            'invert_pan': fixture.invert_pan,
+            'invert_tilt': fixture.invert_tilt,
+            'calibration': dict(fixture.calibration),
         })
 
     groups = {
@@ -288,6 +291,9 @@ def read_fixture_list_json(path: str) -> Tuple[List[Fixture], Dict[str, dict], L
                 orientation_uses_group_default=bool(
                     fd.get('orientation_uses_group_default', True)),
                 z_uses_group_default=bool(fd.get('z_uses_group_default', True)),
+                invert_pan=bool(fd.get('invert_pan', False)),
+                invert_tilt=bool(fd.get('invert_tilt', False)),
+                calibration=dict(fd.get('calibration') or {}),
                 definition_source=definition.get('source', 'qxf'),
                 gdtf_fixture_type_id=definition.get('gdtf_fixture_type_id'),
             ))

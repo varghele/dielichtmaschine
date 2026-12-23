@@ -36,6 +36,7 @@ editors write straight into the config, then refresh the affected table
 row(s), the DMX lint, the groups panel and the status strip.
 """
 
+import copy
 import logging
 import math
 
@@ -2252,36 +2253,11 @@ class FixturesTab(BaseTab):
         # Generate unique copy name
         new_name = self._generate_unique_copy_name(original_fixture.name)
 
-        # Create duplicate
-        new_fixture = Fixture(
-            universe=new_universe,
-            address=new_address,
-            manufacturer=original_fixture.manufacturer,
-            model=original_fixture.model,
-            name=new_name,
-            # Full membership, not the compat `group=` keyword (which
-            # would keep only the primary group). Copy the list so the
-            # twins don't share one mutable membership.
-            groups=list(original_fixture.groups),
-            current_mode=original_fixture.current_mode,
-            available_modes=[
-                FixtureMode(name=mode.name, channels=mode.channels)
-                for mode in original_fixture.available_modes
-            ],
-            type=original_fixture.type,
-            x=original_fixture.x,
-            y=original_fixture.y,
-            z=original_fixture.z,
-            # Copy orientation settings
-            mounting=original_fixture.mounting,
-            yaw=original_fixture.yaw,
-            pitch=original_fixture.pitch,
-            roll=original_fixture.roll,
-            orientation_uses_group_default=original_fixture.orientation_uses_group_default,
-            z_uses_group_default=original_fixture.z_uses_group_default,
-            definition_source=original_fixture.definition_source,
-            gdtf_fixture_type_id=original_fixture.gdtf_fixture_type_id,
-        )
+        # A full copy, so no property can be forgotten.
+        new_fixture = copy.deepcopy(original_fixture)
+        new_fixture.name = new_name
+        new_fixture.universe = new_universe
+        new_fixture.address = new_address
 
         # Add to configuration
         self.config.fixtures.append(new_fixture)

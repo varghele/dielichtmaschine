@@ -350,6 +350,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   saved correctly, so a project that has not been saved again since opens
   with the right times.
 
+- **Duplicate and the JSON fixture list keep the invert settings.** A
+  duplicated moving head lost Invert pan and Invert tilt, its stage layer, its
+  truss and its calibration; it is a full copy now, with its own name and
+  address. The JSON fixture list carries the invert settings and the
+  calibration too; older lists import as before.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

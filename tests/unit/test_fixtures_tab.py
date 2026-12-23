@@ -521,6 +521,28 @@ def test_duplicate_creates_conflict_free_copy(qapp, sample_configuration):
         tab.deleteLater()
 
 
+def test_duplicate_copies_every_property(qapp, sample_configuration):
+    """Everything but name and patch: the copy used to lose the invert
+    flags, the stage layer, the truss and the calibration."""
+    from dataclasses import asdict
+
+    original = sample_configuration.fixtures[0]
+    original.invert_pan = original.invert_tilt = True
+    original.layer, original.docked_to = "Front truss", "t1"
+    original.calibration = {"focus": 132}
+    tab = _make_tab(qapp, sample_configuration)
+    try:
+        tab.duplicate_btn.click()
+        before, after = (asdict(f) for f in sample_configuration.fixtures)
+        assert {k for k in before if before[k] != after[k]} == {
+            "name", "address"}
+        after = sample_configuration.fixtures[1]
+        assert after.groups is not original.groups
+        assert after.calibration is not original.calibration
+    finally:
+        tab.deleteLater()
+
+
 def test_remove_deletes_selected_fixture(qapp, sample_configuration):
     tab = _make_tab(qapp, sample_configuration)
     try:
