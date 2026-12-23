@@ -24,6 +24,7 @@ _PIXELS_PER_SECOND = 100.0
 class _StubTimeline:
     """Minimal subset of TimelineWidget that LightBlockWidget needs."""
     pixels_per_second = _PIXELS_PER_SECOND
+    snap_to_grid = True
 
     def time_to_pixel(self, t: float) -> float:
         return t * self.pixels_per_second

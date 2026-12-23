@@ -375,7 +375,6 @@ class LightBlockWidget(QWidget):
         self.drag_start_pos = None
         self.drag_start_time = None
         self.drag_start_duration = None
-        self.snap_to_grid = True
         self.shift_drag_copying = False  # True when shift+drag to copy
 
         # Sublane interaction state
@@ -481,9 +480,10 @@ class LightBlockWidget(QWidget):
         # Position at top of timeline (y=0)
         self.setGeometry(x, 0, width, height)
 
-    def set_snap_to_grid(self, snap: bool):
-        """Enable/disable snap to grid."""
-        self.snap_to_grid = snap
+    @property
+    def snap_to_grid(self) -> bool:
+        """The lane's snap state (the toolbar's SNAP chip)."""
+        return self.timeline_widget.snap_to_grid
 
     def pixel_to_time(self, pixel_x):
         """Convert pixel X position (relative to envelope) to absolute time."""

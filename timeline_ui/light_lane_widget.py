@@ -757,8 +757,6 @@ class LightLaneWidget(QFrame):
 
     def on_snap_toggled(self, checked):
         self.timeline_widget.set_snap_to_grid(checked)
-        for block_widget in self.light_block_widgets:
-            block_widget.set_snap_to_grid(checked)
 
     def update_mute_button_style(self):
         """Backwards-compat no-op; the :checked CSS handles state visuals."""

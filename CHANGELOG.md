@@ -553,6 +553,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   on white. This changes every export with master presets (5 of 5 demo rigs
   and 5 of 5 demo shows, only in the master functions; 35 of them in each).
 
+- **SNAP off places effects freely.** With the SNAP chip switched off, moving,
+  trimming, resizing and drawing an effect or one of its blocks still jumped
+  to the beat grid. They now end where the mouse is.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
