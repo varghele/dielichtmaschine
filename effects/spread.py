@@ -50,11 +50,19 @@ def head_place(block, grid, index: int, count: int) -> Tuple[int, int]:
     phase offset is from one number to the next, so along the line it is
     from head to head and by column from column to column.
 
+    A fan spreads the heads between its two ends and its middle stands
+    still. When the direction leaves one place for all (one truss by row,
+    two columns mirrored), that would be the middle, so all take the first
+    end and move in step, as in the other shapes.
+
     ``grid`` is utils/matrix_grid.head_grid (None: along the line)."""
     if grid is None or not is_spread(block):
         return index, count
-    return grid.places(index, block.spread, block.spread_mirror,
-                       block.spread_blocks)[0]
+    number, places = grid.places(index, block.spread, block.spread_mirror,
+                                 block.spread_blocks)[0]
+    if places == 1 and block.effect_type == "fan":
+        return 0, 2
+    return number, places
 
 
 def place(spread: str, mirror: bool, blocks: int, row: int, col: int,

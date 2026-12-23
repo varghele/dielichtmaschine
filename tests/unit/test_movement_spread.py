@@ -118,6 +118,31 @@ class TestWhoMovesWhen:
         assert pans[:4] == pans[4:] == sorted(pans[:4])
         assert len(set(pans)) == 4
 
+    @pytest.mark.parametrize("columns, settings", [
+        (6, dict(spread="row")),
+        (2, dict(spread_mirror=True)),
+        (6, dict(spread_blocks=6)),
+        (2, dict(spread="diagonal", spread_blocks=2)),
+        (2, dict(spread="centre"))],
+        ids=("one truss", "mirror", "blocks", "diagonal", "one ring"))
+    @pytest.mark.parametrize("offset", [False, True])
+    def test_a_fan_with_one_place_moves_in_step(self, columns, settings,
+                                                offset):
+        """Like the other shapes; it stood still in the middle."""
+        lane = MoveLane(*[(HEAD, x, 0) for x in range(columns)])
+        block = _move("fan", phase_offset_enabled=offset, **settings)
+        poses = [lane.poses(block, t / 4) for t in range(32)]
+        assert all(len(set(heads)) == 1 for heads in poses)
+        pans = [heads[0][0] for heads in poses]
+        # From the aim out to the full pan amplitude, as an outer head.
+        assert max(pans) - min(pans) >= 38
+        assert _same(lane, [(block, 1.0)]) > 10
+
+    def test_a_fan_of_one_head_along_the_line_as_before(self):
+        lane = MoveLane((HEAD, 0, 0))
+        block = _move("fan", "line")
+        assert {lane.poses(block, t)[0] for t in range(8)} == {(127, 127)}
+
     def test_without_an_offset_all_move_alike(self):
         poses = two_rows().poses(_move(phase_offset_enabled=False), 0.7)
         assert len(set(poses)) == 1

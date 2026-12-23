@@ -62,7 +62,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   by column, by row, diagonal or from the centre, with Mirror and Blocks. The
   offset in degrees is from one column, row or ring to the next. Only heads
   that move count, each as one place. A fan follows the direction without an
-  offset too. It works in crossfades and riffs, and the QLC+ export plays the
+  offset too; when it leaves one place for all heads, they swing
+  together. It works in crossfades and riffs, and the QLC+ export plays the
   same. Existing shows play and export as before.
 - **Blackout on the Live tab** (BO, next to DBO), and as a function for MIDI
   boards. Everything goes dark, also the running show, but a held FLASH still

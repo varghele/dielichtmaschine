@@ -136,7 +136,10 @@ Each stage is usable alone and ships with its tests.
    The phase offset keeps its meaning: degrees from one place to the next, a
    place being a fixture, column, row, diagonal or ring. 360 divided by their
    number is one full turn over all. Without a phase offset only the fan has a
-   direction, as it spreads the heads by itself. The Live shapes are untouched.
+   direction, as it spreads the heads by itself. Where a direction leaves only
+   one place (one truss by row, two columns mirrored, blocks as wide as the
+   rig), all heads of a fan swing out together like its first head; before a
+   review they stood still. The Live shapes are untouched.
    A morph reports a movement over several groups that falls apart, as for the
    dimmer effects.
    Measured on the festival rig (28 heads on three trusses): 0.26 ms a frame
