@@ -5,29 +5,13 @@ import math
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QGroupBox, QSlider, QDoubleSpinBox, QSpinBox,
                              QLabel, QDialogButtonBox, QCheckBox, QFrame,
-                             QPushButton, QComboBox, QWidget, QScrollArea,
-                             QSizePolicy)
-from PyQt6.QtCore import Qt, pyqtSignal, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath
+                             QPushButton, QComboBox, QWidget, QScrollArea)
+from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
+from PyQt6.QtGui import QPainter, QPen, QBrush, QPainterPath
 from config.models import MovementBlock
-
-
-def _active_tokens() -> dict:
-    """Token dict of the theme currently applied to the app.
-
-    Same stylesheet sniff as gui/tabs/stage_tab.py. Used only for the
-    neutral chrome (backdrop/border) of the pan/tilt canvas; the shape,
-    boundary and position overlays it paints are data colors.
-    """
-    from PyQt6.QtWidgets import QApplication
-    from gui.theme_tokens import THEMES
-
-    app = QApplication.instance()
-    qss = app.styleSheet() if app is not None else ""
-    light = THEMES.get("light")
-    if light is not None and light["window"] in qss:
-        return light
-    return THEMES["dark"]
+from timeline_ui.dialog_values import link_slider, write_changes
+from gui.dialog_buttons import dialog_buttons
+from gui.theme_style import active_tokens, token_color
 
 
 def generate_shape_points(effect_type: str, center_pan: float, center_tilt: float,
@@ -192,7 +176,9 @@ class PanTiltWidget(QFrame):
         super().__init__(parent)
         self.setMinimumSize(250, 250)
         self.setFrameShape(QFrame.Shape.Box)
-        tokens = _active_tokens()
+        # Read once: only ever inside a modal dialog (exec'd), so no
+        # theme switch can happen while it is open.
+        tokens = active_tokens()
         self.setStyleSheet(
             f"background-color: {tokens['window']}; "
             f"border: 1px solid {tokens['border']};")
@@ -268,7 +254,7 @@ class PanTiltWidget(QFrame):
             return margin + (tilt / 255) * (h - 2 * margin)
 
         # Draw grid
-        painter.setPen(QPen(QColor(50, 50, 70), 1))
+        painter.setPen(QPen(token_color("pantilt_grid"), 1))
         for i in range(5):
             x = margin + (w - 2 * margin) * i / 4
             painter.drawLine(int(x), margin, int(x), h - margin)
@@ -277,7 +263,8 @@ class PanTiltWidget(QFrame):
             painter.drawLine(margin, int(y), w - margin, int(y))
 
         # Draw center crosshair
-        painter.setPen(QPen(QColor(100, 100, 120), 1, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(token_color("pantilt_center"), 1,
+                            Qt.PenStyle.DashLine))
         center_x = w / 2
         center_y = h / 2
         painter.drawLine(int(center_x), margin, int(center_x), h - margin)
@@ -289,8 +276,9 @@ class PanTiltWidget(QFrame):
         bound_top = tilt_to_y(self._tilt_min)
         bound_bottom = tilt_to_y(self._tilt_max)
 
-        painter.setPen(QPen(QColor(255, 100, 100, 150), 2, Qt.PenStyle.DashLine))
-        painter.setBrush(QBrush(QColor(255, 100, 100, 30)))
+        painter.setPen(QPen(token_color("pantilt_boundary", 150), 2,
+                            Qt.PenStyle.DashLine))
+        painter.setBrush(QBrush(token_color("pantilt_boundary", 30)))
         painter.drawRect(int(bound_left), int(bound_top),
                          int(bound_right - bound_left), int(bound_bottom - bound_top))
 
@@ -301,7 +289,8 @@ class PanTiltWidget(QFrame):
             amp_top = tilt_to_y(self._tilt - self._tilt_amplitude)
             amp_bottom = tilt_to_y(self._tilt + self._tilt_amplitude)
 
-            painter.setPen(QPen(QColor(100, 200, 100, 100), 1, Qt.PenStyle.DotLine))
+            painter.setPen(QPen(token_color("pantilt_amplitude", 100), 1,
+                                Qt.PenStyle.DotLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(int(amp_left), int(amp_top),
                              int(amp_right - amp_left), int(amp_bottom - amp_top))
@@ -320,8 +309,8 @@ class PanTiltWidget(QFrame):
                 path.lineTo(pan_to_x(first_point[0]), tilt_to_y(first_point[1]))
 
             # Draw the path with gradient effect
-            painter.setPen(QPen(QColor(0, 200, 255), 2))
-            painter.setBrush(QBrush(QColor(0, 200, 255, 40)))
+            painter.setPen(QPen(token_color("pantilt_shape"), 2))
+            painter.setBrush(QBrush(token_color("pantilt_shape", 40)))
             painter.drawPath(path)
 
         # Draw center position indicator
@@ -329,16 +318,16 @@ class PanTiltWidget(QFrame):
         pos_y = tilt_to_y(self._tilt)
 
         # Outer circle
-        painter.setPen(QPen(QColor(255, 165, 0), 2))
-        painter.setBrush(QBrush(QColor(255, 165, 0, 100)))
+        painter.setPen(QPen(token_color("pantilt_position"), 2))
+        painter.setBrush(QBrush(token_color("pantilt_position", 100)))
         painter.drawEllipse(int(pos_x - 8), int(pos_y - 8), 16, 16)
 
         # Center dot
-        painter.setBrush(QBrush(QColor(255, 200, 50)))
+        painter.setBrush(QBrush(token_color("pantilt_position_dot")))
         painter.drawEllipse(int(pos_x - 3), int(pos_y - 3), 6, 6)
 
         # Labels
-        painter.setPen(QColor(150, 150, 150))
+        painter.setPen(token_color("pantilt_label"))
         painter.drawText(margin, h - 2, "0")
         painter.drawText(w - margin - 20, h - 2, "255")
         painter.drawText(2, margin + 10, "0")
@@ -347,7 +336,7 @@ class PanTiltWidget(QFrame):
         painter.drawText(2, int(center_y), "Tilt")
 
         # Draw effect type label
-        painter.setPen(QColor(0, 200, 255))
+        painter.setPen(token_color("pantilt_shape"))
         effect_label = self._effect_type.replace("_", " ").title()
         if self._effect_type == "lissajous":
             effect_label += f" ({self._lissajous_ratio})"
@@ -402,12 +391,16 @@ class MovementBlockDialog(QDialog):
         self.block = block
         self.config = config
 
-        self.setWindowTitle("Edit Movement Block")
+        self.setWindowTitle(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Edit Movement Block"))
         self.setMinimumWidth(650)
         self.setMinimumHeight(700)
 
         self.setup_ui()
         self.load_current_values()
+        self._opened_with = self._shown_values()
+        self._opened_target = self._selected_target()
         self._connect_signals()
         self._update_ui_visibility()
 
@@ -422,21 +415,21 @@ class MovementBlockDialog(QDialog):
         layout = QVBoxLayout(scroll_widget)
 
         # Timing info (read-only display)
-        timing_group = QGroupBox("Timing")
+        timing_group = QGroupBox(QCoreApplication.translate("MovementBlockDialog", "Timing"))
         timing_layout = QFormLayout()
 
         self.start_label = QLabel()
         self.end_label = QLabel()
         self.duration_label = QLabel()
-        timing_layout.addRow("Start:", self.start_label)
-        timing_layout.addRow("End:", self.end_label)
-        timing_layout.addRow("Duration:", self.duration_label)
+        timing_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Start:"), self.start_label)
+        timing_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "End:"), self.end_label)
+        timing_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Duration:"), self.duration_label)
 
         timing_group.setLayout(timing_layout)
         layout.addWidget(timing_group)
 
         # Effect Type group
-        effect_group = QGroupBox("Effect")
+        effect_group = QGroupBox(QCoreApplication.translate("MovementBlockDialog", "Effect"))
         effect_layout = QFormLayout()
 
         # Effect type selector
@@ -445,41 +438,47 @@ class MovementBlockDialog(QDialog):
             "static", "circle", "diamond", "lissajous", "figure_8",
             "square", "triangle", "random", "bounce", "linear_sweep", "fan"
         ])
-        effect_layout.addRow("Effect Type:", self.effect_type_combo)
+        effect_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Effect Type:"), self.effect_type_combo)
 
         # Effect speed selector
         self.effect_speed_combo = QComboBox()
         self.effect_speed_combo.addItems(["1/16", "1/8", "1/4", "1/2", "1", "2", "4", "8", "16"])
         self.effect_speed_combo.setCurrentText("1")
-        effect_layout.addRow("Speed:", self.effect_speed_combo)
+        effect_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Speed:"), self.effect_speed_combo)
 
         # Lissajous ratio selector (only visible when lissajous selected)
         self.lissajous_ratio_combo = QComboBox()
         self.lissajous_ratio_combo.addItems(["1:2", "2:3", "3:4", "3:2", "4:3", "1:3", "2:1", "3:1"])
-        self.lissajous_ratio_label = QLabel("Lissajous Ratio:")
+        self.lissajous_ratio_label = QLabel(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Lissajous Ratio:"))
         effect_layout.addRow(self.lissajous_ratio_label, self.lissajous_ratio_combo)
 
         effect_group.setLayout(effect_layout)
         layout.addWidget(effect_group)
 
         # Target group (v1.5a): MANUAL / ad-hoc world point (read-only
-        # display, written by the Stage tab's click-to-aim) / each named
+        # display, written by the movement migration) / each named
         # spot / each stage bounding plane. Item data carries a
         # (kind, name) tuple; resolution priority is plane > spot >
         # point > manual pan/tilt (utils/to_xml + dmx_manager).
-        target_group = QGroupBox("Target (Auto-Point)")
+        target_group = QGroupBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Target (Auto-Point)"))
         target_layout = QFormLayout()
 
         self.target_combo = QComboBox()
         self.target_combo.addItem(
-            "MANUAL (pan/tilt below)", ("manual", None))
+            QCoreApplication.translate("MovementBlockDialog", "MANUAL (pan/tilt below)"), ("manual", None))
 
         # Ad-hoc world point - only offered while the block carries one
-        # (click-to-aim writes it); selecting MANUAL clears it.
+        # (the movement migration writes it); selecting MANUAL clears it.
         if getattr(self.block, 'target_point', None):
             x, y, z = self.block.target_point
             self.target_combo.addItem(
-                f"POINT ({x:.2f}, {y:.2f}, {z:.2f}) m", ("point", None))
+                QCoreApplication.translate("MovementBlockDialog", "POINT ({0}, {1}, {2}) m").format(
+                    f"{x:.2f}", f"{y:.2f}", f"{z:.2f}"),
+                ("point", None))
 
         # Named spots from the config
         if self.config and hasattr(self.config, 'spots'):
@@ -496,24 +495,35 @@ class MovementBlockDialog(QDialog):
                 from autogen.spatial import compute_stage_planes
                 for plane in compute_stage_planes(self.config):
                     self.target_combo.addItem(
-                        f"PLANE · {plane.name}", ("plane", plane.name))
+                        QCoreApplication.translate("MovementBlockDialog", "PLANE · {0}").format(plane.name),
+                        ("plane", plane.name))
             except Exception:
                 pass  # a partial config offers no planes
 
         self.target_combo.setToolTip(
-            "Where the fixtures point.\n"
-            "MANUAL: the pan/tilt sliders below.\n"
-            "POINT: the world coordinate set by the Stage tab's AIM click.\n"
-            "Spot: aim every fixture at the named stage mark.\n"
-            "PLANE: run the movement shape on that stage face in world "
-            "space."
+            QCoreApplication.translate("MovementBlockDialog", "Where the fixtures "
+                                                              "point.\n"
+                                                              "MANUAL: the pan/tilt "
+                                                              "sliders below.\n"
+                                                              "POINT: the world "
+                                                              "coordinate stored in the "
+                                                              "block (Tools > Convert\n"
+                                                              "Movement to World "
+                                                              "Targets).\n"
+                                                              "Spot: aim every fixture "
+                                                              "at the named stage mark.\n"
+                                                              "PLANE: run the movement "
+                                                              "shape on that stage face "
+                                                              "in world space.")
         )
-        target_layout.addRow("Target:", self.target_combo)
+        target_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Target:"), self.target_combo)
 
         # Info label
         self.target_info_label = QLabel(
-            "When a target is selected, pan/tilt values are calculated\n"
-            "automatically for each fixture based on its position and orientation."
+            QCoreApplication.translate(
+                "MovementBlockDialog",
+                "When a target is selected, pan/tilt values are calculated\n"
+                "automatically for each fixture based on its position and orientation.")
         )
         self.target_info_label.setProperty("role", "stat-caption")
         target_layout.addRow(self.target_info_label)
@@ -522,7 +532,9 @@ class MovementBlockDialog(QDialog):
         layout.addWidget(target_group)
 
         # Position/Preview group with 2D widget
-        position_group = QGroupBox("Position & Preview")
+        position_group = QGroupBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Position and Preview"))
         position_layout = QHBoxLayout()
 
         # 2D control widget
@@ -533,7 +545,9 @@ class MovementBlockDialog(QDialog):
         numeric_layout = QVBoxLayout()
 
         # Center position controls
-        center_group = QGroupBox("Center Position")
+        center_group = QGroupBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Centre position"))
         center_layout = QFormLayout()
 
         # Pan center
@@ -545,7 +559,7 @@ class MovementBlockDialog(QDialog):
         self.pan_spinbox.setDecimals(1)
         pan_row.addWidget(self.pan_slider, 1)
         pan_row.addWidget(self.pan_spinbox)
-        center_layout.addRow("Pan:", pan_row)
+        center_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Pan:"), pan_row)
 
         # Tilt center
         tilt_row = QHBoxLayout()
@@ -556,10 +570,12 @@ class MovementBlockDialog(QDialog):
         self.tilt_spinbox.setDecimals(1)
         tilt_row.addWidget(self.tilt_slider, 1)
         tilt_row.addWidget(self.tilt_spinbox)
-        center_layout.addRow("Tilt:", tilt_row)
+        center_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Tilt:"), tilt_row)
 
         # Center button
-        center_btn = QPushButton("Center Position")
+        center_btn = QPushButton(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Centre position"))
         center_btn.clicked.connect(self._center_position)
         center_layout.addRow(center_btn)
 
@@ -567,18 +583,18 @@ class MovementBlockDialog(QDialog):
         numeric_layout.addWidget(center_group)
 
         # Fine adjustment controls
-        fine_group = QGroupBox("Fine Adjustment")
+        fine_group = QGroupBox(QCoreApplication.translate("MovementBlockDialog", "Fine Adjustment"))
         fine_layout = QFormLayout()
 
         self.pan_fine_spinbox = QDoubleSpinBox()
         self.pan_fine_spinbox.setRange(0, 255)
         self.pan_fine_spinbox.setDecimals(1)
-        fine_layout.addRow("Pan Fine:", self.pan_fine_spinbox)
+        fine_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Pan Fine:"), self.pan_fine_spinbox)
 
         self.tilt_fine_spinbox = QDoubleSpinBox()
         self.tilt_fine_spinbox.setRange(0, 255)
         self.tilt_fine_spinbox.setDecimals(1)
-        fine_layout.addRow("Tilt Fine:", self.tilt_fine_spinbox)
+        fine_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Tilt Fine:"), self.tilt_fine_spinbox)
 
         fine_group.setLayout(fine_layout)
         numeric_layout.addWidget(fine_group)
@@ -588,39 +604,43 @@ class MovementBlockDialog(QDialog):
         layout.addWidget(position_group)
 
         # Boundaries group (only for non-static effects)
-        self.bounds_group = QGroupBox("Boundaries (Hard Limits)")
+        self.bounds_group = QGroupBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Boundaries (Hard Limits)"))
         bounds_layout = QFormLayout()
 
         # Pan bounds
         pan_bounds_row = QHBoxLayout()
-        pan_bounds_row.addWidget(QLabel("Min:"))
+        pan_bounds_row.addWidget(QLabel(QCoreApplication.translate("MovementBlockDialog", "Min:")))
         self.pan_min_spinbox = QDoubleSpinBox()
         self.pan_min_spinbox.setRange(0, 255)
         self.pan_min_spinbox.setDecimals(1)
         pan_bounds_row.addWidget(self.pan_min_spinbox)
-        pan_bounds_row.addWidget(QLabel("Max:"))
+        pan_bounds_row.addWidget(QLabel(QCoreApplication.translate("MovementBlockDialog", "Max:")))
         self.pan_max_spinbox = QDoubleSpinBox()
         self.pan_max_spinbox.setRange(0, 255)
         self.pan_max_spinbox.setDecimals(1)
         pan_bounds_row.addWidget(self.pan_max_spinbox)
-        bounds_layout.addRow("Pan Bounds:", pan_bounds_row)
+        bounds_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Pan Bounds:"), pan_bounds_row)
 
         # Tilt bounds
         tilt_bounds_row = QHBoxLayout()
-        tilt_bounds_row.addWidget(QLabel("Min:"))
+        tilt_bounds_row.addWidget(QLabel(QCoreApplication.translate("MovementBlockDialog", "Min:")))
         self.tilt_min_spinbox = QDoubleSpinBox()
         self.tilt_min_spinbox.setRange(0, 255)
         self.tilt_min_spinbox.setDecimals(1)
         tilt_bounds_row.addWidget(self.tilt_min_spinbox)
-        tilt_bounds_row.addWidget(QLabel("Max:"))
+        tilt_bounds_row.addWidget(QLabel(QCoreApplication.translate("MovementBlockDialog", "Max:")))
         self.tilt_max_spinbox = QDoubleSpinBox()
         self.tilt_max_spinbox.setRange(0, 255)
         self.tilt_max_spinbox.setDecimals(1)
         tilt_bounds_row.addWidget(self.tilt_max_spinbox)
-        bounds_layout.addRow("Tilt Bounds:", tilt_bounds_row)
+        bounds_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Tilt Bounds:"), tilt_bounds_row)
 
         # Reset bounds button
-        reset_bounds_btn = QPushButton("Reset to Full Range")
+        reset_bounds_btn = QPushButton(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Reset to full range"))
         reset_bounds_btn.clicked.connect(self._reset_bounds)
         bounds_layout.addRow(reset_bounds_btn)
 
@@ -628,7 +648,9 @@ class MovementBlockDialog(QDialog):
         layout.addWidget(self.bounds_group)
 
         # Amplitude group (only for non-static effects)
-        self.amplitude_group = QGroupBox("Amplitude (Effect Size)")
+        self.amplitude_group = QGroupBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Amplitude (Effect Size)"))
         amplitude_layout = QFormLayout()
 
         # Pan amplitude
@@ -640,7 +662,7 @@ class MovementBlockDialog(QDialog):
         self.pan_amplitude_spinbox.setDecimals(1)
         pan_amp_row.addWidget(self.pan_amplitude_slider, 1)
         pan_amp_row.addWidget(self.pan_amplitude_spinbox)
-        amplitude_layout.addRow("Pan Amplitude:", pan_amp_row)
+        amplitude_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Pan Amplitude:"), pan_amp_row)
 
         # Tilt amplitude
         tilt_amp_row = QHBoxLayout()
@@ -651,16 +673,22 @@ class MovementBlockDialog(QDialog):
         self.tilt_amplitude_spinbox.setDecimals(1)
         tilt_amp_row.addWidget(self.tilt_amplitude_slider, 1)
         tilt_amp_row.addWidget(self.tilt_amplitude_spinbox)
-        amplitude_layout.addRow("Tilt Amplitude:", tilt_amp_row)
+        amplitude_layout.addRow(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Tilt Amplitude:"), tilt_amp_row)
 
         self.amplitude_group.setLayout(amplitude_layout)
         layout.addWidget(self.amplitude_group)
 
         # Phase offset group (only for non-static effects)
-        self.phase_group = QGroupBox("Phase Offset")
+        self.phase_group = QGroupBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Phase Offset"))
         phase_layout = QFormLayout()
 
-        self.phase_enabled_checkbox = QCheckBox("Enable phase offset between fixtures")
+        self.phase_enabled_checkbox = QCheckBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Enable phase offset between fixtures"))
         phase_layout.addRow(self.phase_enabled_checkbox)
 
         phase_row = QHBoxLayout()
@@ -672,14 +700,16 @@ class MovementBlockDialog(QDialog):
         self.phase_spinbox.setSuffix("°")
         phase_row.addWidget(self.phase_slider, 1)
         phase_row.addWidget(self.phase_spinbox)
-        self.phase_label = QLabel("Offset:")
+        self.phase_label = QLabel(QCoreApplication.translate("MovementBlockDialog", "Offset:"))
         phase_layout.addRow(self.phase_label, phase_row)
 
         self.phase_group.setLayout(phase_layout)
         layout.addWidget(self.phase_group)
 
         # Speed and interpolation group
-        options_group = QGroupBox("Movement Options")
+        options_group = QGroupBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Movement Options"))
         options_layout = QFormLayout()
 
         # Speed
@@ -690,13 +720,17 @@ class MovementBlockDialog(QDialog):
         self.speed_spinbox.setRange(0, 255)
         speed_row.addWidget(self.speed_slider, 1)
         speed_row.addWidget(self.speed_spinbox)
-        options_layout.addRow("Speed (DMX):", speed_row)
+        options_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Speed (DMX):"), speed_row)
 
         # Interpolation checkbox
-        self.interpolate_checkbox = QCheckBox("Interpolate from previous position")
+        self.interpolate_checkbox = QCheckBox(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Interpolate from previous position"))
         self.interpolate_checkbox.setToolTip(
-            "When enabled, the fixture will gradually move from its previous\n"
-            "position to this block's position during any gap before this block."
+            QCoreApplication.translate(
+                "MovementBlockDialog",
+                "When enabled, the fixture will gradually move from its previous\n"
+                "position to this block's position during any gap before this block.")
         )
         options_layout.addRow(self.interpolate_checkbox)
 
@@ -707,34 +741,23 @@ class MovementBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     def _connect_signals(self):
         """Connect all widget signals."""
         # Pan/tilt slider/spinbox sync
-        self.pan_slider.valueChanged.connect(lambda v: self.pan_spinbox.setValue(v))
-        self.pan_spinbox.valueChanged.connect(lambda v: self.pan_slider.setValue(int(v)))
-        self.pan_slider.valueChanged.connect(self._on_position_changed)
-
-        self.tilt_slider.valueChanged.connect(lambda v: self.tilt_spinbox.setValue(v))
-        self.tilt_spinbox.valueChanged.connect(lambda v: self.tilt_slider.setValue(int(v)))
-        self.tilt_slider.valueChanged.connect(self._on_position_changed)
+        link_slider(self.pan_slider, self.pan_spinbox)
+        self.pan_spinbox.valueChanged.connect(self._on_position_changed)
+        link_slider(self.tilt_slider, self.tilt_spinbox)
+        self.tilt_spinbox.valueChanged.connect(self._on_position_changed)
 
         # Amplitude slider/spinbox sync
-        self.pan_amplitude_slider.valueChanged.connect(lambda v: self.pan_amplitude_spinbox.setValue(v / 10.0))
-        self.pan_amplitude_spinbox.valueChanged.connect(lambda v: self.pan_amplitude_slider.setValue(int(v * 10)))
-        self.pan_amplitude_slider.valueChanged.connect(self._on_effect_params_changed)
-
-        self.tilt_amplitude_slider.valueChanged.connect(lambda v: self.tilt_amplitude_spinbox.setValue(v / 10.0))
-        self.tilt_amplitude_spinbox.valueChanged.connect(lambda v: self.tilt_amplitude_slider.setValue(int(v * 10)))
-        self.tilt_amplitude_slider.valueChanged.connect(self._on_effect_params_changed)
+        link_slider(self.pan_amplitude_slider, self.pan_amplitude_spinbox, 10)
+        self.pan_amplitude_spinbox.valueChanged.connect(self._on_effect_params_changed)
+        link_slider(self.tilt_amplitude_slider, self.tilt_amplitude_spinbox, 10)
+        self.tilt_amplitude_spinbox.valueChanged.connect(self._on_effect_params_changed)
 
         # Bounds spinbox changes
         self.pan_min_spinbox.valueChanged.connect(self._on_effect_params_changed)
@@ -743,8 +766,7 @@ class MovementBlockDialog(QDialog):
         self.tilt_max_spinbox.valueChanged.connect(self._on_effect_params_changed)
 
         # Phase slider/spinbox sync
-        self.phase_slider.valueChanged.connect(lambda v: self.phase_spinbox.setValue(v))
-        self.phase_spinbox.valueChanged.connect(lambda v: self.phase_slider.setValue(int(v)))
+        link_slider(self.phase_slider, self.phase_spinbox)
         self.phase_enabled_checkbox.toggled.connect(self._on_phase_enabled_changed)
 
         # Speed slider/spinbox sync
@@ -774,23 +796,29 @@ class MovementBlockDialog(QDialog):
         kind, name = self._selected_target()
         if kind == "spot":
             self.target_info_label.setText(
-                f"Fixtures will automatically point at '{name}'.\n"
-                "Manual pan/tilt values serve as offsets for effects."
+                QCoreApplication.translate("MovementBlockDialog", "Fixtures will automatically point at '{0}'.\n"
+                  "Manual pan/tilt values serve as offsets for effects."
+                  ).format(name)
             )
         elif kind == "plane":
             self.target_info_label.setText(
-                f"The movement shape runs on the stage's {name} face\n"
-                "in world space; amplitude maps to metres on the plane."
+                QCoreApplication.translate("MovementBlockDialog", "The movement shape runs on the stage's {0} face\n"
+                  "in world space; amplitude maps to metres on the plane."
+                  ).format(name)
             )
         elif kind == "point":
             self.target_info_label.setText(
-                "Fixtures aim at the stored world point (set via the\n"
-                "Stage tab's AIM click). Pan/tilt values stay as fallback."
+                QCoreApplication.translate(
+                    "MovementBlockDialog",
+                    "Fixtures aim at the world point stored in the block.\n"
+                    "Pan/tilt values stay as fallback.")
             )
         else:
             self.target_info_label.setText(
-                "When a target is selected, pan/tilt values are calculated\n"
-                "automatically for each fixture based on its position and orientation."
+                QCoreApplication.translate(
+                    "MovementBlockDialog",
+                    "When a target is selected, pan/tilt values are calculated\n"
+                    "automatically for each fixture based on its position and orientation.")
             )
 
     def _on_effect_type_changed(self, effect_type):
@@ -912,6 +940,7 @@ class MovementBlockDialog(QDialog):
 
         # Speed
         self.speed_slider.setValue(int(self.block.speed))
+        self.speed_spinbox.setValue(int(self.block.speed))
 
         # Interpolation
         self.interpolate_checkbox.setChecked(self.block.interpolate_from_previous)
@@ -926,68 +955,55 @@ class MovementBlockDialog(QDialog):
             wanted = ("point", None)
         else:
             wanted = ("manual", None)
-        self.target_combo.setCurrentIndex(0)  # MANUAL
-        for i in range(self.target_combo.count()):
-            if self.target_combo.itemData(i) == wanted:
-                self.target_combo.setCurrentIndex(i)
-                break
+        choices = [self.target_combo.itemData(i)
+                   for i in range(self.target_combo.count())]
+        if wanted not in choices:
+            # A mark or plane this project does not have (from a riff or
+            # another project) stays the block's until another is chosen.
+            self.target_combo.addItem(wanted[1], wanted)
+            choices.append(wanted)
+        self.target_combo.setCurrentIndex(choices.index(wanted))
 
         # Update preview
         self._on_effect_params_changed()
         self._on_target_changed(self.target_combo.currentIndex())
 
+    def _shown_values(self) -> dict:
+        """The block's fields as the dialog shows them now, but for the
+        target."""
+        return {
+            "effect_type": self.effect_type_combo.currentText(),
+            "effect_speed": self.effect_speed_combo.currentText(),
+            "lissajous_ratio": self.lissajous_ratio_combo.currentText(),
+            "pan": self.pan_spinbox.value(),
+            "tilt": self.tilt_spinbox.value(),
+            "pan_fine": self.pan_fine_spinbox.value(),
+            "tilt_fine": self.tilt_fine_spinbox.value(),
+            "pan_min": self.pan_min_spinbox.value(),
+            "pan_max": self.pan_max_spinbox.value(),
+            "tilt_min": self.tilt_min_spinbox.value(),
+            "tilt_max": self.tilt_max_spinbox.value(),
+            "pan_amplitude": self.pan_amplitude_spinbox.value(),
+            "tilt_amplitude": self.tilt_amplitude_spinbox.value(),
+            "phase_offset_enabled": self.phase_enabled_checkbox.isChecked(),
+            "phase_offset_degrees": self.phase_spinbox.value(),
+            "speed": float(self.speed_spinbox.value()),
+            "interpolate_from_previous":
+                self.interpolate_checkbox.isChecked(),
+        }
+
     def accept(self):
-        """Save parameters to block and close."""
-        # Effect parameters
-        self.block.effect_type = self.effect_type_combo.currentText()
-        self.block.effect_speed = self.effect_speed_combo.currentText()
-        self.block.lissajous_ratio = self.lissajous_ratio_combo.currentText()
-
-        # Position
-        self.block.pan = self.pan_spinbox.value()
-        self.block.tilt = self.tilt_spinbox.value()
-        self.block.pan_fine = self.pan_fine_spinbox.value()
-        self.block.tilt_fine = self.tilt_fine_spinbox.value()
-
-        # Bounds
-        self.block.pan_min = self.pan_min_spinbox.value()
-        self.block.pan_max = self.pan_max_spinbox.value()
-        self.block.tilt_min = self.tilt_min_spinbox.value()
-        self.block.tilt_max = self.tilt_max_spinbox.value()
-
-        # Amplitude
-        self.block.pan_amplitude = self.pan_amplitude_spinbox.value()
-        self.block.tilt_amplitude = self.tilt_amplitude_spinbox.value()
-
-        # Phase offset
-        self.block.phase_offset_enabled = self.phase_enabled_checkbox.isChecked()
-        self.block.phase_offset_degrees = self.phase_spinbox.value()
-
-        # Speed
-        self.block.speed = float(self.speed_spinbox.value())
-
-        # Interpolation
-        self.block.interpolate_from_previous = self.interpolate_checkbox.isChecked()
+        """Save what was changed to the block and close."""
+        write_changes(self.block, self._opened_with, self._shown_values())
 
         # Target: selecting a spot or plane clears the other targets;
         # POINT keeps the stored world point; MANUAL clears everything
         # (back to the raw pan/tilt sliders).
-        kind, name = self._selected_target()
-        if kind == "spot":
-            self.block.target_spot_name = name
-            self.block.target_plane_name = None
-            self.block.target_point = None
-        elif kind == "plane":
-            self.block.target_plane_name = name
-            self.block.target_spot_name = None
-            self.block.target_point = None
-        elif kind == "point":
-            self.block.target_spot_name = None
-            self.block.target_plane_name = None
-            # target_point stays as stored (read-only display here)
-        else:
-            self.block.target_spot_name = None
-            self.block.target_plane_name = None
-            self.block.target_point = None
+        kind, name = target = self._selected_target()
+        if target != self._opened_target:
+            self.block.target_spot_name = name if kind == "spot" else None
+            self.block.target_plane_name = name if kind == "plane" else None
+            if kind != "point":
+                self.block.target_point = None
 
         super().accept()

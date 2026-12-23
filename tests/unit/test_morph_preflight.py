@@ -4,15 +4,13 @@ generation order and contents from plan + setlist, the fix-and-re-test
 loop, persistence with completion state, and the export guard
 (incomplete and stale-after-calibration cases)."""
 
-import pytest
-
 from config.models import (Configuration, DimmerBlock, Fixture,
                            FixtureGroup, FixtureGroupCapabilities,
                            FixtureMode, LightBlock, LightLane,
                            MovementBlock, ShowPart, Song, Spot,
                            TimelineData, Universe)
 from utils.morph.plan import MorphEdge, MorphPlan
-from utils.morph.preflight import (PreflightChecklist, PreflightItem,
+from utils.morph.preflight import (PreflightChecklist,
                                    export_guard_message,
                                    generate_checklist)
 
@@ -150,7 +148,7 @@ class TestExportGuard:
         path = self._saved(tmp_path, complete=True,
                            completed_hash="old-hash")
         message = export_guard_message(path, "new-hash")
-        assert message and "changed AFTER" in message
+        assert message and "The project changed AFTER" in message
 
     def test_complete_and_current_is_clear(self, tmp_path):
         path = self._saved(tmp_path, complete=True,

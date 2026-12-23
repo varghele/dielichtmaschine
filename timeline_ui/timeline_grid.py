@@ -26,7 +26,7 @@ pieces each lane hands over via ``detach_pieces()``. Callers keep references
 to the lane widgets so signals and methods on them keep working.
 """
 
-from typing import List, Optional
+from typing import List
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
@@ -125,11 +125,14 @@ class TimelineGrid(QWidget):
         outer.addWidget(self.headers_scroll)
         outer.addWidget(self.stripes_scroll, 1)
 
-    def _insert_row(self, header: QWidget, stripe: QWidget) -> None:
-        """Insert a (header, stripe) pair just before the trailing stretch."""
+    def _insert_row(self, header: QWidget, stripe: QWidget,
+                    rows_below: int = 0) -> None:
+        """Insert a (header, stripe) pair above the last ``rows_below``
+        rows."""
         # Both layouts have a trailing stretch; insert before it.
-        self._headers_layout.insertWidget(self._headers_layout.count() - 1, header)
-        self._stripes_layout.insertWidget(self._stripes_layout.count() - 1, stripe)
+        for layout, widget in ((self._headers_layout, header),
+                               (self._stripes_layout, stripe)):
+            layout.insertWidget(layout.count() - 1 - rows_below, widget)
 
     def _remove_row(self, header: QWidget, stripe: QWidget) -> None:
         for layout, widget in ((self._headers_layout, header),
@@ -203,32 +206,23 @@ class TimelineGrid(QWidget):
         audio_lane.playhead_moved.connect(self.playhead_moved.emit)
         audio_lane.zoom_changed.connect(self.zoom_changed.emit)
 
-    def add_light_lane(self, lane_widget) -> None:
-        """Embed a light lane as a new row below the existing ones."""
+    def add_light_lane(self, lane_widget, index: int = None) -> None:
+        """Embed a light lane as a new row: at ``index`` among the light
+        lanes, or below the existing ones."""
+        if index is None:
+            index = len(self._lane_rows)
         header, stripe = lane_widget.detach_pieces()
-        # The row must fit the header's control rows even when the lane
-        # renders a single sublane: a dimmer-only lane's stripe is
-        # 1 x 50 px, which crushed the name row and put mute/solo out
-        # of reach (2026-07-16, the SBD Sunstrips lane). Mirror the
-        # standalone widget's min_lane_height; headers and stripes sit
-        # in SEPARATE columns, so both take the same row height - the
-        # sublane band keeps its own geometry at the top of the taller
-        # stripe.
-        row_height = max(stripe.minimumHeight() or 80,
-                         getattr(lane_widget, "min_lane_height", 105))
-        header.setMinimumHeight(row_height)
-        header.setMaximumHeight(row_height)
-        stripe.setMinimumHeight(row_height)
-        stripe.setMaximumHeight(row_height)
-        self._insert_row(header, stripe)
+        self._pin_row_height(lane_widget, header, stripe)
+        self._insert_row(header, stripe, len(self._lane_rows) - index)
         # The lane_widget shell is now empty — its header + stripe live in the
         # grid rows above. It's kept alive only for signal wiring, so hide it;
         # otherwise its themed QFrame background/border lingers at (0,0) over
         # the tab as a stray panel. (header/stripe are already re-parented into
         # the grid by _insert_row, so hiding the shell can't hide them.)
         lane_widget.hide()
-        self._lane_rows.append({"lane": lane_widget, "header": header, "stripe": stripe})
+        self._lane_rows.insert(index, {"lane": lane_widget, "header": header, "stripe": stripe})
 
+        lane_widget.canvas_height_changed.connect(self._on_canvas_height_changed)
         lane_widget.playhead_moved.connect(self.playhead_moved.emit)
         lane_widget.zoom_changed.connect(self.zoom_changed.emit)
 
@@ -254,6 +248,32 @@ class TimelineGrid(QWidget):
                 cb.blockSignals(True)
                 cb.setChecked(master_tw.snap_to_grid)
                 cb.blockSignals(False)
+
+    @staticmethod
+    def _pin_row_height(lane_widget, header, stripe) -> None:
+        """Give header and stripe of a lane the same row height."""
+        # The row must fit the header's control rows even when the lane
+        # renders a single sublane: a dimmer-only lane's stripe is
+        # 1 x 50 px, which crushed the name row and put mute/solo out
+        # of reach (2026-07-16, the SBD Sunstrips lane). Mirror the
+        # standalone widget's min_lane_height; headers and stripes sit
+        # in SEPARATE columns, so both take the same row height - the
+        # sublane band keeps its own geometry at the top of the taller
+        # stripe.
+        row_height = max(stripe.minimumHeight() or 80,
+                         getattr(lane_widget, "min_lane_height", 105))
+        header.setMinimumHeight(row_height)
+        header.setMaximumHeight(row_height)
+        stripe.setMinimumHeight(row_height)
+        stripe.setMaximumHeight(row_height)
+
+    def _on_canvas_height_changed(self, lane_widget) -> None:
+        """The lane shows more or fewer sublanes: align its row again."""
+        for entry in self._lane_rows:
+            if entry["lane"] is lane_widget:
+                self._pin_row_height(lane_widget, entry["header"],
+                                     entry["stripe"])
+                return
 
     def remove_light_lane(self, lane_widget) -> None:
         """Find the row owned by ``lane_widget`` and tear it down."""
@@ -364,9 +384,3 @@ class TimelineGrid(QWidget):
             if hasattr(tw, "update_timeline_width"):
                 tw.update_timeline_width()
             tw.update()
-
-    def horizontal_scroll_value(self) -> int:
-        return self.stripes_scroll.horizontalScrollBar().value()
-
-    def set_horizontal_scroll_value(self, value: int) -> None:
-        self.stripes_scroll.horizontalScrollBar().setValue(value)

@@ -230,14 +230,14 @@ class TestStructureTabAutogen:
         assert tab.autogen_btn.text() == "GENERATING..."
         tab.config.songs["Alpha"].locked = True
         FakeAutogenWorker.instances[-1].deliver([_generated_lane()])
-        assert tab.autogen_btn.text() == "AUTOGENERATE SONG..."
+        assert tab.autogen_btn.text() == "AUTOGEN"
         assert tab.config.songs["Alpha"].timeline_data.lanes == []
 
     def test_error_resets_the_button(self, structure_tab, fakes):
         tab = structure_tab
         tab.autogen_btn.click()
         FakeAutogenWorker.instances[-1].fail("boom")
-        assert tab.autogen_btn.text() == "AUTOGENERATE SONG..."
+        assert tab.autogen_btn.text() == "AUTOGEN"
         assert tab.autogen_btn.isEnabled()
         assert any("boom" in text for text in fakes)
 
@@ -259,7 +259,7 @@ class TestStructureTabAutogen:
         FakeAutogenWorker.instances[-1].deliver([_generated_lane()])
         assert tab.config.songs["Beta"].timeline_data.lanes == []
         assert any("no longer" in text for text in fakes)
-        assert tab.autogen_btn.text() == "AUTOGENERATE SONG..."
+        assert tab.autogen_btn.text() == "AUTOGEN"
 
     def test_thread_end_without_result_still_resets_the_button(
             self, structure_tab):
@@ -268,7 +268,7 @@ class TestStructureTabAutogen:
         worker = FakeAutogenWorker.instances[-1]
         worker.running = False
         worker.finished.emit()            # run() died without a signal
-        assert tab.autogen_btn.text() == "AUTOGENERATE SONG..."
+        assert tab.autogen_btn.text() == "AUTOGEN"
         assert not tab._autogen_running()
 
 

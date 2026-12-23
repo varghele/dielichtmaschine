@@ -4,7 +4,7 @@
 
 **LET THERE BE LIGHT.** Die Lichtmaschine is a standalone visual light-show authoring tool: beat-synced timeline editing, a built-in 3D preview, automatic show generation from audio analysis, and live ArtNet/DMX playback - with export to [QLC+](https://www.qlcplus.org/) workspaces as an interop path.
 
-> **Status:** `v1.4.0` "the standalone switch" is the latest release - setlists with SMPTE/LTC timecode chase, in-app GDTF Share downloads, CSV rig import, a live busking surface with native ArtNet output, and the Die Lichtmaschine rebrand. `v1.5.0` is in preparation on the current branch: world-space focus geometry, show morphing (take a whole show to another venue's rig), the venue pre-flight checklist, and a round of real-project performance work. See the [CHANGELOG](CHANGELOG.md) and [ROADMAP](ROADMAP.md).
+> **Status:** the latest version is on the [releases page](https://github.com/varghele/dielichtmaschine/releases): setlists with SMPTE/LTC timecode chase, in-app GDTF Share downloads, CSV rig import, a live busking surface with native ArtNet output, world-space focus geometry, show morphing (take a whole show to another venue's rig) and the venue pre-flight checklist. See the [CHANGELOG](CHANGELOG.md) and [ROADMAP](ROADMAP.md).
 >
 > This project was formerly known as **QLC+ Show Creator** - old links, releases, and issues refer to the same codebase.
 
@@ -87,7 +87,7 @@ The five-minute path from blank project to a working show:
 3. **Stage** - drag fixtures into position on the 2D plot. The right pane previews the rig in 3D with all channels at full so you can see what you're placing.
 4. **Structure** - define the song: parts, BPM per part, time signature, bar counts, transitions.
 5. **Shows** - drop riffs onto the timeline, or paint dimmer / colour / movement / special blocks lane by lane. Enable ArtNet output and / or the embedded visualizer to preview as you go.
-6. **Play or export** - drive your rig live over ArtNet from the Shows tab, or `File → Export QLC+ Workspace` to run the `.qxw` from QLC+.
+6. **Play or export** - drive your rig live over ArtNet from the Timeline tab, or `File → Export QLC+ Workspace` to run the `.qxw` from QLC+.
 
 For batch workflows there is a headless export (no window, no display needed):
 
@@ -151,6 +151,7 @@ Subsystem:
 - [Metric Analysis](docs/metric_analysis_results.md) - empirical audio metrics behind autogen v3
 
 For contributors:
+- [UI guide](docs/design/GUIDE.md) - buttons, sizes, dialogs, wording
 - [Qt Gotchas](docs/qt-gotchas.md) - PyQt6 / QSS pitfalls
 - [GL Gotchas](docs/gl-gotchas.md) - ModernGL / OpenGL surprises
 

@@ -292,7 +292,7 @@ class TestColourFXPool:
 class TestNoSelectionFeedback:
     """A palette touch with nothing selected changes no output; the
     programmer bar must say so instead of staying silent (phase 0 of
-    docs/live-output-plan.md)."""
+    docs/archive/live-output-plan.md)."""
 
     def test_swatch_with_no_selection_flashes_a_warning(self, live_tab):
         live_tab._colour_swatches["red"].clicked.emit("red")
@@ -641,10 +641,9 @@ class TestModeToggle:
         assert live_tab._active_playbacks_label.isHidden()
         assert live_tab._pinned_show_label is not None
         assert live_tab._pinned_show_label.text() == "SHOW"
-        # Honestly marked: there is no output engine yet.
         marker = live_tab._pinned_show_marker.text()
         assert "SHOW MODE" in marker
-        assert "NO ENGINE YET" in marker
+        assert "ENGINE" not in marker  # the song does play
         # Pinned = not killable: no KILL button belongs to the show row.
         assert live_tab._kill_buttons == []
 
@@ -1499,6 +1498,16 @@ class TestRunningStack:
         assert live_tab._active_playbacks_label.isHidden()
         for btn in live_tab._kill_buttons:
             assert btn.property("role") == "destructive"
+
+    def test_the_newest_playback_is_on_top(self, live_tab):
+        """User decision 2026-12-23. The buttons act on their own row."""
+        live_tab.state.toggle_group("Movers")
+        live_tab.state.stage_intensity("intensity/Pulse")
+        live_tab.state.set_scene("looks/Warm Wash")
+        assert [r["kind"] for r in live_tab.state.running] == [
+            "intensity", "scene"]
+        live_tab._kill_buttons[0].click()
+        assert [r["kind"] for r in live_tab.state.running] == ["intensity"]
 
     def test_kill_removes_record_and_releases_its_groups(self, live_tab):
         live_tab.state.toggle_group("Movers")

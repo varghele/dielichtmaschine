@@ -3,16 +3,19 @@
 # phase 1). Public API kept from the pre-arbiter controller so the
 # Shows tab wiring is unchanged.
 
+import logging
 import threading
 from PyQt6.QtCore import QObject
 from typing import Optional, Dict, Tuple, List, Callable
 
-from config.models import Configuration
+from config.models import Configuration, audible_lanes
 from utils.target_resolver import resolve_targets_unique
 from .arbiter import Frame, IDLE_VISIBLE, OutputArbiter
-from .dmx_manager import DMXManager
+from .dmx_manager import DMXManager, rig_fingerprint
 from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 from .sender import ArtNetSender
+
+logger = logging.getLogger(__name__)
 
 # Debug flag - set to False to disable verbose prints
 DEBUG_PRINTS = False
@@ -43,6 +46,10 @@ class ShowsArtNetController(QObject):
     The arbiter is created here (private) in phase 1; phase 2 shares
     one arbiter between timeline and Auto via the ``arbiter`` kwarg.
     """
+
+    # It holds the playback slot from PLAY to STOP, pauses included: no
+    # idle look shows through a song, so it looks as it does in LIVE.
+    hides_idle_look = True
 
     def __init__(self, config: Configuration, fixture_definitions: dict,
                  song_structure=None, target_ip: str = "255.255.255.255",
@@ -87,7 +94,9 @@ class ShowsArtNetController(QObject):
         self.artnet_sender = arbiter._sender
 
         self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
-        self.arbiter.set_local_dmx_callback(local_dmx_callback)
+        self._local_dmx_callback = local_dmx_callback
+        if self.arbiter.playback_slot_owner() in (None, SLOT_OWNER):
+            self.arbiter.set_local_dmx_callback(local_dmx_callback)
 
         # Output enabled flag (mirrors arbiter.running).
         self.output_enabled = False
@@ -97,6 +106,8 @@ class ShowsArtNetController(QObject):
         self._render_lock = threading.RLock()
         self._state = _STOPPED
         self._last_frames: Frame = {}
+        # The output was switched off with the song paused.
+        self._paused_while_off = False
 
         # Current playback time (set from ShowsTab or callback)
         self.current_time = 0.0
@@ -116,9 +127,9 @@ class ShowsArtNetController(QObject):
         self._resolved_fixtures_cache: Dict[int, Tuple[tuple, List, List]] = {}
 
         # Track fixture fingerprint to avoid redundant rebuilds
-        self._last_fixture_fingerprint = self._get_fixture_fingerprint()
+        self._last_fixture_fingerprint = rig_fingerprint(config)
 
-        print("ShowsArtNet Controller initialized (arbiter layer)")
+        logger.info("ShowsArtNet Controller initialized (arbiter layer)")
 
     # -- wiring ------------------------------------------------------------
 
@@ -136,6 +147,11 @@ class ShowsArtNetController(QObject):
         with self._render_lock:
             self.light_lanes = lanes
             self._resolved_fixtures_cache.clear()
+            # The renderer applies the lanes in the order they started
+            # in: the running blocks start over, so that a lane put back
+            # between two others comes before the lower one again.
+            self.active_block_ids.clear()
+            self.dmx_manager.clear_active_blocks()
             # Song switch is the natural refresh point for the planes
             # too: stage geometry may have changed on the Stage tab
             # since the last song (cheap - one walk over the fixtures).
@@ -145,25 +161,26 @@ class ShowsArtNetController(QObject):
         self, callback: Optional[Callable[[int, bytes], None]]
     ) -> None:
         """Update or clear the embedded-visualizer DMX callback."""
+        self._local_dmx_callback = callback
         self.arbiter.set_local_dmx_callback(callback)
+
+    def take_preview_back(self) -> None:
+        """Another producer fed its own preview and let go."""
+        if self.arbiter.playback_slot_owner() in (None, SLOT_OWNER):
+            self.arbiter.set_local_dmx_callback(self._local_dmx_callback)
 
     def set_target_ip(self, ip: str):
         """Set target IP address for ArtNet packets."""
         self.arbiter.set_target_ip(ip)
-        print(f"ArtNet target IP set to: {ip}")
-
-    def _get_fixture_fingerprint(self) -> str:
-        """Fingerprint of current fixtures for change detection."""
-        parts = []
-        for f in self.config.fixtures:
-            parts.append(f"{f.name}:{f.universe}:{f.address}:{f.current_mode}")
-        return "|".join(sorted(parts))
+        logger.info(f"ArtNet target IP set to: {ip}")
 
     def update_fixtures(self, force: bool = False):
         """Rebuild fixture mappings when fixtures are added, removed,
-        or modified; the arbiter refreshes its floor and class masks
-        from the new maps."""
-        current_fingerprint = self._get_fixture_fingerprint()
+        or modified (or groups change members); the arbiter refreshes
+        its floor and class masks from the new maps. The running blocks
+        start over on the lanes' new fixtures, and a paused show holds
+        its frame at the new addresses."""
+        current_fingerprint = rig_fingerprint(self.config)
         if not force and current_fingerprint == self._last_fixture_fingerprint:
             return
 
@@ -172,8 +189,12 @@ class ShowsArtNetController(QObject):
             self.dmx_manager.rebuild_fixture_maps()
             self._resolved_fixtures_cache.clear()
             self._refresh_stage_planes()
+            self.active_block_ids.clear()
+            self.dmx_manager.clear_active_blocks()
+            if self._state == _PAUSED:
+                self._last_frames = self._render_frames()
         self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
-        print(f"ShowsArtNet: Fixture mappings updated ({len(self.config.fixtures)} fixtures)")
+        logger.debug(f"ShowsArtNet: Fixture mappings updated ({len(self.config.fixtures)} fixtures)")
 
     def _refresh_stage_planes(self):
         """Give the renderer the stage's target planes, in the same
@@ -199,24 +220,36 @@ class ShowsArtNetController(QObject):
         if self._owns_arbiter:
             self.arbiter.set_idle_policy(IDLE_VISIBLE)
         self.output_enabled = True
-        self.arbiter.start()
-        print("ArtNet output enabled")
+        if self._paused_while_off:
+            self._hold_paused_song()
+        self.arbiter.start(SLOT_OWNER)
+        logger.info("ArtNet output enabled")
         return True
 
+    def _hold_paused_song(self):
+        """The output is back on with the song still paused: hold its
+        frame again, unless another producer took the slot meanwhile."""
+        self._paused_while_off = False
+        if not self.arbiter.acquire_playback_slot(self, SLOT_OWNER):
+            return
+        self.arbiter.set_local_dmx_callback(self._local_dmx_callback)
+        with self._render_lock:
+            self._last_frames = self._render_frames()
+            self._state = _PAUSED
+
     def disable_output(self):
-        """Disable output: release the slot (if playing) and stop the
-        loop with one blackout. On a SHARED arbiter the loop is only
-        stopped when no OTHER producer holds the playback slot - never
-        out from under a running Auto mode."""
+        """Disable output: release the slot (if playing) and the loop,
+        which stops with one blackout unless another producer (a
+        running Auto mode) still needs it."""
         self.output_enabled = False
         with self._render_lock:
+            self._paused_while_off |= self._state == _PAUSED
             self._state = _STOPPED
             self._last_frames = {}
+        # The loop first: without the slot it would send the idle look.
+        self.arbiter.release_loop(SLOT_OWNER)
         self.arbiter.release_playback_slot(SLOT_OWNER)
-        if self._owns_arbiter \
-                or self.arbiter.playback_slot_owner() is None:
-            self.arbiter.stop(blackout=True)
-        print("ArtNet output disabled")
+        logger.info("ArtNet output disabled")
 
     def start_playback(self) -> bool:
         """Playback started: claim the exclusive playback slot and
@@ -224,15 +257,38 @@ class ShowsArtNetController(QObject):
         when Auto mode holds the slot (timeline XOR auto applies at
         PLAY time; the transport itself may keep running without
         DMX)."""
+        self._paused_while_off = False
         if not self.output_enabled:
             return True   # nothing streams; nothing to claim
         if not self.arbiter.acquire_playback_slot(self, SLOT_OWNER):
-            print("ArtNet playback refused: Auto mode holds the playback slot")
+            logger.warning("ArtNet playback refused: Auto mode holds the playback slot")
             return False
+        # The preview of whoever plays gets the frames (Auto feeds its
+        # own while it runs).
+        self.arbiter.set_local_dmx_callback(self._local_dmx_callback)
         with self._render_lock:
             self._state = _PLAYING
-        print("ArtNet output started")
+        logger.info("ArtNet output started")
         return True
+
+    def join_playback(self, position: float) -> bool:
+        """Switch the output on with the song in it, from ``position``.
+        The slot is claimed before the loop starts, so no frame of the
+        idle floor flashes in between. False when another producer holds
+        the slot (the output is on all the same)."""
+        self.update_position(position)
+        self.output_enabled = True
+        joined = self.start_playback()
+        self.enable_output()
+        return joined
+
+    def join_paused(self, position: float) -> None:
+        """Switch the output on with the song paused at ``position``: it
+        holds its look, also when it never played to the rig. Nothing but
+        the output is on while another producer has the slot."""
+        self.update_position(position)
+        self._paused_while_off = True
+        self.enable_output()
 
     def pause_playback(self):
         """Playback paused: hold (and keep refreshing) the last frame
@@ -241,7 +297,7 @@ class ShowsArtNetController(QObject):
         with self._render_lock:
             if self._state == _PLAYING:
                 self._state = _PAUSED
-        print("ArtNet output paused")
+        logger.info("ArtNet output paused")
 
     def stop_playback(self):
         """Playback stopped: clear block tracking, stop rendering and
@@ -249,11 +305,12 @@ class ShowsArtNetController(QObject):
         (visible in the editor) and Auto may claim the slot."""
         with self._render_lock:
             self._state = _STOPPED
+            self._paused_while_off = False
             self._last_frames = {}
             self.active_block_ids.clear()
             self.dmx_manager.clear_active_blocks()
         self.arbiter.release_playback_slot(SLOT_OWNER)
-        print("ArtNet output stopped - idle floor takes over")
+        logger.info("ArtNet output stopped - idle floor takes over")
 
     def update_position(self, position: float):
         """Update current playback position (from ShowsTab). With a
@@ -268,19 +325,18 @@ class ShowsArtNetController(QObject):
 
     def cleanup(self):
         """Cleanup resources. A private arbiter is shut down (socket
-        closed); a shared one is released, and stopped only when no
-        OTHER producer still holds the playback slot."""
+        closed); a shared one is released."""
         with self._render_lock:
             self._state = _STOPPED
             self._last_frames = {}
-        was_enabled = self.output_enabled
         self.output_enabled = False
-        self.arbiter.release_playback_slot(SLOT_OWNER)
+        # The loop first, as in disable_output.
         if self._owns_arbiter:
             self.arbiter.shutdown()
-        elif was_enabled and self.arbiter.playback_slot_owner() is None:
-            self.arbiter.stop(blackout=True)
-        print("ShowsArtNet Controller cleaned up")
+        else:
+            self.arbiter.release_loop(SLOT_OWNER)
+        self.arbiter.release_playback_slot(SLOT_OWNER)
+        logger.info("ShowsArtNet Controller cleaned up")
 
     # -- the arbiter layer contract -----------------------------------------
 
@@ -308,23 +364,28 @@ class ShowsArtNetController(QObject):
                 try:
                     self.current_time = self._position_callback()
                 except Exception:
-                    pass  # keep last known position
+                    logger.debug("Playback position callback failed", exc_info=True)
+                    # keep last known position
 
+            self._last_frames = self._render_frames()
+            return self._last_frames
+
+    def _render_frames(self) -> Frame:
+        """The frames at ``current_time``."""
+        with self._render_lock:
             now_t = self.current_time
             # Block intervals are read here and again in update_dmx; the
             # timeline UI shifts them under the same lock, so a frame
             # never sees a half-applied drag (utils/timeline_edit_lock).
             with TIMELINE_EDIT_LOCK:
-                if self.light_lanes:
-                    self._process_lane_blocks(now_t)
-
+                self._process_lane_blocks(now_t)
                 self.dmx_manager.update_dmx(now_t)
 
             frames: Frame = {}
-            for universe_id in list(self.config.universes):
-                universe_int = int(universe_id)
-                frames[universe_int] = self.dmx_manager.get_frame(universe_int)
-            self._last_frames = frames
+            # The renderer's universes, not the config's: a universe
+            # removed in the Setup tab can still have fixtures.
+            for universe_id in list(self.dmx_manager.dmx_state):
+                frames[universe_id] = self.dmx_manager.get_frame(universe_id)
             return frames
 
     # -- lane block scheduling (unchanged behaviour) -------------------------
@@ -356,10 +417,8 @@ class ShowsArtNetController(QObject):
         thread (see render())."""
         if current_time is None:
             current_time = self.current_time
-        for lane in tuple(self.light_lanes):
-            if lane.muted:
-                continue
-
+        driving = set()
+        for lane in audible_lanes(self.light_lanes):
             resolved_fixtures, _ = self._get_resolved_fixtures_cached(lane)
             if not resolved_fixtures:
                 continue
@@ -370,6 +429,7 @@ class ShowsArtNetController(QObject):
 
             # Unique lane key - id + name (multiple lanes can share a name).
             lane_key = f"{id(lane)}_{lane.name}" if lane.name else f"{id(lane)}_{targets[0]}" if targets else f"{id(lane)}_unknown"
+            driving.add(lane_key)
 
             if lane_key not in self.active_block_ids:
                 self.active_block_ids[lane_key] = {
@@ -395,7 +455,7 @@ class ShowsArtNetController(QObject):
                             currently_active[sublane_type].add(block_id)
                             if block_id not in self.active_block_ids[lane_key][sublane_type]:
                                 if DEBUG_PRINTS:
-                                    print(f"[{current_time:.2f}s] Starting {sublane_type} block on lane {lane.name}")
+                                    logger.debug(f"[{current_time:.2f}s] Starting {sublane_type} block on lane {lane.name}")
                                 self.dmx_manager.block_started(
                                     lane_key, resolved_fixtures, sub_block,
                                     sublane_type, current_time)
@@ -407,6 +467,12 @@ class ShowsArtNetController(QObject):
                 if ended_blocks:
                     if not currently_active[sublane_type]:
                         if DEBUG_PRINTS:
-                            print(f"[{current_time:.2f}s] Ending {sublane_type} blocks on lane {lane.name}")
+                            logger.debug(f"[{current_time:.2f}s] Ending {sublane_type} blocks on lane {lane.name}")
                         self.dmx_manager.block_ended(lane_key, sublane_type)
                     self.active_block_ids[lane_key][sublane_type] = currently_active[sublane_type]
+
+        # A lane that was removed, muted, soloed away or lost its fixtures lets go at
+        # once; nothing above would ever end its running blocks.
+        for lane_key in self.active_block_ids.keys() - driving:
+            for sublane_type in self.active_block_ids.pop(lane_key):
+                self.dmx_manager.block_ended(lane_key, sublane_type)

@@ -1,7 +1,7 @@
 # timeline_ui/riff_browser_widget.py
 """RiffBrowserWidget - Dockable panel for browsing and selecting riffs.
 
-Styled to the Die Lichtmaschine North Star (docs/timeline-styling-review.md
+Styled to the Die Lichtmaschine North Star (docs/archive/timeline-styling-review.md
 item 3): brand surfaces and the Glutorange accent replace the old
 Windows-blue / Material-gray inline colors. Ordinary chrome (the panel
 container, search field, tree selection, icon buttons) goes through theme
@@ -11,45 +11,32 @@ raised riff-item card with its accent hover) and the QPainter drag
 preview, which reads brand colors from the active theme tokens.
 """
 
+import logging
 import json
 from PyQt6.QtWidgets import (
     QDockWidget, QWidget, QVBoxLayout, QHBoxLayout,
     QLineEdit, QTreeWidget, QTreeWidgetItem, QPushButton,
-    QLabel, QFrame, QSizePolicy, QStackedWidget, QApplication
+    QLabel, QFrame, QStackedWidget
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QMimeData
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, pyqtSignal, QMimeData
 from PyQt6.QtGui import QDrag, QPixmap, QPainter, QColor, QFont
 
 from config.models import Riff, FixtureGroup
 from riffs.riff_library import RiffLibrary
 
+logger = logging.getLogger(__name__)
+
 # Mime type for scene drags out of the library rail. Distinct from the
 # riff mime ("application/x-qlc-riff") on purpose: timelines only accept
 # riff drops, so a scene drag is inert until the cross-lane drop handler
-# lands with the capability-mapping pass (docs/timeline-v3-plan.md,
+# lands with the capability-mapping pass (docs/archive/timeline-v3-plan.md,
 # "Deferred": scenes dropping across multiple lanes).
 SCENE_MIME_TYPE = "application/x-lm-scene"
 
 # Empty-library marker, same copy as the Live tab's scene rail.
-SCENES_EMPTY_TEXT = "No scenes yet · predefined looks arrive later"
-
-
-def _active_tokens() -> dict:
-    """The token dict of the theme currently applied to the app.
-
-    The applied stylesheet is the only reliable record of the active
-    theme, so sniff it the same way ``gui/tabs/stage_tab.py::_active_tokens``
-    does: the light theme's window color is unique to light. Falls back
-    to dark (the default before a theme is applied).
-    """
-    from gui.theme_tokens import THEMES
-
-    app = QApplication.instance()
-    qss = app.styleSheet() if app is not None else ""
-    light = THEMES.get("light")
-    if light is not None and light["window"] in qss:
-        return light
-    return THEMES["dark"]
+# Marked for translation here, translated where it is shown.
+SCENES_EMPTY_TEXT = QT_TRANSLATE_NOOP(
+    "RiffBrowserWidget", "No scenes yet · predefined looks arrive later")
 
 
 class RiffItemWidget(QFrame):
@@ -66,8 +53,9 @@ class RiffItemWidget(QFrame):
         # accent hover. No single theme role covers "raised surface + accent
         # hover", so this stays widget-local, but every color is a brand
         # token (radius 0 per the brand).
-        t = _active_tokens()
-        self.setStyleSheet(f"""
+        # Bound, not baked: the card follows a theme switch.
+        from gui.theme_style import bind_style  # deferred (cycle)
+        bind_style(self, lambda t: f"""
             RiffItemWidget {{
                 background-color: {t['raised']};
                 border: 1px solid {t['border']};
@@ -96,14 +84,21 @@ class RiffItemWidget(QFrame):
         beats = int(self.riff.length_beats)
         bars = beats // 4
         if bars > 0:
-            info_parts.append(f"{bars} bar{'s' if bars > 1 else ''}")
+            info_parts.append(
+                QCoreApplication.translate("RiffBrowserWidget", "{0} bars")
+                .format(bars) if bars > 1 else
+                QCoreApplication.translate("RiffBrowserWidget", "1 bar"))
         else:
-            info_parts.append(f"{beats} beat{'s' if beats > 1 else ''}")
+            info_parts.append(
+                QCoreApplication.translate("RiffBrowserWidget", "{0} beats")
+                .format(beats) if beats > 1 else
+                QCoreApplication.translate("RiffBrowserWidget", "{0} beat")
+                .format(beats))
 
         if self.riff.fixture_types:
             info_parts.append(" | ".join(self.riff.fixture_types))
         else:
-            info_parts.append("Universal")
+            info_parts.append(QCoreApplication.translate("RiffBrowserWidget", "Universal"))
 
         info_label = QLabel(" | ".join(info_parts))
         info_label.setProperty("role", "micro")
@@ -115,8 +110,7 @@ class RiffItemWidget(QFrame):
         if self.riff.tags:
             tags_label = QLabel(" ".join(f"#{t}" for t in self.riff.tags))
             tags_label.setProperty("role", "micro")
-            tags_label.setStyleSheet(
-                f"color: {t['accent']};")
+            bind_style(tags_label, lambda t: f"color: {t['accent']};")
             layout.addWidget(tags_label)
 
     def mousePressEvent(self, event):
@@ -161,7 +155,8 @@ class RiffItemWidget(QFrame):
         height = 30
         # Brand-colored preview: raised surface + primary text, read from
         # the active theme tokens (a QPainter can't reach QSS roles).
-        t = _active_tokens()
+        from gui.theme_style import active_tokens  # deferred (cycle)
+        t = active_tokens()
         fill = QColor(t['raised'])
         fill.setAlpha(220)
         pixmap = QPixmap(width, height)
@@ -190,7 +185,7 @@ class SceneItemWidget(QFrame):
 
     Drag SOURCE only: the row starts a drag carrying SCENE_MIME_TYPE,
     but no timeline accepts it yet - cross-lane scene drops are deferred
-    to the capability-mapping pass (docs/timeline-v3-plan.md).
+    to the capability-mapping pass (docs/archive/timeline-v3-plan.md).
     """
 
     def __init__(self, scene, parent=None):
@@ -202,8 +197,9 @@ class SceneItemWidget(QFrame):
     def _setup_ui(self):
         # Same raised-card treatment as RiffItemWidget so riffs and
         # scenes read as one library.
-        t = _active_tokens()
-        self.setStyleSheet(f"""
+        # Bound, not baked: the card follows a theme switch.
+        from gui.theme_style import bind_style  # deferred (cycle)
+        bind_style(self, lambda t: f"""
             SceneItemWidget {{
                 background-color: {t['raised']};
                 border: 1px solid {t['border']};
@@ -239,7 +235,11 @@ class SceneItemWidget(QFrame):
         layout.addStretch()
 
         group_count = len(self.scene.groups)
-        tag = f"{group_count} GROUP{'S' if group_count != 1 else ''}"
+        if group_count == 1:
+            tag = QCoreApplication.translate("RiffBrowserWidget", "1 GROUP")
+        else:
+            tag = QCoreApplication.translate(
+                "RiffBrowserWidget", "{0} GROUPS").format(group_count)
         self.tag_label = QLabel(tag)
         self.tag_label.setProperty("role", "micro")
         layout.addWidget(self.tag_label)
@@ -279,7 +279,8 @@ class SceneItemWidget(QFrame):
         """Simple brand-colored drag preview (mirrors the riff one)."""
         width = 120
         height = 30
-        t = _active_tokens()
+        from gui.theme_style import active_tokens  # deferred (cycle)
+        t = active_tokens()
         fill = QColor(t['raised'])
         fill.setAlpha(220)
         pixmap = QPixmap(width, height)
@@ -320,7 +321,7 @@ class CollapsedRiffBar(QWidget):
         # Expand chevron - flat pane-icon treatment (accent-tint hover).
         self.expand_btn = QPushButton("◀")
         self.expand_btn.setFixedSize(24, 24)
-        self.expand_btn.setToolTip("Expand Riff Library")
+        self.expand_btn.setToolTip(QCoreApplication.translate("RiffBrowserWidget", "Expand Riff Library"))
         self.expand_btn.setProperty("role", "pane-icon")
         self.expand_btn.clicked.connect(self.expand_clicked.emit)
         layout.addWidget(self.expand_btn)
@@ -418,7 +419,7 @@ class RiffBrowserPanel(QWidget):
             # Flat collapse chevron (pane-icon role).
             self._collapse_btn = QPushButton("▶")
             self._collapse_btn.setFixedSize(24, 24)
-            self._collapse_btn.setToolTip("Collapse Riff Library")
+            self._collapse_btn.setToolTip(QCoreApplication.translate("RiffBrowserWidget", "Collapse Riff Library"))
             self._collapse_btn.setProperty("role", "pane-icon")
             self._collapse_btn.clicked.connect(self._on_collapse_clicked)
             header_layout.addWidget(self._collapse_btn)
@@ -426,14 +427,14 @@ class RiffBrowserPanel(QWidget):
         # Search bar - app-wide QLineEdit styling (raised surface, brand
         # border, accent focus + accent selection) covers this fully.
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Search riffs...")
+        self.search_input.setPlaceholderText(QCoreApplication.translate("RiffBrowserWidget", "Search riffs..."))
         self.search_input.textChanged.connect(self._on_search_changed)
         header_layout.addWidget(self.search_input, 1)
 
         # Refresh button - bordered icon action (output-select role).
         refresh_btn = QPushButton("↻")
         refresh_btn.setFixedSize(28, 28)
-        refresh_btn.setToolTip("Refresh riff library")
+        refresh_btn.setToolTip(QCoreApplication.translate("RiffBrowserWidget", "Refresh riff library"))
         refresh_btn.setProperty("role", "output-select")
         refresh_btn.clicked.connect(self._on_refresh)
         header_layout.addWidget(refresh_btn)
@@ -522,7 +523,7 @@ class RiffBrowserPanel(QWidget):
         """Append the SCENES category rendered from the shared
         SceneLibrary. Display + drag source only: rows drag with
         SCENE_MIME_TYPE but no timeline accepts them yet (cross-lane
-        scene drop is deferred, docs/timeline-v3-plan.md). An empty
+        scene drop is deferred, docs/archive/timeline-v3-plan.md). An empty
         library shows the Live tab's marker copy instead of vanishing.
         """
         library = self._resolve_scene_library()
@@ -531,7 +532,7 @@ class RiffBrowserPanel(QWidget):
         # No icon prefix: the riff-category emojis lean on the system
         # emoji font, and every scene-ish candidate (🎬, ◆) renders as
         # tofu in the brand fonts - the plain label is the marker.
-        section = QTreeWidgetItem([f"Scenes ({len(scenes)})"])
+        section = QTreeWidgetItem([QCoreApplication.translate("RiffBrowserWidget", "Scenes ({0})").format(len(scenes))])
         section.setData(0, Qt.ItemDataRole.UserRole,
                         {"type": "scene_category", "name": "scenes"})
         self._scenes_item = section
@@ -543,7 +544,8 @@ class RiffBrowserPanel(QWidget):
             empty_item.setData(0, Qt.ItemDataRole.UserRole,
                                {"type": "scene_empty"})
             section.addChild(empty_item)
-            marker = QLabel(SCENES_EMPTY_TEXT)
+            marker = QLabel(QCoreApplication.translate(
+                "RiffBrowserWidget", SCENES_EMPTY_TEXT))
             marker.setProperty("role", "micro")
             marker.setContentsMargins(6, 2, 6, 2)
             # The copy is longer than a narrow rail: wrap instead of
@@ -582,7 +584,7 @@ class RiffBrowserPanel(QWidget):
         results = self.riff_library.search(search_lower, self._fixture_filter)
 
         if not results:
-            self.status_label.setText("No riffs found")
+            self.status_label.setText(QCoreApplication.translate("RiffBrowserWidget", "No riffs found"))
             return
 
         # Group results by category
@@ -619,7 +621,7 @@ class RiffBrowserPanel(QWidget):
                 self.tree.setItemWidget(riff_item, 0, widget)
 
         self.tree.expandAll()
-        self._update_status(f"Found {len(results)} riff(s)")
+        self._update_status(QCoreApplication.translate("RiffBrowserWidget", "Found {0} riff(s)").format(len(results)))
 
     def _on_refresh(self):
         """Reload riffs from disk."""
@@ -638,7 +640,7 @@ class RiffBrowserPanel(QWidget):
             return
         riff = data["riff"]
         menu = QMenu(self)
-        menu.addAction("Edit Tags...", lambda: self._edit_riff_tags(riff))
+        menu.addAction(QCoreApplication.translate("RiffBrowserWidget", "Edit Tags..."), lambda: self._edit_riff_tags(riff))
         menu.exec(self.tree.viewport().mapToGlobal(pos))
 
     def _edit_riff_tags(self, riff):
@@ -648,8 +650,8 @@ class RiffBrowserPanel(QWidget):
         from PyQt6.QtWidgets import QInputDialog
 
         text, ok = QInputDialog.getText(
-            self, "Edit Tags",
-            f"Tags for '{riff.name}' (comma-separated):",
+            self, QCoreApplication.translate("RiffBrowserWidget", "Edit Tags"),
+            QCoreApplication.translate("RiffBrowserWidget", "Tags for '{0}' (comma-separated):").format(riff.name),
             text=", ".join(riff.tags))
         if not ok:
             return
@@ -658,7 +660,7 @@ class RiffBrowserPanel(QWidget):
         try:
             self.riff_library.save_riff(riff)
         except Exception as e:
-            print(f"riff tags: save failed: {e}")
+            logger.warning(f"riff tags: save failed: {e}", exc_info=True)
         # Rebuild so the card shows the new tags; keep an active search
         # consistent with them.
         query = self.search_input.text().strip()
@@ -673,7 +675,13 @@ class RiffBrowserPanel(QWidget):
             self.status_label.setText(message)
         else:
             count = len(self.riff_library)
-            self.status_label.setText(f"{count} riff{'s' if count != 1 else ''} available")
+            if count == 1:
+                text = QCoreApplication.translate(
+                    "RiffBrowserWidget", "1 riff available")
+            else:
+                text = QCoreApplication.translate(
+                    "RiffBrowserWidget", "{0} riffs available").format(count)
+            self.status_label.setText(text)
 
     def set_fixture_filter(self, fixture_group: FixtureGroup):
         """Filter to show only compatible riffs.
@@ -685,7 +693,7 @@ class RiffBrowserPanel(QWidget):
         self._populate_tree()
 
         if fixture_group:
-            self._update_status(f"Showing riffs for: {fixture_group.name}")
+            self._update_status(QCoreApplication.translate("RiffBrowserWidget", "Showing riffs for: {0}").format(fixture_group.name))
         else:
             self._update_status()
 
@@ -711,7 +719,7 @@ class RiffBrowserWidget(QDockWidget):
     riff_drag_started = pyqtSignal(object)
 
     def __init__(self, riff_library: RiffLibrary = None, parent=None):
-        super().__init__("Riff Library", parent)
+        super().__init__(QCoreApplication.translate("RiffBrowserWidget", "Riff Library"), parent)
         self.riff_library = riff_library or RiffLibrary()
         self._is_collapsed = False
 
@@ -767,12 +775,6 @@ class RiffBrowserWidget(QDockWidget):
 
     def is_collapsed(self) -> bool:
         return self._is_collapsed
-
-    def set_collapsed(self, collapsed: bool):
-        if collapsed:
-            self.collapse()
-        else:
-            self.expand()
 
     # ── Pass-through to the panel for back-compat ─────────────────────
 

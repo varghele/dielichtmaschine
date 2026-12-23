@@ -2,192 +2,7375 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="de_DE" sourcelanguage="en">
   <context>
-    <name>Shell</name>
+    <name>AboutDialog</name>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="53" />
-      <source>Setup</source>
-      <translation>Setup</translation>
+      <location filename="..\gui\dialogs\about_dialog.py" line="33" />
+      <source>Hello and welcome, you have found the Lichtmaschine! Step right up! If you read this: first of all, thank you very much for checking out the code, it means a lot to me. Now, this little program is meant to take care of the light-show needs of your band, be you big or be you small. With it you can pre-program light shows the way you would arrange sound in a DAW, and run them live via LTC, MTC (WIP) or MIDI (WIP). If you want to see how it works, you can run the automatic generation, or busk along with the Live tab. Check out the visualizer too, so you get immediate 3D renderings of your show! We work with the GDTF lighting standard, but also support import and export from QLC+, another marvelous free lighting program (seriously, check them out, they might fit your needs even better). I'll keep working on this to support MIDI controllers, custom effect creation and much more, so check in regularly. And last but not least: this is free, but non-commercial. If you want to do a good deed, spend your money on an animal shelter, or on literally any other worthwhile online project (might I recommend Wikipedia?), because I already earn a comfortable living. Take code from this project if you like, but please do not commercialise it. That would be so not radical of you. Otherwise, have fun, good luck with your project, and if you wish for a feature or encounter a bug, let me know on the repo! Cheers! -V</source>
+      <extracomment>The human paragraph - the author's own words (2026-07-23). Each line is a separate string literal, so keep a trailing space on every line but the last, or sentences run together at the joins. QT_TRANSLATE_NOOP marks it for pylupdate6 and returns it unchanged; the dialog translates it when it builds the label.</extracomment>
+      <translation>Hallo und willkommen, du hast die Lichtmaschine gefunden! Immer hereinspaziert! Wenn du das hier liest: Erst mal vielen Dank, dass du dir den Code ansiehst, das bedeutet mir sehr viel. Dieses kleine Programm kümmert sich um die Lichtshow deiner Band, egal ob groß oder klein. Du kannst damit Lichtshows so vorprogrammieren, wie du Sound in einer DAW arrangierst, und sie live über LTC, MTC (WIP) oder MIDI (WIP) abspielen. Wenn du sehen willst, wie es funktioniert, starte Autogen oder buske im Tab Live mit. Schau dir auch den Visualizer an, da siehst du deine Show sofort in 3D! Wir arbeiten mit dem GDTF-Lichtstandard, unterstützen aber auch Import und Export von QLC+, einem weiteren großartigen freien Lichtprogramm (ehrlich, schau es dir an, vielleicht passt es sogar noch besser zu dir). Ich arbeite weiter an MIDI-Controllern, eigenen Effekten und vielem mehr, also schau regelmäßig vorbei. Und zu guter Letzt: Das hier ist kostenlos, aber nicht kommerziell. Wenn du etwas Gutes tun willst, gib dein Geld lieber einem Tierheim oder buchstäblich jedem anderen lohnenden Online-Projekt (darf ich Wikipedia empfehlen?), denn ich verdiene schon gut. Nimm gern Code aus diesem Projekt, aber bitte vermarkte ihn nicht. Das wäre so gar nicht radikal. Ansonsten viel Spaß, viel Erfolg mit deinem Projekt, und wenn du dir ein Feature wünschst oder auf einen Bug stößt, melde dich im Repo! Cheers! -V</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="55" />
-      <source>Universes</source>
-      <translation>Universen</translation>
+      <location filename="..\gui\dialogs\about_dialog.py" line="67" />
+      <source>About {0}</source>
+      <translation>Über {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="57" />
-      <source>Fixtures</source>
-      <translation>Fixtures</translation>
+      <location filename="..\gui\dialogs\about_dialog.py" line="155" />
+      <source>CLOSE</source>
+      <translation>SCHLIESSEN</translation>
+    </message>
+  </context>
+  <context>
+    <name>AudioLaneWidget</name>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="238" />
+      <source>Audio Track</source>
+      <translation>Audiospur</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="58" />
-      <source>Stage</source>
-      <translation>Bühne</translation>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="477" />
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="326" />
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="247" />
+      <source>No audio file loaded</source>
+      <translation>Keine Audiodatei geladen</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="60" />
-      <source>Show</source>
-      <translation>Show</translation>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="361" />
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="251" />
+      <source>LOAD</source>
+      <translation>LADEN</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="62" />
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="281" />
+      <source>Vol</source>
+      <translation>Vol</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="321" />
+      <source>Audio</source>
+      <translation>Audio</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="341" />
+      <source>Mute audio</source>
+      <translation>Audio stummschalten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="350" />
+      <source>Audio volume</source>
+      <translation>Audio-Lautstärke</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="377" />
+      <source>Select Audio File</source>
+      <translation>Audiodatei auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="379" />
+      <source>Audio Files</source>
+      <translation>Audiodateien</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="381" />
+      <source>All Files</source>
+      <translation>Alle Dateien</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="402" />
+      <source>Audio support not available</source>
+      <translation>Audio wird nicht unterstützt</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="406" />
+      <source>File not found: {0}</source>
+      <translation>Datei nicht gefunden: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="422" />
+      <source>Loading {0}...</source>
+      <translation>Lade {0}...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_lane_widget.py" line="462" />
+      <source>Error loading file</source>
+      <translation>Fehler beim Laden der Datei</translation>
+    </message>
+  </context>
+  <context>
+    <name>AudioSettingsDialog</name>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="27" />
+      <source>System default</source>
+      <extracomment>English source of the default-device entry; translated where it is shown (the combo's itemData "" is the key, never the text).</extracomment>
+      <translation>Systemstandard</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="144" />
+      <location filename="..\gui\audio_settings_dialog.py" line="40" />
+      <source>Audio Settings</source>
+      <translation>Audioeinstellungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="49" />
+      <source>Where song audio plays in the Structure and Timeline tabs. Changes apply immediately, also during playback. Live audio input is chosen on the Auto tab.</source>
+      <translation>Ausgabegerät für Song-Audio in den Tabs Struktur und Timeline. Änderungen gelten sofort, auch beim Abspielen. Den Live-Eingang wählt der Tab Auto.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="63" />
+      <source>Refresh devices</source>
+      <translation>Geräte aktualisieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="67" />
+      <source>Output device</source>
+      <translation>Ausgabegerät</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="71" />
+      <source>{0} Hz</source>
+      <translation>{0} Hz</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="74" />
+      <source>Sample rate</source>
+      <translation>Abtastrate</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="81" />
+      <source>{0} samples</source>
+      <translation>{0} Samples</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="84" />
+      <source>Buffer size</source>
+      <translation>Puffergröße</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="87" />
+      <source>Latency</source>
+      <translation>Latenz</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="113" />
+      <source>{0} (not connected)</source>
+      <translation>{0} (nicht verbunden)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="125" />
+      <source>about {0} ms</source>
+      <translation>ca. {0} ms</translation>
+    </message>
+    <message>
+      <location filename="..\gui\audio_settings_dialog.py" line="145" />
+      <source>The audio output could not be opened with these settings. Song playback continues without sound until a working device is chosen.</source>
+      <translation>Der Audioausgang lässt sich mit diesen Einstellungen nicht öffnen. Songs laufen ohne Ton weiter, bis ein funktionierendes Gerät gewählt ist.</translation>
+    </message>
+    <message>
+      <source>Refresh</source>
+      <translation type="vanished">Aktualisieren</translation>
+    </message>
+    <message>
+      <source>Where song audio plays in the Shows and Structure tabs. Changes apply immediately, also during playback. Live audio input is chosen on the Auto tab.</source>
+      <translation type="vanished">Wo das Song-Audio in den Tabs Show und Struktur abgespielt wird. Änderungen gelten sofort, auch während der Wiedergabe. Der Live-Audioeingang wird im Auto-Tab gewählt.</translation>
+    </message>
+  </context>
+  <context>
+    <name>AudioWaveformWidget</name>
+    <message>
+      <location filename="..\timeline_ui\audio_waveform_widget.py" line="60" />
+      <source>Failed to load audio file: {0}</source>
+      <translation>Audiodatei konnte nicht geladen werden: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_waveform_widget.py" line="64" />
+      <source>Audio loading error: {0}</source>
+      <translation>Fehler beim Laden: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_waveform_widget.py" line="86" />
+      <source>Failed to generate waveform data</source>
+      <translation>Wellenform konnte nicht erzeugt werden</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_waveform_widget.py" line="89" />
+      <source>Waveform generation error: {0}</source>
+      <translation>Fehler bei der Wellenform: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_waveform_widget.py" line="131" />
+      <source>Audio file not loaded</source>
+      <translation>Audiodatei nicht geladen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_waveform_widget.py" line="311" />
+      <source>Generating waveform...</source>
+      <translation>Wellenform wird erzeugt...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_waveform_widget.py" line="318" />
+      <source>Error: {0}</source>
+      <translation>Fehler: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\audio_waveform_widget.py" line="326" />
+      <source>No audio loaded</source>
+      <translation>Kein Audio geladen</translation>
+    </message>
+  </context>
+  <context>
+    <name>AutoTab</name>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="144" />
+      <source>Front</source>
+      <translation>Vorne</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="145" />
+      <source>Mid</source>
+      <translation>Mitte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="146" />
+      <source>Back</source>
+      <translation>Hinten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="918" />
+      <location filename="..\gui\tabs\auto_tab.py" line="151" />
+      <source>AUTO</source>
+      <translation>AUTO</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="152" />
+      <source>CURATED</source>
+      <translation>AUSWAHL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="153" />
+      <source>LOCKED</source>
+      <translation>GESPERRT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="184" />
+      <source>{0} (locked)</source>
+      <translation>{0} (gesperrt)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="199" />
+      <source>RICH</source>
+      <translation>STARK</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="199" />
+      <source>FLAT</source>
+      <translation>FLACH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="203" />
+      <source>PRESENT</source>
+      <translation>PRÄSENT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="203" />
+      <source>ABSENT</source>
+      <translation>FEHLT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="326" />
+      <source>Colour override: pick a hue</source>
+      <translation>Farb-Override: Farbton wählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2274" />
+      <location filename="..\gui\tabs\auto_tab.py" line="360" />
+      <source>Colour override {0}</source>
+      <translation>Farb-Override {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="624" />
+      <source>Groups · Mode</source>
+      <translation>Gruppen · Modus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="627" />
+      <source>Submaster</source>
+      <translation>Submaster</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="652" />
+      <source>Energy sensitivity</source>
+      <translation>Energie-Empfindlichkeit</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="669" />
+      <source>Plane bias · front · mid · back</source>
+      <translation>Ebenen-Bias · vorne · mitte · hinten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2138" />
+      <location filename="..\gui\tabs\auto_tab.py" line="707" />
+      <source>Engine stopped</source>
+      <translation>Engine gestoppt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="728" />
+      <source>BPM AUTO</source>
+      <translation>BPM AUTO</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="735" />
+      <source>TAP</source>
+      <translation>TAP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="745" />
+      <source>SET...</source>
+      <translation>SETZEN...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="748" />
+      <source>Enter a BPM manually</source>
+      <translation>BPM manuell eingeben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="774" />
+      <source>RMS energy</source>
+      <translation>RMS-Energie</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="775" />
+      <source>Contrast</source>
+      <translation>Kontrast</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="776" />
+      <source>Vocals</source>
+      <translation>Gesang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="803" />
+      <source>FILL NOW</source>
+      <translation>FILL JETZT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="817" />
+      <source>START ENGINE</source>
+      <translation>ENGINE START</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="818" />
+      <source>STOP ENGINE</source>
+      <translation>ENGINE STOP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1411" />
+      <location filename="..\gui\tabs\auto_tab.py" line="838" />
+      <source>Colour override</source>
+      <translation>Farb-Override</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="864" />
+      <source>RELEASE</source>
+      <translation>RELEASE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="867" />
+      <source>Clear the colour override</source>
+      <translation>Farb-Override aufheben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="890" />
+      <source>Input level</source>
+      <translation>Eingangspegel</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="904" />
+      <source>Gain</source>
+      <translation>Gain</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="923" />
+      <source>Set the gain from the level of the last two seconds</source>
+      <translation>Gain aus dem Pegel der letzten zwei Sekunden setzen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="939" />
+      <source>Input gain · -20 dB to +20 dB · centre is 0 dB · applied before analysis</source>
+      <translation>Eingangs-Gain · -20 dB bis +20 dB · Mitte ist 0 dB · wirkt vor der Analyse</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="963" />
+      <source>3D preview · live DMX</source>
+      <translation>3D-Vorschau · Live-DMX</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="968" />
+      <source>POP OUT</source>
+      <translation>POP-OUT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="972" />
+      <source>Open the standalone visualizer</source>
+      <translation>Eigenständigen Visualizer öffnen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="988" />
+      <source>Collapse or restore the 3D preview</source>
+      <translation>3D-Vorschau ein-/ausklappen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1011" />
+      <source>Engine log</source>
+      <translation>Engine-Log</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1019" />
+      <source>Input</source>
+      <translation>Eingang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1022" />
+      <source>Window</source>
+      <translation>Fenster</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1027" />
+      <source>SETUP</source>
+      <translation>SETUP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1041" />
+      <source>Show ArtNet, audio input and movement settings</source>
+      <translation>ArtNet-, Audio- und Bewegungseinstellungen anzeigen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1091" />
+      <source>ArtNet Output</source>
+      <translation>ArtNet-Output</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1095" />
+      <source>Target IP:</source>
+      <translation>Ziel-IP:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1102" />
+      <source>Universe Mapping:</source>
+      <translation>Universum-Zuordnung:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1106" />
+      <source>Project</source>
+      <translation>Projekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1120" />
+      <source>Mirror to visualizer broadcast</source>
+      <translation>An Visualizer-Broadcast spiegeln</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1128" />
+      <source>Audio Input</source>
+      <translation>Audioeingang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1133" />
+      <source>Host API:</source>
+      <translation>Host-API:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1142" />
+      <source>Device:</source>
+      <translation>Gerät:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1151" />
+      <source>Refresh devices</source>
+      <translation>Geräte aktualisieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1173" />
+      <source>Movement Target</source>
+      <translation>Bewegungsziel</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1183" />
+      <source>Max Speed:</source>
+      <translation>Max. Speed:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2292" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1189" />
+      <source>OFF</source>
+      <translation>AUS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2294" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1190" />
+      <source>{0}°/s</source>
+      <translation>{0}°/s</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1202" />
+      <source>BPM</source>
+      <translation>BPM</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1340" />
+      <source>{0}: mode AUTO</source>
+      <translation>{0}: Modus AUTO</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1349" />
+      <source>{0}: mode CURATED</source>
+      <translation>{0}: Modus AUSWAHL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1363" />
+      <source>{0}: locked to {1}</source>
+      <translation>{0}: gesperrt auf {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1796" />
+      <source>No device</source>
+      <translation>Kein Gerät</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1921" />
+      <source>Invalid universe mapping</source>
+      <translation>Ungültige Universum-Zuordnung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1922" />
+      <source>ArtNet universe must be an integer. The previous mapping has been kept until you fix the bad row.</source>
+      <translation>Das ArtNet-Universum muss eine ganze Zahl sein. Die alte Zuordnung gilt, bis die fehlerhafte Zeile korrigiert ist.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1943" />
+      <source>No fixture groups</source>
+      <translation>Keine Fixture-Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1944" />
+      <source>Auto mode needs at least one fixture group. Add fixtures in the Fixtures tab and assign them to groups before starting.</source>
+      <translation>Der Auto-Modus braucht mindestens eine Fixture-Gruppe. Zuerst Fixtures anlegen und Gruppen zuweisen (Tab Fixtures).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1952" />
+      <source>No universes configured</source>
+      <translation>Keine Universen angelegt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1953" />
+      <source>Auto mode has nothing to send DMX to. Add at least one universe in the Universes tab before starting.</source>
+      <translation>Der Auto-Modus hat kein Ziel für DMX. Zuerst im Tab Universen ein Universum anlegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1961" />
+      <source>No fixture definitions</source>
+      <translation>Keine Fixture-Definitionen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1962" />
+      <source>QLC+ fixture definitions could not be loaded for the configured fixtures. Check that the QXF files for each fixture's manufacturer/model are reachable.</source>
+      <translation>Die QLC+-Definitionen der Fixtures konnten nicht geladen werden. Prüfen, ob die QXF-Datei für jeden Hersteller und jedes Modell erreichbar ist.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1971" />
+      <source>No audio input device</source>
+      <translation>Kein Audioeingangsgerät</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1972" />
+      <source>Select an input device in the SETUP panel before starting Auto mode.</source>
+      <translation>Zuerst unter SETUP ein Eingangsgerät wählen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1993" />
+      <source>Audio input failed</source>
+      <translation>Audioeingang fehlgeschlagen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1994" />
+      <source>Could not initialise the selected audio input device. Try a different device or check that no other process is holding the input exclusively.</source>
+      <translation>Das Audioeingangsgerät konnte nicht geöffnet werden. Anderes Gerät wählen oder prüfen, ob ein anderes Programm es exklusiv belegt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2071" />
+      <source>Audio capture failed</source>
+      <translation>Audioaufnahme fehlgeschlagen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2072" />
+      <source>Initialised the audio input but the stream refused to start. Check that the device isn't in use by another application and try again.</source>
+      <translation>Der Audioeingang ließ sich nicht starten. Prüfen, ob ein anderes Programm das Gerät verwendet, und erneut versuchen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2084" />
+      <source>DMX output refused</source>
+      <translation>DMX-Output belegt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2085" />
+      <source>The Timeline tab is playing and holds the DMX output. Stop it before starting Auto mode.</source>
+      <translation>Der Tab Timeline spielt und belegt den DMX-Output. Zuerst dort stoppen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2343" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2102" />
+      <source>Engine running</source>
+      <translation>Engine läuft</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2104" />
+      <source>Engine start</source>
+      <translation>Engine-Start</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2117" />
+      <source>Auto mode failed to start</source>
+      <translation>Auto-Modus konnte nicht gestartet werden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2118" />
+      <source>An unexpected error occurred while starting:
+
+{0}
+
+See the console for full traceback.</source>
+      <translation>Unerwarteter Fehler beim Start:
+
+{0}
+
+Der vollständige Traceback steht in der Konsole.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2142" />
+      <source>Engine stop</source>
+      <translation>Engine-Stop</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2226" />
+      <source>Tap tempo {0} BPM</source>
+      <translation>Tap-Tempo {0} BPM</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2232" />
+      <source>Set BPM</source>
+      <translation>BPM setzen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2232" />
+      <source>BPM:</source>
+      <translation>BPM:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2235" />
+      <source>BPM set to {0}</source>
+      <translation>BPM auf {0} gesetzt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2248" />
+      <source>BPM auto on</source>
+      <translation>BPM-Auto an</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2249" />
+      <source>BPM auto off</source>
+      <translation>BPM-Auto aus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2261" />
+      <source>Fill bar</source>
+      <translation>Fill-Takt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2272" />
+      <source>Colour override released</source>
+      <translation>Farb-Override aufgehoben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2343" />
+      <source>Engine fill</source>
+      <translation>Engine-Fill</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2347" />
+      <source>bar {0}/{1}</source>
+      <translation>Takt {0}/{1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2372" />
+      <source>BPM lock {0}</source>
+      <translation>BPM-Lock {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2421" />
+      <source>Auto gain skipped · no signal</source>
+      <translation>Auto-Gain übersprungen · kein Signal</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="2429" />
+      <source>Auto gain {0}</source>
+      <translation>Auto-Gain {0}</translation>
+    </message>
+    <message>
+      <source>POP-OUT</source>
+      <translation type="vanished">POP-OUT</translation>
+    </message>
+    <message>
+      <source>Mirror to visualiser broadcast</source>
+      <translation type="vanished">Auf Visualizer-Broadcast spiegeln</translation>
+    </message>
+    <message>
+      <source>The Show tab's timeline is playing and holds the DMX output. Stop timeline playback before starting Auto mode.</source>
+      <translation type="vanished">Die Timeline im Show-Tab läuft und belegt den DMX-Output. Vor dem Start des Auto-Modus die Timeline-Wiedergabe stoppen.</translation>
+    </message>
+    <message>
+      <source>Auto mode has nothing to send DMX to. Configure at least one universe in the Configuration tab before starting.</source>
+      <translation type="vanished">Der Auto-Modus hat kein Ziel für DMX. Vor dem Start mindestens ein Universum im Tab Konfiguration einrichten.</translation>
+    </message>
+    <message>
+      <source>Config</source>
+      <translation type="vanished">Konfiguration</translation>
+    </message>
+  </context>
+  <context>
+    <name>AutogenDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="57" />
+      <source>(Auto-detect)</source>
+      <translation>(Automatisch)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="95" />
+      <source>Analysing audio...</source>
+      <translation>Audio wird analysiert...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="104" />
+      <source>Done!</source>
+      <translation>Fertig!</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="200" />
+      <source>no groups active</source>
+      <translation>keine Gruppen aktiv</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="206" />
+      <source> · +{0} more</source>
+      <translation> · +{0} weitere</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="213" />
+      <source>vocals</source>
+      <translation>Gesang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="213" />
+      <source>no vocals</source>
+      <translation>kein Gesang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="214" />
+      <source>energy {0:.2f}, flux {1:.2f}, {2}</source>
+      <translation>Energie {0:.2f}, Flux {1:.2f}, {2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="277" />
+      <source>Pick Colour</source>
+      <translation>Farbe wählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="353" />
+      <source>SECTION</source>
+      <translation>ABSCHNITT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="393" />
+      <source>Autogenerate Song</source>
+      <translation>Song generieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="464" />
+      <source>Autogenerate song</source>
+      <translation>Song generieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="466" />
+      <source>Autogenerate song · {0}</source>
+      <translation>Song generieren · {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="488" />
+      <source>Audio</source>
+      <translation>Audio</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="491" />
       <source>Structure</source>
       <translation>Struktur</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="64" />
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="494" />
+      <source>Song key</source>
+      <translation>Tonart</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="507" />
+      <source>Colour palette</source>
+      <translation>Farbpalette</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="512" />
+      <source>GENERATE</source>
+      <translation>GENERIEREN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="519" />
+      <source>CANCEL</source>
+      <translation>ABBRECHEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="526" />
+      <source>Output is ordinary timeline blocks · edit anything afterwards.</source>
+      <translation>Das Ergebnis sind normale Timeline-Blöcke · alles bleibt bearbeitbar.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="540" />
+      <source>no audio file loaded</source>
+      <translation>keine Audiodatei geladen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="565" />
+      <source>no song parts defined</source>
+      <translation>keine Songteile definiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="568" />
+      <source>1 part</source>
+      <translation>1 Teil</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="570" />
+      <source>{0} parts</source>
+      <translation>{0} Teile</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="573" />
+      <source>1 bar</source>
+      <translation>1 Takt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="575" />
+      <source>{0} bars</source>
+      <translation>{0} Takte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="577" />
+      <source>From song · Structure · {0}, {1}</source>
+      <translation>Aus dem Song · Struktur · {0}, {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="596" />
+      <source>FROM AUDIO</source>
+      <translation>AUS AUDIO</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="597" />
+      <source>PRESET</source>
+      <translation>PRESET</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="598" />
+      <source>CUSTOM</source>
+      <translation>EIGENE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="622" />
+      <source>Colours are derived from the audio analysis.</source>
+      <translation>Farben kommen aus der Audioanalyse.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="657" />
+      <source>Colours</source>
+      <translation>Farben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="677" />
+      <source>Include white</source>
+      <translation>Weiß einbeziehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="693" />
+      <source>Generation parameters</source>
+      <translation>Parameter</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="700" />
+      <source>Generation inspector · last run</source>
+      <translation>Autogen-Inspektor · letzter Lauf</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="706" />
+      <source>{0} sections</source>
+      <translation>{0} Abschnitte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="706" />
+      <source>no run yet</source>
+      <translation>noch kein Lauf</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="715" />
+      <source>Rows describe the previous run in this session. Generating again replaces them.</source>
+      <translation>Die Zeilen zeigen den letzten Lauf dieser Sitzung. Neues Generieren ersetzt sie.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="742" />
+      <source> bars</source>
+      <translation> Takte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="746" />
+      <source>Proportion of a phrase spent on groove (the rest is fill)</source>
+      <translation>Groove-Anteil einer Phrase (der Rest ist Fill)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="754" />
+      <source>Phrase length</source>
+      <translation>Phrasenlänge</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="755" />
+      <source>Groove / fill ratio</source>
+      <translation>Groove/Fill-Verhältnis</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="756" />
+      <source>Fidelity weight</source>
+      <translation>Gewichtung Treue</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="757" />
+      <source>Coherence weight</source>
+      <translation>Gewichtung Kohärenz</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="758" />
+      <source>Tolerance band</source>
+      <translation>Toleranzband</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="759" />
+      <source>Gobo threshold</source>
+      <translation>Gobo-Schwelle</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="760" />
+      <source>Prism threshold</source>
+      <translation>Prisma-Schwelle</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="792" />
+      <source>Section</source>
+      <translation>Abschnitt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="793" />
+      <source>Envelope</source>
+      <translation>Hüllkurve</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="794" />
+      <source>Picks (per group)</source>
+      <translation>Auswahl (pro Gruppe)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="795" />
+      <source>Why</source>
+      <translation>Warum</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="806" />
+      <source>No generation run yet. Choose the palette and parameters, then GENERATE - every decision shows up here.</source>
+      <translation>Noch kein Lauf. Palette und Parameter wählen, dann GENERIEREN - jede Entscheidung erscheint hier.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\autogen_dialog.py" line="849" />
+      <source>Colours come from the selected preset</source>
+      <translation>Farben kommen aus dem gewählten Preset</translation>
+    </message>
+    <message>
+      <source>Analyzing audio...</source>
+      <translation type="vanished">Audio wird analysiert...</translation>
+    </message>
+    <message>
+      <source>Pick Color</source>
+      <translation type="vanished">Farbe wählen</translation>
+    </message>
+  </context>
+  <context>
+    <name>ColourBlockDialog</name>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="20" />
+      <source>Literal colour (no role)</source>
+      <extracomment>role combo sentinel labels (v1.5 palette roles). English sources, translated where shown; the combo's itemData is the key ("" literal, None new role), never the text.</extracomment>
+      <translation>Feste Farbe (keine Rolle)</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="22" />
+      <source>New role...</source>
+      <translation>Neue Rolle...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="107" />
+      <source>Edit Palette</source>
+      <translation>Palette bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="113" />
+      <source>Roles resolve to colours per song. Blocks tagged with a role re-resolve when the palette changes; literal blocks are never touched.</source>
+      <translation>Rollen bekommen ihre Farbe pro Song. Ändert sich die Palette, ändern sich Blöcke mit Rolle mit; Blöcke mit fester Farbe bleiben gleich.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="125" />
+      <source>Add role</source>
+      <translation>Rolle hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="146" />
+      <source>role name (e.g. primary)</source>
+      <translation>Rollenname (z. B. primary)</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="157" />
+      <source>Delete</source>
+      <translation>Löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="436" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="232" />
+      <source>Red</source>
+      <translation>Rot</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="437" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="233" />
+      <source>Green</source>
+      <translation>Grün</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="438" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="234" />
+      <source>Blue</source>
+      <translation>Blau</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="439" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="236" />
+      <source>White</source>
+      <translation>Weiß</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="237" />
+      <source>Amber</source>
+      <translation>Amber</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="239" />
+      <source>Lime</source>
+      <translation>Lime</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="240" />
+      <source>Yellow</source>
+      <translation>Gelb</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="241" />
+      <source>Cyan</source>
+      <translation>Cyan</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="242" />
+      <source>Magenta</source>
+      <translation>Magenta</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="243" />
+      <source>Orange</source>
+      <translation>Orange</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="244" />
+      <source>Pink</source>
+      <translation>Pink</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="269" />
+      <source>Edit Colour Block</source>
+      <translation>Farbblock bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="289" />
+      <source>Timing</source>
+      <translation>Timing</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="295" />
+      <source>Start:</source>
+      <translation>Start:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="296" />
+      <source>End:</source>
+      <translation>Ende:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="297" />
+      <source>Duration:</source>
+      <translation>Dauer:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="303" />
+      <source>Colour Preview</source>
+      <translation>Farbvorschau</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="311" />
+      <source>Pick colour...</source>
+      <translation>Farbe wählen...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="328" />
+      <source>Palette Role</source>
+      <translation>Paletten-Rolle</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="337" />
+      <source>new role name</source>
+      <translation>Name der neuen Rolle</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="343" />
+      <source>Edit palette...</source>
+      <translation>Palette bearbeiten...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="350" />
+      <source>The song owning this block could not be resolved; roles can still be typed, the palette is edited from the song's timeline.</source>
+      <translation>Der Song zu diesem Block wurde nicht gefunden. Rollen lassen sich weiter eintippen, die Palette wird in der Timeline des Songs bearbeitet.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="361" />
+      <source>Quick Presets</source>
+      <translation>Presets</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="380" />
+      <source>Colour Wheel</source>
+      <translation>Farbrad</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="399" />
+      <source>WHEEL</source>
+      <translation>FARBRAD</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="413" />
+      <source>These fixtures have no RGB channels</source>
+      <translation>Diese Fixtures haben keine RGB-Kanäle</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="417" />
+      <source>Output:</source>
+      <translation>Ausgabe:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="424" />
+      <source>Position:</source>
+      <translation>Position:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="430" />
+      <source>RGBW Values</source>
+      <translation>RGBW-Werte</translation>
+    </message>
+    <message>
+      <source>Add Role</source>
+      <translation type="vanished">Rolle hinzufügen</translation>
+    </message>
+    <message>
+      <source>Remove</source>
+      <translation type="vanished">Entfernen</translation>
+    </message>
+    <message>
+      <source>Color Preview</source>
+      <translation type="vanished">Farbvorschau</translation>
+    </message>
+    <message>
+      <source>Pick Color...</source>
+      <translation type="vanished">Farbe wählen...</translation>
+    </message>
+    <message>
+      <source>Edit Palette...</source>
+      <translation type="vanished">Palette bearbeiten...</translation>
+    </message>
+    <message>
+      <source>Color Wheel</source>
+      <translation type="vanished">Farbrad</translation>
+    </message>
+  </context>
+  <context>
+    <name>ConfigurationTab</name>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="85" />
+      <location filename="..\gui\tabs\configuration_tab.py" line="75" />
+      <source>no ip</source>
+      <translation>keine IP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="77" />
+      <source>{0} · subnet {1} · uni {2} (0-based)</source>
+      <translation>{0} · Subnet {1} · Uni {2} (ab 0)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="83" />
+      <source>multicast · uni {0}</source>
+      <translation>Multicast · Uni {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="87" />
+      <source>{0}:{1} · uni {2}</source>
+      <translation>{0}:{1} · Uni {2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="91" />
+      <source>no device selected</source>
+      <translation>kein Gerät gewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="656" />
+      <location filename="..\gui\tabs\configuration_tab.py" line="649" />
+      <location filename="..\gui\tabs\configuration_tab.py" line="236" />
+      <source>Universe {0}</source>
+      <translation>Universum {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="245" />
+      <source>READY</source>
+      <translation>BEREIT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="246" />
+      <source>UNSET</source>
+      <translation>NICHT GESETZT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="306" />
+      <source>+ ADD UNIVERSE</source>
+      <translation>+ UNIVERSUM</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="909" />
+      <location filename="..\gui\tabs\configuration_tab.py" line="311" />
+      <source>Add Universe</source>
+      <translation>Universum hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="335" />
+      <source>UNI</source>
+      <translation>UNI</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="336" />
+      <source>NAME</source>
+      <translation>NAME</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="337" />
+      <source>OUTPUT</source>
+      <translation>OUTPUT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="338" />
+      <source>DESTINATION</source>
+      <translation>ZIEL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="339" />
+      <source>CHANNELS USED</source>
+      <translation>BELEGTE KANÄLE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="340" />
+      <source>STATUS</source>
+      <translation>STATUS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="504" />
+      <location filename="..\gui\tabs\configuration_tab.py" line="395" />
+      <source>Universe</source>
+      <translation>Universum</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="401" />
+      <source>Name</source>
+      <translation>Name</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="407" />
+      <source>Output type</source>
+      <translation>Output-Typ</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="438" />
+      <source>Target IP</source>
+      <translation>Ziel-IP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="440" />
+      <source>Net</source>
+      <translation>Net</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="442" />
+      <source>Universe (0-based)</source>
+      <translation>Universum (ab 0)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="451" />
+      <source>ArtNet output is rate limited to {0} Hz (fixed).</source>
+      <translation>Der ArtNet-Output ist fest auf {0} Hz begrenzt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="455" />
+      <source>Rate</source>
+      <translation>Rate</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="459" />
+      <source>Broadcast</source>
+      <translation>Broadcast</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="462" />
+      <source>Send to 255.255.255.255 so every node on the subnet receives the universe.</source>
+      <translation>An 255.255.255.255 senden, damit jeder Node im Subnetz das Universum empfängt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="469" />
+      <source>ArtNet subnet, 0 if you are unsure. Each subnet counts 16 universes: subnet 1 with universe 0 is sent as universe 16.</source>
+      <translation>ArtNet-Subnet, im Zweifel 0. Ein Subnet hat 16 Universen: Subnet 1, Universum 0 wird als Universum 16 gesendet.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="487" />
+      <source>Multicast</source>
+      <translation>Multicast</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="490" />
+      <source>E1.31 Multicast mode
+Checked: uses multicast IP (auto-calculated from universe)
+Unchecked: uses unicast IP (manual entry)</source>
+      <translation>E1.31-Multicast
+An: Multicast-IP, aus dem Universum berechnet
+Aus: Unicast-IP, von Hand eingegeben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="500" />
+      <source>IP address</source>
+      <translation>IP-Adresse</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="502" />
+      <source>Port</source>
+      <translation>Port</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="521" />
+      <source>Refresh devices</source>
+      <translation>Geräte aktualisieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="523" />
+      <source>Refresh USB DMX device list</source>
+      <translation>USB-DMX-Geräte neu suchen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="534" />
+      <source>ArtNet universe numbering is 0-based to match the wire protocol. QLC+ shows this universe as "1".</source>
+      <translation>ArtNet zählt Universen ab 0. QLC+ zeigt dieses als "1".</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="913" />
+      <location filename="..\gui\tabs\configuration_tab.py" line="547" />
+      <source>Delete Universe</source>
+      <translation>Universum löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="572" />
+      <source>UNIVERSE</source>
+      <translation>UNIVERSUM</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="573" />
+      <source>UNIVERSES</source>
+      <translation>UNIVERSEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="575" />
+      <source>{0} {1} · {2} CONFIGURED</source>
+      <translation>{0} {1} · {2} KONFIGURIERT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="580" />
+      <source>{0} DELETED, ITS FIXTURES HAVE NO OUTPUT UNTIL YOU ADD IT AGAIN</source>
+      <translation>{0} GELÖSCHT · SEINE FIXTURES HABEN KEINEN OUTPUT, BIS ES WIEDER ANGELEGT IST</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="642" />
+      <source>No universe</source>
+      <translation>Kein Universum</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="872" />
+      <source>Universe {0} still has 1 fixture patched to it. Deleting the universe leaves that fixture with no output.
+
+Delete it anyway?</source>
+      <translation>Auf Universum {0} ist noch 1 Fixture gepatcht. Ohne das Universum hat es keinen Output.
+
+Trotzdem löschen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="878" />
+      <source>Universe {0} still has {1} fixtures patched to it. Deleting the universe leaves them with no output.
+
+Delete it anyway?</source>
+      <translation>Auf Universum {0} sind noch {1} Fixtures gepatcht. Ohne das Universum haben sie keinen Output.
+
+Trotzdem löschen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="884" />
+      <source>Delete universe</source>
+      <translation>Universum löschen</translation>
+    </message>
+    <message>
+      <source>Refresh Devices</source>
+      <translation type="vanished">Geräte aktualisieren</translation>
+    </message>
+    <message>
+      <source>Remove Universe</source>
+      <translation type="vanished">Universum entfernen</translation>
+    </message>
+    <message>
+      <source>Universe {0} still has 1 fixture patched to it. Removing the universe leaves that fixture with no output.
+
+Remove it anyway?</source>
+      <translation type="vanished">Auf Universum {0} ist noch 1 Fixture gepatcht. Wird das Universum entfernt, hat dieses Fixture keinen Output mehr.
+
+Trotzdem entfernen?</translation>
+    </message>
+    <message>
+      <source>Universe {0} still has {1} fixtures patched to it. Removing the universe leaves them with no output.
+
+Remove it anyway?</source>
+      <translation type="vanished">Auf Universum {0} sind noch {1} Fixtures gepatcht. Wird das Universum entfernt, haben sie keinen Output mehr.
+
+Trotzdem entfernen?</translation>
+    </message>
+    <message>
+      <source>Remove universe</source>
+      <translation type="vanished">Universum entfernen</translation>
+    </message>
+  </context>
+  <context>
+    <name>CrashDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="29" />
+      <source>Unexpected error</source>
+      <translation>Unerwarteter Fehler</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="37" />
+      <source>{0} ran into an unexpected error. The application may be in an inconsistent state; please save your work and restart.</source>
+      <translation>In {0} ist ein unerwarteter Fehler aufgetreten. Das Programm läuft eventuell nicht mehr richtig: Projekt speichern und neu starten.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="52" />
+      <source>If this keeps happening, please attach this to a GitHub issue. The log folder contains details about what led up to the error.</source>
+      <translation>Falls das öfter passiert: diesen Bericht an ein GitHub-Issue anhängen. Details stehen im Log-Ordner.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="60" />
+      <source>Copy to clipboard</source>
+      <translation>Kopieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="64" />
+      <source>Save as file...</source>
+      <translation>Als Datei speichern...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="68" />
+      <source>Open log folder</source>
+      <translation>Log-Ordner öffnen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="95" />
+      <source>Save crash report</source>
+      <translation>Absturzbericht speichern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="96" />
+      <source>Text files</source>
+      <translation>Textdateien</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\crash_dialog.py" line="97" />
+      <source>All files</source>
+      <translation>Alle Dateien</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="vanished">Schließen</translation>
+    </message>
+  </context>
+  <context>
+    <name>CsvImportWizard</name>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="42" />
+      <source>Auto-detect</source>
+      <translation>Automatisch erkennen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="43" />
+      <source>Comma (,)</source>
+      <translation>Komma (,)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="44" />
+      <source>Semicolon (;)</source>
+      <translation>Semikolon (;)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="45" />
+      <source>Tab</source>
+      <translation>Tabulator</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="47" />
+      <source>comma</source>
+      <translation>Komma</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="48" />
+      <source>semicolon</source>
+      <translation>Semikolon</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="49" />
+      <source>tab</source>
+      <translation>Tabulator</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="60" />
+      <source>Import Lighting Table (CSV)</source>
+      <translation>Lichttabelle importieren (CSV)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="85" />
+      <source>Back</source>
+      <translation>Zurück</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="90" />
+      <source>Cancel</source>
+      <translation>Abbrechen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="463" />
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="458" />
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="94" />
+      <source>Next</source>
+      <translation>Weiter</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="112" />
+      <source>Import fixtures from any spreadsheet saved as CSV - the venue's lighting table, a hire list, a patch sheet. The next step maps its columns onto the rig fields. Nothing is changed until you confirm on the last page.</source>
+      <translation>Fixtures aus einer CSV-Tabelle importieren: Lichttabelle der Venue, Mietliste oder Patch-Sheet. Als Nächstes werden die Spalten zugeordnet. Geändert wird erst nach der Bestätigung auf der letzten Seite.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="125" />
+      <source>Choose a .csv file...</source>
+      <translation>.csv-Datei wählen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="127" />
+      <source>Browse...</source>
+      <translation>Durchsuchen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="136" />
+      <source>Delimiter:</source>
+      <translation>Trennzeichen:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="144" />
+      <source>First row is column headers</source>
+      <translation>Erste Zeile enthält Überschriften</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="202" />
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="162" />
+      <source>Import Lighting Table</source>
+      <translation>Lichttabelle importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="164" />
+      <source>CSV files (*.csv *.txt);;All files (*)</source>
+      <translation>CSV-Dateien (*.csv *.txt);;Alle Dateien (*)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="204" />
+      <source>{0} could not be read as a CSV text file.
+
+Details: {1}</source>
+      <translation>{0} ist nicht als CSV lesbar.
+
+Details: {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="217" />
+      <source>Detected: {0} · {1} · {2} data row(s)</source>
+      <translation>Erkannt: {0} · {1} · {2} Datenzeile(n)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="247" />
+      <source>Pick which CSV column feeds each rig field. Manufacturer and model are required (the library looks fixtures up by them); everything else is optional. Position becomes a stage layer.</source>
+      <translation>CSV-Spalten den Rig-Feldern zuordnen. Hersteller und Modell sind Pflicht, der Rest ist optional. Position wird zum Bühnen-Layer.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="264" />
+      <source> (required)</source>
+      <translation> (Pflicht)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="269" />
+      <source>Mapped preview:</source>
+      <translation>Vorschau der Zuordnung:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="288" />
+      <source>(none)</source>
+      <translation>(keine)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="350" />
+      <source>Apply as</source>
+      <translation>Anwenden als</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="431" />
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="353" />
+      <source>Add to the current rig</source>
+      <translation>Zum aktuellen Rig hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="356" />
+      <source>Replace the current rig</source>
+      <translation>Aktuelles Rig ersetzen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="371" />
+      <source>{0} fixture(s) ready to import</source>
+      <translation>{0} Fixture(s) bereit</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="376" />
+      <source>{0} model(s) not in the fixture library (marked below; they import with the mode from the sheet)</source>
+      <translation>{0} Modell(e) nicht in der Bibliothek (unten markiert; der Modus kommt aus der Tabelle)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="382" />
+      <source>{0} row(s) skipped</source>
+      <translation>{0} Zeile(n) übersprungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="392" />
+      <source>Name</source>
+      <translation>Name</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="393" />
+      <source>Manufacturer</source>
+      <translation>Hersteller</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="394" />
+      <source>Model</source>
+      <translation>Modell</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="395" />
+      <source>Mode</source>
+      <translation>Modus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="396" />
+      <source>Universe</source>
+      <translation>Universum</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="397" />
+      <source>Address</source>
+      <translation>Adresse</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="398" />
+      <source>Group</source>
+      <translation>Gruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="399" />
+      <source>Position</source>
+      <translation>Position</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="400" />
+      <source>Library</source>
+      <translation>Bibliothek</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="413" />
+      <source>OK</source>
+      <translation>OK</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="415" />
+      <source>NO DEFINITION</source>
+      <translation>KEINE DEFINITION</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="429" />
+      <source>Add to the current rig ({0} fixture(s))</source>
+      <translation>Zum aktuellen Rig hinzufügen ({0} Fixture(s))</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\csv_import_wizard.py" line="467" />
+      <source>Import</source>
+      <translation>Importieren</translation>
+    </message>
+  </context>
+  <context>
+    <name>DiagnosticsDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="25" />
+      <source>Diagnostics</source>
+      <translation>Diagnose</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="42" />
+      <source>Attach this block to a bug report (it contains no personal data beyond file paths).</source>
+      <translation>Diesen Block an einen Fehlerbericht anhängen (außer Dateipfaden keine persönlichen Daten).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="57" />
+      <source>Copy to clipboard</source>
+      <translation>Kopieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="70" />
+      <source>Copied.</source>
+      <translation>Kopiert.</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="vanished">Schließen</translation>
+    </message>
+    <message>
+      <source>COPY TO CLIPBOARD</source>
+      <translation type="vanished">IN ZWISCHENABLAGE KOPIEREN</translation>
+    </message>
+  </context>
+  <context>
+    <name>DialogButtons</name>
+    <message>
+      <location filename="..\gui\dialog_buttons.py" line="27" />
+      <source>OK</source>
+      <translation>OK</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialog_buttons.py" line="36" />
+      <source>Cancel</source>
+      <translation>Abbrechen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialog_buttons.py" line="46" />
+      <source>Close</source>
+      <translation>Schließen</translation>
+    </message>
+  </context>
+  <context>
+    <name>DimmerBlockDialog</name>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="27" />
+      <source>Edit Dimmer Block</source>
+      <translation>Dimmer-Block bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="46" />
+      <source>Timing</source>
+      <translation>Timing</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="52" />
+      <source>Start:</source>
+      <translation>Start:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="53" />
+      <source>End:</source>
+      <translation>Ende:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="54" />
+      <source>Duration:</source>
+      <translation>Dauer:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="60" />
+      <source>Effect</source>
+      <translation>Effekt</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="66" />
+      <source>Effect Type:</source>
+      <translation>Effekttyp:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="174" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="72" />
+      <source>Speed:</source>
+      <translation>Speed:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="77" />
+      <source>Direction:</source>
+      <translation>Richtung:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="83" />
+      <source>Scope:</source>
+      <translation>Bereich:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="85" />
+      <source>fixture: each fixture animates independently
+global: all fixtures treated as one continuous chain</source>
+      <translation>fixture: jedes Fixture läuft für sich
+global: alle Fixtures bilden eine Kette</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="93" />
+      <source>Spread phase across fixtures</source>
+      <translation>Phase über die Fixtures verteilen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="97" />
+      <source>When enabled, each fixture gets a phase offset
+creating a wave-like breathing effect across the group</source>
+      <translation>Jedes Fixture läuft phasenversetzt,
+wie eine atmende Welle über die Gruppe</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="102" />
+      <source>Phase Offset:</source>
+      <translation>Phasenversatz:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="112" />
+      <source>Portion of block spent building (rest is release)</source>
+      <translation>Anteil des Blocks für den Aufbau (der Rest ist Release)</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="115" />
+      <source>Build Fraction:</source>
+      <translation>Aufbau-Anteil:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="127" />
+      <source>Intensity</source>
+      <translation>Intensität</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="140" />
+      <source>Intensity:</source>
+      <translation>Intensität:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="153" />
+      <source>Strobe</source>
+      <translation>Strobe</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="157" />
+      <source>Enable Strobe</source>
+      <translation>Strobe aktivieren</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="180" />
+      <source>Iris</source>
+      <translation>Iris</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="192" />
+      <source>Opening:</source>
+      <translation>Öffnung:</translation>
+    </message>
+  </context>
+  <context>
+    <name>EmbeddedVisualizer</name>
+    <message>
+      <location filename="..\gui\widgets\embedded_visualizer.py" line="67" />
+      <source>RESET CAMERA</source>
+      <translation>KAMERA-RESET</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\embedded_visualizer.py" line="68" />
+      <source>Recentre the orbit camera</source>
+      <translation>Kamera neu zentrieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\embedded_visualizer.py" line="71" />
+      <source>POP OUT</source>
+      <translation>POP-OUT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\embedded_visualizer.py" line="72" />
+      <source>Launch the standalone visualizer subprocess</source>
+      <translation>Eigenständigen Visualizer starten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\embedded_visualizer.py" line="79" />
+      <source>FPS: --</source>
+      <translation>FPS: --</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\embedded_visualizer.py" line="220" />
+      <source>FPS: {0:.0f}</source>
+      <translation>FPS: {0:.0f}</translation>
+    </message>
+    <message>
+      <source>Reset Camera</source>
+      <translation type="vanished">Kamera zurücksetzen</translation>
+    </message>
+    <message>
+      <source>Recenter the orbit camera</source>
+      <translation type="vanished">Orbit-Kamera neu zentrieren</translation>
+    </message>
+    <message>
+      <source>Pop Out</source>
+      <translation type="vanished">Abdocken</translation>
+    </message>
+  </context>
+  <context>
+    <name>EnergySensitivityFader</name>
+    <message>
+      <location filename="..\gui\widgets\auto\energy_fader.py" line="22" />
+      <source>Energy</source>
+      <translation>Energie</translation>
+    </message>
+  </context>
+  <context>
+    <name>FixtureBrowserDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="57" />
+      <source>Add Fixture</source>
+      <translation>Fixture hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="74" />
+      <source>Search fixtures... (manufacturer or model)</source>
+      <translation>Fixtures suchen... (Hersteller oder Modell)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="91" />
+      <source>Select a fixture to see its modes.</source>
+      <translation>Fixture wählen, um seine Modi zu sehen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="99" />
+      <source>LIBRARY</source>
+      <translation>BIBLIOTHEK</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="100" />
+      <source>GDTF SHARE</source>
+      <translation>GDTF SHARE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="108" />
+      <source>Quantity:</source>
+      <translation>Anzahl:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="112" />
+      <source>Add this many copies, patched at consecutive free addresses.</source>
+      <translation>Anzahl Kopien, gepatcht auf aufeinanderfolgende freie Adressen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="142" />
+      <source>[bundled]</source>
+      <translation>[mitgeliefert]</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="146" />
+      <source>[user]</source>
+      <translation>[eigene]</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="191" />
+      <source>Could not read this fixture definition.</source>
+      <translation>Fixture-Definition nicht lesbar.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="198" />
+      <source>{0} ch</source>
+      <translation>{0} Kan.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="201" />
+      <source>(no modes)</source>
+      <translation>(keine Modi)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="205" />
+      <source>Type: &lt;b&gt;{0}&lt;/b&gt;</source>
+      <translation>Typ: &lt;b&gt;{0}&lt;/b&gt;</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="206" />
+      <source>Modes</source>
+      <translation>Modi</translation>
+    </message>
+  </context>
+  <context>
+    <name>FixturesTab</name>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="77" />
+      <source>FIXTURE</source>
+      <translation>FIXTURE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="78" />
+      <source>TYPE</source>
+      <translation>TYP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="79" />
+      <source>MODE</source>
+      <translation>MODUS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="80" />
+      <source>UNI</source>
+      <translation>UNI</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="81" />
+      <source>ADDRESS</source>
+      <translation>ADRESSE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="82" />
+      <source>GROUP</source>
+      <translation>GRUPPE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="172" />
+      <source>Role: {0}</source>
+      <translation>Rolle: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="304" />
+      <source>{0} (primary)</source>
+      <translation>{0} (Hauptgruppe)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="513" />
+      <source>+ ADD FIXTURE</source>
+      <translation>+ FIXTURE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="517" />
+      <source>Add Fixture</source>
+      <translation>Fixture hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="578" />
+      <source>Groups</source>
+      <translation>Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="583" />
+      <source>Add Group</source>
+      <translation>Gruppe hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="599" />
+      <source>Groups are what the timeline, Autogenerate and the Live tab address. Keep them role-based.</source>
+      <translation>Timeline, Autogen und der Tab Live arbeiten mit Gruppen. Am besten nach Rolle gliedern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1354" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="718" />
+      <source>No fixture</source>
+      <translation>Kein Fixture</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="731" />
+      <source>Capabilities</source>
+      <translation>Funktionen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="736" />
+      <source>No definition found</source>
+      <translation>Keine Definition gefunden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1464" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="744" />
+      <source>Channel map</source>
+      <translation>Kanalbelegung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="766" />
+      <source>Name</source>
+      <translation>Name</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="775" />
+      <source>Universe</source>
+      <translation>Universum</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="784" />
+      <source>Address</source>
+      <translation>Adresse</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="793" />
+      <source>Mode</source>
+      <translation>Modus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="805" />
+      <source>Primary group</source>
+      <translation>Hauptgruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="813" />
+      <source>Role</source>
+      <translation>Rolle</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="823" />
+      <source>Position</source>
+      <translation>Position</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1706" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="833" />
+      <source>Duplicate</source>
+      <translation>Duplizieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="834" />
+      <source>Duplicate Fixture</source>
+      <translation>Fixture duplizieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1708" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="836" />
+      <source>Delete</source>
+      <translation>Löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="838" />
+      <source>Delete Fixture</source>
+      <translation>Fixture löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1112" />
+      <source>Overlaps '{0}' on universe {1}, channels {2}-{3}</source>
+      <translation>Überlappt mit '{0}' in Universum {1}, Kanäle {2}-{3}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1115" />
+      <source>Runs past the end of universe {0} (ends at channel {1}, max {2})</source>
+      <translation>Passt nicht in Universum {0} (endet bei Kanal {1}, max. {2})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1153" />
+      <source>1 DMX addressing issue</source>
+      <translation>1 DMX-Adressproblem</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1156" />
+      <source>{0} DMX addressing issues</source>
+      <translation>{0} DMX-Adressprobleme</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1205" />
+      <source>{0} FIX</source>
+      <translation>{0} FIX</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1245" />
+      <source>Add New Group</source>
+      <translation>Neue Gruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1248" />
+      <source>Group Name:</source>
+      <translation>Gruppenname:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1252" />
+      <source>Lighting Role:</source>
+      <translation>Lichtrolle:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1470" />
+      <source>Channel map · mode {0} CH</source>
+      <translation>Kanalbelegung · Modus {0} CH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1635" />
+      <source>1 fixture</source>
+      <translation>1 Fixture</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1637" />
+      <source>{0} fixtures</source>
+      <translation>{0} Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1640" />
+      <source>1 group</source>
+      <translation>1 Gruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1642" />
+      <source>{0} groups</source>
+      <translation>{0} Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1654" />
+      <source>NO OUTPUT: {0} (deleted in Setup)</source>
+      <translation>KEIN OUTPUT: {0} (im Setup gelöscht)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1681" />
+      <source>Add fixture...</source>
+      <translation>Fixture hinzufügen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1688" />
+      <source>Untangle addresses</source>
+      <translation>Adresskonflikte lösen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1690" />
+      <source>Move only the conflicting fixtures to the nearest free addresses; everything else stays put.</source>
+      <translation>Verschiebt nur kollidierende Fixtures auf die nächsten freien Adressen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1695" />
+      <source>Compact addresses</source>
+      <translation>Adresslücken schließen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1697" />
+      <source>Repack each universe to consecutive addresses with no gaps, keeping the current order.</source>
+      <translation>Packt jedes Universum lückenlos, die Reihenfolge bleibt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1719" />
+      <source>Assign to group</source>
+      <translation>Gruppe zuweisen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1721" />
+      <source>Assign {0} to group</source>
+      <translation>{0} einer Gruppe zuweisen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1731" />
+      <source>New group...</source>
+      <translation>Neue Gruppe...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1735" />
+      <source>Ungroup</source>
+      <translation>Aus Gruppe lösen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1745" />
+      <source>Make primary</source>
+      <translation>Als Hauptgruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1779" />
+      <source>Addresses</source>
+      <translation>Adressen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1780" />
+      <source>No free address range fits these fixtures in their universe; they were left unchanged:
+{0}</source>
+      <translation>Kein freier Adressbereich im Universum für diese Fixtures; sie bleiben unverändert:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1831" />
+      <source>New Group</source>
+      <translation>Neue Gruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1831" />
+      <source>Group name:</source>
+      <translation>Gruppenname:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1937" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1901" />
+      <source>Add group...</source>
+      <translation>Gruppe hinzufügen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1903" />
+      <source>Duplicate group</source>
+      <translation>Gruppe duplizieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1906" />
+      <source>Delete group</source>
+      <translation>Gruppe löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1913" />
+      <source>Order spatially (stage X, Y)</source>
+      <translation>Räumlich ordnen (Bühne X, Y)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2094" />
+      <source>Loading Fixture</source>
+      <translation>Fixture wird geladen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2104" />
+      <source>Loading {0} {1}...</source>
+      <translation>Lade {0} {1}...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2235" />
+      <source>No Selection</source>
+      <translation>Keine Auswahl</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2236" />
+      <source>Please select a fixture to duplicate.</source>
+      <translation>Zuerst ein Fixture auswählen.</translation>
+    </message>
+    <message>
+      <source>Remove</source>
+      <translation type="vanished">Entfernen</translation>
+    </message>
+    <message>
+      <source>Remove Fixture</source>
+      <translation type="vanished">Fixture entfernen</translation>
+    </message>
+    <message>
+      <source>Groups are the unit the timeline, Autogen and Live Controls address. Keep them role-based.</source>
+      <translation type="vanished">Gruppen sind die Einheit, die Timeline, Autogen und Live Controls ansprechen. Am besten nach Rolle gliedern.</translation>
+    </message>
+  </context>
+  <context>
+    <name>GDTFShareAccountDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_account_dialog.py" line="24" />
+      <source>GDTF Share Account</source>
+      <translation>GDTF-Share-Konto</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_account_dialog.py" line="33" />
+      <source>Your own gdtf-share.com account, used by the fixture browser's GDTF SHARE tab. Downloads land in your GDTF directory (Settings &gt; Fixture Libraries) and are fetched per user - the Share terms do not allow bundling them.</source>
+      <translation>Das eigene gdtf-share.com-Konto für den Tab GDTF SHARE im Fixture-Browser. Downloads landen im GDTF-Verzeichnis (Einstellungen &gt; Fixture-Bibliotheken). Mitliefern lassen sie sich laut Share-Bedingungen nicht.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_account_dialog.py" line="45" />
+      <source>Test login</source>
+      <translation>Login testen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_account_dialog.py" line="58" />
+      <source>Connecting...</source>
+      <translation>Verbinde...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_account_dialog.py" line="63" />
+      <source>Login OK.</source>
+      <translation>Login OK.</translation>
+    </message>
+    <message>
+      <source>TEST LOGIN</source>
+      <translation type="vanished">LOGIN TESTEN</translation>
+    </message>
+  </context>
+  <context>
+    <name>GDTFSharePane</name>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="40" />
+      <source>GDTF Share error: {0}</source>
+      <translation>GDTF-Share-Fehler: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="54" />
+      <source>GDTF Share username</source>
+      <translation>GDTF-Share-Benutzername</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="59" />
+      <source>Remember password (OS credential store)</source>
+      <translation>Passwort merken (im System gespeichert)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="63" />
+      <source>No OS credential store available (keyring). The password is kept for this session only - it is never written to disk in plaintext.</source>
+      <translation>Kein Passwortspeicher im System gefunden (keyring). Das Passwort gilt nur für diese Sitzung und wird nie im Klartext gespeichert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="66" />
+      <source>Username</source>
+      <translation>Benutzername</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="67" />
+      <source>Password</source>
+      <translation>Passwort</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="114" />
+      <source>CONNECT</source>
+      <translation>VERBINDEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="117" />
+      <source>Not connected.</source>
+      <translation>Nicht verbunden.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="123" />
+      <source>Search GDTF Share... (manufacturer or fixture)</source>
+      <translation>GDTF Share durchsuchen... (Hersteller oder Fixture)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="130" />
+      <source>Manufacturer</source>
+      <translation>Hersteller</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="130" />
+      <source>Fixture</source>
+      <translation>Fixture</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="130" />
+      <source>Uploader</source>
+      <translation>Hochgeladen von</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="130" />
+      <source>Rating</source>
+      <translation>Bewertung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="130" />
+      <source>Modes</source>
+      <translation>Modi</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="146" />
+      <source>DOWNLOAD</source>
+      <translation>DOWNLOAD</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="159" />
+      <source>Not connected · showing the cached catalog.</source>
+      <translation>Nicht verbunden · Katalog aus dem Cache.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="186" />
+      <source>Connecting...</source>
+      <translation>Verbinde...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="197" />
+      <source>Connected · catalog: {0} revisions.</source>
+      <translation>Verbunden · Katalog: {0} Revisionen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="250" />
+      <source>Downloading {0} file(s)...</source>
+      <translation>Lade {0} Datei(en) herunter...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\gdtf_share_pane.py" line="262" />
+      <source>Saved {0} file(s) to {1}</source>
+      <translation>{0} Datei(en) gespeichert in {1}</translation>
+    </message>
+  </context>
+  <context>
+    <name>GenerationInspector</name>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="435" />
+      <source>Loading audio data...</source>
+      <translation>Audiodaten werden geladen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="465" />
+      <source>Time</source>
+      <translation>Zeit</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="467" />
+      <source>Flux</source>
+      <translation>Flux</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="469" />
+      <source>Transient</source>
+      <translation>Transiente</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="552" />
+      <source>X: Time</source>
+      <translation>X: Zeit</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="553" />
+      <source>Y: Flux</source>
+      <translation>Y: Flux</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="554" />
+      <source>Z: Transient</source>
+      <translation>Z: Transiente</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="663" />
+      <source>No spectrogram data</source>
+      <translation>Keine Spektrogrammdaten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="849" />
+      <source>Click a group cell to see match scores</source>
+      <translation>Gruppenzelle anklicken, um die Match-Scores zu sehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="858" />
+      <source>Match scores: {0}</source>
+      <translation>Match-Scores: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="945" />
+      <source>Colour Palette</source>
+      <translation>Farbpalette</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1012" />
+      <source>Generation Inspector</source>
+      <translation>Autogen-Inspektor</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1067" />
+      <source>Waiting for playback...</source>
+      <translation>Warte auf Wiedergabe...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1146" />
+      <source>Energy: &lt;b&gt;{0:.2f}&lt;/b&gt; | Flux: {1:.2f} | Transient: {2:.2f}</source>
+      <translation>Energie: &lt;b&gt;{0:.2f}&lt;/b&gt; | Flux: {1:.2f} | Transiente: {2:.2f}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1151" />
+      <source>Richness: {0:.2f} | Vocal: {1:.2f} | Centroid: {2:.0f}</source>
+      <translation>Fülle: {0:.2f} | Gesang: {1:.2f} | Schwerpunkt: {2:.0f}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1156" />
+      <source>Movement: &lt;b&gt;{0}&lt;/b&gt; (amp={1:.0f}, target={2})</source>
+      <translation>Bewegung: &lt;b&gt;{0}&lt;/b&gt; (Amp={1:.0f}, Ziel={2})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1164" />
+      <source>Group</source>
+      <translation>Gruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1165" />
+      <source>Groove</source>
+      <translation>Groove</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1166" />
+      <source>Fill</source>
+      <translation>Fill</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1167" />
+      <source>Role</source>
+      <translation>Rolle</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1168" />
+      <source>Wt</source>
+      <translation>Gew.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\generation_inspector.py" line="1169" />
+      <source>Spd</source>
+      <translation>Speed</translation>
+    </message>
+    <message>
+      <source>Color Palette</source>
+      <translation type="vanished">Farbpalette</translation>
+    </message>
+  </context>
+  <context>
+    <name>GroupSubmasterPanel</name>
+    <message>
+      <location filename="..\gui\widgets\auto\group_submasters.py" line="33" />
+      <source>Group Submasters</source>
+      <translation>Gruppen-Submaster</translation>
+    </message>
+  </context>
+  <context>
+    <name>HSVColorWheel</name>
+    <message>
+      <location filename="..\gui\widgets\auto\color_wheel.py" line="54" />
+      <source>Override</source>
+      <translation>Override</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\color_wheel.py" line="57" />
+      <source>Auto</source>
+      <translation>Auto</translation>
+    </message>
+  </context>
+  <context>
+    <name>LibraryPathsDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\library_paths_dialog.py" line="112" />
+      <location filename="..\gui\dialogs\library_paths_dialog.py" line="32" />
+      <source>Fixture Libraries</source>
+      <translation>Fixture-Bibliotheken</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\library_paths_dialog.py" line="41" />
+      <source>Your own fixture definitions. Files in these directories are found by the fixture browser and win over the shipped definitions of the same fixture (GDTF wins over .qxf either way). Leave a field empty to use the per-user default.</source>
+      <translation>Eigene Fixture-Definitionen. Der Fixture-Browser findet sie in diesen Verzeichnissen; sie haben Vorrang vor den mitgelieferten (GDTF immer vor .qxf). Leer = Standardverzeichnis.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\library_paths_dialog.py" line="54" />
+      <source>GDTF directory</source>
+      <translation>GDTF-Verzeichnis</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\library_paths_dialog.py" line="58" />
+      <source>QXF directory</source>
+      <translation>QXF-Verzeichnis</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\library_paths_dialog.py" line="77" />
+      <source>Browse...</source>
+      <translation>Durchsuchen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\library_paths_dialog.py" line="88" />
+      <source>Choose directory</source>
+      <translation>Verzeichnis wählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\library_paths_dialog.py" line="114" />
+      <source>Cannot create {0}:
+{1}</source>
+      <translation>{0} kann nicht angelegt werden:
+{1}</translation>
+    </message>
+  </context>
+  <context>
+    <name>LightBlockWidget</name>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2048" />
+      <source>Stretch Block</source>
+      <translation>Block strecken</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2050" />
+      <source>Trim Block</source>
+      <translation>Block trimmen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2093" />
+      <source>Dimmer</source>
+      <translation>Dimmer</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2094" />
+      <source>Colour</source>
+      <translation>Farb</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2095" />
+      <source>Movement</source>
+      <translation>Bewegungs</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2096" />
+      <source>Special</source>
+      <translation>Spezial</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2101" />
+      <source>Edit {0} Block...</source>
+      <translation>{0}-Block bearbeiten...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2108" />
+      <source>Delete {0} Block</source>
+      <translation>{0}-Block löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2116" />
+      <source>Set Name...</source>
+      <translation>Name festlegen...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2125" />
+      <source>Copy Effect</source>
+      <translation>Effekt kopieren</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2131" />
+      <source>Copy {0} Effects</source>
+      <translation>{0} Effekte kopieren</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2138" />
+      <source>Save as Riff...</source>
+      <translation>Als Riff speichern...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2146" />
+      <source>Delete Entire Effect</source>
+      <translation>Ganzen Effekt löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2152" />
+      <source>Delete {0} Effects</source>
+      <translation>{0} Effekte löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2171" />
+      <source>Error</source>
+      <translation>Fehler</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2172" />
+      <source>Riff library not available. Cannot save riff.</source>
+      <translation>Riff-Bibliothek nicht verfügbar. Riff nicht gespeichert.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2203" />
+      <source>Set Effect Name</source>
+      <translation>Effektnamen festlegen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2204" />
+      <source>Enter name for this effect block:</source>
+      <translation>Name des Effektblocks:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2405" />
+      <source>No blocks in selection</source>
+      <translation>Keine Blöcke in der Auswahl</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2411" />
+      <source>Delete Block</source>
+      <translation>Block löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2413" />
+      <source>Delete {0} Blocks</source>
+      <translation>{0} Blöcke löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_block_widget.py" line="2418" />
+      <source>Cancel</source>
+      <translation>Abbrechen</translation>
+    </message>
+  </context>
+  <context>
+    <name>LightLaneWidget</name>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="28" />
+      <source>Paste 1 Effect</source>
+      <translation>1 Effekt einfügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="31" />
+      <source>Paste {0} Effects</source>
+      <translation>{0} Effekte einfügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="846" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="41" />
+      <source>Paste Effect</source>
+      <translation>Effekt einfügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="214" />
+      <source>Delete lane</source>
+      <translation>Lane löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="260" />
+      <source>TARGETS ↓</source>
+      <translation>ZIELE ↓</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="273" />
+      <source>+ BLOCK</source>
+      <translation>+ BLOCK</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="287" />
+      <source>Snap</source>
+      <translation>Einrasten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="328" />
+      <source>{0} FIX</source>
+      <translation>{0} FIX</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="418" />
+      <source>DIM</source>
+      <translation>DIM</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="420" />
+      <source>COL</source>
+      <translation>COL</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="422" />
+      <source>MOV</source>
+      <translation>MOV</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="424" />
+      <source>SPC</source>
+      <translation>SPC</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="583" />
+      <source>Add Block</source>
+      <translation>Block hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="602" />
+      <source>Delete Block</source>
+      <translation>Block löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="708" />
+      <source>No targets</source>
+      <translation>Keine Ziele</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="930" />
+      <source>Incompatible Riff</source>
+      <translation>Inkompatibles Riff</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="931" />
+      <source>Cannot drop riff '{0}' on this lane.
+{1}</source>
+      <translation>Riff '{0}' passt nicht auf diese Lane.
+{1}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\light_lane_widget.py" line="959" />
+      <source>Insert Riff: {0}</source>
+      <translation>Riff einfügen: {0}</translation>
+    </message>
+  </context>
+  <context>
+    <name>LiveTab</name>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="110" />
+      <source>White</source>
+      <translation>Weiß</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="112" />
+      <source>Amber</source>
+      <translation>Amber</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="114" />
+      <source>Red</source>
+      <translation>Rot</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="116" />
+      <source>Magenta</source>
+      <translation>Magenta</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="118" />
+      <source>Cyan</source>
+      <translation>Cyan</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="120" />
+      <source>Blue</source>
+      <translation>Blau</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="122" />
+      <source>Green</source>
+      <translation>Grün</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="124" />
+      <source>Red / Cyan</source>
+      <translation>Rot / Cyan</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="126" />
+      <source>Mag / Amber</source>
+      <translation>Mag / Amber</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="145" />
+      <source>SNAP</source>
+      <translation>SNAP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="146" />
+      <source>0.5 s</source>
+      <translation>0,5 s</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="147" />
+      <source>2 s</source>
+      <translation>2 s</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="148" />
+      <source>4 s</source>
+      <translation>4 s</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="149" />
+      <source>1 BAR</source>
+      <translation>1 TAKT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="150" />
+      <source>4 BARS</source>
+      <translation>4 TAKTE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="200" />
+      <source>Loops</source>
+      <extracomment>Category display order + labels for the EFFECTS pool headers.</extracomment>
+      <translation>Loops</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="201" />
+      <source>Hits</source>
+      <translation>Hits</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="974" />
+      <source>1 fixture</source>
+      <translation>1 Fixture</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="975" />
+      <source>{0} fixtures</source>
+      <translation>{0} Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1040" />
+      <source>{0} - touch to fade the selection to it</source>
+      <translation>{0} - antippen: die Auswahl blendet dorthin</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1081" />
+      <source> OK</source>
+      <translation> OK</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1476" />
+      <source>Mode</source>
+      <translation>Modus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3339" />
+      <location filename="..\gui\tabs\live_tab.py" line="1480" />
+      <source>SHOW</source>
+      <translation>SHOW</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1482" />
+      <source>Run a song from the timeline underneath the live surface · the busk rides on top (busk-on-top merge)</source>
+      <translation>Ein Song aus der Timeline läuft unter dem Live-Busking · der Busk liegt obenauf</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1486" />
+      <source>LIVE</source>
+      <translation>LIVE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1488" />
+      <source>Free-busk: nothing else runs underneath the live surface</source>
+      <translation>Freies Busking: darunter läuft nichts</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1495" />
+      <source>Select</source>
+      <translation>Auswahl</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3014" />
+      <location filename="..\gui\tabs\live_tab.py" line="1503" />
+      <source>No fixture groups yet</source>
+      <translation>Noch keine Fixture-Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1509" />
+      <source>ALL</source>
+      <translation>ALLE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1510" />
+      <source>Select every group</source>
+      <translation>Alle Gruppen auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1518" />
+      <source>ODD/EVEN</source>
+      <translation>ODD/EVEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1519" />
+      <source>Odd/even fixture split arrives with the fixture programmer</source>
+      <translation>Odd/Even kommt mit dem Fixture-Programmer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1528" />
+      <source>CLEAR SEL</source>
+      <translation>CLEAR SEL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1529" />
+      <source>Clear the current group selection</source>
+      <translation>Aktuelle Gruppenauswahl aufheben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1569" />
+      <source>Song</source>
+      <translation>Song</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1575" />
+      <source>The song the busk rides over (setlist order, then extras)</source>
+      <translation>Song unter dem Busk (Setlist-Reihenfolge, dann weitere)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1683" />
+      <location filename="..\gui\tabs\live_tab.py" line="1581" />
+      <source>PLAY</source>
+      <translation>PLAY</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1588" />
+      <source>Start / stop the selected song under the busk surface</source>
+      <translation>Gewählten Song unter dem Busk starten / stoppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1597" />
+      <source>Song position / total</source>
+      <translation>Song-Position / gesamt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1602" />
+      <source>No song to play - open a project with songs</source>
+      <translation>Kein Song - ein Projekt mit Songs öffnen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1682" />
+      <source>STOP</source>
+      <translation>STOP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1686" />
+      <source>No songs in this project</source>
+      <translation>Keine Songs in diesem Projekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1703" />
+      <source>Fade</source>
+      <translation>Fade</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1717" />
+      <source>Touch a palette · selection fades to it over this time</source>
+      <translation>Palette antippen · Auswahl blendet in dieser Zeit über</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1950" />
+      <location filename="..\gui\tabs\live_tab.py" line="1731" />
+      <source>SYNC INT</source>
+      <translation>SYNC INT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1952" />
+      <location filename="..\gui\tabs\live_tab.py" line="1736" />
+      <source>Internal tempo (TAP). ARM follows incoming SMPTE timecode; MIDI clock and MTC come in a later version</source>
+      <translation>Internes Tempo (TAP). ARM folgt eingehendem SMPTE-Timecode; MIDI Clock und MTC kommen in einer späteren Version</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1746" />
+      <source>Last received SMPTE timecode</source>
+      <translation>Zuletzt empfangener SMPTE-Timecode</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1765" />
+      <source>Audio input carrying the LTC/SMPTE signal</source>
+      <translation>Audioeingang für LTC/SMPTE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1971" />
+      <location filename="..\gui\tabs\live_tab.py" line="1772" />
+      <source>ARM</source>
+      <translation>ARM</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1779" />
+      <source>Follow incoming SMPTE timecode (songs with an SMPTE trigger fire at their start time)</source>
+      <translation>SMPTE-Timecode folgen (Songs mit SMPTE-Trigger starten zur Startzeit)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1792" />
+      <source>Tempo</source>
+      <translation>Tempo</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1799" />
+      <source>Tempo reference for rate controls (strobe rate, rudiments)</source>
+      <translation>Tempo für Strobe-Rate und Rudiments</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1804" />
+      <source>TAP</source>
+      <translation>TAP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1810" />
+      <source>Tap in time to set the tempo</source>
+      <translation>Im Takt tippen, um das Tempo zu setzen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1815" />
+      <source>RESET</source>
+      <translation>RESET</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1821" />
+      <source>Reset the tempo to {0:.0f} BPM and clear the tap history</source>
+      <translation>Tempo auf {0:.0f} BPM zurücksetzen, Taps vergessen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1880" />
+      <source>OUT OFF</source>
+      <translation>OUT AUS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1883" />
+      <source>No DMX is being sent · enable ArtNet output (topbar chip) to stream the merged look to the rig and the visualizer</source>
+      <translation>Es wird kein DMX gesendet · oben OUTPUT einschalten, um den Look an Rig und Visualizer zu senden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1900" />
+      <source>U{0} -&gt; ArtNet universe {1}</source>
+      <translation>U{0} -&gt; ArtNet-Universum {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1902" />
+      <source> · configured {0}</source>
+      <translation> · konfiguriert {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1908" />
+      <source>* some universes are configured for E1.31 / DMX USB - native output is ArtNet-only for now; those settings are honoured in the QLC+ export</source>
+      <translation>* einige Universen stehen auf E1.31 / DMX USB - die App selbst sendet vorerst nur ArtNet; im QLC+-Export gelten diese Einstellungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1932" />
+      <location filename="..\gui\tabs\live_tab.py" line="1926" />
+      <source>SYNC LTC</source>
+      <translation>SYNC LTC</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1928" />
+      <source>SYNC LTC · FW</source>
+      <translation>SYNC LTC · FW</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1930" />
+      <source>SYNC LTC · NO SIG</source>
+      <translation>SYNC LTC · KEIN SIG</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1935" />
+      <source>Chasing incoming SMPTE timecode</source>
+      <translation>Folgt dem SMPTE-Timecode</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1938" />
+      <source> · last {0}</source>
+      <translation> · zuletzt {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1941" />
+      <source> · signal lost, freewheeling</source>
+      <translation> · Signal verloren, Freewheel</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1944" />
+      <source> · no signal</source>
+      <translation> · kein Signal</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1970" />
+      <source>CHASING</source>
+      <translation>CHASE LÄUFT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2003" />
+      <location filename="..\gui\tabs\live_tab.py" line="1982" />
+      <source>Default input</source>
+      <translation>Standardeingang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2182" />
+      <source>Colour palettes</source>
+      <translation>Farbpaletten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2203" />
+      <source>Song Palette</source>
+      <translation>Song-Palette</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2205" />
+      <source>Song palettes come in a later version</source>
+      <translation>Song-Paletten kommen in einer späteren Version</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2207" />
+      <source>Picker</source>
+      <translation>Picker</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2209" />
+      <source>The colour picker comes in a later version</source>
+      <translation>Der Farbwähler kommt in einer späteren Version</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2211" />
+      <source>+ REC</source>
+      <translation>+ REC</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2213" />
+      <source>Capture the current look as a palette (comes in a later version)</source>
+      <translation>Aktuellen Look als Palette aufnehmen (kommt in einer späteren Version)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2228" />
+      <source>Colour FX</source>
+      <translation>Farb-FX</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2551" />
+      <location filename="..\gui\tabs\live_tab.py" line="2229" />
+      <source>Applies to: selection</source>
+      <translation>Gilt für: Auswahl</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2239" />
+      <source>{0} · cycles the colour on the selected groups · overrides the swatch · touch again to release</source>
+      <translation>{0} · Farblauf auf den gewählten Gruppen · überschreibt die Farbe · nochmal antippen: Release</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2270" />
+      <source>Position palettes</source>
+      <translation>Positionspaletten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2303" />
+      <location filename="..\gui\tabs\live_tab.py" line="2271" />
+      <source>Movers only</source>
+      <translation>Nur Mover</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2273" />
+      <source>Presets</source>
+      <translation>Presets</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2281" />
+      <source>Marks</source>
+      <translation>Marker</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2302" />
+      <source>Movement shapes</source>
+      <translation>Bewegungsformen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2312" />
+      <source>Size</source>
+      <translation>Größe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2322" />
+      <source>Orbit radius {0:g} m around the held position</source>
+      <translation>Umlaufradius {0:g} m um die gehaltene Position</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2339" />
+      <source>Stagger</source>
+      <translation>Versatz</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2344" />
+      <source>Spread the heads around the shape's cycle · 0 moves them in unison, 100 fans them evenly</source>
+      <translation>Köpfe über die Form verteilen · 0 = gleichzeitig, 100 = gleichmäßig gefächert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2360" />
+      <source>{0} · loops on the selected mover groups, anchored at each group's held position (CENTRE when none is held) · touch again to release</source>
+      <translation>{0} · läuft auf den gewählten Movern um ihre gehaltene Position (sonst CENTRE) · nochmal antippen: Release</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2383" />
+      <source>NO MOVER GROUP SELECTED · SHAPES RUN ON SELECTED MOVERS</source>
+      <translation>KEINE MOVER GEWÄHLT · FORMEN LAUFEN NUR AUF MOVERN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2414" />
+      <source>target {0:.1f} / {1:.1f} / {2:.1f} m</source>
+      <translation>Ziel {0:.1f} / {1:.1f} / {2:.1f} m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2418" />
+      <source>each mover derives its own target</source>
+      <translation>jeder Mover hat sein eigenes Ziel</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2423" />
+      <source>{0} · computed from the stage setup · {1} · touch to point the selected movers at it</source>
+      <translation>{0} · aus dem Bühnen-Setup berechnet · {1} · antippen richtet die gewählten Mover aus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2434" />
+      <source>No marks yet · add spike marks on the Stage tab</source>
+      <translation>Noch keine Marker · im Tab Bühne anlegen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2443" />
+      <source>{0} · stage {1:.1f} / {2:.1f} / {3:.1f} m · touch to point the selected movers at it</source>
+      <translation>{0} · Bühne {1:.1f} / {2:.1f} / {3:.1f} m · antippen richtet die gewählten Mover aus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2488" />
+      <source>Intensity FX</source>
+      <translation>Dimmer-FX</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2490" />
+      <source>Selection</source>
+      <translation>Auswahl</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2513" />
+      <source>No intensity FX · bundled riffs missing</source>
+      <translation>Keine Dimmer-FX · mitgelieferte Riffs fehlen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2520" />
+      <source>{0} · {1} · dimmer-only, loops on the selected groups · touch again to release</source>
+      <translation>{0} · {1} · nur Dimmer, läuft auf den gewählten Gruppen · nochmal antippen: Release</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2536" />
+      <source>NO GROUP SELECTED · INTENSITY FX RUN ON SELECTED GROUPS</source>
+      <translation>KEINE GRUPPE GEWÄHLT · DIMMER-FX BRAUCHEN EINE GRUPPE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2550" />
+      <source>Effects</source>
+      <translation>Effekte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2570" />
+      <source>Scenes</source>
+      <translation>Szenen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2571" />
+      <source>Whole rig</source>
+      <translation>Ganzes Rig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2649" />
+      <source>{0} · {1} + {2} · sets the intensity FX and movement shape on the selected groups · touch again to release</source>
+      <translation>{0} · {1} + {2} · setzt Dimmer-FX und Bewegungsform der gewählten Gruppen · nochmal antippen: Release</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2667" />
+      <source>No scenes yet · predefined looks arrive later</source>
+      <translation>Noch keine Szenen · fertige Looks kommen später</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2722" />
+      <source>NO GROUP SELECTED · PICK GROUPS, THEN TOUCH A COLOUR</source>
+      <translation>ERST GRUPPEN WÄHLEN, DANN EINE FARBE ANTIPPEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2733" />
+      <source>NO GROUP SELECTED · PICK GROUPS, THEN TOUCH A COLOUR FX</source>
+      <translation>ERST GRUPPEN WÄHLEN, DANN EINEN FARB-FX ANTIPPEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2751" />
+      <source>NO GROUP SELECTED · PICK GROUPS, THEN TOUCH AN EFFECT</source>
+      <translation>ERST GRUPPEN WÄHLEN, DANN EINEN EFFEKT ANTIPPEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2772" />
+      <source>NO GROUP SELECTED · PICK GROUPS, THEN TOUCH A POSITION</source>
+      <translation>ERST GRUPPEN WÄHLEN, DANN EINE POSITION ANTIPPEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2845" />
+      <source>Active playbacks</source>
+      <translation>Aktive Playbacks</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2855" />
+      <source>NOTHING ELSE RUNNING</source>
+      <translation>SONST LÄUFT NICHTS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2862" />
+      <source>Running effects and scenes, the newest on top</source>
+      <translation>Laufende Effekte und Szenen, die neuesten oben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2872" />
+      <source>Next up</source>
+      <translation>Next Up</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2876" />
+      <source>QUEUE</source>
+      <translation>QUEUE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2883" />
+      <source>Latch, then touch an EFFECTS or SCENES cell to stage it in NEXT UP instead of firing it live · unlatch to fire live again (colour swatches always fire live)</source>
+      <translation>Einschalten, dann EFFEKT oder SZENE antippen: landet in NEXT UP statt live · ausschalten für live (Farben gehen immer live)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2899" />
+      <source>QUEUE EMPTY · LATCH QUEUE THEN TOUCH A PALETTE</source>
+      <translation>QUEUE LEER · ERST QUEUE, DANN PALETTE ANTIPPEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2907" />
+      <source>GO</source>
+      <translation>GO</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2912" />
+      <source>Fire the first NEXT UP item live</source>
+      <translation>Ersten NEXT-UP-Eintrag live auslösen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2919" />
+      <source>Strobe</source>
+      <translation>Strobe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2926" />
+      <source>STROBE</source>
+      <translation>STROBE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2932" />
+      <source>Toggle the strobe effect on the rig</source>
+      <translation>Strobe auf dem Rig ein-/ausschalten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2941" />
+      <source>STROBE KILL</source>
+      <translation>STROBE KILL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2946" />
+      <source>Force the strobe off</source>
+      <translation>Strobe sofort aus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2951" />
+      <source>HOLD LOOK</source>
+      <translation>HOLD LOOK</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2957" />
+      <source>Latch the current look (keep the song from taking it back)</source>
+      <translation>Aktuellen Look halten, auch wenn der Song ihn ändern will</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2963" />
+      <source>RELEASE ALL</source>
+      <translation>RELEASE ALL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2970" />
+      <source>Panic release: clear the programmer and the running playbacks (the NEXT UP queue is kept)</source>
+      <translation>Alles loslassen: Programmer und Playbacks leeren (die NEXT-UP-Queue bleibt)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="2999" />
+      <source>Playbacks · submasters</source>
+      <translation>Playbacks · Submaster</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3004" />
+      <source>GRAND + one fader per group · FLASH is momentary</source>
+      <translation>GRAND + ein Fader pro Gruppe · FLASH wirkt, solange gedrückt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3037" />
+      <source>GRAND</source>
+      <translation>GRAND</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3052" />
+      <source>DBO</source>
+      <translation>DBO</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3057" />
+      <source>Dead blackout - zero all output</source>
+      <translation>Dead Blackout - gesamter Output auf null</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3111" />
+      <source>FLASH</source>
+      <translation>FLASH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3116" />
+      <source>Flash {0} to full while held</source>
+      <translation>{0} auf voll, solange gedrückt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3341" />
+      <source>Show mode · pinned</source>
+      <translation>Show-Modus · angepinnt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3346" />
+      <source>DIM</source>
+      <extracomment>Running/queued row kind -&gt; tag caption.</extracomment>
+      <translation>DIM</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3347" />
+      <source>SHAPE</source>
+      <translation>SHAPE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3348" />
+      <source>SCENE</source>
+      <translation>SZENE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3349" />
+      <source>FX</source>
+      <translation>FX</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3359" />
+      <source>{0} · PAUSED</source>
+      <translation>{0} · PAUSIERT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3363" />
+      <source>RESUME</source>
+      <translation>WEITER</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3364" />
+      <source>PAUSE</source>
+      <translation>PAUSE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3366" />
+      <source>Freeze this playback at its current look</source>
+      <translation>Dieses Playback im aktuellen Look einfrieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3374" />
+      <source>KILL</source>
+      <translation>KILL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3375" />
+      <source>Remove this playback and clear its staged state</source>
+      <translation>Dieses Playback beenden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3389" />
+      <source>Remove this item from the queue</source>
+      <translation>Aus der Queue entfernen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3444" />
+      <source>PROGRAMMER: {0} · {1}</source>
+      <translation>PROGRAMMER: {0} · {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3448" />
+      <source>PROGRAMMER: {0} · NO COLOUR</source>
+      <translation>PROGRAMMER: {0} · KEINE FARBE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3453" />
+      <source>PROGRAMMER: {0} (HELD) · RELEASE TO SHOW</source>
+      <translation>PROGRAMMER: {0} (GEHALTEN) · MIT RELEASE ZURÜCK ZUR SHOW</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3457" />
+      <source>PROGRAMMER: EMPTY · SELECT A GROUP · TOUCH A PALETTE</source>
+      <translation>PROGRAMMER: LEER · GRUPPE WÄHLEN · PALETTE ANTIPPEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3463" />
+      <source> · SCENE: {0}</source>
+      <translation> · SZENE: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3472" />
+      <source> · SHAPE: {0}</source>
+      <translation> · SHAPE: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3479" />
+      <source> · DIM: {0}</source>
+      <translation> · DIM: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="3492" />
+      <source> · POS: {0}</source>
+      <translation> · POS: {0}</translation>
+    </message>
+    <message>
+      <source>Tempo reference: internal (TAP). External sync - MIDI clock, MTC, LTC - arrives with the sync engine and will slave the clock shown here</source>
+      <translation type="vanished">Tempo-Referenz: intern (TAP). Externer Sync - MIDI Clock, MTC, LTC - kommt mit der Sync-Engine und führt dann die hier gezeigte Clock nach</translation>
+    </message>
+    <message>
+      <source>Song palettes arrive with the show-link pass</source>
+      <translation type="vanished">Song-Paletten kommen mit dem Show-Link-Schritt</translation>
+    </message>
+    <message>
+      <source>Colour picker wheel arrives with the picker pass</source>
+      <translation type="vanished">Das Farbrad kommt mit dem Picker-Schritt</translation>
+    </message>
+    <message>
+      <source>Capture the current look as a palette (stage 7)</source>
+      <translation type="vanished">Aktuellen Look als Palette aufnehmen (Stufe 7)</translation>
+    </message>
+    <message>
+      <source>Fired effects and scenes stack here; actual output arrives with the engine pass</source>
+      <translation type="vanished">Ausgelöste Effekte und Szenen stapeln sich hier; die echte Ausgabe kommt mit dem Engine-Schritt</translation>
+    </message>
+    <message>
+      <source>Show mode · pinned · no engine yet</source>
+      <translation type="vanished">Show-Modus · angeheftet · noch keine Engine</translation>
+    </message>
+    <message>
+      <source>Pause flag only - actual output pause arrives with the engine pass</source>
+      <translation type="vanished">Nur Pausen-Flag - echtes Pausieren der Ausgabe kommt mit dem Engine-Schritt</translation>
+    </message>
+    <message>
+      <source>Run a predefined show underneath the live surface · the busk rides on top (busk-on-top merge)</source>
+      <translation type="vanished">Eine vordefinierte Show unter der Live-Oberfläche laufen lassen · der Busk liegt darüber (Busk-on-top-Merge)</translation>
+    </message>
+    <message>
+      <source>Show</source>
+      <translation type="vanished">Show</translation>
+    </message>
+    <message>
+      <source>Start / stop the selected show under the busk surface</source>
+      <translation type="vanished">Gewählte Show unter der Busk-Oberfläche starten / stoppen</translation>
+    </message>
+    <message>
+      <source>Show position / total</source>
+      <translation type="vanished">Show-Position / gesamt</translation>
+    </message>
+    <message>
+      <source>No show transport - open a project with songs</source>
+      <translation type="vanished">Kein Show-Transport - ein Projekt mit Songs öffnen</translation>
+    </message>
+    <message>
+      <source>Latch the current look (block the show from taking it back)</source>
+      <translation type="vanished">Aktuellen Look einrasten (verhindert, dass die Show ihn zurückholt)</translation>
+    </message>
+  </context>
+  <context>
+    <name>Locking</name>
+    <message>
+      <location filename="..\timeline_ui\locking.py" line="19" />
+      <source>Song is locked · unlock to edit</source>
+      <translation>Song ist gesperrt · zum Bearbeiten entsperren</translation>
+    </message>
+  </context>
+  <context>
+    <name>MainWindow</name>
+    <message>
+      <location filename="..\gui\gui.py" line="110" />
+      <source>untitled</source>
+      <translation>unbenannt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="114" />
+      <source>no project loaded</source>
+      <translation>kein Projekt geladen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="119" />
+      <source>Unsaved changes · Ctrl+S saves</source>
+      <translation>Ungespeicherte Änderungen · Strg+S speichert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="159" />
+      <location filename="..\gui\gui.py" line="129" />
+      <source>ON</source>
+      <translation>AN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="133" />
+      <source>DMX output is streaming (native ArtNet)</source>
+      <translation>DMX-Output sendet (natives ArtNet)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="136" />
+      <source>Click to disable DMX output</source>
+      <translation>Klicken schaltet den DMX-Output aus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="168" />
+      <location filename="..\gui\gui.py" line="138" />
+      <source>OFF</source>
+      <translation>AUS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="142" />
+      <source>DMX output is off (native ArtNet)</source>
+      <translation>DMX-Output ist aus (natives ArtNet)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="143" />
+      <source>Click to enable DMX output</source>
+      <translation>Klicken schaltet den DMX-Output ein</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="156" />
+      <source>Visualizer feed: {0} viewer(s) connected</source>
+      <translation>Visualizer-Feed: {0} Viewer verbunden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="163" />
+      <source>Visualizer feed running · no viewer connected yet</source>
+      <translation>Visualizer-Feed läuft · kein Viewer verbunden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="164" />
+      <source>STOP</source>
+      <translation>STOP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="166" />
+      <source>Stop the visualizer feed (the viewer window stays open)</source>
+      <translation>Visualizer-Feed stoppen (das Viewer-Fenster bleibt offen)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="171" />
+      <source>Visualizer feed: off</source>
+      <translation>Visualizer-Feed: aus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="172" />
+      <source>OPEN</source>
+      <translation>ÖFFNEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="174" />
+      <source>Launch the standalone visualizer and start its feed</source>
+      <translation>Visualizer starten und Feed einschalten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="240" />
+      <source>Auto mode is sending DMX. Stop Auto mode to switch the output off.</source>
+      <translation>Der Auto-Modus sendet DMX. Zuerst den Auto-Modus stoppen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="286" />
+      <source>Launch Error</source>
+      <translation>Startfehler</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="287" />
+      <source>Failed to launch Visualizer:
+{0}</source>
+      <translation>Visualizer konnte nicht gestartet werden:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="553" />
+      <source>Set the setlist sync mode to SMPTE on the Structure tab before arming the chase</source>
+      <translation>Zuerst im Tab Struktur den Sync-Modus der Setlist auf SMPTE stellen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="575" />
+      <source>LTC input could not be opened - check the sync device in the Structure tab</source>
+      <translation>LTC-Eingang nicht verfügbar - Sync-Gerät im Tab Struktur prüfen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="863" />
+      <source>Edit</source>
+      <translation>Bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="870" />
+      <source>Undo</source>
+      <translation>Rückgängig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="876" />
+      <source>Redo</source>
+      <translation>Wiederholen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="907" />
+      <source>The song "{0}" is locked: unlock it to undo or redo.</source>
+      <translation>Der Song "{0}" ist gesperrt. Zuerst entsperren.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="996" />
+      <source>OUTPUT is off: another project was opened. Switch it on to send DMX to the rig.</source>
+      <translation>OUTPUT ist aus, weil ein anderes Projekt geöffnet wurde. Zum Senden wieder einschalten.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1849" />
+      <location filename="..\gui\gui.py" line="1164" />
+      <source>Recover unsaved changes</source>
+      <translation>Ungespeicherte Änderungen wiederherstellen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1165" />
+      <source>Unsaved changes from your last session were found.
+
+Recover them?</source>
+      <translation>Es gibt ungespeicherte Änderungen aus der letzten Sitzung.
+
+Wiederherstellen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1270" />
+      <source>Auto Mode</source>
+      <translation>Auto-Modus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1465" />
+      <source>Language</source>
+      <translation>Sprache</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1487" />
+      <source>The language changes at the next start.</source>
+      <translation>Die Sprache wechselt beim nächsten Start.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1513" />
+      <source>Untitled project</source>
+      <translation>Unbenanntes Projekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1514" />
+      <source>"{0}" has changes that are not saved.
+
+Save them?</source>
+      <translation>"{0}" hat ungespeicherte Änderungen.
+
+Speichern?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1520" />
+      <source>Unsaved Changes</source>
+      <translation>Ungespeicherte Änderungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1525" />
+      <source>Don't Save</source>
+      <translation>Nicht speichern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1552" />
+      <source>Save Project</source>
+      <translation>Projekt speichern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2740" />
+      <location filename="..\gui\gui.py" line="2236" />
+      <location filename="..\gui\gui.py" line="1693" />
+      <location filename="..\gui\gui.py" line="1569" />
+      <source>Success</source>
+      <translation>Erfolg</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1694" />
+      <location filename="..\gui\gui.py" line="1570" />
+      <source>Project saved to {0}</source>
+      <translation>Projekt gespeichert unter {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2843" />
+      <location filename="..\gui\gui.py" line="2774" />
+      <location filename="..\gui\gui.py" line="2750" />
+      <location filename="..\gui\gui.py" line="2245" />
+      <location filename="..\gui\gui.py" line="1915" />
+      <location filename="..\gui\gui.py" line="1701" />
+      <location filename="..\gui\gui.py" line="1578" />
+      <source>Error</source>
+      <translation>Fehler</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1702" />
+      <location filename="..\gui\gui.py" line="1579" />
+      <source>The project could not be saved: {0}</source>
+      <translation>Projekt konnte nicht gespeichert werden: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1639" />
+      <source>File missing</source>
+      <translation>Datei fehlt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1640" />
+      <source>The file no longer exists:
+{0}</source>
+      <translation>Die Datei existiert nicht mehr:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1815" />
+      <location filename="..\gui\gui.py" line="1784" />
+      <location filename="..\gui\gui.py" line="1649" />
+      <source>Opening Project</source>
+      <translation>Projekt wird geöffnet</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1816" />
+      <location filename="..\gui\gui.py" line="1785" />
+      <location filename="..\gui\gui.py" line="1649" />
+      <source>Opening file...</source>
+      <translation>Datei wird geöffnet...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1675" />
+      <source>Save Project As</source>
+      <translation>Projekt speichern unter</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1719" />
+      <source>No Templates</source>
+      <translation>Keine Vorlagen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1720" />
+      <source>No starter rigs found (demos/rigs/ is missing).</source>
+      <translation>Keine Starter-Rigs gefunden (demos/rigs/ fehlt).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1725" />
+      <source>New Project from Template</source>
+      <translation>Neues Projekt aus Vorlage</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1729" />
+      <source>Choose a starter rig:</source>
+      <translation>Starter-Rig wählen:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1733" />
+      <source>{0}  ({1} fixtures)
+    {2}</source>
+      <translation>{0}  ({1} Fixtures)
+    {2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1741" />
+      <source>Include the ready-to-play demo show + audio clip</source>
+      <translation>Spielfertige Demo-Show mit Audioclip mitnehmen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1758" />
+      <source>Create Project From Template</source>
+      <translation>Projekt aus Vorlage anlegen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1774" />
+      <source>Template Failed</source>
+      <translation>Vorlage fehlgeschlagen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1775" />
+      <source>Could not create the project:
+{0}</source>
+      <translation>Das Projekt konnte nicht angelegt werden:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1799" />
+      <source>Open Project</source>
+      <translation>Projekt öffnen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1842" />
+      <source>Reading the project...</source>
+      <translation>Projekt wird gelesen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1850" />
+      <source>Autosaved changes newer than this project were found, from a session that did not save.
+
+Recover them?</source>
+      <translation>Es gibt automatisch gesicherte Änderungen, die neuer sind als dieses Projekt.
+
+Wiederherstellen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2228" />
+      <location filename="..\gui\gui.py" line="1872" />
+      <source>Updating tabs...</source>
+      <translation>Tabs werden aktualisiert...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2231" />
+      <location filename="..\gui\gui.py" line="1885" />
+      <source>Done</source>
+      <translation>Fertig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1916" />
+      <source>Failed to load {0}:
+{1}</source>
+      <translation>{0} konnte nicht geladen werden:
+{1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1992" />
+      <source>GDTF Share: fetched {0} fixture definition(s) ({1}) - the visualizer uses them on next open</source>
+      <translation>GDTF Share: {0} Fixture-Definition(en) geladen ({1}) - im Visualizer ab dem nächsten Öffnen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2011" />
+      <source>Morph to Venue</source>
+      <translation>Auf Venue morphen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2012" />
+      <source>The open project has no songs to morph. Open the show you want to take to another venue first.</source>
+      <translation>Das geöffnete Projekt hat keine Songs. Zuerst die Show öffnen, die auf eine andere Venue soll.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2073" />
+      <source>Import Legacy CSV Songs</source>
+      <translation>Alte CSV-Songs importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2094" />
+      <source>No Folder</source>
+      <translation>Kein Ordner</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2095" />
+      <source>The chosen folder does not exist.</source>
+      <translation>Der gewählte Ordner existiert nicht.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2114" />
+      <location filename="..\gui\gui.py" line="2102" />
+      <source>No Legacy Songs</source>
+      <translation>Keine alten Songs</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2103" />
+      <source>Could not read the folder:
+{0}</source>
+      <translation>Der Ordner konnte nicht gelesen werden:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2115" />
+      <source>No CSV songs found in:
+{0}
+
+(Songs already in the project are skipped.)</source>
+      <translation>Keine CSV-Songs gefunden in:
+{0}
+
+(Songs, die schon im Projekt sind, zählen nicht.)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2119" />
+      <source> (and {0} more)</source>
+      <translation> (und {0} weitere)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2122" />
+      <source>Legacy CSV Songs Found</source>
+      <translation>Alte CSV-Songs gefunden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2123" />
+      <source>Found {0} song CSV file(s) in:
+{1}
+
+that are not in the project: {2}{3}
+
+Import them into the project? (Save the project afterwards to keep them.)</source>
+      <translation>{0} Song-CSV-Datei(en) in:
+{1}
+
+sind nicht im Projekt: {2}{3}
+
+Importieren? (Danach das Projekt speichern.)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2149" />
+      <source>Songs Imported</source>
+      <translation>Songs importiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2150" />
+      <source>Imported {0} legacy CSV song(s) into the project.
+Save the project to keep them.</source>
+      <translation>{0} alte CSV-Song(s) importiert.
+Zum Behalten das Projekt speichern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2183" />
+      <source>Importing '{0}' closes the open project and starts a new one with the imported fixtures.</source>
+      <translation>Der Import von '{0}' schließt das offene Projekt und legt ein neues mit den importierten Fixtures an.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2189" />
+      <source>Importing '{0}' closes the open project and starts a new one with the imported fixtures. The open project's file is not changed.
+
+Import?</source>
+      <translation>Der Import von '{0}' schließt das offene Projekt und legt ein neues mit den importierten Fixtures an. Die Datei des offenen Projekts bleibt unverändert.
+
+Importieren?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2191" />
+      <source>Replace Open Project?</source>
+      <translation>Offenes Projekt ersetzen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2202" />
+      <source>Import QLC+ Workspace</source>
+      <translation>QLC+-Workspace importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2205" />
+      <source>All Files</source>
+      <translation>Alle Dateien</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2216" />
+      <source>Importing Workspace</source>
+      <translation>Workspace wird importiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2217" />
+      <source>Parsing QLC+ workspace file...</source>
+      <translation>QLC+-Workspace-Datei wird gelesen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2222" />
+      <source>Importing fixtures and universes...</source>
+      <translation>Fixtures und Universen werden importiert...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2237" />
+      <source>Workspace imported from {0}</source>
+      <translation>Workspace importiert aus {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2246" />
+      <source>Failed to import workspace: {0}</source>
+      <translation>Workspace konnte nicht importiert werden: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2267" />
+      <source>Import Song Structure</source>
+      <translation>Songstruktur importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2269" />
+      <source>Song files</source>
+      <translation>Songdateien</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2518" />
+      <location filename="..\gui\gui.py" line="2389" />
+      <location filename="..\gui\gui.py" line="2278" />
+      <source>Import Failed</source>
+      <translation>Import fehlgeschlagen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2519" />
+      <location filename="..\gui\gui.py" line="2279" />
+      <source>Could not import {0}:
+{1}</source>
+      <translation>{0} konnte nicht importiert werden:
+{1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2285" />
+      <source>Overwrite Song?</source>
+      <translation>Song überschreiben?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2286" />
+      <source>A song named '{0}' already exists in the project.
+
+Overwrite it with the imported one?</source>
+      <translation>Es gibt schon einen Song namens '{0}'.
+
+Mit dem importierten überschreiben?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2594" />
+      <location filename="..\gui\gui.py" line="2559" />
+      <location filename="..\gui\gui.py" line="2488" />
+      <location filename="..\gui\gui.py" line="2307" />
+      <source>Imported</source>
+      <translation>Importiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2308" />
+      <source>Imported song '{0}' from {1}.
+Save the project to keep it.</source>
+      <translation>Song '{0}' aus {1} importiert.
+Zum Behalten das Projekt speichern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2323" />
+      <source>No Song Selected</source>
+      <translation>Kein Song ausgewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2324" />
+      <source>Open a song in the Structure tab before exporting.</source>
+      <translation>Zuerst im Tab Struktur einen Song öffnen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2333" />
+      <source>Export Song Structure</source>
+      <translation>Songstruktur exportieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2626" />
+      <location filename="..\gui\gui.py" line="2347" />
+      <source>Export Failed</source>
+      <translation>Export fehlgeschlagen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2627" />
+      <location filename="..\gui\gui.py" line="2348" />
+      <source>Could not export to {0}:
+{1}</source>
+      <translation>Export nach {0} fehlgeschlagen:
+{1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2631" />
+      <location filename="..\gui\gui.py" line="2353" />
+      <source>Exported</source>
+      <translation>Exportiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2354" />
+      <source>Exported '{0}' to {1}:
+{2}</source>
+      <translation>'{0}' als {1} exportiert:
+{2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2372" />
+      <source>Import Songs from Project</source>
+      <translation>Songs aus Projekt importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2380" />
+      <source>Same Project</source>
+      <translation>Gleiches Projekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2381" />
+      <source>That is the open project: nothing to import.</source>
+      <translation>Das ist das geöffnete Projekt. Nichts zu importieren.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2390" />
+      <source>Could not load {0}:
+{1}</source>
+      <translation>{0} konnte nicht geladen werden:
+{1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2759" />
+      <location filename="..\gui\gui.py" line="2395" />
+      <source>No Songs</source>
+      <translation>Keine Songs</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2396" />
+      <source>{0} contains no songs.</source>
+      <translation>{0} enthält keine Songs.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2404" />
+      <source>Import Songs from {0}</source>
+      <translation>Songs aus {0} importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2408" />
+      <source>Select the songs to import:</source>
+      <translation>Songs zum Importieren auswählen:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2411" />
+      <source>{0} · {1} part(s)</source>
+      <translation>{0} · {1} Teil(e)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2413" />
+      <source>, audio: {0}</source>
+      <translation>, Audio: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2415" />
+      <source>   [name exists]</source>
+      <translation>   [Name existiert]</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2417" />
+      <source>   [missing groups: {0}]</source>
+      <translation>   [fehlende Gruppen: {0}]</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2427" />
+      <source>Rename the imported song</source>
+      <translation>Importierten Song umbenennen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2428" />
+      <source>Overwrite the existing song</source>
+      <translation>Vorhandenen Song überschreiben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2429" />
+      <source>Skip the imported song</source>
+      <translation>Importierten Song überspringen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2430" />
+      <source>If a song name exists:</source>
+      <translation>Wenn der Name schon existiert:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2431" />
+      <source>Copy audio files into this project's bundle</source>
+      <translation>Audiodateien ins Projekt kopieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2464" />
+      <source>- {0}: skipped (name exists)</source>
+      <translation>- {0}: übersprungen (Name existiert)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2472" />
+      <location filename="..\gui\gui.py" line="2468" />
+      <source> as '{0}'</source>
+      <translation> als '{0}'</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2470" />
+      <source>, audio copied</source>
+      <translation>, Audio kopiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2474" />
+      <source>, AUDIO FILE NOT FOUND</source>
+      <translation>, AUDIODATEI NICHT GEFUNDEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2476" />
+      <source>, missing groups: {0}</source>
+      <translation>, fehlende Gruppen: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2479" />
+      <source>Imported {0} song(s) from {1}:
+
+</source>
+      <translation>{0} Song(s) aus {1} importiert:
+
+</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2483" />
+      <source>
+
+Lanes targeting missing groups stay dormant until you re-point them at this project's groups.</source>
+      <translation>
+
+Lanes mit fehlenden Gruppen bleiben inaktiv, bis sie ein neues Ziel haben.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2487" />
+      <source>
+
+Save the project to keep the imported songs.</source>
+      <translation>
+
+Zum Behalten das Projekt speichern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2532" />
+      <location filename="..\gui\gui.py" line="2507" />
+      <source>Import Fixture List</source>
+      <translation>Fixture-Liste importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2509" />
+      <source>Fixture lists</source>
+      <translation>Fixture-Listen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2524" />
+      <source>Nothing to Import</source>
+      <translation>Nichts zu importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2525" />
+      <source>{0} contains no fixtures.</source>
+      <translation>{0} enthält keine Fixtures.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2534" />
+      <source>The project already has {0} fixture(s).
+
+Replace the current rig with the {1} imported fixture(s), or add them to it?</source>
+      <translation>Das Projekt hat schon {0} Fixture(s).
+
+Rig durch die {1} importierten Fixture(s) ersetzen oder sie hinzufügen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2537" />
+      <source>Replace</source>
+      <translation>Ersetzen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2538" />
+      <source>Add</source>
+      <translation>Hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2555" />
+      <source>Imported {0} fixture(s) from {1}.</source>
+      <translation>{0} Fixture(s) aus {1} importiert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2592" />
+      <location filename="..\gui\gui.py" line="2557" />
+      <source>
+
+Warnings:
+- </source>
+      <translation>
+
+Warnungen:
+- </translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2593" />
+      <location filename="..\gui\gui.py" line="2558" />
+      <source>
+
+Save the project to keep the imported rig.</source>
+      <translation>
+
+Zum Behalten das Projekt speichern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2589" />
+      <source>Imported {0} fixture(s) from the lighting table.</source>
+      <translation>{0} Fixture(s) aus der Lichttabelle importiert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2606" />
+      <source>No Fixtures</source>
+      <translation>Keine Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2607" />
+      <source>Add fixtures in the Fixtures tab before exporting a fixture list.</source>
+      <translation>Zuerst im Tab Fixtures Fixtures anlegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2614" />
+      <source>Export Fixture List</source>
+      <translation>Fixture-Liste exportieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2632" />
+      <source>Exported {0} fixture(s) to {1}:
+{2}</source>
+      <translation>{0} Fixture(s) als {1} exportiert:
+{2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2661" />
+      <source>Venue pre-flight incomplete</source>
+      <translation>Venue-Pre-Flight unvollständig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2664" />
+      <source>Continue Anyway</source>
+      <translation>Trotzdem fortfahren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2691" />
+      <source>Creating Workspace</source>
+      <translation>Workspace wird erstellt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2692" />
+      <source>Saving the project...</source>
+      <translation>Projekt wird gespeichert...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2697" />
+      <source>Saving tab data...</source>
+      <translation>Tab-Daten werden gespeichert...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2702" />
+      <source>Generating Virtual Console...</source>
+      <translation>Virtual Console wird generiert...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2705" />
+      <location filename="..\gui\gui.py" line="2703" />
+      <source>Generating QLC+ workspace XML...</source>
+      <translation>QLC+-Workspace-XML wird generiert...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2717" />
+      <source>Done!</source>
+      <translation>Fertig!</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2728" />
+      <source>Workspace created with warnings</source>
+      <translation>Workspace mit Warnungen erstellt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2730" />
+      <source>Workspace created at {0}
+
+{1} warning(s) during export - parts of the show may be missing from the file.</source>
+      <translation>Workspace erstellt unter {0}
+
+{1} Warnung(en) beim Export - Teile der Show fehlen eventuell in der Datei.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2732" />
+      <source>View Warnings</source>
+      <translation>Warnungen anzeigen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2741" />
+      <source>Workspace created at {0}</source>
+      <translation>Workspace erstellt unter {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2751" />
+      <source>Failed to create workspace: {0}</source>
+      <translation>Workspace konnte nicht erstellt werden: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2759" />
+      <source>No songs available to render.</source>
+      <translation>Keine Songs zum Rendern vorhanden.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2774" />
+      <source>Failed to open render dialog: {0}</source>
+      <translation>Render-Dialog konnte nicht geöffnet werden: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2814" />
+      <source>Converted {0} movement block(s) to world targets (save the project to keep them)</source>
+      <translation>Bewegungsblöcke in Weltziele umgewandelt: {0} (zum Behalten das Projekt speichern)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="2844" />
+      <source>Failed to open audio settings: {0}</source>
+      <translation>Audioeinstellungen konnten nicht geöffnet werden: {0}</translation>
+    </message>
+    <message>
+      <source>Importing '{0}' closes the open project and starts a new one with the imported fixtures.
+
+The open project has unsaved changes. They will be lost.
+
+Import anyway?</source>
+      <translation type="vanished">Beim Import von '{0}' wird das offene Projekt geschlossen und ein neues mit den importierten Fixtures begonnen.
+
+Das offene Projekt enthält ungespeicherte Änderungen. Sie gehen verloren.
+
+Trotzdem importieren?</translation>
+    </message>
+    <message>
+      <source>Legacy CSV Shows Found</source>
+      <translation type="vanished">Alte CSV-Shows gefunden</translation>
+    </message>
+    <message>
+      <source>Shows Imported</source>
+      <translation type="vanished">Shows importiert</translation>
+    </message>
+    <message>
+      <source>Import Show Structure</source>
+      <translation type="vanished">Showstruktur importieren</translation>
+    </message>
+    <message>
+      <source>Show files</source>
+      <translation type="vanished">Show-Dateien</translation>
+    </message>
+    <message>
+      <source>Overwrite Show?</source>
+      <translation type="vanished">Show überschreiben?</translation>
+    </message>
+    <message>
+      <source>No Show Selected</source>
+      <translation type="vanished">Keine Show ausgewählt</translation>
+    </message>
+    <message>
+      <source>Open a show in the Structure tab before exporting.</source>
+      <translation type="vanished">Vor dem Export eine Show im Tab Struktur öffnen.</translation>
+    </message>
+    <message>
+      <source>Export Show Structure</source>
+      <translation type="vanished">Showstruktur exportieren</translation>
+    </message>
+    <message>
+      <source>No Shows</source>
+      <translation type="vanished">Keine Shows</translation>
+    </message>
+    <message>
+      <source>{0} contains no shows.</source>
+      <translation type="vanished">{0} enthält keine Shows.</translation>
+    </message>
+    <message>
+      <source>Import Shows from {0}</source>
+      <translation type="vanished">Shows aus {0} importieren</translation>
+    </message>
+    <message>
+      <source>Select the shows to import:</source>
+      <translation type="vanished">Zu importierende Shows auswählen:</translation>
+    </message>
+    <message>
+      <source>Rename the imported show</source>
+      <translation type="vanished">Importierte Show umbenennen</translation>
+    </message>
+    <message>
+      <source>Overwrite the existing show</source>
+      <translation type="vanished">Vorhandene Show überschreiben</translation>
+    </message>
+    <message>
+      <source>Skip the imported show</source>
+      <translation type="vanished">Importierte Show überspringen</translation>
+    </message>
+    <message>
+      <source>If a show name exists:</source>
+      <translation type="vanished">Wenn ein Showname existiert:</translation>
+    </message>
+    <message>
+      <source>Imported {0} show(s) from {1}:
+
+</source>
+      <translation type="vanished">{0} Show(s) aus {1} importiert:
+
+</translation>
+    </message>
+    <message>
+      <source>No shows available to render.</source>
+      <translation type="vanished">Keine Shows zum Rendern vorhanden.</translation>
+    </message>
+    <message>
+      <source>Configuration saved to {0}</source>
+      <translation type="vanished">Konfiguration gespeichert unter {0}</translation>
+    </message>
+    <message>
+      <source>Failed to save configuration: {0}</source>
+      <translation type="vanished">Konfiguration konnte nicht gespeichert werden: {0}</translation>
+    </message>
+    <message>
+      <source>Loading Configuration</source>
+      <translation type="vanished">Konfiguration wird geladen</translation>
+    </message>
+    <message>
+      <source>Parsing configuration...</source>
+      <translation type="vanished">Konfiguration wird gelesen...</translation>
+    </message>
+    <message>
+      <source>No CSV songs found in:
+{0}
+
+(Songs already in the config are skipped.)</source>
+      <translation type="vanished">Keine CSV-Songs gefunden in:
+{0}
+
+(Songs, die bereits in der Konfiguration sind, werden übersprungen.)</translation>
+    </message>
+    <message>
+      <source>Found {0} show CSV file(s) in:
+{1}
+
+that aren't in your config.yaml: {2}{3}
+
+Import them into the config? (You will still need to Save to persist the result.)</source>
+      <translation type="vanished">{0} Show-CSV-Datei(en) gefunden in:
+{1}
+
+die nicht in der config.yaml sind: {2}{3}
+
+In die Konfiguration importieren? (Zum dauerhaften Übernehmen muss danach noch gespeichert werden.)</translation>
+    </message>
+    <message>
+      <source>Imported {0} legacy CSV show(s) into the config.
+Save the config to persist them.</source>
+      <translation type="vanished">{0} alte CSV-Show(s) in die Konfiguration importiert.
+Zum Übernehmen die Konfiguration speichern.</translation>
+    </message>
+    <message>
+      <source>A show named '{0}' already exists in the config.
+
+Overwrite it with the imported one?</source>
+      <translation type="vanished">Eine Show namens '{0}' existiert bereits in der Konfiguration.
+
+Mit der importierten überschreiben?</translation>
+    </message>
+    <message>
+      <source>Imported show '{0}' from {1}.
+Save the config to persist it.</source>
+      <translation type="vanished">Show '{0}' aus {1} importiert.
+Zum Übernehmen die Konfiguration speichern.</translation>
+    </message>
+    <message>
+      <source>Import Shows from Config</source>
+      <translation type="vanished">Shows aus Konfiguration importieren</translation>
+    </message>
+    <message>
+      <source>Same Config</source>
+      <translation type="vanished">Gleiche Konfiguration</translation>
+    </message>
+    <message>
+      <source>That is the currently open config: nothing to import.</source>
+      <translation type="vanished">Das ist die aktuell geöffnete Konfiguration: nichts zu importieren.</translation>
+    </message>
+    <message>
+      <source>Copy audio files into this config's bundle</source>
+      <translation type="vanished">Audiodateien in das Bundle dieser Konfiguration kopieren</translation>
+    </message>
+    <message>
+      <source>
+
+Lanes targeting missing groups stay dormant until you re-point them at this config's groups.</source>
+      <translation type="vanished">
+
+Lanes mit fehlenden Zielgruppen bleiben inaktiv, bis sie auf Gruppen dieser Konfiguration umgestellt werden.</translation>
+    </message>
+    <message>
+      <source>
+
+Save the config to persist the imported shows.</source>
+      <translation type="vanished">
+
+Zum Übernehmen der importierten Shows die Konfiguration speichern.</translation>
+    </message>
+    <message>
+      <source>The config already has {0} fixture(s).
+
+Replace the current rig with the {1} imported fixture(s), or add them to it?</source>
+      <translation type="vanished">Die Konfiguration enthält bereits {0} Fixture(s).
+
+Das aktuelle Rig durch die {1} importierten Fixture(s) ersetzen oder sie hinzufügen?</translation>
+    </message>
+    <message>
+      <source>
+
+Save the config to persist the imported rig.</source>
+      <translation type="vanished">
+
+Zum Übernehmen des importierten Rigs die Konfiguration speichern.</translation>
+    </message>
+    <message>
+      <source>Saving configuration...</source>
+      <translation type="vanished">Konfiguration wird gespeichert...</translation>
+    </message>
+    <message>
+      <source>Converted {0} movement block(s) to world targets (save the config to persist)</source>
+      <translation type="vanished">{0} Bewegungsblock/-blöcke in Weltziele umgewandelt (zum Übernehmen die Konfiguration speichern)</translation>
+    </message>
+    <message>
+      <source>Config files</source>
+      <translation type="vanished">Konfigurationsdateien</translation>
+    </message>
+    <message>
+      <source>Loading fixture definitions...</source>
+      <translation type="vanished">Fixture-Definitionen werden geladen...</translation>
+    </message>
+    <message>
+      <source>Updating Configuration tab...</source>
+      <translation type="vanished">Tab Konfiguration wird aktualisiert...</translation>
+    </message>
+    <message>
+      <source>Updating Fixtures tab...</source>
+      <translation type="vanished">Tab Fixtures wird aktualisiert...</translation>
+    </message>
+    <message>
+      <source>Updating Stage tab...</source>
+      <translation type="vanished">Tab Bühne wird aktualisiert...</translation>
+    </message>
+    <message>
+      <source>Updating Structure tab...</source>
+      <translation type="vanished">Tab Struktur wird aktualisiert...</translation>
+    </message>
+    <message>
+      <source>Updating Shows tab...</source>
+      <translation type="vanished">Tab Shows wird aktualisiert...</translation>
+    </message>
+  </context>
+  <context>
+    <name>MasterTimelineWidget</name>
+    <message>
+      <location filename="..\timeline_ui\master_timeline_widget.py" line="437" />
+      <source>Master Timeline</source>
+      <translation>Master-Timeline</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\master_timeline_widget.py" line="448" />
+      <source>Time: 0.00s | BPM: 120.0 | Zoom: 1.0x</source>
+      <translation>Zeit: 0.00s | BPM: 120.0 | Zoom: 1.0x</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\master_timeline_widget.py" line="497" />
+      <source> | Part: {0}</source>
+      <translation> | Teil: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\master_timeline_widget.py" line="499" />
+      <source>Time: {0:.2f}s | BPM: {1:.1f} | Zoom: {2:.1f}x{3}</source>
+      <translation>Zeit: {0:.2f}s | BPM: {1:.1f} | Zoom: {2:.1f}x{3}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\master_timeline_widget.py" line="570" />
+      <source>Parts</source>
+      <translation>Teile</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\master_timeline_widget.py" line="589" />
+      <source>Master</source>
+      <translation>Master</translation>
+    </message>
+  </context>
+  <context>
+    <name>MorphPatchbay</name>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="71" />
+      <source>INTENSITY</source>
+      <translation>INTENSITÄT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="72" />
+      <source>COLOUR</source>
+      <translation>FARBE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="73" />
+      <source>POSITION</source>
+      <translation>POSITION</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="74" />
+      <source>BEAM</source>
+      <translation>BEAM</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="176" />
+      <source>{0}  (1 song)</source>
+      <translation>{0}  (1 Song)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="179" />
+      <source>{0}  ({1} songs)</source>
+      <translation>{0}  ({1} Songs)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="485" />
+      <source>Drag a source chip onto a matching target capability, or click source then target. Solid = 1:1 · dashed = lane patch.</source>
+      <extracomment>Marked for translation; translated where shown (tests compare against the English source, which translate() returns untranslated).</extracomment>
+      <translation>Quell-Chip auf eine passende Ziel-Funktion ziehen oder erst Quelle, dann Ziel anklicken. Durchgezogen = 1:1 · gestrichelt = Lane-Patch.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="568" />
+      <source>Patch {0} · {1} -&gt; {2}</source>
+      <translation>Patch {0} · {1} -&gt; {2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="584" />
+      <source>Patch {0} -&gt; {1}</source>
+      <translation>Patch {0} -&gt; {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1316" />
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="606" />
+      <source>Unpatch {0}</source>
+      <translation>{0} entpatchen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="626" />
+      <source>Set mode {0}</source>
+      <translation>Modus {0} setzen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="648" />
+      <source>Set {0}</source>
+      <translation>{0} setzen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="661" />
+      <source>Clear {0}</source>
+      <translation>{0} entfernen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="673" />
+      <source>Change priority</source>
+      <translation>Priorität ändern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="686" />
+      <source>Lock {0}</source>
+      <translation>{0} sperren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="688" />
+      <source>Unlock {0}</source>
+      <translation>{0} entsperren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="936" />
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="713" />
+      <source>Auto-suggest</source>
+      <translation>Auto-Vorschlag</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="927" />
+      <source>PATCH · CAPABILITY TO CAPABILITY</source>
+      <translation>PATCH · FUNKTION ZU FUNKTION</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="939" />
+      <source>Prefill edges by lighting role and capability overlap. Only adds wires - delete any you do not want.</source>
+      <translation>Verbindungen nach Lichtrolle und gemeinsamen Funktionen vorschlagen. Ergänzt nur - Unerwünschtes wieder löschen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="948" />
+      <source>Unpatch all</source>
+      <translation>Alles entpatchen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="951" />
+      <source>Remove every patch in this plan and start over</source>
+      <translation>Alle Patches dieses Plans entfernen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1689" />
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="955" />
+      <source>this plan</source>
+      <translation>diesem Plan</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="959" />
+      <source>Undo</source>
+      <translation>Rückgängig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="963" />
+      <source>Redo</source>
+      <translation>Wiederholen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1077" />
+      <source>Unpatch everything from {0} ({1})</source>
+      <translation>Alles von {0} entpatchen ({1})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1153" />
+      <source>Expand to the four sublane streams</source>
+      <translation>In die vier Sublane-Streams aufklappen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1173" />
+      <source>empty</source>
+      <translation>leer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1182" />
+      <source>No movement authored - wiring this creates a REGENERATE edge</source>
+      <translation>Keine Bewegung vorhanden - diese Verbindung generiert eine neue</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1194" />
+      <source>GROUP</source>
+      <translation>GRUPPE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1198" />
+      <source>Wire the whole lane: every stream it carries that the target renders (dashed fan-out)</source>
+      <translation>Ganze Lane verbinden: jeden Stream, den das Ziel darstellen kann (gestrichelt)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1235" />
+      <source>LOCK</source>
+      <translation>SPERREN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1239" />
+      <source>Protect this target lane: re-morph leaves it untouched</source>
+      <translation>Ziel-Lane schützen: Re-Morph lässt sie unverändert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1246" />
+      <source>UNPATCH</source>
+      <translation>ENTPATCHEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1249" />
+      <source>Remove every patch feeding {0}</source>
+      <translation>Alle Patches zu {0} entfernen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1311" />
+      <source>Right-click: mode, transforms, priority, delete</source>
+      <translation>Rechtsklick: Modus, Transformationen, Priorität, Löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1352" />
+      <source>Click (or drag) a source chip first.</source>
+      <translation>Zuerst einen Quell-Chip anklicken oder ziehen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1403" />
+      <source>Wiring {0} · {1} - Drop on a matching target capability (incompatible chips are disabled).</source>
+      <translation>{0} · {1}: auf einer passenden Ziel-Funktion ablegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1408" />
+      <source>Wiring {0} · {1} - Click a matching target capability (incompatible chips are disabled).</source>
+      <translation>{0} · {1}: eine passende Ziel-Funktion anklicken.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1419" />
+      <source>Mode</source>
+      <translation>Modus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1421" />
+      <source>Copy</source>
+      <translation>Kopieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1423" />
+      <source>Copy + transform</source>
+      <translation>Kopieren + transformieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1432" />
+      <source>Regenerate</source>
+      <translation>Neu generieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1443" />
+      <source>Transforms</source>
+      <translation>Transformationen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1446" />
+      <source>Phase offset...</source>
+      <translation>Phasenversatz...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1452" />
+      <source>Mirror</source>
+      <translation>Spiegeln</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1460" />
+      <source>Intensity scale...</source>
+      <translation>Intensitätsfaktor...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1466" />
+      <source>Spatial subset</source>
+      <translation>Räumliche Teilmenge</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1468" />
+      <source>(none)</source>
+      <translation>(keine)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1486" />
+      <source>Priority +</source>
+      <translation>Priorität +</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1490" />
+      <source>Priority -</source>
+      <translation>Priorität -</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1495" />
+      <source>Delete edge</source>
+      <translation>Verbindung löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1503" />
+      <source>Phase offset</source>
+      <translation>Phasenversatz</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1504" />
+      <source>Fraction of a cycle (0..1):</source>
+      <translation>Anteil eines Zyklus (0..1):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1512" />
+      <source>Intensity scale</source>
+      <translation>Intensitätsfaktor</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1513" />
+      <source>Factor:</source>
+      <translation>Faktor:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1577" />
+      <source>Wire selected - press Delete to unpatch it.</source>
+      <translation>Verbindung gewählt - Entf drücken zum Entpatchen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1649" />
+      <source>Undo {0}</source>
+      <translation>Rückgängig: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1651" />
+      <source>Nothing to undo</source>
+      <translation>Nichts rückgängig zu machen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1654" />
+      <source>Redo {0}</source>
+      <translation>Wiederholen: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1656" />
+      <source>Nothing to redo</source>
+      <translation>Nichts zu wiederholen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1691" />
+      <source>Unpatch {0} from {1}</source>
+      <translation>{0} von {1} entpatchen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1709" />
+      <source>every patch</source>
+      <translation>allen Patches</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1717" />
+      <source>Nothing patched there yet.</source>
+      <translation>Dort ist noch nichts gepatcht.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1722" />
+      <source>Unpatch</source>
+      <translation>Entpatchen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1723" />
+      <source>Remove {0} patches from {1}?
+This cannot be undone.</source>
+      <translation>{0} Patches von {1} entfernen?
+Das kann nicht rückgängig gemacht werden.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1776" />
+      <source>&lt;span style='color:{0}'&gt;{1} GAP&lt;/span&gt;</source>
+      <translation>&lt;span style='color:{0}'&gt;{1} LÜCKE&lt;/span&gt;</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\morph_patchbay.py" line="1783" />
+      <source>No edges yet - nothing routed.</source>
+      <translation>Noch keine Verbindungen.</translation>
+    </message>
+  </context>
+  <context>
+    <name>MorphScreen</name>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="70" />
+      <source>Morph plans (*.morphplan.yaml);;All files (*)</source>
+      <translation>Morph-Pläne (*.morphplan.yaml);;Alle Dateien (*)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="75" />
+      <source>1 · TARGET</source>
+      <translation>1 · ZIEL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="76" />
+      <source>2 · PATCH</source>
+      <translation>2 · PATCH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="77" />
+      <source>3 · REVIEW</source>
+      <translation>3 · PRÜFEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="78" />
+      <source>4 · COMMIT</source>
+      <translation>4 · ÜBERNEHMEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="81" />
+      <source>PREVIEW UNAVAILABLE (no GL / empty song)</source>
+      <extracomment>shown on a preview side whose render came back None</extracomment>
+      <translation>VORSCHAU NICHT VERFÜGBAR (kein GL / leerer Song)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="108" />
+      <source>Preview render failed: {0}</source>
+      <translation>Vorschau-Rendering fehlgeschlagen: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="114" />
+      <source>{0} fixtures</source>
+      <translation>{0} Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="116" />
+      <source>{0} groups</source>
+      <translation>{0} Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="119" />
+      <source>{0} song(s)</source>
+      <translation>{0} Song(s)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="167" />
+      <source>MORPH TO VENUE</source>
+      <translation>MORPH AUF VENUE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="177" />
+      <source>Exit</source>
+      <translation>Verlassen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="180" />
+      <source>Leave the morph screen. A wired, uncommitted plan asks whether to keep it for later or discard it.</source>
+      <translation>Morph-Ansicht verlassen. Ein nicht übernommener Plan kann für später behalten oder verworfen werden.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="206" />
+      <source>Back</source>
+      <translation>Zurück</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="1058" />
+      <location filename="..\gui\screens\morph_screen.py" line="211" />
+      <source>Next</source>
+      <translation>Weiter</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="228" />
+      <source>Morph the open show onto another rig. Pick the venue's project; the patchbay wires each source lane stream onto the target groups. Nothing is written until you commit and save.</source>
+      <translation>Die geöffnete Show auf ein anderes Rig morphen: Projekt der Venue wählen, dann Quell-Lanes auf Zielgruppen patchen. Geschrieben wird erst nach Übernehmen und Speichern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="237" />
+      <source>Source · the open project</source>
+      <translation>Quelle · das geöffnete Projekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="246" />
+      <source>Target · the venue rig</source>
+      <translation>Ziel · das Venue-Rig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="252" />
+      <source>Choose a project file...</source>
+      <translation>Projektdatei wählen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="254" />
+      <source>Browse...</source>
+      <translation>Durchsuchen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="260" />
+      <source>No target loaded.</source>
+      <translation>Kein Ziel geladen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="268" />
+      <source>Load Plan...</source>
+      <translation>Plan laden...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="271" />
+      <source>Adopt an existing *.morphplan.yaml - the re-morph workflow</source>
+      <translation>Vorhandene *.morphplan.yaml laden, um erneut zu morphen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="276" />
+      <source>Plan: new (empty)</source>
+      <translation>Plan: neu (leer)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="285" />
+      <source>Choose Target Rig</source>
+      <translation>Ziel-Rig wählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="943" />
+      <location filename="..\gui\screens\morph_screen.py" line="337" />
+      <location filename="..\gui\screens\morph_screen.py" line="295" />
+      <source>Morph to Venue</source>
+      <translation>Auf Venue morphen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="297" />
+      <source>Could not load {0}:
+{1}</source>
+      <translation>{0} konnte nicht geladen werden:
+{1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="329" />
+      <source>Load Morph Plan</source>
+      <translation>Morph-Plan laden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="350" />
+      <source>, migrated: {0} per-song duplicate(s) collapsed</source>
+      <translation>, migriert: {0} Duplikat(e) zusammengeführt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="356" />
+      <source>Plan: {0} ({1} edge(s){2})</source>
+      <translation>Plan: {0} ({1} Verbindung(en){2})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="387" />
+      <source>The source and target rig changed since this plan was authored - review the wiring before committing.</source>
+      <translation>Quell- und Ziel-Rig haben sich seit diesem Plan geändert - Verbindungen vor dem Übernehmen prüfen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="392" />
+      <source>The source rig changed since this plan was authored - review the wiring before committing.</source>
+      <translation>Das Quell-Rig hat sich seit diesem Plan geändert - Verbindungen vor dem Übernehmen prüfen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="397" />
+      <source>The target rig changed since this plan was authored - review the wiring before committing.</source>
+      <translation>Das Ziel-Rig hat sich seit diesem Plan geändert - Verbindungen vor dem Übernehmen prüfen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="422" />
+      <source>Coverage per song, target group and capability (0% on a capability the group has = blocking warning):</source>
+      <translation>Abdeckung pro Song, Zielgruppe und Funktion (0% bei vorhandener Funktion = blockierende Warnung):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="450" />
+      <source>Morph report (dry run):</source>
+      <translation>Morph-Bericht (Probelauf):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="465" />
+      <source>Side-by-side preview</source>
+      <translation>Vorschau nebeneinander</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="482" />
+      <source>RENDER SCRUB</source>
+      <translation>SCRUB RENDERN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="485" />
+      <source>Render the whole song as a strip of frames, then scrub it with the slider</source>
+      <translation>Ganzen Song als Bildstreifen rendern, dann mit dem Regler durchfahren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="495" />
+      <source>SOURCE</source>
+      <translation>QUELLE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="497" />
+      <source>MORPHED</source>
+      <translation>GEMORPHT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="660" />
+      <location filename="..\gui\screens\morph_screen.py" line="658" />
+      <location filename="..\gui\screens\morph_screen.py" line="634" />
+      <location filename="..\gui\screens\morph_screen.py" line="632" />
+      <location filename="..\gui\screens\morph_screen.py" line="503" />
+      <location filename="..\gui\screens\morph_screen.py" line="500" />
+      <source>No preview rendered yet.</source>
+      <translation>Noch keine Vorschau gerendert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="542" />
+      <source>Song</source>
+      <translation>Song</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="543" />
+      <source>Target group</source>
+      <translation>Zielgruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="544" />
+      <source>Capability</source>
+      <translation>Funktion</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="545" />
+      <source>Coverage</source>
+      <translation>Abdeckung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="547" />
+      <source>Edges</source>
+      <translation>Patches</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="557" />
+      <source> GAP</source>
+      <translation> LÜCKE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="577" />
+      <source>{0} song(s) compiled</source>
+      <translation>{0} Song(s) kompiliert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="580" />
+      <source>{0} edge(s)</source>
+      <translation>{0} Verbindung(en)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="583" />
+      <source>{0} capability gap(s)</source>
+      <translation>{0} Funktionslücke(n)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="587" />
+      <source>{0} error(s) - commit stays disabled</source>
+      <translation>{0} Fehler - Übernehmen gesperrt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="591" />
+      <source>{0} unrouted source stream(s) (deliberate drops)</source>
+      <translation>{0} Quell-Stream(s) nicht geroutet (bewusst weggelassen)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="601" />
+      <source>Re-morph will destroy these hand-edited blocks:
+</source>
+      <translation>Re-Morph verwirft diese von Hand bearbeiteten Blöcke:
+</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="625" />
+      <source>SOURCE - {0}</source>
+      <translation>QUELLE - {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="626" />
+      <source>source rig</source>
+      <translation>Quell-Rig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="629" />
+      <source>MORPHED - {0}</source>
+      <translation>GEMORPHT - {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="630" />
+      <source>target rig</source>
+      <translation>Ziel-Rig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="666" />
+      <source>{0:.1f} s</source>
+      <translation>{0:.1f} s</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="709" />
+      <source>Frame at {0:.1f} s ({1} rendered).</source>
+      <translation>Frame bei {0:.1f} s ({1} gerendert).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="770" />
+      <source>Rendering {0} frames per rig across {1:.0f} s (one pass each)...</source>
+      <translation>{0} Frames pro Rig über {1:.0f} s werden gerendert (je ein Durchlauf)...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="826" />
+      <source>Leave morph?</source>
+      <translation>Morph verlassen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="828" />
+      <source>The morph plan is wired but not committed.</source>
+      <translation>Der Morph-Plan ist noch nicht übernommen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="830" />
+      <source>Keep for Later</source>
+      <translation>Für später behalten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="833" />
+      <source>Discard Morph</source>
+      <translation>Morph verwerfen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="867" />
+      <source>Commit Morph</source>
+      <translation>Morph übernehmen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="877" />
+      <source>Save Target As...</source>
+      <translation>Ziel speichern unter...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="882" />
+      <source>Save Plan As...</source>
+      <translation>Plan speichern unter...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="893" />
+      <source>Run Pre-Flight Now...</source>
+      <translation>Pre-Flight jetzt ausführen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="903" />
+      <source>the target project</source>
+      <translation>das Zielprojekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="907" />
+      <source>Commit writes {0} morphed song(s) into {1}. The plan can be saved either way; the target only changes on disk via Save Target As.</source>
+      <translation>Schreibt {0} gemorphte(n) Song(s) in {1}. Auf der Festplatte ändert sich das Ziel erst mit "Ziel speichern unter". Der Plan lässt sich immer speichern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="917" />
+      <source>Re-morphing replaces the target songs and will destroy these hand-edited blocks:
+
+{0}
+
+Replace anyway?</source>
+      <translation>Re-Morph ersetzt die Ziel-Songs. Diese von Hand bearbeiteten Blöcke gehen verloren:
+
+{0}
+
+Trotzdem ersetzen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="923" />
+      <source>Destroy hand edits?</source>
+      <translation>Handbearbeitungen verwerfen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="945" />
+      <source>The compile reported errors; nothing was applied:
+
+</source>
+      <translation>Fehler beim Kompilieren, nichts wurde geändert:
+
+</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="961" />
+      <source>Morph applied: {0} song(s) written. Save the target and the plan to keep them.</source>
+      <translation>{0} Song(s) gemorpht. Zum Behalten Ziel und Plan speichern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="995" />
+      <source>Save Morphed Target As</source>
+      <translation>Gemorphtes Ziel speichern unter</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="1004" />
+      <source>Save Morph Plan As</source>
+      <translation>Morph-Plan speichern unter</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="1053" />
+      <source>Close</source>
+      <translation>Schließen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\morph_screen.py" line="1054" />
+      <source>Done</source>
+      <translation>Fertig</translation>
+    </message>
+    <message>
+      <source>Morph the open show onto another rig. Pick the venue config; the patchbay wires each source lane stream onto the target groups. Nothing is written until you commit and save.</source>
+      <translation type="vanished">Die geöffnete Show auf ein anderes Rig morphen. Die Venue-Konfiguration wählen; die Patchbay verdrahtet jeden Quell-Lane-Stream mit den Zielgruppen. Geschrieben wird erst nach Übernehmen und Speichern.</translation>
+    </message>
+    <message>
+      <source>the target config</source>
+      <translation type="vanished">die Zielkonfiguration</translation>
+    </message>
+  </context>
+  <context>
+    <name>MovementBlockDialog</name>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="394" />
+      <source>Edit Movement Block</source>
+      <translation>Bewegungsblock bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="418" />
+      <source>Timing</source>
+      <translation>Timing</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="424" />
+      <source>Start:</source>
+      <translation>Start:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="425" />
+      <source>End:</source>
+      <translation>Ende:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="426" />
+      <source>Duration:</source>
+      <translation>Dauer:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="432" />
+      <source>Effect</source>
+      <translation>Effekt</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="441" />
+      <source>Effect Type:</source>
+      <translation>Effekttyp:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="447" />
+      <source>Speed:</source>
+      <translation>Speed:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="452" />
+      <source>Lissajous Ratio:</source>
+      <translation>Lissajous-Verhältnis:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="465" />
+      <source>Target (Auto-Point)</source>
+      <translation>Ziel (Auto-Point)</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="472" />
+      <source>MANUAL (pan/tilt below)</source>
+      <translation>MANUELL (Pan/Tilt unten)</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="479" />
+      <source>POINT ({0}, {1}, {2}) m</source>
+      <translation>PUNKT ({0}, {1}, {2}) m</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="498" />
+      <source>PLANE · {0}</source>
+      <translation>EBENE · {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="504" />
+      <source>Where the fixtures point.
+MANUAL: the pan/tilt sliders below.
+POINT: the world coordinate stored in the block (Tools &gt; Convert
+Movement to World Targets).
+Spot: aim every fixture at the named stage mark.
+PLANE: run the movement shape on that stage face in world space.</source>
+      <translation>Wohin die Fixtures zielen.
+MANUELL: Pan/Tilt-Regler unten.
+PUNKT: im Block gespeicherte Weltkoordinate (Werkzeuge &gt;
+Bewegungen in Weltziele umwandeln).
+Marker: alle Fixtures zielen auf diesen Marker.
+EBENE: die Bewegungsform läuft auf dieser Bühnenfläche.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="519" />
+      <source>Target:</source>
+      <translation>Ziel:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="818" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="523" />
+      <source>When a target is selected, pan/tilt values are calculated
+automatically for each fixture based on its position and orientation.</source>
+      <translation>Mit einem Ziel werden Pan/Tilt für jedes Fixture
+aus Position und Ausrichtung berechnet.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="535" />
+      <source>Position and Preview</source>
+      <translation>Position und Vorschau</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="576" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="548" />
+      <source>Centre position</source>
+      <translation>Mittelposition</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="562" />
+      <source>Pan:</source>
+      <translation>Pan:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="573" />
+      <source>Tilt:</source>
+      <translation>Tilt:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="586" />
+      <source>Fine Adjustment</source>
+      <translation>Feineinstellung</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="592" />
+      <source>Pan Fine:</source>
+      <translation>Pan fein:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="597" />
+      <source>Tilt Fine:</source>
+      <translation>Tilt fein:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="607" />
+      <source>Boundaries (Hard Limits)</source>
+      <translation>Harte Limits</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="628" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="614" />
+      <source>Min:</source>
+      <translation>Min:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="633" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="619" />
+      <source>Max:</source>
+      <translation>Max:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="624" />
+      <source>Pan Bounds:</source>
+      <translation>Pan-Limits:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="638" />
+      <source>Tilt Bounds:</source>
+      <translation>Tilt-Limits:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="641" />
+      <source>Reset to full range</source>
+      <translation>Auf vollen Bereich zurücksetzen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="651" />
+      <source>Amplitude (Effect Size)</source>
+      <translation>Amplitude (Effektgröße)</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="665" />
+      <source>Pan Amplitude:</source>
+      <translation>Pan-Amplitude:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="676" />
+      <source>Tilt Amplitude:</source>
+      <translation>Tilt-Amplitude:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="684" />
+      <source>Phase Offset</source>
+      <translation>Phasenversatz</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="689" />
+      <source>Enable phase offset between fixtures</source>
+      <translation>Phasenversatz zwischen Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="703" />
+      <source>Offset:</source>
+      <translation>Versatz:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="710" />
+      <source>Movement Options</source>
+      <translation>Bewegungsoptionen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="723" />
+      <source>Speed (DMX):</source>
+      <translation>Speed (DMX):</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="726" />
+      <source>Interpolate from previous position</source>
+      <translation>Von vorheriger Position interpolieren</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="730" />
+      <source>When enabled, the fixture will gradually move from its previous
+position to this block's position during any gap before this block.</source>
+      <translation>Fixture fährt in der Lücke vor diesem Block
+langsam von der vorherigen Position hierher.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="799" />
+      <source>Fixtures will automatically point at '{0}'.
+Manual pan/tilt values serve as offsets for effects.</source>
+      <translation>Fixtures zielen automatisch auf '{0}'.
+Pan/Tilt-Werte dienen als Offset für Effekte.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="805" />
+      <source>The movement shape runs on the stage's {0} face
+in world space; amplitude maps to metres on the plane.</source>
+      <translation>Die Bewegungsform läuft auf der Bühnenfläche {0};
+Amplitude = Meter auf der Fläche.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="811" />
+      <source>Fixtures aim at the world point stored in the block.
+Pan/tilt values stay as fallback.</source>
+      <translation>Fixtures zielen auf den im Block gespeicherten Weltpunkt.
+Pan/Tilt bleiben als Fallback.</translation>
+    </message>
+    <message>
+      <source>Position &amp; Preview</source>
+      <translation type="vanished">Position &amp; Vorschau</translation>
+    </message>
+    <message>
+      <source>Center Position</source>
+      <translation type="vanished">Mittelposition</translation>
+    </message>
+    <message>
+      <source>Reset to Full Range</source>
+      <translation type="vanished">Auf vollen Bereich zurücksetzen</translation>
+    </message>
+    <message>
+      <source>Where the fixtures point.
+MANUAL: the pan/tilt sliders below.
+POINT: the world coordinate set by the Stage tab's AIM click.
+Spot: aim every fixture at the named stage mark.
+PLANE: run the movement shape on that stage face in world space.</source>
+      <translation type="vanished">Wohin die Fixtures zeigen.
+MANUELL: die Pan/Tilt-Regler unten.
+PUNKT: die Weltkoordinate aus dem AIM-Klick im Bühnen-Tab.
+Spot: alle Fixtures auf die benannte Bühnenmarke richten.
+EBENE: die Bewegungsform auf dieser Bühnenfläche im Weltraum ausführen.</translation>
+    </message>
+    <message>
+      <source>Fixtures aim at the stored world point (set via the
+Stage tab's AIM click). Pan/tilt values stay as fallback.</source>
+      <translation type="vanished">Fixtures zielen auf den gespeicherten Weltpunkt (gesetzt per
+AIM-Klick im Bühnen-Tab). Pan/Tilt-Werte bleiben als Fallback.</translation>
+    </message>
+  </context>
+  <context>
+    <name>MovementMigrationDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="26" />
+      <source>Convert Movement to World Targets</source>
+      <translation>Bewegungen in Weltziele umwandeln</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="34" />
+      <source>{0} movement block(s) get a world target · {1} skipped</source>
+      <translation>Bewegungsblöcke mit neuem Weltziel: {0} · übersprungen: {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="36" />
+      <source>No movement blocks to convert - every block already has a world target (or no song carries movement).</source>
+      <translation>Nichts umzuwandeln - jeder Block hat schon ein Weltziel (oder kein Song enthält Bewegung).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="43" />
+      <source>The centre beam of each block is traced onto the stage; the landing point becomes the block's world target. Pan/tilt values stay as fallback. Nothing changes until CONVERT; save the project to keep the result.</source>
+      <translation>Der mittlere Beam jedes Blocks wird auf die Bühne projiziert; wo er auftrifft, ist das Weltziel. Pan/Tilt bleiben als Fallback. Erst UMWANDELN ändert etwas; danach das Projekt speichern.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="53" />
+      <source>SONG</source>
+      <translation>SONG</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="53" />
+      <source>LANE</source>
+      <translation>LANE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="53" />
+      <source>RANGE</source>
+      <translation>BEREICH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="53" />
+      <source>RESULT</source>
+      <translation>ERGEBNIS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\movement_migration_dialog.py" line="72" />
+      <source>CONVERT</source>
+      <translation>UMWANDELN</translation>
+    </message>
+    <message>
+      <source>The centre beam of each block is traced onto the stage; the landing point becomes the block's world target. Pan/tilt values stay as fallback. Nothing changes until CONVERT; save the config to persist.</source>
+      <translation type="vanished">Der Mittelstrahl jedes Blocks wird auf die Bühne projiziert; der Auftreffpunkt wird zum Weltziel des Blocks. Pan/Tilt-Werte bleiben als Rückfall erhalten. Bis UMWANDELN ändert sich nichts; zum Übernehmen die Konfiguration speichern.</translation>
+    </message>
+  </context>
+  <context>
+    <name>OrientationDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1991" />
+      <source>Hanging</source>
+      <translation>Hängend</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1991" />
+      <source>Fixture hanging from truss, beam pointing down</source>
+      <translation>Hängt an der Truss, Beam nach unten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1992" />
+      <source>Standing</source>
+      <translation>Stehend</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1992" />
+      <source>Fixture on floor, beam pointing up</source>
+      <translation>Steht auf dem Boden, Beam nach oben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1993" />
+      <source>Wall-L</source>
+      <translation>Wand-L</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1993" />
+      <source>On the left wall, seen from the audience</source>
+      <translation>An der linken Wand, vom Publikum aus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1994" />
+      <source>Wall-R</source>
+      <translation>Wand-R</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1994" />
+      <source>On the right wall, seen from the audience</source>
+      <translation>An der rechten Wand, vom Publikum aus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1995" />
+      <source>Wall-Back</source>
+      <translation>Wand-H</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1995" />
+      <source>Mounted on back wall, beam toward audience</source>
+      <translation>An der Rückwand, Beam zum Publikum</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1996" />
+      <source>Wall-Front</source>
+      <translation>Wand-V</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1996" />
+      <source>Mounted facing audience, beam toward back</source>
+      <translation>An der Vorderseite, Beam nach hinten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1997" />
+      <source>Custom</source>
+      <translation>Eigene</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="1997" />
+      <source>Custom orientation (manually adjusted)</source>
+      <translation>Von Hand eingestellte Ausrichtung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2051" />
+      <source>3D Preview</source>
+      <translation>3D-Vorschau</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2074" />
+      <source>Presets</source>
+      <translation>Presets</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2120" />
+      <source>Fine Adjustment</source>
+      <translation>Feineinstellung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2157" />
+      <source>Rotation around vertical axis (blue ring)</source>
+      <translation>Drehung um die Hochachse (blauer Ring)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2159" />
+      <source>Rotate yaw by +90°</source>
+      <translation>Yaw um +90° drehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2162" />
+      <source>Yaw:</source>
+      <translation>Yaw:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2169" />
+      <source>Tilt angle (green ring)</source>
+      <translation>Neigungswinkel (grüner Ring)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2171" />
+      <source>Rotate pitch by +90°</source>
+      <translation>Pitch um +90° drehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2174" />
+      <source>Pitch:</source>
+      <translation>Pitch:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2181" />
+      <source>Rotation around beam axis (red ring)</source>
+      <translation>Drehung um die Beam-Achse (roter Ring)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2183" />
+      <source>Rotate roll by +90°</source>
+      <translation>Roll um +90° drehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2186" />
+      <source>Roll:</source>
+      <translation>Roll:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2194" />
+      <source>Height above stage floor</source>
+      <translation>Höhe über dem Bühnenboden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2195" />
+      <source>Z-Height:</source>
+      <translation>Z-Höhe:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2217" />
+      <source>Group Defaults</source>
+      <translation>Gruppenstandard</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2325" />
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2219" />
+      <source>Apply to group default</source>
+      <translation>Als Gruppenstandard</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2221" />
+      <source>If checked, also updates the group's default orientation</source>
+      <translation>Setzt auch die Standardausrichtung der Gruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2230" />
+      <source>Invert pan DMX output</source>
+      <translation>Pan-DMX invertieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2231" />
+      <source>Invert tilt DMX output</source>
+      <translation>Tilt-DMX invertieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2234" />
+      <source>Flips this fixture's channel direction on the wire and in the QLC+ export - use when the physical head runs opposite to every calculated aim. The 3D preview is unaffected.</source>
+      <translation>Kehrt die Kanalrichtung im DMX-Output und im QLC+-Export um - für Köpfe, die verkehrt herum laufen. Die 3D-Vorschau bleibt gleich.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2293" />
+      <source>No fixture selected</source>
+      <translation>Kein Fixture ausgewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2295" />
+      <source>Fixture: {0}</source>
+      <translation>Fixture: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2296" />
+      <source>Editing {0} fixtures</source>
+      <translation>{0} Fixtures werden bearbeitet</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2320" />
+      <source>Apply to group default ({0})</source>
+      <translation>Als Gruppenstandard ({0})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2619" />
+      <source>Set Orientation</source>
+      <translation>Ausrichtung festlegen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\orientation_dialog.py" line="2626" />
+      <source>Apply</source>
+      <translation>Anwenden</translation>
+    </message>
+    <message>
+      <source>Mounted on stage-left wall</source>
+      <translation type="vanished">An der Wand Bühne links montiert</translation>
+    </message>
+    <message>
+      <source>Mounted on stage-right wall</source>
+      <translation type="vanished">An der Wand Bühne rechts montiert</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation type="vanished">Abbrechen</translation>
+    </message>
+  </context>
+  <context>
+    <name>Preflight</name>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="47" />
+      <source>Flash test · {group}</source>
+      <translation>Flash-Test · {group}</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="48" />
+      <source>The app flashes the whole group at full. Confirm every fixture in the group lights - a silent fixture is a patch/address error.</source>
+      <translation>Die ganze Gruppe geht auf voll. Prüfen, ob jedes Fixture leuchtet - bleibt eines dunkel, ist Patch oder Adresse falsch.</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="54" />
+      <source>Aim check · {group} -&gt; {spot}</source>
+      <translation>Zieltest · {group} -&gt; {spot}</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="55" />
+      <source>All movers of {group} aim at {spot}, full, white. Confirm the beams land there; INCORRECT branches into orientation calibration and re-tests this item.</source>
+      <translation>Alle Mover von {group} zielen auf {spot}, voll, weiß. Prüfen, ob die Beams dort landen. FEHLERHAFT startet die Kalibrierung der Ausrichtung und wiederholt den Test.</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="62" />
+      <source>Focus capture · {group}</source>
+      <translation>Fokus erfassen · {group}</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="63" />
+      <source>Adjust focus/zoom live until the beam edge is crisp at the working distance, then CAPTURE - the value lands in the fixture calibration, never in the show.</source>
+      <translation>Fokus/Zoom live einstellen, bis die Beam-Kante auf Arbeitsabstand scharf ist, dann ERFASSEN - gespeichert wird in der Fixture-Kalibrierung, nie in der Show.</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="69" />
+      <source>Colour sanity · {group}</source>
+      <translation>Farbprüfung · {group}</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="70" />
+      <source>The app steps RED, GREEN, BLUE. Confirm the colours match the labels - a swap means wrong channel order or a different fixture mode than the rig list claimed.</source>
+      <translation>Die App schaltet ROT, GRÜN, BLAU durch. Prüfen, ob die Farben zur Anzeige passen - vertauscht heißt: falsche Kanalreihenfolge oder falscher Fixture-Modus.</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="76" />
+      <source>Beam check · {group}</source>
+      <translation>Beam-Prüfung · {group}</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="77" />
+      <source>The app steps the routed gobo/prism states. Confirm they match.</source>
+      <translation>Die App schaltet die verwendeten Gobos und Prismen durch. Prüfen, ob sie stimmen.</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="82" />
+      <source>Scrub-through · {song}</source>
+      <translation>Durchlauf · {song}</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="83" />
+      <source>Scrub the busiest section end to end and eyeball the whole picture.</source>
+      <translation>Den vollsten Abschnitt ganz durchfahren und das Gesamtbild prüfen.</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="89" />
+      <source>The venue pre-flight checklist is INCOMPLETE ({0} item(s) open). A .qxw export bakes the current, unverified geometry into the file - native playback would keep following calibration fixes, the export will not.</source>
+      <translation>Die Pre-Flight-Checkliste ist UNVOLLSTÄNDIG ({0} Punkt(e) offen). Der .qxw-Export übernimmt die ungeprüfte Geometrie fest in die Datei. Spätere Kalibrierungen wirken nur in der App, nicht im Export.</translation>
+    </message>
+    <message>
+      <location filename="..\utils\morph\preflight.py" line="96" />
+      <source>The project changed AFTER the pre-flight checklist was completed - the export would bake geometry the checklist never verified. Re-run the affected items or re-complete the checklist.</source>
+      <translation>Das Projekt wurde NACH dem Pre-Flight geändert - der Export würde ungeprüfte Geometrie übernehmen. Betroffene Punkte wiederholen oder die Checkliste neu abschließen.</translation>
+    </message>
+  </context>
+  <context>
+    <name>PreflightDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="49" />
+      <source>A silent fixture is a patch or address error. Fix the fixture's universe/address (and DMX mode) in the Setup section's fixture list, then re-test this item.</source>
+      <translation>Ein dunkles Fixture ist ein Patch- oder Adressfehler. Universum, Adresse und DMX-Modus im Tab Fixtures prüfen, dann erneut testen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="54" />
+      <source>Swapped colours mean wrong channel order - usually a different DMX mode than the rig list claimed. Fix the fixture's mode in the Setup section, then re-test this item.</source>
+      <translation>Vertauschte Farben heißen falsche Kanalreihenfolge, meist durch einen falschen DMX-Modus. Modus im Tab Fixtures korrigieren, dann erneut testen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="60" />
+      <source>Mismatched gobo/prism states usually mean a different fixture mode or definition. Check the fixture's mode in the Setup section, then re-test this item.</source>
+      <translation>Falsche Gobos oder Prismen heißen meist: falscher Modus oder falsche Definition. Modus im Tab Fixtures prüfen, dann erneut testen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="66" />
+      <source>Fix the offending looks in the Timeline tab (or the geometry in the Stage tab), then re-run the scrub.</source>
+      <translation>Fehlerhafte Looks im Tab Timeline (oder die Geometrie im Tab Bühne) korrigieren, dann den Durchlauf wiederholen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="601" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="206" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="134" />
+      <source>Venue Pre-Flight</source>
+      <translation>Venue-Pre-Flight</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="207" />
+      <source>A saved checklist exists for this project, but the plan or the project changed since it was written.
+
+Regenerate the checklist (recommended), or resume the old one anyway?</source>
+      <translation>Für dieses Projekt gibt es eine Checkliste, aber Plan oder Projekt haben sich seitdem geändert.
+
+Neu erzeugen (empfohlen) oder die alte trotzdem fortsetzen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="243" />
+      <source>DRIVE</source>
+      <translation>ANSTEUERN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="248" />
+      <source>Drive the rig into this item's test state (exclusive with timeline/Auto playback)</source>
+      <translation>Rig in den Testzustand dieses Punkts fahren (nicht zusammen mit Timeline oder Auto)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="254" />
+      <source>NEXT STEP</source>
+      <translation>NÄCHSTER SCHRITT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="266" />
+      <source>Focus</source>
+      <translation>Fokus</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="273" />
+      <source>Zoom</source>
+      <translation>Zoom</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="280" />
+      <source>CAPTURE</source>
+      <translation>ERFASSEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="284" />
+      <source>Store the trimmed focus/zoom in the fixtures' calibration (the rig, never the show)</source>
+      <translation>Fokus/Zoom in der Kalibrierung der Fixtures speichern (nie in der Show)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="298" />
+      <source>CORRECT</source>
+      <translation>KORREKT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="303" />
+      <source>INCORRECT</source>
+      <translation>FEHLERHAFT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="330" />
+      <source>[DONE]</source>
+      <translation>[FERTIG]</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="341" />
+      <source>{0} / {1} items done</source>
+      <translation>{0} / {1} Punkte erledigt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="343" />
+      <source>resumed</source>
+      <translation>fortgesetzt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="345" />
+      <source>completed {0}</source>
+      <translation>abgeschlossen {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="383" />
+      <source>No items.</source>
+      <translation>Keine Punkte.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="423" />
+      <source>Gobo step {0} / {1}</source>
+      <translation>Gobo-Schritt {0} / {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="447" />
+      <source>Output is busy: stop timeline/Auto playback first.</source>
+      <translation>Output belegt: zuerst Timeline oder Auto stoppen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="540" />
+      <source>Checklist complete</source>
+      <translation>Checkliste abgeschlossen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="607" />
+      <source>Fix the underlying issue, then re-test.</source>
+      <translation>Ursache beheben, dann erneut testen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="620" />
+      <source>Could not save {0}</source>
+      <translation>{0} konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="vanished">Schließen</translation>
+    </message>
+    <message>
+      <source>Fix the offending looks on the Shows timeline (or the geometry in the Stage tab), then re-run the scrub.</source>
+      <translation type="vanished">Die fehlerhaften Looks in der Show-Timeline (oder die Geometrie im Bühnen-Tab) korrigieren, dann den Scrub erneut ausführen.</translation>
+    </message>
+    <message>
+      <source>A saved checklist exists for this config, but the plan or the config changed since it was written.
+
+Regenerate the checklist (recommended), or resume the old one anyway?</source>
+      <translation type="vanished">Für diese Konfiguration existiert eine gespeicherte Checkliste, aber Plan oder Konfiguration haben sich seitdem geändert.
+
+Checkliste neu erzeugen (empfohlen) oder die alte trotzdem fortsetzen?</translation>
+    </message>
+    <message>
+      <source>Store the trimmed focus/zoom into the fixtures' calibration (the config, never the show)</source>
+      <translation type="vanished">Getrimmten Fokus/Zoom in die Kalibrierung der Fixtures speichern (in die Konfiguration, nie in die Show)</translation>
+    </message>
+  </context>
+  <context>
+    <name>ProgressManager</name>
+    <message>
+      <location filename="..\gui\progress_manager.py" line="180" />
+      <source>Cancel</source>
+      <translation>Abbrechen</translation>
+    </message>
+  </context>
+  <context>
+    <name>RenderDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="56" />
+      <source>Render error: {0}</source>
+      <translation>Renderfehler: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="79" />
+      <source>Render Songs to Video</source>
+      <translation>Songs als Video rendern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="89" />
+      <source>Songs to Render</source>
+      <translation>Zu rendernde Songs</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="95" />
+      <source>Select all</source>
+      <translation>Alle auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="98" />
+      <source>Select none</source>
+      <translation>Keine auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="135" />
+      <source>Camera:</source>
+      <translation>Kamera:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="146" />
+      <source>Output:</source>
+      <translation>Ausgabe:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="149" />
+      <source>Select output directory...</source>
+      <translation>Ausgabeverzeichnis wählen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="156" />
+      <source>Browse...</source>
+      <translation>Durchsuchen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="164" />
+      <source>Render</source>
+      <translation>Rendern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="170" />
+      <source>Cancel</source>
+      <translation>Abbrechen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="225" />
+      <source>Select Output Directory</source>
+      <translation>Ausgabeverzeichnis wählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="263" />
+      <source>Rendering {0} song(s)...</source>
+      <translation>{0} Song(s) werden gerendert...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="272" />
+      <source>
+Render cancelled.</source>
+      <translation>
+Rendern abgebrochen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="274" />
+      <source>Cancelled</source>
+      <translation>Abgebrochen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="281" />
+      <source>
+All renders complete!</source>
+      <translation>
+Alles gerendert!</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="285" />
+      <source>Done!</source>
+      <translation>Fertig!</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="292" />
+      <source>Rendering {0}/{1}: {2}</source>
+      <translation>Rendern {0}/{1}: {2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="328" />
+      <source>{0}: Render complete!</source>
+      <translation>{0}: fertig gerendert!</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="331" />
+      <source>{0}: Render FAILED</source>
+      <translation>{0}: Rendern FEHLGESCHLAGEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\render_dialog.py" line="341" />
+      <source>Cancelling...</source>
+      <translation>Wird abgebrochen...</translation>
+    </message>
+    <message>
+      <source>Select All</source>
+      <translation type="vanished">Alle auswählen</translation>
+    </message>
+    <message>
+      <source>Select None</source>
+      <translation type="vanished">Keine auswählen</translation>
+    </message>
+    <message>
+      <source>Render Show to Video</source>
+      <translation type="vanished">Show als Video rendern</translation>
+    </message>
+    <message>
+      <source>Shows to Render</source>
+      <translation type="vanished">Zu rendernde Shows</translation>
+    </message>
+    <message>
+      <source>Rendering {0} show(s)...</source>
+      <translation type="vanished">{0} Show(s) werden gerendert...</translation>
+    </message>
+  </context>
+  <context>
+    <name>RiffBrowserWidget</name>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="38" />
+      <source>No scenes yet · predefined looks arrive later</source>
+      <translation>Noch keine Szenen · fertige Looks kommen später</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="88" />
+      <source>{0} bars</source>
+      <translation>{0} Takte</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="90" />
+      <source>1 bar</source>
+      <translation>1 Takt</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="93" />
+      <source>{0} beats</source>
+      <translation>{0} Beats</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="95" />
+      <source>{0} beat</source>
+      <translation>{0} Beat</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="101" />
+      <source>Universal</source>
+      <translation>Universell</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="239" />
+      <source>1 GROUP</source>
+      <translation>1 GRUPPE</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="241" />
+      <source>{0} GROUPS</source>
+      <translation>{0} GRUPPEN</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="324" />
+      <source>Expand Riff Library</source>
+      <translation>Riff-Bibliothek ausklappen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="422" />
+      <source>Collapse Riff Library</source>
+      <translation>Riff-Bibliothek einklappen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="430" />
+      <source>Search riffs...</source>
+      <translation>Riffs suchen...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="437" />
+      <source>Refresh riff library</source>
+      <translation>Riff-Bibliothek aktualisieren</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="535" />
+      <source>Scenes ({0})</source>
+      <translation>Szenen ({0})</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="587" />
+      <source>No riffs found</source>
+      <translation>Keine Riffs gefunden</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="624" />
+      <source>Found {0} riff(s)</source>
+      <translation>{0} Riff(s) gefunden</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="643" />
+      <source>Edit Tags...</source>
+      <translation>Tags bearbeiten...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="653" />
+      <source>Edit Tags</source>
+      <translation>Tags bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="654" />
+      <source>Tags for '{0}' (comma-separated):</source>
+      <translation>Tags für '{0}' (mit Komma getrennt):</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="679" />
+      <source>1 riff available</source>
+      <translation>1 Riff verfügbar</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="682" />
+      <source>{0} riffs available</source>
+      <translation>{0} Riffs verfügbar</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="696" />
+      <source>Showing riffs for: {0}</source>
+      <translation>Riffs für: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\riff_browser_widget.py" line="722" />
+      <source>Riff Library</source>
+      <translation>Riff-Bibliothek</translation>
+    </message>
+  </context>
+  <context>
+    <name>RiffPalette</name>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="48" />
+      <source>Select all</source>
+      <translation>Alle auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="50" />
+      <source>Select none</source>
+      <translation>Keine auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="90" />
+      <source>Riff Constraints</source>
+      <translation>Riff-Einschränkungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="131" />
+      <source>Currently active riff (engine-driven)</source>
+      <translation>Aktives Riff (von der Engine gewählt)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="176" />
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="137" />
+      <source>All</source>
+      <translation>Alle</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="177" />
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="146" />
+      <source>AUTO</source>
+      <translation>AUTO</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="184" />
+      <source>LOCKED</source>
+      <translation>GESPERRT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="189" />
+      <source>{0} sel.</source>
+      <translation>{0} ausgew.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\auto\riff_palette.py" line="190" />
+      <source>CURATED</source>
+      <translation>AUSWAHL</translation>
+    </message>
+    <message>
+      <source>Select All</source>
+      <translation type="vanished">Alle auswählen</translation>
+    </message>
+    <message>
+      <source>Clear All</source>
+      <translation type="vanished">Alle abwählen</translation>
+    </message>
+  </context>
+  <context>
+    <name>SaveRiffDialog</name>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="37" />
+      <source>Save as Riff</source>
+      <translation>Als Riff speichern</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="53" />
+      <source>Enter riff name...</source>
+      <translation>Name des Riffs...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="55" />
+      <source>Name:</source>
+      <translation>Name:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="66" />
+      <source>Category:</source>
+      <translation>Kategorie:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="71" />
+      <source>Optional description...</source>
+      <translation>Optionale Beschreibung...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="74" />
+      <source>Description:</source>
+      <translation>Beschreibung:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="79" />
+      <source>tag1, tag2, tag3...</source>
+      <translation>Tag1, Tag2, Tag3...</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="81" />
+      <source>Tags:</source>
+      <translation>Tags:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="89" />
+      <source>Duration: {0:.2f}s ({1:.1f} beats at {2:.0f} BPM)</source>
+      <translation>Dauer: {0:.2f}s ({1:.1f} Beats bei {2:.0f} BPM)</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="99" />
+      <source>Save</source>
+      <translation>Speichern</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="138" />
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="109" />
+      <source>Error</source>
+      <translation>Fehler</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="110" />
+      <source>Please enter a riff name.</source>
+      <translation>Zuerst einen Riff-Namen eingeben.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="131" />
+      <source>Success</source>
+      <translation>Erfolg</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="132" />
+      <source>Riff saved to:
+{0}</source>
+      <translation>Riff gespeichert unter:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\save_riff_dialog.py" line="139" />
+      <source>Failed to save riff:
+{0}</source>
+      <translation>Riff konnte nicht gespeichert werden:
+{0}</translation>
+    </message>
+  </context>
+  <context>
+    <name>ScreensaverWindow</name>
+    <message>
+      <location filename="..\gui\screens\screensaver.py" line="104" />
+      <source>PAUSE</source>
+      <translation>PAUSE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\screensaver.py" line="109" />
+      <source>PRESS ANY KEY TO EXIT</source>
+      <translation>BELIEBIGE TASTE ZUM BEENDEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\screens\screensaver.py" line="110" />
+      <source>ACTIVATE: VIEW MENU &gt; SCREENSAVER</source>
+      <translation>AKTIVIEREN: MENÜ ANSICHT &gt; BILDSCHIRMSCHONER</translation>
+    </message>
+  </context>
+  <context>
+    <name>Shell</name>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="177" />
+      <location filename="..\gui\Ui_MainWindow.py" line="148" />
+      <location filename="..\gui\Ui_MainWindow.py" line="23" />
+      <source>Save Project</source>
+      <translation>Projekt speichern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="181" />
+      <location filename="..\gui\Ui_MainWindow.py" line="149" />
+      <location filename="..\gui\Ui_MainWindow.py" line="24" />
+      <source>Open Project...</source>
+      <translation>Projekt öffnen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="25" />
+      <source>Import Workspace</source>
+      <translation>Workspace importieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="26" />
+      <source>Create Workspace</source>
+      <translation>Workspace erstellen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="48" />
+      <location filename="..\gui\Ui_MainWindow.py" line="33" />
+      <source>OFF</source>
+      <translation>AUS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="36" />
+      <source>DMX output status (native ArtNet)</source>
+      <translation>Status des DMX-Outputs (natives ArtNet)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="44" />
+      <source>Click to toggle DMX output</source>
+      <translation>Klicken schaltet den DMX-Output um</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="50" />
+      <source>Visualizer feed status</source>
+      <translation>Status des Visualizer-Feeds</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="57" />
+      <source>OPEN</source>
+      <translation>ÖFFNEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="67" />
+      <source>Launch the standalone visualizer and start its feed</source>
+      <translation>Visualizer starten und Feed einschalten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="58" />
+      <location filename="..\gui\Ui_MainWindow.py" line="140" />
+      <source>Universes</source>
+      <translation>Universen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="60" />
+      <location filename="..\gui\Ui_MainWindow.py" line="141" />
+      <source>Fixtures</source>
+      <translation>Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="61" />
+      <location filename="..\gui\Ui_MainWindow.py" line="142" />
+      <source>Stage</source>
+      <translation>Bühne</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="65" />
+      <location filename="..\gui\Ui_MainWindow.py" line="143" />
+      <source>Structure</source>
+      <translation>Struktur</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="67" />
+      <location filename="..\gui\Ui_MainWindow.py" line="144" />
       <source>Timeline</source>
       <translation>Timeline</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="70" />
-      <location filename="..\gui\widgets\topbar.py" line="69" />
-      <source>Live</source>
-      <translation>Live</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\topbar.py" line="71" />
+      <location filename="..\gui\widgets\topbar.py" line="74" />
+      <location filename="..\gui\Ui_MainWindow.py" line="145" />
       <source>Auto</source>
       <translation>Auto</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="165" />
-      <source>Home</source>
-      <translation>Start</translation>
+      <location filename="..\gui\widgets\topbar.py" line="73" />
+      <location filename="..\gui\widgets\topbar.py" line="72" />
+      <location filename="..\gui\Ui_MainWindow.py" line="146" />
+      <source>Live</source>
+      <translation>Live</translation>
     </message>
     <message>
-      <location filename="..\gui\widgets\topbar.py" line="330" />
-      <source>Add a universe and pick its output · Ctrl+S save · Ctrl+O open</source>
-      <translation>Universum anlegen und Output wählen · Strg+S speichern · Strg+O öffnen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\topbar.py" line="332" />
-      <source>Red cells mark DMX address conflicts · Ctrl+N new from template</source>
-      <translation>Rote Zellen markieren DMX-Adresskonflikte · Strg+N neu aus Vorlage</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\topbar.py" line="334" />
-      <source>L cycles the active layer · hold Space to pan</source>
-      <translation>L wechselt die aktive Ebene · Leertaste halten zum Verschieben</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\topbar.py" line="336" />
-      <source>Define parts, BPM and bars per song</source>
-      <translation>Teile, BPM und Takte pro Song definieren</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\topbar.py" line="338" />
-      <source>Drop riffs onto lanes · Ctrl+Z undo · Auto-Generate builds a song from audio</source>
-      <translation>Riffs auf Lanes ziehen · Strg+Z rückgängig · Auto-Generieren baut einen Song aus Audio</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\topbar.py" line="340" />
-      <source>Pick an audio input and press Start · Ctrl+L jumps here</source>
-      <translation>Audioeingang wählen und Start drücken · Strg+L springt hierher</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\topbar.py" line="342" />
-      <source>Select groups, then touch a palette to busk the rig live</source>
-      <translation>Gruppen wählen, dann eine Palette antippen, um das Rig live zu spielen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="42" />
-      <source>today</source>
-      <translation>heute</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="44" />
-      <source>yesterday</source>
-      <translation>gestern</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="45" />
-      <source>days ago</source>
-      <translation>Tage her</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="82" />
-      <source>Add a universe, pick DMX output</source>
-      <translation>Universum anlegen, DMX-Output wählen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="83" />
-      <source>E1.31, ArtNet or USB DMX - where the light goes.</source>
-      <translation>E1.31, ArtNet oder USB DMX - wohin das Licht geht.</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="85" />
-      <source>Import fixtures, group them by role</source>
-      <translation>Fixtures importieren, nach Rolle gruppieren</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="86" />
-      <source>GDTF or QLC+ definitions, grouped the way you busk.</source>
-      <translation>GDTF- oder QLC+-Definitionen, gruppiert wie du busken willst.</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="88" />
-      <source>Place fixtures on the stage plot</source>
-      <translation>Fixtures auf dem Bühnenplan platzieren</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="89" />
-      <source>Drag into position - the 3D pane shows what you're placing.</source>
-      <translation>In Position ziehen - die 3D-Ansicht zeigt, was du platzierst.</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="91" />
-      <source>Define the song structure</source>
-      <translation>Songstruktur definieren</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="92" />
-      <source>Parts, BPM, time signature - the grid everything snaps to.</source>
-      <translation>Teile, BPM, Taktart - das Raster, an dem alles einrastet.</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="94" />
-      <source>Build the show - or let the machine generate one</source>
-      <translation>Show bauen - oder die Maschine eine generieren lassen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="95" />
-      <source>Paint blocks on the timeline, drop riffs, or run Autogenerate.</source>
-      <translation>Blöcke auf die Timeline malen, Riffs ablegen oder Auto-Generieren starten.</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="271" />
-      <source>New Project</source>
-      <translation>Neues Projekt</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="280" />
-      <source>Open...</source>
-      <translation>Öffnen...</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="291" />
-      <source>Recent</source>
-      <translation>Zuletzt geöffnet</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="325" />
-      <source>From zero to show</source>
-      <translation>Von null zur Show</translation>
-    </message>
-    <message>
-      <location filename="..\gui\widgets\home_screen.py" line="393" />
-      <source>done</source>
-      <translation>erledigt</translation>
-    </message>
-    <message>
-      <location filename="..\gui\Ui_MainWindow.py" line="145" />
+      <location filename="..\gui\Ui_MainWindow.py" line="162" />
       <source>Ready</source>
       <translation>Bereit</translation>
     </message>
     <message>
-      <location filename="..\gui\Ui_MainWindow.py" line="273" />
+      <location filename="..\gui\Ui_MainWindow.py" line="174" />
+      <source>File</source>
+      <translation>Datei</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="175" />
+      <source>New from Template...</source>
+      <translation>Neu aus Vorlage...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="179" />
+      <source>Save Project As...</source>
+      <translation>Projekt speichern unter...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="183" />
+      <source>Import Song Structure...</source>
+      <translation>Songstruktur importieren...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="184" />
+      <source>Export Song Structure...</source>
+      <translation>Songstruktur exportieren...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="185" />
+      <source>Import Fixture List...</source>
+      <translation>Fixture-Liste importieren...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="190" />
+      <source>Import Lighting Table (CSV)...</source>
+      <translation>Lichttabelle importieren (CSV)...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="191" />
+      <source>Export Fixture List...</source>
+      <translation>Fixture-Liste exportieren...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="192" />
+      <source>Import Songs from Project...</source>
+      <translation>Songs aus Projekt importieren...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="193" />
+      <source>Import Legacy CSV Songs...</source>
+      <translation>Alte CSV-Songs importieren...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="194" />
+      <source>Import QLC+ Workspace...</source>
+      <translation>QLC+-Workspace importieren...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="195" />
+      <source>Create QLC+ Workspace</source>
+      <translation>QLC+-Workspace erstellen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="196" />
+      <source>Exit</source>
+      <translation>Beenden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="220" />
+      <source>View</source>
+      <translation>Ansicht</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="221" />
+      <source>Toggle Fullscreen</source>
+      <translation>Vollbild umschalten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="225" />
+      <source>Screensaver</source>
+      <translation>Bildschirmschoner</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="233" />
+      <source>Theme</source>
+      <translation>Design</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="236" />
+      <source>Dark</source>
+      <translation>Dunkel</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="238" />
+      <source>Light</source>
+      <translation>Hell</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="251" />
+      <source>Tools</source>
+      <translation>Werkzeuge</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="257" />
+      <source>Morph to Venue...</source>
+      <translation>Auf Venue morphen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="263" />
+      <source>Venue Pre-Flight...</source>
+      <translation>Venue-Pre-Flight...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="271" />
+      <source>Convert Movement to World Targets...</source>
+      <translation>Bewegungen in Weltziele umwandeln...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="277" />
+      <source>Render Songs to Video...</source>
+      <translation>Songs als Video rendern...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="282" />
+      <source>Settings</source>
+      <translation>Einstellungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="283" />
+      <source>Audio Settings...</source>
+      <translation>Audioeinstellungen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="288" />
+      <source>Fixture Libraries...</source>
+      <translation>Fixture-Bibliotheken...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="293" />
+      <source>GDTF Share Account...</source>
+      <translation>GDTF-Share-Konto...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="299" />
+      <source>Show timeline sub-lane labels</source>
+      <translation>Sublane-Namen in der Timeline anzeigen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="304" />
+      <source>Help</source>
+      <translation>Hilfe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="305" />
+      <source>Open Log Folder</source>
+      <translation>Log-Ordner öffnen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="308" />
+      <source>Diagnostics...</source>
+      <translation>Diagnose...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="312" />
+      <source>Warnings...</source>
+      <translation>Warnungen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="314" />
+      <source>About</source>
+      <translation>Über</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="363" />
+      <source>Import (QLC+ workspace or CSV lighting table)</source>
+      <translation>Importieren (QLC+-Workspace oder CSV-Lichttabelle)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="371" />
       <source>Menu</source>
       <translation>Menü</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="384" />
+      <source>Output</source>
+      <translation>Output</translation>
+    </message>
+    <message>
+      <location filename="..\gui\Ui_MainWindow.py" line="386" />
+      <source>Visualizer</source>
+      <translation>Visualizer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="56" />
+      <source>Setup</source>
+      <translation>Setup</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="63" />
+      <source>Show</source>
+      <translation>Show</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="169" />
+      <source>Home</source>
+      <translation>Start</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="341" />
+      <source>Add a universe and pick its output · Ctrl+S save · Ctrl+O open</source>
+      <translation>Universum anlegen und Output wählen · Strg+S speichern · Strg+O öffnen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="343" />
+      <source>Red cells mark DMX address conflicts · Ctrl+N new from template</source>
+      <translation>Rote Zellen markieren DMX-Adresskonflikte · Strg+N neu aus Vorlage</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="345" />
+      <source>L cycles the active layer · hold Space to pan</source>
+      <translation>L wechselt den aktiven Layer · Leertaste halten zum Verschieben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="347" />
+      <source>Define parts, BPM and bars per song</source>
+      <translation>Teile, BPM und Takte pro Song definieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="349" />
+      <source>Drop riffs onto lanes · Ctrl+Z undo · Autogenerate builds a song from audio</source>
+      <translation>Riffs auf Lanes ziehen · Strg+Z rückgängig · Autogen baut einen Song aus Audio</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="351" />
+      <source>Pick an audio input and press Start · Ctrl+L jumps here</source>
+      <translation>Audioeingang wählen und Start drücken · Strg+L springt hierher</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\topbar.py" line="353" />
+      <source>Select groups, then touch a palette to busk the rig live</source>
+      <translation>Gruppen wählen, dann eine Palette antippen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="45" />
+      <source>today</source>
+      <translation>heute</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="47" />
+      <source>yesterday</source>
+      <translation>gestern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="48" />
+      <source>days ago</source>
+      <translation>Tage her</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="88" />
+      <source>Add a universe, pick DMX output</source>
+      <translation>Universum anlegen, DMX-Output wählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="89" />
+      <source>E1.31, ArtNet or USB DMX - where the light goes.</source>
+      <translation>E1.31, ArtNet oder USB DMX - wohin das Licht geht.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="91" />
+      <source>Import fixtures, group them by role</source>
+      <translation>Fixtures importieren, nach Rolle gruppieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="92" />
+      <source>GDTF or QLC+ definitions, grouped the way you busk.</source>
+      <translation>GDTF- oder QLC+-Definitionen, gruppiert für das Busking.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="94" />
+      <source>Place fixtures on the stage plot</source>
+      <translation>Fixtures auf dem Bühnenplan platzieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="95" />
+      <source>Drag into position - the 3D pane shows what you're placing.</source>
+      <translation>In Position ziehen - die 3D-Ansicht zeigt die Platzierung.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="97" />
+      <source>Define the song structure</source>
+      <translation>Songstruktur definieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="98" />
+      <source>Parts, BPM, time signature - the grid everything snaps to.</source>
+      <translation>Teile, BPM, Taktart - das Raster, an dem alles einrastet.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="100" />
+      <source>Build the show - or let the machine generate one</source>
+      <translation>Show bauen - oder die Maschine eine generieren lassen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="101" />
+      <source>Paint blocks on the timeline, drop riffs, or run Autogenerate.</source>
+      <translation>Blöcke malen, Riffs ablegen oder Autogen starten.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="277" />
+      <source>New Project</source>
+      <translation>Neues Projekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="286" />
+      <source>Open...</source>
+      <translation>Öffnen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="297" />
+      <source>Recent</source>
+      <translation>Zuletzt geöffnet</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="331" />
+      <source>From zero to show</source>
+      <translation>Von null zur Show</translation>
+    </message>
+    <message>
+      <location filename="..\gui\widgets\home_screen.py" line="400" />
+      <source>done</source>
+      <translation>erledigt</translation>
+    </message>
+    <message>
+      <source>Drop riffs onto lanes · Ctrl+Z undo · Auto-Generate builds a song from audio</source>
+      <translation type="vanished">Riffs auf Lanes ziehen · Strg+Z rückgängig · Auto-Generieren baut einen Song aus Audio</translation>
+    </message>
+    <message>
+      <source>Shows</source>
+      <translation type="vanished">Shows</translation>
+    </message>
+    <message>
+      <source>Auto(Experimental)</source>
+      <translation type="vanished">Auto (experimentell)</translation>
+    </message>
+    <message>
+      <source>Import Show Structure...</source>
+      <translation type="vanished">Show-Struktur importieren...</translation>
+    </message>
+    <message>
+      <source>Export Show Structure...</source>
+      <translation type="vanished">Show-Struktur exportieren...</translation>
+    </message>
+    <message>
+      <source>Render Show to Video...</source>
+      <translation type="vanished">Show als Video rendern...</translation>
+    </message>
+    <message>
+      <source>Configuration</source>
+      <translation type="vanished">Konfiguration</translation>
+    </message>
+    <message>
+      <source>Save Configuration</source>
+      <translation type="vanished">Konfiguration speichern</translation>
+    </message>
+    <message>
+      <source>Load Configuration</source>
+      <translation type="vanished">Konfiguration laden</translation>
+    </message>
+    <message>
+      <source>Save Configuration As...</source>
+      <translation type="vanished">Konfiguration speichern unter...</translation>
+    </message>
+    <message>
+      <source>Import Shows from Config...</source>
+      <translation type="vanished">Shows aus Konfiguration importieren...</translation>
     </message>
     <message>
       <source>Drop riffs onto lanes · Ctrl+Z undo · Auto-Generate builds a show from audio</source>
@@ -200,6 +7383,2893 @@
     <message>
       <source>Open Configuration</source>
       <translation type="vanished">Konfiguration öffnen</translation>
+    </message>
+  </context>
+  <context>
+    <name>ShowsTab</name>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="355" />
+      <source>Riff Library</source>
+      <translation>Riff-Bibliothek</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="448" />
+      <source>Song</source>
+      <translation>Song</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="458" />
+      <source>+ LANE</source>
+      <translation>+ LANE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="460" />
+      <source>Add an empty light lane</source>
+      <translation>Leere Lane hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1795" />
+      <location filename="..\gui\tabs\shows_tab.py" line="469" />
+      <source>AUTOGEN</source>
+      <translation>AUTOGEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="471" />
+      <source>Automatically generate the song from audio analysis</source>
+      <translation>Song aus der Audioanalyse generieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="479" />
+      <source>INSPECTOR</source>
+      <translation>INSPEKTOR</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="483" />
+      <source>Show how the generator decided (requires an autogenerated song)</source>
+      <translation>Zeigt, wie der Generator entschieden hat (nur bei Autogen-Songs)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="2219" />
+      <location filename="..\gui\tabs\shows_tab.py" line="496" />
+      <source>Play / Pause</source>
+      <translation>Play / Pause</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="502" />
+      <source>Stop and return to start</source>
+      <translation>Stop und zurück zum Anfang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="532" />
+      <source>Grid</source>
+      <translation>Raster</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="549" />
+      <source>Grid: a line every {0} beat(s)</source>
+      <translation>Raster: eine Linie alle {0} Beats</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="562" />
+      <source>SNAP</source>
+      <translation>SNAP</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="568" />
+      <source>Snap block edges to the grid</source>
+      <translation>Blockkanten am Raster einrasten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="583" />
+      <source>SWING 0% ↓</source>
+      <translation>SWING 0% ↓</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="587" />
+      <source>Swing the off-beat grid (0% straight, 100% full triplet feel)</source>
+      <translation>Off-Beat-Raster swingen (0% gerade, 100% volles Triolen-Feel)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="611" />
+      <source>LOCK</source>
+      <translation>SPERREN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="617" />
+      <source>Lock this song against timeline and structure edits · playback, export and mute/solo stay live</source>
+      <translation>Song sperren: Timeline und Struktur sind nicht mehr bearbeitbar · Wiedergabe, Export und Mute/Solo bleiben aktiv</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="636" />
+      <source>Show or hide the 3D preview pane</source>
+      <translation>3D-Vorschau ein- oder ausblenden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="663" />
+      <source>Zoom</source>
+      <translation>Zoom</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="695" />
+      <source>3D Preview</source>
+      <translation>3D-Vorschau</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="698" />
+      <source>POP OUT</source>
+      <translation>POP-OUT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="702" />
+      <source>Open the visualizer on a second monitor</source>
+      <translation>Visualizer auf einem zweiten Monitor öffnen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="714" />
+      <source>Collapse the 3D preview pane</source>
+      <translation>3D-Vorschau einklappen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1004" />
+      <location filename="..\gui\tabs\shows_tab.py" line="760" />
+      <source>Effect Block</source>
+      <translation>Effektblock</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="790" />
+      <source>RANGE</source>
+      <translation>BEREICH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="829" />
+      <source>No block selected</source>
+      <translation>Kein Block ausgewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="899" />
+      <source>BAR {0}</source>
+      <translation>TAKT {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="918" />
+      <source>LOCKED</source>
+      <translation>GESPERRT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="921" />
+      <source>{0} LANES · {1} BLOCKS · GRID {2} · ZOOM {3}X</source>
+      <translation>{0} LANES · {1} BLÖCKE · RASTER {2} · ZOOM {3}X</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="998" />
+      <source>Effect Blocks</source>
+      <translation>Effektblöcke</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1002" />
+      <source>{0} BLOCKS SELECTED</source>
+      <translation>{0} BLÖCKE AUSGEWÄHLT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1005" />
+      <source>NO BLOCK SELECTED</source>
+      <translation>KEIN BLOCK AUSGEWÄHLT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1015" />
+      <source>Effect Block · {0}</source>
+      <translation>Effektblock · {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1033" />
+      <source>SNAP {0}</source>
+      <translation>SNAP {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1034" />
+      <source>SNAP OFF</source>
+      <translation>SNAP AUS</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1711" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1651" />
+      <source>No Song Selected</source>
+      <translation>Kein Song ausgewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1652" />
+      <source>Select or add a song before adding lanes.</source>
+      <translation>Zuerst einen Song auswählen oder anlegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1665" />
+      <source>Creating lane...</source>
+      <translation>Lane wird erstellt...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1712" />
+      <source>Select a song first.</source>
+      <translation>Zuerst einen Song auswählen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1720" />
+      <source>No Song Structure</source>
+      <translation>Keine Songstruktur</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1721" />
+      <source>The song has no parts. Add parts in the Structure tab first.</source>
+      <translation>Der Song hat keine Teile. Zuerst im Tab Struktur anlegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1730" />
+      <source>No Audio File</source>
+      <translation>Keine Audiodatei</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1731" />
+      <source>Load an audio file first for analysis.</source>
+      <translation>Zuerst eine Audiodatei laden.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1742" />
+      <source>Audio File Not Found</source>
+      <translation>Audiodatei nicht gefunden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1745" />
+      <source>Cannot find audio file:
+{0}</source>
+      <translation>Audiodatei nicht gefunden:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1751" />
+      <source>No Fixture Groups</source>
+      <translation>Keine Fixture-Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1752" />
+      <source>Define fixture groups in the Fixtures tab first.</source>
+      <translation>Zuerst im Tab Fixtures Gruppen anlegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1775" />
+      <source>GENERATING...</source>
+      <translation>GENERIERE...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1904" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1871" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1828" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1806" />
+      <source>Autogenerate</source>
+      <translation>Autogen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1807" />
+      <source>The song this generation was started for is no longer in the project. The result was discarded.</source>
+      <translation>Der Song ist nicht mehr im Projekt. Das Ergebnis wurde verworfen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1829" />
+      <source>No lanes were generated. Check fixture groups and song structure.</source>
+      <translation>Keine Lanes generiert. Fixture-Gruppen und Songstruktur prüfen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1837" />
+      <source>Generated {0} lanes with light blocks.</source>
+      <translation>{0} Lanes mit Lichtblöcken generiert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1840" />
+      <source>Generated {0} lanes with light blocks for "{1}".</source>
+      <translation>{0} Lanes mit Lichtblöcken für "{1}" generiert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1844" />
+      <source>Autogenerate Complete</source>
+      <translation>Autogen fertig</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1846" />
+      <source>Replace existing lanes or append to them?</source>
+      <translation>Bestehende Lanes ersetzen oder anhängen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1872" />
+      <source>Successfully generated {0} lanes for "{1}".</source>
+      <translation>{0} Lanes für "{1}" generiert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1905" />
+      <source>Successfully generated {0} lanes.</source>
+      <translation>{0} Lanes generiert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1912" />
+      <source>Autogenerate Error</source>
+      <translation>Autogen-Fehler</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="1913" />
+      <source>Generation failed:
+{0}</source>
+      <translation>Generierung fehlgeschlagen:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="2104" />
+      <source>SWING {0}% ↓</source>
+      <translation>SWING {0}% ↓</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="2216" />
+      <source>Transport follows the incoming timecode (chase armed)</source>
+      <translation>Transport folgt dem Timecode (Chase scharf)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="2291" />
+      <source>DMX output busy</source>
+      <translation>DMX-Output belegt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="2292" />
+      <source>Auto mode holds the DMX output. Stop Auto mode to send this song to the rig - playback continues without DMX.</source>
+      <translation>Der Auto-Modus belegt den DMX-Output. Zum Senden den Auto-Modus stoppen - der Song läuft ohne DMX weiter.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="3165" />
+      <source>No effects in selection</source>
+      <translation>Keine Effekte in der Auswahl</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="3171" />
+      <source>Delete Effect</source>
+      <translation>Effekt löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="3173" />
+      <source>Delete {0} Effects</source>
+      <translation>{0} Effekte löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="3177" />
+      <source>Cancel</source>
+      <translation>Abbrechen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="3195" />
+      <source>Delete Block</source>
+      <translation>Block löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\shows_tab.py" line="3196" />
+      <source>Delete {0} Blocks</source>
+      <translation>{0} Blöcke löschen</translation>
+    </message>
+    <message>
+      <source>AUTOGENERATE...</source>
+      <translation type="vanished">AUTO-GENERIEREN...</translation>
+    </message>
+    <message>
+      <source>Auto-Generate</source>
+      <translation type="vanished">Auto-Generieren</translation>
+    </message>
+    <message>
+      <source>Auto-Generate Complete</source>
+      <translation type="vanished">Auto-Generieren abgeschlossen</translation>
+    </message>
+    <message>
+      <source>Auto-Generate Error</source>
+      <translation type="vanished">Fehler beim Auto-Generieren</translation>
+    </message>
+    <message>
+      <source>Show generation decision inspector (requires auto-generated show)</source>
+      <translation type="vanished">Inspektor der Generierungsentscheidungen anzeigen (erfordert eine automatisch generierte Show)</translation>
+    </message>
+    <message>
+      <source>No Show Selected</source>
+      <translation type="vanished">Keine Show ausgewählt</translation>
+    </message>
+    <message>
+      <source>Please select or create a show first before adding lanes.</source>
+      <translation type="vanished">Bitte zuerst eine Show auswählen oder anlegen, bevor Lanes hinzugefügt werden.</translation>
+    </message>
+    <message>
+      <source>Please select a show first.</source>
+      <translation type="vanished">Bitte zuerst eine Show auswählen.</translation>
+    </message>
+    <message>
+      <source>The show has no song parts defined. Add parts in the Structure tab first.</source>
+      <translation type="vanished">Die Show hat keine Songteile. Zuerst Teile im Tab Struktur hinzufügen.</translation>
+    </message>
+    <message>
+      <source>Auto mode holds the DMX output. Stop Auto mode to send this show to the rig - playback continues without DMX.</source>
+      <translation type="vanished">Der Auto-Modus belegt den DMX-Output. Auto-Modus stoppen, um diese Show ans Rig zu senden - die Wiedergabe läuft ohne DMX weiter.</translation>
+    </message>
+  </context>
+  <context>
+    <name>SpecialBlockDialog</name>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="27" />
+      <source>Edit Special Block</source>
+      <translation>Spezialblock bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="46" />
+      <source>Timing</source>
+      <translation>Timing</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="52" />
+      <source>Start:</source>
+      <translation>Start:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="53" />
+      <source>End:</source>
+      <translation>Ende:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="54" />
+      <source>Duration:</source>
+      <translation>Dauer:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="60" />
+      <source>Gobo</source>
+      <translation>Gobo</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="65" />
+      <source>Open (No Gobo)</source>
+      <translation>Offen (kein Gobo)</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="67" />
+      <source>Gobo {0}</source>
+      <translation>Gobo {0}</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="68" />
+      <source>Gobo:</source>
+      <translation>Gobo:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="154" />
+      <location filename="..\timeline_ui\special_block_dialog.py" line="80" />
+      <source>Rotation:</source>
+      <translation>Rotation:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="192" />
+      <location filename="..\timeline_ui\special_block_dialog.py" line="183" />
+      <location filename="..\timeline_ui\special_block_dialog.py" line="157" />
+      <location filename="..\timeline_ui\special_block_dialog.py" line="83" />
+      <source>Stopped</source>
+      <translation>Gestoppt</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="91" />
+      <source>Beam</source>
+      <translation>Beam</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="104" />
+      <source>Focus:</source>
+      <translation>Fokus:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="108" />
+      <source>Near</source>
+      <translation>Nah</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="110" />
+      <source>Far</source>
+      <translation>Fern</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="123" />
+      <source>Zoom:</source>
+      <translation>Zoom:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="127" />
+      <source>Narrow</source>
+      <translation>Eng</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="129" />
+      <source>Wide</source>
+      <translation>Weit</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="136" />
+      <source>Prism</source>
+      <translation>Prisma</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="140" />
+      <source>Enable Prism</source>
+      <translation>Prisma aktivieren</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="188" />
+      <location filename="..\timeline_ui\special_block_dialog.py" line="179" />
+      <source>Counter-clockwise ({0})</source>
+      <translation>Gegen den Uhrzeigersinn ({0})</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\special_block_dialog.py" line="190" />
+      <location filename="..\timeline_ui\special_block_dialog.py" line="181" />
+      <source>Clockwise ({0})</source>
+      <translation>Im Uhrzeigersinn ({0})</translation>
+    </message>
+  </context>
+  <context>
+    <name>StageItems</name>
+    <message>
+      <location filename="..\gui\stage_items.py" line="783" />
+      <source>Truss Length</source>
+      <translation>Truss-Länge</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="799" />
+      <location filename="..\gui\stage_items.py" line="785" />
+      <source>Element Size</source>
+      <translation>Elementgröße</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="787" />
+      <source>Length (m):</source>
+      <translation>Länge (m):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="789" />
+      <source>Width (m):</source>
+      <translation>Breite (m):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="800" />
+      <source>Depth (m):</source>
+      <translation>Tiefe (m):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="815" />
+      <source>Rotate -45°</source>
+      <translation>Um -45° drehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="816" />
+      <source>Rotate +45°</source>
+      <translation>Um +45° drehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="817" />
+      <source>Set Label...</source>
+      <translation>Beschriften...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="819" />
+      <source>Truss Length...</source>
+      <translation>Truss-Länge...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="821" />
+      <source>Element Size...</source>
+      <translation>Elementgröße...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="824" />
+      <source>Truss Height...</source>
+      <translation>Truss-Höhe...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="827" />
+      <source>Assign to Layer</source>
+      <translation>Layer zuweisen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="829" />
+      <source>(none)</source>
+      <translation>(keine)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="834" />
+      <source>Delete element</source>
+      <translation>Element löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="851" />
+      <source>Truss Height</source>
+      <translation>Truss-Höhe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="852" />
+      <source>Hang height (m) - moves every fixture on this truss's layer:</source>
+      <translation>Hänghöhe (m) - verschiebt alle Fixtures auf dem Layer dieser Truss:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="863" />
+      <source>Element Label</source>
+      <translation>Elementbeschriftung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_items.py" line="864" />
+      <source>Label:</source>
+      <translation>Beschriftung:</translation>
+    </message>
+    <message>
+      <source>Remove Element</source>
+      <translation type="vanished">Element entfernen</translation>
+    </message>
+  </context>
+  <context>
+    <name>StageTab</name>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="185" />
+      <source>Collapse {0}</source>
+      <translation>{0} einklappen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="188" />
+      <source>Expand {0}</source>
+      <translation>{0} ausklappen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="369" />
+      <source>Active layer</source>
+      <translation>Aktiver Layer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="386" />
+      <source>ALL</source>
+      <translation>ALLE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="391" />
+      <source>Edit all layers (no active-layer ghosting)</source>
+      <translation>Alle Layer bearbeiten (keiner ausgegraut)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="405" />
+      <source>+ LAYER</source>
+      <translation>+ LAYER</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="407" />
+      <source>Add a stage layer (named Z-plane)</source>
+      <translation>Bühnen-Layer hinzufügen (benannte Höhe)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="412" />
+      <source>DEFINE...</source>
+      <translation>DEFINIEREN...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="415" />
+      <source>Rename the active layer or move it to another height</source>
+      <translation>Aktiven Layer umbenennen oder seine Höhe ändern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="426" />
+      <source>Others: 25% · locked</source>
+      <translation>Andere: 25% · gesperrt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="439" />
+      <source>PLACE MARK</source>
+      <translation>MARKER SETZEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="446" />
+      <source>Click the stage plan to drop one mark there, on the floor.
+Hold Shift to keep placing. Movement effects and the Live
+tab aim at marks.</source>
+      <translation>Auf den Bühnenplan klicken, um einen Marker auf den Boden zu setzen.
+Shift halten für mehrere. Bewegungen und der Tab Live
+zielen auf Marker.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="453" />
+      <source>MORPH...</source>
+      <translation>MORPH...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="459" />
+      <source>Take this show to another venue's rig</source>
+      <translation>Show auf das Rig einer anderen Venue übertragen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="464" />
+      <source>EXPORT RIDER PDF</source>
+      <translation>RIDER-PDF EXPORTIEREN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="904" />
+      <location filename="..\gui\tabs\stage_tab.py" line="472" />
+      <source>Export the rig as a PDF or PNG stage plot</source>
+      <translation>Rig als Bühnenplan (PDF oder PNG) exportieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="535" />
+      <source>Rig · fixtures</source>
+      <translation>Rig · Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="547" />
+      <source>No fixture groups yet</source>
+      <translation>Noch keine Fixture-Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="563" />
+      <source>Stage elements · drag</source>
+      <translation>Bühnenelemente · ziehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="572" />
+      <source>Trusses · drag</source>
+      <translation>Truss · ziehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="578" />
+      <source>Drag a truss, set height + length; fixtures dock to it. Ground support = tower at both ends.</source>
+      <translation>Truss ziehen, Höhe + Länge einstellen; Fixtures docken an. Ground Support = Tower an beiden Enden.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="633" />
+      <source>{0} ({1:g} x {2:g} m)
+Drag onto the plan, or click to place it at stage centre</source>
+      <translation>{0} ({1:g} x {2:g} m)
+Auf den Plan ziehen; ein Klick setzt es in die Bühnenmitte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="655" />
+      <source>Stage settings</source>
+      <translation>Bühneneinstellungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="673" />
+      <source>Stage</source>
+      <translation>Bühne</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="691" />
+      <source>Width / m</source>
+      <translation>Breite / m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="693" />
+      <source>Depth / m</source>
+      <translation>Tiefe / m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="706" />
+      <source>Grid</source>
+      <translation>Raster</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="717" />
+      <source>Size / m</source>
+      <translation>Größe / m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="723" />
+      <source>Show grid</source>
+      <translation>Raster anzeigen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="728" />
+      <source>Snap to grid</source>
+      <translation>Am Raster einrasten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="737" />
+      <source>View</source>
+      <translation>Ansicht</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="744" />
+      <source>Show orientation axes</source>
+      <translation>Ausrichtungsachsen anzeigen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="746" />
+      <source>Show XYZ axes on every fixture</source>
+      <translation>XYZ-Achsen an jedem Fixture anzeigen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="755" />
+      <source>Marks</source>
+      <translation>Marker</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="760" />
+      <source>Named reference points on the stage plan.
+Select one and press Delete, or right-click, to delete it.
+Double-click (or Rename) to rename it.</source>
+      <translation>Bezugspunkte auf dem Bühnenplan.
+Löschen: Marker wählen und Entf, oder Rechtsklick.
+Umbenennen: Doppelklick.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="773" />
+      <source>Add a mark at stage centre</source>
+      <translation>Marker in der Bühnenmitte hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="777" />
+      <source>Delete the selected mark</source>
+      <translation>Gewählten Marker löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="779" />
+      <source>Rename</source>
+      <translation>Umbenennen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="781" />
+      <source>Rename the selected mark</source>
+      <translation>Gewählten Marker umbenennen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1327" />
+      <location filename="..\gui\tabs\stage_tab.py" line="796" />
+      <source>Layers</source>
+      <translation>Layer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="801" />
+      <source>Named Z-planes of the rig. Uncheck a layer to hide its
+fixtures on the stage plot and in the 3D previews.
+Assign fixtures via right-click on the stage.
+
+Double-click a layer (or press L to cycle) to edit only
+that layer: its fixtures stay live, everything else ghosts
+to a faint locked reference.</source>
+      <translation>Benannte Höhen im Rig. Ohne Haken sind die Fixtures des Layers
+im Plan und in 3D ausgeblendet.
+Zuweisen: Rechtsklick auf ein Fixture.
+
+Doppelklick (oder L zum Durchschalten) bearbeitet nur
+diesen Layer; alles andere ist blass und gesperrt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2366" />
+      <location filename="..\gui\tabs\stage_tab.py" line="812" />
+      <source>Editing: all layers</source>
+      <translation>Bearbeitung: alle Layer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="816" />
+      <source>Active-layer editing. Double-click a layer or press L to cycle;
+double-click the active layer again to return to all layers.</source>
+      <translation>Doppelklick auf einen Layer (oder L): nur diesen bearbeiten.
+Nochmal Doppelklick: wieder alle Layer.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="827" />
+      <source>Add Layer</source>
+      <translation>Layer hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="832" />
+      <source>Delete layer (fixtures keep their height)</source>
+      <translation>Layer löschen (Fixtures behalten ihre Höhe)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="834" />
+      <source>Edit</source>
+      <translation>Bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="837" />
+      <source>Rename the layer or move it to another height</source>
+      <translation>Layer umbenennen oder seine Höhe ändern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="874" />
+      <source>FIT VIEW (F)</source>
+      <translation>EINPASSEN (F)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="879" />
+      <source>Reset zoom and pan to fit the whole stage.
+
+Stage controls:
+  - Mouse wheel: zoom (around cursor)
+  - Space + left-drag: pan
+  - F: fit view</source>
+      <translation>Ganze Bühne zeigen.
+
+Bedienung:
+  - Mausrad: Zoom
+  - Leertaste + Ziehen: verschieben
+  - F: einpassen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="888" />
+      <source>LAUNCH VISUALIZER</source>
+      <translation>VISUALIZER STARTEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="894" />
+      <source>Start the 3D Visualizer application</source>
+      <translation>3D-Visualizer starten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="898" />
+      <source>PLOT STAGE</source>
+      <translation>BÜHNENPLAN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="912" />
+      <source>TCP server</source>
+      <translation>TCP-Server</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="952" />
+      <source>Stage plan</source>
+      <translation>Bühnenplan</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1095" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1005" />
+      <source>ALL LAYERS</source>
+      <translation>ALLE LAYER</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1008" />
+      <source>OTHER LAYERS</source>
+      <translation>ANDERE LAYER</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1012" />
+      <source>FIXTURE (OTHER LAYER)</source>
+      <translation>INAKTIV</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1015" />
+      <source>FIXTURE (ACTIVE)</source>
+      <translation>AKTIV</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1079" />
+      <source>Stage plan · top view · 1 square = {0:g} m</source>
+      <translation>Bühnenplan · Draufsicht · 1 Kästchen = {0:g} m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1087" />
+      <source>ACTIVE LAYER: {0} {1:g} M · OTHERS DIMMED</source>
+      <translation>AKTIVER LAYER: {0} {1:g} M · ANDERE GEDIMMT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1100" />
+      <source>UNTITLED</source>
+      <translation>UNBENANNT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1102" />
+      <source>STAGE PLAN · {0}</source>
+      <translation>BÜHNENPLAN · {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1104" />
+      <source>SHEET 1/1</source>
+      <translation>BLATT 1/1</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1135" />
+      <source>3D preview</source>
+      <translation>3D-Vorschau</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1140" />
+      <source>POP OUT</source>
+      <translation>POP-OUT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1145" />
+      <source>Pop the 3D preview out to a second screen</source>
+      <translation>3D-Vorschau in eigenem Fenster (z. B. zweiter Bildschirm)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1577" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1157" />
+      <source>Collapse the 3D preview</source>
+      <translation>3D-Vorschau einklappen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2616" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1236" />
+      <source>No fixture selected</source>
+      <translation>Kein Fixture ausgewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1249" />
+      <source>X / m</source>
+      <translation>X / m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1251" />
+      <source>Y / m</source>
+      <translation>Y / m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1253" />
+      <source>Z / m</source>
+      <translation>Z / m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1262" />
+      <source>Layer</source>
+      <translation>Layer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1271" />
+      <source>Assign the selected fixtures to a stage layer.
+Assignment snaps the fixtures' Z to the layer height
+(same as right-click &gt; Assign to Layer).</source>
+      <translation>Gewählte Fixtures einem Layer zuweisen.
+Sie übernehmen dessen Höhe (Z)
+(wie Rechtsklick &gt; Layer zuweisen).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1281" />
+      <source>Only elements on the active layer are selectable and movable. To move fixtures on other layers, switch layer or reassign the fixture.</source>
+      <translation>Nur der aktive Layer ist bearbeitbar. Für andere Fixtures den Layer wechseln oder das Fixture neu zuweisen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1316" />
+      <source>Orientation</source>
+      <translation>Ausrichtung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1337" />
+      <source>Rider export: top view + legend + title block as PDF.</source>
+      <translation>Rider-Export: Draufsicht + Legende + Schriftfeld als PDF.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1476" />
+      <source>PLACE MARK: click the stage plan to drop ONE mark there · Shift-click to keep placing</source>
+      <translation>MARKER SETZEN: auf den Bühnenplan klicken · Shift-Klick setzt mehrere</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1521" />
+      <source>PLACE MARK: '{0}' is already here - selected it</source>
+      <translation>MARKER SETZEN: '{0}' ist schon hier und jetzt ausgewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1535" />
+      <source>PLACE MARK: '{0}' at ({1:.2f}, {2:.2f}) m - rename it in the MARKS list</source>
+      <translation>MARKER SETZEN: '{0}' bei ({1:.2f}, {2:.2f}) m - umbenennen in der Liste MARKER</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1539" />
+      <source> · Shift-click to place several</source>
+      <translation> · Shift-Klick setzt mehrere</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1575" />
+      <source>Expand the 3D preview</source>
+      <translation>3D-Vorschau ausklappen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1693" />
+      <source>Visualizer Running</source>
+      <translation>Visualizer läuft</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1695" />
+      <source>The Visualizer is already running.</source>
+      <translation>Der Visualizer läuft bereits.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1711" />
+      <source>Visualizer Not Found</source>
+      <translation>Visualizer nicht gefunden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1712" />
+      <source>Could not find visualizer at:
+{0}</source>
+      <translation>Visualizer nicht gefunden unter:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1728" />
+      <source>Launch Error</source>
+      <translation>Startfehler</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1729" />
+      <source>Failed to launch Visualizer:
+{0}</source>
+      <translation>Visualizer konnte nicht gestartet werden:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1759" />
+      <source>Start TCP Server?</source>
+      <translation>TCP-Server starten?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1760" />
+      <source>The TCP server is not running.
+
+The Visualizer needs the TCP server to receive the stage.
+
+Start the TCP server now?</source>
+      <translation>Der TCP-Server läuft nicht. Der Visualizer bekommt von ihm die Bühne.
+
+TCP-Server jetzt starten?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1786" />
+      <source>Cannot Start Server</source>
+      <translation>Server kann nicht gestartet werden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1788" />
+      <source>The TCP server cannot be started from here.
+Use OPEN next to VISUALIZER in the top bar.</source>
+      <translation>Der TCP-Server lässt sich hier nicht starten.
+Oben neben VISUALIZER auf ÖFFNEN klicken.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1817" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1804" />
+      <source>Server Start Failed</source>
+      <translation>Serverstart fehlgeschlagen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1806" />
+      <source>Failed to start TCP server.
+The log file has the details (Help &gt; Open Log Folder).</source>
+      <translation>TCP-Server konnte nicht gestartet werden.
+Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1819" />
+      <source>Failed to start TCP server:
+{0}</source>
+      <translation>TCP-Server konnte nicht gestartet werden:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1847" />
+      <source>Not initialized</source>
+      <translation>Nicht initialisiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1851" />
+      <source>Stopped</source>
+      <translation>Gestoppt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1857" />
+      <source>Running (no clients)</source>
+      <translation>Läuft (keine Clients)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1861" />
+      <source>Connected ({0})</source>
+      <translation>Verbunden ({0})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1957" />
+      <source>No Fixtures</source>
+      <translation>Keine Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1958" />
+      <source>Add fixtures before exporting a stage plot.</source>
+      <translation>Zuerst Fixtures anlegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1994" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1964" />
+      <source>Export Stage Plot</source>
+      <translation>Bühnenplan exportieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1970" />
+      <source>Paper size (landscape):</source>
+      <translation>Papierformat (quer):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1976" />
+      <source>Only used for PNG output; PDF is vector.</source>
+      <translation>Nur für PNG; PDF ist vektorbasiert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1978" />
+      <source>PNG resolution (dpi):</source>
+      <translation>PNG-Auflösung (dpi):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="1996" />
+      <source>PDF (*.pdf);;PNG (*.png)</source>
+      <translation>PDF (*.pdf);;PNG (*.png)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2011" />
+      <source>Export Failed</source>
+      <translation>Export fehlgeschlagen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2012" />
+      <source>Could not export the stage plot:
+{0}</source>
+      <translation>Bühnenplan konnte nicht exportiert werden:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2019" />
+      <source>Exported</source>
+      <translation>Exportiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2020" />
+      <source>Stage plot exported as {0}:
+{1}</source>
+      <translation>Bühnenplan als {0} exportiert:
+{1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2087" />
+      <source>Select the fixtures of '{0}' on the plan</source>
+      <translation>Fixtures von '{0}' auf dem Plan auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2159" />
+      <source>Rename Mark</source>
+      <translation>Marker umbenennen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2412" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2160" />
+      <source>Name:</source>
+      <translation>Name:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2176" />
+      <source>Rename...</source>
+      <translation>Umbenennen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2282" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2178" />
+      <source>Delete</source>
+      <translation>Löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2254" />
+      <source>Edit only '{0}' (others ghost to a locked reference).
+Right-click for visibility / edit / remove.</source>
+      <translation>Nur '{0}' bearbeiten (andere sind blass und gesperrt).
+Rechtsklick: ein-/ausblenden, bearbeiten, löschen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2277" />
+      <source>Hide layer</source>
+      <translation>Layer ausblenden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2278" />
+      <source>Show layer</source>
+      <translation>Layer einblenden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2280" />
+      <source>Edit...</source>
+      <translation>Bearbeiten...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2364" />
+      <source>Editing: {0} only</source>
+      <translation>Bearbeitung: nur {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2410" />
+      <source>e.g. Top truss</source>
+      <translation>z. B. obere Truss</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2419" />
+      <source>Height (m):</source>
+      <translation>Höhe (m):</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2434" />
+      <source>Add Stage Layer</source>
+      <translation>Bühnen-Layer hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2472" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2441" />
+      <source>Layer Exists</source>
+      <translation>Layer existiert bereits</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2473" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2442" />
+      <source>A layer named '{0}' already exists.</source>
+      <translation>Es gibt schon einen Layer namens '{0}'.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2465" />
+      <source>Edit Stage Layer</source>
+      <translation>Bühnen-Layer bearbeiten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2510" />
+      <source>Delete layer?</source>
+      <translation>Layer löschen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2511" />
+      <source>'{0}' has {1} fixture(s) assigned.
+
+Delete the layer? The fixtures keep their height but lose the layer assignment.</source>
+      <translation>'{0}' sind {1} Fixture(s) zugewiesen.
+
+Layer löschen? Die Fixtures behalten ihre Höhe, verlieren aber die Zuweisung.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2596" />
+      <source>No layer</source>
+      <translation>Kein Layer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2621" />
+      <source>{0} fixtures</source>
+      <translation>{0} Fixtures</translation>
+    </message>
+    <message>
+      <source>Named reference points on the stage plan.
+Select one and press Delete, or right-click, to remove it.
+Double-click (or Rename) to rename it.</source>
+      <translation type="vanished">Benannte Bezugspunkte auf dem Bühnenplan.
+Zum Entfernen eine Marke wählen und Entf drücken oder rechtsklicken.
+Doppelklick (oder Umbenennen) zum Umbenennen.</translation>
+    </message>
+    <message>
+      <source>Remove Layer (fixtures keep their height)</source>
+      <translation type="vanished">Ebene entfernen (Fixtures behalten ihre Höhe)</translation>
+    </message>
+    <message>
+      <source>Remove</source>
+      <translation type="vanished">Entfernen</translation>
+    </message>
+    <message>
+      <source>Remove Layer?</source>
+      <translation type="vanished">Ebene entfernen?</translation>
+    </message>
+    <message>
+      <source>'{0}' has {1} fixture(s) assigned.
+
+Remove the layer? The fixtures keep their height but lose the layer assignment.</source>
+      <translation type="vanished">'{0}' sind {1} Fixture(s) zugewiesen.
+
+Ebene entfernen? Die Fixtures behalten ihre Höhe, verlieren aber die Ebenenzuweisung.</translation>
+    </message>
+    <message>
+      <source>POP-OUT</source>
+      <translation type="vanished">POP-OUT</translation>
+    </message>
+    <message>
+      <source>TCP server initialization not available.
+Please enable 'Visualizer Server' in the Shows tab.</source>
+      <translation type="vanished">TCP-Server-Initialisierung nicht verfügbar.
+Bitte 'Visualizer Server' im Shows-Tab aktivieren.</translation>
+    </message>
+    <message>
+      <source>Failed to start TCP server.
+Please check the Shows tab for errors.</source>
+      <translation type="vanished">TCP-Server konnte nicht gestartet werden.
+Bitte den Shows-Tab auf Fehler prüfen.</translation>
+    </message>
+    <message>
+      <source>The TCP server is not running.
+
+The Visualizer needs the TCP server to receive stage configuration.
+
+Start the TCP server now?</source>
+      <translation type="vanished">Der TCP-Server läuft nicht.
+
+Der Visualizer braucht den TCP-Server, um die Bühnenkonfiguration zu empfangen.
+
+TCP-Server jetzt starten?</translation>
+    </message>
+    <message>
+      <source>Click-to-aim: click the stage plan to point the movement
+block selected in the Show timeline at that spot (floor,
+z=0). Hold Shift to keep the target's current height.</source>
+      <translation type="vanished">Klicken zum Zielen: auf den Bühnenplan klicken, um den in der
+Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
+(Boden, z=0). Umschalt halten, um die aktuelle Zielhöhe zu behalten.</translation>
+    </message>
+    <message>
+      <source>Arrives with the morph milestone</source>
+      <translation type="vanished">Kommt mit dem Morph-Meilenstein</translation>
+    </message>
+  </context>
+  <context>
+    <name>StageView</name>
+    <message>
+      <location filename="..\gui\StageView.py" line="771" />
+      <source>Delete Mark?</source>
+      <translation>Marker löschen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="773" />
+      <source>{0} movement block(s) in the songs aim at {1}.
+
+Delete anyway? They then use the position stored in the block instead.</source>
+      <translation>Bewegungsblöcke in den Songs: {0} zielen auf {1}.
+
+Trotzdem löschen? Sie nutzen dann die im Block gespeicherte Position.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="935" />
+      <source>A U D I E N C E</source>
+      <translation>P U B L I K U M</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="1216" />
+      <source>Set Orientation...</source>
+      <translation>Ausrichtung festlegen...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="1224" />
+      <source>Assign to Layer</source>
+      <translation>Layer zuweisen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="1230" />
+      <source>None</source>
+      <translation>Keine</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="1236" />
+      <source>Select All Fixtures</source>
+      <translation>Alle Fixtures auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="1240" />
+      <source>Deselect All</source>
+      <translation>Auswahl aufheben</translation>
+    </message>
+  </context>
+  <context>
+    <name>StructureTab</name>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="108" />
+      <source>HIGH</source>
+      <translation>HOCH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="110" />
+      <source>MID</source>
+      <translation>MITTEL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="112" />
+      <source>LOW</source>
+      <translation>NIEDRIG</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="136" />
+      <source>RICH</source>
+      <translation>STARK</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="138" />
+      <source>FLAT</source>
+      <translation>FLACH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="145" />
+      <source>PRESENT</source>
+      <translation>PRÄSENT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="146" />
+      <source>ABSENT</source>
+      <translation>FEHLT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1310" />
+      <location filename="..\gui\tabs\structure_tab.py" line="157" />
+      <source>MANUAL</source>
+      <translation>MANUELL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="158" />
+      <source>MIDI PC</source>
+      <translation>MIDI PC</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="159" />
+      <source>MIDI NOTE</source>
+      <translation>MIDI NOTE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="162" />
+      <source>FOLLOW</source>
+      <translation>FOLGEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="167" />
+      <source>Started from the app</source>
+      <translation>Wird aus der App gestartet</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="168" />
+      <source>Chains after the previous song's pause look</source>
+      <translation>Startet nach dem Pausen-Look des vorherigen Songs</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="176" />
+      <source>Blackout</source>
+      <translation>Blackout</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="177" />
+      <source>Warm white</source>
+      <translation>Warmweiß</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="178" />
+      <source>Scene</source>
+      <translation>Szene</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="179" />
+      <source>Hold last look</source>
+      <translation>Letzten Look halten</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="180" />
+      <source>Ambient loop</source>
+      <translation>Ambient-Loop</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="206" />
+      <source>Follows automatically</source>
+      <translation>Folgt automatisch</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="216" />
+      <source>Manual start</source>
+      <translation>Manueller Start</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="226" />
+      <source>until trigger</source>
+      <translation>bis zum Trigger</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="228" />
+      <source>PAUSE LOOK · {0} · {1}</source>
+      <translation>PAUSEN-LOOK · {0} · {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="478" />
+      <source>Select Colour</source>
+      <translation>Farbe auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="605" />
+      <source>{0} BARS · {1}</source>
+      <translation>{0} TAKTE · {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="713" />
+      <source>Transition out of this part</source>
+      <translation>Übergang aus diesem Teil</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="778" />
+      <source>Unlisted</source>
+      <translation>Nicht gelistet</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="782" />
+      <source>Open</source>
+      <translation>Offen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2634" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1010" />
+      <source>Master</source>
+      <translation>Master</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1037" />
+      <source>Parts · Drag to reorder</source>
+      <translation>Teile · zum Umsortieren ziehen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2687" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1123" />
+      <source>no audio loaded</source>
+      <translation>kein Audio geladen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1131" />
+      <source>ANALYSED</source>
+      <translation>ANALYSIERT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2847" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1139" />
+      <source>AUTOGEN</source>
+      <translation>AUTOGEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1146" />
+      <source>Analyse the audio and generate a light show for this song</source>
+      <translation>Audio analysieren und eine Lichtshow für diesen Song generieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1184" />
+      <source>Snap: bar · 1/2 beat · 1/4 beat</source>
+      <translation>Raster: Takt · 1/2 Beat · 1/4 Beat</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1193" />
+      <source>Blocks, riffs and generated phrases snap to this grid.</source>
+      <translation>Blöcke, Riffs und generierte Phrasen rasten an diesem Raster ein.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1212" />
+      <source>0 parts</source>
+      <translation>0 Teile</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3593" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1239" />
+      <source>Add Part</source>
+      <translation>Teil hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1280" />
+      <source>Setlist</source>
+      <translation>Setlist</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1284" />
+      <source>0 songs · 0 min</source>
+      <translation>0 Songs · 0 min</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1291" />
+      <source>Sync</source>
+      <translation>Sync</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1592" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1336" />
+      <source>ARM CHASE</source>
+      <translation>ARM CHASE</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1343" />
+      <source>Follow incoming SMPTE timecode: songs with an SMPTE trigger fire at their start time and the playhead chases</source>
+      <translation>SMPTE-Timecode folgen: Songs mit SMPTE-Trigger starten zur Startzeit, der Playhead läuft mit</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1360" />
+      <source>+ SONG</source>
+      <translation>+ SONG</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1367" />
+      <source>Add a song and append it to the setlist</source>
+      <translation>Song anlegen und an die Setlist anhängen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1385" />
+      <source>Order = setlist. Triggers per song (MIDI PC/NOTE, MTC/SMPTE time) · 'Follows automatically' chains without a trigger.</source>
+      <translation>Reihenfolge = Setlist. Trigger pro Song (MIDI PC/NOTE, MTC/SMPTE-Zeit) · 'Folgt automatisch' braucht keinen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1424" />
+      <source>Untitled</source>
+      <translation>Unbenannt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1502" />
+      <source>Setlist · {0}</source>
+      <translation>Setlist · {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1508" />
+      <source>1 song · {0} min</source>
+      <translation>1 Song · {0} min</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1511" />
+      <source>{0} songs · {1} min</source>
+      <translation>{0} Songs · {1} min</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1592" />
+      <source>CHASING</source>
+      <translation>CHASE LÄUFT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1654" />
+      <source>Delete Part</source>
+      <translation>Teil löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1695" />
+      <source>Song · -</source>
+      <translation>Song · -</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1703" />
+      <source>No setlist entry for this song · add it to the setlist to give it a start trigger and a pause look.</source>
+      <translation>Dieser Song ist nicht in der Setlist · hinzufügen für Start-Trigger und Pausen-Look.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1720" />
+      <source>Start trigger</source>
+      <translation>Start-Trigger</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1723" />
+      <source>LEARN</source>
+      <translation>LEARN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1734" />
+      <source>Arrives with the sync engine</source>
+      <translation>Kommt mit der Sync-Engine</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1765" />
+      <source>MIDI program / note number (0-127)</source>
+      <translation>MIDI-Programm-/Notennummer (0-127)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1776" />
+      <source>MIDI channel (1-16)</source>
+      <translation>MIDI-Kanal (1-16)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1794" />
+      <source>MTC/SMPTE: start time e.g. 00:14:32:00 · devices in Settings</source>
+      <translation>MTC/SMPTE: Startzeit z. B. 00:14:32:00 · Geräte in den Einstellungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1820" />
+      <source>After the song</source>
+      <translation>Nach dem Song</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1823" />
+      <source>Hold last look ↓</source>
+      <translation>Letzten Look halten ↓</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1826" />
+      <source>The look on stage after this song ends</source>
+      <translation>Look auf der Bühne nach diesem Song</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1837" />
+      <source>Level</source>
+      <translation>Level</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1851" />
+      <source>Until</source>
+      <translation>Bis</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1858" />
+      <source>TRIGGER</source>
+      <translation>TRIGGER</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1859" />
+      <source>DURATION</source>
+      <translation>DAUER</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1878" />
+      <source>Ambient loop = the screensaver rig behaviour · engine arrives in a later release</source>
+      <translation>Ambient-Loop = wie der Bildschirmschoner im Rig · kommt in einer späteren Version</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2974" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1897" />
+      <source>No part selected</source>
+      <translation>Kein Teil ausgewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1937" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1909" />
+      <source>BPM</source>
+      <translation>BPM</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1939" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1910" />
+      <source>Time sig</source>
+      <translation>Taktart</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1948" />
+      <location filename="..\gui\tabs\structure_tab.py" line="1911" />
+      <source>Bars</source>
+      <translation>Takte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1912" />
+      <source>Duration</source>
+      <translation>Dauer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1919" />
+      <source>Colour</source>
+      <translation>Farbe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1922" />
+      <source>Part colour · click to change</source>
+      <translation>Farbe des Teils · zum Ändern klicken</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1931" />
+      <source>Part name</source>
+      <translation>Name des Teils</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1950" />
+      <source>Transition out</source>
+      <translation>Übergang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1962" />
+      <source>&lt; Move</source>
+      <translation>&lt; Verschieben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1963" />
+      <source>Move part earlier</source>
+      <translation>Teil nach vorne verschieben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1966" />
+      <source>Move &gt;</source>
+      <translation>Verschieben &gt;</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1967" />
+      <source>Move part later</source>
+      <translation>Teil nach hinten verschieben</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1981" />
+      <source>Audio analysis</source>
+      <translation>Audioanalyse</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1984" />
+      <source>No analysis yet · runs with Autogenerate</source>
+      <translation>Noch keine Analyse · läuft mit Autogen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1991" />
+      <source>Energy</source>
+      <translation>Energie</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1992" />
+      <source>Vocals</source>
+      <translation>Gesang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="1993" />
+      <source>Contrast</source>
+      <translation>Kontrast</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2028" />
+      <source>Song · {0}</source>
+      <translation>Song · {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2138" />
+      <source>Timecode must be HH:MM:SS:FF · kept the previous value</source>
+      <translation>Timecode muss HH:MM:SS:FF sein · alter Wert bleibt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2139" />
+      <source>MTC/SMPTE start time (HH:MM:SS:FF)</source>
+      <translation>MTC/SMPTE-Startzeit (HH:MM:SS:FF)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2312" />
+      <location filename="..\gui\tabs\structure_tab.py" line="2210" />
+      <source>No song</source>
+      <translation>Kein Song</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2230" />
+      <source>LOCK</source>
+      <translation>SPERREN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2235" />
+      <source>Lock this song against timeline and structure edits · playback, export and mute/solo stay live</source>
+      <translation>Song sperren: Timeline und Struktur sind nicht mehr bearbeitbar · Wiedergabe, Export und Mute/Solo bleiben aktiv</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2238" />
+      <source>RENAME</source>
+      <translation>UMBENENNEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2241" />
+      <source>Rename this song</source>
+      <translation>Song umbenennen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2242" />
+      <source>DELETE</source>
+      <translation>LÖSCHEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2247" />
+      <source>Delete this song and its setlist entries</source>
+      <translation>Song und seine Setlist-Einträge löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2314" />
+      <source>no song loaded</source>
+      <translation>kein Song geladen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2323" />
+      <source>{0:.1f} BPM · {1} · {2} BARS · {3}</source>
+      <translation>{0:.1f} BPM · {1} · {2} TAKTE · {3}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2325" />
+      <source>0 BARS · 00:00</source>
+      <translation>0 TAKTE · 00:00</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2363" />
+      <source>Audio</source>
+      <translation>Audio</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2370" />
+      <source>LOAD...</source>
+      <translation>LADEN...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2378" />
+      <source>Load an audio file for this song</source>
+      <translation>Audiodatei für diesen Song laden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2423" />
+      <source>Select Audio File</source>
+      <translation>Audiodatei auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2424" />
+      <source>Audio Files</source>
+      <translation>Audiodateien</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2426" />
+      <source>All Files</source>
+      <translation>Alle Dateien</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3732" />
+      <location filename="..\gui\tabs\structure_tab.py" line="3723" />
+      <location filename="..\gui\tabs\structure_tab.py" line="2445" />
+      <location filename="..\gui\tabs\structure_tab.py" line="2440" />
+      <source>Play</source>
+      <translation>Play</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3701" />
+      <location filename="..\gui\tabs\structure_tab.py" line="2446" />
+      <source>Pause</source>
+      <translation>Pause</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2453" />
+      <location filename="..\gui\tabs\structure_tab.py" line="2450" />
+      <source>Stop</source>
+      <translation>Stop</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2636" />
+      <source>Master · {0} bars</source>
+      <translation>Master · {0} Takte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2641" />
+      <source>1 part · {0} bars · {1}</source>
+      <translation>1 Teil · {0} Takte · {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2645" />
+      <source>{0} parts · {1} bars · {2}</source>
+      <translation>{0} Teile · {1} Takte · {2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3430" />
+      <location filename="..\gui\tabs\structure_tab.py" line="3358" />
+      <location filename="..\gui\tabs\structure_tab.py" line="2768" />
+      <source>No Song Selected</source>
+      <translation>Kein Song ausgewählt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2769" />
+      <source>Please select a song first.</source>
+      <translation>Zuerst einen Song auswählen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2809" />
+      <source>No Song Structure</source>
+      <translation>Keine Songstruktur</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2810" />
+      <source>Add song parts before generating the song.</source>
+      <translation>Zuerst Songteile anlegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2813" />
+      <source>No Fixture Groups</source>
+      <translation>Keine Fixture-Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2814" />
+      <source>Define fixture groups in the Fixtures tab first.</source>
+      <translation>Zuerst im Tab Fixtures Gruppen anlegen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2819" />
+      <source>No Audio File</source>
+      <translation>Keine Audiodatei</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2820" />
+      <source>Load an audio file for this song first.</source>
+      <translation>Zuerst eine Audiodatei laden.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2831" />
+      <source>GENERATING...</source>
+      <translation>GENERIERE...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2899" />
+      <location filename="..\gui\tabs\structure_tab.py" line="2873" />
+      <location filename="..\gui\tabs\structure_tab.py" line="2859" />
+      <source>Autogenerate</source>
+      <translation>Autogen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2860" />
+      <source>The song this generation was started for is no longer in the project. The result was discarded.</source>
+      <translation>Der Song ist nicht mehr im Projekt. Das Ergebnis wurde verworfen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2874" />
+      <source>No lanes were generated. Check fixture groups and song structure.</source>
+      <translation>Keine Lanes generiert. Fixture-Gruppen und Songstruktur prüfen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2897" />
+      <source> for "{0}"</source>
+      <translation> für "{0}"</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2900" />
+      <source>Generated {0} lanes{1}. Open the Timeline tab to review them.</source>
+      <translation>{0} Lanes generiert{1}. Zum Prüfen den Tab Timeline öffnen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2905" />
+      <source>Autogenerate Error</source>
+      <translation>Autogen-Fehler</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="2906" />
+      <source>Generation failed:
+{0}</source>
+      <translation>Generierung fehlgeschlagen:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3011" />
+      <source>No Song</source>
+      <translation>Kein Song</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3011" />
+      <source>Please create or select a song first.</source>
+      <translation>Zuerst einen Song anlegen oder auswählen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3299" />
+      <source>Create New Song</source>
+      <translation>Neuen Song anlegen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3300" />
+      <source>Enter song name:</source>
+      <translation>Songname:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3301" />
+      <source>New Song</source>
+      <translation>Neuer Song</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3376" />
+      <location filename="..\gui\tabs\structure_tab.py" line="3309" />
+      <source>Name Exists</source>
+      <translation>Name existiert bereits</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3377" />
+      <location filename="..\gui\tabs\structure_tab.py" line="3310" />
+      <source>A song named '{0}' already exists. Please choose a different name.</source>
+      <translation>Es gibt schon einen Song namens '{0}'. Bitte einen anderen Namen wählen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3358" />
+      <source>Please select a song to rename.</source>
+      <translation>Zuerst einen Song auswählen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3366" />
+      <source>Rename Song</source>
+      <translation>Song umbenennen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3367" />
+      <source>Enter new song name:</source>
+      <translation>Neuer Songname:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3483" />
+      <location filename="..\gui\tabs\structure_tab.py" line="3421" />
+      <source>Success</source>
+      <translation>Erfolg</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3421" />
+      <source>Song renamed from '{0}' to '{1}'.</source>
+      <translation>Song von '{0}' in '{1}' umbenannt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3430" />
+      <source>Please select a song to delete.</source>
+      <translation>Zuerst einen Song auswählen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3572" />
+      <location filename="..\gui\tabs\structure_tab.py" line="3435" />
+      <source>Confirm Delete</source>
+      <translation>Löschen bestätigen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3436" />
+      <source>Are you sure you want to delete song '{0}'?
+
+This will delete:
+- The song and its setlist entries
+- Its audio file, when you save, unless another song uses it
+
+This action cannot be undone.</source>
+      <translation>Song '{0}' wirklich löschen?
+
+Gelöscht werden:
+- Der Song und seine Setlist-Einträge
+- Beim Speichern seine Audiodatei, wenn kein anderer Song sie benutzt
+
+Das kann nicht rückgängig gemacht werden.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3483" />
+      <source>Song deleted successfully.</source>
+      <translation>Song gelöscht.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3567" />
+      <source>No Selection</source>
+      <translation>Keine Auswahl</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3567" />
+      <source>Please select a part to delete.</source>
+      <translation>Zuerst einen Teil auswählen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3573" />
+      <source>Are you sure you want to delete this part?</source>
+      <translation>Diesen Teil wirklich löschen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3599" />
+      <source>Delete Selected Part</source>
+      <translation>Ausgewählten Teil löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3644" />
+      <source>Audio Not Bundled</source>
+      <translation>Audio nicht kopiert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3645" />
+      <source>The project has not been saved yet, so the audio file path will be stored as an absolute path.
+
+Save the project to bundle audio in an audiofiles folder next to it on the next audio load.</source>
+      <translation>Das Projekt ist noch nicht gespeichert, deshalb merkt es sich nur den absoluten Pfad der Audiodatei.
+
+Nach dem Speichern kommt Audio beim nächsten Laden in den Ordner audiofiles neben dem Projekt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3670" />
+      <source>Audio Copy Error</source>
+      <translation>Fehler beim Kopieren des Audios</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3671" />
+      <source>Failed to copy audio file to bundle directory:
+{0}</source>
+      <translation>Audiodatei konnte nicht in den Projektordner kopiert werden:
+{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\structure_tab.py" line="3695" />
+      <source>The timecode chase is armed and starts the songs. Disarm it first to play here.</source>
+      <translation>Der Timecode-Chase ist scharf und startet die Songs. Zuerst ausschalten.</translation>
+    </message>
+    <message>
+      <source>Every downstream feature snaps to this grid: timeline blocks, riffs, autogenerated phrases.</source>
+      <translation type="vanished">Alle nachgelagerten Funktionen rasten an diesem Raster ein: Timeline-Blöcke, Riffs, auto-generierte Phrasen.</translation>
+    </message>
+    <message>
+      <source>RENAME SONG</source>
+      <translation type="vanished">SONG UMBENENNEN</translation>
+    </message>
+    <message>
+      <source>AUTOGENERATE...</source>
+      <translation type="vanished">AUTO-GENERIEREN...</translation>
+    </message>
+    <message>
+      <source>Select Color</source>
+      <translation type="vanished">Farbe auswählen</translation>
+    </message>
+    <message>
+      <source>ANALYZED</source>
+      <translation type="vanished">ANALYSIERT</translation>
+    </message>
+    <message>
+      <source>AUTOGENERATE SONG...</source>
+      <translation type="vanished">SONG AUTO-GENERIEREN...</translation>
+    </message>
+    <message>
+      <source>Analyze the audio and generate a light show for this song</source>
+      <translation type="vanished">Das Audio analysieren und eine Lichtshow für diesen Song generieren</translation>
+    </message>
+    <message>
+      <source>Every downstream feature snaps to this grid: timeline blocks, riffs, autogen phrases.</source>
+      <translation type="vanished">Alle nachgelagerten Funktionen rasten an diesem Raster ein: Timeline-Blöcke, Riffs, Autogen-Phrasen.</translation>
+    </message>
+    <message>
+      <source>- Delete Part</source>
+      <translation type="vanished">- Teil löschen</translation>
+    </message>
+    <message>
+      <source>No analysis yet · runs with autogen</source>
+      <translation type="vanished">Noch keine Analyse · läuft mit Autogen</translation>
+    </message>
+    <message>
+      <source>Auto-Generate</source>
+      <translation type="vanished">Auto-Generieren</translation>
+    </message>
+    <message>
+      <source>Auto-Generate Error</source>
+      <translation type="vanished">Fehler beim Auto-Generieren</translation>
+    </message>
+    <message>
+      <source>The config has not been saved yet, so the audio file path will be stored as an absolute path.
+
+Save the config to bundle audio under &lt;config_dir&gt;/audiofiles/ on the next audio load.</source>
+      <translation type="vanished">Die Konfiguration wurde noch nicht gespeichert, daher wird der Pfad der Audiodatei als absoluter Pfad abgelegt.
+
+Die Konfiguration speichern, damit Audio beim nächsten Laden unter &lt;config_dir&gt;/audiofiles/ gebündelt wird.</translation>
+    </message>
+    <message>
+      <source>Are you sure you want to delete song '{0}'?
+
+This will delete:
+- The song and its setlist entries
+- Associated audio files
+
+This action cannot be undone.</source>
+      <translation type="vanished">Song '{0}' wirklich löschen?
+
+Dabei wird gelöscht:
+- Der Song und seine Setlist-Einträge
+- Zugehörige Audiodateien
+
+Dieser Vorgang kann nicht rückgängig gemacht werden.</translation>
+    </message>
+  </context>
+  <context>
+    <name>TargetSelectionDialog</name>
+    <message>
+      <location filename="..\timeline_ui\target_selection_dialog.py" line="29" />
+      <source>Select Fixture Targets</source>
+      <translation>Fixture-Ziele auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\target_selection_dialog.py" line="41" />
+      <source>Select groups and/or individual fixtures to target.</source>
+      <translation>Gruppen oder einzelne Fixtures als Ziel auswählen.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\target_selection_dialog.py" line="46" />
+      <source>Fixture Targets</source>
+      <translation>Fixture-Ziele</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\target_selection_dialog.py" line="61" />
+      <source>Select all</source>
+      <translation>Alle auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\target_selection_dialog.py" line="65" />
+      <source>Select none</source>
+      <translation>Keine auswählen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\target_selection_dialog.py" line="96" />
+      <source>Fixture {0}</source>
+      <translation>Fixture {0}</translation>
+    </message>
+    <message>
+      <source>Select All</source>
+      <translation type="vanished">Alle auswählen</translation>
+    </message>
+    <message>
+      <source>Clear All</source>
+      <translation type="vanished">Alle abwählen</translation>
+    </message>
+  </context>
+  <context>
+    <name>TimelineWidget</name>
+    <message>
+      <location filename="..\timeline_ui\timeline_widget.py" line="420" />
+      <source>Paste {0} Effects</source>
+      <translation>{0} Effekte einfügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\timeline_widget.py" line="423" />
+      <source>Paste Effect</source>
+      <translation>Effekt einfügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\timeline_widget.py" line="428" />
+      <source>Paste Effect (no effect copied)</source>
+      <translation>Effekt einfügen (kein Effekt kopiert)</translation>
+    </message>
+  </context>
+  <context>
+    <name>UndoCommands</name>
+    <message>
+      <location filename="..\timeline_ui\undo_commands.py" line="102" />
+      <source>Insert Riff</source>
+      <translation>Riff einfügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\undo_commands.py" line="132" />
+      <source>Delete Block</source>
+      <translation>Block löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\undo_commands.py" line="171" />
+      <source>Move Block</source>
+      <translation>Block verschieben</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\undo_commands.py" line="234" />
+      <source>Trim Block</source>
+      <translation>Block trimmen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\undo_commands.py" line="279" />
+      <source>Resize Block</source>
+      <translation>Blockgröße ändern</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\undo_commands.py" line="341" />
+      <source>Add Lane</source>
+      <translation>Lane hinzufügen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\undo_commands.py" line="360" />
+      <source>Delete lane</source>
+      <translation>Lane löschen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\undo_commands.py" line="382" />
+      <source>Add Block</source>
+      <translation>Block hinzufügen</translation>
+    </message>
+    <message>
+      <source>Remove Lane</source>
+      <translation type="vanished">Lane entfernen</translation>
+    </message>
+  </context>
+  <context>
+    <name>VisualizerWindow</name>
+    <message>
+      <location filename="..\visualizer\main.py" line="52" />
+      <source>{0} · Visualizer</source>
+      <translation>{0} · Visualizer</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="144" />
+      <source>ArtNet error: {0}</source>
+      <translation>ArtNet-Fehler: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="160" />
+      <source>Connection error: {0}</source>
+      <translation>Verbindungsfehler: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="217" />
+      <source>Visualizer</source>
+      <translation>Visualizer</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="333" />
+      <location filename="..\visualizer\main.py" line="237" />
+      <source>CONNECT</source>
+      <translation>VERBINDEN</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="238" />
+      <source>Connect to {0} (TCP port 9000)</source>
+      <translation>Mit {0} verbinden (TCP-Port 9000)</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="243" />
+      <source>RESET VIEW</source>
+      <translation>KAMERA-RESET</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="244" />
+      <source>Reset camera to default position</source>
+      <translation>Kamera auf Standard zurücksetzen</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="248" />
+      <source>BUILD</source>
+      <translation>BUILD</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="249" />
+      <source>Light the whole rig with a synthetic look (dimmer up, shutter open, pan/tilt centred) to check orientation and beam direction. Live DMX is ignored while on.</source>
+      <translation>Ganzes Rig mit einem Testlook beleuchten (Dimmer auf, Shutter offen, Pan/Tilt mittig), um Ausrichtung und Beam-Richtung zu prüfen. Live-DMX wird solange ignoriert.</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="259" />
+      <source>HELP</source>
+      <translation>HILFE</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="260" />
+      <source>How to feed DMX into the visualizer</source>
+      <translation>So gelangt DMX in den Visualizer</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="305" />
+      <source>FPS --</source>
+      <translation>FPS --</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="314" />
+      <source>FIXTURES 0</source>
+      <translation>FIXTURES 0</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="322" />
+      <source>TCP CONNECTED</source>
+      <translation>TCP VERBUNDEN</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="326" />
+      <source>DISCONNECT</source>
+      <translation>TRENNEN</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="329" />
+      <source>TCP OFFLINE</source>
+      <translation>TCP OFFLINE</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="340" />
+      <source>ARTNET RECEIVING</source>
+      <translation>ARTNET EMPFÄNGT</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="345" />
+      <source>ARTNET NO DATA</source>
+      <translation>ARTNET KEINE DATEN</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="353" />
+      <source>STAGE {0:.1f} x {1:.1f} m</source>
+      <translation>BÜHNE {0:.1f} x {1:.1f} m</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="359" />
+      <source>FIXTURES {0}</source>
+      <translation>FIXTURES {0}</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="367" />
+      <source>FPS {0:.0f}</source>
+      <translation>FPS {0:.0f}</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="415" />
+      <source>Feeding the visualizer</source>
+      <translation>DMX zum Visualizer</translation>
+    </message>
+    <message>
+      <location filename="..\visualizer\main.py" line="417" />
+      <source>From {0}: use the topbar's VISUALIZER button - it
+starts the TCP feed (rig + stage data on port 9000) and
+this window connects on CONNECT. DMX arrives via ArtNet
+whenever OUTPUT is enabled there.
+
+From QLC+ (or any ArtNet source):
+1. Open the Input/Output settings
+2. Select an available universe
+3. Enable ArtNet output for that universe
+4. Set the output address to 255.255.255.255
+5. DMX is received on port 6454 (standard ArtNet)
+
+The bottom bar reads ARTNET RECEIVING once data
+is coming through.</source>
+      <translation>Aus {0}: oben neben VISUALIZER auf ÖFFNEN klicken - das
+startet den TCP-Feed (Rig- und Bühnendaten auf Port 9000);
+dieses Fenster verbindet sich über VERBINDEN. DMX kommt per
+ArtNet, sobald dort OUTPUT eingeschaltet ist.
+
+Aus QLC+ (oder einer anderen ArtNet-Quelle):
+1. Input/Output-Einstellungen öffnen
+2. Ein freies Universum wählen
+3. Dafür den ArtNet-Output aktivieren
+4. Output-Adresse 255.255.255.255 einstellen
+5. DMX kommt auf Port 6454 an (Standard-ArtNet)
+
+Unten steht ARTNET EMPFÄNGT, sobald Daten ankommen.</translation>
+    </message>
+  </context>
+  <context>
+    <name>WarningsDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="34" />
+      <source>LAST OPERATION · {0}</source>
+      <translation>LETZTER VORGANG · {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="39" />
+      <source>(no warnings)</source>
+      <translation>(keine Warnungen)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="43" />
+      <source>ALL RECENT WARNINGS ({0})</source>
+      <translation>ALLE LETZTEN WARNUNGEN ({0})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="48" />
+      <source>(none this session)</source>
+      <translation>(keine in dieser Sitzung)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="58" />
+      <source>Warnings</source>
+      <translation>Warnungen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="68" />
+      <source>Problems the app worked around instead of stopping - skipped lanes, unreadable fixture definitions, missing audio. Everything here is also in the log file (Help &gt; Open Log Folder).</source>
+      <translation>Probleme, die die App umgangen hat, statt abzubrechen: übersprungene Lanes, unlesbare Fixture-Definitionen, fehlendes Audio. Alles steht auch in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="84" />
+      <source>Copy to clipboard</source>
+      <translation>Kopieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="89" />
+      <source>Clear</source>
+      <translation>Leeren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="107" />
+      <source>Copied.</source>
+      <translation>Kopiert.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="112" />
+      <source>Cleared.</source>
+      <translation>Geleert.</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="vanished">Schließen</translation>
+    </message>
+    <message>
+      <source>COPY TO CLIPBOARD</source>
+      <translation type="vanished">IN ZWISCHENABLAGE KOPIEREN</translation>
+    </message>
+    <message>
+      <source>CLEAR</source>
+      <translation type="vanished">LEEREN</translation>
+    </message>
+  </context>
+  <context>
+    <name>WorkspaceOptionsDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="20" />
+      <source>QLC+ 4.x (latest stable, 4.14.4)</source>
+      <translation>QLC+ 4.x (neueste stabile, 4.14.4)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="22" />
+      <source>QLC+ 5.x (latest stable, 5.2.1)</source>
+      <translation>QLC+ 5.x (neueste stabile, 5.2.1)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="33" />
+      <source>Workspace Export Options</source>
+      <translation>Workspace-Exportoptionen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="61" />
+      <source>Configure what to include in the exported QLC+ workspace.
+The Virtual Console provides live control of your fixtures.</source>
+      <translation>Was der QLC+-Workspace enthalten soll.
+Mit der Virtual Console steuert man die Fixtures live.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="72" />
+      <source>Virtual Console</source>
+      <translation>Virtual Console</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="78" />
+      <source>Generate Virtual Console controls</source>
+      <translation>Virtual Console erzeugen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="83" />
+      <source>Creates sliders, XY pads, and buttons for each fixture group
+based on their capabilities (dimmer, colour, movement, special)</source>
+      <translation>Erzeugt Fader, XY-Pads und Buttons für jede Fixture-Gruppe,
+passend zu ihren Funktionen (Dimmer, Farbe, Bewegung, Spezial)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="100" />
+      <source>Fixture group controls (sliders, XY pads)</source>
+      <translation>Regler pro Fixture-Gruppe (Fader, XY-Pads)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="105" />
+      <source>Creates control widgets for each fixture group:
+- Master dimmer slider
+- RGB/Colour sliders (if group has colour capability)
+- XY Pad for pan/tilt (if group has movement capability)
+- Focus/Zoom sliders (if group has special capability)</source>
+      <translation>Pro Fixture-Gruppe:
+- Master-Dimmer-Fader
+- RGB-/Farb-Fader (wenn die Gruppe Farbe kann)
+- XY-Pad für Pan/Tilt (wenn die Gruppe Bewegung kann)
+- Fokus-/Zoom-Fader (wenn vorhanden)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="116" />
+      <source>Colour and intensity preset scenes</source>
+      <translation>Preset-Szenen für Farbe und Intensität</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="121" />
+      <source>Creates preset scenes for each fixture group:
+- Colours: Red, Green, Blue, White, Amber, Blackout
+- Intensities: 25%, 50%, 75%, 100%</source>
+      <translation>Preset-Szenen pro Fixture-Gruppe:
+- Farben: Rot, Grün, Blau, Weiß, Amber, Blackout
+- Intensitäten: 25%, 50%, 75%, 100%</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="130" />
+      <source>Movement preset patterns (for moving heads)</source>
+      <translation>Bewegungs-Presets (für Moving Heads)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="135" />
+      <source>Creates movement EFX functions for moving head groups:
+- Centre position
+- Circle pattern
+- Sweep pattern</source>
+      <translation>EFX-Bewegungen für Moving-Head-Gruppen:
+- Mittelposition
+- Kreis
+- Sweep</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="145" />
+      <source>Song trigger buttons (in SoloFrame)</source>
+      <translation>Song-Trigger-Buttons (in SoloFrame)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="150" />
+      <source>Creates a SoloFrame with buttons to trigger each song.
+Only one song can play at a time (solo/exclusive mode).</source>
+      <translation>SoloFrame mit einem Button pro Song.
+Es läuft immer nur ein Song.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="158" />
+      <source>Tap BPM SpeedDial</source>
+      <translation>Tap-BPM-SpeedDial</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="163" />
+      <source>Creates a SpeedDial widget for tap tempo BPM control.</source>
+      <translation>SpeedDial-Widget für das Tap-Tempo.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="170" />
+      <source>Master presets (scenes/chasers for all fixtures)</source>
+      <translation>Master-Presets (Szenen/Chaser für alle Fixtures)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="175" />
+      <source>Creates master preset functions that control all fixtures:
+- Scenes: All Warm White, Red Wash, Blue Wash, Purple Wash, Rainbow
+- Chasers: Party (16 beats), Pulse (4 beats), Sparkle (1 beat)
+- Movement: Sweep All (8 beats), Circle All (8 beats)
+All synced to Tap BPM SpeedDial.</source>
+      <translation>Presets für alle Fixtures:
+- Szenen: All Warm White, Red Wash, Blue Wash, Purple Wash, Rainbow
+- Chaser: Party (16 Beats), Pulse (4 Beats), Sparkle (1 Beat)
+- Bewegung: Sweep All (8 Beats), Circle All (8 Beats)
+Alle synchron zum Tap-BPM-SpeedDial.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="189" />
+      <source>Export Intensity per Group</source>
+      <translation>Export-Intensität pro Gruppe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="195" />
+      <source>Set the max DMX intensity (0-255) for each fixture group.
+All dimmer values are scaled proportionally to balance brightness.</source>
+      <translation>Maximale DMX-Intensität (0-255) pro Fixture-Gruppe.
+Dimmerwerte werden proportional skaliert, um Helligkeiten anzugleichen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="213" />
+      <source>Max export intensity for {0}.
+255 = no scaling, lower values dim this group proportionally.</source>
+      <translation>Maximale Export-Intensität für {0}.
+255 = unverändert, kleinere Werte dimmen die Gruppe.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="222" />
+      <source>No fixture groups configured.</source>
+      <translation>Keine Fixture-Gruppen angelegt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="232" />
+      <source>QLC+ Target Version</source>
+      <translation>QLC+-Zielversion</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="237" />
+      <source>Target QLC+ version stamped into the workspace file. The XML
+schema is identical across 4.x and 5.x, so this only affects the
+version banner QLC+ shows on import.</source>
+      <translation>Versionsnummer in der Workspace-Datei. Das Format ist bei 4.x und 5.x gleich;
+nur die Versionsanzeige beim Import ändert sich.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="262" />
+      <source>Appearance</source>
+      <translation>Darstellung</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="267" />
+      <source>Dark mode (black background)</source>
+      <translation>Dark Mode (schwarzer Hintergrund)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\workspace_options_dialog.py" line="272" />
+      <source>Sets the Virtual Console background to black.
+Recommended for live performance to reduce distraction.</source>
+      <translation>Schwarzer Hintergrund in der Virtual Console.
+Lenkt live weniger ab.</translation>
+    </message>
+    <message>
+      <source>Creates sliders, XY pads, and buttons for each fixture group
+based on their capabilities (dimmer, color, movement, special)</source>
+      <translation type="vanished">Erzeugt Fader, XY-Pads und Buttons für jede Fixture-Gruppe
+anhand ihrer Fähigkeiten (Dimmer, Farbe, Bewegung, Spezial)</translation>
+    </message>
+    <message>
+      <source>Creates control widgets for each fixture group:
+- Master dimmer slider
+- RGB/Color sliders (if group has color capability)
+- XY Pad for pan/tilt (if group has movement capability)
+- Focus/Zoom sliders (if group has special capability)</source>
+      <translation type="vanished">Erzeugt Steuerelemente für jede Fixture-Gruppe:
+- Master-Dimmer-Fader
+- RGB-/Farb-Fader (wenn die Gruppe Farbe kann)
+- XY-Pad für Pan/Tilt (wenn die Gruppe Bewegung kann)
+- Fokus-/Zoom-Fader (wenn die Gruppe Spezialfunktionen hat)</translation>
+    </message>
+    <message>
+      <source>Color and intensity preset scenes</source>
+      <translation type="vanished">Preset-Szenen für Farbe und Intensität</translation>
+    </message>
+    <message>
+      <source>Creates preset scenes for each fixture group:
+- Colors: Red, Green, Blue, White, Amber, Blackout
+- Intensities: 25%, 50%, 75%, 100%</source>
+      <translation type="vanished">Erzeugt Preset-Szenen für jede Fixture-Gruppe:
+- Farben: Rot, Grün, Blau, Weiß, Amber, Blackout
+- Intensitäten: 25%, 50%, 75%, 100%</translation>
+    </message>
+    <message>
+      <source>Creates movement EFX functions for moving head groups:
+- Center position
+- Circle pattern
+- Sweep pattern</source>
+      <translation type="vanished">Erzeugt EFX-Bewegungsfunktionen für Moving-Head-Gruppen:
+- Mittelposition
+- Kreismuster
+- Sweep-Muster</translation>
+    </message>
+    <message>
+      <source>Show trigger buttons (in SoloFrame)</source>
+      <translation type="vanished">Show-Trigger-Buttons (in SoloFrame)</translation>
+    </message>
+    <message>
+      <source>Creates a SoloFrame with buttons to trigger each show.
+Only one show can play at a time (solo/exclusive mode).</source>
+      <translation type="vanished">Erzeugt ein SoloFrame mit Buttons, die jede Show starten.
+Es kann immer nur eine Show gleichzeitig laufen (Solo-/Exklusivmodus).</translation>
     </message>
   </context>
 </TS>

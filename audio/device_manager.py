@@ -19,14 +19,16 @@ can present a curated list by default while keeping a "show all" escape
 hatch for power users.
 """
 
-import json
+import logging
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import sounddevice as sd
+
+logger = logging.getLogger(__name__)
 
 
 # ── Classification constants ──────────────────────────────────────────
@@ -324,6 +326,7 @@ def asio_status() -> Dict[str, object]:
     try:
         apis = [a["name"] for a in sd.query_hostapis()]
     except Exception:
+        logger.debug("Host API query failed", exc_info=True)
         apis = []
     in_portaudio = "ASIO" in apis
     registered = get_registered_asio_drivers()
@@ -520,7 +523,7 @@ class DeviceManager:
             raw_devices = list(sd.query_devices())
             host_apis = list(sd.query_hostapis())
         except Exception as e:
-            print(f"Error enumerating devices: {e}")
+            logger.warning(f"Error enumerating devices: {e}", exc_info=True)
             return out
 
         for i, info in enumerate(raw_devices):
@@ -600,7 +603,7 @@ class DeviceManager:
                 return None
             return self.get_device_by_index(default_output_index)
         except Exception as e:
-            print(f"Error getting default device: {e}")
+            logger.warning(f"Error getting default device: {e}", exc_info=True)
             return None
 
     def get_default_input_device(self) -> Optional[AudioDevice]:
@@ -611,7 +614,7 @@ class DeviceManager:
                 return None
             return self.get_device_by_index(default_input_index)
         except Exception as e:
-            print(f"Error getting default input device: {e}")
+            logger.warning(f"Error getting default input device: {e}", exc_info=True)
             return None
 
     def get_device_by_index(self, index: int) -> Optional[AudioDevice]:
@@ -626,7 +629,7 @@ class DeviceManager:
                 api_name = "Unknown"
             return _build_audio_device(index, info, api_name, api_index)
         except Exception as e:
-            print(f"Error getting device {index}: {e}")
+            logger.warning(f"Error getting device {index}: {e}", exc_info=True)
             return None
 
     def get_available_host_apis(self) -> List[Tuple[int, str]]:
@@ -642,7 +645,7 @@ class DeviceManager:
             indexed.sort(key=lambda t: _QUALITY_RANK.get(t[1], _UNKNOWN_QUALITY))
             return indexed
         except Exception as e:
-            print(f"Error querying host APIs: {e}")
+            logger.warning(f"Error querying host APIs: {e}", exc_info=True)
             return []
 
     def validate_device(self, device_index: int) -> bool:
@@ -652,112 +655,3 @@ class DeviceManager:
             return info["max_output_channels"] > 0
         except Exception:
             return False
-
-    def validate_input_device(self, device_index: int) -> bool:
-        """Check if an input device index is valid and available."""
-        try:
-            info = sd.query_devices(device_index)
-            return info["max_input_channels"] > 0
-        except Exception:
-            return False
-
-    # ── Preferences persistence ───────────────────────────────────────
-
-    def save_preferences(self, config_path: str, device_index: Optional[int],
-                         sample_rate: int, buffer_size: int,
-                         input_device_index: Optional[int] = None):
-        """Save audio preferences to config file."""
-        config = {
-            'device_index': device_index,
-            'sample_rate': sample_rate,
-            'buffer_size': buffer_size,
-            'input_device_index': input_device_index,
-        }
-
-        # Store device name for relocation if index changes across sessions.
-        if device_index is not None:
-            device = self.get_device_by_index(device_index)
-            if device:
-                config['device_name'] = device.name
-                config['device_host_api'] = device.host_api
-
-        if input_device_index is not None:
-            device = self.get_device_by_index(input_device_index)
-            if device:
-                config['input_device_name'] = device.name
-                config['input_device_host_api'] = device.host_api
-
-        try:
-            with open(config_path, 'w') as f:
-                json.dump(config, f, indent=2)
-            return True
-        except Exception as e:
-            print(f"Error saving audio config: {e}")
-            return False
-
-    def load_preferences(self, config_path: str) -> Dict:
-        """Load audio preferences from config file."""
-        default_config = {
-            'device_index': None,
-            'sample_rate': 44100,
-            'buffer_size': 512,
-            'input_device_index': None,
-        }
-
-        try:
-            with open(config_path, 'r') as f:
-                config = json.load(f)
-
-            if config.get('device_index') is not None:
-                if not self.validate_device(config['device_index']):
-                    relocated = self._find_device_by_name(
-                        config.get('device_name'), config.get('device_host_api'))
-                    if relocated is not None:
-                        print(f"Output device index changed, relocated to {relocated}")
-                        config['device_index'] = relocated
-                    else:
-                        print("Configured output device not available, using default")
-                        config['device_index'] = None
-
-            if config.get('input_device_index') is not None:
-                if not self.validate_input_device(config['input_device_index']):
-                    relocated = self._find_device_by_name(
-                        config.get('input_device_name'), config.get('input_device_host_api'))
-                    if relocated is not None:
-                        print(f"Input device index changed, relocated to {relocated}")
-                        config['input_device_index'] = relocated
-                    else:
-                        print("Configured input device not available, using default")
-                        config['input_device_index'] = None
-
-            return {**default_config, **config}
-        except FileNotFoundError:
-            return default_config
-        except Exception as e:
-            print(f"Error loading audio config: {e}")
-            return default_config
-
-    def _find_device_by_name(self, name: Optional[str],
-                             host_api: Optional[str]) -> Optional[int]:
-        """Try to find a device by name and host API (for index relocation)."""
-        if not name:
-            return None
-        try:
-            all_devices = sd.query_devices()
-            host_apis = sd.query_hostapis()
-            for i, info in enumerate(all_devices):
-                if info['name'] != name:
-                    continue
-                if host_api:
-                    api_index = info.get('hostapi', 0)
-                    try:
-                        api_name = host_apis[api_index]['name']
-                    except (IndexError, KeyError):
-                        api_name = ""
-                    if api_name == host_api:
-                        return i
-                else:
-                    return i
-        except Exception:
-            pass
-        return None

@@ -21,8 +21,9 @@ etc. without touching components, emitters, or beams.
 
 from __future__ import annotations
 
+import logging
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
 import glm
@@ -36,6 +37,8 @@ from visualizer.renderer.shaders import (
     FIXTURE_FRAGMENT_SHADER,
     FIXTURE_VERTEX_SHADER,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -592,17 +595,6 @@ class MovingYokeChassisGeometry(ChassisGeometry):
         self.program['emissive_strength'].value = float(state.emissive_strength)
         self._lens_vao.render(moderngl.TRIANGLES)
 
-    def head_offset_local(self) -> glm.vec3:
-        """Local-frame offset (Z-up) from the chassis origin to the head pivot.
-
-        Beam emissions originate at this point, transformed through the
-        same pan/tilt that the head goes through. Useful for the
-        FixtureRenderer when computing the beam's local transform —
-        currently the EmitterRunner builds its own head offset, but this
-        getter gives a consistent answer.
-        """
-        return glm.vec3(0.0, 0.0, self.base_thickness + self.yoke_height / 2)
-
     def lens_world_pos(
         self,
         fixture_model: glm.mat4,
@@ -1085,7 +1077,7 @@ def make_chassis_geometry(
             gdtf_path, gdtf_data, mode_name = gdtf_source
             return GdtfMeshChassisGeometry(ctx, gdtf_path, gdtf_data, mode_name)
         except Exception as e:
-            print(f"GDTF mesh chassis unavailable, procedural fallback: {e}")
+            logger.warning(f"GDTF mesh chassis unavailable, procedural fallback: {e}", exc_info=True)
     if chassis is Chassis.MOVING_YOKE:
         return MovingYokeChassisGeometry(ctx, body_dims_m)
     if isinstance(emitter, CellArray) and chassis in (Chassis.BAR, Chassis.PANEL):

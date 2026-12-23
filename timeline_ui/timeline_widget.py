@@ -2,11 +2,16 @@
 # Base timeline widget with grid drawing and snap functionality
 # Adapted from midimaker_and_show_structure/ui/lane_widget.py
 
+import logging
 import json
 import math
 from PyQt6.QtWidgets import QWidget, QMenu
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal, QCoreApplication
 from PyQt6.QtGui import QPainter, QPen, QColor, QWheelEvent, QBrush
+
+from utils.app_logging import warn_once
+
+logger = logging.getLogger(__name__)
 
 
 # Shared width of the header column to the left of every timeline row
@@ -412,13 +417,16 @@ class TimelineWidget(QWidget):
             # Show count if multiple effects in clipboard
             if has_multi_clipboard_data():
                 count = get_multi_clipboard_count()
-                paste_label = f"Paste {count} Effects"
+                paste_label = QCoreApplication.translate(
+                    "TimelineWidget", "Paste {0} Effects").format(count)
             else:
-                paste_label = "Paste Effect"
+                paste_label = QCoreApplication.translate(
+                    "TimelineWidget", "Paste Effect")
             paste_action = menu.addAction(paste_label)
             paste_action.triggered.connect(lambda: self.paste_requested.emit(click_time))
         else:
-            paste_action = menu.addAction("Paste Effect (no effect copied)")
+            paste_action = menu.addAction(QCoreApplication.translate(
+                "TimelineWidget", "Paste Effect (no effect copied)"))
             paste_action.setEnabled(False)
 
         menu.exec(event.globalPos())
@@ -476,7 +484,7 @@ class TimelineWidget(QWidget):
             try:
                 self.draw_song_structure_grid(painter, width, height, clip)
             except Exception as e:
-                print(f"Error drawing song structure grid: {e}")
+                warn_once(logger, "timeline.song_structure_grid", "Error drawing song structure grid: %s", e)
                 self.draw_basic_grid(painter, width, height, clip)
         else:
             self.draw_basic_grid(painter, width, height, clip)
@@ -485,10 +493,12 @@ class TimelineWidget(QWidget):
         """Draw grid based on song structure, with optional sub-beat lines."""
         # Semi-transparent neutral gray reads on both dark and light themes
         # without needing explicit theme detection.
-        sub_pen = QPen(QColor(127, 127, 127, 40), 1, Qt.PenStyle.DotLine)
-        beat_pen = QPen(QColor(127, 127, 127, 80), 1)
-        bar_pen = QPen(QColor(127, 127, 127, 160), 2)
-        part_pen = QPen(QColor(127, 127, 127, 220), 3)
+        from gui.theme_style import token_color  # deferred (cycle)
+        sub_pen = QPen(token_color("timeline_grid_line", 40), 1,
+                       Qt.PenStyle.DotLine)
+        beat_pen = QPen(token_color("timeline_grid_line", 80), 1)
+        bar_pen = QPen(token_color("timeline_grid_line", 160), 2)
+        part_pen = QPen(token_color("timeline_grid_line", 220), 3)
 
         subdivision = getattr(self, "grid_subdivision", 1.0)
         swing = getattr(self, "swing_amount", 0.0)
@@ -538,9 +548,11 @@ class TimelineWidget(QWidget):
 
     def draw_basic_grid(self, painter, width, height, clip=None):
         """Draw basic grid without song structure (time-based)."""
-        sub_pen = QPen(QColor(127, 127, 127, 40), 1, Qt.PenStyle.DotLine)
-        beat_pen = QPen(QColor(127, 127, 127, 80), 1)
-        bar_pen = QPen(QColor(127, 127, 127, 160), 2)
+        from gui.theme_style import token_color  # deferred (cycle)
+        sub_pen = QPen(token_color("timeline_grid_line", 40), 1,
+                       Qt.PenStyle.DotLine)
+        beat_pen = QPen(token_color("timeline_grid_line", 80), 1)
+        bar_pen = QPen(token_color("timeline_grid_line", 160), 2)
 
         subdivision = getattr(self, "grid_subdivision", 1.0)
         swing = getattr(self, "swing_amount", 0.0)
@@ -577,10 +589,10 @@ class TimelineWidget(QWidget):
         (deferred import: light_block_widget imports config models only,
         no cycle back into this module's importers).
         """
+        from .light_block_widget import token_qcolor
         if getattr(self, "playhead_accent", False):
-            from .light_block_widget import token_qcolor
             return token_qcolor("accent")
-        return QColor("#FF4444")
+        return token_qcolor("playhead")
 
     def draw_playhead(self, painter, width, height):
         """Draw playhead at time position (a 2px vertical line)."""
@@ -610,7 +622,7 @@ class TimelineWidget(QWidget):
                 painter.fillRect(int(start_x), 0, int(end_x - start_x), height, color)
 
         except Exception as e:
-            print(f"Error drawing song structure background: {e}")
+            warn_once(logger, "timeline.song_structure_background", "Error drawing song structure background: %s", e)
 
     def band_geometry(self):
         """``(strip, bands)`` for this canvas via sublane_band_geometry.
@@ -631,7 +643,9 @@ class TimelineWidget(QWidget):
         if self.num_sublanes <= 1:
             return
 
-        separator_pen = QPen(QColor(127, 127, 127, 200), 1, Qt.PenStyle.DashLine)
+        from gui.theme_style import token_color  # deferred (cycle)
+        separator_pen = QPen(token_color("timeline_grid_line", 200), 1,
+                             Qt.PenStyle.DashLine)
         painter.setPen(separator_pen)
 
         _strip, bands = self.band_geometry()
@@ -751,7 +765,7 @@ class TimelineWidget(QWidget):
 
                 event.acceptProposedAction()
             except (json.JSONDecodeError, UnicodeDecodeError, KeyError) as e:
-                print(f"Error processing dropped riff: {e}")
+                logger.warning(f"Error processing dropped riff: {e}", exc_info=True)
                 event.ignore()
         else:
             event.ignore()
@@ -785,8 +799,9 @@ class TimelineWidget(QWidget):
         end_x = self.time_to_pixel(self._drag_preview_time + duration_secs)
 
         # Draw semi-transparent blue rectangle
-        preview_color = QColor(0, 120, 215, 80)
-        border_color = QColor(0, 120, 215, 200)
+        from gui.theme_style import token_color  # deferred (cycle)
+        preview_color = token_color("selection_blue", 80)
+        border_color = token_color("selection_blue", 200)
 
         painter.setBrush(QBrush(preview_color))
         painter.setPen(QPen(border_color, 2, Qt.PenStyle.DashLine))

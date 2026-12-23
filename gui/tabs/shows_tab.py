@@ -2,21 +2,26 @@
 # Timeline-based show management tab
 
 import os
-import csv
 import logging
+from dataclasses import replace
+from typing import Optional
 
 _audio_logger = logging.getLogger("shows.audio")
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QComboBox, QPushButton,
-                             QLabel, QSlider, QScrollArea, QWidget, QFrame,
-                             QSplitter, QSizePolicy, QInputDialog, QMessageBox, QCheckBox,
-                             QApplication, QDialog, QButtonGroup, QMenu)
-from PyQt6.QtCore import Qt, QTimer, QEvent, pyqtSignal, QPoint, QRect
+                             QLabel, QSlider, QWidget,
+                             QSplitter, QMessageBox,
+                             QDialog, QButtonGroup, QMenu)
+from PyQt6.QtCore import QCoreApplication, Qt, QTimer, QEvent, QPoint, QRect
 from PyQt6.QtGui import QShortcut, QKeySequence, QActionGroup
-from config.models import Configuration, Song, ShowPart, TimelineData, LightBlock, ShowEffect
+from config.models import (Configuration, Song, TimelineData,
+                           retarget_spot)
 from utils import user_warnings
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
+from utils.audio_bundle import (bundle_audio_file, resolve_audio_file,
+                                same_audio)
 from timeline.song_structure import SongStructure
 from timeline.light_lane import LightLane
-from utils.fixture_utils import load_fixture_definitions_from_qlc, get_cached_fixture_definitions
+from utils.fixture_utils import load_fixture_definitions_from_qlc
 from timeline_ui import (MasterTimelineContainer, LightLaneWidget, AudioLaneWidget,
                          TimelineGrid)
 from timeline_ui.master_timeline_widget import SUBDIVISION_CHOICES
@@ -24,36 +29,26 @@ from timeline_ui.light_block_widget import (bar_range_label,
                                             blend_white_channel,
                                             dimmer_segment_label)
 from gui.icons import line_icon, shell_icon
+from gui.theme_style import active_theme_name
 from gui.typography import DisplayLabel, MicroLabel, mono_font
-from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
+from gui.ui_metrics import TOOLBAR_BTN_WIDTH
 from timeline_ui.locking import flash_locked
 from timeline_ui.selection_manager import SelectionManager
 from timeline_ui.selection_overlay import SelectionOverlay
-from timeline_ui.effect_clipboard import (copy_multiple_effects, paste_multiple_effects,
-                                          has_multi_clipboard_data, has_clipboard_data,
-                                          paste_effect)
+from timeline_ui.effect_clipboard import (clipboard_lane_widget, copy_multiple_effects,
+                                          paste_multiple_effects, has_multi_clipboard_data,
+                                          has_clipboard_data)
+from timeline_ui.light_lane_widget import add_pasted_effects
 from gui.progress_manager import get_progress_manager
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from timeline_ui.riff_browser_widget import RiffBrowserPanel
 from .base_tab import BaseTab
 
-# Try to import simple audio player (pygame-based) - preferred for performance
-try:
-    from audio.simple_audio_player import SimpleAudioPlayer, PYGAME_AVAILABLE
-    SIMPLE_AUDIO_AVAILABLE = PYGAME_AVAILABLE
-except ImportError:
-    SIMPLE_AUDIO_AVAILABLE = False
+# Song audio plays through the app's one pygame player (shared with the
+# Structure tab; see audio/simple_audio_player.py).
+from audio import simple_audio_player as song_audio
 
-# Try to import legacy audio components - fallback if pygame not available
-try:
-    from audio.audio_file import AudioFile
-    from audio.audio_engine import AudioEngine
-    from audio.audio_mixer import AudioMixer
-    from audio.playback_synchronizer import PlaybackSynchronizer
-    from audio.device_manager import DeviceManager
-    AUDIO_AVAILABLE = True
-except ImportError:
-    AUDIO_AVAILABLE = False
+logger = logging.getLogger(__name__)
 
 # Try to import ArtNet components - may not be available
 try:
@@ -77,7 +72,7 @@ SWING_PERCENT_STEPS = (0, 25, 50, 75, 100)
 
 class TimelineChaseTransport:
     """The SetlistTimecodeRunner's view of the timeline transport
-    (docs/ltc-plan.md phase 3): load/play/seek/stop/position over a
+    (docs/ltc-plan.md phase 3): load/play/seek/stop/state over a
     ShowsTab. All calls run on the UI thread (the shell's tick timer).
     Stops go straight to _stop_playback so the runner's own stops can
     never trigger the operator-STOP disarm hook."""
@@ -90,6 +85,9 @@ class TimelineChaseTransport:
         index = combo.findData(name)
         if index >= 0 and combo.currentIndex() != index:
             combo.setCurrentIndex(index)   # fires the tab's song load
+        elif self._tab.parts_outdated():
+            # It would end at its old length, long before its window.
+            self._tab._load_show(name)
 
     def play_at(self, seconds: float) -> None:
         self._tab._seek_to(seconds)
@@ -97,14 +95,45 @@ class TimelineChaseTransport:
             self._tab._start_playback()
 
     def seek(self, seconds: float) -> None:
+        # Timecode runs on while the mixer looks for the position: aim
+        # ahead by what that took last time, or every tick seeks again.
+        player = self._tab.simple_audio_player
+        if self._tab._owns_audio() and player.is_playing():
+            seconds += player.start_latency
         self._tab._seek_to(seconds)
 
     def stop(self) -> None:
         if self._tab.is_playing:
             self._tab._stop_playback()
 
+    def playing_song(self) -> Optional[str]:
+        return self._tab.current_song_name if self._tab.is_playing else None
+
     def position(self) -> float:
         return self._tab._get_current_position()
+
+
+def _structure_of(song: Song) -> SongStructure:
+    """The song's parts with their times, on copies of its own: an edit on
+    the Structure tab must not change a structure that is playing."""
+    structure = SongStructure()
+    structure.load_from_show_parts([replace(part) for part in song.parts])
+    return structure
+
+
+def _lane_state(lanes) -> list:
+    """What the timeline edits of these lanes amount to. Blocks are the
+    objects both the widgets and the config share, so changes inside a
+    block need no copying and the block list counts by identity."""
+    return [((lane.name, tuple(lane.fixture_targets), bool(lane.muted),
+              bool(lane.solo)), list(lane.light_blocks)) for lane in lanes]
+
+
+def _same_lanes(state_a: list, state_b: list) -> bool:
+    return len(state_a) == len(state_b) and all(
+        head_a == head_b and len(blocks_a) == len(blocks_b)
+        and all(x is y for x, y in zip(blocks_a, blocks_b))
+        for (head_a, blocks_a), (head_b, blocks_b) in zip(state_a, state_b))
 
 
 class LiveShowTransport:
@@ -183,20 +212,30 @@ class ShowsTab(BaseTab):
         self.playhead_position = 0.0
         self._is_activating = False
         self._config_dirty = True
+        # The open song. The tab edits a widget copy of its lanes and
+        # audio; the baselines are both sides as of the last load or
+        # write (rule: save_to_config and sync_from_config).
+        self._loaded_song = None
+        self._widget_lanes_baseline = []
+        self._config_lanes_baseline = []
+        self._lane_audio_baseline = ""
+        self._config_audio_baseline = ""
+        # A song load must not start inside another one: the inner lanes
+        # and the outer lanes would end up in the same timeline.
+        self._loading_song = False
+        self._queued_song = None
 
-        # Audio components (lazy init)
-        # Simple audio player (pygame-based) - preferred for performance
+        # Song audio: the shared pygame player once this tab has opened
+        # it (lazy, on first play). Only drive it while it is ours
+        # (_owns_audio); the Structure tab plays through the same one.
         self.simple_audio_player = None
-        self.use_simple_audio = SIMPLE_AUDIO_AVAILABLE  # Use pygame if available
-        # Legacy audio components (sounddevice-based) - fallback
-        self.audio_engine = None
-        self.audio_mixer = None
-        self.playback_sync = None
-        self.device_manager = None
+        self._audio_controls_wired = False
+        self._chase_armed = False   # the LTC desk drives the transport
 
         # ArtNet controller (lazy init)
         self.artnet_controller = None
         self.artnet_enabled = True  # Default to enabled
+        self._song_paused = False   # paused, not stopped
 
         # TCP server for Visualizer (lazy init)
         self.tcp_server = None
@@ -313,7 +352,9 @@ class ShowsTab(BaseTab):
         riff_layout = QVBoxLayout(riff_pane)
         riff_layout.setContentsMargins(0, 0, 0, 0)
         riff_layout.setSpacing(2)
-        riff_layout.addWidget(self._caption_strip("Riff Library"))
+        riff_layout.addWidget(self._caption_strip(QCoreApplication.translate(
+            "ShowsTab",
+            "Riff Library")))
         riff_layout.addWidget(self.embedded_riff_panel, 1)
         self._riff_pane = riff_pane
 
@@ -404,38 +445,45 @@ class ShowsTab(BaseTab):
         # mock's bordered mono chip; the existing rule is QPushButton-only
         # (NEEDED-QSS: a QComboBox[role="lane-chip"] variant), so until
         # that lands the base QComboBox chrome applies - no inline styles.
-        toolbar.addWidget(MicroLabel("Song", point_size=8))
+        toolbar.addWidget(MicroLabel(QCoreApplication.translate("ShowsTab", "Song"), point_size=8))
 
         self.show_combo = QComboBox()
-        self.show_combo.setMinimumWidth(120)
+        # The one item of the row that can give way: at 720p in German the
+        # row is full to the pixel with the fonts of Windows.
+        self.show_combo.setMinimumWidth(108)
         self.show_combo.setProperty("role", "lane-chip")
         toolbar.addWidget(self.show_combo)
 
         # Add lane button ("+ LANE" per the 06b mock)
-        self.add_lane_btn = QPushButton("+ LANE")
-        self.add_lane_btn.setProperty("role", "success")
-        self.add_lane_btn.setToolTip("Add an empty light lane")
+        self.add_lane_btn = QPushButton(QCoreApplication.translate("ShowsTab", "+ LANE"))
+        self.add_lane_btn.setProperty("role", "cta-outline")
+        self.add_lane_btn.setToolTip(QCoreApplication.translate(
+            "ShowsTab",
+            "Add an empty light lane"))
         toolbar.addWidget(self.add_lane_btn)
 
         # Auto-generate button - the single loud CTA of the toolbar
-        # ("AUTOGEN" in the 06b mock): accent-filled display caps, the
+        # ("AUTOGEN" in the 06b mock, the same label as on the Structure
+        # tab): accent-filled display caps, the
         # only accent-filled button in the strip.
-        self.autogen_btn = QPushButton("AUTOGEN")
+        self.autogen_btn = QPushButton(QCoreApplication.translate("ShowsTab", "AUTOGEN"))
         self.autogen_btn.setProperty("role", "cta-accent")
-        self.autogen_btn.setToolTip("Automatically generate the song from audio analysis")
+        self.autogen_btn.setToolTip(QCoreApplication.translate(
+            "ShowsTab",
+            "Automatically generate the song from audio analysis"))
         toolbar.addWidget(self.autogen_btn)
 
         # Inspector toggle - a bordered display-caps action so it reads
         # uniform with the other text actions (Save, POP OUT). Checkable:
         # the base :checked rule tints it while the inspector is open.
-        self.inspector_btn = QPushButton("INSPECTOR")
+        self.inspector_btn = QPushButton(QCoreApplication.translate("ShowsTab", "INSPECTOR"))
         self.inspector_btn.setProperty("role", "cta-outline")
         self.inspector_btn.setCheckable(True)
         self.inspector_btn.setEnabled(False)
-        self.inspector_btn.setToolTip("Show generation decision inspector (requires auto-generated show)")
+        self.inspector_btn.setToolTip(QCoreApplication.translate(
+            "ShowsTab",
+            "Show how the generator decided (requires an autogenerated song)"))
         toolbar.addWidget(self.inspector_btn)
-
-        toolbar.addSpacing(4)
 
         # Transport, merged into the toolbar row (timeline v3): compact
         # icon-only play/stop on their function-color fills. Glyphs are
@@ -445,26 +493,34 @@ class ShowsTab(BaseTab):
         self.play_btn = QPushButton()
         self.play_btn.setFixedWidth(TOOLBAR_BTN_WIDTH)
         self.play_btn.setProperty("role", "success")
-        self.play_btn.setToolTip("Play / Pause")
+        self.play_btn.setToolTip(QCoreApplication.translate("ShowsTab", "Play / Pause"))
         toolbar.addWidget(self.play_btn)
 
         self.stop_btn = QPushButton()
         self.stop_btn.setFixedWidth(TOOLBAR_BTN_WIDTH)
         self.stop_btn.setProperty("role", "destructive")
-        self.stop_btn.setToolTip("Stop and return to start")
+        self.stop_btn.setToolTip(QCoreApplication.translate("ShowsTab", "Stop and return to start"))
         toolbar.addWidget(self.stop_btn)
 
         # Time display, inline right of the transport - styled by the
         # `#TimeReadout` rule in the active theme. Reference readout is
         # bar-based: "BAR 28.3 · 01:52.6". The bar position is derived
         # from the SongStructure parts (bars, meter, BPM); with no
-        # structure loaded the bar field reads "--.-". 230px: the combined
-        # readout needs room under wide fallback fonts. (The 06b mock uses
+        # structure loaded the bar field reads "--.-". The width holds
+        # "TAKT 128.4 · 11:52.6"; every pixel more is missing in the grid
+        # group at 720p in German. (The 06b mock uses
         # a smaller 11px readout - NEEDED-QSS for a compact variant; the
         # existing rule is reused unchanged so nothing breaks.)
         self.time_label = QLabel(self._format_readout(0.0))
         self.time_label.setObjectName("TimeReadout")
-        self.time_label.setFixedWidth(230)
+        # Measured, because the digits of Windows are wider than Linux's.
+        shown = self.time_label.text()
+        self.time_label.setText(
+            shown.replace("--.-", "128.4").replace("00:00.0", "11:52.6"))
+        self.time_label.ensurePolished()
+        self.time_label.setFixedWidth(
+            max(220, self.time_label.sizeHint().width()))
+        self.time_label.setText(shown)
         toolbar.addWidget(self.time_label)
 
         # Grid subdivision segments (06b GRID switcher): ONE bordered
@@ -473,7 +529,7 @@ class ShowsTab(BaseTab):
         # panel background + 1px border, each cell is a borderless
         # role="segment" chip that fills with accent when checked. Clicks
         # fan out through TimelineGrid to master + audio + every lane.
-        toolbar.addWidget(MicroLabel("Grid", point_size=8))
+        toolbar.addWidget(MicroLabel(QCoreApplication.translate("ShowsTab", "Grid"), point_size=8))
         self.grid_group_frame = QWidget()
         self.grid_group_frame.setProperty("role", "card")
         self.grid_group_frame.setAttribute(
@@ -490,7 +546,7 @@ class ShowsTab(BaseTab):
             chip.setProperty("role", "segment")
             chip.setFont(mono_font(8, tracking_em=0.05))
             chip.setCursor(Qt.CursorShape.PointingHandCursor)
-            chip.setToolTip(f"Grid: a line every {label} beat(s)")
+            chip.setToolTip(QCoreApplication.translate("ShowsTab", "Grid: a line every {0} beat(s)").format(label))
             self.grid_chip_group.addButton(chip)
             self.grid_chips[value] = chip
             chips.addWidget(chip)
@@ -503,13 +559,15 @@ class ShowsTab(BaseTab):
         # every lane. Checked = accent border + accent text (output-select);
         # the mock's accent-TINTED checked background needs a theme rule
         # (NEEDED-QSS), not an inline style.
-        self.snap_chip = QPushButton("SNAP")
+        self.snap_chip = QPushButton(QCoreApplication.translate("ShowsTab", "SNAP"))
         self.snap_chip.setCheckable(True)
         self.snap_chip.setChecked(True)
         self.snap_chip.setProperty("role", "output-select")
         self.snap_chip.setFont(mono_font(8, tracking_em=0.05))
         self.snap_chip.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.snap_chip.setToolTip("Snap block edges to the grid")
+        self.snap_chip.setToolTip(QCoreApplication.translate(
+            "ShowsTab",
+            "Snap block edges to the grid"))
         toolbar.addWidget(self.snap_chip)
 
         # SWING percentage dropdown ("SWING 0% ▾" in the mock, right of
@@ -522,11 +580,13 @@ class ShowsTab(BaseTab):
         # and the chosen amount fans out through TimelineGrid.set_swing.
         # Session state only - like the on/off toggle it replaces, swing
         # is not persisted.
-        self.swing_btn = QPushButton("SWING 0% ↓")
+        self.swing_btn = QPushButton(QCoreApplication.translate("ShowsTab", "SWING 0% ↓"))
         self.swing_btn.setProperty("role", "lane-chip")
         self.swing_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.swing_btn.setToolTip(
-            "Swing the off-beat grid (0% straight, 100% full triplet feel)")
+            QCoreApplication.translate(
+                "ShowsTab",
+                "Swing the off-beat grid (0% straight, 100% full triplet feel)"))
         self.swing_percent = 0
         self.swing_menu = QMenu(self.swing_btn)
         self._swing_action_group = QActionGroup(self.swing_menu)
@@ -548,14 +608,16 @@ class ShowsTab(BaseTab):
         # undo-stack/block_edited fan-in, so manual SAVE was a no-op
         # relic). Checkable, snap_chip treatment; checked = the current
         # song refuses timeline/structure edits everywhere.
-        self.lock_chip = QPushButton("LOCK")
+        self.lock_chip = QPushButton(QCoreApplication.translate("ShowsTab", "LOCK"))
         self.lock_chip.setCheckable(True)
         self.lock_chip.setProperty("role", "output-select")
         self.lock_chip.setFont(mono_font(8, tracking_em=0.05))
         self.lock_chip.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lock_chip.setToolTip(
-            "Lock this song against timeline and structure edits · "
-            "playback, export and mute/solo stay live")
+            QCoreApplication.translate(
+                "ShowsTab",
+                "Lock this song against timeline and structure edits · "
+                "playback, export and mute/solo stay live"))
         toolbar.addWidget(self.lock_chip)
 
         # 3D-pane chevron (right-pane collapse affordance, kept in the
@@ -571,7 +633,9 @@ class ShowsTab(BaseTab):
         # one family; the base :checked accent border would fight an
         # always-checked toggle.
         self.pane_toggle_btn.setProperty("role", "pane-icon")
-        self.pane_toggle_btn.setToolTip("Show or hide the 3D preview pane")
+        self.pane_toggle_btn.setToolTip(QCoreApplication.translate(
+            "ShowsTab",
+            "Show or hide the 3D preview pane"))
         toolbar.addWidget(self.pane_toggle_btn)
 
         # Slim strip directly under the row: the shuttle (position) slider
@@ -596,7 +660,7 @@ class ShowsTab(BaseTab):
         sliders.addSpacing(8)
 
         # Zoom control
-        sliders.addWidget(MicroLabel("Zoom", point_size=8))
+        sliders.addWidget(MicroLabel(QCoreApplication.translate("ShowsTab", "Zoom"), point_size=8))
 
         self.zoom_slider = QSlider(Qt.Orientation.Horizontal)
         self.zoom_slider.setRange(10, 500)  # 0.1x to 5.0x
@@ -628,13 +692,16 @@ class ShowsTab(BaseTab):
 
     def _create_pane_header(self) -> QWidget:
         """The reference's "3D PREVIEW" header: caption, POP-OUT, chevron."""
-        header = self._caption_strip("3D Preview")
+        header = self._caption_strip(QCoreApplication.translate("ShowsTab", "3D Preview"))
         row = header.layout()
 
-        self.pane_popout_btn = QPushButton("POP OUT")
-        self.pane_popout_btn.setProperty("role", "cta-outline")
+        self.pane_popout_btn = QPushButton(QCoreApplication.translate("ShowsTab", "POP OUT"))
+        self.pane_popout_btn.setProperty("role", "pane-icon")
+        self.pane_popout_btn.setFont(mono_font(8))
         self.pane_popout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.pane_popout_btn.setToolTip("Open the visualizer on a second monitor")
+        self.pane_popout_btn.setToolTip(QCoreApplication.translate(
+            "ShowsTab",
+            "Open the visualizer on a second monitor"))
         row.addWidget(self.pane_popout_btn)
 
         # Second affordance for the same collapse action the toolbar
@@ -644,7 +711,9 @@ class ShowsTab(BaseTab):
         # Flat icon-only chevron (role="pane-icon"), consistent with the
         # toolbar pane-toggle chevron.
         self.pane_collapse_btn.setProperty("role", "pane-icon")
-        self.pane_collapse_btn.setToolTip("Collapse the 3D preview pane")
+        self.pane_collapse_btn.setToolTip(QCoreApplication.translate(
+            "ShowsTab",
+            "Collapse the 3D preview pane"))
         row.addWidget(self.pane_collapse_btn)
         return header
 
@@ -677,7 +746,7 @@ class ShowsTab(BaseTab):
         transitions between colours) - then the DIM/COL/MOV/SPC count
         tiles. The reference also shows an OVERLAP row (XFADE / 1 BAR):
         per-block overlap functions do not exist in the data model
-        (roadmap v1.7, see docs/timeline-v3-plan.md "Deferred"), so that
+        (roadmap v1.7, see docs/archive/timeline-v3-plan.md "Deferred"), so that
         row is deliberately absent - everything here reflects real state.
         """
         panel = QWidget()
@@ -688,7 +757,7 @@ class ShowsTab(BaseTab):
         outer.setContentsMargins(12, 10, 12, 10)
         outer.setSpacing(6)
 
-        self.inspector_title = DisplayLabel("Effect Block", point_size=11)
+        self.inspector_title = DisplayLabel(QCoreApplication.translate("ShowsTab", "Effect Block"), point_size=11)
         self.inspector_title.setObjectName("ShowBlockInspectorTitle")
         outer.addWidget(self.inspector_title)
 
@@ -718,7 +787,7 @@ class ShowsTab(BaseTab):
             row.addStretch()
             return row
 
-        range_row = field_row("RANGE")
+        range_row = field_row(QCoreApplication.translate("ShowsTab", "RANGE"))
         self.inspector_range_value = QLabel("")
         self.inspector_range_value.setObjectName("ShowBlockInspectorRange")
         self.inspector_range_value.setFont(mono_font(8))
@@ -757,7 +826,7 @@ class ShowsTab(BaseTab):
 
         # Dim empty state (dashed hint-box role = the theme's disabled
         # placeholder treatment).
-        self.inspector_empty = QLabel("No block selected")
+        self.inspector_empty = QLabel(QCoreApplication.translate("ShowsTab", "No block selected"))
         self.inspector_empty.setObjectName("ShowBlockInspectorEmpty")
         self.inspector_empty.setProperty("role", "hint-box")
         self.inspector_empty.setFont(mono_font(8, tracking_em=0.12))
@@ -821,18 +890,13 @@ class ShowsTab(BaseTab):
         last = structure.parts[-1]
         return (bars_before, int(self._beats_per_bar(last.signature)))
 
-    def _bar_number_at(self, position: float):
-        """1-based bar number for a time, or None with no structure."""
-        bar_beat = self._bar_beat_at(position)
-        return bar_beat[0] if bar_beat else None
-
     def _format_readout(self, position: float) -> str:
         """"BAR 28.3 · 01:52.6" - bar.beat plus tenths-of-a-second time."""
         bar_beat = self._bar_beat_at(position)
         bar = f"{bar_beat[0]}.{bar_beat[1]}" if bar_beat else "--.-"
         minutes = int(position // 60)
         seconds = position % 60
-        return f"BAR {bar} · {minutes:02d}:{seconds:04.1f}"
+        return QCoreApplication.translate("ShowsTab", "BAR {0}").format(bar) + f" · {minutes:02d}:{seconds:04.1f}"
 
     def _grid_label(self) -> str:
         labels = {value: label for label, value in SUBDIVISION_CHOICES}
@@ -851,10 +915,12 @@ class ShowsTab(BaseTab):
         # The lock is toggled on the Structure tab's song header (the
         # toolbar row is width-critical at 720p, no room for a chip);
         # here it reads as footer state.
-        locked = " · LOCKED" if self.is_current_song_locked() else ""
+        locked = (" · " + QCoreApplication.translate("ShowsTab", "LOCKED")
+                  if self.is_current_song_locked() else "")
         self.status_line.setText(
-            f"{lanes} LANES · {blocks} BLOCKS · "
-            f"GRID {self._grid_label()} · ZOOM {zoom:.1f}X{locked}"
+            QCoreApplication.translate("ShowsTab", "{0} LANES · {1} BLOCKS · GRID {2} · ZOOM {3}X").format(
+                lanes, blocks, self._grid_label(), f"{zoom:.1f}")
+            + locked
         )
 
     @staticmethod
@@ -929,19 +995,24 @@ class ShowsTab(BaseTab):
             self.inspector_rows.setVisible(False)
             self.inspector_empty.setVisible(True)
             if selected:
-                self.inspector_title.setText("Effect Blocks")
+                self.inspector_title.setText(QCoreApplication.translate(
+                    "ShowsTab",
+                    "Effect Blocks"))
                 self.inspector_empty.setText(
-                    f"{len(selected)} BLOCKS SELECTED")
+                    QCoreApplication.translate("ShowsTab", "{0} BLOCKS SELECTED").format(len(selected)))
             else:
-                self.inspector_title.setText("Effect Block")
-                self.inspector_empty.setText("NO BLOCK SELECTED")
+                self.inspector_title.setText(QCoreApplication.translate("ShowsTab", "Effect Block"))
+                self.inspector_empty.setText(QCoreApplication.translate(
+                    "ShowsTab",
+                    "NO BLOCK SELECTED"))
             return
 
         widget = selected[0]
         block = widget.block
         lane_widget = widget.lane_widget
         name = block.name or block.effect_name or "base"
-        self.inspector_title.setText(f"Effect Block · {name}")
+        self.inspector_title.setText(
+            QCoreApplication.translate("ShowsTab", "Effect Block · {0}").format(name))
 
         lane_name = lane_widget.lane.name if lane_widget else "-"
         color = None
@@ -959,8 +1030,10 @@ class ShowsTab(BaseTab):
         # header strip) plus the live snap state.
         bars = bar_range_label(self.song_structure, block.start_time,
                                block.end_time) or "BARS -"
-        snap = (f"SNAP {self._grid_label()}"
-                if self.snap_chip.isChecked() else "SNAP OFF")
+        snap = (QCoreApplication.translate("ShowsTab", "SNAP {0}").format(self._grid_label())
+                if self.snap_chip.isChecked() else QCoreApplication.translate(
+                    "ShowsTab",
+                    "SNAP OFF"))
         self.inspector_range_value.setText(f"{bars} · {snap}")
 
         # DIM: the dimmer effect chain in timeline order.
@@ -1001,15 +1074,17 @@ class ShowsTab(BaseTab):
         """
         if not hasattr(self, "play_btn") or not hasattr(self, "pane_toggle_btn"):
             return
-        on_function = "#ffffff"
+        from gui.theme_tokens import THEMES
+        on_function = THEMES["dark"]["on_function"]  # shared by all themes
         self.play_btn.setIcon(
             line_icon("pause" if self.is_playing else "play", on_function))
         self.stop_btn.setIcon(line_icon("stop", on_function))
         expanded = self.pane_toggle_btn.isChecked()
         self.pane_toggle_btn.setIcon(
-            shell_icon("chevron-right" if expanded else "chevron-left"))
+            shell_icon("chevron-right" if expanded else "chevron-left",
+                       active_theme_name()))
         if hasattr(self, "pane_collapse_btn"):
-            self.pane_collapse_btn.setIcon(shell_icon("chevron-right"))
+            self.pane_collapse_btn.setIcon(shell_icon("chevron-right", active_theme_name()))
 
     def changeEvent(self, event):
         # Theme switches restyle the whole app via app.setStyleSheet,
@@ -1116,10 +1191,11 @@ class ShowsTab(BaseTab):
         self.show_combo.blockSignals(False)
 
     def update_from_config(self):
-        """Refresh timeline from configuration."""
+        """Rebuild the timeline from the configuration (unsaved edits are
+        written to their song first, by _load_show)."""
         # Update show combo (setlist order + numbering); keep the
         # selection by data - the display text carries the position.
-        current = self.show_combo.currentData()
+        current = self._loaded_song_name() or self.show_combo.currentData()
         self._populate_show_combo(select=current or "")
 
         # Load current show
@@ -1132,20 +1208,91 @@ class ShowsTab(BaseTab):
             return
         try:
             self._is_activating = True
-            if self._config_dirty:
+            # A full reload stops the show; one that runs (chased, or
+            # started from the LIVE tab) only catches up.
+            if self._config_dirty and not self.is_playing:
                 self._config_dirty = False
                 self.update_from_config()
             else:
-                # Setlist edits on the Structure tab (reorder, add,
-                # remove) don't dirty this tab's timeline data, but they
-                # do change the selector's numbering - refresh it
-                # cheaply, keeping the selected song by data.
-                self._populate_show_combo(
-                    select=self.show_combo.currentData() or "")
+                self.sync_from_config()
             # Lock may have been toggled from the Structure tab.
             self._refresh_lock_ui()
         finally:
             self._is_activating = False
+
+    def sync_from_config(self, select: str = ""):
+        """Catch up with changes made to the songs outside this tab: the
+        one call for everything that writes to them. Pending edits go to
+        their song first; then only what really changed is reloaded, so
+        an unchanged song keeps its widgets, undo history and playback.
+
+        ``select`` opens that song; without it the open song stays open,
+        also under a new name.
+        """
+        self.save_to_config()
+        name = select or self._loaded_song_name() \
+            or self.show_combo.currentData() or ""
+        # Always refreshed: setlist edits change the numbering.
+        self._populate_show_combo(select=name)
+        name = self.show_combo.currentData() or ""
+        song = self.config.songs.get(name)
+        if song is not self._loaded_song:
+            self._load_show(name)
+        elif song is not None:
+            self.current_song_name = name
+            timeline = song.timeline_data or TimelineData()
+            if not _same_lanes(_lane_state(timeline.lanes),
+                               self._config_lanes_baseline):
+                self._load_show(name)
+                return
+            if self.parts_outdated() and not (
+                    self.is_playing and self._chase_armed):
+                # A chased song plays on in the window it was started in;
+                # the chase itself loads the new parts next time.
+                self._reload_structure(song)
+            if self._audio_changed_outside(timeline.audio_file_path or ""):
+                self._load_song_audio(song)
+            else:
+                self._remember_audio(song)
+
+    def _audio_changed_outside(self, reference: str) -> bool:
+        """The song's file is not the one in the audio lane. Judged by the
+        file, not by its name: a missing file may be back, and another one
+        may have taken the name."""
+        path = resolve_audio_file(reference, self.config.audio_bundle_dir()) \
+            if reference else None
+        if path is None:
+            return reference != (self._config_audio_baseline or "")
+        loaded = self.audio_lane.audio_file_path
+        return path != loaded and not same_audio(path, loaded)
+
+    def parts_outdated(self) -> bool:
+        """The open song's parts changed since it was loaded."""
+        return self._loaded_song is not None \
+            and self.song_structure is not None \
+            and self.song_structure.parts != \
+            _structure_of(self._loaded_song).parts
+
+    def _loaded_song_name(self) -> str:
+        """The open song's current name in the config; "" when no song is
+        open or it was deleted or replaced. By identity: names change."""
+        return next((name for name, song in self.config.songs.items()
+                     if song is self._loaded_song), "")
+
+    def _remember_lanes(self):
+        """Lane widgets and config agree now."""
+        timeline = self._loaded_song.timeline_data
+        self._widget_lanes_baseline = _lane_state(
+            widget.lane for widget in self.lane_widgets)
+        self._config_lanes_baseline = _lane_state(
+            timeline.lanes if timeline else [])
+
+    def _remember_audio(self, song: Song):
+        """Audio lane and ``song`` agree now (the lane may be empty
+        because the file is missing)."""
+        self._lane_audio_baseline = self.audio_lane.audio_file_path
+        self._config_audio_baseline = \
+            song.timeline_data.audio_file_path if song.timeline_data else ""
 
     def mark_config_dirty(self):
         """Mark that config has changed externally and needs reload on next activation."""
@@ -1161,9 +1308,6 @@ class ShowsTab(BaseTab):
         for lane_widget in self.lane_widgets:
             lane_widget.update_fixture_groups(fixture_groups)
 
-        # Update ArtNet controller fixture mappings so new fixtures are tracked
-        if self.artnet_controller:
-            self.artnet_controller.update_fixtures()
         # Refresh the embedded visualizer's fixture set so newly-added /
         # removed fixtures appear (or vanish) in the 3D preview too.
         if hasattr(self, "embedded_visualizer") and self.embedded_visualizer:
@@ -1176,11 +1320,10 @@ class ShowsTab(BaseTab):
 
     def _on_show_changed(self, show_name: str):
         """Handle show selection change."""
-        if self.current_song_name:
-            self.save_to_config()
         self._load_show(show_name)
-        if self.parent() and hasattr(self.parent(), 'on_show_selected'):
-            self.parent().on_show_selected(show_name, 'shows')
+        # window(), not parent(): the tab widget owns the tabs.
+        if hasattr(self.window(), 'on_show_selected'):
+            self.window().on_show_selected(self.current_song_name, 'shows')
 
     def _on_audio_file_loaded(self, file_path: str):
         """Handle audio file loaded.
@@ -1195,10 +1338,9 @@ class ShowsTab(BaseTab):
         Any bundle failure falls back to referencing the original
         location with a user warning instead of crashing.
         """
-        import shutil
-
-        local_path = file_path
-        basename = os.path.basename(file_path)
+        # What the song stores: the bundled basename, or the original
+        # location when the file could not be bundled.
+        local_path = stored = file_path
 
         audiofiles_dir = None
         try:
@@ -1209,57 +1351,60 @@ class ShowsTab(BaseTab):
                 f"keeps referencing the original location: {e}",
                 category="audio")
 
-        if audiofiles_dir:
-            bundled = os.path.join(audiofiles_dir, basename)
-            if os.path.normpath(file_path) != os.path.normpath(bundled):
-                try:
-                    if os.path.exists(file_path):
-                        shutil.copy2(file_path, bundled)
-                        print(f"Copied audio file to: {bundled}")
-                        local_path = bundled
+        if audiofiles_dir and os.path.exists(file_path):
+            try:
+                stored = bundle_audio_file(file_path, audiofiles_dir)
+                local_path = os.path.join(audiofiles_dir, stored)
+                # Update the audio lane to use the local copy
+                self.audio_lane.audio_file_path = local_path
+                self.audio_lane.file_path_edit.setText(stored)
+                self.audio_lane.file_path_edit.setToolTip(local_path)
+            except Exception as e:
+                user_warnings.warn(f"Audio file could not be copied into the project; the project keeps referencing the original location: {e}", category="audio")
 
-                        # Update the audio lane to use the local copy
-                        self.audio_lane.audio_file_path = bundled
-                        self.audio_lane.file_path_edit.setText(basename)
-                        self.audio_lane.file_path_edit.setToolTip(bundled)
-                except Exception as e:
-                    user_warnings.warn(f"Audio file could not be copied into the project; the project keeps referencing the original location: {e}", category="audio")
-                    local_path = file_path  # Fall back to original
-            else:
-                local_path = bundled
-
-        # Store the basename when the file sits in the bundle (loading
-        # resolves it via audio_bundle_dir); keep the full path when the
-        # bundle copy failed so the reference still resolves.
-        stored = basename if local_path != file_path or (
-            audiofiles_dir
-            and os.path.normpath(file_path) == os.path.normpath(
-                os.path.join(audiofiles_dir, basename))) else file_path
         if self.current_song_name and self.current_song_name in self.config.songs:
             show = self.config.songs[self.current_song_name]
-            if show.timeline_data:
-                show.timeline_data.audio_file_path = stored
-                print(f"Stored audio reference in show: {stored}")
+            if show.timeline_data is None:
+                show.timeline_data = TimelineData()
+            show.timeline_data.audio_file_path = stored
+            self._remember_audio(show)
+            _audio_logger.info(f"Stored audio reference in show: {stored}")
 
-        # Update simple audio player if it exists
-        if self.simple_audio_player:
+        # Swap the file in the shared player if this tab is driving it
+        # (otherwise the next play claims it with the new file).
+        if self.simple_audio_player and \
+                self.simple_audio_player.is_owned_by(self):
             try:
                 self.simple_audio_player.load(local_path)
-                print(f"SimpleAudioPlayer loaded: {basename}")
             except Exception as e:
-                print(f"Failed to load audio in SimpleAudioPlayer: {e}")
-
-        # Update the legacy audio mixer if it exists (engine already initialized)
-        elif self.audio_mixer:
-            audio_file = self.audio_lane.get_audio_file()
-            if audio_file:
-                # Remove old audio and add new one
-                self.audio_mixer.remove_lane("audio")
-                self.audio_mixer.add_lane("audio", audio_file, 1.0)
-                print(f"Audio mixer updated with: {basename}")
+                _audio_logger.warning(f"Failed to load audio into the player: {e}", exc_info=True)
 
     def _load_show(self, show_name: str):
-        """Load show into timeline."""
+        """Load show into timeline, after writing pending edits to the
+        song they were made on. Requested while a load is running, the
+        song is opened right after it (the last request wins)."""
+        if self._loading_song:
+            self._queued_song = show_name
+            return
+        self.save_to_config()
+        self._loading_song = True
+        try:
+            self._build_song(show_name)
+            while self._queued_song is not None:
+                show_name, self._queued_song = self._queued_song, None
+                self._build_song(show_name)
+        finally:
+            self._loading_song = False
+            self._queued_song = None
+
+    def _build_song(self, show_name: str):
+        """Tear the timeline down and build it for ``show_name``. Runs
+        only from _load_show and never pumps events: a key press or wheel
+        step handled in here would switch songs on a half-built timeline,
+        and saving that empties the song (#41, review 2026-12)."""
+        # No song owns the widgets until they are all built.
+        self._loaded_song = None
+
         # Stop playback
         self._stop_playback()
 
@@ -1274,80 +1419,18 @@ class ShowsTab(BaseTab):
         if show.timeline_data is None and show.effects:
             self._convert_effects_to_timeline(show)
 
-        # Build song structure from show parts
-        self.song_structure = SongStructure()
-        self.song_structure.load_from_show_parts(show.parts)
-
-        # Set song structure on all timelines
-        self.master_timeline.timeline_widget.set_song_structure(self.song_structure)
-        self.audio_lane.set_song_structure(self.song_structure)
-
-        # Update ArtNet controller with new song structure
-        if self.artnet_controller:
-            self.artnet_controller.set_song_structure(self.song_structure)
+        self._load_structure(show)
 
         # Update TCP server with new configuration
-        if self.tcp_server and self.tcp_server.is_running():
-            self.tcp_server.update_config(self.config)
+        self.refresh_viewer_feed()
 
-        # Update total time display
-        total_duration = self.song_structure.get_total_duration() if self.song_structure else 0
-        self.total_time_label.setText(f"/ {self._format_time(total_duration)}")
-
-        # Clear and rebuild light lanes. Drain deferred deletes from the
-        # previous show's lane widgets BEFORE adding new ones - otherwise a
-        # pending deleteLater can fire mid-rebuild and leave the layout
-        # half-built with a phantom row from the old show.
+        # Clear and rebuild light lanes. The old lane widgets are hidden
+        # and detached at once; their deleteLater runs from the event loop
+        # after this method, so it cannot hit the half-built layout.
         self._clear_light_lanes()
-        QApplication.processEvents()
 
+        self._load_song_audio(show)
         if show.timeline_data:
-            # Load audio file if available, or clear if not
-            if show.timeline_data.audio_file_path:
-                audio_filename = show.timeline_data.audio_file_path
-                basename = os.path.basename(audio_filename)
-
-                # Resolve via Configuration.audio_bundle_dir which tries
-                # <config_dir>/audiofiles/ first, then falls back to
-                # <shows_directory>/audiofiles/ for legacy configs. Same
-                # helper the Structure tab uses, so audio resolution is
-                # consistent across tabs.
-                bundle_dir = self.config.audio_bundle_dir()
-                local_audio_path = (
-                    os.path.join(bundle_dir, basename)
-                    if bundle_dir and basename else None
-                )
-
-                # Priority 1: bundle dir lookup. (Success paths log at
-                # debug; only the not-found case below is user-facing,
-                # via user_warnings - the v1.4 audit taxonomy.)
-                if local_audio_path and os.path.exists(local_audio_path):
-                    _audio_logger.debug("using local audio file: %s",
-                                        local_audio_path)
-                    self.audio_lane.load_audio_file(local_audio_path)
-                    # Migrate old absolute paths to filename-only on first read.
-                    if os.path.isabs(audio_filename):
-                        show.timeline_data.audio_file_path = basename
-                        _audio_logger.debug(
-                            "stored audio filename in show: %s", basename)
-                # Priority 2: legacy absolute path stored directly in YAML
-                elif os.path.isabs(audio_filename) and os.path.exists(audio_filename):
-                    _audio_logger.debug("using audio file from original "
-                                        "path: %s", audio_filename)
-                    self.audio_lane.load_audio_file(audio_filename)
-                # Priority 3: not found anywhere
-                else:
-                    user_warnings.warn(f"Audio file not found for '{audio_filename}' (looked in {bundle_dir}); the song plays without audio", category="audio")
-                    self.audio_lane.clear_audio()
-                    if self.audio_mixer:
-                        self.audio_mixer.remove_lane("audio")
-            else:
-                # No audio for this show, clear it
-                self.audio_lane.clear_audio()
-                # Also clear the mixer
-                if self.audio_mixer:
-                    self.audio_mixer.remove_lane("audio")
-
             # Create lane widgets. Don't pump events inside this loop -
             # any pending deleteLater from _clear_light_lanes above would
             # fire mid-build and corrupt the layout.
@@ -1355,21 +1438,74 @@ class ShowsTab(BaseTab):
                 runtime_lane = LightLane.from_data_model(lane_data)
                 self._add_lane_widget(runtime_lane)
 
-            # Update ArtNet controller with loaded lanes
-            if self.artnet_controller:
-                self.artnet_controller.set_light_lanes(
-                    [widget.lane for widget in self.lane_widgets]
-                )
-        else:
-            # No timeline data, clear audio
-            self.audio_lane.clear_audio()
-            if self.audio_mixer:
-                self.audio_mixer.remove_lane("audio")
+        # Also for a song without a timeline: the output must let go of
+        # the previous song's lanes.
+        if self.artnet_controller:
+            self.artnet_controller.set_light_lanes(
+                [widget.lane for widget in self.lane_widgets]
+            )
+        self._loaded_song = show
+        self._remember_lanes()
 
         # Footer + bar readout now that the structure and lanes are in place.
         self._update_status_line()
         self._update_playhead_display(self.playhead_position)
         self._refresh_lock_ui()
+
+    def _load_structure(self, song: Song):
+        """Build the song structure from the song's parts and hand it to
+        the timelines and the output."""
+        self.song_structure = _structure_of(song)
+        self.timeline_grid.set_song_structure(self.song_structure)
+        if self.artnet_controller:
+            self.artnet_controller.set_song_structure(self.song_structure)
+
+        # Update total time display
+        total_duration = self.song_structure.get_total_duration()
+        self.total_time_label.setText(f"/ {self._format_time(total_duration)}")
+
+    def _reload_structure(self, song: Song):
+        """The parts of the open song changed: new ruler, grid and length.
+        Lanes, undo history and playback stay."""
+        self._load_structure(song)
+        if not self.is_playing and \
+                self.playhead_position > self.song_structure.get_total_duration():
+            self._seek_to(0.0)
+        self._update_status_line()
+        self._update_playhead_display(self.playhead_position)
+        self._refresh_block_inspector()
+
+    def _load_song_audio(self, song: Song):
+        """Point the audio lane at the song's file (empty when it has none
+        or the file cannot be found; the song keeps its reference)."""
+        audio_filename = song.timeline_data.audio_file_path \
+            if song.timeline_data else None
+        if audio_filename:
+            # Resolve via Configuration.audio_bundle_dir which tries
+            # <config_dir>/audiofiles/ first, then falls back to
+            # <shows_directory>/audiofiles/ for legacy configs. Same
+            # helper the Structure tab uses, so audio resolution is
+            # consistent across tabs.
+            bundle_dir = self.config.audio_bundle_dir()
+            audio_path = resolve_audio_file(audio_filename, bundle_dir)
+            # (Success logs at debug; only the not-found case is
+            # user-facing, via user_warnings - the v1.4 audit taxonomy.)
+            if audio_path:
+                _audio_logger.debug("using audio file: %s", audio_path)
+                self.audio_lane.load_audio_file(audio_path)
+                # Migrate old absolute paths to filename-only on first read.
+                basename = os.path.basename(audio_filename)
+                if os.path.isabs(audio_filename) and \
+                        audio_path == os.path.join(bundle_dir or "",
+                                                   basename):
+                    song.timeline_data.audio_file_path = basename
+            else:
+                user_warnings.warn(f"Audio file not found for '{audio_filename}' (looked in {bundle_dir}); the song plays without audio", category="audio")
+                self.audio_lane.clear_audio()
+        else:
+            # No audio for this show, clear it
+            self.audio_lane.clear_audio()
+        self._remember_audio(song)
 
     def _clear_timeline(self):
         """Clear all timeline data."""
@@ -1378,6 +1514,7 @@ class ShowsTab(BaseTab):
         self._clear_light_lanes()
         self.master_timeline.timeline_widget.set_song_structure(None)
         self.audio_lane.set_song_structure(None)
+        self.audio_lane.clear_audio()
         self._refresh_lock_ui()
 
     # -- Song lock (v1.5) ---------------------------------------------------
@@ -1413,7 +1550,8 @@ class ShowsTab(BaseTab):
         self.lock_chip.setChecked(locked)
         self.lock_chip.setEnabled(bool(self.current_song_name))
         self.add_lane_btn.setEnabled(not locked)
-        if self.autogen_btn.text() != "GENERATING...":
+        # A flag, not the button text: the label is translated.
+        if not getattr(self, "_autogen_generating", False):
             self.autogen_btn.setEnabled(not locked)
         for lane_widget in self.lane_widgets:
             if hasattr(lane_widget, "set_locked"):
@@ -1466,8 +1604,12 @@ class ShowsTab(BaseTab):
         self.lane_widgets.clear()
         self._update_status_line()
 
-    def _add_lane_widget(self, lane: LightLane):
-        """Add a lane widget for the given lane data."""
+    def _add_lane_widget(self, lane: LightLane, index: int = None):
+        """Add a lane widget for the given lane data: at ``index``, or
+        below the others. Lane order is a setting: on a channel two lanes
+        share, the lower one wins."""
+        if index is None or index > len(self.lane_widgets):
+            index = len(self.lane_widgets)
         # Get fixture groups from config
         fixture_groups = list(self.config.groups.keys())
 
@@ -1490,8 +1632,8 @@ class ShowsTab(BaseTab):
 
         # Hand the lane's pieces over to the grid; this also re-parents header
         # and stripe and inserts a new aligned row.
-        self.timeline_grid.add_light_lane(lane_widget)
-        self.lane_widgets.append(lane_widget)
+        self.timeline_grid.add_light_lane(lane_widget, index)
+        self.lane_widgets.insert(index, lane_widget)
         self._update_status_line()
 
         # Every add path (button, show load, undo-restore) keeps the
@@ -1506,8 +1648,10 @@ class ShowsTab(BaseTab):
         if not self.current_song_name:
             QMessageBox.warning(
                 self,
-                "No Show Selected",
-                "Please select or create a show first before adding lanes.",
+                QCoreApplication.translate("ShowsTab", "No Song Selected"),
+                QCoreApplication.translate(
+                    "ShowsTab",
+                    "Select or add a song before adding lanes."),
                 QMessageBox.StandardButton.Ok
             )
             return
@@ -1518,10 +1662,13 @@ class ShowsTab(BaseTab):
         # Show status indicator
         progress = get_progress_manager()
         if progress:
-            progress.start_status("Creating lane...", 0)  # Indeterminate
+            progress.start_status(QCoreApplication.translate("ShowsTab", "Creating lane..."), 0)  # Indeterminate
 
         # Create new lane with default name (no default targets - user selects them)
+        names = {widget.lane.name for widget in self.lane_widgets}
         lane_num = len(self.lane_widgets) + 1
+        while f"Lane {lane_num}" in names:
+            lane_num += 1
 
         lane = LightLane(f"Lane {lane_num}")
         self._add_lane_widget(lane)
@@ -1561,8 +1708,8 @@ class ShowsTab(BaseTab):
             # let Python destroy a QThread that is still running.
             return
         if not self.current_song_name:
-            QMessageBox.warning(self, "No Show Selected",
-                "Please select a show first.", QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, QCoreApplication.translate("ShowsTab", "No Song Selected"),
+                QCoreApplication.translate("ShowsTab", "Select a song first."), QMessageBox.StandardButton.Ok)
             return
         if self.is_current_song_locked():
             flash_locked(self)
@@ -1570,16 +1717,18 @@ class ShowsTab(BaseTab):
 
         show = self.config.songs.get(self.current_song_name)
         if not show or not show.parts:
-            QMessageBox.warning(self, "No Song Structure",
-                "The show has no song parts defined. Add parts in the Structure tab first.",
+            QMessageBox.warning(self, QCoreApplication.translate("ShowsTab", "No Song Structure"),
+                QCoreApplication.translate(
+                    "ShowsTab",
+                    "The song has no parts. Add parts in the Structure tab first."),
                 QMessageBox.StandardButton.Ok)
             return
 
         # Get audio file path
         audio_path = self.audio_lane.get_audio_file_path() if hasattr(self, 'audio_lane') else None
         if not audio_path:
-            QMessageBox.warning(self, "No Audio File",
-                "Load an audio file first for analysis.",
+            QMessageBox.warning(self, QCoreApplication.translate("ShowsTab", "No Audio File"),
+                QCoreApplication.translate("ShowsTab", "Load an audio file first for analysis."),
                 QMessageBox.StandardButton.Ok)
             return
 
@@ -1590,15 +1739,19 @@ class ShowsTab(BaseTab):
             audio_path = os.path.join(shows_dir, "audiofiles", audio_path)
 
         if not os.path.exists(audio_path):
-            QMessageBox.warning(self, "Audio File Not Found",
-                f"Cannot find audio file:\n{audio_path}",
+            QMessageBox.warning(self, QCoreApplication.translate(
+                "ShowsTab",
+                "Audio File Not Found"),
+                QCoreApplication.translate("ShowsTab", "Cannot find audio file:\n{0}").format(audio_path),
                 QMessageBox.StandardButton.Ok)
             return
 
         # Check for fixture groups
         if not self.config.groups:
-            QMessageBox.warning(self, "No Fixture Groups",
-                "Define fixture groups in the Fixtures tab first.",
+            QMessageBox.warning(self, QCoreApplication.translate("ShowsTab", "No Fixture Groups"),
+                QCoreApplication.translate(
+                    "ShowsTab",
+                    "Define fixture groups in the Fixtures tab first."),
                 QMessageBox.StandardButton.Ok)
             return
 
@@ -1619,7 +1772,8 @@ class ShowsTab(BaseTab):
 
         # Disable button during generation
         self.autogen_btn.setEnabled(False)
-        self.autogen_btn.setText("GENERATING...")
+        self.autogen_btn.setText(QCoreApplication.translate("ShowsTab", "GENERATING..."))
+        self._autogen_generating = True
 
         # Run in background thread, bound to THIS song: the user may
         # switch songs (or edit the rig) while the worker runs, so the
@@ -1637,7 +1791,8 @@ class ShowsTab(BaseTab):
 
     def _reset_autogen_button(self):
         """Back from GENERATING... on every exit path of a run."""
-        self.autogen_btn.setText("AUTOGEN")
+        self._autogen_generating = False
+        self.autogen_btn.setText(QCoreApplication.translate("ShowsTab", "AUTOGEN"))
         self.autogen_btn.setEnabled(not self.is_current_song_locked())
 
     def _on_autogen_finished(self, lanes, report=None):
@@ -1648,9 +1803,11 @@ class ShowsTab(BaseTab):
         self._reset_autogen_button()
         song_name = job.song_name(self.config) if job is not None else None
         if song_name is None:
-            QMessageBox.information(self, "Auto-Generate",
-                "The song this generation was started for is no longer "
-                "in the project. The result was discarded.",
+            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Autogenerate"),
+                QCoreApplication.translate(
+                    "ShowsTab",
+                    "The song this generation was started for is no longer "
+                    "in the project. The result was discarded."),
                 QMessageBox.StandardButton.Ok)
             return
         song = job.song
@@ -1668,18 +1825,27 @@ class ShowsTab(BaseTab):
             self.inspector_btn.setEnabled(report is not None)
 
         if not lanes:
-            QMessageBox.information(self, "Auto-Generate",
-                "No lanes were generated. Check fixture groups and song structure.",
+            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Autogenerate"),
+                QCoreApplication.translate(
+                    "ShowsTab",
+                    "No lanes were generated. Check fixture groups and song structure."),
                 QMessageBox.StandardButton.Ok)
             return
 
         # Ask user whether to replace or append
-        where = "" if is_current else f" for \"{song_name}\""
+        if is_current:
+            generated = QCoreApplication.translate("ShowsTab", 
+                "Generated {0} lanes with light blocks.").format(len(lanes))
+        else:
+            generated = QCoreApplication.translate("ShowsTab", 
+                "Generated {0} lanes with light blocks for \"{1}\"."
+                ).format(len(lanes), song_name)
         result = QMessageBox.question(
-            self, "Auto-Generate Complete",
-            f"Generated {len(lanes)} lanes with light blocks{where}.\n\n"
-            "Replace existing lanes or append to them?",
+            self, QCoreApplication.translate("ShowsTab", "Autogenerate Complete"),
+            generated + "\n\n"
+            + QCoreApplication.translate("ShowsTab", "Replace existing lanes or append to them?"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.No,      # append: loses nothing
         )
 
         if result == QMessageBox.StandardButton.Cancel:
@@ -1702,9 +1868,9 @@ class ShowsTab(BaseTab):
                 song.timeline_data.lanes = new_lanes
             else:
                 song.timeline_data.lanes.extend(new_lanes)
-            QMessageBox.information(self, "Auto-Generate",
-                f"Successfully generated {len(lanes)} lanes for "
-                f"\"{song_name}\".",
+            QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Autogenerate"),
+                QCoreApplication.translate("ShowsTab", "Successfully generated {0} lanes for \"{1}\".").format(
+                    len(lanes), song_name),
                 QMessageBox.StandardButton.Ok)
             return
 
@@ -1720,6 +1886,12 @@ class ShowsTab(BaseTab):
             lane.light_blocks = lane_data.light_blocks
             self._add_lane_widget(lane)
 
+        if replace:
+            # The undo history belongs to the lanes that are gone.
+            undo_stack = self._get_undo_stack()
+            if undo_stack is not None:
+                undo_stack.clear()
+
         # Update ArtNet controller
         if self.artnet_controller:
             self.artnet_controller.set_light_lanes(
@@ -1729,16 +1901,16 @@ class ShowsTab(BaseTab):
         # Save to config
         self.save_to_config()
 
-        QMessageBox.information(self, "Auto-Generate",
-            f"Successfully generated {len(lanes)} lanes.",
+        QMessageBox.information(self, QCoreApplication.translate("ShowsTab", "Autogenerate"),
+            QCoreApplication.translate("ShowsTab", "Successfully generated {0} lanes.").format(len(lanes)),
             QMessageBox.StandardButton.Ok)
 
     def _on_autogen_error(self, error_msg):
         """Handle auto-generation error."""
         self._autogen_job = None
         self._reset_autogen_button()
-        QMessageBox.critical(self, "Auto-Generate Error",
-            f"Generation failed:\n{error_msg}",
+        QMessageBox.critical(self, QCoreApplication.translate("ShowsTab", "Autogenerate Error"),
+            QCoreApplication.translate("ShowsTab", "Generation failed:\n{0}").format(error_msg),
             QMessageBox.StandardButton.Ok)
 
     def _on_inspector_toggled(self, checked):
@@ -1806,42 +1978,16 @@ class ShowsTab(BaseTab):
                 )
 
     def _convert_effects_to_timeline(self, show: Song):
-        """Convert old ShowEffect data to LightBlock timeline format."""
-        if show.timeline_data is None:
-            show.timeline_data = TimelineData()
+        """Give a legacy effects-only song a timeline before it opens.
 
-        # Need song structure for timing
-        song_structure = SongStructure()
-        song_structure.load_from_show_parts(show.parts)
-
-        # Create lane per fixture group
-        groups_with_effects = set(e.fixture_group for e in show.effects if e.effect)
-        for group_name in groups_with_effects:
-            from config.models import LightLane as LightLaneModel
-            lane = LightLaneModel(name=group_name, fixture_group=group_name)
-
-            for effect in show.effects:
-                if effect.fixture_group != group_name or not effect.effect:
-                    continue
-
-                # Find show part to get timing
-                part = next((p for p in song_structure.parts if p.name == effect.show_part), None)
-                if part:
-                    block = LightBlock(
-                        start_time=part.start_time,
-                        duration=part.duration,
-                        effect_name=effect.effect,
-                        parameters={
-                            'speed': effect.speed,
-                            'color': effect.color,
-                            'intensity': effect.intensity,
-                            'spot': effect.spot
-                        }
-                    )
-                    lane.light_blocks.append(block)
-
-            if lane.light_blocks:
-                show.timeline_data.lanes.append(lane)
+        Goes through the shared best-effort converter
+        (utils/legacy_show_converter.py, also behind
+        demos/convert_legacy_show.py); the song's legacy ``effects`` stay
+        untouched. The tab's own conversion used to build blocks with
+        constructor arguments the models no longer take, so opening such
+        a song raised a TypeError."""
+        from utils.legacy_show_converter import convert_show_in_place
+        convert_show_in_place(show)
 
     def on_undo_stack_changed(self):
         """Called by MainWindow after every undo-stack index change
@@ -1862,25 +2008,44 @@ class ShowsTab(BaseTab):
         self._update_status_line()
         self._refresh_block_inspector()
 
+    def retarget_spot(self, old_name: str, new_name: str):
+        """Blocks that are not written to the song yet follow a renamed
+        mark too (the written ones are the config's own objects)."""
+        with TIMELINE_EDIT_LOCK:
+            for widget in self.lane_widgets:
+                retarget_spot(widget.lane.light_blocks, old_name, new_name)
+
     def save_to_config(self):
-        """Save timeline state to configuration."""
-        if not self.current_song_name or self.current_song_name not in self.config.songs:
+        """Write this tab's edits to the open song.
+
+        Writes only what was changed HERE since the last load or write.
+        The Structure tab, imports and tools write to the same song, and
+        an unconditional write-back would undo their work. The song is the
+        object that was loaded, whatever it is called by now; once it is
+        deleted or replaced there is nothing to write to.
+        """
+        show = self._loaded_song
+        if show is None or not self._loaded_song_name():
+            return
+        audio_path = self.audio_lane.audio_file_path
+        audio_changed = audio_path != self._lane_audio_baseline
+        lanes_changed = not _same_lanes(
+            _lane_state(widget.lane for widget in self.lane_widgets),
+            self._widget_lanes_baseline)
+        if not audio_changed and not lanes_changed:
             return
 
-        show = self.config.songs[self.current_song_name]
-
-        # Ensure timeline_data exists
         if show.timeline_data is None:
             show.timeline_data = TimelineData()
-
-        # Save audio file path
-        show.timeline_data.audio_file_path = self.audio_lane.get_audio_file_path()
-
-        # Save lanes from widgets
-        show.timeline_data.lanes = []
-        for lane_widget in self.lane_widgets:
-            lane_data = lane_widget.lane.to_data_model()
-            show.timeline_data.lanes.append(lane_data)
+        if audio_changed:
+            # A picked file that is still decoding (_on_audio_file_loaded
+            # bundles it afterwards), or an emptied lane.
+            show.timeline_data.audio_file_path = audio_path
+            self._remember_audio(show)
+        if lanes_changed:
+            show.timeline_data.lanes = [
+                widget.lane.to_data_model() for widget in self.lane_widgets]
+            self._remember_lanes()
 
     # === Zoom Synchronization (horizontal scroll is owned by TimelineGrid) ===
 
@@ -1936,7 +2101,7 @@ class ShowsTab(BaseTab):
         persisted to QSettings or the config)."""
         percent = int(percent)
         self.swing_percent = percent
-        self.swing_btn.setText(f"SWING {percent}% ↓")
+        self.swing_btn.setText(QCoreApplication.translate("ShowsTab", "SWING {0}% ↓").format(percent))
         action = self.swing_actions.get(percent)
         if action is not None and not action.isChecked():
             action.setChecked(True)
@@ -2044,11 +2209,14 @@ class ShowsTab(BaseTab):
         """While the LTC chase is armed the desk is the master: Play is
         disabled and the STOP button becomes the one escape hatch - it
         DISARMS (via the shell's ``disarm`` callback) before stopping."""
+        self._chase_armed = armed
         self._chase_disarm = disarm if armed else None
         self.play_btn.setEnabled(not armed)
         self.play_btn.setToolTip(
-            "Transport follows the incoming timecode (chase armed)"
-            if armed else "Play / Pause")
+            QCoreApplication.translate(
+                "ShowsTab",
+                "Transport follows the incoming timecode (chase armed)")
+            if armed else QCoreApplication.translate("ShowsTab", "Play / Pause"))
 
     def _on_stop_clicked(self):
         """The operator's STOP: disarm an armed chase first, then stop.
@@ -2073,6 +2241,7 @@ class ShowsTab(BaseTab):
             return
 
         self.is_playing = True
+        self._song_paused = False
         self._apply_chrome_icons()  # play glyph -> pause glyph
 
         # Reset visual update counter for consistent timing
@@ -2082,48 +2251,24 @@ class ShowsTab(BaseTab):
         audio_path = self.audio_lane.get_audio_file_path()
         if audio_path:
             self._init_audio_engine()
-
-            # Try simple audio player first
-            if self.simple_audio_player:
+            player = self.simple_audio_player
+            if player:
                 try:
-                    # Load file if not already loaded or different file
-                    if not self.simple_audio_player.is_loaded():
-                        self.simple_audio_player.load(audio_path)
-                    self.simple_audio_player.play(self.playhead_position)
+                    # Take the shared player over (loads this song's
+                    # file if another tab or song left a different one)
+                    # and carry this lane's volume + mute across.
+                    if player.claim(self, audio_path):
+                        player.set_volume(
+                            self.audio_lane.volume_slider.value() / 100.0)
+                        player.set_muted(
+                            self.audio_lane.mute_button.isChecked())
+                        player.play(self.playhead_position)
                 except Exception as e:
-                    print(f"SimpleAudioPlayer playback failed: {e}")
-
-            # Fallback to sounddevice engine
-            elif self.playback_sync:
-                # Try to start audio playback - if it fails, fall back to timer-based
-                if not self.playback_sync.on_play_requested(self.playhead_position):
-                    print("Audio playback failed, falling back to timer-based playback")
-                    # Clean up failed audio engine so it can be reinitialized
-                    if self.audio_engine:
-                        try:
-                            self.audio_engine.cleanup()
-                        except Exception:
-                            pass
-                        self.audio_engine = None
-                    self.playback_sync = None
+                    _audio_logger.warning(f"Audio playback failed: {e}", exc_info=True)
 
         # Initialize and start ArtNet if enabled
         if ARTNET_AVAILABLE and self.artnet_enabled:
-            if self.artnet_controller is None:
-                self._init_artnet_controller()
-            if self.artnet_controller:
-                # Set initial position before starting playback
-                self.artnet_controller.update_position(self.playhead_position)
-                # The exclusive playback slot is contended at PLAY
-                # time (timeline XOR auto); a refusal keeps the audio
-                # transport running, only DMX stays with Auto.
-                if not self.artnet_controller.start_playback():
-                    self.show_error(
-                        "DMX output busy",
-                        "Auto mode holds the DMX output. Stop Auto "
-                        "mode to send this show to the rig - playback "
-                        "continues without DMX.",
-                    )
+            self._send_song_to_output()
 
         # Switch the embedded preview to live so the show drives it via
         # local_dmx_callback. If ArtNet is off the callback never fires
@@ -2133,17 +2278,32 @@ class ShowsTab(BaseTab):
 
         self.playback_timer.start()
 
+    def _send_song_to_output(self):
+        """Switch the output on with the playing song in it, from the
+        current position."""
+        self._ready_artnet_controller()
+        # The exclusive playback slot is contended at PLAY time
+        # (timeline XOR auto); a refusal keeps the audio transport
+        # running, only DMX stays with Auto.
+        if self.artnet_controller and not \
+                self.artnet_controller.join_playback(self.playhead_position):
+            self.show_error(
+                QCoreApplication.translate("ShowsTab", "DMX output busy"),
+                QCoreApplication.translate(
+                    "ShowsTab",
+                    "Auto mode holds the DMX output. Stop Auto mode to send "
+                    "this song to the rig - playback continues without DMX."),
+            )
+
     def _pause_playback(self):
         """Pause playback."""
+        self._song_paused |= self.is_playing
         self.is_playing = False
         self._apply_chrome_icons()  # pause glyph -> play glyph
         self.playback_timer.stop()
 
-        # Pause audio (simple player or sounddevice engine)
-        if self.simple_audio_player:
+        if self._owns_audio():
             self.simple_audio_player.pause()
-        elif self.playback_sync:
-            self.playback_sync.on_pause_requested()
 
         # Pause ArtNet output
         if self.artnet_controller:
@@ -2152,14 +2312,12 @@ class ShowsTab(BaseTab):
     def _stop_playback(self):
         """Stop playback and reset position."""
         self.is_playing = False
+        self._song_paused = False
         self._apply_chrome_icons()  # pause glyph -> play glyph
         self.playback_timer.stop()
 
-        # Stop audio (simple player or sounddevice engine)
-        if self.simple_audio_player:
+        if self._owns_audio():
             self.simple_audio_player.stop()
-        elif self.playback_sync:
-            self.playback_sync.on_stop_requested()
 
         # Stop ArtNet output
         if self.artnet_controller:
@@ -2177,24 +2335,23 @@ class ShowsTab(BaseTab):
         self.playhead_position = position
         self._on_playhead_moved(position)
 
-        # Seek audio (simple player or sounddevice engine)
-        if self.simple_audio_player:
+        if self._owns_audio():
             self.simple_audio_player.seek(position)
-        elif self.playback_sync:
-            self.playback_sync.on_seek_requested(position)
 
     def _get_current_position(self) -> float:
         """Get current playback position (sample-accurate if audio available).
 
         Used by ArtNet controller to get fresh position on each DMX update.
+        A player that is not playing (the song has no audio, or its file
+        did not open) has no say: the playhead is the clock then, as in
+        _update_playback.
 
         Returns:
             Current position in seconds
         """
-        if self.simple_audio_player and self.is_playing:
+        if self.is_playing and self._owns_audio() \
+                and self.simple_audio_player.is_playing():
             return self.simple_audio_player.get_current_position()
-        elif self.playback_sync and self.is_playing:
-            return self.playback_sync.get_accurate_position()
         return self.playhead_position
 
     def _update_playback(self):
@@ -2203,10 +2360,8 @@ class ShowsTab(BaseTab):
             return
 
         # Get position from audio if available, otherwise use timer
-        if self.simple_audio_player and self.simple_audio_player.is_playing():
+        if self._owns_audio() and self.simple_audio_player.is_playing():
             position = self.simple_audio_player.get_current_position()
-        elif self.playback_sync:
-            position = self.playback_sync.get_accurate_position()
         else:
             # Fallback: increment by timer interval
             position = self.playhead_position + 0.016  # 16ms
@@ -2240,130 +2395,50 @@ class ShowsTab(BaseTab):
             if self._inspector_window and self._inspector_window.isVisible():
                 self._inspector_window.update_position(position)
 
+    def _owns_audio(self) -> bool:
+        """True while this tab is the shared player's driver."""
+        return bool(self.simple_audio_player
+                    and self.simple_audio_player.is_owned_by(self))
+
     def _init_audio_engine(self):
-        """Initialize audio engine on first use.
+        """Open the shared song player on first use (stored Audio
+        Settings) and wire this tab's lane volume + mute to it once.
 
-        Prefers SimpleAudioPlayer (pygame) for better performance.
-        Falls back to sounddevice-based engine if pygame not available.
-        """
-        # Try simple audio player first (pygame-based, much faster)
-        if self.use_simple_audio and SIMPLE_AUDIO_AVAILABLE:
+        Without an audio output the playhead still runs on the timer."""
+        if self.simple_audio_player is None:
+            self.simple_audio_player = song_audio.ensure_shared_player()
             if self.simple_audio_player is None:
-                try:
-                    self.simple_audio_player = SimpleAudioPlayer()
+                return
+        if not self._audio_controls_wired:
+            # Connect alongside the lane's own slots (its % readout);
+            # never disconnect() the signal wholesale.
+            self.audio_lane.volume_slider.valueChanged.connect(
+                self._on_lane_volume_changed)
+            self.audio_lane.mute_button.toggled.connect(
+                self._on_lane_mute_toggled)
+            self._audio_controls_wired = True
 
-                    # Get buffer size from settings if available
-                    buffer_size = 2048
-                    if hasattr(self, 'audio_settings') and self.audio_settings:
-                        buffer_size = self.audio_settings.get('buffer_size', 2048)
+    def _on_lane_volume_changed(self, value: int) -> None:
+        if self._owns_audio():
+            self.simple_audio_player.set_volume(value / 100.0)
 
-                    if not self.simple_audio_player.initialize(buffer_size=buffer_size):
-                        raise Exception("pygame mixer initialization failed")
+    def _on_lane_mute_toggled(self, muted: bool) -> None:
+        if self._owns_audio():
+            self.simple_audio_player.set_muted(muted)
 
-                    # Load audio file if available
-                    audio_path = self.audio_lane.get_audio_file_path()
-                    if audio_path:
-                        self.simple_audio_player.load(audio_path)
-
-                    # Connect volume slider to simple audio player
-                    # Disconnect any previous connections first
-                    try:
-                        self.audio_lane.volume_slider.valueChanged.disconnect()
-                    except TypeError:
-                        pass  # No connections to disconnect
-                    self.audio_lane.volume_slider.valueChanged.connect(
-                        lambda v: self.simple_audio_player.set_volume(v / 100.0) if self.simple_audio_player else None
-                    )
-                    # Set initial volume
-                    initial_volume = self.audio_lane.volume_slider.value() / 100.0
-                    self.simple_audio_player.set_volume(initial_volume)
-
-                    print("Using SimpleAudioPlayer (pygame) for audio playback")
-                    return  # Success with simple player
-
-                except Exception as e:
-                    print(f"SimpleAudioPlayer failed: {e}, falling back to sounddevice engine")
-                    self.simple_audio_player = None
-                    self.use_simple_audio = False
-
-        # Fallback to sounddevice-based engine
-        if not AUDIO_AVAILABLE:
+    def _ready_artnet_controller(self):
+        """Build the controller, or point the shared output of an
+        existing one at the node the project names now (its Target IP can
+        have changed since)."""
+        if self.artnet_controller is None:
+            self._init_artnet_controller()
             return
-
-        if self.audio_engine is None:
-            try:
-                self.device_manager = DeviceManager()
-                self.audio_engine = AudioEngine()
-                self.audio_mixer = AudioMixer()
-
-                # Apply stored audio settings if available
-                device_index = None
-                if hasattr(self, 'audio_settings') and self.audio_settings:
-                    device_index = self.audio_settings.get('device_index')
-                    sample_rate = self.audio_settings.get('sample_rate', 44100)
-                    buffer_size = self.audio_settings.get('buffer_size', 512)
-                    self.audio_engine.sample_rate = sample_rate
-                    self.audio_engine.buffer_size = buffer_size
-
-                # Initialize audio engine with device
-                if not self.audio_engine.initialize(device_index=device_index):
-                    raise Exception("Audio device initialization failed")
-
-                self.playback_sync = PlaybackSynchronizer(
-                    self.audio_engine, self.audio_mixer
-                )
-
-                # Load audio file into mixer
-                audio_file = self.audio_lane.get_audio_file()
-                if audio_file:
-                    self.audio_mixer.add_lane("audio", audio_file, 1.0)
-
-                # Connect volume/mute
-                self.audio_lane.volume_slider.valueChanged.connect(
-                    lambda v: self.audio_mixer.update_lane_volume("audio", v / 100.0) if self.audio_mixer else None
-                )
-                self.audio_lane.mute_button.toggled.connect(
-                    lambda m: self.audio_mixer.set_mute_state("audio", m) if self.audio_mixer else None
-                )
-
-                print("Using sounddevice for audio playback")
-
-            except Exception as e:
-                print(f"Failed to initialize audio engine: {e}")
-                self.audio_engine = None
-                self.playback_sync = None
-
-    def apply_audio_settings(self, settings: dict):
-        """Apply audio settings from settings dialog.
-
-        Args:
-            settings: Dict with device_index, sample_rate, buffer_size
-        """
-        self.audio_settings = settings
-
-        # If audio engine exists, reinitialize with new settings
-        if self.audio_engine:
-            was_playing = self.is_playing
-            if was_playing:
-                self._pause_playback()
-
-            # Cleanup and reinitialize
-            try:
-                self.audio_engine.cleanup()
-            except Exception:
-                pass
-
-            self.audio_engine = None
-            self.playback_sync = None
-
-            # Reinitialize with new settings
-            self._init_audio_engine()
-
-            if was_playing:
-                self._start_playback()
+        window = self.window()
+        if hasattr(window, "output_arbiter"):
+            window.output_arbiter()
 
     def _init_artnet_controller(self):
-        """Initialize ArtNet controller on first use."""
+        """Build the ArtNet controller on first use, output still off."""
         if not ARTNET_AVAILABLE:
             return
 
@@ -2412,18 +2487,10 @@ class ShowsTab(BaseTab):
                 # This allows ArtNet to get fresh audio position on each DMX update
                 self.artnet_controller.set_position_callback(self._get_current_position)
 
-                # Enable output if checkbox is checked. The master
-                # switch never contends the playback slot - refusal
-                # happens at PLAY time (timeline XOR auto).
-                if self.artnet_enabled:
-                    self.artnet_controller.enable_output()
-
-                print("ArtNet controller initialized")
+                logger.info("ArtNet controller initialized")
 
             except Exception as e:
-                print(f"Failed to initialize ArtNet controller: {e}")
-                import traceback
-                traceback.print_exc()
+                logger.exception(f"Failed to initialize ArtNet controller: {e}")
                 self.artnet_controller = None
 
     def toggle_artnet(self):
@@ -2433,10 +2500,35 @@ class ShowsTab(BaseTab):
         runs, so flipping the flag made the first OUTPUT press a no-op
         "disable" and demanded a double press - the same stale-flag
         disease toggle_tcp was cured of."""
-        active = (self.artnet_controller is not None
-                  and getattr(self.artnet_controller, "output_enabled",
-                              False))
-        self._on_artnet_toggle(not active)
+        self._on_artnet_toggle(not self.output_on())
+
+    def release_output(self) -> None:
+        """Stop the show and drop the output controller, which is bound
+        to the open project; the next PLAY or OUTPUT builds a new one."""
+        controller, self.artnet_controller = self.artnet_controller, None
+        # The output goes first: a stopped show shows the idle look (full
+        # white) until the loop ends.
+        if controller is not None:
+            controller.cleanup()
+        if self.is_playing or controller is not None:
+            self._stop_playback()
+
+    def rejoin_output(self) -> None:
+        """Auto mode let go of the output: a song that runs without DMX
+        because of it is sent from here on, as its message promises; one
+        paused meanwhile gets its held look.
+        The preview shows the output again, playing or not."""
+        if self.artnet_controller is not None:
+            self.artnet_controller.take_preview_back()
+        if self.is_playing and self.output_on():
+            self._send_song_to_output()
+        elif self._song_paused and self.output_on():
+            self.artnet_controller.join_paused(self.playhead_position)
+
+    def output_on(self) -> bool:
+        """Whether the OUTPUT switch is on (not whether DMX streams: a
+        running Auto mode streams without it)."""
+        return bool(getattr(self.artnet_controller, "output_enabled", False))
 
     def toggle_tcp(self):
         """Toggle TCP server on/off. Called from MainWindow toolbar.
@@ -2450,17 +2542,24 @@ class ShowsTab(BaseTab):
         self.artnet_enabled = checked
 
         if checked:
-            # Initialize and enable. The master switch never contends
-            # the playback slot; timeline XOR auto applies at PLAY time.
-            if self.artnet_controller is None:
-                self._init_artnet_controller()
-            elif self.artnet_controller:
-                self.artnet_controller.enable_output()
+            if self.artnet_controller:
                 # Update song structure and lanes
                 self.artnet_controller.set_song_structure(self.song_structure)
                 self.artnet_controller.set_light_lanes(
                     [widget.lane for widget in self.lane_widgets]
                 )
+            if self.is_playing:
+                self._send_song_to_output()
+            else:
+                self._ready_artnet_controller()
+                # The master switch alone never contends the playback
+                # slot; timeline XOR auto applies at PLAY time.
+                if self.artnet_controller:
+                    if self._song_paused:
+                        self.artnet_controller.join_paused(
+                            self.playhead_position)
+                    else:
+                        self.artnet_controller.enable_output()
         else:
             # Disable
             if self.artnet_controller:
@@ -2488,13 +2587,16 @@ class ShowsTab(BaseTab):
                 if self.tcp_enabled:
                     self.tcp_server.start()
 
-                print("TCP server initialized")
+                logger.info("TCP server initialized")
 
             except Exception as e:
-                print(f"Failed to initialize TCP server: {e}")
-                import traceback
-                traceback.print_exc()
+                logger.exception(f"Failed to initialize TCP server: {e}")
                 self.tcp_server = None
+
+    def refresh_viewer_feed(self):
+        """Send the project as it is now to the standalone viewer."""
+        if self.tcp_server and self.tcp_server.is_running():
+            self.tcp_server.update_config(self.config)
 
     def _on_tcp_toggle(self, checked: bool):
         """Handle TCP server toggle."""
@@ -2505,6 +2607,8 @@ class ShowsTab(BaseTab):
             if self.tcp_server is None:
                 self._init_tcp_server()
             elif self.tcp_server and not self.tcp_server.is_running():
+                # The project may be another one than last time.
+                self.tcp_server.update_config(self.config)
                 self.tcp_server.start()
         else:
             # Stop server
@@ -2513,15 +2617,15 @@ class ShowsTab(BaseTab):
 
     def _on_tcp_client_connected(self, client_addr: str):
         """Handle TCP client connection."""
-        print(f"Visualizer connected: {client_addr}")
+        logger.info(f"Visualizer connected: {client_addr}")
 
     def _on_tcp_client_disconnected(self, client_addr: str):
         """Handle TCP client disconnection."""
-        print(f"Visualizer disconnected: {client_addr}")
+        logger.info(f"Visualizer disconnected: {client_addr}")
 
     def _on_tcp_error(self, error_msg: str):
         """Handle TCP server error."""
-        print(f"TCP server error: {error_msg}")
+        logger.warning(f"TCP server error: {error_msg}")
 
     # ── Embedded visualizer plumbing ──────────────────────────────────
 
@@ -2616,23 +2720,13 @@ class ShowsTab(BaseTab):
         """Clean up audio and ArtNet resources."""
         self._stop_playback()
 
-        # Clean up simple audio player
+        # App shutdown: close the shared song player's mixer.
         if self.simple_audio_player:
             try:
                 self.simple_audio_player.cleanup()
             except Exception:
                 pass
             self.simple_audio_player = None
-
-        # Clean up legacy audio engine
-        if self.audio_engine:
-            try:
-                self.audio_engine.shutdown()
-            except Exception:
-                pass
-            self.audio_engine = None
-            self.audio_mixer = None
-            self.playback_sync = None
 
         # Clean up ArtNet
         if self.artnet_controller:
@@ -2661,105 +2755,11 @@ class ShowsTab(BaseTab):
         self.audio_lane.cleanup()
 
     def on_tab_deactivated(self):
-        """Called when leaving the tab."""
-        self._pause_playback()
+        """Called when leaving the tab. A chased show plays on: the desk
+        is its transport, not this tab."""
+        if not self._chase_armed:
+            self._pause_playback()
         self.save_to_config()
-
-    def import_show_structure(self):
-        """Import show structures from CSV files in the shows directory.
-
-        Expected CSV format:
-        showpart,color,signature,bpm,num_bars,transition
-
-        Creates Show objects with ShowPart data and adds them to configuration.
-        """
-        # Get project root (parent of gui directory)
-        project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        shows_dir = os.path.join(project_root, "shows")
-
-        # Check if shows directory exists
-        if not os.path.exists(shows_dir):
-            raise FileNotFoundError(f"Shows directory not found: {shows_dir}")
-
-        # Count imported shows
-        imported_count = 0
-
-        # Scan for all show structure CSV files
-        csv_files = [f for f in os.listdir(shows_dir) if f.endswith('.csv')]
-
-        if not csv_files:
-            raise FileNotFoundError(f"No CSV files found in {shows_dir}")
-
-        for file in csv_files:
-            show_name = os.path.splitext(file)[0]  # Remove .csv extension
-            structure_file = os.path.join(shows_dir, file)
-
-            # Check if show already exists in configuration
-            if show_name in self.config.songs:
-                show = self.config.songs[show_name]
-                # Clear existing parts to reload from CSV
-                show.parts.clear()
-            else:
-                # Create new Show object with timeline data
-                show = Song(
-                    name=show_name,
-                    parts=[],
-                    effects=[],
-                    timeline_data=TimelineData()
-                )
-                self.config.songs[show_name] = show
-
-            # Read CSV and create show parts
-            with open(structure_file, 'r') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    # Create ShowPart from CSV row
-                    show_part = ShowPart(
-                        name=row['showpart'],
-                        color=row['color'],
-                        signature=row['signature'],
-                        bpm=float(row['bpm']),
-                        num_bars=int(row['num_bars']),
-                        transition=row['transition']
-                    )
-                    # Add part to show
-                    show.parts.append(show_part)
-
-                    # Create empty effects for each fixture group
-                    for group_name in self.config.groups.keys():
-                        # Check if an effect already exists for this show part and group
-                        existing_effect = None
-                        for effect in show.effects:
-                            if (effect.show_part == show_part.name and
-                                    effect.fixture_group == group_name):
-                                existing_effect = effect
-                                break
-
-                        # Only create new effect if none exists
-                        if existing_effect is None:
-                            effect = ShowEffect(
-                                show_part=show_part.name,
-                                fixture_group=group_name,
-                                effect="",
-                                speed="1",
-                                color="",
-                                intensity=200,
-                                spot=""
-                            )
-                            show.effects.append(effect)
-
-            imported_count += 1
-
-        # Update show combo box with newly imported shows (setlist
-        # numbering + order; imported songs without an entry list after
-        # the separator).
-        self._populate_show_combo()
-
-        # Load the first show if available
-        if self.show_combo.currentData():
-            self._load_show(self.show_combo.currentData())
-
-        print(f"Successfully imported {imported_count} show(s) from {shows_dir}")
 
     # === Selection/Rubber-Band Methods ===
 
@@ -3062,26 +3062,6 @@ class ShowsTab(BaseTab):
         if blocks_to_select:
             self.selection_manager.select_multiple(blocks_to_select, self._selection_extend)
 
-    def _get_timeline_rect_in_overlay(self, lane_widget) -> QRect:
-        """Get a lane's timeline widget rectangle in overlay coordinates.
-
-        Args:
-            lane_widget: LightLaneWidget instance
-
-        Returns:
-            QRect of timeline widget in overlay coordinates
-        """
-        timeline = lane_widget.timeline_widget
-        # Get timeline's global position
-        global_top_left = timeline.mapToGlobal(QPoint(0, 0))
-        global_bottom_right = timeline.mapToGlobal(QPoint(timeline.width(), timeline.height()))
-
-        # Convert to overlay coordinates
-        overlay_top_left = self._selection_overlay.mapFromGlobal(global_top_left)
-        overlay_bottom_right = self._selection_overlay.mapFromGlobal(global_bottom_right)
-
-        return QRect(overlay_top_left, overlay_bottom_right)
-
     def _get_lane_rect_in_overlay(self, lane_widget) -> QRect:
         """Get a lane widget's rectangle in overlay coordinates.
 
@@ -3147,7 +3127,7 @@ class ShowsTab(BaseTab):
         selected = self.selection_manager.get_selected_blocks()
         if selected:
             copy_multiple_effects(selected)
-            print(f"Copied {len(selected)} block(s) to clipboard")
+            logger.debug(f"Copied {len(selected)} block(s) to clipboard")
 
     def _paste_at_playhead(self):
         """Paste clipboard blocks at playhead position."""
@@ -3157,27 +3137,18 @@ class ShowsTab(BaseTab):
         if has_multi_clipboard_data():
             # Paste multiple blocks
             results = paste_multiple_effects(self.playhead_position, self.lane_widgets)
-            for lane_widget, new_block in results:
-                # Add to lane data
-                lane_widget.lane.light_blocks.append(new_block)
-                # Create widget
-                lane_widget.create_light_block_widget(new_block)
+            add_pasted_effects(results, self._get_undo_stack())
 
             if results:
-                print(f"Pasted {len(results)} block(s)")
+                logger.debug(f"Pasted {len(results)} block(s)")
                 self.save_to_config()
                 self._update_status_line()
 
         elif has_clipboard_data():
-            # Paste single block - use first lane or currently focused lane
-            if self.lane_widgets:
-                target_lane = self.lane_widgets[0]
-                new_block = paste_effect(self.playhead_position)
-                if new_block:
-                    target_lane.lane.light_blocks.append(new_block)
-                    target_lane.create_light_block_widget(new_block)
-                    print("Pasted 1 block")
-                    self.save_to_config()
+            # Paste single block
+            target_lane = clipboard_lane_widget(self.lane_widgets)
+            if target_lane is not None:
+                target_lane.paste_effect_at_time(self.playhead_position)
 
     def _show_marquee_context_menu(self, global_pos: QPoint):
         """Show the bulk-action menu after a right-button marquee finalises.
@@ -3191,14 +3162,19 @@ class ShowsTab(BaseTab):
 
         menu = QMenu(self)
         if count == 0:
-            empty = menu.addAction("No effects in selection")
+            empty = menu.addAction(QCoreApplication.translate(
+                "ShowsTab",
+                "No effects in selection"))
             empty.setEnabled(False)
         else:
-            label = "Delete Effect" if count == 1 else f"Delete {count} Effects"
+            if count == 1:
+                label = QCoreApplication.translate("ShowsTab", "Delete Effect")
+            else:
+                label = QCoreApplication.translate("ShowsTab", "Delete {0} Effects").format(count)
             delete = menu.addAction(label)
             delete.triggered.connect(self._delete_selected_blocks)
             menu.addSeparator()
-            cancel = menu.addAction("Cancel")
+            cancel = menu.addAction(QCoreApplication.translate("ShowsTab", "Cancel"))
             cancel.triggered.connect(self.selection_manager.clear_selection)
         menu.exec(global_pos)
 
@@ -3216,7 +3192,8 @@ class ShowsTab(BaseTab):
         undo_stack = self._get_undo_stack()
         if undo_stack is not None:
             undo_stack.beginMacro(
-                f"Delete {count} Block{'s' if count != 1 else ''}")
+                QCoreApplication.translate("ShowsTab", "Delete Block") if count == 1
+                else QCoreApplication.translate("ShowsTab", "Delete {0} Blocks").format(count))
 
         for block_widget in selected:
             # Find the lane widget this block belongs to
@@ -3230,7 +3207,7 @@ class ShowsTab(BaseTab):
         if undo_stack is not None:
             undo_stack.endMacro()
 
-        print(f"Deleted {count} block(s)")
+        logger.debug(f"Deleted {count} block(s)")
         self.save_to_config()
         self._update_status_line()
         self._refresh_block_inspector()
@@ -3268,4 +3245,4 @@ class ShowsTab(BaseTab):
 
         if all_blocks:
             self.selection_manager.select_multiple(all_blocks, extend=False)
-            print(f"Selected {len(all_blocks)} block(s)")
+            logger.debug(f"Selected {len(all_blocks)} block(s)")

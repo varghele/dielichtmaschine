@@ -1,9 +1,10 @@
-from PyQt6.QtWidgets import QGraphicsItem, QGraphicsEllipseItem, QGraphicsView
-from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPen, QBrush, QColor, QPainter, QFontMetrics, QFont
+from PyQt6.QtWidgets import QGraphicsItem
+from PyQt6.QtCore import QCoreApplication, Qt, QRectF, QPointF
+from PyQt6.QtGui import QPen, QBrush, QColor, QPainter, QFontMetrics
 from math import sin, cos, radians, atan2, sqrt
 
 from utils.fixture_capabilities import chassis_from_legacy_type
+from gui.theme_style import active_tokens
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
     ACCENT_PIXELS,
@@ -59,6 +60,9 @@ class FixtureItem(QGraphicsItem):
     def __init__(self, fixture_name, fixture_type, channel_color, parent=None):
         super().__init__(parent)
         self.fixture_name = fixture_name
+        # The config's Fixture this item shows (StageView sets it). Never
+        # look it up by name: names change and need not be unique.
+        self.fixture = None
         self.fixture_type = fixture_type
         self.channel_color = channel_color
         self.rotation_angle = 0  # Yaw rotation
@@ -185,12 +189,12 @@ class FixtureItem(QGraphicsItem):
 
         # Set up pens and brushes based on selection state
         if self.isSelected():
-            painter.setPen(QPen(Qt.GlobalColor.blue, 3))
+            painter.setPen(QPen(QColor(active_tokens()["plan_select_pen"]), 3))
             selected_color = QColor(self.channel_color)
             selected_color.setAlpha(160)
             painter.setBrush(QBrush(selected_color))
         else:
-            painter.setPen(QPen(Qt.GlobalColor.black, 2))
+            painter.setPen(QPen(QColor(active_tokens()["plan_item_pen"]), 2))
             painter.setBrush(QBrush(QColor(self.channel_color)))
 
         # Draw the fixture icon. Mapped types render their North Star
@@ -330,14 +334,15 @@ class FixtureItem(QGraphicsItem):
         indicator_size = 8
 
         # Determine color based on mounting
+        tokens = active_tokens()
         if self.mounting == "hanging":
-            color = QColor(60, 120, 255)  # Blue for hanging (beam down)
+            color = QColor(tokens["mount_hanging"])  # beam down
         elif self.mounting == "standing":
-            color = QColor(255, 140, 0)  # Orange for standing (beam up)
+            color = QColor(tokens["mount_standing"])  # beam up
         elif self.mounting in ("wall_left", "wall_right", "wall_back", "wall_front"):
-            color = QColor(100, 180, 100)  # Green for wall mounts
+            color = QColor(tokens["mount_wall"])
         else:
-            color = QColor(128, 128, 128)  # Gray for unknown
+            color = QColor(tokens["mount_unknown"])
 
         # Check if this is a custom orientation (non-preset values)
         is_custom = self._is_custom_orientation()
@@ -428,7 +433,7 @@ class FixtureItem(QGraphicsItem):
                 color = getattr(view, "fixtureTextColor", None)
                 if color is not None and color.isValid():
                     return color
-        return QColor(0, 0, 0)
+        return QColor(active_tokens()["plan_text_fallback"])
 
     def _theme_label_color(self):
         """The quieter secondary label colour (StageView's
@@ -441,7 +446,7 @@ class FixtureItem(QGraphicsItem):
                 color = getattr(view, "stageLabelColor", None)
                 if color is not None and color.isValid():
                     return color
-        return QColor(120, 120, 120)
+        return QColor(active_tokens()["plan_label_fallback"])
 
     def _draw_orientation_axes(self, painter):
         """Draw orientation coordinate axes for the fixture.
@@ -459,15 +464,16 @@ class FixtureItem(QGraphicsItem):
         # - Y axis points up in the view (green)
         # - Z axis points out of/into the page (blue)
 
+        tokens = active_tokens()
         # Draw X axis (red) - pointing right
-        painter.setPen(QPen(QColor(255, 80, 80), 2))
+        painter.setPen(QPen(QColor(tokens["plan_axis_red"]), 2))
         painter.drawLine(QPointF(0, 0), QPointF(axis_length, 0))
         # Arrow head
         painter.drawLine(QPointF(axis_length, 0), QPointF(axis_length - arrow_size, -arrow_size/2))
         painter.drawLine(QPointF(axis_length, 0), QPointF(axis_length - arrow_size, arrow_size/2))
 
         # Draw Y axis (green) - pointing up (which is negative Y in Qt coordinates)
-        painter.setPen(QPen(QColor(80, 200, 80), 2))
+        painter.setPen(QPen(QColor(tokens["plan_axis_green"]), 2))
         painter.drawLine(QPointF(0, 0), QPointF(0, -axis_length))
         # Arrow head
         painter.drawLine(QPointF(0, -axis_length), QPointF(-arrow_size/2, -axis_length + arrow_size))
@@ -477,7 +483,7 @@ class FixtureItem(QGraphicsItem):
         z_indicator_size = 8
         z_offset = axis_length * 0.4  # Position slightly offset from center
 
-        painter.setPen(QPen(QColor(80, 80, 255), 2))
+        painter.setPen(QPen(QColor(tokens["plan_axis_blue"]), 2))
 
         # Determine Z direction based on mounting
         if self.mounting == "hanging":
@@ -495,7 +501,7 @@ class FixtureItem(QGraphicsItem):
             painter.drawEllipse(QRectF(z_offset - z_indicator_size/2, z_offset - z_indicator_size/2,
                                        z_indicator_size, z_indicator_size))
             # Draw dot inside
-            painter.setBrush(QBrush(QColor(80, 80, 255)))
+            painter.setBrush(QBrush(QColor(tokens["plan_axis_blue"])))
             painter.drawEllipse(QRectF(z_offset - 2, z_offset - 2, 4, 4))
 
 
@@ -516,16 +522,6 @@ class SpotItem(QGraphicsItem):
         self.name = name
         self.z_height = 0.0  # Z height in meters (for 3D targeting)
         self.last_pos = self.pos()  # Store last position for snapping
-
-    @staticmethod
-    def _tokens() -> dict:
-        """Active theme tokens; safe fallback for bare-item tests."""
-        try:
-            from gui.tabs.stage_tab import _active_tokens
-            return _active_tokens()
-        except Exception:
-            from gui.theme_tokens import THEMES
-            return THEMES["dark"]
 
     def _label_fonts(self):
         from gui.typography import mono_font
@@ -595,7 +591,7 @@ class SpotItem(QGraphicsItem):
     def paint(self, painter, option, widget):
         from gui.widgets.fixture_icons import _paint_symbol_icon
 
-        tokens = self._tokens()
+        tokens = active_tokens()
         selected = self.isSelected()
         # Spike marks always wear the brand accent; selection adds a
         # ring in the text colour around the mark.
@@ -700,6 +696,12 @@ class StageElementItem(QGraphicsItem):
             self.setSelected(False)
         self.update()
 
+    @staticmethod
+    def _placeholder_color() -> str:
+        """Dashed outline of an element whose SVG failed to load: the
+        active theme's token (same tab sniff as SpotItem._tokens)."""
+        return active_tokens()["stage_placeholder"]
+
     def paint(self, painter, option, widget):
         painter.save()
         painter.rotate(self.element.rotation)
@@ -707,13 +709,14 @@ class StageElementItem(QGraphicsItem):
         if renderer.isValid():
             renderer.render(painter, self._body_rect())
         else:
-            painter.setPen(QPen(QColor("#8D9299"), 1, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(QColor(self._placeholder_color()), 1,
+                                Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(self._body_rect())
         painter.restore()
 
         if self.isSelected():
-            painter.setPen(QPen(Qt.GlobalColor.blue, 2))
+            painter.setPen(QPen(QColor(active_tokens()["plan_select_pen"]), 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             body = self.boundingRect()
             painter.drawRect(body.adjusted(2, 2, -2,
@@ -737,7 +740,7 @@ class StageElementItem(QGraphicsItem):
                 color = getattr(views[0], "stageLabelColor", None)
                 if color is not None and color.isValid():
                     return color
-        return QColor(120, 120, 120)
+        return QColor(active_tokens()["plan_label_fallback"])
 
     def mouseMoveEvent(self, event):
         if self.ghosted:
@@ -776,17 +779,25 @@ class StageElementItem(QGraphicsItem):
         from utils.stage_element_catalog import is_truss
 
         straight = self.element.kind == "truss-straight"
+        if is_truss(self.element.kind):
+            title = QCoreApplication.translate("StageItems", "Truss Length")
+        else:
+            title = QCoreApplication.translate("StageItems", "Element Size")
+        if straight:
+            prompt = QCoreApplication.translate("StageItems", "Length (m):")
+        else:
+            prompt = QCoreApplication.translate("StageItems", "Width (m):")
         length, ok = QInputDialog.getDouble(
-            None,
-            "Truss Length" if is_truss(self.element.kind) else "Element Size",
-            "Length (m):" if straight else "Width (m):",
+            None, title, prompt,
             self.element.width, 0.1, 100.0, 2)
         if not ok:
             return False
         depth = self.element.depth
         if not straight:
             depth, ok = QInputDialog.getDouble(
-                None, "Element Size", "Depth (m):",
+                None,
+                QCoreApplication.translate("StageItems", "Element Size"),
+                QCoreApplication.translate("StageItems", "Depth (m):"),
                 self.element.depth, 0.1, 100.0, 2)
             if not ok:
                 return False
@@ -801,23 +812,26 @@ class StageElementItem(QGraphicsItem):
         from utils.stage_element_catalog import is_truss
         view = self.scene().views()[0]
         menu = QMenu()
-        rotate_left = menu.addAction("Rotate -45°")
-        rotate_right = menu.addAction("Rotate +45°")
-        rename = menu.addAction("Set Label...")
+        rotate_left = menu.addAction(QCoreApplication.translate("StageItems", "Rotate -45°"))
+        rotate_right = menu.addAction(QCoreApplication.translate("StageItems", "Rotate +45°"))
+        rename = menu.addAction(QCoreApplication.translate("StageItems", "Set Label..."))
         size_action = menu.addAction(
-            "Truss Length..." if is_truss(self.element.kind)
-            else "Element Size...")
+            QCoreApplication.translate("StageItems", "Truss Length...")
+            if is_truss(self.element.kind)
+            else QCoreApplication.translate("StageItems", "Element Size..."))
         height_action = None
         if is_truss(self.element.kind):
-            height_action = menu.addAction("Truss Height...")
-        layer_menu = menu.addMenu("Assign to Layer")
+            height_action = menu.addAction(QCoreApplication.translate(
+                "StageItems",
+                "Truss Height..."))
+        layer_menu = menu.addMenu(QCoreApplication.translate("StageItems", "Assign to Layer"))
         layer_actions = {}
-        clear_action = layer_menu.addAction("(none)")
+        clear_action = layer_menu.addAction(QCoreApplication.translate("StageItems", "(none)"))
         config = getattr(view, "config", None)
         for layer in getattr(config, "stage_layers", []) or []:
             layer_actions[layer_menu.addAction(layer.name)] = layer.name
         menu.addSeparator()
-        remove = menu.addAction("Remove Element")
+        remove = menu.addAction(QCoreApplication.translate("StageItems", "Delete element"))
 
         chosen = menu.exec(event.screenPos())
         if chosen is rotate_left:
@@ -834,16 +848,21 @@ class StageElementItem(QGraphicsItem):
                      if config and self.element.layer else None)
             current = layer.z_height if layer is not None else 4.0
             value, ok = QInputDialog.getDouble(
-                None, "Truss Height",
-                "Hang height (m) - moves every fixture on this truss's layer:",
+                None, QCoreApplication.translate("StageItems", "Truss Height"),
+                QCoreApplication.translate(
+                    "StageItems",
+                    "Hang height (m) - moves every fixture on this truss's layer:"),
                 current, 0.0, 30.0, 1)
             if ok and hasattr(view, "set_truss_height"):
                 view.set_truss_height(self.element, value)
             event.accept()
             return
         elif chosen is rename:
-            text, ok = QInputDialog.getText(None, "Element Label",
-                                            "Label:", text=self.element.label)
+            text, ok = QInputDialog.getText(
+                None,
+                QCoreApplication.translate("StageItems", "Element Label"),
+                QCoreApplication.translate("StageItems", "Label:"),
+                text=self.element.label)
             if ok:
                 self.element.label = text
         elif chosen is clear_action:

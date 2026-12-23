@@ -35,7 +35,10 @@ from a time value so tests and goldens can pin an exact frame, and
 import math
 import time
 
-from PyQt6.QtCore import QDateTime, QPointF, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import (
+    QT_TRANSLATE_NOOP, QCoreApplication, QDateTime, QPointF, QRectF, Qt, QTimer,
+    pyqtSignal,
+)
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import (
     QGridLayout, QHBoxLayout, QLabel, QStyle, QStyleOption, QVBoxLayout,
@@ -43,26 +46,29 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.fonts import FONT_DISPLAY, FONT_MONO
+from gui.theme_tokens import SCREENSAVER
 from gui.typography import DisplayLabel, MicroLabel
 from utils.app_identity import APP_WORDMARK, SLOGAN_EN
 
 # The screensaver black: deliberately darker than the dark theme's
-# window token (#141416) - this is the "screen off" surface from the
-# design reference, hardcoded on purpose.
-SCREENSAVER_BG = "#0E0E10"
+# window token - this is the "screen off" surface from the design
+# reference, one fixed palette whatever theme is applied
+# (gui/theme_tokens.py SCREENSAVER).
+SCREENSAVER_BG = SCREENSAVER["background"]
 
 # Reference palette for the on-black elements.
-INK = "#F4F1EA"            # wordmark + clock
-MUTED_INK = "#8D9299"      # the state kicker above the clock
-DIM_INK = "#5C6068"        # slogan + status bar
-ROTOR_SEGMENT = "#C9CDD2"  # the 8 inner arc segments
-OUTER_RING = "#3F4348"     # the thin outer registration ring
-ACCENT = "#F0562E"         # Glutorange center dot
-MARK_INK = "#3A3A3A"       # the four corner registration crosses
+INK = SCREENSAVER["ink"]                      # wordmark + clock
+MUTED_INK = SCREENSAVER["muted_ink"]          # state kicker above the clock
+DIM_INK = SCREENSAVER["dim_ink"]              # slogan + status bar
+ROTOR_SEGMENT = SCREENSAVER["rotor_segment"]  # the 8 inner arc segments
+OUTER_RING = SCREENSAVER["outer_ring"]        # thin outer registration ring
+ACCENT = SCREENSAVER["accent"]                # Glutorange center dot
+MARK_INK = SCREENSAVER["mark_ink"]            # corner registration crosses
 
 # Backdrop: 1px lines every 48px in rgba(141,146,153,0.04).
 GRID_PITCH_PX = 48
-GRID_INK = QColor(141, 146, 153, 10)
+GRID_INK = QColor(SCREENSAVER["muted_ink"])
+GRID_INK.setAlpha(10)
 
 # Corner registration crosses: 15x15 px, 24px in from each corner.
 MARK_SIZE_PX = 15
@@ -95,11 +101,14 @@ SLOGAN_GAP_PX = 8
 
 # The state kicker above the clock. "PAUSE" is what the screensaver
 # itself means; anything richer is the caller's to inject.
-DEFAULT_STATE_TEXT = "PAUSE"
+DEFAULT_STATE_TEXT = QT_TRANSLATE_NOOP("ScreensaverWindow", "PAUSE")
 
 # The two status segments the widget can state truthfully on its own.
-KEY_HINT = "PRESS ANY KEY TO EXIT"
-ACTIVATION_HINT = "ACTIVATE: VIEW MENU > SCREENSAVER"
+# Marked with QT_TRANSLATE_NOOP (the constants stay English for tests)
+# and translated where they are shown.
+KEY_HINT = QT_TRANSLATE_NOOP("ScreensaverWindow", "PRESS ANY KEY TO EXIT")
+ACTIVATION_HINT = QT_TRANSLATE_NOOP("ScreensaverWindow",
+                                    "ACTIVATE: VIEW MENU > SCREENSAVER")
 
 
 class RotorGlyph(QWidget):
@@ -277,7 +286,11 @@ class ScreensaverWindow(QWidget):
         clock_box = QVBoxLayout(clock_block)
         clock_box.setContentsMargins(0, 0, 0, 0)
         clock_box.setSpacing(0)
-        self.state_label = MicroLabel(state_text, tracking_em=0.2,
+        # Callers' own kicker texts pass through translate() unchanged
+        # unless the catalog knows them (the default "PAUSE" it does).
+        self.state_label = MicroLabel(
+            QCoreApplication.translate("ScreensaverWindow", state_text),
+            tracking_em=0.2,
                                       parent=clock_block)
         self._pin_label_style(self.state_label, FONT_MONO,
                               STATE_PX, 500, MUTED_INK)
@@ -343,8 +356,11 @@ class ScreensaverWindow(QWidget):
         """
         if self._explicit_segments is not None:
             return list(self._explicit_segments)
-        return [s for s in (self._rig_text, self._artnet_text,
-                            KEY_HINT, ACTIVATION_HINT) if s]
+        return [s for s in (
+            self._rig_text, self._artnet_text,
+            QCoreApplication.translate("ScreensaverWindow", KEY_HINT),
+            QCoreApplication.translate("ScreensaverWindow", ACTIVATION_HINT),
+        ) if s]
 
     def status_text(self) -> str:
         """The status bar read as one line (tests, logs)."""

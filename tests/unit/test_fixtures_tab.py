@@ -22,15 +22,13 @@ from __future__ import annotations
 
 import os
 
-import pytest
-
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtWidgets
 
 from gui.tabs.fixtures_tab import (
     COL_ADDRESS, COL_FIXTURE, COL_GROUP, COL_MODE, COL_NUM, COL_TYPE,
-    COL_UNI, CONFLICT_BG, GROUP_TINT_ALPHA,
+    COL_UNI, CONFLICT_BG,
 )
 
 
@@ -71,8 +69,8 @@ def test_duplicate_remove_live_in_inspector_footer(qapp,
         panel = tab.findChild(QWidget, "FixtureInspector")
         assert panel is not None
         assert tab.duplicate_btn.text() == "Duplicate"
-        assert tab.remove_btn.text() == "Remove"
-        assert tab.remove_btn.property("role") == "destructive"
+        assert tab.remove_btn.text() == "Delete"
+        assert tab.remove_btn.property("role") == "destructive-outline"
         assert panel.isAncestorOf(tab.duplicate_btn)
         assert panel.isAncestorOf(tab.remove_btn)
     finally:
@@ -250,7 +248,7 @@ def test_inspector_group_change_writes_config(qapp, sample_configuration):
     tab = _make_tab(qapp, sample_configuration)
     try:
         tab.insp_group.setCurrentText("")
-        assert sample_configuration.fixtures[0].group == ""
+        assert sample_configuration.fixtures[0].groups == []
         # The empty group vanished from the rebuilt group table.
         assert "TestGroup" not in sample_configuration.groups
     finally:
@@ -469,8 +467,26 @@ def test_create_group_persists_while_empty(qapp, sample_configuration):
         tab.deleteLater()
 
 
+def test_an_imported_group_colour_wins_over_the_remembered_one(
+        qapp, sample_configuration):
+    """Import Fixture List > Replace with a rig whose group has the same
+    name: the tab used to paint and save its old colour."""
+    from config.models import FixtureGroup
+    from utils.fixture_io import apply_fixture_list
+    tab = _make_tab(qapp, sample_configuration)
+    try:
+        fixtures = list(sample_configuration.fixtures)
+        apply_fixture_list(sample_configuration, fixtures,
+                           {"TestGroup": {"color": "#123456"}}, replace=True)
+        tab.update_from_config(force=True)
+        group = sample_configuration.groups["TestGroup"]
+        assert isinstance(group, FixtureGroup) and group.color == "#123456"
+    finally:
+        tab.deleteLater()
+
+
 def test_group_add_button_exists(qapp, sample_configuration):
-    from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
+    from gui.ui_metrics import TOOLBAR_BTN_WIDTH
 
     tab = _make_tab(qapp, sample_configuration)
     try:
@@ -516,9 +532,31 @@ def test_duplicate_creates_conflict_free_copy(qapp, sample_configuration):
         fixtures = sample_configuration.fixtures
         assert len(fixtures) == 2
         assert fixtures[1].name == "Test Fixture 1 (Copy)"
-        assert fixtures[1].group == "TestGroup"
+        assert fixtures[1].groups[0] == "TestGroup"
         assert lint_dmx_addresses(fixtures).is_clean
         assert tab.table.rowCount() == 2
+    finally:
+        tab.deleteLater()
+
+
+def test_duplicate_copies_every_property(qapp, sample_configuration):
+    """Everything but name and patch: the copy used to lose the invert
+    flags, the stage layer, the truss and the calibration."""
+    from dataclasses import asdict
+
+    original = sample_configuration.fixtures[0]
+    original.invert_pan = original.invert_tilt = True
+    original.layer, original.docked_to = "Front truss", "t1"
+    original.calibration = {"focus": 132}
+    tab = _make_tab(qapp, sample_configuration)
+    try:
+        tab.duplicate_btn.click()
+        before, after = (asdict(f) for f in sample_configuration.fixtures)
+        assert {k for k in before if before[k] != after[k]} == {
+            "name", "address"}
+        after = sample_configuration.fixtures[1]
+        assert after.groups is not original.groups
+        assert after.calibration is not original.calibration
     finally:
         tab.deleteLater()
 
@@ -589,10 +627,10 @@ def test_context_menu_actions_dispatch_to_crud(qapp, sample_configuration,
         actions = {a.text(): a for a in menu.actions() if a.text()}
         # Duplicate and Remove are the top-level CRUD items (an "Assign to
         # group" submenu also lives here now).
-        assert {"Duplicate", "Remove"} <= set(actions)
+        assert {"Duplicate", "Delete"} <= set(actions)
 
         actions["Duplicate"].trigger()
-        actions["Remove"].trigger()
+        actions["Delete"].trigger()
         assert called == ["duplicate", "remove"]
     finally:
         tab.deleteLater()
@@ -649,7 +687,7 @@ def test_row_menu_offers_add_fixture(qapp, sample_configuration):
         menu = tab._build_table_context_menu(has_row=True)
         labels = [a.text() for a in menu.actions() if a.text()]
         assert "Add fixture..." in labels
-        assert {"Duplicate", "Remove"} <= set(labels)
+        assert {"Duplicate", "Delete"} <= set(labels)
     finally:
         tab.deleteLater()
 
@@ -748,7 +786,7 @@ def test_assign_multiple_fixtures_to_a_group(qapp):
         _select_rows(tab, [0, 1])
         assert tab._selected_fixture_rows() == [0, 1]
         tab._assign_selected_to_group("Wash")
-        groups = {f.name: f.group for f in tab.config.fixtures}
+        groups = {f.name: f.groups[0] for f in tab.config.fixtures}
         assert groups == {"P1": "Wash", "P2": "Wash", "P3": "Wash"}
         # The GROUP column text must update for the assigned rows, not just
         # the model (regression: multi-assign left the old name in the cell).
@@ -767,8 +805,8 @@ def test_assign_selection_to_a_new_group(qapp):
                           return_value=("Spots", True)):
             tab._assign_selected_to_new_group()
         assert "Spots" in tab.config.groups
-        assert tab.config.fixtures[0].group == "Spots"
-        assert tab.config.fixtures[1].group == "Spots"
+        assert tab.config.fixtures[0].groups[0] == "Spots"
+        assert tab.config.fixtures[1].groups[0] == "Spots"
     finally:
         tab.deleteLater()
 
@@ -778,7 +816,7 @@ def test_ungroup_selection(qapp):
     try:
         _select_rows(tab, [2])  # P3 is in "Wash"
         tab._assign_selected_to_group("")
-        assert tab.config.fixtures[2].group == ""
+        assert tab.config.fixtures[2].groups == []
     finally:
         tab.deleteLater()
 
@@ -902,7 +940,7 @@ def test_assign_adds_membership_keeps_existing(qapp):
         tab._assign_selected_to_group("Spots")
         fixture = tab.config.fixtures[0]
         assert fixture.groups == ["Wash", "Spots"]
-        assert fixture.group == "Wash"  # primary unchanged
+        assert fixture.groups[0] == "Wash"  # primary unchanged
         assert tab.table.item(0, COL_GROUP).text() == "WASH · SPOTS"
     finally:
         tab.deleteLater()
@@ -956,7 +994,7 @@ def test_make_primary_reorders_membership(qapp):
         tab._make_selected_primary("Spots")
         fixture = tab.config.fixtures[2]
         assert fixture.groups == ["Spots", "Wash"]
-        assert fixture.group == "Spots"
+        assert fixture.groups[0] == "Spots"
         assert tab.table.item(2, COL_GROUP).text() == "SPOTS · WASH"
         # The row visuals follow the new primary group's color.
         fg = tab.table.item(2, COL_GROUP).foreground().color()
@@ -1183,7 +1221,7 @@ def test_delete_group_removes_membership_not_fixtures(qapp):
         assert names == ["P1", "P2", "P3"]
         assert tab.config.fixtures[0].groups == []
         assert tab.config.fixtures[2].groups == ["Spots"]
-        assert tab.config.fixtures[2].group == "Spots"
+        assert tab.config.fixtures[2].groups[0] == "Spots"
         assert tab.table.item(2, COL_GROUP).text() == "SPOTS"
     finally:
         tab.deleteLater()

@@ -1,18 +1,22 @@
 # utils/artnet/dmx_manager.py
 # DMX state manager for real-time DMX output
 
+import logging
 import time
 import math
-from typing import Dict, List, Optional, Tuple, Any
-from config.models import Configuration, Fixture, LightBlock, DimmerBlock, ColourBlock, MovementBlock, SpecialBlock, primary_group
+from typing import Dict, List, Optional, Tuple
+from config.models import Configuration, Fixture, DimmerBlock, ColourBlock, MovementBlock, SpecialBlock, primary_group
 from utils import user_warnings
 from utils.effects_utils import get_channels_by_property
+from utils.shutter import shutter_open_values
 from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx
 from effects import (
-    DimmerContext, DimmerResult, MovementContext, MovementResult,
+    DimmerContext, DimmerResult, MovementContext,
     DIMMER_REGISTRY, MOVEMENT_REGISTRY, parse_speed, get_bpm, movement_total_cycles,
     movement_seconds_per_bar,
 )
+
+logger = logging.getLogger(__name__)
 
 # Debug flag - set to False to disable verbose prints (improves performance significantly)
 DEBUG_PRINTS = False
@@ -23,6 +27,9 @@ DEBUG_PRINTS = False
 # for definitions without physical data.
 DEFAULT_PAN_RANGE = 540.0
 DEFAULT_TILT_RANGE = 270.0
+
+# The longest gap between two frames the pan/tilt speed limit counts.
+MAX_AIM_STEP_S = 0.1
 
 
 def rgb_to_color_wheel(r: float, g: float, b: float) -> int:
@@ -140,6 +147,8 @@ class FixtureChannelMap:
         self.focus_channels = self._get_channel_offsets(channels_dict, ["BeamFocusNearFar"])
         self.zoom_channels = self._get_channel_offsets(channels_dict, ["BeamZoomSmallBig"])
         self.strobe_channels = self._get_channel_offsets(channels_dict, ["ShutterStrobeOpen", "ShutterStrobeFast", "ShutterStrobeRandom", "Shutter", "ShutterOpen"])
+        # {shutter channel: the value at which it is open}
+        self.shutter_open = shutter_open_values(self.fixture_def, self.mode_name)
 
     def _get_channel_offsets(self, channels_dict: dict, properties: List[str]) -> List[int]:
         """
@@ -171,6 +180,44 @@ class FixtureChannelMap:
         """
         absolute_channel = self.base_address + channel_offset
         return (self.universe, absolute_channel)
+
+
+def add_channel_map(maps: Dict[str, FixtureChannelMap],
+                    fixture_map: FixtureChannelMap) -> None:
+    """File a map under its fixture's name. Names need not be unique: a
+    second one gets a key of its own instead of replacing the first."""
+    key = fixture_map.fixture.name
+    while key in maps:
+        key += "\0"
+    maps[key] = fixture_map
+
+
+def channel_map_of(maps: Dict[str, FixtureChannelMap],
+                   fixture: Fixture) -> Optional[FixtureChannelMap]:
+    """The fixture's own map, also when others share its name or it was
+    renamed since the maps were built."""
+    found = maps.get(fixture.name)
+    if found is not None and found.fixture is fixture:
+        return found
+    own = next((m for m in maps.values() if m.fixture is fixture), None)
+    if own is None and found is not None and (
+            found.fixture.universe, found.fixture.address) == (
+            fixture.universe, fixture.address):
+        return found        # a copy of the same fixture
+    # Never a namesake's: this one has no definition, so no map.
+    return own
+
+
+def rig_fingerprint(config: Configuration) -> int:
+    """Changes with everything the output keeps from the rig: the patch,
+    the models and the groups' members in their order. One walk over the
+    fixtures, cheap enough for every edit."""
+    return hash((
+        tuple((f.name, f.manufacturer, f.model, f.current_mode,
+               f.universe, f.address) for f in config.fixtures),
+        tuple((name, tuple(f.name for f in group.fixtures))
+              for name, group in config.groups.items()),
+        tuple(int(u) for u in config.universes)))
 
 
 class DMXManager:
@@ -217,8 +264,8 @@ class DMXManager:
             fixture_def = fixture_definitions.get(
                 f"{fixture.manufacturer}_{fixture.model}")
             if fixture_def:
-                maps[fixture.name] = FixtureChannelMap(
-                    fixture, fixture_def, config)
+                add_channel_map(maps, FixtureChannelMap(
+                    fixture, fixture_def, config))
         return maps
 
     def __init__(self, config: Configuration, fixture_definitions: dict, song_structure=None,
@@ -236,7 +283,7 @@ class DMXManager:
                 The Live engine's private managers pass False - they
                 must claim ONLY what their staged blocks drive, so the
                 busk rides on top of the show instead of grabbing every
-                mover's wheel and yoke (docs/live-output-plan.md).
+                mover's wheel and yoke (docs/archive/live-output-plan.md).
         """
         self.config = config
         self.fixture_definitions = fixture_definitions
@@ -271,13 +318,14 @@ class DMXManager:
 
         # Movement speed limiting
         self._max_pan_tilt_speed: float = 0.0  # degrees/sec, 0 = unlimited
-        self._prev_pan: Dict[str, float] = {}  # fixture_key -> last pan DMX
-        self._prev_tilt: Dict[str, float] = {}  # fixture_key -> last tilt DMX
+        # (fixture map key, axis) -> last DMX value, and when it was sent
+        self._prev_aim: Dict[Tuple[str, str], float] = {}
+        self._prev_aim_time: Optional[float] = None
 
         # Stage planes for world-space movement (set by live mode)
         self._stage_planes: Dict[str, 'StagePlane'] = {}
 
-        print(f"DMX Manager initialized with {len(self.dmx_state)} universes")
+        logger.info(f"DMX Manager initialized with {len(self.dmx_state)} universes")
 
     def set_max_pan_tilt_speed(self, degrees_per_sec: float):
         """Set maximum pan/tilt speed in degrees/second. 0 = unlimited."""
@@ -298,7 +346,7 @@ class DMXManager:
 
     def _build_fixture_maps(self):
         """Build channel maps for all fixtures."""
-        mapped_count = 0
+        fixture_maps = {}
         missing_defs = []
 
         for fixture in self.config.fixtures:
@@ -307,10 +355,12 @@ class DMXManager:
             fixture_def = self.fixture_definitions.get(fixture_key)
 
             if fixture_def:
-                self.fixture_maps[fixture.name] = FixtureChannelMap(fixture, fixture_def, self.config)
-                mapped_count += 1
+                add_channel_map(fixture_maps, FixtureChannelMap(
+                    fixture, fixture_def, self.config))
             else:
                 missing_defs.append(fixture.name)
+        # Swapped in whole: Auto renders on the arbiter thread meanwhile.
+        self.fixture_maps = fixture_maps
 
         # Summary logging instead of per-fixture
         if missing_defs:
@@ -321,20 +371,26 @@ class DMXManager:
                 once_key="missing-defs:" + ",".join(sorted(missing_defs)))
 
     def rebuild_fixture_maps(self):
-        """Rebuild fixture maps when fixtures are added, removed, or modified."""
-        self.fixture_maps.clear()
-        self._build_fixture_maps()
+        """Rebuild fixture maps when fixtures are added, removed, or
+        modified, with the definitions of the models patched now."""
+        from utils.fixture_utils import get_cached_fixture_definitions
+        models = {(f.manufacturer, f.model) for f in self.config.fixtures}
+        # Copied: the cache may be the shared, growing dict.
+        self.fixture_definitions = {
+            **self.fixture_definitions,
+            **get_cached_fixture_definitions(models)}
 
         # Ensure all fixture universes are initialized in dmx_state
         new_universes = []
         for fixture in self.config.fixtures:
             if fixture.universe not in self.dmx_state:
-                self.dmx_state[fixture.universe] = bytearray(512)
                 self.dmx_touched[fixture.universe] = bytearray(512)
+                self.dmx_state[fixture.universe] = bytearray(512)
                 new_universes.append(fixture.universe)
+        self._build_fixture_maps()
 
         if new_universes:
-            print(f"DMXManager: Added universe(s) {new_universes}")
+            logger.info(f"DMXManager: Added universe(s) {new_universes}")
 
     def clear_all_dmx(self):
         """Clear all DMX values to 0 and drop all channel claims.
@@ -343,7 +399,7 @@ class DMXManager:
         unclaimed until something writes it through set_dmx_value.
         """
         # PERFORMANCE: Use fill() instead of creating new bytearray objects
-        for universe_id in self.dmx_state.keys():
+        for universe_id in list(self.dmx_state):
             self.dmx_state[universe_id][:] = b'\x00' * 512
             self.dmx_touched[universe_id][:] = b'\x00' * 512
 
@@ -380,9 +436,9 @@ class DMXManager:
                 self.set_dmx_value(universe, channel, 255)
 
             # Open shutter (many moving heads need this to emit light)
-            for ch_offset in fixture_map.strobe_channels:
+            for ch_offset, value in fixture_map.shutter_open.items():
                 _, channel = fixture_map.get_absolute_address(ch_offset)
-                self.set_dmx_value(universe, channel, 255)  # Usually 255 = open
+                self.set_dmx_value(universe, channel, value)
 
             # Set color wheel to first position (usually white/open)
             for ch_offset in fixture_map.color_wheel_channels:
@@ -416,9 +472,9 @@ class DMXManager:
 
             # Keep dimmers at 0 (already cleared by clear_all_dmx)
             # But ensure shutter is open to prevent strobe modes
-            for ch_offset in fixture_map.strobe_channels:
+            for ch_offset, value in fixture_map.shutter_open.items():
                 _, channel = fixture_map.get_absolute_address(ch_offset)
-                self.set_dmx_value(universe, channel, 255)  # 255 = shutter open
+                self.set_dmx_value(universe, channel, value)
 
             # Set color wheel to first position (white/open) to prevent weird colors
             for ch_offset in fixture_map.color_wheel_channels:
@@ -541,6 +597,7 @@ class DMXManager:
         """
         # Clear all DMX values first - only fixtures with active blocks should be lit
         self.clear_all_dmx()
+        self._drop_ended_segment_intensities()
 
         # Set safe default values for ALL fixtures to prevent strobe/weird modes
         # This ensures shutters are open, dimmers at 0, etc. for non-targeted fixtures
@@ -579,14 +636,14 @@ class DMXManager:
                 if DEBUG_PRINTS and 12.4 < current_time < 12.6 and not hasattr(self, '_debug_dmx_12_5'):
                     self._debug_dmx_12_5 = True
                     fixture_names = [f.name for f in sorted_fixtures]
-                    print(f"\n=== DMX DEBUG at {current_time:.3f}s ===")
-                    print(f"  Lane: {lane_key}")
-                    print(f"  Dimmer block: {dimmer_block.effect_type}, {dimmer_block.start_time:.2f}-{dimmer_block.end_time:.2f}")
-                    print(f"  Fixtures: {fixture_names}, total={total_fixtures}")
+                    logger.debug(f"=== DMX DEBUG at {current_time:.3f}s ===")
+                    logger.debug(f"  Lane: {lane_key}")
+                    logger.debug(f"  Dimmer block: {dimmer_block.effect_type}, {dimmer_block.start_time:.2f}-{dimmer_block.end_time:.2f}")
+                    logger.debug(f"  Fixtures: {fixture_names}, total={total_fixtures}")
                     for f in sorted_fixtures:
                         in_maps = f.name in self.fixture_maps
-                        print(f"    {f.name}: in fixture_maps={in_maps}")
-                    print("=== END DMX DEBUG ===\n")
+                        logger.debug(f"    {f.name}: in fixture_maps={in_maps}")
+                    logger.debug("=== END DMX DEBUG ===")
 
                 # Debug: Print WASH fixtures around 137s
                 if DEBUG_PRINTS:
@@ -594,25 +651,24 @@ class DMXManager:
                     if 137.0 < current_time < 137.5 and any('W1' in n or 'W2' in n for n in fixture_names_check):
                         if not hasattr(self, '_debug_dmx_wash'):
                             self._debug_dmx_wash = True
-                            print(f"\n=== DMX WASH DEBUG at {current_time:.3f}s ===")
-                            print(f"  Lane: {lane_key}")
-                            print(f"  Dimmer block: {dimmer_block.effect_type}, intensity={dimmer_block.intensity}")
-                            print(f"  Block time range: {dimmer_block.start_time:.2f}-{dimmer_block.end_time:.2f}")
-                            print(f"  Fixtures: {fixture_names_check}")
+                            logger.debug(f"=== DMX WASH DEBUG at {current_time:.3f}s ===")
+                            logger.debug(f"  Lane: {lane_key}")
+                            logger.debug(f"  Dimmer block: {dimmer_block.effect_type}, intensity={dimmer_block.intensity}")
+                            logger.debug(f"  Block time range: {dimmer_block.start_time:.2f}-{dimmer_block.end_time:.2f}")
+                            logger.debug(f"  Fixtures: {fixture_names_check}")
                             for f in sorted_fixtures:
                                 in_maps = f.name in self.fixture_maps
-                                print(f"    {f.name}: universe={f.universe}, address={f.address}, in_maps={in_maps}")
+                                logger.debug(f"    {f.name}: universe={f.universe}, address={f.address}, in_maps={in_maps}")
                                 if in_maps:
                                     fm = self.fixture_maps[f.name]
-                                    print(f"      dimmer_channels={fm.dimmer_channels}, red={fm.red_channels}, green={fm.green_channels}, blue={fm.blue_channels}")
-                            print(f"  DMX state universes: {list(self.dmx_state.keys())}")
-                            print("=== END DMX WASH DEBUG ===\n")
+                                    logger.debug(f"      dimmer_channels={fm.dimmer_channels}, red={fm.red_channels}, green={fm.green_channels}, blue={fm.blue_channels}")
+                            logger.debug(f"  DMX state universes: {list(self.dmx_state.keys())}")
+                            logger.debug("=== END DMX WASH DEBUG ===")
 
                 for fixture_index, fixture in enumerate(sorted_fixtures):
-                    if fixture.name not in self.fixture_maps:
+                    fixture_map = channel_map_of(self.fixture_maps, fixture)
+                    if fixture_map is None:
                         continue
-
-                    fixture_map = self.fixture_maps[fixture.name]
                     self._apply_dimmer_block(fixture_map, dimmer_block, current_time,
                                             fixture_index, total_fixtures)
 
@@ -624,17 +680,17 @@ class DMXManager:
                     if 137.0 < current_time < 137.5 and any('W1' in n or 'W2' in n for n in colour_fixture_names):
                         if not hasattr(self, '_debug_colour_wash'):
                             self._debug_colour_wash = True
-                            print(f"\n=== COLOUR WASH DEBUG at {current_time:.3f}s ===")
-                            print(f"  Lane: {lane_key}")
-                            print(f"  Colour block: R={colour_block.red}, G={colour_block.green}, B={colour_block.blue}")
-                            print(f"  Block time range: {colour_block.start_time:.2f}-{colour_block.end_time:.2f}")
-                            print(f"  Fixtures: {colour_fixture_names}")
-                            print("=== END COLOUR WASH DEBUG ===\n")
+                            logger.debug(f"=== COLOUR WASH DEBUG at {current_time:.3f}s ===")
+                            logger.debug(f"  Lane: {lane_key}")
+                            logger.debug(f"  Colour block: R={colour_block.red}, G={colour_block.green}, B={colour_block.blue}")
+                            logger.debug(f"  Block time range: {colour_block.start_time:.2f}-{colour_block.end_time:.2f}")
+                            logger.debug(f"  Fixtures: {colour_fixture_names}")
+                            logger.debug("=== END COLOUR WASH DEBUG ===")
 
                 for fixture in colour_fixtures:
-                    if fixture.name not in self.fixture_maps:
+                    fixture_map = channel_map_of(self.fixture_maps, fixture)
+                    if fixture_map is None:
                         continue
-                    fixture_map = self.fixture_maps[fixture.name]
                     self._apply_colour_block(fixture_map, colour_block, current_time)
 
             # Apply movement block to its resolved fixtures
@@ -647,25 +703,81 @@ class DMXManager:
                 if DEBUG_PRINTS and not hasattr(self, '_debug_movement_logged'):
                     self._debug_movement_logged = True
                     fixture_names = [f.name for f in sorted_movement_fixtures]
-                    print(f"[DMX DEBUG] Movement block: {movement_block.effect_type} on {fixture_names}, "
+                    logger.debug(f"[DMX DEBUG] Movement block: {movement_block.effect_type} on {fixture_names}, "
                           f"pan={movement_block.pan}, tilt={movement_block.tilt}, "
                           f"phase_offset={movement_block.phase_offset_enabled}, "
                           f"phase_degrees={movement_block.phase_offset_degrees}")
 
                 for fixture_index, fixture in enumerate(sorted_movement_fixtures):
-                    if fixture.name not in self.fixture_maps:
+                    fixture_map = channel_map_of(self.fixture_maps, fixture)
+                    if fixture_map is None:
                         continue
-                    fixture_map = self.fixture_maps[fixture.name]
                     self._apply_movement_block(fixture_map, movement_block, current_time,
                                                fixture_index, total_movement_fixtures)
 
             # Apply special block to its resolved fixtures
             if special_block and special_fixtures:
                 for fixture in special_fixtures:
-                    if fixture.name not in self.fixture_maps:
+                    fixture_map = channel_map_of(self.fixture_maps, fixture)
+                    if fixture_map is None:
                         continue
-                    fixture_map = self.fixture_maps[fixture.name]
                     self._apply_special_block(fixture_map, special_block, current_time)
+
+        self._limit_movement_speed(current_time)
+
+    def _limit_movement_speed(self, current_time: float):
+        """Hold every head's final pan and tilt of this frame to the set
+        degrees per second, whatever moves it (a block, or the idle
+        centre between two)."""
+        if self._max_pan_tilt_speed <= 0:
+            self._prev_aim.clear()
+            self._prev_aim_time = None
+            return
+        elapsed = 0.0 if self._prev_aim_time is None \
+            else current_time - self._prev_aim_time
+        self._prev_aim_time = current_time
+        # A late frame moves on, but never makes up for a stall.
+        elapsed = max(0.0, min(MAX_AIM_STEP_S, elapsed))
+        degrees = self._max_pan_tilt_speed * elapsed
+
+        aim: Dict[Tuple[str, str], float] = {}
+        for key, fixture_map in self.fixture_maps.items():
+            universe = fixture_map.universe
+            for axis, offsets, axis_range in (
+                    ("pan", fixture_map.pan_channels, fixture_map.pan_range),
+                    ("tilt", fixture_map.tilt_channels,
+                     fixture_map.tilt_range)):
+                channels = [fixture_map.get_absolute_address(o)[1]
+                            for o in offsets]
+                if not channels or not 0 <= channels[0] < 512 \
+                        or not self.dmx_touched[universe][channels[0]]:
+                    continue
+                target = self.dmx_state[universe][channels[0]]
+                previous = self._prev_aim.get((key, axis), target)
+                step = degrees * 255.0 / axis_range
+                value = max(previous - step, min(previous + step, target))
+                aim[(key, axis)] = value
+                for channel in channels:
+                    self.set_dmx_value(universe, channel, int(value))
+        self._prev_aim = aim
+
+    def _drop_ended_segment_intensities(self):
+        """Forget the per-segment factors of a dimmer block that ended:
+        a colour block that still runs would be scaled by its last frame.
+        Those of a running one stay, for a colour lane above its lane."""
+        stale = [m for m in self.fixture_maps.values()
+                 if hasattr(m, '_segment_intensities')]
+        if not stale:
+            return
+        # Read once: Auto's FILL NOW ends blocks from the UI thread.
+        running = [active.get('dimmer')
+                   for active in list(self.active_blocks.values())]
+        dimmed = {id(channel_map_of(self.fixture_maps, fixture))
+                  for dimmer in running if dimmer
+                  for fixture in dimmer[0]}
+        for fixture_map in stale:
+            if id(fixture_map) not in dimmed:
+                del fixture_map._segment_intensities
 
     def _apply_dimmer_block(self, fixture_map: FixtureChannelMap, block: DimmerBlock, current_time: float,
                             fixture_index: int = 0, total_fixtures: int = 1):
@@ -740,9 +852,9 @@ class DMXManager:
                                    has_color_segments, is_dimmer_only)
 
         # For fixtures with shutter channels (like moving heads), ensure shutter is open
-        for ch_offset in fixture_map.strobe_channels:
+        for ch_offset, value in fixture_map.shutter_open.items():
             universe, channel = fixture_map.get_absolute_address(ch_offset)
-            self.set_dmx_value(universe, channel, 255)
+            self.set_dmx_value(universe, channel, value)
 
     def _apply_dimmer_result(self, fixture_map: FixtureChannelMap, block: DimmerBlock,
                               result: DimmerResult, is_segmented: bool, is_pixelbar: bool,
@@ -1001,11 +1113,11 @@ class DMXManager:
                         debug_key = f"_spot_debug_{fixture.name}"
                         if not hasattr(self, debug_key):
                             setattr(self, debug_key, True)
-                            print(f"[SPOT TARGET] {fixture.name} at ({fixture.x}, {fixture.y}, {fixture_z}) "
+                            logger.debug(f"[SPOT TARGET] {fixture.name} at ({fixture.x}, {fixture.y}, {fixture_z}) "
                                   f"-> Spot '{block.target_spot_name}' at ({spot.x}, {spot.y}, {spot.z})")
-                            print(f"  orientation: mounting={mounting}, yaw={yaw}, pitch={pitch}, roll={roll}")
-                            print(f"  calculated: pan={pan_degrees:.1f}°, tilt={tilt_degrees:.1f}°")
-                            print(f"  DMX: pan={pan_dmx}, tilt={tilt_dmx}")
+                            logger.debug(f"  orientation: mounting={mounting}, yaw={yaw}, pitch={pitch}, roll={roll}")
+                            logger.debug(f"  calculated: pan={pan_degrees:.1f}°, tilt={tilt_degrees:.1f}°")
+                            logger.debug(f"  DMX: pan={pan_dmx}, tilt={tilt_dmx}")
 
                     center_pan = float(pan_dmx)
                     center_tilt = float(tilt_dmx)
@@ -1047,24 +1159,6 @@ class DMXManager:
 
             pan = max(pan_min, min(pan_max, result.pan))
             tilt = max(tilt_min, min(tilt_max, result.tilt))
-
-        # Apply speed limiting (max degrees/sec)
-        if self._max_pan_tilt_speed > 0:
-            fixture_key = f"{fixture_map.fixture.universe}_{fixture_map.fixture.address}"
-            prev_pan = self._prev_pan.get(fixture_key, pan)
-            prev_tilt = self._prev_tilt.get(fixture_key, tilt)
-
-            # Convert degrees/sec to max DMX change per frame (30Hz, 540 degree pan range)
-            max_dmx_per_frame = (self._max_pan_tilt_speed / 540.0) * 255.0 / 30.0
-
-            delta_pan = max(-max_dmx_per_frame, min(max_dmx_per_frame, pan - prev_pan))
-            delta_tilt = max(-max_dmx_per_frame, min(max_dmx_per_frame, tilt - prev_tilt))
-
-            pan = prev_pan + delta_pan
-            tilt = prev_tilt + delta_tilt
-
-            self._prev_pan[fixture_key] = pan
-            self._prev_tilt[fixture_key] = tilt
 
         # Set pan/tilt channels
         for ch_offset in fixture_map.pan_channels:

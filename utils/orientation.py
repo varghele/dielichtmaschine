@@ -3,7 +3,7 @@
 
 import math
 import numpy as np
-from typing import Tuple, Optional
+from typing import Tuple
 
 
 # ---------------------------------------------------------------------------
@@ -143,21 +143,6 @@ def fixture_rotation_matrix(yaw: float, pitch: float,
                    [math.sin(r), math.cos(r), 0],
                    [0, 0, 1]])
     return Ry @ Rx @ Rz
-
-
-def beam_direction_stage(yaw: float, pitch: float,
-                         roll: float) -> np.ndarray:
-    """Where a fixture with this orientation points at pan=0, tilt=0,
-    as a unit vector in STAGE coordinates (+X stage right, +Y upstage,
-    +Z up). This is only the pan/tilt-HOME rest direction - it is NOT
-    what a mounting preset "means" (presets are body orientations; a
-    mover's real aim comes from the pan/tilt solve). Kept for tests and
-    diagnostics."""
-    scene = fixture_rotation_matrix(yaw, pitch, roll) @ np.array([1.0, 0.0,
-                                                                  0.0])
-    # scene (a, b, c) -> stage (a, c, b): the renderer maps stage Y to
-    # scene Z and stage Z (height) to scene Y.
-    return np.array([scene[0], scene[2], scene[1]])
 
 
 def calculate_pan_tilt(
@@ -335,23 +320,8 @@ def pan_tilt_to_dmx16(
 # the one the visualizer and calculate_pan_tilt actually use, and no
 # production code called them - only their own tests did. They are the
 # reason the mounting presets were never noticed to be wrong. Use
-# fixture_rotation_matrix / beam_direction_stage instead.
-
-
-def get_direction_for_tilt_calculation(mounting: str) -> str:
-    """
-    Get the legacy direction value ('UP' or 'DOWN') for tilt calculations.
-
-    This is used for backwards compatibility with existing effect code
-    that uses 'UP'/'DOWN' direction values.
-
-    Args:
-        mounting: Mounting preset name
-
-    Returns:
-        'UP' or 'DOWN' based on mounting preset
-    """
-    # Standing fixtures point up, everything else points down
-    if mounting == 'standing':
-        return 'UP'
-    return 'DOWN'
+# fixture_rotation_matrix and the pan/tilt solve (calculate_pan_tilt)
+# instead. REMOVED 2026-11-21: beam_direction_stage, the pan/tilt-HOME
+# beam direction that pinned the wrong 2026-07-12 preset table; a
+# preset is a body orientation, judged only by the closed-loop aim
+# (test_orientation.py::TestAimingEndToEnd).

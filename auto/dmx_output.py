@@ -49,14 +49,18 @@ class AutoDMXController:
         if arbiter is None:
             arbiter = OutputArbiter(
                 config=config, sender=ArtNetSender(target_ip=target_ip))
-        else:
-            arbiter.set_target_ip(target_ip)
         self.arbiter = arbiter
         # Kept for introspection/back-compat (the arbiter owns it).
         self.artnet_sender = arbiter._sender
 
-        self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
-        self.arbiter.set_local_dmx_callback(local_dmx_callback)
+        # Auto's routing: its own node, universe mapping and mirror (None
+        # = leave the arbiter's) and preview. A running show keeps the arbiter's
+        # until Auto holds the slot - its start may be refused.
+        self._target_ip = target_ip
+        self._universe_mapping: Optional[Dict[int, int]] = None
+        self._mirror: Optional[bool] = None
+        self._local_dmx_callback = local_dmx_callback
+        self._apply_routing()
 
         # Auto is a live context: idle means blackout, not the
         # editor's "fixtures visible" floor. Only a PRIVATE arbiter
@@ -79,17 +83,20 @@ class AutoDMXController:
 
     def set_target_ip(self, ip: str):
         """Change ArtNet target IP at runtime."""
-        self.arbiter.set_target_ip(ip)
+        self._target_ip = ip
+        self._apply_routing()
 
     def set_mirror_to_visualizer(self, enabled: bool):
         """Enable/disable mirroring DMX to broadcast for the visualizer."""
-        self.arbiter.set_broadcast_mirror(enabled)
+        self._mirror = enabled
+        self._apply_routing()
 
     def set_local_dmx_callback(
         self, callback: Optional[Callable[[int, bytes], None]]
     ) -> None:
         """Update or clear the embedded-visualizer DMX hook after init."""
-        self.arbiter.set_local_dmx_callback(callback)
+        self._local_dmx_callback = callback
+        self._apply_routing()
 
     def set_universe_mapping(self, mapping: Dict[int, int]):
         """Set universe mapping.
@@ -98,7 +105,27 @@ class AutoDMXController:
             mapping: {config_universe_id: artnet_universe_number}
                      e.g. {1: 0, 2: 1} for Enttec ODE port 0 + port 1
         """
-        self.arbiter.set_universe_mapping(mapping)
+        self._universe_mapping = dict(mapping)
+        self._apply_routing()
+
+    def _apply_routing(self) -> None:
+        """Hand Auto's routing and channel maps to the arbiter, unless
+        another producer holds the playback slot."""
+        arbiter = self.arbiter
+        if arbiter.playback_slot_owner() not in (None, SLOT_OWNER):
+            return
+        arbiter.set_target_ip(self._target_ip)
+        if self._universe_mapping is not None:
+            arbiter.set_universe_mapping(self._universe_mapping)
+        if self._mirror is not None:
+            arbiter.set_broadcast_mirror(self._mirror)
+        arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
+        arbiter.set_local_dmx_callback(self._local_dmx_callback)
+
+    def update_fixtures(self) -> None:
+        """Follow a rig edit: the engine keeps running, on new maps."""
+        self.dmx_manager.rebuild_fixture_maps()
+        self._apply_routing()
 
     # -- transport -----------------------------------------------------------
 
@@ -110,27 +137,27 @@ class AutoDMXController:
             return True
         if not self.arbiter.acquire_playback_slot(self, SLOT_OWNER):
             return False
+        self._apply_routing()
 
         if self._engine:
             self._engine.start()
         self._running = True
-        self.arbiter.start()
+        self.arbiter.start(SLOT_OWNER)
         return True
 
     def stop(self):
-        """Stop the engine, release the slot and black out. On a
-        SHARED arbiter the loop is only stopped if Auto actually held
-        the slot - a failed start must not kill the timeline's
-        stream."""
+        """Stop the engine and release the slot and the loop. A SHARED
+        arbiter keeps streaming while OUTPUT is on (or a show plays) and
+        blacks out otherwise; the shell then puts its own routing back
+        (MainWindow.output_arbiter)."""
         if self._engine:
             self._engine.stop()
-        was_streaming = self._running
         self._running = False
         self.arbiter.release_playback_slot(SLOT_OWNER)
         if self._owns_arbiter:
             self.arbiter.shutdown()
-        elif was_streaming:
-            self.arbiter.stop(blackout=True)
+        else:
+            self.arbiter.release_loop(SLOT_OWNER)
 
     # -- the arbiter layer contract -------------------------------------------
 
@@ -143,7 +170,7 @@ class AutoDMXController:
             self._engine.tick(now)
         self.dmx_manager.update_dmx(now)
         frames: Frame = {}
-        for universe_id in self.config.universes.keys():
-            universe_int = int(universe_id)
-            frames[universe_int] = self.dmx_manager.get_frame(universe_int)
+        # As the timeline: a removed universe can still have fixtures.
+        for universe_id in list(self.dmx_manager.dmx_state):
+            frames[universe_id] = self.dmx_manager.get_frame(universe_id)
         return frames

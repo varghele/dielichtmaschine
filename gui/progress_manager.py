@@ -2,11 +2,68 @@
 # Progress indicator management for long-running operations
 
 import sys
-import io
-from PyQt6.QtWidgets import (QProgressDialog, QApplication, QStatusBar, QProgressBar,
+from PyQt6.QtWidgets import (QProgressDialog, QApplication, QProgressBar,
                               QLabel, QWidget, QHBoxLayout, QVBoxLayout, QDialog, QTextEdit)
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QCoreApplication, Qt
 from PyQt6.QtGui import QFont
+
+from gui.theme_style import active_tokens, bind_style
+
+
+# The progress surfaces use the regular tokens (window, raised fields,
+# border, text, text_secondary for the log), like every other dialog.
+
+def _status_bar_meter_style(t: dict) -> str:
+    return f"""
+            QProgressBar {{
+                border: 1px solid {t['border']};
+                border-radius: 0;
+                background-color: {t['raised']};
+            }}
+            QProgressBar::chunk {{
+                background-color: {t['success']};
+                border-radius: 0;
+            }}
+        """
+
+
+def _modal_progress_style(t: dict) -> str:
+    return f"""
+            QProgressDialog {{
+                background-color: {t['window']};
+            }}
+            QLabel {{
+                color: {t['text']};
+                font-size: 12px;
+            }}
+            QProgressBar {{
+                border: 1px solid {t['border']};
+                border-radius: 0;
+                background-color: {t['raised']};
+                text-align: center;
+                color: {t['text']};
+            }}
+            QProgressBar::chunk {{
+                background-color: {t['success']};
+                border-radius: 0;
+            }}
+        """
+
+
+def _log_dialog_style(t: dict) -> str:
+    return f"""
+            QDialog {{ background-color: {t['window']}; }}
+            QLabel {{ color: {t['text']}; font-size: 12px; }}
+            QProgressBar {{
+                border: 1px solid {t['border']}; border-radius: 0;
+                background-color: {t['raised']}; text-align: center; color: {t['text']};
+            }}
+            QProgressBar::chunk {{ background-color: {t['success']}; border-radius: 0; }}
+            QTextEdit {{
+                background-color: {t['raised']}; color: {t['text_secondary']};
+                border: 1px solid {t['border']}; border-radius: 0;
+            }}
+        """
 
 
 class StatusBarProgress(QWidget):
@@ -19,24 +76,15 @@ class StatusBarProgress(QWidget):
         layout.setSpacing(5)
 
         self.label = QLabel()
-        self.label.setStyleSheet("color: #888;")
+        bind_style(self.label, lambda t: f"color: {t['hint_text']};")
         layout.addWidget(self.label)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setFixedWidth(150)
         self.progress_bar.setFixedHeight(16)
         self.progress_bar.setTextVisible(False)
-        self.progress_bar.setStyleSheet("""
-            QProgressBar {
-                border: 1px solid #555;
-                border-radius: 3px;
-                background-color: #2d2d2d;
-            }
-            QProgressBar::chunk {
-                background-color: #4CAF50;
-                border-radius: 2px;
-            }
-        """)
+        # The status-bar meter outlives theme switches: bound, not baked.
+        bind_style(self.progress_bar, _status_bar_meter_style)
         layout.addWidget(self.progress_bar)
 
         self.hide()
@@ -108,16 +156,6 @@ class ProgressManager:
         if self.status_progress:
             self.status_progress.start(message, maximum)
 
-    def update_status(self, value: int = None, message: str = None):
-        """Update status bar progress.
-
-        Args:
-            value: Current value (None to auto-increment)
-            message: Optional new message
-        """
-        if self.status_progress:
-            self.status_progress.update(value, message)
-
     def finish_status(self):
         """Finish status bar progress."""
         if self.status_progress:
@@ -139,7 +177,7 @@ class ProgressManager:
         """
         parent = parent or self.main_window
 
-        self.modal_dialog = QProgressDialog(message, "Cancel" if cancelable else None, 0, maximum, parent)
+        self.modal_dialog = QProgressDialog(message, QCoreApplication.translate("ProgressManager", "Cancel") if cancelable else None, 0, maximum, parent)
         self.modal_dialog.setWindowTitle(title)
         self.modal_dialog.setWindowModality(Qt.WindowModality.WindowModal)
         self.modal_dialog.setAutoClose(True)
@@ -148,26 +186,9 @@ class ProgressManager:
         self.modal_dialog.setMinimumHeight(100)
 
         # Style the dialog
-        self.modal_dialog.setStyleSheet("""
-            QProgressDialog {
-                background-color: #3d3d3d;
-            }
-            QLabel {
-                color: white;
-                font-size: 12px;
-            }
-            QProgressBar {
-                border: 1px solid #555;
-                border-radius: 3px;
-                background-color: #2d2d2d;
-                text-align: center;
-                color: white;
-            }
-            QProgressBar::chunk {
-                background-color: #4CAF50;
-                border-radius: 2px;
-            }
-        """)
+        # Read once: window-modal, so the main window (and View > Theme)
+        # is blocked while it is open.
+        self.modal_dialog.setStyleSheet(_modal_progress_style(active_tokens()))
 
         # Force the dialog to show immediately (bypass minimumDuration timer)
         self.modal_dialog.setMinimumDuration(0)
@@ -207,8 +228,8 @@ class ProgressManager:
                              parent=None) -> 'ProgressDialogWithLog':
         """Start a modal progress dialog with a scrolling log area.
 
-        Use log_modal() to append lines, or use start_log_capture()/stop_log_capture()
-        to redirect stdout into the log automatically.
+        Use start_log_capture()/stop_log_capture() to redirect stdout into
+        the log automatically.
 
         Returns:
             ProgressDialogWithLog instance
@@ -225,11 +246,6 @@ class ProgressManager:
 
         return self.modal_dialog
 
-    def log_modal(self, text: str):
-        """Append a line to the modal log area."""
-        if self.modal_dialog and hasattr(self.modal_dialog, 'append_log'):
-            self.modal_dialog.append_log(text)
-
     def start_log_capture(self):
         """Redirect stdout to the modal log area. Call stop_log_capture() to restore."""
         if self.modal_dialog and hasattr(self.modal_dialog, 'append_log'):
@@ -241,12 +257,6 @@ class ProgressManager:
         if hasattr(self, '_original_stdout') and self._original_stdout is not None:
             sys.stdout = self._original_stdout
             self._original_stdout = None
-
-    def is_modal_canceled(self) -> bool:
-        """Check if user canceled the modal dialog."""
-        if self.modal_dialog:
-            return self.modal_dialog.wasCanceled()
-        return False
 
 
 # Global progress manager instance (set by MainWindow)
@@ -297,19 +307,9 @@ class ProgressDialogWithLog(QDialog):
         layout.addWidget(self._log, stretch=1)
 
         # Styling
-        self.setStyleSheet("""
-            QDialog { background-color: #3d3d3d; }
-            QLabel { color: white; font-size: 12px; }
-            QProgressBar {
-                border: 1px solid #555; border-radius: 3px;
-                background-color: #2d2d2d; text-align: center; color: white;
-            }
-            QProgressBar::chunk { background-color: #4CAF50; border-radius: 2px; }
-            QTextEdit {
-                background-color: #1e1e1e; color: #cccccc;
-                border: 1px solid #555; border-radius: 3px;
-            }
-        """)
+        # Read once: window-modal, so the main window (and View > Theme)
+        # is blocked while it is open.
+        self.setStyleSheet(_log_dialog_style(active_tokens()))
 
         self._line_count = 0
 

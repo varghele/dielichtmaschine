@@ -200,3 +200,19 @@ class TestLanesTheExportLeavesOut:
         tracks = list(engine.iter("Track"))
         assert tracks and all(t.get("isMute") == "1" for t in tracks)
         assert tracks[0].get("Name") == group.upper()
+
+    def test_solo_exports_the_other_lanes_muted(self):
+        config = _load("club_band")
+        first, second = list(config.groups)[:2]
+        block = LightBlock(
+            start_time=0.0, end_time=2.0, effect_name="probe", dimmer_blocks=[
+                DimmerBlock(start_time=0.0, end_time=2.0, intensity=255.0)])
+        self._song_with(config, [
+            LightLane(name="A", fixture_targets=[first],
+                      light_blocks=[block]),
+            LightLane(name="B", fixture_targets=[second], solo=True,
+                      light_blocks=[block]),
+        ])
+        engine, _ = _export(config)
+        assert {t.get("Name"): t.get("isMute") for t in engine.iter("Track")
+                } == {first.upper(): "1", second.upper(): "0"}

@@ -2,8 +2,9 @@
 # Visual widget for light effect blocks on timeline
 # Adapted from midimaker_and_show_structure/ui/midi_block_widget.py
 
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel
-from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QRect
+import logging
+from PyQt6.QtWidgets import QWidget
+from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal, QPoint, QRect
 from PyQt6.QtGui import (
     QPainter, QColor, QPen, QBrush, QMouseEvent, QFont, QLinearGradient,
 )
@@ -14,29 +15,7 @@ from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 from .locking import flash_locked
 from .timeline_widget import STRIP_ZONE_HEIGHT, sublane_band_geometry
 
-# Glutorange, the brand accent (gui/theme_tokens.py); selection marks in
-# this custom-painted widget follow the theme's selection color. Same
-# value in both themes, so a constant is fine here.
-ACCENT = QColor(240, 86, 46)
-
-
-def active_tokens() -> dict:
-    """Token dict of the theme currently applied to the app.
-
-    Custom painters cannot reach QSS roles, so they read the brand
-    tokens directly. Same stylesheet sniff the tabs use (see
-    gui/dialogs/autogen_dialog._active_tokens): the light theme's
-    window color only ever appears in the light stylesheet.
-    """
-    from PyQt6.QtWidgets import QApplication
-    from gui.theme_tokens import THEMES
-
-    app = QApplication.instance()
-    qss = app.styleSheet() if app is not None else ""
-    light = THEMES.get("light")
-    if light is not None and light["window"] in qss:
-        return light
-    return THEMES["dark"]
+logger = logging.getLogger(__name__)
 
 
 def token_qcolor(key: str, alpha: int = 255) -> QColor:
@@ -46,8 +25,10 @@ def token_qcolor(key: str, alpha: int = 255) -> QColor:
     string tokens (e.g. accent_tint) are not QColor-parseable, so we
     pass the base accent through with an explicit alpha instead.
     """
+    # Deferred: importing the gui package pulls in timeline_ui.
+    from gui.theme_style import active_tokens
     tok = active_tokens()
-    color = QColor(tok.get(key, "#000000"))
+    color = QColor(tok[key])
     if alpha != 255:
         color.setAlpha(alpha)
     return color
@@ -232,14 +213,6 @@ def block_header_label(name, kind="", modified=False, selected=False) -> str:
     return left
 
 
-def _signature_beats_per_bar(signature: str) -> float:
-    try:
-        numerator, denominator = map(int, str(signature).split("/"))
-        return (numerator * 4) / denominator
-    except (ValueError, ZeroDivisionError):
-        return 4.0
-
-
 def bar_index_at(song_structure, time: float):
     """1-based global bar number at ``time``, accumulating bars across
     parts (same counting as the toolbar BAR readout). None when there
@@ -377,6 +350,9 @@ class LightBlockWidget(QWidget):
     # Minimum duration for a sublane block created by drag — anything shorter
     # is treated as an accidental mouse slip and rejected.
     MIN_SUBLANE_BLOCK_DURATION = 0.05  # seconds
+    # Shift+drag copies the effect from this distance on (pixels); below it
+    # the press is a click with an unsteady hand.
+    DRAG_COPY_THRESHOLD = 4
     # Hit-test buffer (in pixels) so very narrow sublane blocks remain clickable.
     SUBLANE_HIT_BUFFER = 3
 
@@ -402,7 +378,6 @@ class LightBlockWidget(QWidget):
         self.drag_start_pos = None
         self.drag_start_time = None
         self.drag_start_duration = None
-        self.snap_to_grid = True
         self.shift_drag_copying = False  # True when shift+drag to copy
 
         # Sublane interaction state
@@ -453,16 +428,6 @@ class LightBlockWidget(QWidget):
         # No UI widgets needed - we'll draw everything in paintEvent
         pass
 
-    def _format_parameters(self) -> str:
-        """Format block parameters for display."""
-        params = self.block.parameters
-        parts = []
-        if params.get('speed') and params['speed'] != '1':
-            parts.append(f"×{params['speed']}")
-        if params.get('intensity'):
-            parts.append(f"I:{params['intensity']}")
-        return " ".join(parts) if parts else ""
-
     def update_display(self):
         """Update the display after block data changes."""
         self.update()  # Trigger repaint
@@ -485,11 +450,6 @@ class LightBlockWidget(QWidget):
         envelope moves/resizes call _flip_morph_provenance alone."""
         self.block.modified = True
         self._flip_morph_provenance()
-
-    @property
-    def is_multi_selected(self) -> bool:
-        """Check if this block is part of a multi-selection."""
-        return self._is_multi_selected
 
     def set_multi_selected(self, selected: bool) -> None:
         """Set multi-selection state.
@@ -517,15 +477,18 @@ class LightBlockWidget(QWidget):
         width = int(self.timeline_widget.time_to_pixel(duration))
         width = max(20, width)  # Minimum width
 
-        # Height: fill entire timeline height (spans all sublanes)
-        height = self.timeline_widget.height()
+        # Height: the strip zone and all sublane bands. The canvas may be
+        # taller, to fit the lane header.
+        strip, bands = self.band_geometry()
+        height = round(strip + sum(h for _y, h in bands))
 
         # Position at top of timeline (y=0)
         self.setGeometry(x, 0, width, height)
 
-    def set_snap_to_grid(self, snap: bool):
-        """Enable/disable snap to grid."""
-        self.snap_to_grid = snap
+    @property
+    def snap_to_grid(self) -> bool:
+        """The lane's snap state (the toolbar's SNAP chip)."""
+        return self.timeline_widget.snap_to_grid
 
     def pixel_to_time(self, pixel_x):
         """Convert pixel X position (relative to envelope) to absolute time."""
@@ -595,10 +558,9 @@ class LightBlockWidget(QWidget):
         # Draw the sublane marquee rectangle on top of everything else.
         if self._sublane_marquee_active:
             rect = self._compute_sublane_marquee_rect()
-            marquee_fill = QColor(ACCENT)
-            marquee_fill.setAlpha(40)
-            marquee_pen = QColor(ACCENT)
-            marquee_pen.setAlpha(200)
+            # Selection marks follow the theme's accent token.
+            marquee_fill = token_qcolor("accent", 40)
+            marquee_pen = token_qcolor("accent", 200)
             painter.setBrush(QBrush(marquee_fill))
             painter.setPen(QPen(marquee_pen, 2))
             painter.drawRect(rect)
@@ -767,7 +729,7 @@ class LightBlockWidget(QWidget):
         painter.setPen(glow)
         painter.drawRect(2, 2, w - 5, h - 5)
 
-        border = QPen(ACCENT, 1)
+        border = QPen(token_qcolor("accent"), 1)
         border.setWidthF(1.5)
         painter.setPen(border)
         painter.drawRect(2, 2, w - 5, h - 5)
@@ -926,7 +888,7 @@ class LightBlockWidget(QWidget):
         # otherwise a solid 1px line in the segment's own colour.
         is_selected = (sublane_block is self.selected_sublane_block)
         if is_selected:
-            painter.setPen(QPen(ACCENT, 3))  # Accent border when selected
+            painter.setPen(QPen(token_qcolor("accent"), 3))  # selected
         else:
             hairline = segment_border if segment_border is not None \
                 else color.darker(130)
@@ -1477,17 +1439,6 @@ class LightBlockWidget(QWidget):
 
         return None
 
-    def _get_block_color(self) -> QColor:
-        """Get color for block based on effect or parameters.
-
-        Falls back to the lane's group data color (or a brand neutral)
-        rather than a Material per-effect palette.
-        """
-        # Use color from parameters if set
-        if self.block.parameters.get('color'):
-            return QColor(self.block.parameters['color'])
-        return self._group_base_color()
-
     def mousePressEvent(self, event: QMouseEvent):
         """Handle mouse press for dragging/resizing envelope or sublane blocks."""
         if event.button() == Qt.MouseButton.RightButton:
@@ -1844,22 +1795,6 @@ class LightBlockWidget(QWidget):
             # Redraw to update handle position and label
             self.update()
 
-    def _get_sublane_blocks_by_type(self, sublane_type):
-        """Get list of sublane block objects by type.
-
-        Returns:
-            List of blocks for the given sublane type, or empty list if not found.
-        """
-        if sublane_type == "dimmer":
-            return self.block.dimmer_blocks
-        elif sublane_type == "colour":
-            return self.block.colour_blocks
-        elif sublane_type == "movement":
-            return self.block.movement_blocks
-        elif sublane_type == "special":
-            return self.block.special_blocks
-        return []
-
     def _check_overlap(self, sublane_type, start_time, end_time, exclude_block=None):
         """Check if a time range would overlap with existing blocks in a sublane.
 
@@ -1914,7 +1849,7 @@ class LightBlockWidget(QWidget):
         # Check for overlaps in Movement/Special sublanes (prevent conflicts)
         if sublane_type in ["movement", "special"]:
             if self._check_overlap(sublane_type, start_time, end_time):
-                print(f"Warning: Cannot create {sublane_type} block - overlaps with existing block")
+                logger.warning(f"Cannot create {sublane_type} block - overlaps with existing block")
                 return  # Abort creation
 
         # Create the appropriate sublane block and append to its list.
@@ -1977,8 +1912,13 @@ class LightBlockWidget(QWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             # Handle shift+drag copy completion
             if self.shift_drag_copying and self.dragging:
-                # Create a copy of the effect at the new position
+                # Create a copy of the effect at the new position. A click
+                # is no drag: the copy would hide the original.
                 new_start_time = self.block.start_time  # Current position after drag
+                travel = abs(event.globalPosition().toPoint().x()
+                             - self.drag_start_pos.x())
+                dragged = (travel >= self.DRAG_COPY_THRESHOLD
+                           and new_start_time != self.drag_start_time)
                 with TIMELINE_EDIT_LOCK:
                     # Reset original block to its starting position
                     self.block.start_time = self.drag_start_time
@@ -1988,9 +1928,9 @@ class LightBlockWidget(QWidget):
                 self.update_position()
 
                 # Create copy at new position via lane widget
-                if hasattr(self.lane_widget, 'paste_effect_at_time'):
-                    from .effect_clipboard import copy_effect, paste_effect
-                    copy_effect(self.block)
+                if dragged and hasattr(self.lane_widget, 'paste_effect_at_time'):
+                    from .effect_clipboard import copy_effect
+                    copy_effect(self.block, self.lane_widget)
                     self.lane_widget.paste_effect_at_time(new_start_time)
 
                 self.shift_drag_copying = False
@@ -2104,8 +2044,10 @@ class LightBlockWidget(QWidget):
             stack = self.lane_widget._get_undo_stack()
         if stack is not None:
             from .undo_commands import EnvelopeEditCommand
-            label = ("Stretch Block" if getattr(self, "_envelope_drag_stretch",
-                                                False) else "Trim Block")
+            if getattr(self, "_envelope_drag_stretch", False):
+                label = QCoreApplication.translate("LightBlockWidget", "Stretch Block")
+            else:
+                label = QCoreApplication.translate("LightBlockWidget", "Trim Block")
             stack.push(EnvelopeEditCommand(self.lane_widget, self.block,
                                            before, after, label))
         self._mark_hand_edit()
@@ -2148,20 +2090,22 @@ class LightBlockWidget(QWidget):
         if sublane_block is not None:
             # Sublane block context menu
             sublane_labels = {
-                "dimmer": "Dimmer",
-                "colour": "Colour",
-                "movement": "Movement",
-                "special": "Special"
+                "dimmer": QCoreApplication.translate("LightBlockWidget", "Dimmer"),
+                "colour": QCoreApplication.translate("LightBlockWidget", "Colour"),
+                "movement": QCoreApplication.translate("LightBlockWidget", "Movement"),
+                "special": QCoreApplication.translate("LightBlockWidget", "Special")
             }
             label = sublane_labels.get(sublane_type, sublane_type.capitalize())
 
-            edit_sublane_action = menu.addAction(f"Edit {label} Block...")
+            edit_sublane_action = menu.addAction(
+                QCoreApplication.translate("LightBlockWidget", "Edit {0} Block...").format(label))
             edit_sublane_action.triggered.connect(
                 lambda: self.open_sublane_dialog(sublane_type, sublane_block)
             )
             edit_sublane_action.setEnabled(not locked)
 
-            delete_sublane_action = menu.addAction(f"Delete {label} Block")
+            delete_sublane_action = menu.addAction(
+                QCoreApplication.translate("LightBlockWidget", "Delete {0} Block").format(label))
             delete_sublane_action.triggered.connect(
                 lambda: self._delete_sublane_block(sublane_type, sublane_block)
             )
@@ -2169,39 +2113,43 @@ class LightBlockWidget(QWidget):
 
             menu.addSeparator()
 
-        set_name_action = menu.addAction("Set Name...")
+        set_name_action = menu.addAction(QCoreApplication.translate(
+            "LightBlockWidget",
+            "Set Name..."))
         set_name_action.triggered.connect(self.set_block_name)
         set_name_action.setEnabled(not locked)
 
         menu.addSeparator()
 
         # Dynamic copy label based on selection count
-        copy_label = "Copy Effect"
+        copy_label = QCoreApplication.translate("LightBlockWidget", "Copy Effect")
         if self._is_multi_selected:
             shows_tab = self._get_shows_tab()
             if shows_tab and hasattr(shows_tab, 'selection_manager'):
                 count = shows_tab.selection_manager.get_selection_count()
                 if count > 1:
-                    copy_label = f"Copy {count} Effects"
+                    copy_label = QCoreApplication.translate("LightBlockWidget", "Copy {0} Effects").format(count)
 
         copy_action = menu.addAction(copy_label)
         copy_action.triggered.connect(self.copy_effect)
 
         menu.addSeparator()
 
-        save_riff_action = menu.addAction("Save as Riff...")
+        save_riff_action = menu.addAction(QCoreApplication.translate(
+            "LightBlockWidget",
+            "Save as Riff..."))
         save_riff_action.triggered.connect(self.save_as_riff)
 
         menu.addSeparator()
 
         # Dynamic delete label based on selection count
-        delete_label = "Delete Entire Effect"
+        delete_label = QCoreApplication.translate("LightBlockWidget", "Delete Entire Effect")
         if self._is_multi_selected:
             shows_tab = self._get_shows_tab()
             if shows_tab and hasattr(shows_tab, 'selection_manager'):
                 count = shows_tab.selection_manager.get_selection_count()
                 if count > 1:
-                    delete_label = f"Delete {count} Effects"
+                    delete_label = QCoreApplication.translate("LightBlockWidget", "Delete {0} Effects").format(count)
 
         delete_action = menu.addAction(delete_label)
         delete_action.triggered.connect(self._delete_effect_or_selection)
@@ -2220,8 +2168,10 @@ class LightBlockWidget(QWidget):
         if not riff_library:
             from PyQt6.QtWidgets import QMessageBox
             QMessageBox.warning(
-                self, "Error",
-                "Riff library not available. Cannot save riff."
+                self, QCoreApplication.translate("LightBlockWidget", "Error"),
+                QCoreApplication.translate(
+                    "LightBlockWidget",
+                    "Riff library not available. Cannot save riff.")
             )
             return
 
@@ -2250,8 +2200,8 @@ class LightBlockWidget(QWidget):
         # Show input dialog
         name, ok = QInputDialog.getText(
             self,
-            "Set Effect Name",
-            "Enter name for this effect block:",
+            QCoreApplication.translate("LightBlockWidget", "Set Effect Name"),
+            QCoreApplication.translate("LightBlockWidget", "Enter name for this effect block:"),
             text=current_name
         )
 
@@ -2274,6 +2224,7 @@ class LightBlockWidget(QWidget):
             flash_locked(self)
             return
         dialog = None
+        before = sublane_block.to_dict()
 
         if sublane_type == "dimmer":
             from .dimmer_block_dialog import DimmerBlockDialog
@@ -2287,7 +2238,7 @@ class LightBlockWidget(QWidget):
                                        color_wheel_options=color_wheel_options,
                                        parent=self,
                                        song=self._find_owning_song(),
-                                       has_rgb=self._group_has_rgb())
+                                       has_rgb=self._target_has_rgb())
         elif sublane_type == "movement":
             from .movement_block_dialog import MovementBlockDialog
             # Pass config for spot selection
@@ -2298,8 +2249,8 @@ class LightBlockWidget(QWidget):
             dialog = SpecialBlockDialog(sublane_block, parent=self)
 
         if dialog and dialog.exec():
-            # Mark effect as modified since sublane was changed
-            self._mark_hand_edit()
+            if sublane_block.to_dict() != before:
+                self._mark_hand_edit()
             self.update_display()
             if sublane_type == "colour":
                 # EDIT PALETTE re-resolves every role-tagged colour block
@@ -2343,46 +2294,29 @@ class LightBlockWidget(QWidget):
         song = self._find_owning_song()
         return bool(song is not None and getattr(song, "locked", False))
 
-    def _group_has_rgb(self) -> bool:
-        """Whether the lane's fixtures have RGB channels (True when the
-        group cannot be resolved, so the colour editor never locks)."""
-        try:
-            if not self.lane_widget or not self.lane_widget.config:
-                return True
-            group_name = self.lane_widget.lane.fixture_group
-            group = self.lane_widget.config.groups.get(group_name)
-            if group is None:
-                return True
-            from utils.fixture_utils import group_has_rgb
-            return group_has_rgb(group.fixtures)
-        except Exception:
-            return True
+    def _target_fixtures(self) -> list:
+        """The fixtures the lane drives (empty without a config)."""
+        config = self.lane_widget.config if self.lane_widget else None
+        if not config:
+            return []
+        from utils.target_resolver import resolve_targets_unique
+        return resolve_targets_unique(
+            self.lane_widget.lane.fixture_targets, config)
+
+    def _target_has_rgb(self) -> bool:
+        """Whether the lane's fixtures have RGB channels (True without
+        fixtures, so the colour editor never locks)."""
+        from utils.fixture_utils import group_has_rgb
+        return group_has_rgb(self._target_fixtures())
 
     def _get_color_wheel_options(self):
-        """Get color wheel options from fixture group if available.
+        """Colour wheel slots of the lane's fixtures.
 
         Returns:
             List of (name, dmx_value, hex_color) tuples, or empty list
         """
-        try:
-            # Check if we have access to config through lane_widget
-            if not self.lane_widget or not self.lane_widget.config:
-                return []
-
-            # Get fixture group
-            group_name = self.lane_widget.lane.fixture_group
-            if group_name not in self.lane_widget.config.groups:
-                return []
-
-            group = self.lane_widget.config.groups[group_name]
-
-            # Get color wheel options from fixtures
-            from utils.fixture_utils import get_color_wheel_options
-            return get_color_wheel_options(group.fixtures)
-
-        except Exception:
-            # If anything goes wrong, just return empty list
-            return []
+        from utils.fixture_utils import get_color_wheel_options
+        return get_color_wheel_options(self._target_fixtures())
 
     def _delete_sublane_block(self, sublane_type: str, sublane_block):
         """Delete a specific sublane block.
@@ -2468,15 +2402,20 @@ class LightBlockWidget(QWidget):
         menu = QMenu(self)
         count = len(hits)
         if count == 0:
-            empty = menu.addAction("No blocks in selection")
+            empty = menu.addAction(QCoreApplication.translate(
+                "LightBlockWidget",
+                "No blocks in selection"))
             empty.setEnabled(False)
         else:
-            label = "Delete Block" if count == 1 else f"Delete {count} Blocks"
+            if count == 1:
+                label = QCoreApplication.translate("LightBlockWidget", "Delete Block")
+            else:
+                label = QCoreApplication.translate("LightBlockWidget", "Delete {0} Blocks").format(count)
             delete = menu.addAction(label)
             delete.triggered.connect(lambda: self._bulk_delete_sublane_blocks(hits))
             delete.setEnabled(not self._locked())
             menu.addSeparator()
-            cancel = menu.addAction("Cancel")
+            cancel = menu.addAction(QCoreApplication.translate("LightBlockWidget", "Cancel"))
             cancel.triggered.connect(lambda: None)
         menu.exec(global_pos)
 
@@ -2534,7 +2473,7 @@ class LightBlockWidget(QWidget):
                     return
 
         # Fall back to single block copy
-        copy_effect(self.block)
+        copy_effect(self.block, self.lane_widget)
 
     def _get_shows_tab(self):
         """Get the ShowsTab parent widget if available."""

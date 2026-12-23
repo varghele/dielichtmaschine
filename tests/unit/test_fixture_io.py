@@ -120,7 +120,7 @@ class TestCsvRoundTrip:
         assert f.name == "LED Par 64"
         assert f.available_modes == [FixtureMode(name="Default", channels=1)]
         assert f.type == "PAR"
-        assert f.group == ""
+        assert f.groups == []
 
     def test_bad_row_reports_file_and_line(self, tmp_path):
         path = tmp_path / "venue.csv"
@@ -217,6 +217,14 @@ class TestJsonRoundTrip:
             'lighting_role': "key",
             'export_intensity': 200,
         }
+
+    def test_invert_flags_and_calibration(self, rig_config, tmp_path):
+        head = rig_config.fixtures[0]
+        head.invert_pan = head.invert_tilt = True
+        head.calibration = {"focus": 132}
+        path = str(tmp_path / "rig.json")
+        write_fixture_list_json(path, rig_config)
+        assert read_fixture_list_json(path)[0] == rig_config.fixtures
 
     def test_definitions_deduplicated(self, rig_config, tmp_path):
         import json
@@ -356,6 +364,11 @@ class TestApplyFixtureList:
         assert front.color == "#112233"
         assert front.lighting_role == "key"
         assert len(front.fixtures) == 4
+
+    def test_append_keeps_groups_that_wait_for_fixtures(self, rig_config):
+        rig_config.groups["Later"] = FixtureGroup("Later", [])
+        apply_fixture_list(rig_config, [make_fixture("New 1", group="Rear")])
+        assert sorted(rig_config.groups) == ["Front", "Later", "Rear"]
 
     def test_append_to_empty_config(self):
         config = Configuration()

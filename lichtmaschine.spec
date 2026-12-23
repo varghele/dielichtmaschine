@@ -11,9 +11,25 @@ at Lichtmaschine.exe. Registering that association is an installer's job
 installer yet, so association is set up manually until one exists.
 """
 
+import glob
 import os
 
+from PyQt6.QtCore import QLibraryInfo
+
 project_root = os.path.abspath(SPECPATH)
+
+# The compiled catalogs of the interface, as far as they were built on
+# this machine (scripts/update_translations.py), and for each language Qt's
+# own one, which has the texts of the standard buttons.
+translations = [
+    (path, 'translations')
+    for path in glob.glob(os.path.join(project_root, 'translations', '*.qm'))]
+_qt_translations = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+for _ts in glob.glob(os.path.join(project_root, 'translations', '*.ts')):
+    _language = os.path.splitext(os.path.basename(_ts))[0].split('_', 1)[1]
+    translations.append((os.path.join(_qt_translations,
+                                      f'qtbase_{_language}.qm'),
+                         'PyQt6/Qt6/translations'))
 
 a = Analysis(
     ['main.py'],
@@ -47,6 +63,7 @@ a = Analysis(
         # generator scripts stay out of the bundle.
         ('demos/rigs', 'demos/rigs'),
         ('demos/shows', 'demos/shows'),
+        *translations,
     ],
     hiddenimports=[
         'visualizer',
@@ -76,7 +93,6 @@ a = Analysis(
         'gui.tabs.configuration_tab',
         'gui.tabs.fixtures_tab',
         'gui.tabs.shows_tab',
-        'gui.tabs.shows_tab_timeline',
         'gui.tabs.stage_tab',
         'gui.tabs.structure_tab',
         # keyring finds its backend at runtime (GDTF Share password
@@ -85,7 +101,8 @@ a = Analysis(
     ],
     hookspath=[],
     hooksconfig={},
-    runtime_hooks=[],
+    # The app finds its own libportaudio on Linux.
+    runtime_hooks=['scripts/pyinstaller/rth_bundled_libs.py'],
     # Test deps the runtime doesn't need. requirements.txt installs pytest
     # for the CI test step; PyInstaller picks it up via static analysis
     # otherwise. Excluding keeps the bundle ~5-10 MB smaller.

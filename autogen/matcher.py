@@ -5,14 +5,14 @@ dual-criteria scoring (Section 5, Steps 4-7) from the theory.
 """
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Set, Tuple
 
 from audio.spectral_analysis import SectionAnalysis
 from rudiments.rudiment import (
-    Rudiment, RudimentType, EnvelopeCategory, CycleMode,
+    Rudiment, EnvelopeCategory, CycleMode,
 )
-from rudiments.registry import get_intensity_rudiments, get_movement_rudiments
+from rudiments.registry import get_intensity_rudiments
 
 
 @dataclass
@@ -330,51 +330,6 @@ def match_rudiments_to_section(
     # Sort by total score descending
     scores = dict(sorted(scores.items(), key=lambda x: x[1].total_score, reverse=True))
     return scores
-
-
-def select_groove_and_fill(
-    section: SectionAnalysis,
-    bpm: float,
-    config: Optional[AutogenConfig] = None,
-    previous_section_rudiments: Optional[Dict[str, str]] = None,
-    section_type: str = "generic",
-    previous_section_type: Optional[str] = None,
-) -> Tuple[str, str]:
-    """Select groove and fill rudiments for a section.
-
-    The groove is the highest-scoring rudiment. The fill is the
-    highest-scoring rudiment with higher flux than the groove.
-
-    Returns:
-        (groove_rudiment_name, fill_rudiment_name)
-    """
-    if config is None:
-        config = AutogenConfig()
-
-    scores = match_rudiments_to_section(
-        section, bpm,
-        previous_section_rudiments=previous_section_rudiments,
-        section_type=section_type,
-        previous_section_type=previous_section_type,
-        config=config,
-    )
-
-    intensity_rudiments = get_intensity_rudiments()
-
-    # Groove = highest scoring
-    groove_name = next(iter(scores))
-    groove_flux = intensity_rudiments[groove_name].average_flux
-
-    # Fill = highest scoring with higher flux than groove
-    fill_name = groove_name  # Fallback
-    for name, ms in scores.items():
-        if name == groove_name:
-            continue
-        if intensity_rudiments[name].average_flux > groove_flux:
-            fill_name = name
-            break
-
-    return groove_name, fill_name
 
 
 

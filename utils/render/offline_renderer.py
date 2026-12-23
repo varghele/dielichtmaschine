@@ -1,6 +1,7 @@
 # utils/render/offline_renderer.py
 # Headless offline rendering of shows to MP4 video files
 
+import logging
 import os
 import subprocess
 import numpy as np
@@ -10,13 +11,15 @@ from typing import Dict, List, Optional, Callable, Any
 import moderngl
 import glm
 
-from config.models import Configuration, Song
+from config.models import Configuration, Song, audible_lanes
 from utils import user_warnings
-from utils.fixture_utils import load_fixture_definitions_from_qlc
+from utils.audio_bundle import resolve_audio_file
 from utils.target_resolver import resolve_targets_unique
 from utils.artnet.dmx_manager import DMXManager
 from utils.render.camera_presets import CAMERA_PRESETS
 from timeline.song_structure import SongStructure
+
+logger = logging.getLogger(__name__)
 
 
 class OfflineRenderer:
@@ -77,7 +80,7 @@ class OfflineRenderer:
                 return False
 
             total_frames = int(duration * self.fps)
-            print(f"Rendering {self.show.name}: {duration:.1f}s, {total_frames} frames at {self.fps}fps")
+            logger.info(f"Rendering {self.show.name}: {duration:.1f}s, {total_frames} frames at {self.fps}fps")
 
             # Initialize OpenGL context and renderers
             self._init_gl_context()
@@ -102,7 +105,7 @@ class OfflineRenderer:
             try:
                 for frame_idx in range(total_frames):
                     if self._cancelled:
-                        print("Render cancelled")
+                        logger.info("Render cancelled")
                         ffmpeg_proc.stdin.close()
                         ffmpeg_proc.terminate()
                         return False
@@ -145,7 +148,7 @@ class OfflineRenderer:
                     return False
 
                 self._report_progress(total_frames, total_frames, "Done!")
-                print(f"Render complete: {self.output_path}")
+                logger.info(f"Render complete: {self.output_path}")
                 return True
 
             except BrokenPipeError:
@@ -154,8 +157,7 @@ class OfflineRenderer:
 
         except Exception as e:
             user_warnings.warn(f"Render failed: {e}", category="render")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Render failed")
             return False
 
         finally:
@@ -302,7 +304,7 @@ class OfflineRenderer:
             )
             size_mb = os.path.getsize(output_path) / 1e6
             self._report_progress(total_frames, total_frames, "Done!")
-            print(f"GIF complete: {output_path}  ({len(p_frames)} frames, {out_w}x{out_h}, "
+            logger.info(f"GIF complete: {output_path}  ({len(p_frames)} frames, {out_w}x{out_h}, "
                   f"{colors} colors, {size_mb:.1f} MB)")
             return True
         finally:
@@ -366,9 +368,7 @@ class OfflineRenderer:
         self._light_lanes = []
 
         if self.show.timeline_data:
-            for lane in self.show.timeline_data.lanes:
-                if lane.muted:
-                    continue
+            for lane in audible_lanes(self.show.timeline_data.lanes):
                 targets = getattr(lane, 'fixture_targets', [])
                 if not targets and hasattr(lane, 'fixture_group') and lane.fixture_group:
                     targets = [lane.fixture_group]
@@ -488,10 +488,11 @@ class OfflineRenderer:
             return None
 
         audio_file = self.show.timeline_data.audio_file_path
-        if os.path.isabs(audio_file) and os.path.exists(audio_file):
-            return audio_file
+        path = resolve_audio_file(audio_file, self.config.audio_bundle_dir())
+        if path:
+            return path
 
-        # Relative path — look in shows_directory/audiofiles/
+        # Legacy projects: a file left in shows_directory/audiofiles/
         if self.config.shows_directory:
             path = os.path.join(self.config.shows_directory, "audiofiles", audio_file)
             if os.path.exists(path):
@@ -538,7 +539,7 @@ class OfflineRenderer:
 
         cmd.append(self.output_path)
 
-        print(f"Starting FFmpeg: {' '.join(cmd[:10])}...")
+        logger.info(f"Starting FFmpeg: {' '.join(cmd[:10])}...")
         # stderr goes to DEVNULL to prevent pipe buffer filling up and blocking FFmpeg
         return subprocess.Popen(
             cmd,

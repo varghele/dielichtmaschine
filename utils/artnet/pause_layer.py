@@ -32,7 +32,7 @@ from typing import Callable, Dict, Optional
 from utils.position_presets import compute_presets
 
 from .arbiter import Frame
-from .dmx_manager import rgb_to_color_wheel
+from .dmx_manager import channel_map_of, rgb_to_color_wheel
 from .live_layer import _hex_to_rgb, aim_fixture_at_position
 
 WARM_WHITE_RGB = (255, 190, 120)
@@ -123,7 +123,7 @@ class PauseLookLayer:
                     group = groups.get(group_name)
                     for fixture in (getattr(group, "fixtures", None)
                                     or []):
-                        fixture_map = self._fixture_maps.get(fixture.name)
+                        fixture_map = channel_map_of(self._fixture_maps, fixture)
                         if fixture_map is not None:
                             self._colour_fixture(_write, fixture_map, rgb,
                                                  level)
@@ -135,7 +135,7 @@ class PauseLookLayer:
                     group = groups.get(group_name)
                     for fixture in (getattr(group, "fixtures", None)
                                     or []):
-                        fixture_map = self._fixture_maps.get(fixture.name)
+                        fixture_map = channel_map_of(self._fixture_maps, fixture)
                         if fixture_map is not None:
                             aim_fixture_at_position(
                                 _write, config, presets_by_id,
@@ -184,5 +184,6 @@ class PauseLookLayer:
                 or fixture_map.blue_channels):
             write(fixture_map, fixture_map.color_wheel_channels,
                   rgb_to_color_wheel(red, green, blue))
-        shutter = 0 if level <= 0 and rgb == (0, 0, 0) else 255
-        write(fixture_map, fixture_map.strobe_channels, shutter)
+        dark = level <= 0 and rgb == (0, 0, 0)
+        for offset, value in fixture_map.shutter_open.items():
+            write(fixture_map, [offset], 0 if dark else value)

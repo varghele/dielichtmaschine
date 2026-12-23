@@ -242,10 +242,11 @@ def compact_serialize(data: dict) -> dict:
 def expand_compact(data: dict) -> dict:
     """Expand compact format back to inline format for loading.
 
-    Entry point for load. If no block_defs key exists, returns data unchanged
-    (backward compatibility with old format).
+    Entry point for load. Without either template table the data is in the
+    old inline format and returned unchanged. A file whose effect blocks are
+    all empty has light_block_defs only.
     """
-    if 'block_defs' not in data:
+    if 'block_defs' not in data and 'light_block_defs' not in data:
         return data
 
     data = deepcopy(data)
@@ -300,8 +301,6 @@ def expand_compact(data: dict) -> dict:
                         'riff_source': lb_template.get('riff_source'),
                         'riff_version': lb_template.get('riff_version'),
                         'provenance': entry.get('provenance', ''),
-                        'duration': round(abs_end - abs_start, 6),
-                        'parameters': {},
                     }
 
                     # Expand sublane refs to full inline dicts

@@ -5,8 +5,10 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QGroupBox, QSlider, QDoubleSpinBox, QSpinBox,
                              QLabel, QDialogButtonBox, QCheckBox, QComboBox,
                              QScrollArea, QWidget, QFrame)
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import DimmerBlock
+from gui.dialog_buttons import dialog_buttons
+from timeline_ui.dialog_values import link_slider, write_changes
 
 
 class DimmerBlockDialog(QDialog):
@@ -22,12 +24,13 @@ class DimmerBlockDialog(QDialog):
         super().__init__(parent)
         self.block = block
 
-        self.setWindowTitle("Edit Dimmer Block")
+        self.setWindowTitle(QCoreApplication.translate("DimmerBlockDialog", "Edit Dimmer Block"))
         self.setMinimumWidth(450)
         self.setMinimumHeight(550)
 
         self.setup_ui()
         self.load_current_values()
+        self._opened_with = self._shown_values()
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
@@ -40,57 +43,65 @@ class DimmerBlockDialog(QDialog):
         layout = QVBoxLayout(scroll_widget)
 
         # Timing info (read-only display)
-        timing_group = QGroupBox("Timing")
+        timing_group = QGroupBox(QCoreApplication.translate("DimmerBlockDialog", "Timing"))
         timing_layout = QFormLayout()
 
         self.start_label = QLabel()
         self.end_label = QLabel()
         self.duration_label = QLabel()
-        timing_layout.addRow("Start:", self.start_label)
-        timing_layout.addRow("End:", self.end_label)
-        timing_layout.addRow("Duration:", self.duration_label)
+        timing_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Start:"), self.start_label)
+        timing_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "End:"), self.end_label)
+        timing_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Duration:"), self.duration_label)
 
         timing_group.setLayout(timing_layout)
         layout.addWidget(timing_group)
 
         # Effect group
-        effect_group = QGroupBox("Effect")
+        effect_group = QGroupBox(QCoreApplication.translate("DimmerBlockDialog", "Effect"))
         effect_layout = QFormLayout()
 
         # Effect type selector
         self.effect_type_combo = QComboBox()
         self.effect_type_combo.addItems(["static", "stroke", "throb", "ping_pong", "chase", "wave", "waterfall", "fill", "random_stroke", "sparkle", "pulse", "strobe", "fade", "cascade", "heartbeat"])
-        effect_layout.addRow("Effect Type:", self.effect_type_combo)
+        effect_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Effect Type:"), self.effect_type_combo)
 
         # Effect speed selector
         self.effect_speed_combo = QComboBox()
         self.effect_speed_combo.addItems(["1/16", "1/8", "1/4", "1/2", "1", "2", "4", "8", "16"])
         self.effect_speed_combo.setCurrentText("1")
-        effect_layout.addRow("Speed:", self.effect_speed_combo)
+        effect_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Speed:"), self.effect_speed_combo)
 
         # Direction selector (waterfall, fade)
         self.direction_combo = QComboBox()
         self.direction_combo.addItems(["down", "up", "in", "out"])
-        self.direction_label = QLabel("Direction:")
+        self.direction_label = QLabel(QCoreApplication.translate("DimmerBlockDialog", "Direction:"))
         effect_layout.addRow(self.direction_label, self.direction_combo)
 
         # Chase scope selector (chase)
         self.chase_scope_combo = QComboBox()
         self.chase_scope_combo.addItems(["fixture", "global"])
-        self.chase_scope_label = QLabel("Scope:")
+        self.chase_scope_label = QLabel(QCoreApplication.translate("DimmerBlockDialog", "Scope:"))
         self.chase_scope_combo.setToolTip(
-            "fixture: each fixture animates independently\n"
-            "global: all fixtures treated as one continuous chain"
+            QCoreApplication.translate(
+                "DimmerBlockDialog",
+                "fixture: each fixture animates independently\n"
+                "global: all fixtures treated as one continuous chain")
         )
         effect_layout.addRow(self.chase_scope_label, self.chase_scope_combo)
 
         # Phase offset per fixture (pulse)
-        self.phase_offset_check = QCheckBox("Spread phase across fixtures")
+        self.phase_offset_check = QCheckBox(QCoreApplication.translate(
+            "DimmerBlockDialog",
+            "Spread phase across fixtures"))
         self.phase_offset_check.setToolTip(
-            "When enabled, each fixture gets a phase offset\n"
-            "creating a wave-like breathing effect across the group"
+            QCoreApplication.translate(
+                "DimmerBlockDialog",
+                "When enabled, each fixture gets a phase offset\n"
+                "creating a wave-like breathing effect across the group")
         )
-        self.phase_offset_label = QLabel("Phase Offset:")
+        self.phase_offset_label = QLabel(QCoreApplication.translate(
+            "DimmerBlockDialog",
+            "Phase Offset:"))
         effect_layout.addRow(self.phase_offset_label, self.phase_offset_check)
 
         # Build fraction (cascade)
@@ -98,8 +109,12 @@ class DimmerBlockDialog(QDialog):
         self.build_fraction_spin.setRange(0.1, 0.95)
         self.build_fraction_spin.setSingleStep(0.05)
         self.build_fraction_spin.setValue(0.7)
-        self.build_fraction_spin.setToolTip("Portion of block spent building (rest is release)")
-        self.build_fraction_label = QLabel("Build Fraction:")
+        self.build_fraction_spin.setToolTip(QCoreApplication.translate(
+            "DimmerBlockDialog",
+            "Portion of block spent building (rest is release)"))
+        self.build_fraction_label = QLabel(QCoreApplication.translate(
+            "DimmerBlockDialog",
+            "Build Fraction:"))
         effect_layout.addRow(self.build_fraction_label, self.build_fraction_spin)
 
         # Connect effect type change to show/hide rudiment-specific controls
@@ -109,7 +124,7 @@ class DimmerBlockDialog(QDialog):
         layout.addWidget(effect_group)
 
         # Intensity group
-        intensity_group = QGroupBox("Intensity")
+        intensity_group = QGroupBox(QCoreApplication.translate("DimmerBlockDialog", "Intensity"))
         intensity_layout = QFormLayout()
 
         # Intensity slider
@@ -122,7 +137,7 @@ class DimmerBlockDialog(QDialog):
         self.intensity_spinbox.valueChanged.connect(self.intensity_slider.setValue)
         intensity_widget.addWidget(self.intensity_slider, 1)
         intensity_widget.addWidget(self.intensity_spinbox)
-        intensity_layout.addRow("Intensity:", intensity_widget)
+        intensity_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Intensity:"), intensity_widget)
 
         # Percentage label
         self.intensity_percent_label = QLabel("100%")
@@ -135,11 +150,13 @@ class DimmerBlockDialog(QDialog):
         layout.addWidget(intensity_group)
 
         # Strobe group
-        strobe_group = QGroupBox("Strobe")
+        strobe_group = QGroupBox(QCoreApplication.translate("DimmerBlockDialog", "Strobe"))
         strobe_layout = QFormLayout()
 
         # Strobe enable checkbox
-        self.strobe_enabled = QCheckBox("Enable Strobe")
+        self.strobe_enabled = QCheckBox(QCoreApplication.translate(
+            "DimmerBlockDialog",
+            "Enable Strobe"))
         self.strobe_enabled.toggled.connect(self._on_strobe_toggled)
         strobe_layout.addRow(self.strobe_enabled)
 
@@ -151,21 +168,16 @@ class DimmerBlockDialog(QDialog):
         self.strobe_spinbox.setRange(0.0, 20.0)
         self.strobe_spinbox.setSingleStep(0.5)
         self.strobe_spinbox.setSuffix(" Hz")
-        self.strobe_slider.valueChanged.connect(
-            lambda v: self.strobe_spinbox.setValue(v / 10.0)
-        )
-        self.strobe_spinbox.valueChanged.connect(
-            lambda v: self.strobe_slider.setValue(int(v * 10))
-        )
+        link_slider(self.strobe_slider, self.strobe_spinbox, 10)
         strobe_widget.addWidget(self.strobe_slider, 1)
         strobe_widget.addWidget(self.strobe_spinbox)
-        strobe_layout.addRow("Speed:", strobe_widget)
+        strobe_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Speed:"), strobe_widget)
 
         strobe_group.setLayout(strobe_layout)
         layout.addWidget(strobe_group)
 
         # Iris group (for fixtures with iris)
-        iris_group = QGroupBox("Iris")
+        iris_group = QGroupBox(QCoreApplication.translate("DimmerBlockDialog", "Iris"))
         iris_layout = QFormLayout()
 
         iris_widget = QHBoxLayout()
@@ -177,7 +189,7 @@ class DimmerBlockDialog(QDialog):
         self.iris_spinbox.valueChanged.connect(self.iris_slider.setValue)
         iris_widget.addWidget(self.iris_slider, 1)
         iris_widget.addWidget(self.iris_spinbox)
-        iris_layout.addRow("Opening:", iris_widget)
+        iris_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Opening:"), iris_widget)
 
         # Percentage label
         self.iris_percent_label = QLabel("100%")
@@ -197,13 +209,8 @@ class DimmerBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons (outside scroll area)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     def _on_effect_type_changed(self, effect_type):
@@ -242,7 +249,7 @@ class DimmerBlockDialog(QDialog):
         self.strobe_slider.setEnabled(enabled)
         self.strobe_spinbox.setEnabled(enabled)
         if not enabled:
-            self.strobe_slider.setValue(0)
+            self.strobe_spinbox.setValue(0)
 
     def load_current_values(self):
         """Load current block values into the dialog."""
@@ -256,7 +263,9 @@ class DimmerBlockDialog(QDialog):
         self.effect_type_combo.setCurrentText(self.block.effect_type)
         self.effect_speed_combo.setCurrentText(self.block.effect_speed)
 
-        # Rudiment-specific parameters
+        # Rudiment-specific parameters. First their controls: the effect
+        # decides which directions there are to choose from.
+        self._on_effect_type_changed(self.block.effect_type)
         direction = getattr(self.block, 'direction', 'down')
         self.direction_combo.setCurrentText(direction)
         chase_scope = getattr(self.block, 'chase_scope', 'fixture')
@@ -265,9 +274,6 @@ class DimmerBlockDialog(QDialog):
         self.phase_offset_check.setChecked(phase_offset)
         build_fraction = getattr(self.block, 'build_fraction', 0.7)
         self.build_fraction_spin.setValue(build_fraction)
-
-        # Trigger visibility update
-        self._on_effect_type_changed(self.block.effect_type)
 
         # Intensity
         self.intensity_slider.setValue(int(self.block.intensity))
@@ -283,28 +289,22 @@ class DimmerBlockDialog(QDialog):
         # Iris
         self.iris_slider.setValue(int(self.block.iris))
 
+    def _shown_values(self) -> dict:
+        """The block's fields as the dialog shows them now."""
+        return {
+            "effect_type": self.effect_type_combo.currentText(),
+            "effect_speed": self.effect_speed_combo.currentText(),
+            "direction": self.direction_combo.currentText(),
+            "chase_scope": self.chase_scope_combo.currentText(),
+            "phase_offset_per_fixture": self.phase_offset_check.isChecked(),
+            "build_fraction": self.build_fraction_spin.value(),
+            "intensity": float(self.intensity_spinbox.value()),
+            "strobe_speed": (self.strobe_spinbox.value()
+                             if self.strobe_enabled.isChecked() else 0.0),
+            "iris": float(self.iris_spinbox.value()),
+        }
+
     def accept(self):
-        """Save parameters to block and close."""
-        # Effect parameters
-        self.block.effect_type = self.effect_type_combo.currentText()
-        self.block.effect_speed = self.effect_speed_combo.currentText()
-
-        # Rudiment-specific parameters
-        self.block.direction = self.direction_combo.currentText()
-        self.block.chase_scope = self.chase_scope_combo.currentText()
-        self.block.phase_offset_per_fixture = self.phase_offset_check.isChecked()
-        self.block.build_fraction = self.build_fraction_spin.value()
-
-        # Intensity
-        self.block.intensity = float(self.intensity_spinbox.value())
-
-        # Strobe
-        if self.strobe_enabled.isChecked():
-            self.block.strobe_speed = self.strobe_spinbox.value()
-        else:
-            self.block.strobe_speed = 0.0
-
-        # Iris
-        self.block.iris = float(self.iris_spinbox.value())
-
+        """Save what was changed to the block and close."""
+        write_changes(self.block, self._opened_with, self._shown_values())
         super().accept()

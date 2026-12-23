@@ -22,7 +22,7 @@ Anatomy (top to bottom):
   the centre editor and sibling tabs stay in sync.
 - the centre song editor (28px padding, 28px gaps): the song title row
   (name in condensed display caps, the mono meta line "120.0 BPM . 4/4
-  . 48 BARS . 01:33", RENAME SONG / DELETE outline chips), the "PARTS"
+  . 48 BARS . 01:33" under it, RENAME / DELETE outline chips), the "PARTS"
   caption over the horizontal strip of 190px part cards (3px top bar +
   tint in the part color, clickable "INSTANT ." transition chips
   between the cards, a dashed 44x44 add tile at the end), then the
@@ -58,6 +58,7 @@ title row, the stat tiles, the grid caption, the timelines and the
 status strip.
 """
 
+import logging
 import os
 import re
 import csv
@@ -65,13 +66,12 @@ import zlib
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QWidget, QLabel,
                              QPushButton, QComboBox, QScrollArea, QFrame,
                              QLineEdit, QSpinBox, QDoubleSpinBox, QColorDialog,
-                             QMessageBox, QSplitter, QInputDialog, QSlider,
+                             QMessageBox, QInputDialog, QSlider,
                              QGridLayout, QButtonGroup,
-                             QSizePolicy, QMenu, QFileDialog, QProgressDialog)
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QRectF, QPointF, QMimeData
-from PyQt6.QtGui import (QPainter, QColor, QPen, QBrush, QFont, QAction,
+                             QSizePolicy, QMenu, QFileDialog)
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer, pyqtSignal, QMimeData
+from PyQt6.QtGui import (QPainter, QColor, QFont, QAction,
                          QFontMetrics, QDrag, QCursor)
-import shutil
 
 
 # Drag-and-drop contract for reordering song parts: the payload is the
@@ -81,31 +81,19 @@ PART_MIME_TYPE = "application/x-lichtmaschine-part"
 SETLIST_MIME_TYPE = "application/x-lichtmaschine-setlist-entry"
 from config.models import (Configuration, Song, ShowPart, TimelineData,
                            SetlistEntry)
+from gui.group_palette import GROUP_PALETTE
+from gui.theme_style import active_tokens, bind_style, ink_on, unbind_style
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
+from gui.ui_metrics import ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT
 from gui.widgets.chip import Chip
 from timeline.song_structure import SongStructure
 from utils import user_warnings
+from utils.audio_bundle import (bundle_audio_file, bundled_audio_of,
+                                delete_unused_audio, resolve_audio_file)
 from timeline_ui import AudioLaneWidget, MasterTimelineContainer, TimelineGrid
 from .base_tab import BaseTab
 
-
-def _active_tokens() -> dict:
-    """The token dict of the theme currently applied to the app.
-
-    The applied stylesheet is the only reliable record of the active
-    theme (ThemeManager.apply deliberately doesn't persist), so sniff
-    it: the light theme's window color is unique to light. Falls back
-    to dark. Same trick as gui/tabs/fixtures_tab.py.
-    """
-    from PyQt6.QtWidgets import QApplication
-    from gui.theme_tokens import THEMES
-
-    app = QApplication.instance()
-    qss = app.styleSheet() if app is not None else ""
-    light = THEMES.get("light")
-    if light is not None and light["window"] in qss:
-        return light
-    return THEMES["dark"]
+logger = logging.getLogger(__name__)
 
 
 def format_clock(seconds: float) -> str:
@@ -116,27 +104,47 @@ def format_clock(seconds: float) -> str:
 
 def energy_words(relative_energy: float) -> str:
     """'0.82 HIGH' - the reference's Energy read-out."""
-    band = ("HIGH" if relative_energy >= 0.66
-            else "MID" if relative_energy >= 0.33 else "LOW")
+    if relative_energy >= 0.66:
+        band = QCoreApplication.translate("StructureTab", "HIGH")
+    elif relative_energy >= 0.33:
+        band = QCoreApplication.translate("StructureTab", "MID")
+    else:
+        band = QCoreApplication.translate("StructureTab", "LOW")
     return f"{relative_energy:.2f} {band}"
+
+
+def _width_for_texts(button, floor: int, labels) -> int:
+    """Fixed width for a button whose label switches between ``labels``,
+    given as (english_source, shown_text) pairs.
+
+    ``floor`` is the width tuned for the English labels. A translation
+    that renders wider than the widest English label adds the
+    difference instead of clipping inside the fixed rect (CLAUDE.md
+    glyph rule); with English, or a shorter translation, the width
+    stays exactly ``floor``.
+    """
+    button.ensurePolished()
+    metrics = button.fontMetrics()
+    english = max(metrics.horizontalAdvance(src) for src, _ in labels)
+    shown = max(metrics.horizontalAdvance(text) for _, text in labels)
+    return floor + max(0, shown - english)
 
 
 def contrast_words(spectral_contrast: float) -> str:
     """'0.64 RICH' - the reference's Contrast read-out."""
-    band = "RICH" if spectral_contrast >= 0.5 else "FLAT"
+    if spectral_contrast >= 0.5:
+        band = QCoreApplication.translate("StructureTab", "RICH")
+    else:
+        band = QCoreApplication.translate("StructureTab", "FLAT")
     return f"{spectral_contrast:.2f} {band}"
 
 
 def vocal_words(vocal_presence: float) -> str:
     """'PRESENT' / 'ABSENT' - the reference's Vocals read-out."""
-    return "PRESENT" if vocal_presence >= 0.5 else "ABSENT"
+    if vocal_presence >= 0.5:
+        return QCoreApplication.translate("StructureTab", "PRESENT")
+    return QCoreApplication.translate("StructureTab", "ABSENT")
 
-
-# Data-colour fallback palette for song colour edges: the group palette
-# the Auto / Stage / Live screens share (gui/tabs/live_tab.py
-# GROUP_PALETTE). Used when a song has no parts to borrow a colour from.
-SONG_COLOR_PALETTE = ("#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-                      "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299")
 
 _NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F",
                "F#", "G", "G#", "A", "A#", "B")
@@ -144,25 +152,41 @@ _NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F",
 # The six SongTrigger modes, in inspector segment order (mock collapses
 # to four; the model has six - all six stay honest, two rows of three
 # so nothing clips at the 340px inspector width).
-TRIGGER_MODES = (("manual", "MANUAL"), ("midi_pc", "MIDI PC"),
-                 ("midi_note", "MIDI NOTE"), ("mtc", "MTC"),
-                 ("smpte", "SMPTE"), ("follow", "FOLLOW"))
+# Labels are marked with QT_TRANSLATE_NOOP and translated where the
+# buttons are built (the protocol names MIDI / MTC / SMPTE stay as is).
+TRIGGER_MODES = (("manual", QT_TRANSLATE_NOOP("StructureTab", "MANUAL")),
+                 ("midi_pc", QT_TRANSLATE_NOOP("StructureTab", "MIDI PC")),
+                 ("midi_note", QT_TRANSLATE_NOOP("StructureTab", "MIDI NOTE")),
+                 ("mtc", "MTC"),
+                 ("smpte", "SMPTE"),
+                 ("follow", QT_TRANSLATE_NOOP("StructureTab", "FOLLOW")))
 
 # One-line mono hints for the trigger modes that carry no value editor.
+# Marked with QT_TRANSLATE_NOOP, translated where they are shown.
 TRIGGER_MODE_HINTS = {
-    "manual": "Started from the app",
-    "follow": "Chains after the previous song's pause look",
+    "manual": QT_TRANSLATE_NOOP("StructureTab", "Started from the app"),
+    "follow": QT_TRANSLATE_NOOP(
+        "StructureTab", "Chains after the previous song's pause look"),
 }
 
 # PauseLook.mode display texts, in mock dropdown order. Shared between
 # the rail's pause rows and the inspector's mode chip + menu.
+# Marked with QT_TRANSLATE_NOOP; pause_mode_text() translates them.
 PAUSE_MODE_TEXTS = {
-    "blackout": "Blackout",
-    "warm_white": "Warm white",
-    "scene": "Scene",
-    "hold_last": "Hold last look",
-    "ambient_loop": "Ambient loop",
+    "blackout": QT_TRANSLATE_NOOP("StructureTab", "Blackout"),
+    "warm_white": QT_TRANSLATE_NOOP("StructureTab", "Warm white"),
+    "scene": QT_TRANSLATE_NOOP("StructureTab", "Scene"),
+    "hold_last": QT_TRANSLATE_NOOP("StructureTab", "Hold last look"),
+    "ambient_loop": QT_TRANSLATE_NOOP("StructureTab", "Ambient loop"),
 }
+
+
+def pause_mode_text(mode: str) -> str:
+    """The display text of a PauseLook.mode (unknown modes verbatim)."""
+    text = PAUSE_MODE_TEXTS.get(mode)
+    if text is None:
+        return mode
+    return QCoreApplication.translate("StructureTab", text)
 
 # Loose HH:MM:SS:FF check for the MTC/SMPTE start-time field.
 TIMECODE_RE = re.compile(r"^\d{1,2}:\d{2}:\d{2}:\d{2}$")
@@ -179,7 +203,7 @@ def trigger_line(trigger) -> str:
     """The mono trigger read-out under a setlist song card."""
     mode = trigger.mode
     if mode == "follow":
-        return "Follows automatically"
+        return QCoreApplication.translate("StructureTab", "Follows automatically")
     if mode == "midi_pc":
         return f"PC#{trigger.value} · CH {trigger.channel}"
     if mode == "midi_note":
@@ -189,19 +213,19 @@ def trigger_line(trigger) -> str:
         # The timecode string is the trigger; fall back to the mode name
         # while the start time is still unset.
         return trigger.timecode or mode.upper()
-    return "Manual start"
+    return QCoreApplication.translate("StructureTab", "Manual start")
 
 
 def pause_look_line(pause) -> str:
     """The dashed pause row between two setlist cards."""
-    text = PAUSE_MODE_TEXTS.get(pause.mode, pause.mode)
+    text = pause_mode_text(pause.mode)
     if pause.mode == "warm_white":
         text = f"{text} {pause.level}%"
     elif pause.mode == "scene" and getattr(pause, "scene", ""):
         text = f"{text} · {pause.scene.split('/')[-1]}"
-    tail = ("until trigger" if pause.until == "trigger"
+    tail = (QCoreApplication.translate("StructureTab", "until trigger") if pause.until == "trigger"
             else f"{pause.duration_s:g}s")
-    return f"PAUSE LOOK · {text} · {tail}"
+    return QCoreApplication.translate("StructureTab", "PAUSE LOOK · {0} · {1}").format(text, tail)
 
 
 def song_edge_color(name: str, song=None) -> str:
@@ -213,7 +237,7 @@ def song_edge_color(name: str, song=None) -> str:
         if tint.isValid():
             return tint.name()
     index = zlib.crc32((name or "").encode("utf-8"))
-    return SONG_COLOR_PALETTE[index % len(SONG_COLOR_PALETTE)]
+    return GROUP_PALETTE[index % len(GROUP_PALETTE)]
 
 
 class StatTile(QFrame):
@@ -272,8 +296,9 @@ class MeterBar(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
                            QSizePolicy.Policy.Fixed)
         self._fraction = 0.0
-        self._track = QColor("#2d2d2d")
-        self._fill = QColor("#8d9299")
+        tokens = active_tokens()
+        self._track = QColor(tokens["meter_track"])
+        self._fill = QColor(tokens["meter_fill"])
 
     def set_state(self, fraction: float, track: str, fill: str) -> None:
         self._fraction = max(0.0, min(1.0, float(fraction)))
@@ -318,7 +343,7 @@ class AnalysisRow(QWidget):
         self.value_label.setFont(mono_font(9))
         layout.addWidget(self.value_label)
 
-        self._tokens = _active_tokens()
+        self._tokens = active_tokens()
         self._fraction = 0.0
         self._text = ""
         self._leading = False
@@ -396,7 +421,8 @@ class TimeSignatureWidget(QWidget):
 
         # Separator
         separator = QLabel("/")
-        separator.setStyleSheet("color: white;")
+        # Colour from the theme template (QLabel#TimeSignatureSeparator).
+        separator.setObjectName("TimeSignatureSeparator")
         layout.addWidget(separator)
 
         # Denominator spinbox
@@ -445,14 +471,14 @@ class ColorButton(QPushButton):
 
     def _pick_color(self):
         """Open color picker dialog."""
-        # Temporarily clear stylesheet to avoid affecting dialog
-        original_stylesheet = self.styleSheet()
-        self.setStyleSheet("")
+        # Temporarily clear the stylesheet so it cannot cascade into the
+        # dialog (a child of this button), then re-bind it.
+        build = unbind_style(self)
 
-        color = QColorDialog.getColor(self.current_color, self, "Select Color")
+        color = QColorDialog.getColor(self.current_color, self, QCoreApplication.translate("StructureTab", "Select Colour"))
 
-        # Restore stylesheet
-        self.setStyleSheet(original_stylesheet)
+        if build is not None:
+            bind_style(self, build)
 
         if color.isValid():
             self.current_color = color
@@ -461,25 +487,22 @@ class ColorButton(QPushButton):
 
     def _update_style(self):
         """Update button background to show current color and display hex value."""
-        # Calculate contrasting text color (black or white)
-        # Use luminance formula to determine if color is light or dark
-        r = self.current_color.red()
-        g = self.current_color.green()
-        b = self.current_color.blue()
-        luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-        text_color = "#000000" if luminance > 0.5 else "#FFFFFF"
+        text_color = ink_on(self.current_color)
 
         self.setText(self.current_color.name().upper())
-        self.setStyleSheet(f"""
+        fill = self.current_color.name()
+        # The fill and its contrast ink are DATA (the part colour); the
+        # borders are chrome and follow theme switches.
+        bind_style(self, lambda t: f"""
             QPushButton {{
-                background-color: {self.current_color.name()};
+                background-color: {fill};
                 color: {text_color};
-                border: 1px solid #666;
-                border-radius: 3px;
+                border: 1px solid {t['color_button_border']};
+                border-radius: 0;
                 font-weight: bold;
             }}
             QPushButton:hover {{
-                border: 2px solid #999;
+                border: 2px solid {t['color_button_border_hover']};
             }}
         """)
 
@@ -579,13 +602,13 @@ class PartCard(QWidget):
     def update_data(self, part: ShowPart, selected: bool,
                     playing: bool = False, tokens: dict = None) -> None:
         self.name_label.setText(part.name)
-        self.meta_label.setText(f"{part.num_bars} BARS · {part.signature}")
+        self.meta_label.setText(QCoreApplication.translate("StructureTab", "{0} BARS · {1}").format(part.num_bars, part.signature))
         self.bpm_label.setText(f"{part.bpm:.1f}")
         self.bpm_unit_label.setText(
             f"BPM · {getattr(part, 'duration', 0.0):.1f} s")
         self.check_label.setVisible(selected)
         self._apply_part_style(part.color, selected, playing,
-                               tokens or _active_tokens())
+                               tokens or active_tokens())
 
     def _apply_part_style(self, color: str, selected: bool,
                           playing: bool, tokens: dict) -> None:
@@ -687,7 +710,7 @@ class TransitionChip(Chip):
                          parent=parent)
         self.index = index
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Transition out of this part")
+        self.setToolTip(QCoreApplication.translate("StructureTab", "Transition out of this part"))
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -752,11 +775,11 @@ class SetlistSongCard(QWidget):
         self.title_label.setFont(title_font)
         top.addWidget(self.title_label)
         top.addStretch(1)
-        self.unlisted_tag = Chip("Unlisted", variant="neutral")
+        self.unlisted_tag = Chip(QCoreApplication.translate("StructureTab", "Unlisted"), variant="neutral")
         self.unlisted_tag.setObjectName("SetlistCardUnlistedTag")
         self.unlisted_tag.hide()
         top.addWidget(self.unlisted_tag)
-        self.open_tag = MicroLabel("Open", point_size=7, tracking_em=0.1)
+        self.open_tag = MicroLabel(QCoreApplication.translate("StructureTab", "Open"), point_size=7, tracking_em=0.1)
         self.open_tag.setObjectName("SetlistCardOpenTag")
         self.open_tag.hide()
         top.addWidget(self.open_tag)
@@ -911,6 +934,11 @@ class StructureTab(BaseTab):
     def __init__(self, config: Configuration, parent=None):
         self.current_song_name = ""
         self.current_show = None
+        # (file, reference) of the load that opening the song started,
+        # until it is decoded.
+        self._opened_audio = None
+        # (config, bundled file) of the songs deleted since the last save.
+        self._deleted_songs_audio = []
 
         # Parts strip / inspector state (set before setup_ui runs)
         self._selected_index = -1
@@ -934,13 +962,14 @@ class StructureTab(BaseTab):
 
         # Playback state
         self.is_playing = False
+        self._chase_armed = False   # the LTC desk drives the transport
         self.playhead_position = 0.0
 
-        # Audio components (lazy init)
-        self.audio_engine = None
-        self.audio_mixer = None
-        self.playback_sync = None
-        self.device_manager = None
+        # Song audio: the app's shared pygame player once opened (lazy,
+        # on first play); the Shows tab plays through the same one, so
+        # it is only driven while this tab owns it (_owns_audio).
+        self.simple_audio_player = None
+        self._audio_controls_wired = False
 
         # Playback timer
         self.playback_timer = QTimer()
@@ -961,7 +990,7 @@ class StructureTab(BaseTab):
         (title row, parts strip, master grid + transport + hint), 340px
         inspector (SONG / AFTER THE SONG / PART / AUDIO ANALYSIS), mono
         status strip."""
-        self._tokens = _active_tokens()
+        self._tokens = active_tokens()
 
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -978,7 +1007,7 @@ class StructureTab(BaseTab):
         # before _create_parts_strip runs.
         inspector = self._build_inspector()
         setlist_rail = self._build_setlist_rail()
-        self.grid_caption = MicroLabel("Master", point_size=8,
+        self.grid_caption = MicroLabel(QCoreApplication.translate("StructureTab", "Master"), point_size=8,
                                        tracking_em=0.12)
         status_strip = self._create_status_strip()
 
@@ -1005,7 +1034,7 @@ class StructureTab(BaseTab):
         # Parts strip: micro caption + horizontal card row.
         parts_section = QVBoxLayout()
         parts_section.setSpacing(12)
-        self.parts_caption = MicroLabel("Parts · Drag to reorder",
+        self.parts_caption = MicroLabel(QCoreApplication.translate("StructureTab", "Parts · Drag to reorder"),
                                         point_size=8, tracking_em=0.12)
         parts_section.addWidget(self.parts_caption)
         parts_section.addWidget(self._create_parts_strip())
@@ -1082,7 +1111,7 @@ class StructureTab(BaseTab):
         """
         strip = QWidget()
         strip.setObjectName("StructureActionStrip")
-        strip.setFixedHeight(38)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         row = QHBoxLayout(strip)
         row.setContentsMargins(16, 0, 16, 0)
         row.setSpacing(10)
@@ -1091,12 +1120,15 @@ class StructureTab(BaseTab):
 
         # "neon_ruinen.wav · 03:42 · " + green "ANALYZED". Two labels
         # because a QLabel cannot carry two colors without rich text.
-        self.audio_readout = QLabel("no audio loaded")
+        self.audio_readout = QLabel(QCoreApplication.translate("StructureTab", "no audio loaded"))
+        # Whether the readout names a file; _style_action_strip reads
+        # this, never the (translated) label text.
+        self._audio_readout_has_file = False
         self.audio_readout.setObjectName("AudioReadout")
         self.audio_readout.setFont(mono_font(8))
         row.addWidget(self.audio_readout)
 
-        self.audio_status = QLabel("ANALYZED")
+        self.audio_status = QLabel(QCoreApplication.translate("StructureTab", "ANALYSED"))
         self.audio_status.setObjectName("AudioReadoutStatus")
         self.audio_status.setFont(mono_font(8))
         self.audio_status.hide()
@@ -1104,14 +1136,14 @@ class StructureTab(BaseTab):
 
         # Bordered display-caps CTA (the reference's outlined button:
         # transparent fill, 1px $border$, Barlow Condensed caps).
-        self.autogen_btn = QPushButton("AUTOGENERATE SONG...")
+        self.autogen_btn = QPushButton(QCoreApplication.translate("StructureTab", "AUTOGEN"))
         self.autogen_btn.setObjectName("AutogenButton")
         self._autogen_font = display_font(11, QFont.Weight.DemiBold,
                                           tracking_em=0.08)
         self.autogen_btn.setFont(self._autogen_font)
         self.autogen_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.autogen_btn.setToolTip(
-            "Analyze the audio and generate a light show for this song")
+            QCoreApplication.translate("StructureTab", "Analyse the audio and generate a light show for this song"))
         # Pin the width from the display font's own metrics (theme's
         # 14px horizontal padding + border + slack) so the glyph never
         # clips inside the content rect and the geometry stays stable
@@ -1130,8 +1162,8 @@ class StructureTab(BaseTab):
         widget-local). The CTA's chrome is theme-owned via
         ``QPushButton[role="cta-outline"]``.
         """
-        tokens = self._tokens or _active_tokens()
-        has_audio = self.audio_readout.text() != "no audio loaded"
+        tokens = self._tokens or active_tokens()
+        has_audio = getattr(self, "_audio_readout_has_file", False)
         color = tokens["text_secondary"] if has_audio else tokens["text_disabled"]
         self.audio_readout.setStyleSheet(
             f"color: {color}; background: transparent;")
@@ -1149,7 +1181,7 @@ class StructureTab(BaseTab):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(10)
-        row.addWidget(MicroLabel("Snap: bar · 1/2 beat · 1/4 beat",
+        row.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Snap: bar · 1/2 beat · 1/4 beat"),
                                  point_size=8, tracking_em=0.12))
         dot = QLabel("·")
         dot.setFont(mono_font(8))
@@ -1158,27 +1190,26 @@ class StructureTab(BaseTab):
         # Plain QLabel (not MicroLabel): sentence case must survive, and
         # role="micro" still hands it the secondary color from the theme.
         self.grid_hint = QLabel(
-            "Every downstream feature snaps to this grid: timeline "
-            "blocks, riffs, autogen phrases.")
+            QCoreApplication.translate("StructureTab", "Blocks, riffs and "
+            "generated phrases snap to this grid."))
         self.grid_hint.setObjectName("GridHint")
         self.grid_hint.setFont(mono_font(8))
         self.grid_hint.setProperty("role", "micro")
         # The setlist rail narrowed the centre column: wrap instead of
         # clipping at 1600x900.
         self.grid_hint.setWordWrap(True)
-        row.addWidget(self.grid_hint)
-        row.addStretch()
+        row.addWidget(self.grid_hint, 1)
         return row
 
     def _create_status_strip(self) -> QWidget:
         """26px mono footer: "N PARTS · N BARS · mm:ss"."""
         strip = QWidget()
         strip.setObjectName("StructureStatusStrip")
-        strip.setFixedHeight(26)
+        strip.setFixedHeight(STATUS_STRIP_HEIGHT)
         row = QHBoxLayout(strip)
         row.setContentsMargins(16, 0, 16, 0)
         row.setSpacing(24)
-        self.status_summary = MicroLabel("0 parts", point_size=8,
+        self.status_summary = MicroLabel(QCoreApplication.translate("StructureTab", "0 parts"), point_size=8,
                                          tracking_em=0.1)
         row.addWidget(self.status_summary)
         row.addStretch()
@@ -1205,7 +1236,7 @@ class StructureTab(BaseTab):
         self.add_part_tile.setProperty("role", "add-tile")
         self.add_part_tile.setFixedSize(44, 44)
         self.add_part_tile.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.add_part_tile.setToolTip("Add Part")
+        self.add_part_tile.setToolTip(QCoreApplication.translate("StructureTab", "Add Part"))
 
         self.parts_scroll = QScrollArea()
         self.parts_scroll.setWidgetResizable(True)
@@ -1226,7 +1257,7 @@ class StructureTab(BaseTab):
     def _build_setlist_rail(self) -> QWidget:
         """The 330px left rail: header (setlist name + totals + SYNC
         segments + device hint), the scrolling card list, footer hint."""
-        tokens = self._tokens or _active_tokens()
+        tokens = self._tokens or active_tokens()
 
         rail = QWidget()
         rail.setObjectName("SetlistRail")
@@ -1246,18 +1277,18 @@ class StructureTab(BaseTab):
 
         title_row = QHBoxLayout()
         title_row.setSpacing(8)
-        self.rail_title = MicroLabel("Setlist", point_size=8,
+        self.rail_title = MicroLabel(QCoreApplication.translate("StructureTab", "Setlist"), point_size=8,
                                      tracking_em=0.12)
         title_row.addWidget(self.rail_title)
         title_row.addStretch(1)
-        self.rail_summary = MicroLabel("0 songs · 0 min", point_size=8,
+        self.rail_summary = MicroLabel(QCoreApplication.translate("StructureTab", "0 songs · 0 min"), point_size=8,
                                        tracking_em=0.1)
         title_row.addWidget(self.rail_summary)
         header_column.addLayout(title_row)
 
         sync_row = QHBoxLayout()
         sync_row.setSpacing(8)
-        sync_row.addWidget(MicroLabel("Sync", point_size=8,
+        sync_row.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Sync"), point_size=8,
                                       tracking_em=0.12))
         segment_host = QWidget()
         segment_host.setObjectName("SyncSegmentGroup")
@@ -1276,7 +1307,7 @@ class StructureTab(BaseTab):
         for i, (mode, label) in enumerate((("midi", "MIDI"),
                                            ("mtc", "MTC"),
                                            ("smpte", "SMPTE"),
-                                           ("manual", "MANUAL"))):
+                                           ("manual", QCoreApplication.translate("StructureTab", "MANUAL")))):
             btn = QPushButton(label)
             btn.setCheckable(True)
             btn.setProperty("role", "segment")
@@ -1302,15 +1333,15 @@ class StructureTab(BaseTab):
         device_row = QHBoxLayout()
         device_row.setSpacing(8)
         device_row.addStretch(1)
-        self.chase_arm_btn = QPushButton("ARM CHASE")
+        self.chase_arm_btn = QPushButton(QCoreApplication.translate("StructureTab", "ARM CHASE"))
         self.chase_arm_btn.setCheckable(True)
         self.chase_arm_btn.setProperty("role", "cta-outline")
         self.chase_arm_btn.setProperty("density", "compact")
         self.chase_arm_btn.setFont(display_font(8, QFont.Weight.DemiBold,
                                                 tracking_em=0.08))
         self.chase_arm_btn.setToolTip(
-            "Follow incoming SMPTE timecode: songs with an SMPTE "
-            "trigger fire at their start time and the playhead chases")
+            QCoreApplication.translate("StructureTab", "Follow incoming SMPTE timecode: songs with an SMPTE "
+            "trigger fire at their start time and the playhead chases"))
         self.chase_arm_btn.toggled.connect(self._on_chase_arm_toggled)
         device_row.addWidget(self.chase_arm_btn)
         header_column.addLayout(device_row)
@@ -1326,14 +1357,14 @@ class StructureTab(BaseTab):
         self._rail_layout.setSpacing(4)
 
         # Persistent "+ SONG" tile (re-attached on every rail rebuild).
-        self.add_song_tile = QPushButton("+ SONG")
+        self.add_song_tile = QPushButton(QCoreApplication.translate("StructureTab", "+ SONG"))
         self.add_song_tile.setObjectName("AddSongTile")
         self.add_song_tile.setProperty("role", "add-tile")
         self.add_song_tile.setFont(mono_font(9))
         self.add_song_tile.setFixedHeight(32)
         self.add_song_tile.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_song_tile.setToolTip(
-            "Add a song and append it to the setlist")
+            QCoreApplication.translate("StructureTab", "Add a song and append it to the setlist"))
 
         rail_scroll = QScrollArea()
         rail_scroll.setWidgetResizable(True)
@@ -1351,8 +1382,8 @@ class StructureTab(BaseTab):
         footer_column.setContentsMargins(14, 10, 14, 10)
         footer_column.setSpacing(0)
         self.rail_footer_hint = QLabel(
-            "Order = setlist. Triggers per song (MIDI PC/NOTE, MTC/SMPTE "
-            "time) · 'Follows automatically' chains without a trigger.")
+            QCoreApplication.translate("StructureTab", "Order = setlist. Triggers per song (MIDI PC/NOTE, MTC/SMPTE "
+            "time) · 'Follows automatically' chains without a trigger."))
         self.rail_footer_hint.setObjectName("SetlistRailFooter")
         self.rail_footer_hint.setFont(mono_font(8))
         self.rail_footer_hint.setProperty("role", "micro")
@@ -1390,7 +1421,7 @@ class StructureTab(BaseTab):
         loaded_from = getattr(self.config, "_loaded_from", None)
         if loaded_from:
             return os.path.splitext(os.path.basename(loaded_from))[0]
-        return "Untitled"
+        return QCoreApplication.translate("StructureTab", "Untitled")
 
     def _song_duration_seconds(self, song_name: str) -> float:
         """A song's duration via the same SongStructure math the master
@@ -1444,7 +1475,7 @@ class StructureTab(BaseTab):
         unlisted = [name for name in sorted(self.config.songs)
                     if name not in listed]
         if unlisted:
-            tokens = self._tokens or _active_tokens()
+            tokens = self._tokens or active_tokens()
             self._unlisted_divider = self._rail_divider(tokens)
             self._rail_layout.addSpacing(6)
             self._rail_layout.addWidget(self._unlisted_divider)
@@ -1464,18 +1495,23 @@ class StructureTab(BaseTab):
         for the drag that may follow the press)."""
         if self._rail_host is None:
             return
-        tokens = self._tokens or _active_tokens()
+        tokens = self._tokens or active_tokens()
         setlist = self.config.setlist
 
         name = setlist.name or self._config_display_name()
-        self.rail_title.setText(f"Setlist · {name}")
+        self.rail_title.setText(QCoreApplication.translate("StructureTab", "Setlist · {0}").format(name))
 
         entries = setlist.entries
         total = sum(self._song_duration_seconds(e.song) for e in entries)
         minutes = int(round(total / 60.0))
-        noun = "song" if len(entries) == 1 else "songs"
-        self.rail_summary.setText(
-            f"{len(entries)} {noun} · {minutes} min")
+        if len(entries) == 1:
+            summary = QCoreApplication.translate(
+                "StructureTab", "1 song · {0} min").format(minutes)
+        else:
+            summary = QCoreApplication.translate(
+                "StructureTab", "{0} songs · {1} min").format(
+                    len(entries), minutes)
+        self.rail_summary.setText(summary)
 
         for mode, btn in self.sync_buttons.items():
             btn.blockSignals(True)
@@ -1544,11 +1580,16 @@ class StructureTab(BaseTab):
 
     def set_chase_armed(self, armed: bool):
         """The shell reflects the ACTUAL chase state here (arming can
-        fail; disarm can come from the timeline's STOP)."""
+        fail; disarm can come from the timeline's STOP). While armed the
+        desk is the master: a song playing here pauses, and
+        _start_playback refuses."""
+        self._chase_armed = armed
+        if armed and self.is_playing:
+            self._pause_playback()
         btn = self.chase_arm_btn
         btn.blockSignals(True)
         btn.setChecked(armed)
-        btn.setText("CHASING" if armed else "ARM CHASE")
+        btn.setText(QCoreApplication.translate("StructureTab", "CHASING") if armed else QCoreApplication.translate("StructureTab", "ARM CHASE"))
         btn.blockSignals(False)
         self._refresh_sync_chase_row()
 
@@ -1579,7 +1620,7 @@ class StructureTab(BaseTab):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
 
-        tokens = self._tokens or _active_tokens()
+        tokens = self._tokens or active_tokens()
         self._inspector_dividers = []
         self._inspector_segment_hosts = []
 
@@ -1610,7 +1651,7 @@ class StructureTab(BaseTab):
         footer = QWidget()
         footer_row = QHBoxLayout(footer)
         footer_row.setContentsMargins(14, 10, 14, 10)
-        self.delete_part_btn = QPushButton("- Delete Part")
+        self.delete_part_btn = QPushButton(QCoreApplication.translate("StructureTab", "Delete Part"))
         self.delete_part_btn.setProperty("role", "destructive-outline")
         footer_row.addWidget(self.delete_part_btn)
         column.addWidget(footer)
@@ -1651,7 +1692,7 @@ class StructureTab(BaseTab):
         col.setContentsMargins(14, 6, 14, 6)
         col.setSpacing(4)
 
-        self.song_caption = MicroLabel("Song · -", point_size=8,
+        self.song_caption = MicroLabel(QCoreApplication.translate("StructureTab", "Song · -"), point_size=8,
                                        tracking_em=0.12)
         col.addWidget(self.song_caption)
 
@@ -1659,8 +1700,8 @@ class StructureTab(BaseTab):
         # setlist entry): triggers live on entries, so there is nothing
         # to edit here.
         self.song_unlisted_hint = QLabel(
-            "No setlist entry for this song · add it to the setlist to "
-            "give it a start trigger and a pause look.")
+            QCoreApplication.translate("StructureTab", "No setlist entry for this song · add it to the setlist to "
+            "give it a start trigger and a pause look."))
         self.song_unlisted_hint.setObjectName("SongUnlistedHint")
         self.song_unlisted_hint.setFont(mono_font(8))
         self.song_unlisted_hint.setProperty("role", "micro")
@@ -1676,10 +1717,10 @@ class StructureTab(BaseTab):
         # "START TRIGGER" + the disabled LEARN placeholder on one row.
         label_row = QHBoxLayout()
         label_row.setSpacing(8)
-        label_row.addWidget(MicroLabel("Start trigger", point_size=8,
+        label_row.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Start trigger"), point_size=8,
                                        tracking_em=0.1))
         label_row.addStretch(1)
-        self.learn_btn = QPushButton("LEARN")
+        self.learn_btn = QPushButton(QCoreApplication.translate("StructureTab", "LEARN"))
         self.learn_btn.setObjectName("TriggerLearnChip")
         self.learn_btn.setProperty("role", "cta-outline")
         self.learn_btn.setProperty("density", "compact")
@@ -1690,7 +1731,7 @@ class StructureTab(BaseTab):
             QFontMetrics(learn_font).horizontalAdvance(
                 self.learn_btn.text()) + 24)
         self.learn_btn.setEnabled(False)   # honest placeholder
-        self.learn_btn.setToolTip("Arrives with the sync engine")
+        self.learn_btn.setToolTip(QCoreApplication.translate("StructureTab", "Arrives with the sync engine"))
         label_row.addWidget(self.learn_btn)
         host_col.addLayout(label_row)
 
@@ -1703,7 +1744,8 @@ class StructureTab(BaseTab):
             host = self._segment_host()
             row = host.layout()
             for i, (mode, label) in enumerate(row_modes):
-                btn = self._segment_button(label)
+                btn = self._segment_button(
+                    QCoreApplication.translate("StructureTab", label))
                 btn.setProperty("divider", "true" if i else "false")
                 btn.toggled.connect(
                     lambda checked, m=mode:
@@ -1720,7 +1762,7 @@ class StructureTab(BaseTab):
         self.trigger_value_spin = QSpinBox()
         self.trigger_value_spin.setRange(0, 127)
         self.trigger_value_spin.setToolTip(
-            "MIDI program / note number (0-127)")
+            QCoreApplication.translate("StructureTab", "MIDI program / note number (0-127)"))
         editor_row.addWidget(self.trigger_value_spin)
         self.trigger_note_label = QLabel("")
         self.trigger_note_label.setObjectName("TriggerNoteName")
@@ -1731,7 +1773,7 @@ class StructureTab(BaseTab):
         editor_row.addWidget(self.trigger_channel_caption)
         self.trigger_channel_spin = QSpinBox()
         self.trigger_channel_spin.setRange(1, 16)
-        self.trigger_channel_spin.setToolTip("MIDI channel (1-16)")
+        self.trigger_channel_spin.setToolTip(QCoreApplication.translate("StructureTab", "MIDI channel (1-16)"))
         editor_row.addWidget(self.trigger_channel_spin)
         self.trigger_timecode_edit = QLineEdit()
         self.trigger_timecode_edit.setObjectName("TriggerTimecodeEdit")
@@ -1749,7 +1791,7 @@ class StructureTab(BaseTab):
 
         # The mock's mono micro line under the trigger block.
         self.trigger_micro_hint = QLabel(
-            "MTC/SMPTE: start time e.g. 00:14:32:00 · devices in Settings")
+            QCoreApplication.translate("StructureTab", "MTC/SMPTE: start time e.g. 00:14:32:00 · devices in Settings"))
         self.trigger_micro_hint.setObjectName("TriggerMicroHint")
         self.trigger_micro_hint.setFont(mono_font(8))
         self.trigger_micro_hint.setProperty("role", "micro")
@@ -1775,13 +1817,13 @@ class StructureTab(BaseTab):
         col.setContentsMargins(14, 6, 14, 6)
         col.setSpacing(4)
 
-        col.addWidget(MicroLabel("After the song", point_size=8,
+        col.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "After the song"), point_size=8,
                                  tracking_em=0.12))
 
-        self.pause_mode_chip = MenuChip("Hold last look ↓")
+        self.pause_mode_chip = MenuChip(QCoreApplication.translate("StructureTab", "Hold last look ↓"))
         self.pause_mode_chip.setObjectName("PauseModeChip")
         self.pause_mode_chip.setToolTip(
-            "The look on stage after this song ends")
+            QCoreApplication.translate("StructureTab", "The look on stage after this song ends"))
         self.pause_mode_chip.clicked.connect(
             self._on_pause_mode_chip_clicked)
         col.addWidget(self.pause_mode_chip, 0,
@@ -1792,7 +1834,7 @@ class StructureTab(BaseTab):
         level_row = QHBoxLayout(self.pause_level_row)
         level_row.setContentsMargins(0, 0, 0, 0)
         level_row.setSpacing(6)
-        level_row.addWidget(MicroLabel("Level", point_size=8,
+        level_row.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Level"), point_size=8,
                                        tracking_em=0.1))
         self.pause_level_spin = QSpinBox()
         self.pause_level_spin.setRange(0, 100)
@@ -1806,15 +1848,15 @@ class StructureTab(BaseTab):
         # Until: trigger / duration pair + the duration spin.
         until_row = QHBoxLayout()
         until_row.setSpacing(6)
-        until_row.addWidget(MicroLabel("Until", point_size=8,
+        until_row.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Until"), point_size=8,
                                        tracking_em=0.1))
         host = self._segment_host()
         row = host.layout()
         self.pause_until_buttons = {}
         self._pause_until_group = QButtonGroup(self)
         self._pause_until_group.setExclusive(True)
-        for i, (until, label) in enumerate((("trigger", "TRIGGER"),
-                                            ("duration", "DURATION"))):
+        for i, (until, label) in enumerate((("trigger", QCoreApplication.translate("StructureTab", "TRIGGER")),
+                                            ("duration", QCoreApplication.translate("StructureTab", "DURATION")))):
             btn = self._segment_button(label)
             btn.setProperty("divider", "true" if i else "false")
             btn.toggled.connect(
@@ -1833,8 +1875,8 @@ class StructureTab(BaseTab):
         col.addLayout(until_row)
 
         self.pause_micro_hint = QLabel(
-            "Ambient loop = the screensaver rig behaviour · engine "
-            "arrives in a later release")
+            QCoreApplication.translate("StructureTab", "Ambient loop = the screensaver rig behaviour · engine "
+            "arrives in a later release"))
         self.pause_micro_hint.setObjectName("PauseMicroHint")
         self.pause_micro_hint.setFont(mono_font(8))
         self.pause_micro_hint.setProperty("role", "micro")
@@ -1852,7 +1894,7 @@ class StructureTab(BaseTab):
 
         # The coloured part title is the section caption (mock:
         # "PART · CHORUS 1" carries the part colour).
-        self.inspector_title = DisplayLabel("No part selected",
+        self.inspector_title = DisplayLabel(QCoreApplication.translate("StructureTab", "No part selected"),
                                             point_size=13,
                                             weight=QFont.Weight.Bold,
                                             tracking_em=0.05)
@@ -1864,20 +1906,20 @@ class StructureTab(BaseTab):
         tiles = QGridLayout()
         tiles.setHorizontalSpacing(8)
         tiles.setVerticalSpacing(8)
-        self.stat_bpm = StatTile("BPM")
-        self.stat_signature = StatTile("Time sig")
-        self.stat_bars = StatTile("Bars")
-        self.stat_duration = StatTile("Duration")
+        self.stat_bpm = StatTile(QCoreApplication.translate("StructureTab", "BPM"))
+        self.stat_signature = StatTile(QCoreApplication.translate("StructureTab", "Time sig"))
+        self.stat_bars = StatTile(QCoreApplication.translate("StructureTab", "Bars"))
+        self.stat_duration = StatTile(QCoreApplication.translate("StructureTab", "Duration"))
         tiles.addWidget(self.stat_bpm, 0, 0)
         tiles.addWidget(self.stat_signature, 0, 1)
         tiles.addWidget(self.stat_bars, 1, 0)
         tiles.addWidget(self.stat_duration, 1, 1)
         self._stat_tiles = (self.stat_bpm, self.stat_signature,
                             self.stat_bars, self.stat_duration)
-        self.stat_colour = StatTile("Colour")
+        self.stat_colour = StatTile(QCoreApplication.translate("StructureTab", "Colour"))
         self.stat_colour.value_label.hide()
         self.part_color_btn = ColorButton("#4CAF50")
-        self.part_color_btn.setToolTip("Part colour · click to change")
+        self.part_color_btn.setToolTip(QCoreApplication.translate("StructureTab", "Part colour · click to change"))
         self.part_color_btn.setFixedHeight(22)
         self.stat_colour.layout().addWidget(self.part_color_btn)
         tiles.addWidget(self.stat_colour, 2, 0, 1, 2)
@@ -1886,15 +1928,15 @@ class StructureTab(BaseTab):
         # Editors: the write path. The tiles above are pure read-outs
         # and refresh from these.
         self.part_name_edit = QLineEdit()
-        self.part_name_edit.setPlaceholderText("Part name")
+        self.part_name_edit.setPlaceholderText(QCoreApplication.translate("StructureTab", "Part name"))
         layout.addWidget(self.part_name_edit)
 
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(2)
-        grid.addWidget(MicroLabel("BPM", point_size=8, tracking_em=0.1),
+        grid.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "BPM"), point_size=8, tracking_em=0.1),
                        0, 0)
-        grid.addWidget(MicroLabel("Time sig", point_size=8,
+        grid.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Time sig"), point_size=8,
                                   tracking_em=0.1), 0, 1)
         self.bpm_spin = QDoubleSpinBox()
         self.bpm_spin.setRange(1.0, 999.0)
@@ -1903,9 +1945,9 @@ class StructureTab(BaseTab):
         grid.addWidget(self.bpm_spin, 1, 0)
         self.signature_widget = TimeSignatureWidget("4/4")
         grid.addWidget(self.signature_widget, 1, 1)
-        grid.addWidget(MicroLabel("Bars", point_size=8, tracking_em=0.1),
+        grid.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Bars"), point_size=8, tracking_em=0.1),
                        2, 0)
-        grid.addWidget(MicroLabel("Transition out", point_size=8,
+        grid.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Transition out"), point_size=8,
                                   tracking_em=0.1), 2, 1)
         self.bars_spin = QSpinBox()
         self.bars_spin.setRange(1, 9999)
@@ -1917,12 +1959,12 @@ class StructureTab(BaseTab):
 
         move_row = QHBoxLayout()
         move_row.setSpacing(6)
-        self.move_left_btn = QPushButton("< Move")
-        self.move_left_btn.setToolTip("Move part earlier")
+        self.move_left_btn = QPushButton(QCoreApplication.translate("StructureTab", "< Move"))
+        self.move_left_btn.setToolTip(QCoreApplication.translate("StructureTab", "Move part earlier"))
         self.move_left_btn.setProperty("density", "compact")
         move_row.addWidget(self.move_left_btn)
-        self.move_right_btn = QPushButton("Move >")
-        self.move_right_btn.setToolTip("Move part later")
+        self.move_right_btn = QPushButton(QCoreApplication.translate("StructureTab", "Move >"))
+        self.move_right_btn.setToolTip(QCoreApplication.translate("StructureTab", "Move part later"))
         self.move_right_btn.setProperty("density", "compact")
         move_row.addWidget(self.move_right_btn)
         layout.addLayout(move_row)
@@ -1936,19 +1978,19 @@ class StructureTab(BaseTab):
         layout.setContentsMargins(14, 6, 14, 6)
         layout.setSpacing(4)
 
-        layout.addWidget(MicroLabel("Audio analysis", point_size=8,
+        layout.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Audio analysis"), point_size=8,
                                     tracking_em=0.12))
         self.analysis_empty_hint = QLabel(
-            "No analysis yet · runs with autogen")
+            QCoreApplication.translate("StructureTab", "No analysis yet · runs with Autogenerate"))
         self.analysis_empty_hint.setObjectName("AnalysisEmptyHint")
         self.analysis_empty_hint.setFont(mono_font(8))
         self.analysis_empty_hint.setProperty("role", "micro")
         self.analysis_empty_hint.setWordWrap(True)
         layout.addWidget(self.analysis_empty_hint)
 
-        self.analysis_energy = AnalysisRow("Energy")
-        self.analysis_vocals = AnalysisRow("Vocals")
-        self.analysis_contrast = AnalysisRow("Contrast")
+        self.analysis_energy = AnalysisRow(QCoreApplication.translate("StructureTab", "Energy"))
+        self.analysis_vocals = AnalysisRow(QCoreApplication.translate("StructureTab", "Vocals"))
+        self.analysis_contrast = AnalysisRow(QCoreApplication.translate("StructureTab", "Contrast"))
         self._analysis_rows = (self.analysis_energy, self.analysis_vocals,
                                self.analysis_contrast)
         for analysis_row in self._analysis_rows:
@@ -1983,7 +2025,7 @@ class StructureTab(BaseTab):
         """Load the open song's setlist entry into the SONG and AFTER
         THE SONG sections (signal-blocked: pure model read)."""
         name = self.current_song_name or "-"
-        self.song_caption.setText(f"Song · {name}")
+        self.song_caption.setText(QCoreApplication.translate("StructureTab", "Song · {0}").format(name))
         entry = self._open_entry()
         listed = entry is not None
         self.trigger_host.setVisible(listed)
@@ -2008,7 +2050,7 @@ class StructureTab(BaseTab):
 
         pause = entry.pause_after
         self.pause_mode_chip.setText(
-            f"{PAUSE_MODE_TEXTS.get(pause.mode, pause.mode)} ↓")
+            f"{pause_mode_text(pause.mode)} ↓")
         self.pause_level_row.setVisible(pause.mode == "warm_white")
         self.pause_level_spin.blockSignals(True)
         self.pause_level_spin.setValue(pause.level)
@@ -2036,6 +2078,8 @@ class StructureTab(BaseTab):
         self.trigger_channel_spin.setVisible(midi)
         self.trigger_timecode_edit.setVisible(mode in ("mtc", "smpte"))
         hint = TRIGGER_MODE_HINTS.get(mode, "")
+        if hint:
+            hint = QCoreApplication.translate("StructureTab", hint)
         self.trigger_mode_hint.setVisible(bool(hint))
         self.trigger_mode_hint.setText(hint)
 
@@ -2091,8 +2135,8 @@ class StructureTab(BaseTab):
         edit = self.trigger_timecode_edit
         edit.setProperty("state", "invalid" if invalid else "")
         edit.setToolTip(
-            "Timecode must be HH:MM:SS:FF · kept the previous value"
-            if invalid else "MTC/SMPTE start time (HH:MM:SS:FF)")
+            QCoreApplication.translate("StructureTab", "Timecode must be HH:MM:SS:FF · kept the previous value")
+            if invalid else QCoreApplication.translate("StructureTab", "MTC/SMPTE start time (HH:MM:SS:FF)"))
         edit.style().unpolish(edit)
         edit.style().polish(edit)
 
@@ -2102,8 +2146,8 @@ class StructureTab(BaseTab):
         menu = QMenu(self)
         entry = self._open_entry()
         current = entry.pause_after.mode if entry else ""
-        for mode, text in PAUSE_MODE_TEXTS.items():
-            action = menu.addAction(text.upper())
+        for mode in PAUSE_MODE_TEXTS:
+            action = menu.addAction(pause_mode_text(mode).upper())
             action.setCheckable(True)
             action.setChecked(mode == current)
             action.triggered.connect(
@@ -2148,9 +2192,9 @@ class StructureTab(BaseTab):
 
     def _create_title_row(self) -> QHBoxLayout:
         """The song title row (mock centre column, top): the open
-        song's name in condensed display caps, the mono meta line
-        ("120.0 BPM · 4/4 · 48 BARS · 01:33"), a stretch, then the
-        RENAME SONG and DELETE outline chips.
+        song's name in condensed display caps with the mono meta line
+        ("120.0 BPM · 4/4 · 48 BARS · 01:33") under it, then the LOCK,
+        RENAME and DELETE outline chips.
 
         The old SHOW combo row is gone: the setlist rail is the song
         selector. The combo object itself stays alive but hidden - it
@@ -2161,38 +2205,46 @@ class StructureTab(BaseTab):
 
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(14)
+        row.setSpacing(8)
 
-        self.song_title = DisplayLabel("No song", point_size=19,
+        self.song_title = DisplayLabel(QCoreApplication.translate("StructureTab", "No song"), point_size=19,
                                        weight=QFont.Weight.ExtraBold,
                                        tracking_em=0.04)
         self.song_title.setObjectName("SongTitle")
-        row.addWidget(self.song_title)
 
         self.song_meta = QLabel("")
         self.song_meta.setObjectName("SongMeta")
         self.song_meta.setFont(mono_font(9))
         self.song_meta.setProperty("role", "micro")
-        row.addWidget(self.song_meta)
-        row.addStretch(1)
+        # Under the name, not beside it: at 1280 px the buttons leave no
+        # room for both, and the duration was cut off. Both may be cut by
+        # an extreme name instead of sliding under the buttons.
+        self.song_title.setMinimumWidth(1)
+        self.song_meta.setMinimumWidth(1)
+        text = QVBoxLayout()
+        text.setSpacing(0)
+        text.addWidget(self.song_title)
+        text.addWidget(self.song_meta)
+        row.addLayout(text, 1)
 
-        self.lock_song_btn = QPushButton("LOCK")
+        self.lock_song_btn = QPushButton(QCoreApplication.translate("StructureTab", "LOCK"))
         self.lock_song_btn.setObjectName("LockSongChip")
         self.lock_song_btn.setCheckable(True)
-        self.lock_song_btn.setProperty("role", "output-select")
+        self.lock_song_btn.setProperty("role", "cta-outline")
         self.lock_song_btn.setToolTip(
-            "Lock this song against timeline and structure edits · "
-            "playback, export and mute/solo stay live")
+            QCoreApplication.translate("StructureTab", "Lock this song against timeline and structure edits · "
+            "playback, export and mute/solo stay live"))
         self.lock_song_btn.toggled.connect(self._on_lock_toggled)
-        self.rename_show_btn = QPushButton("RENAME SONG")
+        self.rename_show_btn = QPushButton(QCoreApplication.translate("StructureTab", "RENAME"))
         self.rename_show_btn.setObjectName("RenameSongChip")
         self.rename_show_btn.setProperty("role", "cta-outline")
-        self.rename_show_btn.setToolTip("Rename this song")
-        self.delete_show_btn = QPushButton("DELETE")
+        self.rename_show_btn.setToolTip(QCoreApplication.translate("StructureTab", "Rename this song"))
+        self.delete_show_btn = QPushButton(QCoreApplication.translate("StructureTab", "DELETE"))
         self.delete_show_btn.setObjectName("DeleteSongChip")
         self.delete_show_btn.setProperty("role", "destructive-outline")
+        self.delete_show_btn.setProperty("caps", "true")
         self.delete_show_btn.setToolTip(
-            "Delete this song and its setlist entries")
+            QCoreApplication.translate("StructureTab", "Delete this song and its setlist entries"))
         chip_font = display_font(10, QFont.Weight.DemiBold,
                                  tracking_em=0.08)
         metrics = QFontMetrics(chip_font)
@@ -2203,7 +2255,7 @@ class StructureTab(BaseTab):
             # Width from the font's own metrics (+ theme padding slack)
             # so the caps never clip inside the content rect.
             chip.setFixedWidth(
-                metrics.horizontalAdvance(chip.text()) + 40)
+                metrics.horizontalAdvance(chip.text()) + 36)
             row.addWidget(chip)
 
         return row
@@ -2257,19 +2309,20 @@ class StructureTab(BaseTab):
             if widget is not None:
                 widget.setEnabled(not locked)
         if not has_song:
-            self.song_title.setText("No song")
-            self.song_meta.setText("no song loaded")
+            self.song_title.setText(QCoreApplication.translate("StructureTab", "No song"))
+            self.song_title.setToolTip("")
+            self.song_meta.setText(QCoreApplication.translate("StructureTab", "no song loaded"))
             return
         self.song_title.setText(self.current_song_name)
+        self.song_title.setToolTip(self.current_song_name)
         parts = self.current_show.parts
         count, total_bars, total = self._total_bars_and_duration()
         if parts:
             lead = parts[0]
             self.song_meta.setText(
-                f"{lead.bpm:.1f} BPM · {lead.signature} · "
-                f"{total_bars} BARS · {format_clock(total)}")
+                QCoreApplication.translate("StructureTab", "{0:.1f} BPM · {1} · {2} BARS · {3}").format(lead.bpm, lead.signature, total_bars, format_clock(total)))
         else:
-            self.song_meta.setText("0 BARS · 00:00")
+            self.song_meta.setText(QCoreApplication.translate("StructureTab", "0 BARS · 00:00"))
 
     MASTER_HEADER_WIDTH = 150
 
@@ -2307,14 +2360,14 @@ class StructureTab(BaseTab):
         audio_layout = QVBoxLayout(self._audio_header_cell)
         audio_layout.setContentsMargins(10, 8, 10, 8)
         audio_layout.setSpacing(4)
-        audio_layout.addWidget(MicroLabel("Audio", point_size=8,
+        audio_layout.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Audio"), point_size=8,
                                           tracking_em=0.12))
         self.audio_header_file = QLabel("-")
         self.audio_header_file.setObjectName("AudioHeaderFile")
         self.audio_header_file.setFont(mono_font(8))
         self.audio_header_file.setProperty("role", "micro")
         audio_layout.addWidget(self.audio_header_file)
-        self.load_audio_btn = QPushButton("LOAD...")
+        self.load_audio_btn = QPushButton(QCoreApplication.translate("StructureTab", "LOAD..."))
         self.load_audio_btn.setObjectName("LoadAudioChip")
         self.load_audio_btn.setProperty("role", "cta-outline")
         self.load_audio_btn.setProperty("density", "compact")
@@ -2322,7 +2375,7 @@ class StructureTab(BaseTab):
                                  tracking_em=0.08)
         self.load_audio_btn.setFont(load_font)
         self.load_audio_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.load_audio_btn.setToolTip("Load an audio file for this song")
+        self.load_audio_btn.setToolTip(QCoreApplication.translate("StructureTab", "Load an audio file for this song"))
         self.load_audio_btn.setFixedWidth(
             QFontMetrics(load_font).horizontalAdvance(
                 self.load_audio_btn.text()) + 24)
@@ -2338,7 +2391,7 @@ class StructureTab(BaseTab):
     def _style_master_grid_header(self):
         """Hairline chrome of the master grid frame + header column
         (token-read, so it follows theme switches)."""
-        tokens = self._tokens or _active_tokens()
+        tokens = self._tokens or active_tokens()
         self._grid_frame.setStyleSheet(
             f"QWidget#MasterGridFrame {{"
             f" border: 1px solid {tokens['border']}; }}")
@@ -2367,8 +2420,11 @@ class StructureTab(BaseTab):
             self._flash_locked()
             return
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "Select Audio File", "",
-            "Audio Files (*.wav *.mp3 *.flac *.ogg);;All Files (*)")
+            self, QCoreApplication.translate("StructureTab", "Select Audio File"), "",
+            QCoreApplication.translate("StructureTab", "Audio Files")
+            + " (*.wav *.mp3 *.flac *.ogg);;"
+            + QCoreApplication.translate("StructureTab", "All Files")
+            + " (*)")
         if file_path:
             self.audio_lane.load_audio_file(file_path, force=True)
 
@@ -2381,13 +2437,20 @@ class StructureTab(BaseTab):
         controls.setSpacing(10)
 
         # Playback buttons (transport — colors from active theme via role props).
-        self.play_btn = QPushButton("Play")
-        self.play_btn.setFixedWidth(70)
+        self.play_btn = QPushButton(QCoreApplication.translate("StructureTab", "Play"))
+        # 70px floor (the English layout); a longer translation widens
+        # the button instead of clipping its label (CLAUDE.md glyph rule).
+        self.play_btn.setFixedWidth(_width_for_texts(
+            self.play_btn, 70,
+            (("Play", QCoreApplication.translate("StructureTab", "Play")),
+             ("Pause", QCoreApplication.translate("StructureTab", "Pause")))))
         self.play_btn.setProperty("role", "success")
         controls.addWidget(self.play_btn)
 
-        self.stop_btn = QPushButton("Stop")
-        self.stop_btn.setFixedWidth(70)
+        self.stop_btn = QPushButton(QCoreApplication.translate("StructureTab", "Stop"))
+        self.stop_btn.setFixedWidth(_width_for_texts(
+            self.stop_btn, 70,
+            (("Stop", QCoreApplication.translate("StructureTab", "Stop")),)))
         self.stop_btn.setProperty("role", "destructive")
         controls.addWidget(self.stop_btn)
 
@@ -2540,7 +2603,7 @@ class StructureTab(BaseTab):
     def _refresh_cards(self):
         """Push part data into the existing cards and chips."""
         parts = self.current_show.parts if self.current_show else []
-        tokens = self._tokens or _active_tokens()
+        tokens = self._tokens or active_tokens()
         for i, card in enumerate(self._cards):
             if i < len(parts):
                 card.update_data(parts[i], i == self._selected_index,
@@ -2568,15 +2631,21 @@ class StructureTab(BaseTab):
         duration lives in the title row's meta line now."""
         count, total_bars, total = self._total_bars_and_duration()
         if not count:
-            self.grid_caption.setText("Master")
+            self.grid_caption.setText(QCoreApplication.translate("StructureTab", "Master"))
             return
-        self.grid_caption.setText(f"Master · {total_bars} bars")
+        self.grid_caption.setText(QCoreApplication.translate("StructureTab", "Master · {0} bars").format(total_bars))
 
     def _update_status_strip(self):
         count, total_bars, total = self._total_bars_and_duration()
-        noun = "part" if count == 1 else "parts"
-        self.status_summary.setText(
-            f"{count} {noun} · {total_bars} bars · {format_clock(total)}")
+        if count == 1:
+            summary = QCoreApplication.translate(
+                "StructureTab", "1 part · {0} bars · {1}").format(
+                    total_bars, format_clock(total))
+        else:
+            summary = QCoreApplication.translate(
+                "StructureTab", "{0} parts · {1} bars · {2}").format(
+                    count, total_bars, format_clock(total))
+        self.status_summary.setText(summary)
 
     # ------------------------------------------------------------------
     # Action strip: audio readout + autogenerate
@@ -2592,19 +2661,20 @@ class StructureTab(BaseTab):
         return getattr(shows_tab, "_generation_report", None)
 
     def _section_report(self, part: ShowPart):
-        """The SectionReport for a part (matched by name, then by index)."""
+        """The SectionReport for the selected part. Names may repeat, so
+        the section at the part's own place comes first, then the name
+        (parts moved since the run), then the place alone."""
         report = self._generation_report()
         sections = getattr(report, "sections", None) or []
         if not sections:
             return None
         target = (part.name or "").strip().lower()
-        for section in sections:
+        index = self._selected_index
+        at_index = sections[index] if 0 <= index < len(sections) else None
+        for section in ([at_index] if at_index else []) + list(sections):
             if (getattr(section, "name", "") or "").strip().lower() == target:
                 return section
-        index = self._selected_index
-        if 0 <= index < len(sections):
-            return sections[index]
-        return None
+        return at_index
 
     def _update_audio_readout(self):
         """Mono "<file>.wav · mm:ss" plus the green ANALYZED word once an
@@ -2614,7 +2684,8 @@ class StructureTab(BaseTab):
             path = self.current_show.timeline_data.audio_file_path or ""
 
         if not path:
-            self.audio_readout.setText("no audio loaded")
+            self.audio_readout.setText(QCoreApplication.translate("StructureTab", "no audio loaded"))
+            self._audio_readout_has_file = False
             self.audio_status.hide()
             self._set_audio_header_file("-")
             self._style_action_strip()
@@ -2629,6 +2700,7 @@ class StructureTab(BaseTab):
 
         self.audio_readout.setText(
             f"{os.path.basename(path)} · {format_clock(duration)} ·")
+        self._audio_readout_has_file = True
         self.audio_status.setVisible(self._generation_report() is not None)
         self._set_audio_header_file(os.path.basename(path))
         self._style_action_strip()
@@ -2641,6 +2713,23 @@ class StructureTab(BaseTab):
         if shows_tab is not None and hasattr(shows_tab, "_on_autogenerate"):
             return shows_tab
         return None
+
+    def _sync_shows_tab(self):
+        """The song was written to: let the Shows tab, which holds its
+        own copy of the open song, catch up."""
+        delegate = self._shows_tab_delegate()
+        if delegate is not None and hasattr(delegate, "sync_from_config"):
+            delegate.sync_from_config()
+
+    def _store_audio_reference(self, stored: str):
+        """Write the open song's audio reference. Every finished decode
+        lands here, also of a song that was merely opened. The Shows
+        tab hears of it either way: a missing file that was loaded again
+        keeps its name."""
+        if self.current_show.timeline_data is None:
+            self.current_show.timeline_data = TimelineData()
+        self.current_show.timeline_data.audio_file_path = stored
+        self._sync_shows_tab()
 
     def _autogen_running(self) -> bool:
         """A run is in flight: its worker is still running, or its
@@ -2676,12 +2765,15 @@ class StructureTab(BaseTab):
             # let Python destroy a QThread that is still running.
             return
         if not self.current_show:
-            QMessageBox.warning(self, "No Song Selected",
-                                "Please select a song first.")
+            QMessageBox.warning(self, QCoreApplication.translate("StructureTab", "No Song Selected"),
+                                QCoreApplication.translate("StructureTab", "Please select a song first."))
             return
 
         delegate = self._shows_tab_delegate()
-        if delegate is not None:
+        # The Shows tab generates for ITS open song, which is another one
+        # while a running show or an armed chase keeps it from following.
+        if delegate is not None and self.current_song_name == getattr(
+                delegate, "current_song_name", self.current_song_name):
             delegate._on_autogenerate()
             self._update_audio_readout()
             return
@@ -2714,18 +2806,18 @@ class StructureTab(BaseTab):
 
         show = self.current_show
         if not show.parts:
-            QMessageBox.warning(self, "No Song Structure",
-                                "Add song parts before generating the song.")
+            QMessageBox.warning(self, QCoreApplication.translate("StructureTab", "No Song Structure"),
+                                QCoreApplication.translate("StructureTab", "Add song parts before generating the song."))
             return
         if not self.config.groups:
-            QMessageBox.warning(self, "No Fixture Groups",
-                                "Define fixture groups in the Fixtures tab "
-                                "first.")
+            QMessageBox.warning(self, QCoreApplication.translate("StructureTab", "No Fixture Groups"),
+                                QCoreApplication.translate("StructureTab", "Define fixture groups in the Fixtures tab "
+                                "first."))
             return
         audio_path = self._autogen_audio_path()
         if not audio_path:
-            QMessageBox.warning(self, "No Audio File",
-                                "Load an audio file for this song first.")
+            QMessageBox.warning(self, QCoreApplication.translate("StructureTab", "No Audio File"),
+                                QCoreApplication.translate("StructureTab", "Load an audio file for this song first."))
             return
 
         dialog = AutogenDialog(self)
@@ -2736,7 +2828,7 @@ class StructureTab(BaseTab):
         song_structure = self.song_structure or SongStructure()
 
         self.autogen_btn.setEnabled(False)
-        self.autogen_btn.setText("GENERATING...")
+        self.autogen_btn.setText(QCoreApplication.translate("StructureTab", "GENERATING..."))
         # Bound to THIS song, reading a snapshot: the user may switch
         # songs or edit the rig while the worker runs.
         self._autogen_job = AutogenJob(self.config, show)
@@ -2752,7 +2844,7 @@ class StructureTab(BaseTab):
 
     def _reset_autogen_button(self):
         """Back from GENERATING... on every exit path of a run."""
-        self.autogen_btn.setText("AUTOGENERATE SONG...")
+        self.autogen_btn.setText(QCoreApplication.translate("StructureTab", "AUTOGEN"))
         self.autogen_btn.setEnabled(not self._locked())
 
     def _on_autogen_finished(self, lanes, report=None):
@@ -2764,9 +2856,9 @@ class StructureTab(BaseTab):
         song_name = job.song_name(self.config) if job is not None else None
         if song_name is None:
             QMessageBox.information(
-                self, "Auto-Generate",
-                "The song this generation was started for is no longer "
-                "in the project. The result was discarded.")
+                self, QCoreApplication.translate("StructureTab", "Autogenerate"),
+                QCoreApplication.translate("StructureTab", "The song this generation was started for is no longer "
+                "in the project. The result was discarded."))
             return
         song = job.song
         if getattr(song, "locked", False):
@@ -2778,9 +2870,9 @@ class StructureTab(BaseTab):
         if is_current:
             self._autogen_report = report
         if not lanes:
-            QMessageBox.information(self, "Auto-Generate",
-                                    "No lanes were generated. Check fixture "
-                                    "groups and song structure.")
+            QMessageBox.information(self, QCoreApplication.translate("StructureTab", "Autogenerate"),
+                                    QCoreApplication.translate("StructureTab", "No lanes were generated. Check fixture "
+                                    "groups and song structure."))
             return
         if song.timeline_data is None:
             song.timeline_data = TimelineData()
@@ -2790,23 +2882,28 @@ class StructureTab(BaseTab):
             lane.fixture_targets = lane_data.fixture_targets
             lane.light_blocks = lane_data.light_blocks
             new_lanes.append(lane)
+        # Edits still pending on the Shows tab go in first, so that they
+        # are what gets replaced and not what wins later.
+        delegate = self._shows_tab_delegate()
+        if delegate is not None and hasattr(delegate, "save_to_config"):
+            delegate.save_to_config()
         song.timeline_data.lanes = new_lanes
         job.adopt_new_spots()
+        self._sync_shows_tab()
         self._auto_save()
         if is_current:
             self._refresh_inspector()
             self._update_audio_readout()
-        where = "" if is_current else f" for \"{song_name}\""
+        where = "" if is_current else QCoreApplication.translate("StructureTab", " for \"{0}\"").format(song_name)
         QMessageBox.information(
-            self, "Auto-Generate",
-            f"Generated {len(new_lanes)} lanes{where}. Open the Timeline "
-            "tab to review them.")
+            self, QCoreApplication.translate("StructureTab", "Autogenerate"),
+            QCoreApplication.translate("StructureTab", "Generated {0} lanes{1}. Open the Timeline tab to review them.").format(len(new_lanes), where))
 
     def _on_autogen_error(self, error_msg):
         self._autogen_job = None
         self._reset_autogen_button()
-        QMessageBox.critical(self, "Auto-Generate Error",
-                             f"Generation failed:\n{error_msg}")
+        QMessageBox.critical(self, QCoreApplication.translate("StructureTab", "Autogenerate Error"),
+                             QCoreApplication.translate("StructureTab", "Generation failed:\n{0}").format(error_msg))
 
     def _selected_part(self):
         parts = self.current_show.parts if self.current_show else []
@@ -2874,7 +2971,7 @@ class StructureTab(BaseTab):
 
         if part is None:
             self.inspector_title.setStyleSheet("")
-            self.inspector_title.setText("No part selected")
+            self.inspector_title.setText(QCoreApplication.translate("StructureTab", "No part selected"))
             self.part_name_edit.setText("")
             return
 
@@ -2911,7 +3008,7 @@ class StructureTab(BaseTab):
             self._flash_locked()
             return
         if not self.current_show:
-            QMessageBox.warning(self, "No Song", "Please create or select a song first.")
+            QMessageBox.warning(self, QCoreApplication.translate("StructureTab", "No Song"), QCoreApplication.translate("StructureTab", "Please create or select a song first."))
             return
 
         # Create new part with default values
@@ -3125,10 +3222,22 @@ class StructureTab(BaseTab):
             self._playing_index = playing
             self._refresh_cards()
 
+    def changeEvent(self, event):
+        """A theme switch (app.setStyleSheet) lands here as a
+        StyleChange: re-run the token pass and rebuild the part cards
+        (their data-tinted sheets are built from the token cache)."""
+        from PyQt6.QtCore import QEvent
+        if (event.type() == QEvent.Type.StyleChange
+                and getattr(self, "_tokens", None) is not None
+                and active_tokens() is not self._tokens):
+            self._apply_tokens()
+            self._refresh_cards()
+        super().changeEvent(event)
+
     def _apply_tokens(self):
         """Re-read the active theme's tokens and push them into the
         widget-local (data-colored) chrome."""
-        self._tokens = _active_tokens()
+        self._tokens = active_tokens()
         for tile in self._stat_tiles + (self.stat_colour,):
             tile.apply_tokens(self._tokens)
         for analysis_row in self._analysis_rows:
@@ -3168,8 +3277,14 @@ class StructureTab(BaseTab):
         self._load_show(show_name)
 
         # Notify parent to sync with other tabs
-        if self.parent() and hasattr(self.parent(), 'on_show_selected'):
-            self.parent().on_show_selected(show_name, 'structure')
+        self._notify_show_selected(show_name)
+
+    def _notify_show_selected(self, show_name: str):
+        """Tell the shell which song is open here, after opening,
+        creating, renaming or deleting one. window(), not parent(): the
+        tab widget owns the tabs."""
+        if hasattr(self.window(), 'on_show_selected'):
+            self.window().on_show_selected(show_name, 'structure')
 
     def _create_new_show(self):
         """Create a new show with a dialog.
@@ -3181,9 +3296,9 @@ class StructureTab(BaseTab):
         """
         name, ok = QInputDialog.getText(
             self,
-            "Create New Song",
-            "Enter song name:",
-            text="New Song"
+            QCoreApplication.translate("StructureTab", "Create New Song"),
+            QCoreApplication.translate("StructureTab", "Enter song name:"),
+            text=QCoreApplication.translate("StructureTab", "New Song")
         )
 
         if ok and name:
@@ -3191,8 +3306,8 @@ class StructureTab(BaseTab):
             if name in self.config.songs:
                 QMessageBox.warning(
                     self,
-                    "Name Exists",
-                    f"A song named '{name}' already exists. Please choose a different name.",
+                    QCoreApplication.translate("StructureTab", "Name Exists"),
+                    QCoreApplication.translate("StructureTab", "A song named '{0}' already exists. Please choose a different name.").format(name),
                     QMessageBox.StandardButton.Ok
                 )
                 return
@@ -3232,8 +3347,7 @@ class StructureTab(BaseTab):
             self._load_show(name)
 
             # Notify parent to sync with other tabs
-            if self.parent() and hasattr(self.parent(), 'on_show_selected'):
-                self.parent().on_show_selected(name, 'structure')
+            self._notify_show_selected(name)
 
     def _rename_show(self):
         """Rename the current song."""
@@ -3241,7 +3355,7 @@ class StructureTab(BaseTab):
             self._flash_locked()
             return
         if not self.current_song_name:
-            QMessageBox.warning(self, "No Song Selected", "Please select a song to rename.")
+            QMessageBox.warning(self, QCoreApplication.translate("StructureTab", "No Song Selected"), QCoreApplication.translate("StructureTab", "Please select a song to rename."))
             return
 
         old_name = self.current_song_name
@@ -3249,8 +3363,8 @@ class StructureTab(BaseTab):
         # Get new name from user
         new_name, ok = QInputDialog.getText(
             self,
-            "Rename Song",
-            "Enter new song name:",
+            QCoreApplication.translate("StructureTab", "Rename Song"),
+            QCoreApplication.translate("StructureTab", "Enter new song name:"),
             text=old_name
         )
 
@@ -3259,8 +3373,8 @@ class StructureTab(BaseTab):
             if new_name in self.config.songs:
                 QMessageBox.warning(
                     self,
-                    "Name Exists",
-                    f"A song named '{new_name}' already exists. Please choose a different name."
+                    QCoreApplication.translate("StructureTab", "Name Exists"),
+                    QCoreApplication.translate("StructureTab", "A song named '{0}' already exists. Please choose a different name.").format(new_name)
                 )
                 return
 
@@ -3285,7 +3399,7 @@ class StructureTab(BaseTab):
                 if os.path.exists(old_csv):
                     os.rename(old_csv, new_csv)
             except Exception as e:
-                print(f"Failed to rename CSV file: {e}")
+                logger.warning(f"Failed to rename CSV file: {e}", exc_info=True)
 
             # Update current show name
             self.current_song_name = new_name
@@ -3302,29 +3416,26 @@ class StructureTab(BaseTab):
             self._update_title_row()
 
             # Notify parent to sync
-            if self.parent() and hasattr(self.parent(), 'on_show_selected'):
-                self.parent().on_show_selected(new_name, 'structure')
+            self._notify_show_selected(new_name)
 
-            QMessageBox.information(self, "Success", f"Song renamed from '{old_name}' to '{new_name}'.")
+            QMessageBox.information(self, QCoreApplication.translate("StructureTab", "Success"), QCoreApplication.translate("StructureTab", "Song renamed from '{0}' to '{1}'.").format(old_name, new_name))
 
     def _delete_show(self):
-        """Delete the current song (from config and disk)."""
+        """Delete the current song; its audio file goes with the next save
+        (delete_unused_audio)."""
         if self._locked():
             self._flash_locked()
             return
         if not self.current_song_name:
-            QMessageBox.warning(self, "No Song Selected", "Please select a song to delete.")
+            QMessageBox.warning(self, QCoreApplication.translate("StructureTab", "No Song Selected"), QCoreApplication.translate("StructureTab", "Please select a song to delete."))
             return
 
         reply = QMessageBox.question(
             self,
-            "Confirm Delete",
-            f"Are you sure you want to delete song '{self.current_song_name}'?\n\n"
-            f"This will delete:\n"
-            f"- The song and its setlist entries\n"
-            f"- Associated audio files\n\n"
-            f"This action cannot be undone.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QCoreApplication.translate("StructureTab", "Confirm Delete"),
+            QCoreApplication.translate("StructureTab", "Are you sure you want to delete song '{0}'?\n\nThis will delete:\n- The song and its setlist entries\n- Its audio file, when you save, unless another song uses it\n\nThis action cannot be undone.").format(self.current_song_name),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
         )
 
         if reply != QMessageBox.StandardButton.Yes:
@@ -3332,19 +3443,13 @@ class StructureTab(BaseTab):
 
         show = self.config.songs.get(self.current_song_name)
 
-        # Delete bundled audio file if it exists. CSVs on disk are now
-        # user-managed (exported via File -> Export Show Structure), so
-        # delete-show only touches the in-memory config and the audio bundle.
-        if show and show.timeline_data and show.timeline_data.audio_file_path:
-            audio_filename = os.path.basename(show.timeline_data.audio_file_path)
-            bundle_dir = self.config.audio_bundle_dir()
-            if bundle_dir:
-                audio_path = os.path.join(bundle_dir, audio_filename)
-                if os.path.exists(audio_path):
-                    try:
-                        os.remove(audio_path)
-                    except Exception as e:
-                        print(f"Failed to delete audio file: {e}")
+        # The bundled audio file goes with the next save: until then the
+        # project file on disk still has the song. CSVs on disk are
+        # user-managed (File -> Export Show Structure) and stay.
+        audio_path = bundled_audio_of(show, self.config.audio_bundle_dir()) \
+            if show else None
+        if audio_path:
+            self._deleted_songs_audio.append((self.config, audio_path))
 
         # Delete from config, including the song's setlist entries
         # (a stale entry would render a ghost card in the rail).
@@ -3373,8 +3478,23 @@ class StructureTab(BaseTab):
             self._load_show(self.show_combo.currentText())
         else:
             self._clear_timeline()
+        self._notify_show_selected(self.current_song_name)
 
-        QMessageBox.information(self, "Success", "Song deleted successfully.")
+        QMessageBox.information(self, QCoreApplication.translate("StructureTab", "Success"), QCoreApplication.translate("StructureTab", "Song deleted successfully."))
+
+    def delete_unused_audio(self):
+        """After a real save: remove the audio of the songs deleted since
+        the last one, if nothing in the project uses it."""
+        pending, self._deleted_songs_audio = self._deleted_songs_audio, []
+        for config, path in pending:
+            if config is not self.config:
+                continue        # deleted in a project that was not saved
+            try:
+                delete_unused_audio(path, config.songs.values(),
+                                    config.audio_bundle_dir(),
+                                    config._loaded_from)
+            except OSError as e:
+                logger.warning(f"Failed to delete audio file: {e}", exc_info=True)
 
     def _clear_timeline(self):
         """Clear the timeline and the parts strip."""
@@ -3410,37 +3530,33 @@ class StructureTab(BaseTab):
             self.audio_lane.set_song_structure(self.song_structure)
             self.master_timeline.timeline_widget.set_song_structure(self.song_structure)
 
-        # Load audio if available, or clear if not
-        if self.current_show.timeline_data and self.current_show.timeline_data.audio_file_path:
-            audio_filename = self.current_show.timeline_data.audio_file_path
-
-            if os.path.isabs(audio_filename):
-                # Legacy: absolute path written before audio_bundle_dir landed.
-                if os.path.exists(audio_filename):
-                    self.audio_lane.load_audio_file(audio_filename)
-                else:
-                    user_warnings.warn(f"Audio file not found: {audio_filename}; the song plays without audio", category="audio")
-                    self.audio_lane.clear_audio()
-            else:
-                # New format: filename only. Resolve via Configuration's
-                # audio_bundle_dir (tries <config_dir>/audiofiles/ first,
-                # falls back to <shows_directory>/audiofiles/ for legacy).
-                bundle_dir = self.config.audio_bundle_dir()
-                audio_path = (
-                    os.path.join(bundle_dir, audio_filename) if bundle_dir else None
-                )
-                if audio_path and os.path.exists(audio_path):
-                    self.audio_lane.load_audio_file(audio_path)
-                else:
-                    user_warnings.warn(f"Audio file not found for '{audio_filename}' (looked in {bundle_dir}); the song plays without audio", category="audio")
-                    self.audio_lane.clear_audio()
-        else:
-            # No audio for this show, clear it
-            self.audio_lane.clear_audio()
-
+        self._load_song_audio()
         self._update_audio_readout()
         # Move the OPEN marker (accent border + tag) to this song's card.
         self._refresh_setlist_rail()
+
+    def _audio_reference(self) -> str:
+        """The open song's stored audio reference, "" without one."""
+        timeline = self.current_show.timeline_data if self.current_show \
+            else None
+        return (timeline.audio_file_path if timeline else "") or ""
+
+    def _load_song_audio(self):
+        """Point the audio lane at the open song's file; it stays empty
+        when the song has none or the file cannot be found."""
+        reference = self._audio_reference()
+        self._opened_audio = None
+        if not reference:
+            self.audio_lane.clear_audio()
+            return
+        bundle_dir = self.config.audio_bundle_dir()
+        audio_path = resolve_audio_file(reference, bundle_dir)
+        if audio_path is None:
+            user_warnings.warn(f"Audio file not found for '{reference}' (looked in {bundle_dir}); the song plays without audio", category="audio")
+            self.audio_lane.clear_audio()
+            return
+        self._opened_audio = (audio_path, reference)
+        self.audio_lane.load_audio_file(audio_path)
 
     def _delete_part(self):
         """Delete the selected part."""
@@ -3448,14 +3564,15 @@ class StructureTab(BaseTab):
             self._flash_locked()
             return
         if self._selected_part() is None:
-            QMessageBox.warning(self, "No Selection", "Please select a part to delete.")
+            QMessageBox.warning(self, QCoreApplication.translate("StructureTab", "No Selection"), QCoreApplication.translate("StructureTab", "Please select a part to delete."))
             return
 
         reply = QMessageBox.question(
             self,
-            "Confirm Delete",
-            "Are you sure you want to delete this part?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QCoreApplication.translate("StructureTab", "Confirm Delete"),
+            QCoreApplication.translate("StructureTab", "Are you sure you want to delete this part?"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
         )
 
         if reply == QMessageBox.StandardButton.Yes:
@@ -3473,87 +3590,42 @@ class StructureTab(BaseTab):
         menu = QMenu(self)
 
         # Add Part action
-        add_action = QAction("Add Part", self)
+        add_action = QAction(QCoreApplication.translate("StructureTab", "Add Part"), self)
         add_action.triggered.connect(self._add_new_part)
         menu.addAction(add_action)
 
         # Delete Part action (only if a part is selected)
         if self._selected_part() is not None:
-            delete_action = QAction("Delete Selected Part", self)
+            delete_action = QAction(QCoreApplication.translate("StructureTab", "Delete Selected Part"), self)
             delete_action.triggered.connect(self._delete_part)
             menu.addAction(delete_action)
 
         # Show menu at cursor position
         menu.exec(self.parts_host.mapToGlobal(position))
 
-    def _import_from_csv(self):
-        """Import show structure from CSV file."""
-        if self._locked():
-            self._flash_locked()
-            return
-        if not self.current_song_name:
-            QMessageBox.warning(self, "No Show Selected", "Please select a show first.")
-            return
-
-        # Use the existing import functionality
-        project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        csv_path = os.path.join(project_root, "shows", f"{self.current_song_name}.csv")
-
-        if not os.path.exists(csv_path):
-            QMessageBox.warning(
-                self,
-                "CSV Not Found",
-                f"No CSV file found for show '{self.current_song_name}' at:\n{csv_path}"
-            )
-            return
-
-        try:
-            # Clear existing parts
-            self.current_show.parts.clear()
-
-            # Read CSV
-            with open(csv_path, 'r') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    part = ShowPart(
-                        name=row['showpart'],
-                        color=row['color'],
-                        signature=row['signature'],
-                        bpm=float(row['bpm']),
-                        num_bars=int(row['num_bars']),
-                        transition=row['transition']
-                    )
-                    self.current_show.parts.append(part)
-
-            # Reload display
-            self._selected_index = 0 if self.current_show.parts else -1
-            self._rebuild_parts_strip()
-
-            # Update timelines
-            self._update_timelines()
-
-            QMessageBox.information(self, "Success", f"Imported {len(self.current_show.parts)} parts from CSV.")
-
-        except Exception as e:
-            QMessageBox.critical(self, "Import Error", f"Failed to import CSV:\n{str(e)}")
-
     def _auto_save(self):
-        """Hook called after in-memory edits. No-op today.
+        """Hook called after in-memory edits.
 
-        Edits already mutate self.config.songs in place, so nothing needs to
-        happen here for the YAML round-trip. The user persists via
-        ``File -> Save Configuration``. Previously this also wrote a CSV per
-        show on every edit, which created the parallel-filesystem problem
-        v1.0 set out to fix (config.yaml + shows/*.csv kept independently).
-        Autosave (utils/autosave.py, shipped v1.3) covers unsaved edits
-        via a content-fingerprint timer instead, so this hook stays a
-        no-op.
+        Edits already mutate self.config.songs in place, so there is nothing
+        to save here: the user persists via ``File > Save Project``,
+        and autosave (utils/autosave.py) covers unsaved edits via a
+        content-fingerprint timer. Only the Shows tab, which may have the
+        song open, has to hear of them.
         """
-        return
+        self._sync_shows_tab()
 
     def _on_audio_file_loaded(self, file_path: str):
         """Handle audio file loaded - copy to <config_dir>/audiofiles/."""
         if not file_path or not self.current_show:
+            return
+
+        opened, self._opened_audio = self._opened_audio, None
+        if opened is not None and opened[0] == file_path \
+                and opened[1] != self._audio_reference():
+            # Only opening the song started this decode, and the song got
+            # another file on the Shows tab meanwhile: that one counts.
+            self._load_song_audio()
+            self._update_audio_readout()
             return
 
         # Resolve the bundle dir next to the config (creates it if needed).
@@ -3561,41 +3633,42 @@ class StructureTab(BaseTab):
         # bundle - warn and keep the absolute path so playback still works.
         audiofiles_dir = self.config.audio_bundle_dir(create=True)
         if not audiofiles_dir:
+            timeline = self.current_show.timeline_data
+            if timeline and timeline.audio_file_path == \
+                    os.path.abspath(file_path):
+                self._sync_shows_tab()
+                self._update_audio_readout()
+                return   # merely opened: the user was told when loading it
             QMessageBox.warning(
                 self,
-                "Audio Not Bundled",
-                "The config has not been saved yet, so the audio file path "
-                "will be stored as an absolute path.\n\n"
-                "Save the config to bundle audio under "
-                "<config_dir>/audiofiles/ on the next audio load."
+                QCoreApplication.translate("StructureTab", "Audio Not Bundled"),
+                QCoreApplication.translate("StructureTab", "The project has not been "
+                "saved yet, so the audio file path will be stored as an "
+                "absolute path.\n\n"
+                "Save the project to bundle audio in an audiofiles folder "
+                "next to it on the next audio load.")
             )
-            if self.current_show.timeline_data is None:
-                self.current_show.timeline_data = TimelineData()
-            self.current_show.timeline_data.audio_file_path = os.path.abspath(file_path)
+            self._store_audio_reference(os.path.abspath(file_path))
             self._auto_save()
             return
 
         try:
-            filename = os.path.basename(file_path)
+            filename = bundle_audio_file(file_path, audiofiles_dir)
             dest_path = os.path.join(audiofiles_dir, filename)
-
-            # Copy file if it's not already in audiofiles directory
-            if os.path.abspath(file_path) != os.path.abspath(dest_path):
-                shutil.copy2(file_path, dest_path)
-                print(f"Copied audio file to: {dest_path}")
+            self.audio_lane.audio_file_path = dest_path
+            self.audio_lane.file_path_edit.setText(filename)
+            self.audio_lane.file_path_edit.setToolTip(dest_path)
 
             # Store just the filename in timeline_data
-            if self.current_show.timeline_data is None:
-                self.current_show.timeline_data = TimelineData()
-            self.current_show.timeline_data.audio_file_path = filename
+            self._store_audio_reference(filename)
 
             self._auto_save()
 
         except Exception as e:
             QMessageBox.warning(
                 self,
-                "Audio Copy Error",
-                f"Failed to copy audio file to bundle directory:\n{str(e)}"
+                QCoreApplication.translate("StructureTab", "Audio Copy Error"),
+                QCoreApplication.translate("StructureTab", "Failed to copy audio file to bundle directory:\n{0}").format(str(e))
             )
 
         # Update time display
@@ -3613,47 +3686,54 @@ class StructureTab(BaseTab):
             self._start_playback()
 
     def _start_playback(self):
-        """Start playback."""
+        """Start playback, unless a timecode chase is armed."""
         if not self.song_structure:
+            return
+        if self._chase_armed:
+            statusbar = getattr(self.window(), "statusbar", None)
+            if statusbar is not None:
+                statusbar.showMessage(QCoreApplication.translate(
+                    "StructureTab", "The timecode chase is armed and starts "
+                    "the songs. Disarm it first to play here."), 6000)
             return
 
         self.is_playing = True
-        self.play_btn.setText("Pause")
+        self.play_btn.setText(QCoreApplication.translate("StructureTab", "Pause"))
 
-        # Initialize audio if available
-        try:
-            from audio.audio_file import AudioFile
-            from audio.audio_engine import AudioEngine
-            from audio.audio_mixer import AudioMixer
-            from audio.playback_synchronizer import PlaybackSynchronizer
-            from audio.device_manager import DeviceManager
-
-            if self.audio_lane.get_audio_file():
-                self._init_audio_engine()
-                if self.playback_sync:
-                    self.playback_sync.on_play_requested(self.playhead_position)
-        except ImportError:
-            pass  # Audio not available
+        audio_path = self.audio_lane.get_audio_file_path()
+        if audio_path:
+            self._init_audio_engine()
+            player = self.simple_audio_player
+            if player:
+                try:
+                    if player.claim(self, audio_path):
+                        player.set_volume(
+                            self.audio_lane.volume_slider.value() / 100.0)
+                        player.set_muted(
+                            self.audio_lane.mute_button.isChecked())
+                        player.play(self.playhead_position)
+                except Exception as e:
+                    logger.warning(f"Audio playback failed: {e}", exc_info=True)
 
         self.playback_timer.start()
 
     def _pause_playback(self):
         """Pause playback."""
         self.is_playing = False
-        self.play_btn.setText("Play")
+        self.play_btn.setText(QCoreApplication.translate("StructureTab", "Play"))
         self.playback_timer.stop()
 
-        if self.playback_sync:
-            self.playback_sync.on_pause_requested()
+        if self._owns_audio():
+            self.simple_audio_player.pause()
 
     def _stop_playback(self):
         """Stop playback and reset position."""
         self.is_playing = False
-        self.play_btn.setText("Play")
+        self.play_btn.setText(QCoreApplication.translate("StructureTab", "Play"))
         self.playback_timer.stop()
 
-        if self.playback_sync:
-            self.playback_sync.on_stop_requested()
+        if self._owns_audio():
+            self.simple_audio_player.stop()
 
         self.playhead_position = 0.0
         self.time_label.setText("00:00.00")
@@ -3665,8 +3745,8 @@ class StructureTab(BaseTab):
             return
 
         # Get position from audio if available, otherwise use timer
-        if self.playback_sync:
-            position = self.playback_sync.get_accurate_position()
+        if self._owns_audio() and self.simple_audio_player.is_playing():
+            position = self.simple_audio_player.get_current_position()
         else:
             # Fallback: increment by timer interval
             position = self.playhead_position + 0.016  # 16ms
@@ -3704,8 +3784,8 @@ class StructureTab(BaseTab):
             total = self.song_structure.get_total_duration()
             position = (self.position_slider.value() / 1000.0) * total
             self.playhead_position = position
-            if self.playback_sync:
-                self.playback_sync.on_seek_requested(position)
+            if self._owns_audio():
+                self.simple_audio_player.seek(position)
 
     def _on_position_slider_changed(self, value: int):
         """Handle position slider value change during drag."""
@@ -3721,56 +3801,34 @@ class StructureTab(BaseTab):
         secs = seconds % 60
         return f"{minutes:02d}:{secs:05.2f}"
 
+    def _owns_audio(self) -> bool:
+        """True while this tab is the shared player's driver."""
+        return bool(self.simple_audio_player
+                    and self.simple_audio_player.is_owned_by(self))
+
     def _init_audio_engine(self):
-        """Initialize audio engine on first use."""
-        try:
-            from audio.audio_file import AudioFile
-            from audio.audio_engine import AudioEngine
-            from audio.audio_mixer import AudioMixer
-            from audio.playback_synchronizer import PlaybackSynchronizer
-            from audio.device_manager import DeviceManager
+        """Open the shared song player on first use (stored Audio
+        Settings) and wire this tab's lane volume + mute to it once.
+        Without an audio output the playhead still runs on the timer."""
+        from audio import simple_audio_player as song_audio
+        if self.simple_audio_player is None:
+            self.simple_audio_player = song_audio.ensure_shared_player()
+            if self.simple_audio_player is None:
+                return
+        if not self._audio_controls_wired:
+            self.audio_lane.volume_slider.valueChanged.connect(
+                self._on_lane_volume_changed)
+            self.audio_lane.mute_button.toggled.connect(
+                self._on_lane_mute_toggled)
+            self._audio_controls_wired = True
 
-            if self.audio_engine is None:
-                self.device_manager = DeviceManager()
-                self.audio_engine = AudioEngine()
-                self.audio_mixer = AudioMixer()
+    def _on_lane_volume_changed(self, value: int) -> None:
+        if self._owns_audio():
+            self.simple_audio_player.set_volume(value / 100.0)
 
-                # Apply stored audio settings if available from parent
-                device_index = None
-                if hasattr(self.parent(), 'audio_settings') and self.parent().audio_settings:
-                    device_index = self.parent().audio_settings.get('device_index')
-                    sample_rate = self.parent().audio_settings.get('sample_rate', 44100)
-                    buffer_size = self.parent().audio_settings.get('buffer_size', 1024)
-                    self.audio_engine.sample_rate = sample_rate
-                    self.audio_engine.buffer_size = buffer_size
-
-                # Initialize audio engine with device
-                if not self.audio_engine.initialize(device_index=device_index):
-                    raise Exception("Audio device initialization failed")
-
-                self.playback_sync = PlaybackSynchronizer(
-                    self.audio_engine, self.audio_mixer
-                )
-
-                # Load audio file into mixer
-                audio_file = self.audio_lane.get_audio_file()
-                if audio_file:
-                    self.audio_mixer.add_lane("audio", audio_file, 1.0)
-
-                # Connect volume/mute if available
-                if hasattr(self.audio_lane, 'volume_slider'):
-                    self.audio_lane.volume_slider.valueChanged.connect(
-                        lambda v: self.audio_mixer.update_lane_volume("audio", v / 100.0) if self.audio_mixer else None
-                    )
-                if hasattr(self.audio_lane, 'mute_button'):
-                    self.audio_lane.mute_button.toggled.connect(
-                        lambda m: self.audio_mixer.set_mute_state("audio", m) if self.audio_mixer else None
-                    )
-
-        except Exception as e:
-            print(f"Failed to initialize audio engine: {e}")
-            self.audio_engine = None
-            self.playback_sync = None
+    def _on_lane_mute_toggled(self, muted: bool) -> None:
+        if self._owns_audio():
+            self.simple_audio_player.set_muted(muted)
 
     def save_to_config(self):
         """Flush UI state into the in-memory Configuration. No-op today.
@@ -3810,11 +3868,7 @@ class StructureTab(BaseTab):
         """Clean up audio resources."""
         self._stop_playback()
 
-        if self.audio_engine:
-            try:
-                self.audio_engine.shutdown()
-            except Exception:
-                pass
-            self.audio_engine = None
-            self.audio_mixer = None
-            self.playback_sync = None
+        # The player is shared with the Shows tab, which closes it on
+        # quit; this tab only lets go of it.
+        if self.simple_audio_player:
+            self.simple_audio_player.release(self)

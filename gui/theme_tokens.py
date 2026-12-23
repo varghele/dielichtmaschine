@@ -1,7 +1,7 @@
 """Die Lichtmaschine design tokens and the QSS template renderer.
 
-The brand palette (docs/rebranding-plan.md, section "Design tokens" -
-authoritative values in docs/design/README.md) is
+The brand palette (history: docs/archive/rebranding-plan.md, section "Design
+tokens"; how to use it: docs/design/GUIDE.md) is
 expressed as one token dict per theme. ``render_theme(name)`` reads
 ``resources/themes/theme.qss.template`` and substitutes every
 ``$token$`` placeholder, producing the stylesheet ThemeManager hands to
@@ -22,6 +22,14 @@ Notes:
   in tests/visual/test_master_timeline_render.py; change them there and
   here together.
 - Border radius is 0 everywhere (no radius tokens exist by design).
+- This module is the only place UI chrome colours are spelled out
+  (tests/unit/test_theme_lint.py). Widget-local sheets read these dicts
+  through gui/theme_style.py (active_tokens / bind_style, which
+  re-applies on a theme switch); DATA colours (group palettes, light
+  colours) stay with their code and are allowlisted in the lint.
+- Painters: numeric QColor literals are tokens too (PAINTED, shared by
+  both themes, and the fixed ANALYSIS_PLOT / STAGE_PLOT palettes); the
+  alpha of each use stays in the code (theme_style.token_color).
 """
 
 import os
@@ -32,8 +40,8 @@ from utils.paths import get_project_root
 TEMPLATE_RELPATH = os.path.join("resources", "themes", "theme.qss.template")
 
 
-def _grid_tile(name: str) -> str:
-    """Absolute forward-slash path of an engineering-grid tile, for a
+def _theme_file(name: str) -> str:
+    """Absolute forward-slash path of a file in resources/themes, for a
     QSS url(). Computed at import so it follows the install location
     (source tree or PyInstaller _MEIPASS)."""
     return os.path.join(get_project_root(), "resources", "themes",
@@ -50,6 +58,131 @@ _FUNCTION = {
     "destructive_hover": "#E53935",
     "destructive_border": "#C62828",
     "on_function": "#ffffff",
+    # Inline error text (morph screen, patchbay gap marks, unpatch x).
+    "error_text": "#e5484d",
+    # Fixtures-table conflict cells: a fixed red so it reads as an
+    # error on both themes and never collides with a group tint.
+    "conflict": "#d9534f",
+    # Timeline playhead outside the accent-playhead Shows tab.
+    "playhead": "#FF4444",
+    # Orientation dialog +90 buttons, matching the 3D gizmo rings.
+    "axis_yaw": "#4466CC",
+    "axis_pitch": "#44AA44",
+    "axis_roll": "#CC4444",
+    # Contrast ink over a DATA fill (group/colour swatches), picked by
+    # the fill's luminance; ink_on_fill is the patchbay's checked chip.
+    "ink_on_light": "#141416",
+    "ink_on_dark": "#F4F1EA",
+    "ink_on_fill": "#0e0e10",
+}
+
+# The screensaver is the "screen off" surface: one fixed palette, the
+# same whatever theme is applied (pinned by the screensaver golden).
+SCREENSAVER = {
+    "background": "#0E0E10",  # a shade under the dark window token
+    "ink": "#F4F1EA",         # wordmark + clock
+    "muted_ink": "#8D9299",   # the state kicker above the clock
+    "dim_ink": "#5C6068",     # slogan + status bar
+    "rotor_segment": "#C9CDD2",  # the 8 inner arc segments
+    "outer_ring": "#3F4348",  # the thin outer registration ring
+    "accent": "#F0562E",      # Glutorange center dot
+    "mark_ink": "#3A3A3A",    # the four corner registration crosses
+}
+
+# Painted chrome shared by both themes: the numeric QColor literals of
+# the custom painters (v1.5.6 follow-up; tests/unit/test_theme_lint.py
+# covers numeric QColor and Qt.GlobalColor too). Merged into DARK and
+# LIGHT with the values the painters always used, so either theme can
+# tune a role later; painters read them through active_tokens(), module
+# constants (fallbacks drawn before any theme applies) read PAINTED.
+PAINTED = {
+    # Stage plan items (gui/stage_items.py, gui/StageView.py). Fixture
+    # outline pens; the mounting indicator per mounting type; the
+    # orientation axes (red X, green Y, blue Z; the plan's centre axes
+    # use the same red and blue); label inks before a view supplies its
+    # qproperty colours.
+    "plan_select_pen": "#0000FF",
+    "plan_item_pen": "#000000",
+    "mount_hanging": "#3C78FF",
+    "mount_standing": "#FF8C00",
+    "mount_wall": "#64B464",
+    "mount_unknown": "#808080",
+    "plan_axis_red": "#FF5050",
+    "plan_axis_green": "#50C850",
+    "plan_axis_blue": "#5050FF",
+    "plan_text_fallback": "#000000",
+    "plan_label_fallback": "#787878",
+    # StageView's qproperty fallbacks, drawn only before the theme's
+    # qproperty-stage*Color rules arrive.
+    "stage_fallback_outline": "#000000",
+    "stage_fallback_fill": "#F0F0F0",
+    "stage_fallback_grid": "#C8C8C8",
+    "stage_fallback_label": "#3C3C3C",
+    "stage_fallback_fixture_text": "#000000",
+    # The "?" glyph of the unknown-fixture icon.
+    "icon_glyph": "#DCDCDC",
+    # Timeline: the neutral grid gray (alpha set per line weight), the
+    # parts band BPM ink, the rubber-band / drop-preview blue.
+    "timeline_grid_line": "#7F7F7F",
+    "timeline_ruler_ink": "#8D9299",
+    "selection_blue": "#0078D7",
+    # Audio lane waveform and its state texts.
+    "waveform": "#6496FF",
+    "waveform_bg": "#1E1E1E",
+    "waveform_text": "#C8C8C8",
+    "waveform_error": "#FF6464",
+    "waveform_hint": "#969696",
+    # Movement dialog pan/tilt canvas: grid, crosshair, the boundary
+    # and amplitude boxes, the shape path, the position marker, labels.
+    "pantilt_grid": "#323246",
+    "pantilt_center": "#646478",
+    "pantilt_boundary": "#FF6464",
+    "pantilt_amplitude": "#64C864",
+    "pantilt_shape": "#00C8FF",
+    "pantilt_position": "#FFA500",
+    "pantilt_position_dot": "#FFC832",
+    "pantilt_label": "#969696",
+    # Auto colour wheel: the selector ring and its outline.
+    "wheel_marker": "#FFFFFF",
+    "wheel_marker_outline": "#000000",
+    # Invalid cells in the CSV import and morph review tables.
+    "invalid_text": "#FF0000",
+    # Greyed (disabled) cells in the universes table.
+    "disabled_cell_text": "#7F7F7F",
+}
+
+# The generation inspector and the Auto metrics chart: developer
+# analysis plots on a fixed dark ground in every theme (their series
+# colours are a data-viz palette and stay with the code, allowlisted).
+ANALYSIS_PLOT = {
+    "panel": "#282830",
+    "text": "#C8C8D2",
+    "grid": "#3C3C46",
+    "cursor": "#FF2828",
+    "line_light": "#FFFFFF",   # white rules / outlines, alpha per use
+    "band_even": "#32323A",
+    "band_odd": "#2A2A32",
+    "axis_text": "#8C8C96",
+    "dim_text": "#787882",
+    "inactive_cell": "#323237",
+    "mark": "#FFFF64",
+    "selected_text": "#FFFFC8",
+    "dot_outline": "#B4B4B4",
+    "tracker_bg": "#14141E",
+    "tracker_grid": "#32323C",
+}
+
+# The stage plot export (gui/stage_plot.py) is a printed page: white
+# paper and dark ink whatever theme the app shows.
+STAGE_PLOT = {
+    "paper": "#FFFFFF",
+    "ink": "#141414",
+    "gray": "#969696",
+    "subtitle": "#505050",
+    "grid": "#E1E1E1",
+    "meter_labels": "#646464",
+    "audience": "#787878",
+    "legend_text": "#3C3C3C",
 }
 
 # Shared typography. Sizes are deliberately NOT tokens: existing layouts
@@ -64,8 +197,11 @@ _FONTS = {
 DARK = {
     **_FONTS,
     **_FUNCTION,
+    **PAINTED,
     # Engineering-grid background tile (scripts/generate_grid_tiles.py)
-    "grid_tile": _grid_tile("grid-dark.png"),
+    "grid_tile": _theme_file("grid-dark.png"),
+    # Control marks, "<marks>-<name>.svg" (scripts/generate_theme_marks.py)
+    "marks": _theme_file("marks/dark"),
     # Surfaces
     "window": "#141416",
     "panel": "#1E1E1E",
@@ -102,13 +238,44 @@ DARK = {
     "phase_stopped": "#ff6b6b",
     "phase_running": "#4CAF50",
     "phase_fill": "#FF9800",
+    # --- Chrome roles from the v1.5.6 theme sweep (formerly inline hex
+    # literals; tests/unit/test_theme_lint.py keeps them here) ---
+    # Muted explanatory text in dialogs, and its dimmer variant
+    # (empty-state notes, the Stage tab's idle TCP status).
+    "hint_text": "#888888",
+    "hint_text_dim": "#666666",
+    # Borders around DATA swatches (structure part-colour button, auto
+    # colour wheel).
+    "color_button_border": "#666666",
+    "color_button_border_hover": "#999999",
+    "swatch_border": "#555555",
+    # The "/" between the time-signature spin boxes.
+    "separator_glyph": "#ffffff",
+    # Morph screen step rail (inactive steps).
+    "morph_step_idle": "#8D9299",
+    # Morph patchbay chrome.
+    "patchbay_halo": "#F4F1EA",
+    "patchbay_chip_border": "#3A3A3A",
+    "patchbay_neutral": "#8D9299",
+    "patchbay_disabled_text": "#5C6068",
+    "patchbay_rule": "#2D2D2D",
+    # Painted meters (universe channel bar, analysis bars) and the
+    # universe status dot.
+    "meter_track": "#2D2D2D",
+    "meter_fill": "#8D9299",
+    "status_dot_idle": "#5C6068",
+    # Dashed outline of a stage element whose SVG failed to load.
+    "stage_placeholder": "#8D9299",
 }
 
 LIGHT = {
     **_FONTS,
     **_FUNCTION,
+    **PAINTED,
     # Engineering-grid background tile (scripts/generate_grid_tiles.py)
-    "grid_tile": _grid_tile("grid-light.png"),
+    "grid_tile": _theme_file("grid-light.png"),
+    # Control marks, "<marks>-<name>.svg" (scripts/generate_theme_marks.py)
+    "marks": _theme_file("marks/light"),
     # Surfaces
     "window": "#ECE9E2",
     "panel": "#F4F1EA",
@@ -146,6 +313,27 @@ LIGHT = {
     "phase_stopped": "#c62828",
     "phase_running": "#2E7D32",
     "phase_fill": "#ef6c00",
+    # --- Chrome roles from the v1.5.6 theme sweep: same roles as DARK,
+    # light values from the light palette (window / raised / border /
+    # text / text_secondary / text_disabled). The gray hints, swatch
+    # borders, morph step rail, status dot and stage placeholder kept
+    # the value they always showed: it reads on light ground ---
+    "hint_text": "#888888",
+    "hint_text_dim": "#666666",
+    "color_button_border": "#666666",
+    "color_button_border_hover": "#999999",
+    "swatch_border": "#555555",
+    "separator_glyph": "#141416",
+    "morph_step_idle": "#8D9299",
+    "patchbay_halo": "#141416",
+    "patchbay_chip_border": "#C9C4B8",
+    "patchbay_neutral": "#5C6068",
+    "patchbay_disabled_text": "#8D9299",
+    "patchbay_rule": "#C9C4B8",
+    "meter_track": "#C9C4B8",
+    "meter_fill": "#5C6068",
+    "status_dot_idle": "#5C6068",
+    "stage_placeholder": "#8D9299",
 }
 
 THEMES = {

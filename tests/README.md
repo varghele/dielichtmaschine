@@ -5,12 +5,14 @@ python -m pytest tests/unit -n auto -q  # the main suite, parallel
 python -m pytest tests/e2e -q           # end-to-end MainWindow workflows
 python -m pytest tests/visual -q        # visual/pixel regression tests (serial)
 python -m pytest tests/integration -q   # network/hardware-adjacent tests
+python -m pytest tests/desk -n 7 -q     # the real QLC+ and the real window
 ```
 
 Runtimes as of 2026-10 on a 16-core Linux box: unit about 10 s under
 `-n auto`, e2e about 10 s, visual about 5 s. CI (`.github/workflows/
-tests.yml`) runs unit, e2e and visual on Linux, unit and e2e on
-Windows, on every push and before every release build.
+tests.yml`) runs unit, e2e and visual on Linux and Windows, on every
+push and before every release build; the Windows visual run is where
+the win32 goldens get compared (see "Pinned Qt/GL stack" below).
 
 Everything runs headless via `QT_QPA_PLATFORM=offscreen` (set at the top
 of each Qt-touching test module).
@@ -68,7 +70,31 @@ Rules of thumb:
   every modal is guarded so none can block.
 - `integration/` - tests that touch sockets/devices (marked
   `integration`; deselect with `-m "not integration"`).
+- `desk/` - the checks that used to need somebody at the desk (see
+  "Desk tests" below).
 - `fixtures/`, `test_fixtures/` - shared test data.
+
+## Desk tests
+
+`tests/desk` runs on a Linux PC, takes about two minutes and needs nobody to
+watch. It skips where a tool is missing (CI skips it). Once per computer:
+
+```bash
+sudo apt install bubblewrap xvfb
+python scripts/install_desk_tools.py    # QLC+ 4 and 5, into ~/.cache
+```
+
+- `test_qlcplus_playback.py` exports the demo shows, plays them in the
+  real QLC+ 4 and QLC+ 5 and compares each ArtNet frame with what the app sends itself.
+  Its docstring lists what is left out of the comparison.
+- `test_real_window.py` opens the real window on a virtual screen, clicks
+  through the tabs, plays a song, and checks the 3D view and the DMX. Use
+  `DESK_PICTURES=<folder>` to keep its screenshots.
+
+Everything runs in a sandbox (`sandbox.py`) with its own home folder and no
+network, so it cannot reach a rig or the settings of the user. Playback is
+in real time, hence `-n`. Run it before a release and after changes to the
+export, the output or the 3D views.
 
 ## Visual regression testing
 
@@ -96,11 +122,42 @@ QLC_REGEN_GOLDENS=1 python -m pytest tests/visual/test_golden_screenshots.py
 # review the changed PNGs, then commit them
 ```
 
+There is no Windows desk any more, so the win32 goldens come from the
+Windows CI runner: when a comparison fails there, the Tests workflow
+renders the whole set anew and uploads it as `win32-goldens` (kept 14
+days), with the differences next to it. Fetch it, look at every changed
+picture, copy the intended ones over and commit them:
+
+```bash
+gh run download <run id> -n win32-goldens -D <empty directory>
+```
+
 Caveat: the offscreen platform on Windows has no font database - text
 renders as fallback boxes. Goldens therefore pin layout, geometry, and
 colors, not glyph shapes, and are per-platform. For a true-font look at
 painted output (e.g. the stage plot), render on the native platform
 (no `QT_QPA_PLATFORM` override) and inspect by eye.
+
+### Pinned Qt/GL stack
+
+`requirements.txt` floats PyQt6 and the GL packages (`>=`), and a newer
+Qt raster engine legitimately moves pixels, so a golden is only
+comparable against the stack that rendered it. `constraints/qt-gl.txt`
+pins that stack exactly (PyQt6, PyQt6-Qt6, PyQt6-sip, moderngl,
+glcontext, PyGLM), and every CI install plus the release build use it:
+
+```bash
+pip install -r requirements.txt -c constraints/qt-gl.txt
+```
+
+The Windows CI runner has no GL 3.3 driver, so the real-GL tests (and
+the GDTF mesh golden among them) skip there and stay a desk check; the
+Qt-raster goldens all compare. Install the same way on the desk before
+regenerating goldens. Bumping a
+pin is a pixel change: take the win32 goldens from the Windows CI run with the
+new versions and commit both together. `tests/unit/test_repo_infra.py`
+(`TestQtGlConstraints`) checks the file pins with `==`, covers exactly
+that stack, and is used by every workflow install.
 
 ## Conventions
 

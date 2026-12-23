@@ -1,4 +1,4 @@
-﻿# utils/tcp/protocol.py
+# utils/tcp/protocol.py
 # Protocol definition for Lichtmaschine <-> Visualizer communication
 
 import json
@@ -7,7 +7,7 @@ from enum import Enum
 
 logger = logging.getLogger("visualizer.protocol")
 from typing import Dict, List, Any, Optional, Tuple
-from config.models import Configuration, Fixture, FixtureGroup, primary_group
+from config.models import Configuration, Fixture, primary_group
 from utils import user_warnings
 from utils.fixture_capabilities import get_capabilities_for_fixture
 
@@ -157,18 +157,6 @@ def _findall_elements(parent, tag: str, ns: Dict[str, str] = None):
     ns_uri = 'http://www.qlcplus.org/FixtureDefinition'
     elems = parent.findall(f'{xpath_prefix}{{{ns_uri}}}{base_tag}')
     return elems if elems else []
-
-
-def _get_qxf_fixture_dirs() -> List[str]:
-    """Get list of directories containing QXF fixture files."""
-    from utils.fixture_library import fixture_search_dirs
-    return [path for path, _source in fixture_search_dirs()]
-
-
-def _find_qxf_file(manufacturer: str, model: str) -> Optional[str]:
-    """Find QXF file for a given manufacturer and model."""
-    from utils.fixture_library import find_fixture_file
-    return find_fixture_file(manufacturer, model)
 
 
 def _parse_qxf_for_visualizer(manufacturer: str, model: str, mode_name: str) -> Dict[str, Any]:
@@ -380,7 +368,7 @@ def _parse_qxf_for_visualizer(manufacturer: str, model: str, mode_name: str) -> 
 
         if gobo_wheel_entries:
             result['gobo_wheel'] = gobo_wheel_entries
-            print(f"  Parsed {len(gobo_wheel_entries)} gobo wheel entries")
+            logger.debug(f"  Parsed {len(gobo_wheel_entries)} gobo wheel entries")
 
         # Parse each mode's channel mapping and Head tags (for pixel segments)
         modes = _findall_elements(root, './/Mode', ns)
@@ -697,9 +685,13 @@ class VisualizerProtocol:
         # Strip the live ``capabilities`` field â€” it's a Python dataclass
         # (not JSON-serializable) used by the in-process composable renderer.
         # The standalone TCP visualizer consumes only the legacy fields.
+        # ``artnet_universe`` is the number the fixture's DMX arrives on.
+        from utils.artnet.arbiter import universe_mapping_from_config
+        wires = universe_mapping_from_config(config)
         payload = VisualizerProtocol.build_fixtures_payload(config)
         json_payload = [
-            {k: v for k, v in fx.items() if k != 'capabilities'} for fx in payload
+            {**{k: v for k, v in fx.items() if k != 'capabilities'},
+             "artnet_universe": wires.get(fx["universe"])} for fx in payload
         ]
         message = {
             "type": MessageType.FIXTURES.value,
@@ -764,23 +756,6 @@ class VisualizerProtocol:
         message = {
             "type": MessageType.HEARTBEAT.value,
             "timestamp": None  # Will be filled by server
-        }
-        return json.dumps(message) + "\n"
-
-    @staticmethod
-    def create_ack_message(original_type: str) -> str:
-        """
-        Create acknowledgment message.
-
-        Args:
-            original_type: Type of message being acknowledged
-
-        Returns:
-            JSON string with newline delimiter
-        """
-        message = {
-            "type": MessageType.ACK.value,
-            "ack_type": original_type
         }
         return json.dumps(message) + "\n"
 

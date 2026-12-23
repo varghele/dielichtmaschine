@@ -7,8 +7,6 @@ touches solver/visualizer math. Plus a regression pin that the export
 aims at the definition's real Focus ranges (closed by the 2026-07-13/14
 yoke work; the roadmap note claiming 540/270 was stale)."""
 
-import pytest
-
 from config.models import Configuration, Fixture, FixtureGroup, FixtureMode, Universe
 from utils.yoke import (apply_yoke_to_universe, convert_solver_dmx,
                         export_aim_dmx, fixture_yoke)
@@ -108,7 +106,7 @@ class TestPersistence:
 
 
 class TestOrientationPanelUI:
-    def test_values_carry_the_flags_and_apply_writes_them(self, qapp):
+    def test_values_carry_only_the_flags_the_user_changed(self, qapp):
         from gui.dialogs.orientation_dialog import OrientationPanel
 
         fixture = _fixture(invert_tilt=True)
@@ -130,9 +128,14 @@ class TestOrientationPanelUI:
             # initialized from the config fixture
             assert panel.invert_tilt_checkbox.isChecked()
             assert not panel.invert_pan_checkbox.isChecked()
-            panel.invert_pan_checkbox.setChecked(True)
+            # Untouched flags are not part of the values: Apply on a
+            # group must not level fixtures that differ.
+            assert not {"invert_pan", "invert_tilt"} & \
+                panel.get_orientation_values().keys()
+            panel.invert_pan_checkbox.click()
             values = panel.get_orientation_values()
-            assert values["invert_pan"] and values["invert_tilt"]
+            assert values["invert_pan"] is True
+            assert "invert_tilt" not in values
         finally:
             panel.cleanup()
 

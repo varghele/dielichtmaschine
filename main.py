@@ -138,14 +138,18 @@ def main():
             profile_timer.start(15000)
             print("Profiling report will print every 15 seconds during playback")
 
+        # The release build starts the packaged app once with this flag
+        # (release.yml): the window opens, stays a moment and closes.
+        if '--smoke-test' in sys.argv:
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(3000, window.close)
+
         sys.exit(app.exec())
 
-    except Exception as e:
+    except Exception:
         import logging
         logging.getLogger("crash").exception("Error starting application")
-        print(f"Error starting application: {e}")
-        import traceback
-        traceback.print_exc()
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()

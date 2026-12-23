@@ -6,7 +6,7 @@
  * and the result goes to app.setStyleSheet(). Never ship this file's
  * raw text to Qt - unrendered placeholders are invalid QSS.
  *
- * Brand rules baked in here (see docs/rebranding-plan.md):
+ * Brand rules baked in here (see docs/archive/rebranding-plan.md):
  * - border-radius 0 everywhere (hard edges, datasheet aesthetic)
  * - no shadows, no gradients
  * - accent Glutorange for selection/highlight, function colors
@@ -144,13 +144,6 @@ QPushButton[role="primary"] {
 }
 QPushButton[role="primary"]:hover { background-color: $accent_hover$; }
 QPushButton[role="primary"]:pressed { background-color: $accent_pressed$; }
-QPushButton[role="primary"]:disabled,
-QPushButton[role="cta-accent"]:disabled,
-QPushButton[role="destructive"]:disabled {
-    background-color: transparent;
-    color: $text_disabled$;
-    border: 1px solid $border$;
-}
 
 /* The screen's loudest action: accent fill, display caps (the mockup's
    "+ ADD FIXTURE", "PLOT STAGE", "GENERATE", "FILL NOW"). Only the
@@ -190,10 +183,6 @@ QPushButton[role="destructive-outline"]:hover {
     border-color: $destructive_hover$;
     color: $destructive_hover$;
 }
-QPushButton[role="destructive-outline"]:disabled {
-    border-color: $border$;
-    color: $text_disabled$;
-}
 /* Checkable kill switches (the Live tab's DBO): quiet outline until
    latched, full destructive fill while armed - checked must read
    unmistakably different from idle. */
@@ -227,7 +216,8 @@ QTextEdit:focus {
 }
 QLineEdit:disabled,
 QComboBox:disabled,
-QSpinBox:disabled {
+QSpinBox:disabled,
+QDoubleSpinBox:disabled {
     background-color: $panel$;
     color: $text_disabled$;
 }
@@ -235,6 +225,36 @@ QSpinBox:disabled {
    the previous value and carries state="invalid" until the next edit. */
 QLineEdit[state="invalid"] { border-color: $warning$; }
 QComboBox::drop-down { border: none; width: 20px; }
+/* Control marks: one SVG per theme and state, written from the tokens by
+   scripts/generate_theme_marks.py. */
+QComboBox::down-arrow {
+    image: url("$marks$-down.svg");
+    width: 10px; height: 10px;
+}
+QComboBox::down-arrow:disabled { image: url("$marks$-down-disabled.svg"); }
+QAbstractSpinBox::up-button,
+QAbstractSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 16px;
+    background-color: transparent;
+    border: none;
+}
+QAbstractSpinBox::up-button { subcontrol-position: top right; }
+QAbstractSpinBox::down-button { subcontrol-position: bottom right; }
+QAbstractSpinBox::up-button:hover,
+QAbstractSpinBox::down-button:hover { background-color: $accent_tint$; }
+QAbstractSpinBox::up-arrow {
+    image: url("$marks$-up.svg");
+    width: 10px; height: 10px;
+}
+QAbstractSpinBox::down-arrow {
+    image: url("$marks$-down.svg");
+    width: 10px; height: 10px;
+}
+QAbstractSpinBox::up-arrow:disabled,
+QAbstractSpinBox::up-arrow:off { image: url("$marks$-up-disabled.svg"); }
+QAbstractSpinBox::down-arrow:disabled,
+QAbstractSpinBox::down-arrow:off { image: url("$marks$-down-disabled.svg"); }
 QComboBox QAbstractItemView {
     background-color: $raised$;
     color: $text$;
@@ -363,16 +383,51 @@ QScrollBar::sub-line:horizontal { width: 0; }
 
 /* -- Checkbox / radio -------------------------------------------------- */
 QCheckBox, QRadioButton { spacing: 6px; }
+QCheckBox:disabled, QRadioButton:disabled { color: $text_disabled$; }
+/* Also the check marks of list and tree items. ::indicator is safe there,
+   ::item is not (see the table rules above). */
 QCheckBox::indicator,
-QRadioButton::indicator {
+QAbstractItemView::indicator {
     width: 16px; height: 16px;
     background-color: $raised$;
     border: 1px solid $border$;
 }
 QCheckBox::indicator:checked,
-QRadioButton::indicator:checked {
+QAbstractItemView::indicator:checked {
     background-color: $accent$;
     border-color: $accent$;
+    image: url("$marks$-check.svg");
+}
+/* Partly checked (a selection that disagrees): a dash, no fill. */
+QCheckBox::indicator:indeterminate,
+QAbstractItemView::indicator:indeterminate {
+    border-color: $accent_line$;
+    image: url("$marks$-dash.svg");
+}
+QCheckBox::indicator:disabled,
+QAbstractItemView::indicator:disabled {
+    background-color: $panel$;
+    border-color: $border$;
+}
+QCheckBox::indicator:checked:disabled,
+QAbstractItemView::indicator:checked:disabled {
+    image: url("$marks$-check-disabled.svg");
+}
+QCheckBox::indicator:indeterminate:disabled,
+QAbstractItemView::indicator:indeterminate:disabled {
+    image: url("$marks$-dash-disabled.svg");
+}
+/* Item rows are lower than a check box. */
+QAbstractItemView::indicator { width: 11px; height: 11px; }
+/* Radio buttons are round: the whole ring is the image. */
+QRadioButton::indicator {
+    width: 18px; height: 18px;
+    image: url("$marks$-radio.svg");
+}
+QRadioButton::indicator:checked { image: url("$marks$-radio-on.svg"); }
+QRadioButton::indicator:disabled { image: url("$marks$-radio-disabled.svg"); }
+QRadioButton::indicator:checked:disabled {
+    image: url("$marks$-radio-on-disabled.svg");
 }
 
 /* -- Splitters --------------------------------------------------------- */
@@ -423,6 +478,11 @@ QLabel[role="micro"] {
     color: $text_secondary$;
     font-family: $font_mono$;
 }
+
+/* Headlines (gui/typography.py DisplayLabel): condensed display caps.
+   Only the family is pinned here, for the same reason as above; size,
+   weight and tracking come from each label's own font. */
+QLabel[role="display"] { font-family: $font_display$; }
 
 /* Timeline block inspector + status footer (reference screen 06). */
 #ShowBlockInspectorTitle { color: $accent_line$; background: transparent; }
@@ -675,6 +735,18 @@ QPushButton[role="cta-outline"] {
 QPushButton[role="cta-outline"]:hover {
     border-color: $accent$;
     color: $accent_line$;
+}
+/* Outlined toggles (PLACE MARK, INSPECTOR, a song's LOCK): the role rule
+   above beats the base :checked rule, so "on" is restated here. */
+QPushButton[role="cta-outline"]:checked {
+    background-color: $accent_tint$;
+    border-color: $accent_line$;
+    color: $accent_line$;
+}
+/* A delete button in a row of display-caps buttons takes their font. */
+QPushButton[role="destructive-outline"][caps="true"] {
+    font-family: $font_display$;
+    font-weight: 600;
 }
 
 /* Segmented chip groups (layer picker, mode selectors): the ACTIVE
@@ -930,6 +1002,27 @@ LightLaneWidget {
     border: 1px solid $border$;
 }
 
+/* -- Disabled buttons, every role --------------------------------------- */
+/* One rule for all of them, after the role rules: a disabled button of
+   any role goes flat and grey (it used to look enabled in most roles).
+   [role] matches as strongly as [role]:checked, so this has to stay
+   below them. A disabled button that is checked keeps a visible fill.
+   Roles without a border of their own keep none. */
+QPushButton[role]:disabled {
+    background-color: transparent;
+    color: $text_disabled$;
+    border-color: $border$;
+}
+QPushButton[role]:checked:disabled {
+    background-color: $raised$;
+    color: $text_disabled$;
+    border-color: $text_disabled$;
+}
+QPushButton[role="nav"]:disabled,
+QPushButton[role="subnav"]:disabled {
+    border-color: transparent;
+}
+
 /* Compact buttons - used for tight icon-style buttons (M / S / x / etc.)
    in the timeline lane controls. The base QPushButton padding (6px 14px)
    crushes text in the small fixed-size buttons; this rule gives them
@@ -941,6 +1034,16 @@ LightLaneWidget {
 QPushButton[density="compact"] {
     padding: 2px 4px;
     min-height: 0;
+}
+
+/* Controls that are hit in time with the music (TAP): the same `density`
+   axis, at least 64 x 36 px on screen (gui/ui_metrics.py
+   PERFORMANCE_BTN_MIN). The numbers here are the content box: plus
+   2 x 4 / 2 x 6 px padding and 2 x 1 px border. */
+QPushButton[density="performance"] {
+    padding: 6px 4px;
+    min-width: 54px;
+    min-height: 22px;
 }
 
 /* -- Stage view (Stage tab 2D plot) --------------------------------------
@@ -966,6 +1069,17 @@ QLabel#LightLaneTargets {
     border: 1px solid $border$;
     padding: 2px 6px;
 }
+
+/* Structure inspector: the "/" between the time-signature spin boxes. */
+QLabel#TimeSignatureSeparator { color: $separator_glyph$; }
+
+/* Stage tab footer: TCP server status, keyed by the `status` property
+   the tab sets (idle / stopped / running / connected). */
+QLabel#StageTcpStatus { font-weight: bold; }
+QLabel#StageTcpStatus[status="idle"] { color: $hint_text_dim$; }
+QLabel#StageTcpStatus[status="stopped"] { color: $destructive$; }
+QLabel#StageTcpStatus[status="running"] { color: $info$; }
+QLabel#StageTcpStatus[status="connected"] { color: $success$; }
 
 /* -- Auto tab (real-time audio-reactive auto-generation) ----------------- */
 /* Engine-state caption on the centre stage. The colour is driven by a

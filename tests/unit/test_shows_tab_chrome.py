@@ -208,7 +208,7 @@ class TestToolbarStructure:
                        shows_tab.grid_group_frame, shows_tab.lock_chip):
             assert toolbar.isAncestorOf(widget), widget
 
-    def test_compact_action_texts_match_the_mock(self, shows_tab):
+    def test_action_texts(self, shows_tab):
         assert shows_tab.add_lane_btn.text() == "+ LANE"
         assert shows_tab.autogen_btn.text() == "AUTOGEN"
 
@@ -376,7 +376,7 @@ class TestBarReadout:
 
 class TestPaneHeader:
     def test_header_has_popout_and_collapse_chevron(self, shows_tab):
-        assert shows_tab.pane_popout_btn.property("role") == "cta-outline"
+        assert shows_tab.pane_popout_btn.property("role") == "pane-icon"
         assert shows_tab.pane_collapse_btn.text() == ""
         assert not shows_tab.pane_collapse_btn.icon().isNull()
 
@@ -636,12 +636,13 @@ class TestButtonCoherence:
     system so there is no font/weight/color drift within a zone."""
 
     def test_toolbar_action_roles(self, shows_tab):
-        # Add semantic -> success; the sole loud CTA -> cta-accent; every
-        # other text action -> cta-outline (bordered display caps).
-        assert shows_tab.add_lane_btn.property("role") == "success"
+        # The sole loud CTA -> cta-accent; every other toolbar text action
+        # -> cta-outline (bordered display caps); POP OUT is a pane-header
+        # button.
+        assert shows_tab.add_lane_btn.property("role") == "cta-outline"
         assert shows_tab.autogen_btn.property("role") == "cta-accent"
         assert shows_tab.inspector_btn.property("role") == "cta-outline"
-        assert shows_tab.pane_popout_btn.property("role") == "cta-outline"
+        assert shows_tab.pane_popout_btn.property("role") == "pane-icon"
         # The SAVE button's old slot: the LOCK chip (2026-07-22; SAVE
         # was a no-op relic - save_to_config runs on every edit).
         assert shows_tab.lock_chip.property("role") == "output-select"
@@ -680,7 +681,7 @@ class TestButtonCoherence:
         assert lane.solo_button.property("role") == "lane-chip"
         # + BLOCK is the lane's primary action: accent chip variant.
         assert lane.add_block_button.property("role") == "lane-chip-accent"
-        assert lane.remove_button.property("role") == "destructive"
+        assert lane.remove_button.property("role") == "destructive-outline"
         assert shows_tab.audio_lane.mute_button.property("role") == \
             "output-select"
         assert shows_tab.audio_lane.load_button.property("role") == \
@@ -722,7 +723,7 @@ def _separator_indices(combo):
 
 
 class TestSongSelector:
-    """S3 (docs/setlist-plan.md): the toolbar SONG selector lists songs
+    """S3 (docs/archive/setlist-plan.md): the toolbar SONG selector lists songs
     in SETLIST order with "NN · Name" display text (same format as the
     Structure rail cards); songs missing from the setlist follow after
     a separator, unnumbered. The display text is no longer the song

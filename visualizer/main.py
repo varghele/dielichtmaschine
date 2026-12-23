@@ -9,6 +9,7 @@
 # Mono, rotor glyph + wordmark header, token-driven status colors);
 # the GL scene itself is renderer territory.
 
+import logging
 import sys
 import os
 
@@ -21,7 +22,7 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QStatusBar, QPushButton, QMessageBox
 )
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, QCoreApplication
 from PyQt6.QtGui import QFont, QIcon, QPixmap
 
 # Import shared modules from Die Lichtmaschine
@@ -32,6 +33,8 @@ from visualizer.tcp import VisualizerTCPClient
 from visualizer.artnet import ArtNetListener
 from visualizer.renderer import RenderEngine
 from visualizer.build_mode import build_mode_buffers
+
+logger = logging.getLogger("visualizer.main")
 
 
 class VisualizerWindow(QMainWindow):
@@ -46,7 +49,8 @@ class VisualizerWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"{APP_NAME} · Visualizer")
+        self.setWindowTitle(QCoreApplication.translate(
+            "VisualizerWindow", "{0} · Visualizer").format(APP_NAME))
         self.setMinimumSize(1024, 768)
 
         # Theme tokens for the status colors (the QSS handles the
@@ -61,6 +65,8 @@ class VisualizerWindow(QMainWindow):
         self.stage_width: float = 10.0  # meters
         self.stage_height: float = 8.0  # meters
         self.fixtures: list = []
+        # ArtNet universe -> the rig's universe, sent with the fixtures.
+        self._universe_of_artnet: dict = {}
         self.groups: dict = {}
 
         # Connection state
@@ -113,8 +119,11 @@ class VisualizerWindow(QMainWindow):
         """Handle DMX data received from ArtNet."""
         if self.build_mode:
             return  # BUILD look owns the frame; live DMX is ignored
-        # Convert 0-based ArtNet universe to 1-based internal universe
-        internal_universe = universe + 1
+        internal_universe = self._universe_of_artnet.get(universe)
+        if internal_universe is None:
+            if self._universe_of_artnet:
+                return      # nothing of this rig listens there
+            internal_universe = universe + 1
         # Update render engine with DMX data
         if hasattr(self, 'render_engine') and self.render_engine:
             self.render_engine.update_dmx(internal_universe, dmx_data)
@@ -122,36 +131,39 @@ class VisualizerWindow(QMainWindow):
     def _on_artnet_started(self):
         """Handle ArtNet receiving started."""
         self._update_artnet_indicator(True)
-        print("ArtNet: Receiving DMX data")
+        logger.info("ArtNet: Receiving DMX data")
 
     def _on_artnet_stopped(self):
         """Handle ArtNet receiving stopped."""
         self._update_artnet_indicator(False)
-        print("ArtNet: No longer receiving DMX data")
+        logger.info("ArtNet: No longer receiving DMX data")
 
     def _on_artnet_error(self, error_msg: str):
         """Handle ArtNet error."""
-        print(f"ArtNet error: {error_msg}")
-        self.statusbar.showMessage(f"ArtNet error: {error_msg}", 5000)
+        logger.warning(f"ArtNet error: {error_msg}")
+        self.statusbar.showMessage(QCoreApplication.translate(
+            "VisualizerWindow", "ArtNet error: {0}").format(error_msg), 5000)
 
     def _on_tcp_connected(self):
         """Handle TCP connected event."""
         self._update_tcp_indicator(True)
-        print("TCP connected to Show Creator")
+        logger.info("TCP connected to Show Creator")
 
     def _on_tcp_disconnected(self):
         """Handle TCP disconnected event."""
         self._update_tcp_indicator(False)
-        print("TCP disconnected from Show Creator")
+        logger.info("TCP disconnected from Show Creator")
 
     def _on_tcp_error(self, error_msg: str):
         """Handle TCP connection error."""
         self._update_tcp_indicator(False)
-        self.statusbar.showMessage(f"Connection error: {error_msg}", 5000)
+        self.statusbar.showMessage(QCoreApplication.translate(
+            "VisualizerWindow", "Connection error: {0}").format(
+                error_msg), 5000)
 
     def _on_config_update(self, update_type: str, data: dict):
         """Handle configuration update from Show Creator."""
-        print(f"Config update received: {update_type}")
+        logger.debug(f"Config update received: {update_type}")
         # Re-request full config on update
         # (The server will send new stage/fixtures/groups messages)
 
@@ -202,7 +214,8 @@ class VisualizerWindow(QMainWindow):
                                       tracking_em=0.08))
         row.addWidget(wordmark)
 
-        tag = MicroLabel("Visualizer", point_size=8, tracking_em=0.18)
+        tag = MicroLabel(QCoreApplication.translate(
+            "VisualizerWindow", "Visualizer"), point_size=8, tracking_em=0.18)
         row.addWidget(tag)
 
         row.addSpacing(16)
@@ -221,22 +234,31 @@ class VisualizerWindow(QMainWindow):
             return btn
 
         self.connect_btn = _chip(
-            "CONNECT", f"Connect to {APP_NAME} (TCP port 9000)",
+            QCoreApplication.translate(
+                "VisualizerWindow", "CONNECT"), QCoreApplication.translate(
+                    "VisualizerWindow", "Connect to {0} (TCP port 9000)").format(
+                        APP_NAME),
             self._on_connect_clicked)
         self.reset_view_btn = _chip(
-            "RESET VIEW", "Reset camera to default position",
+            QCoreApplication.translate(
+                "VisualizerWindow", "RESET VIEW"), QCoreApplication.translate(
+                "VisualizerWindow", "Reset camera to default position"),
             self._on_reset_view)
         self.build_btn = _chip(
-            "BUILD",
-            "Light the whole rig with a synthetic look (dimmer up, "
-            "shutter open, pan/tilt centred) to check orientation and "
-            "beam direction. Live DMX is ignored while on.")
+            QCoreApplication.translate("VisualizerWindow", "BUILD"),
+            QCoreApplication.translate(
+                "VisualizerWindow",
+                "Light the whole rig with a synthetic look (dimmer up, "
+                "shutter open, pan/tilt centred) to check orientation and "
+                "beam direction. Live DMX is ignored while on."))
         # A mode toggle, not an action: checkable, wired via toggled so
         # setChecked() from code follows the same path as a click.
         self.build_btn.setCheckable(True)
         self.build_btn.toggled.connect(self._on_build_toggled)
         self.help_btn = _chip(
-            "HELP", "How to feed DMX into the visualizer",
+            QCoreApplication.translate(
+                "VisualizerWindow", "HELP"), QCoreApplication.translate(
+                "VisualizerWindow", "How to feed DMX into the visualizer"),
             self._on_help_clicked)
 
         row.addStretch(1)
@@ -280,7 +302,8 @@ class VisualizerWindow(QMainWindow):
         self.statusbar.addWidget(self.stage_info_label)
 
         # FPS counter (right side)
-        self.fps_label = self._mono_status_label("FPS --")
+        self.fps_label = self._mono_status_label(QCoreApplication.translate(
+            "VisualizerWindow", "FPS --"))
         self.fps_label.setStyleSheet(
             f"color: {self._tokens['text_secondary']};")
         self.statusbar.addPermanentWidget(self.fps_label)
@@ -288,58 +311,69 @@ class VisualizerWindow(QMainWindow):
         self.statusbar.addPermanentWidget(self._separator())
 
         # Fixture count (right side)
-        self.fixture_count_label = self._mono_status_label("FIXTURES 0")
+        self.fixture_count_label = self._mono_status_label(QCoreApplication.translate(
+            "VisualizerWindow", "FIXTURES 0"))
         self.statusbar.addPermanentWidget(self.fixture_count_label)
 
     def _update_tcp_indicator(self, connected: bool):
         """Update TCP connection indicator."""
         self.tcp_connected = connected
         if connected:
-            self.tcp_status_label.setText("TCP CONNECTED")
+            self.tcp_status_label.setText(QCoreApplication.translate(
+                "VisualizerWindow", "TCP CONNECTED"))
             self.tcp_status_label.setStyleSheet(
                 f"color: {self._tokens['success']}; font-weight: bold;")
-            self.connect_btn.setText("DISCONNECT")
+            self.connect_btn.setText(QCoreApplication.translate(
+                "VisualizerWindow", "DISCONNECT"))
         else:
-            self.tcp_status_label.setText("TCP OFFLINE")
+            self.tcp_status_label.setText(QCoreApplication.translate(
+                "VisualizerWindow", "TCP OFFLINE"))
             self.tcp_status_label.setStyleSheet(
                 f"color: {self._tokens['destructive']};")
-            self.connect_btn.setText("CONNECT")
+            self.connect_btn.setText(QCoreApplication.translate(
+                "VisualizerWindow", "CONNECT"))
 
     def _update_artnet_indicator(self, receiving: bool):
         """Update ArtNet receiving indicator."""
         self.artnet_receiving = receiving
         if receiving:
-            self.artnet_status_label.setText("ARTNET RECEIVING")
+            self.artnet_status_label.setText(QCoreApplication.translate(
+                "VisualizerWindow", "ARTNET RECEIVING"))
             self.artnet_status_label.setStyleSheet(
                 f"color: {self._tokens['success']}; font-weight: bold;")
         else:
-            self.artnet_status_label.setText("ARTNET NO DATA")
+            self.artnet_status_label.setText(QCoreApplication.translate(
+                "VisualizerWindow", "ARTNET NO DATA"))
             self.artnet_status_label.setStyleSheet(
                 f"color: {self._tokens['text_disabled']};")
 
     def _update_stage_info(self):
         """Update stage dimensions display."""
         self.stage_info_label.setText(
-            f"STAGE {self.stage_width:.1f} x {self.stage_height:.1f} m")
+            QCoreApplication.translate(
+                "VisualizerWindow", "STAGE {0:.1f} x {1:.1f} m").format(
+                    self.stage_width, self.stage_height))
 
     def _update_fixture_count(self):
         """Update fixture count display."""
-        self.fixture_count_label.setText(f"FIXTURES {len(self.fixtures)}")
+        self.fixture_count_label.setText(QCoreApplication.translate(
+            "VisualizerWindow", "FIXTURES {0}").format(len(self.fixtures)))
 
     def _update_status(self):
         """Periodic status update (called by timer)."""
         # Update FPS display
         if hasattr(self, 'render_engine') and self.render_engine:
             fps = self.render_engine.get_fps()
-            self.fps_label.setText(f"FPS {fps:.0f}")
+            self.fps_label.setText(QCoreApplication.translate(
+                "VisualizerWindow", "FPS {0:.0f}").format(fps))
 
     def _on_connect_clicked(self):
         """Handle connect/disconnect button click."""
         if self.tcp_connected:
-            print(f"Disconnecting from {APP_NAME}...")
+            logger.info(f"Disconnecting from {APP_NAME}...")
             self.tcp_client.disconnect()
         else:
-            print(f"Connecting to {APP_NAME} at "
+            logger.info(f"Connecting to {APP_NAME} at "
                   f"{self.tcp_client.host}:{self.tcp_client.port}...")
             self.tcp_client.connect()
 
@@ -347,7 +381,7 @@ class VisualizerWindow(QMainWindow):
         """Reset camera to default position."""
         if hasattr(self, 'render_engine') and self.render_engine:
             self.render_engine.reset_camera()
-            print("Camera reset to default position")
+            logger.debug("Camera reset to default position")
 
     def _on_build_toggled(self, checked: bool):
         """BUILD chip: synthesise a full-on rig look, or return to live.
@@ -358,13 +392,13 @@ class VisualizerWindow(QMainWindow):
         self.build_mode = checked
         if checked:
             self._push_build_look()
-            print("BUILD look on (live DMX ignored)")
+            logger.info("BUILD look on (live DMX ignored)")
         else:
             engine = getattr(self, 'render_engine', None)
             if engine:
                 for universe in build_mode_buffers(self.fixtures):
                     engine.update_dmx(universe, bytes(512))
-            print("BUILD look off (live DMX)")
+            logger.info("BUILD look off (live DMX)")
 
     def _push_build_look(self):
         """Push the synthetic build-look buffers for the current rig."""
@@ -378,19 +412,22 @@ class VisualizerWindow(QMainWindow):
         """Show help dialog for feeding DMX into the visualizer."""
         QMessageBox.information(
             self,
-            "Feeding the visualizer",
-            f"From {APP_NAME}: use the topbar's VISUALIZER button - it\n"
-            "starts the TCP feed (rig + stage data on port 9000) and\n"
-            "this window connects on CONNECT. DMX arrives via ArtNet\n"
-            "whenever OUTPUT is enabled there.\n\n"
-            "From QLC+ (or any ArtNet source):\n"
-            "1. Open the Input/Output settings\n"
-            "2. Select an available universe\n"
-            "3. Enable ArtNet output for that universe\n"
-            "4. Set the output address to 255.255.255.255\n"
-            "5. DMX is received on port 6454 (standard ArtNet)\n\n"
-            "The bottom bar reads ARTNET RECEIVING once data\n"
-            "is coming through."
+            QCoreApplication.translate(
+                "VisualizerWindow", "Feeding the visualizer"),
+            QCoreApplication.translate(
+                "VisualizerWindow",
+                "From {0}: use the topbar's VISUALIZER button - it\n"
+                "starts the TCP feed (rig + stage data on port 9000) and\n"
+                "this window connects on CONNECT. DMX arrives via ArtNet\n"
+                "whenever OUTPUT is enabled there.\n"
+                "\nFrom QLC+ (or any ArtNet source):\n"
+                "1. Open the Input/Output settings\n"
+                "2. Select an available universe\n"
+                "3. Enable ArtNet output for that universe\n"
+                "4. Set the output address to 255.255.255.255\n"
+                "5. DMX is received on port 6454 (standard ArtNet)\n"
+                "\nThe bottom bar reads ARTNET RECEIVING once data\n"
+                "is coming through.").format(APP_NAME)
         )
 
     # --- Configuration Handling (will be called by TCP client in Phase V2) ---
@@ -413,7 +450,7 @@ class VisualizerWindow(QMainWindow):
             self.render_engine.set_stage_size(width, height)
             self.render_engine.set_grid_size(grid_size)
 
-        print(f"Stage dimensions updated: {width}m x {height}m (grid: {grid_size}m)")
+        logger.info(f"Stage dimensions updated: {width}m x {height}m (grid: {grid_size}m)")
 
     def set_fixtures(self, fixtures_data: list):
         """
@@ -423,6 +460,10 @@ class VisualizerWindow(QMainWindow):
             fixtures_data: List of fixture dictionaries from protocol
         """
         self.fixtures = fixtures_data
+        self._universe_of_artnet = {
+            fx["artnet_universe"]: fx.get("universe", 1)
+            for fx in fixtures_data
+            if fx.get("artnet_universe") is not None}
         self._update_fixture_count()
 
         # Update render engine with fixtures
@@ -434,7 +475,7 @@ class VisualizerWindow(QMainWindow):
         if self.build_mode:
             self._push_build_look()
 
-        print(f"Loaded {len(fixtures_data)} fixtures")
+        logger.info(f"Loaded {len(fixtures_data)} fixtures")
 
     def set_groups(self, groups_data: list):
         """
@@ -444,7 +485,7 @@ class VisualizerWindow(QMainWindow):
             groups_data: List of group dictionaries from protocol
         """
         self.groups = {g['name']: g for g in groups_data}
-        print(f"Loaded {len(groups_data)} groups")
+        logger.info(f"Loaded {len(groups_data)} groups")
 
     # --- DMX Handling ---
 
@@ -465,7 +506,7 @@ class VisualizerWindow(QMainWindow):
 
     def closeEvent(self, event):
         """Clean up on window close."""
-        print("Closing Visualizer...")
+        logger.info("Closing Visualizer...")
         self.status_timer.stop()
 
         # Disconnect TCP client
@@ -486,7 +527,13 @@ class VisualizerWindow(QMainWindow):
 def main():
     """Entry point for the Visualizer application."""
     try:
-        print(f"{APP_NAME} Visualizer starting...")
+        # This is its own process: main.py's setup_logging never ran
+        # here, so without this every message below would go nowhere.
+        from utils.app_logging import (
+            setup_logging, VISUALIZER_LOG_FILE_NAME)
+        setup_logging(VISUALIZER_LOG_FILE_NAME)
+
+        logger.info(f"{APP_NAME} Visualizer starting...")
 
         # Create application
         app = QApplication(sys.argv)
@@ -502,6 +549,10 @@ def main():
         if os.path.exists(icon_path):
             app.setWindowIcon(QIcon(icon_path))
 
+        # The language of the app, as in main.py: before any widget
+        from utils.translations import install_translator
+        install_translator(app)
+
         from gui.theme_manager import ThemeManager
         theme_manager = ThemeManager()
         theme_manager.apply(app, theme_manager.current() or "dark")
@@ -510,18 +561,16 @@ def main():
         window = VisualizerWindow()
         window.show()
 
-        print("Visualizer window opened")
-        print(f"  - TCP client ready (CONNECT links with {APP_NAME})")
-        print("  - ArtNet listener active on port 6454")
-        print("  - 3D renderer active (use mouse to orbit/pan/zoom)")
-        print("  - Camera controls: Left=Orbit, Right=Pan, Scroll=Zoom, Home=Reset")
+        logger.info("Visualizer window opened")
+        logger.info(f"  - TCP client ready (CONNECT links with {APP_NAME})")
+        logger.info("  - ArtNet listener active on port 6454")
+        logger.info("  - 3D renderer active (use mouse to orbit/pan/zoom)")
+        logger.info("  - Camera controls: Left=Orbit, Right=Pan, Scroll=Zoom, Home=Reset")
 
         sys.exit(app.exec())
 
     except Exception as e:
-        print(f"Error starting Visualizer: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.exception(f"Error starting Visualizer: {e}")
         sys.exit(1)
 
 

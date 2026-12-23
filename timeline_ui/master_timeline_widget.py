@@ -2,11 +2,16 @@
 # Master timeline widget showing song structure, playhead, and grid
 # Adapted from midimaker_and_show_structure/ui/master_timeline_widget.py
 
+import logging
 from PyQt6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel,
                              QScrollArea, QStyle, QStyleOption)
-from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QRectF
+from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal, QPoint, QRectF
 from PyQt6.QtGui import QPainter, QPen, QColor, QPolygon, QBrush
 from .timeline_widget import TimelineWidget, iter_grid_steps, HEADER_COLUMN_WIDTH
+
+from utils.app_logging import warn_once
+
+logger = logging.getLogger(__name__)
 
 
 # Grid interval choices. First tuple element is the LABEL (grid interval in
@@ -134,7 +139,7 @@ class MasterTimelineWidget(TimelineWidget):
             try:
                 self.draw_song_structure(painter, width, height)
             except Exception as e:
-                print(f"Error drawing song structure: {e}")
+                warn_once(logger, "master_timeline.song_structure_part", "Error drawing song structure: %s", e)
 
         # Draw grid
         self.draw_grid(painter, width, height, clip)
@@ -151,6 +156,7 @@ class MasterTimelineWidget(TimelineWidget):
         (BPM readout in steel-gray tracked mono)."""
         # Deferred import: the gui package imports timeline_ui at module
         # load, so a top-level import here would be circular.
+        from gui.theme_style import token_color
         from gui.typography import display_font, mono_font
         if self.parts_band:
             self._draw_parts_band(painter, width, height)
@@ -185,7 +191,7 @@ class MasterTimelineWidget(TimelineWidget):
 
                     # BPM readout: mono, steel gray (#8D9299 reads on
                     # the near-background tint in both themes).
-                    painter.setPen(QPen(QColor(141, 146, 153), 1))
+                    painter.setPen(QPen(token_color("timeline_ruler_ink"), 1))
                     painter.setFont(mono_font(7))
                     bpm_text = f"{part.bpm} BPM"
                     if part.transition == "gradual":
@@ -196,7 +202,7 @@ class MasterTimelineWidget(TimelineWidget):
                     bpm_rect = QRectF(start_x + 6, 25, end_x - start_x - 12, 14)
                     painter.drawText(bpm_rect, Qt.AlignmentFlag.AlignLeft, bpm_text)
         except Exception as e:
-            print(f"Error in draw_song_structure: {e}")
+            warn_once(logger, "master_timeline.draw_song_structure", "Error in draw_song_structure: %s", e)
 
     def _bpm_tag_text(self, part) -> str:
         """"192 BPM" mono tag; "120->140 BPM" across a gradual ramp."""
@@ -215,14 +221,15 @@ class MasterTimelineWidget(TimelineWidget):
         the BPM tag drops before anything paints outside its region."""
         from PyQt6.QtGui import QFont
         from gui.typography import display_font, mono_font
-        from .light_block_widget import active_tokens, elided
+        from gui.theme_style import active_tokens
+        from .light_block_widget import elided
 
         tokens = active_tokens()
         name_color = QColor(tokens["text"])
         separator_color = QColor(tokens["window"])
         # Steel gray reads on the near-background tint in both themes
         # (same value the block sub-row labels use).
-        bpm_color = QColor(141, 146, 153)
+        bpm_color = QColor(tokens["timeline_ruler_ink"])
 
         try:
             parts = self.song_structure.parts
@@ -278,7 +285,7 @@ class MasterTimelineWidget(TimelineWidget):
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     bpm_text)
         except Exception as e:
-            print(f"Error in _draw_parts_band: {e}")
+            warn_once(logger, "master_timeline.parts_band", "Error in _draw_parts_band: %s", e)
 
     def draw_grid(self, painter, width, height, clip=None):
         """Draw time-based grid with beat lines and optional sub-beat
@@ -290,9 +297,11 @@ class MasterTimelineWidget(TimelineWidget):
         if has_structure:
             try:
                 # Semi-transparent gray reads on both dark and light themes.
-                sub_pen = QPen(QColor(127, 127, 127, 60), 1, Qt.PenStyle.DotLine)
-                bar_pen = QPen(QColor(127, 127, 127, 200), 1)
-                beat_pen = QPen(QColor(127, 127, 127, 100), 1)
+                from gui.theme_style import token_color  # deferred (cycle)
+                sub_pen = QPen(token_color("timeline_grid_line", 60), 1,
+                               Qt.PenStyle.DotLine)
+                bar_pen = QPen(token_color("timeline_grid_line", 200), 1)
+                beat_pen = QPen(token_color("timeline_grid_line", 100), 1)
 
                 subdivision = getattr(self, "grid_subdivision", 1.0)
                 swing = getattr(self, "swing_amount", 0.0)
@@ -333,9 +342,7 @@ class MasterTimelineWidget(TimelineWidget):
                         painter.drawLine(step_x_rounded, 0, step_x_rounded, height)
 
             except Exception as e:
-                import traceback
-                print(f"Error in draw_grid: {e}")
-                traceback.print_exc()
+                warn_once(logger, "master_timeline.draw_grid", "Error in draw_grid: %s", e)
                 self.draw_basic_grid(painter, width, height)
         else:
             self.draw_basic_grid(painter, width, height)
@@ -355,8 +362,10 @@ class MasterTimelineWidget(TimelineWidget):
             playhead_x_rounded = round(playhead_x)
 
             if 0 <= playhead_x_rounded <= width:
-                # Playhead line
-                playhead_pen = QPen(QColor("#FF4444"), 2)
+                # Playhead line (deferred import, as in TimelineWidget)
+                from .light_block_widget import token_qcolor
+                playhead_color = token_qcolor("playhead")
+                playhead_pen = QPen(playhead_color, 2)
                 painter.setPen(playhead_pen)
                 painter.drawLine(playhead_x_rounded, 0, playhead_x_rounded, height)
 
@@ -368,7 +377,7 @@ class MasterTimelineWidget(TimelineWidget):
                     QPoint(playhead_x_rounded + triangle_size, triangle_size)
                 ])
 
-                painter.setBrush(QBrush(QColor("#FF4444")))
+                painter.setBrush(QBrush(playhead_color))
                 painter.drawPolygon(triangle)
         except (AttributeError, TypeError):
             super().draw_playhead(painter, width, height)
@@ -402,14 +411,15 @@ class MasterTimelineContainer(QWidget):
         self.embedded_row_height = PARTS_BAND_HEIGHT if compact else None
         self.setup_ui()
 
-    def _info_style(self, point_size: int) -> str:
+    def _bind_info_style(self, point_size: int) -> None:
         """Info-readout stylesheet with the color sourced from the active
         theme (text_secondary), not a hardcoded #333 that only reads on a
-        light background. Custom-styled QLabels can't reach a QSS role, so
-        we sniff the brand tokens the same way the block painter does."""
-        from .light_block_widget import active_tokens
-        return (f"color: {active_tokens()['text_secondary']}; "
-                f"font-size: {point_size}px;")
+        light background. Custom-styled QLabels can't reach a QSS role,
+        so the sheet is token-built and bound: it follows a theme switch.
+        (Deferred import: the gui package imports timeline_ui.)"""
+        from gui.theme_style import bind_style
+        bind_style(self.info_widget, lambda t: (
+            f"color: {t['text_secondary']}; font-size: {point_size}px;"))
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -424,7 +434,7 @@ class MasterTimelineContainer(QWidget):
         timeline_label = QWidget()
         timeline_label.setFixedWidth(HEADER_COLUMN_WIDTH)
         label_layout = QHBoxLayout(timeline_label)
-        master_label = QLabel("Master Timeline")
+        master_label = QLabel(QCoreApplication.translate("MasterTimelineWidget", "Master Timeline"))
         master_label.setStyleSheet("font-weight: bold; font-size: 13px;")
         label_layout.addWidget(master_label)
         label_layout.addStretch()
@@ -434,8 +444,8 @@ class MasterTimelineContainer(QWidget):
         # (fanned out via TimelineGrid) drive the master's grid drawing,
         # and per-lane snap lives on each lane's own checkbox.
         self.info_widget = QLabel()
-        self.info_widget.setStyleSheet(self._info_style(10))
-        self.info_widget.setText("Time: 0.00s | BPM: 120.0 | Zoom: 1.0x")
+        self._bind_info_style(10)
+        self.info_widget.setText(QCoreApplication.translate("MasterTimelineWidget", "Time: 0.00s | BPM: 120.0 | Zoom: 1.0x"))
 
         # NOTE: this top_row_layout is what shows BEFORE detach_pieces() runs
         # (e.g., if MasterTimelineContainer is used standalone). Once embedded
@@ -484,9 +494,9 @@ class MasterTimelineContainer(QWidget):
         if self.timeline_widget.song_structure:
             current_part = self.timeline_widget.song_structure.get_part_at_time(position)
             if current_part:
-                part_info = f" | Part: {current_part.name}"
+                part_info = QCoreApplication.translate("MasterTimelineWidget", " | Part: {0}").format(current_part.name)
 
-        info_text = f"Time: {position:.2f}s | BPM: {current_bpm:.1f} | Zoom: {zoom_factor:.1f}x{part_info}"
+        info_text = QCoreApplication.translate("MasterTimelineWidget", "Time: {0:.2f}s | BPM: {1:.1f} | Zoom: {2:.1f}x{3}").format(position, current_bpm, zoom_factor, part_info)
         self.info_widget.setText(info_text)
 
     def set_bpm(self, bpm: float):
@@ -513,10 +523,6 @@ class MasterTimelineContainer(QWidget):
         master no longer owns a grid combobox of its own.
         """
         self.timeline_widget.set_grid_subdivision(subdivision)
-
-    def sync_scroll_position(self, position: int):
-        """Sync scroll position with other timelines."""
-        self.timeline_scroll.horizontalScrollBar().setValue(position)
 
     def set_zoom_factor(self, zoom_factor: float):
         """Set zoom factor for timeline."""
@@ -561,7 +567,7 @@ class MasterTimelineContainer(QWidget):
             row = QHBoxLayout(header)
             row.setContentsMargins(12, 0, 8, 0)
             row.setSpacing(6)
-            row.addWidget(MicroLabel("Parts", point_size=8))
+            row.addWidget(MicroLabel(QCoreApplication.translate("MasterTimelineWidget", "Parts"), point_size=8))
             row.addStretch()
             if hasattr(self, "info_widget") and self.info_widget is not None:
                 self.info_widget.hide()
@@ -580,7 +586,7 @@ class MasterTimelineContainer(QWidget):
         controls_row = QHBoxLayout()
         controls_row.setContentsMargins(0, 0, 0, 0)
         controls_row.setSpacing(6)
-        master_label = QLabel("Master")
+        master_label = QLabel(QCoreApplication.translate("MasterTimelineWidget", "Master"))
         master_label.setStyleSheet("font-weight: bold; font-size: 12px;")
         controls_row.addWidget(master_label)
         controls_row.addStretch()
@@ -589,7 +595,7 @@ class MasterTimelineContainer(QWidget):
         # Row 2 — info display (Time/BPM/Zoom/Part).
         if hasattr(self, "info_widget") and self.info_widget is not None:
             self.info_widget.setParent(header)
-            self.info_widget.setStyleSheet(self._info_style(9))
+            self._bind_info_style(9)
             outer.addWidget(self.info_widget)
 
         # Detach the timeline from the scrollarea so TimelineGrid can take it.

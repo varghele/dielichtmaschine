@@ -1,21 +1,23 @@
 from math import cos, radians, sin
 
 from PyQt6 import QtWidgets, QtGui, QtCore
-from PyQt6.QtCore import pyqtProperty
+from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
+from gui.group_palette import NO_GROUP_COLOR
 from gui.stage_items import FixtureItem, SpotItem
-from config.models import Spot, primary_group
+from gui.theme_tokens import PAINTED
+from config.models import Spot, primary_group, primary_group_name
 
 
 # Fallback colours used only when QSS hasn't supplied a value yet (e.g.
 # the very first paint before the theme is applied). The active theme
 # overrides these via `qproperty-stageOutlineColor` and friends in the
 # theme stylesheets — see ``resources/themes/{dark,light}.qss``.
-_FALLBACK_OUTLINE = QColor(0, 0, 0)
-_FALLBACK_FILL = QColor(240, 240, 240)
-_FALLBACK_GRID = QColor(200, 200, 200)
-_FALLBACK_LABEL = QColor(60, 60, 60)
-_FALLBACK_FIXTURE_TEXT = QColor(0, 0, 0)
+_FALLBACK_OUTLINE = QColor(PAINTED["stage_fallback_outline"])
+_FALLBACK_FILL = QColor(PAINTED["stage_fallback_fill"])
+_FALLBACK_GRID = QColor(PAINTED["stage_fallback_grid"])
+_FALLBACK_LABEL = QColor(PAINTED["stage_fallback_label"])
+_FALLBACK_FIXTURE_TEXT = QColor(PAINTED["stage_fallback_fixture_text"])
 
 
 # Drag-and-drop contract between the Stage tab's element palette and the
@@ -38,6 +40,16 @@ def element_kind_from_mime(mime) -> str:
     return bytes(mime.data(ELEMENT_MIME_TYPE)).decode("utf-8", "replace")
 
 
+def _write_changed(target, **values):
+    """Set only the attributes whose value differs. The dirty marker
+    compares pickles, which tell apart 0.0 from -0.0 and two equal
+    strings from one shared one, so writing back an unmoved fixture
+    would mark the project as changed."""
+    for name, value in values.items():
+        if getattr(target, name) != value:
+            setattr(target, name, value)
+
+
 class StageView(QtWidgets.QGraphicsView):
     # Signal emitted when fixture positions/rotations/heights change
     fixtures_changed = QtCore.pyqtSignal()
@@ -53,6 +65,8 @@ class StageView(QtWidgets.QGraphicsView):
     # Emitted whenever the set of stage marks (spots) changes - added,
     # removed or renamed - so the Marks list in the tab can refresh.
     spots_changed = QtCore.pyqtSignal()
+    # Old name, new name: for those who hold a mark by name (the shell).
+    spot_renamed = QtCore.pyqtSignal(str, str)
 
     # Click-to-place (v1.5a focus geometry, repurposed 2026-08-09):
     # while the mode is on, a left click emits the clicked STAGE
@@ -296,7 +310,7 @@ class StageView(QtWidgets.QGraphicsView):
         # Update fixtures
         if hasattr(self.config, 'fixtures'):
             for fixture in self.config.fixtures:
-                group_color = '#808080'
+                group_color = NO_GROUP_COLOR
                 group = None
                 if hasattr(self.config, 'groups'):
                     group = primary_group(self.config, fixture)
@@ -333,7 +347,7 @@ class StageView(QtWidgets.QGraphicsView):
                 fixture_item.address = fixture.address
                 fixture_item.manufacturer = fixture.manufacturer
                 fixture_item.model = fixture.model
-                fixture_item.group = fixture.group  # primary, for display
+                fixture_item.group = primary_group_name(fixture)  # for display
                 # Full membership (primary first): group selection on
                 # the plan must reach secondary members too.
                 fixture_item.groups = list(fixture.groups)
@@ -342,8 +356,13 @@ class StageView(QtWidgets.QGraphicsView):
                 fixture_item.layer = fixture.layer
                 fixture_item.docked_to = getattr(fixture, 'docked_to', "")
 
+                fixture_item.fixture = fixture
+
                 self.scene.addItem(fixture_item)
-                self.fixtures[fixture.name] = fixture_item
+                key = fixture.name
+                while key in self.fixtures:     # two may share a name
+                    key += "\0"
+                self.fixtures[key] = fixture_item
 
         self.apply_layer_visibility()
 
@@ -369,45 +388,38 @@ class StageView(QtWidgets.QGraphicsView):
     def save_positions_to_config(self):
         """Save current fixture positions and spot positions back to configuration"""
         # Save fixture positions
-        for fixture_name, fixture_item in self.fixtures.items():
-            # Find the corresponding fixture in config
-            config_fixture = next((f for f in self.config.fixtures if f.name == fixture_name), None)
+        for fixture_item in self.fixtures.values():
+            config_fixture = fixture_item.fixture
             if config_fixture:
                 # Convert position from pixels to center-based meters
                 pos = fixture_item.pos()
                 x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
 
-                # Update fixture properties directly
-                config_fixture.x = x_m
-                config_fixture.y = y_m
-                config_fixture.z = fixture_item.z_height
-                config_fixture.yaw = fixture_item.rotation_angle  # Use yaw for 2D rotation
-
-                # Save orientation fields
-                config_fixture.mounting = fixture_item.mounting
-                config_fixture.pitch = fixture_item.pitch
-                config_fixture.roll = fixture_item.roll
-                config_fixture.orientation_uses_group_default = fixture_item.orientation_uses_group_default
-                config_fixture.z_uses_group_default = fixture_item.z_uses_group_default
-                config_fixture.layer = fixture_item.layer
-                config_fixture.docked_to = getattr(fixture_item, 'docked_to', "")
+                _write_changed(
+                    config_fixture, x=x_m, y=y_m, z=fixture_item.z_height,
+                    yaw=fixture_item.rotation_angle,  # Use yaw for 2D rotation
+                    mounting=fixture_item.mounting,
+                    pitch=fixture_item.pitch,
+                    roll=fixture_item.roll,
+                    orientation_uses_group_default=fixture_item.orientation_uses_group_default,
+                    z_uses_group_default=fixture_item.z_uses_group_default,
+                    layer=fixture_item.layer,
+                    docked_to=getattr(fixture_item, 'docked_to', ""))
 
         # Save spot positions
         for spot_name, spot_item in self.spots.items():
             if spot_name in self.config.spots:
                 pos = spot_item.pos()
                 x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
-                self.config.spots[spot_name].x = x_m
-                self.config.spots[spot_name].y = y_m
-                self.config.spots[spot_name].z = spot_item.z_height
+                _write_changed(self.config.spots[spot_name],
+                               x=x_m, y=y_m, z=spot_item.z_height)
 
         # Save stage element positions (items hold their model directly;
         # rotation/label/layer are written by the item's own actions)
         for item in self.stage_element_items:
             pos = item.pos()
             x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
-            item.element.x = x_m
-            item.element.y = y_m
+            _write_changed(item.element, x=x_m, y=y_m)
 
         # Emit signal to notify listeners (e.g., for TCP visualizer updates)
         self.fixtures_changed.emit()
@@ -438,10 +450,7 @@ class StageView(QtWidgets.QGraphicsView):
             # Layer was deleted underneath us.
             active = self.active_layer = None
         for fixture_item in self.fixtures.values():
-            config_fixture = next(
-                (f for f in self.config.fixtures if f.name == fixture_item.fixture_name),
-                None
-            )
+            config_fixture = fixture_item.fixture
             if config_fixture is not None:
                 fixture_item.setVisible(self.config.is_fixture_visible(config_fixture))
                 fixture_item.set_ghosted(
@@ -752,6 +761,27 @@ class StageView(QtWidgets.QGraphicsView):
         self.spots_changed.emit()
         return spot
 
+    def delete_spots(self, names) -> None:
+        """The user deletes marks; asks first when a song aims at one."""
+        aiming = sum(map(self.config.blocks_aiming_at_spot, names)) \
+            if self.config else 0
+        if aiming:
+            yes = QtWidgets.QMessageBox.StandardButton.Yes
+            if QtWidgets.QMessageBox.question(
+                    self, QCoreApplication.translate(
+                        "StageView", "Delete Mark?"),
+                    QCoreApplication.translate(
+                        "StageView",
+                        "{0} movement block(s) in the songs aim at {1}.\n"
+                        "\nDelete anyway? They then use the position stored "
+                        "in the block instead.").format(
+                            aiming, ", ".join(names)),
+                    yes | QtWidgets.QMessageBox.StandardButton.No,
+                    QtWidgets.QMessageBox.StandardButton.No) != yes:
+                return
+        for name in names:
+            self.remove_spot(name)
+
     def remove_spot(self, name: str) -> bool:
         """Remove a single mark by name (scene, model and config)."""
         spot = self.spots.pop(name, None)
@@ -778,42 +808,10 @@ class StageView(QtWidgets.QGraphicsView):
         self.spots[new_name] = spot
         spot.update()
         if self.config and old_name in getattr(self.config, "spots", {}):
-            # Rebuild in place so the renamed mark keeps its position in the
-            # list instead of jumping to the bottom.
-            self.config.spots[old_name].name = new_name
-            self.config.spots = {
-                (new_name if key == old_name else key): value
-                for key, value in self.config.spots.items()
-            }
+            self.config.rename_spot(old_name, new_name)
+        self.spot_renamed.emit(old_name, new_name)
         self.spots_changed.emit()
         return True
-
-    def remove_selected_items(self):
-        """Remove selected items from the stage"""
-        removed_spot = False
-        for item in self.scene.selectedItems():
-            if isinstance(item, FixtureItem):
-                self.scene.removeItem(item)
-                if item.fixture_name in self.fixtures:
-                    del self.fixtures[item.fixture_name]
-            elif isinstance(item, SpotItem):
-                self.scene.removeItem(item)
-                if item.name in self.spots:
-                    del self.spots[item.name]
-                    if self.config:
-                        del self.config.spots[item.name]
-                    removed_spot = True
-
-                    # Update spot counter if necessary
-                    try:
-                        removed_number = int(item.name.replace('Spot', ''))
-                        if removed_number == self.spot_counter - 1:
-                            # If we removed the last spot, decrease the counter
-                            self.spot_counter = removed_number
-                    except ValueError:
-                        pass  # If the name doesn't follow the SpotX format, ignore
-        if removed_spot:
-            self.spots_changed.emit()
 
     def updateStage(self, width_m=None, depth_m=None):
         """Update stage dimensions"""
@@ -909,13 +907,13 @@ class StageView(QtWidgets.QGraphicsView):
             # Y=blue so the two views stay cross-readable, but per the
             # North Star stage plan (card 5a) they are quiet 1px dashed
             # marks instead of the old loud 2px lines.
-            x_axis = QtGui.QColor(255, 80, 80)
+            x_axis = QtGui.QColor(PAINTED["plan_axis_red"])
             x_axis.setAlpha(90)
             pen = QtGui.QPen(x_axis, 1, QtCore.Qt.PenStyle.DashLine)
             painter.setPen(pen)
             painter.drawLine(self.padding, int(center_y_px), width_px + self.padding, int(center_y_px))
 
-            y_axis = QtGui.QColor(80, 80, 255)
+            y_axis = QtGui.QColor(PAINTED["plan_axis_blue"])
             y_axis.setAlpha(90)
             pen = QtGui.QPen(y_axis, 1, QtCore.Qt.PenStyle.DashLine)
             painter.setPen(pen)
@@ -934,7 +932,7 @@ class StageView(QtWidgets.QGraphicsView):
                          width_px, self.padding - 4),
             QtCore.Qt.AlignmentFlag.AlignHCenter |
             QtCore.Qt.AlignmentFlag.AlignBottom,
-            "A U D I E N C E")
+            QCoreApplication.translate("StageView", "A U D I E N C E"))
 
         # Draw dimension labels
         self._draw_dimension_labels(painter, width_px, depth_px, center_x_px, center_y_px)
@@ -1215,27 +1213,32 @@ class StageView(QtWidgets.QGraphicsView):
         menu = QtWidgets.QMenu(self)
 
         # Set Orientation action
-        orientation_action = menu.addAction("Set Orientation...")
+        orientation_action = menu.addAction(QCoreApplication.translate(
+            "StageView", "Set Orientation..."))
         orientation_action.setEnabled(len(selected_fixtures) > 0)
 
         # Assign to Layer submenu — only offered once layers exist.
         layer_actions = {}
         clear_layer_action = None
         if self.config and self.config.stage_layers:
-            layer_menu = menu.addMenu("Assign to Layer")
+            layer_menu = menu.addMenu(QCoreApplication.translate(
+                "StageView", "Assign to Layer"))
             for layer in self.config.stage_layers:
                 action = layer_menu.addAction(f"{layer.name} ({layer.z_height:g} m)")
                 layer_actions[action] = layer.name
             layer_menu.addSeparator()
-            clear_layer_action = layer_menu.addAction("None")
+            clear_layer_action = layer_menu.addAction(QCoreApplication.translate(
+                "StageView", "None"))
 
         menu.addSeparator()
 
         # Select All action
-        select_all_action = menu.addAction("Select All Fixtures")
+        select_all_action = menu.addAction(QCoreApplication.translate(
+            "StageView", "Select All Fixtures"))
 
         # Deselect All action
-        deselect_action = menu.addAction("Deselect All")
+        deselect_action = menu.addAction(QCoreApplication.translate(
+            "StageView", "Deselect All"))
 
         # Execute menu
         action = menu.exec(self.mapToGlobal(pos))
@@ -1337,8 +1340,7 @@ class StageView(QtWidgets.QGraphicsView):
             names = [name for name, item in self.spots.items()
                      if item.isSelected()]
             if names:
-                for name in names:
-                    self.remove_spot(name)
+                self.delete_spots(names)
                 event.accept()
                 return
 

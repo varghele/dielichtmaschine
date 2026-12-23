@@ -12,12 +12,12 @@ import copy
 import pytest
 
 from config.models import (ColourBlock, Configuration, DimmerBlock, Fixture,
-                           FixtureGroup, FixtureGroupCapabilities,
+                           FixtureGroup,
                            FixtureMode, LightBlock, LightLane, MovementBlock,
                            ShowPart, Song, SpecialBlock, TimelineData,
                            Universe)
-from utils.morph.compile import (MorphReport, apply_morph, compile_setlist,
-                                 compile_song, pending_destruction)
+from utils.morph.compile import (apply_morph, compile_setlist,
+                                 pending_destruction)
 from utils.morph.plan import MorphEdge, MorphPlan, PlanError
 
 
@@ -217,6 +217,45 @@ class TestTransforms:
         assert out_lane.name == "WASH (left half)"
         subset = b.groups["WASH (left half)"]
         assert [f.name for f in subset.fixtures] == ["w1"]
+
+    def _subset_plan(self, lane, selector="left-half"):
+        return MorphPlan(edges=[_edge(
+            lane, "dimmer", "WASH", mode="copy_transform",
+            transforms=[{"type": "spatial_subset", "selector": selector}])])
+
+    def test_spatial_subset_keeps_its_fixtures_over_a_save(
+            self, rig_pair, tmp_path):
+        a, b, lane = rig_pair
+        plan = self._subset_plan(lane)
+        apply_morph(compile_setlist(a, plan, b), b, plan)
+        path = str(tmp_path / "venue.lms")
+        b.save(path)
+        loaded = Configuration.load(path)
+
+        (out_lane,) = loaded.songs["S"].timeline_data.lanes
+        (target,) = out_lane.fixture_targets
+        assert [f.name for f in loaded.groups[target].fixtures] == ["w1"]
+        # A secondary membership: the primary group decides colour,
+        # orientation and export intensity, and must not change.
+        assert [f.groups for f in loaded.fixtures] == [
+            ["WASH", "WASH (left half)"], ["WASH"], ["BLINDER"]]
+
+        # Morphing again changes nothing.
+        compile_setlist(a, plan, loaded)
+        assert loaded.fixtures[0].groups == ["WASH", "WASH (left half)"]
+        assert len(loaded.groups[target].fixtures) == 1
+
+    def test_spatial_subset_refills_a_group_that_lost_its_fixtures(
+            self, rig_pair):
+        """The files saved before the membership was written."""
+        a, b, lane = rig_pair
+        b.groups["WASH (right half)"] = FixtureGroup(
+            "WASH (right half)", [], color="#123456")
+        compile_setlist(a, self._subset_plan(lane, "right-half"), b)
+        subset = b.groups["WASH (right half)"]
+        assert [f.name for f in subset.fixtures] == ["w2"]
+        assert subset.color == "#123456"
+        assert b.fixtures[1].groups == ["WASH", "WASH (right half)"]
 
 
 class TestFanIn:
@@ -442,7 +481,7 @@ class TestSetlistWidePlan:
         ])
         result = compile_setlist(a, plan, b)
         errors = result.report.of_kind("error")
-        assert errors and "not in the source config" in errors[0].format()
+        assert errors and "not in the source project" in errors[0].format()
 
     def test_song_without_that_group_notes_rather_than_errors(self):
         """A rig-level edge naturally covers groups some songs do not
@@ -548,7 +587,7 @@ class TestSpotBaking:
         plan = MorphPlan(edges=[_edge(lane, "movement", "HEADS")])
         result = compile_setlist(a, plan, b)
         notes = " ".join(e.message for e in result.report.of_kind("note"))
-        assert "exists in neither config" in notes
+        assert "exists in neither project" in notes
 
 
 class TestSetlistAdoption:

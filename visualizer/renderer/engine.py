@@ -111,12 +111,14 @@ class RenderEngine(QOpenGLWidget):
         try:
             # Create ModernGL context from existing OpenGL context
             # standalone=False tells ModernGL to use the existing Qt context
+            from visualizer.renderer.gl_loader import prepare_moderngl
+            prepare_moderngl()
             self.ctx = moderngl.create_context(standalone=False)
 
             # Get Qt's framebuffer object ID for rendering
             # QOpenGLWidget uses an FBO, not the default framebuffer
             self.qt_fbo_id = self.defaultFramebufferObject()
-            print(f"Qt FBO ID: {self.qt_fbo_id}")
+            logger.debug(f"Qt FBO ID: {self.qt_fbo_id}")
 
             # Enable depth testing
             self.ctx.enable(moderngl.DEPTH_TEST)
@@ -159,15 +161,13 @@ class RenderEngine(QOpenGLWidget):
             # context held when Qt recreated it (reparenting).
             self._replay_state()
 
-            print(f"OpenGL initialized: {self.ctx.info['GL_RENDERER']}")
-            print(f"  Stage size: {self.stage_width}m x {self.stage_height}m")
-            print(f"  Camera distance: {self.camera.distance}")
-            print(f"  Camera position: {self.camera.get_position()}")
+            logger.info(f"OpenGL initialized: {self.ctx.info['GL_RENDERER']}")
+            logger.debug(f"  Stage size: {self.stage_width}m x {self.stage_height}m")
+            logger.debug(f"  Camera distance: {self.camera.distance}")
+            logger.debug(f"  Camera position: {self.camera.get_position()}")
 
         except Exception as e:
-            print(f"Failed to initialize OpenGL: {e}")
-            import traceback
-            traceback.print_exc()
+            logger.exception(f"Failed to initialize OpenGL: {e}")
 
     def resizeGL(self, width: int, height: int):
         """Handle window resize."""
@@ -184,15 +184,15 @@ class RenderEngine(QOpenGLWidget):
 
         # Debug: first frame info
         if self._first_frame:
-            print(f"First frame rendering...")
-            print(f"  Viewport: {self.ctx.viewport}")
-            print(f"  Stage renderer: {self.stage_renderer is not None}")
+            logger.debug(f"First frame rendering...")
+            logger.debug(f"  Viewport: {self.ctx.viewport}")
+            logger.debug(f"  Stage renderer: {self.stage_renderer is not None}")
             # Check for OpenGL errors
             try:
                 error = self.ctx.error
-                if error:
-                    print(f"  OpenGL error: {error}")
-            except:
+                if error != "GL_NO_ERROR":
+                    logger.warning(f"  OpenGL error: {error}")
+            except Exception:
                 pass
             self._first_frame = False
 
@@ -206,7 +206,10 @@ class RenderEngine(QOpenGLWidget):
         qt_fbo = self.ctx.detect_framebuffer(qt_fbo_id)
         self.ctx.fbo = qt_fbo
 
-        w, h = self.width(), self.height()
+        # Framebuffer pixels: Qt sizes the widget in logical ones, which
+        # are fewer on a scaled display (docs/gl-gotchas.md #5).
+        size = self.size() * self.devicePixelRatioF()
+        w, h = size.width(), size.height()
         self.ctx.viewport = (0, 0, w, h)
 
         # Get view-projection matrix
@@ -331,7 +334,7 @@ class RenderEngine(QOpenGLWidget):
             self.makeCurrent()
             self.stage_renderer.set_grid_size(grid_size)
             self.doneCurrent()
-            print(f"RenderEngine: Grid size updated to {grid_size}m")
+            logger.debug(f"RenderEngine: Grid size updated to {grid_size}m")
 
     def update_fixtures(self, fixtures_data: list):
         """

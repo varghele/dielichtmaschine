@@ -222,7 +222,7 @@ class TestShowsRenderSnapshots:
         colour = _Block(0.0, 10.0)
         first, second = _light_block(dimmer=[dimmer]), \
             _light_block(colour=[colour])
-        lane = SimpleNamespace(name="L", muted=False,
+        lane = SimpleNamespace(name="L", muted=False, solo=False,
                                fixture_targets=["G"],
                                light_blocks=[first, second])
         started, ended = [], []
@@ -248,7 +248,7 @@ class TestShowsRenderSnapshots:
         config = _config()
         controller = _playing_controller(config)
         block = _Block(0.0, 10.0)
-        lane = SimpleNamespace(name="L", muted=False,
+        lane = SimpleNamespace(name="L", muted=False, solo=False,
                                fixture_targets=["G"],
                                light_blocks=[_light_block(dimmer=[block])])
         seen = {}
@@ -322,7 +322,8 @@ class TestTimelineEditsDuringPlayback:
         sub = _HookedSubBlock(0.0, 2.0)
         light = LightBlock(start_time=0.0, end_time=2.0,
                            effect_name="test.static", dimmer_blocks=[sub])
-        lane = SimpleNamespace(name="L", muted=False, fixture_targets=["G"],
+        lane = SimpleNamespace(name="L", muted=False, solo=False,
+                               fixture_targets=["G"],
                                light_blocks=[light])
         seen = {}
 
@@ -551,7 +552,7 @@ class _HookLock:
 class TestLTCService:
 
     def test_active_rate_initialised_at_construction(self, qapp):
-        from audio.ltc_input import LTCInputService
+        from gui.ltc_input_service import LTCInputService
         service = LTCInputService(sample_rate=48000)
         assert service._active_rate == 48000
 

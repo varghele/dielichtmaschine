@@ -1,30 +1,6 @@
 # setup_to_xml.py
 import xml.etree.ElementTree as ET
-import csv
-import os
-import json
-import pandas as pd
 from config.models import Configuration
-
-
-def read_universes_from_csv():
-    universes = []
-    csv_path = os.path.join('../../setup', 'universes.json')
-    with open(csv_path, 'r') as file:
-        csv_reader = csv.DictReader(file)
-        for row in csv_reader:
-            universes.append(row)
-    return universes
-
-
-def read_fixtures_from_csv(setup_fixtures_dir):
-    fixtures = []
-    csv_path = os.path.join(setup_fixtures_dir, 'fixtures.csv')
-    with open(csv_path, 'r') as file:
-        csv_reader = csv.DictReader(file)
-        for row in csv_reader:
-            fixtures.append(row)
-    return fixtures
 
 
 def create_universe_elements(input_output_map, config: Configuration):
@@ -84,6 +60,12 @@ def create_universe_elements(input_output_map, config: Configuration):
             # Add UID (network interface IP) if available for this Line
             if line_number in LINE_TO_UID:
                 output.set("UID", LINE_TO_UID[line_number])
+
+    # Deleted with fixtures left on them: there, without an output.
+    for universe_id in sorted(config.dark_universes()):
+        universe_elem = ET.SubElement(input_output_map, "Universe")
+        universe_elem.set("Name", f"Universe {universe_id}")
+        universe_elem.set("ID", str(universe_id - 1))
 
     # Add MIDI input universes for trigger devices
     for midi_device in getattr(config, 'midi_input_devices', []):

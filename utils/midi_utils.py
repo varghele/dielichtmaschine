@@ -1,10 +1,13 @@
 # utils/midi_utils.py
 # MIDI input profile discovery for QLC+ trigger assignment
 
+import logging
 import os
 import sys
 import xml.etree.ElementTree as ET
 from typing import List, Dict, Optional
+
+logger = logging.getLogger(__name__)
 
 
 def get_midi_profile_directories() -> List[str]:
@@ -103,6 +106,7 @@ def ensure_midi_device_in_config(config, profile_name, midi_profiles=None):
         try:
             midi_profiles = discover_midi_profiles()
         except Exception:
+            logger.debug("MIDI profile discovery failed", exc_info=True)
             midi_profiles = []
     for p in midi_profiles:
         if p['name'] == profile_name:
@@ -110,7 +114,7 @@ def ensure_midi_device_in_config(config, profile_name, midi_profiles=None):
             break
 
     # Assign next available universe ID (after existing output universes)
-    used_ids = set()
+    used_ids = {u - 1 for u in config.dark_universes()}
     for u in config.universes.values():
         used_ids.add(u.id - 1)  # Convert to 0-based
     for d in config.midi_input_devices:

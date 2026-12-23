@@ -2,10 +2,11 @@
 # Light lane widget for displaying and editing light effect lanes
 # Adapted from midimaker_and_show_structure/ui/lane_widget.py
 
+import logging
 from PyQt6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout,
                              QPushButton, QCheckBox, QLineEdit, QFrame,
                              QScrollArea, QMessageBox)
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
 from PyQt6.QtGui import QUndoStack
 from .timeline_widget import (TimelineWidget, HEADER_COLUMN_WIDTH,
                               sublane_band_geometry)
@@ -13,6 +14,33 @@ from .light_block_widget import LightBlockWidget
 from .locking import flash_locked
 from .undo_commands import InsertRiffCommand, DeleteBlockCommand, AddBlockCommand
 from timeline.light_lane import LightLane
+
+logger = logging.getLogger(__name__)
+
+
+def add_pasted_effects(results, undo_stack) -> None:
+    """Put pasted effects, (lane widget, block) pairs, on their lanes. One
+    macro, so a single Ctrl+Z removes the whole paste."""
+    if not results:
+        return
+    if undo_stack is not None:
+        if len(results) == 1:
+            macro = QCoreApplication.translate(
+                "LightLaneWidget", "Paste 1 Effect")
+        else:
+            macro = QCoreApplication.translate(
+                "LightLaneWidget", "Paste {0} Effects").format(
+                    len(results))
+        undo_stack.beginMacro(macro)
+    for lane_widget, new_block in results:
+        lane_widget.lane.light_blocks.append(new_block)
+        lane_widget.create_light_block_widget(new_block)
+        if undo_stack is not None:
+            # Already applied, so the push-time redo is a guarded no-op.
+            undo_stack.push(AddBlockCommand(
+                lane_widget, new_block, QCoreApplication.translate("LightLaneWidget", "Paste Effect")))
+    if undo_stack is not None:
+        undo_stack.endMacro()
 
 
 class LightLaneWidget(QFrame):
@@ -27,6 +55,7 @@ class LightLaneWidget(QFrame):
     zoom_changed = pyqtSignal(float)  # Emits zoom factor
     playhead_moved = pyqtSignal(float)  # Emits playhead position
     block_edited = pyqtSignal()  # Emitted when any block is edited (for auto-save)
+    canvas_height_changed = pyqtSignal(object)  # Emits self when the sublane count changed
 
     def __init__(self, lane: LightLane, fixture_groups: list = None, parent=None, config=None):
         """Create a new light lane widget.
@@ -178,10 +207,12 @@ class LightLaneWidget(QFrame):
         self.remove_button = QPushButton("×")
         self.remove_button.setFixedSize(20, 20)
         # density=compact gives tight padding so "×" fits in 20x20; role
-        # still drives the destructive color. Two independent property axes.
+        # still drives the red outline. Two independent property axes.
         # ("size" would collide with Qt's QSize Q_PROPERTY - don't use it.)
         self.remove_button.setProperty("density", "compact")
-        self.remove_button.setProperty("role", "destructive")
+        self.remove_button.setProperty("role", "destructive-outline")
+        self.remove_button.setToolTip(QCoreApplication.translate(
+            "LightLaneWidget", "Delete lane"))
         self.remove_button.clicked.connect(lambda: self.remove_requested.emit(self))
         name_layout.addWidget(self.remove_button)
 
@@ -226,7 +257,7 @@ class LightLaneWidget(QFrame):
         # tooltip carries the resolved target list. The mock's ▾ triangle
         # is not in the brand fonts (tofu on the offscreen platform), so
         # the drop indicator is U+2193, which IBM Plex Mono does carry.
-        self.targets_chip = QPushButton("TARGETS ↓")
+        self.targets_chip = QPushButton(QCoreApplication.translate("LightLaneWidget", "TARGETS ↓"))
         self.targets_chip.setFixedHeight(20)
         self.targets_chip.setFont(mono_font(8, tracking_em=0.08))
         self.targets_chip.setProperty("density", "compact")
@@ -239,7 +270,7 @@ class LightLaneWidget(QFrame):
         # + BLOCK chip: the existing add-block action. As the lane's
         # primary action it carries the accent chip role (accent border
         # + accent ink, same metrics as lane-chip).
-        self.add_block_button = QPushButton("+ BLOCK")
+        self.add_block_button = QPushButton(QCoreApplication.translate("LightLaneWidget", "+ BLOCK"))
         self.add_block_button.setFixedHeight(20)
         self.add_block_button.setFont(mono_font(8, tracking_em=0.08))
         self.add_block_button.setProperty("density", "compact")
@@ -253,7 +284,7 @@ class LightLaneWidget(QFrame):
         # Per-lane snap state keeps working (TimelineGrid syncs it from
         # the toolbar SNAP chip), but the checkbox no longer shows in the
         # 260px header - the global chip is the single visible control.
-        self.snap_checkbox = QCheckBox("Snap", widget)
+        self.snap_checkbox = QCheckBox(QCoreApplication.translate("LightLaneWidget", "Snap"), widget)
         self.snap_checkbox.setChecked(True)
         self.snap_checkbox.toggled.connect(self.on_snap_toggled)
         self.snap_checkbox.hide()
@@ -294,7 +325,7 @@ class LightLaneWidget(QFrame):
 
     def _fixture_count_text(self) -> str:
         """`N FIX` label text for the lane header."""
-        return f"{self._fixture_count()} FIX"
+        return QCoreApplication.translate("LightLaneWidget", "{0} FIX").format(self._fixture_count())
 
     def _refresh_fixture_count(self):
         """Update the N FIX micro-label after targets/groups change."""
@@ -384,13 +415,13 @@ class LightLaneWidget(QFrame):
         # drives RGB intensity for no-dimmer fixtures) - mirrors
         # _count_sublanes / get_sublane_index exactly.
         if self.capabilities.has_dimmer or self.capabilities.has_colour:
-            rows.append(("dimmer", "DIM"))
+            rows.append(("dimmer", QCoreApplication.translate("LightLaneWidget", "DIM")))
         if self.capabilities.has_colour:
-            rows.append(("colour", "COL"))
+            rows.append(("colour", QCoreApplication.translate("LightLaneWidget", "COL")))
         if self.capabilities.has_movement:
-            rows.append(("movement", "MOV"))
+            rows.append(("movement", QCoreApplication.translate("LightLaneWidget", "MOV")))
         if self.capabilities.has_special:
-            rows.append(("special", "SPC"))
+            rows.append(("special", QCoreApplication.translate("LightLaneWidget", "SPC")))
         return rows
 
     # Height of one DIM/COL/MOV/SPC micro-label row in the header.
@@ -473,14 +504,6 @@ class LightLaneWidget(QFrame):
         for block_widget in self.light_block_widgets:
             block_widget.update_position()
 
-    def sync_scroll_position(self, position: int):
-        """Sync scroll position with master timeline."""
-        self.timeline_scroll.horizontalScrollBar().setValue(position)
-
-    def update_bpm(self, bpm: float):
-        """Update BPM for grid calculations."""
-        self.timeline_widget.set_bpm(bpm)
-
     def create_light_block_widget(self, block):
         """Create a widget for a light block."""
         block_widget = LightBlockWidget(block, self.timeline_widget, self)
@@ -557,7 +580,7 @@ class LightLaneWidget(QFrame):
         # removes it, redo re-adds it.
         undo_stack = self._get_undo_stack()
         if undo_stack is not None:
-            undo_stack.push(AddBlockCommand(self, block, "Add Block"))
+            undo_stack.push(AddBlockCommand(self, block, QCoreApplication.translate("LightLaneWidget", "Add Block")))
         self.block_edited.emit()
 
     def remove_light_block_widget(self, block_widget, use_undo=True):
@@ -573,15 +596,20 @@ class LightLaneWidget(QFrame):
         block = block_widget.block
         undo_stack = self._get_undo_stack() if use_undo else None
 
-        if undo_stack:
+        # "is not None": an empty QUndoStack has length 0 and is falsy.
+        if undo_stack is not None:
             # Use undo command
-            cmd = DeleteBlockCommand(self, block, "Delete Block")
+            cmd = DeleteBlockCommand(self, block, QCoreApplication.translate("LightLaneWidget", "Delete Block"))
             undo_stack.push(cmd)
         else:
             # Direct removal
+            shows_tab = self._get_shows_tab()
+            if shows_tab is not None:
+                shows_tab.selection_manager.remove_block(block_widget)
             self.lane.remove_light_block(block)
             self.light_block_widgets.remove(block_widget)
             block_widget.deleteLater()
+            self.block_edited.emit()
 
     def on_timeline_zoom_changed(self, zoom_factor):
         """Handle timeline zoom changes."""
@@ -677,7 +705,7 @@ class LightLaneWidget(QFrame):
             return
         targets = self.lane.fixture_targets
         if not targets:
-            chip.setToolTip("No targets")
+            chip.setToolTip(QCoreApplication.translate("LightLaneWidget", "No targets"))
             return
 
         from utils.target_resolver import get_target_display_name
@@ -716,7 +744,18 @@ class LightLaneWidget(QFrame):
         self.lane.fixture_targets = targets
         self._update_targets_display()
 
-        # Re-detect capabilities for the new targets
+        self._refresh_capabilities()
+
+        # Trigger repaint
+        self.timeline_widget.update()
+        self.update()
+
+        # Emit block_edited to trigger auto-save
+        self.block_edited.emit()
+
+    def _refresh_capabilities(self):
+        """Detect what the targeted fixtures can do and rebuild the sublane
+        rows from it: header labels, lane height and effect widgets."""
         self.capabilities = self._detect_group_capabilities()
         old_num_sublanes = self.num_sublanes
         self.num_sublanes = self._count_sublanes()
@@ -739,13 +778,10 @@ class LightLaneWidget(QFrame):
             timeline_height = self.num_sublanes * self.sublane_height
             self.timeline_widget.setMinimumHeight(timeline_height)
             self.timeline_widget.setMaximumHeight(timeline_height)
-
-        # Trigger repaint
-        self.timeline_widget.update()
-        self.update()
-
-        # Emit block_edited to trigger auto-save
-        self.block_edited.emit()
+            # The grid pins header and canvas to one row height again.
+            self.canvas_height_changed.emit(self)
+            for block_widget in self.light_block_widgets:
+                block_widget.update_position()
 
     def on_mute_toggled(self, checked):
         self.lane.muted = checked
@@ -757,8 +793,6 @@ class LightLaneWidget(QFrame):
 
     def on_snap_toggled(self, checked):
         self.timeline_widget.set_snap_to_grid(checked)
-        for block_widget in self.light_block_widgets:
-            block_widget.set_snap_to_grid(checked)
 
     def update_mute_button_style(self):
         """Backwards-compat no-op; the :checked CSS handles state visuals."""
@@ -777,32 +811,20 @@ class LightLaneWidget(QFrame):
         if self._locked():
             flash_locked(self)
             return
-        from timeline_ui.effect_clipboard import paste_effect, has_multi_clipboard_data, paste_multiple_effects
+        from timeline_ui.effect_clipboard import (
+            copied_from_one_lane, has_multi_clipboard_data, paste_effect,
+            paste_multiple_effects)
 
         # Check if we have multi-clipboard data
         if has_multi_clipboard_data():
-            # Need to paste to multiple lanes - delegate to ShowsTab
             shows_tab = self._get_shows_tab()
             if shows_tab:
-                # Get all lane widgets from shows_tab
-                lane_widgets = shows_tab.lane_widgets
-                results = paste_multiple_effects(target_time, lane_widgets)
-                undo_stack = self._get_undo_stack()
-                if undo_stack is not None and results:
-                    # One macro so a single Ctrl+Z removes the whole paste.
-                    undo_stack.beginMacro(
-                        f"Paste {len(results)} Effect"
-                        f"{'s' if len(results) != 1 else ''}")
-                for lane_widget, new_block in results:
-                    # Add to lane data
-                    lane_widget.lane.light_blocks.append(new_block)
-                    # Create widget
-                    lane_widget.create_light_block_widget(new_block)
-                    if undo_stack is not None:
-                        undo_stack.push(AddBlockCommand(
-                            lane_widget, new_block, "Paste Effect"))
-                if undo_stack is not None and results:
-                    undo_stack.endMacro()
+                # Effects of one lane go where the user pastes them; those
+                # of several lanes keep their lanes.
+                targets = [self] if copied_from_one_lane() \
+                    else shows_tab.lane_widgets
+                results = paste_multiple_effects(target_time, targets)
+                add_pasted_effects(results, self._get_undo_stack())
                 if results:
                     shows_tab.save_to_config()
                 return
@@ -821,7 +843,7 @@ class LightLaneWidget(QFrame):
         # Already applied, so the push-time redo is a guarded no-op.
         undo_stack = self._get_undo_stack()
         if undo_stack is not None:
-            undo_stack.push(AddBlockCommand(self, new_block, "Paste Effect"))
+            undo_stack.push(AddBlockCommand(self, new_block, QCoreApplication.translate("LightLaneWidget", "Paste Effect")))
         self.block_edited.emit()
 
     def _locked(self) -> bool:
@@ -866,20 +888,9 @@ class LightLaneWidget(QFrame):
         # Update the targets display (names may have changed)
         self._update_targets_display()
 
-        # Refresh local capabilities (fixtures may have been added/removed from groups)
-        self.capabilities = self._detect_group_capabilities()
-        self.timeline_widget.capabilities = self.capabilities
-
-        # Header micro-labels track the active sublanes (slice T1)
-        self.refresh_sublane_labels()
-
-    def set_riff_library(self, riff_library):
-        """Set the riff library for this lane.
-
-        Args:
-            riff_library: RiffLibrary instance
-        """
-        self.riff_library = riff_library
+        # Fixtures may have been added to or removed from the groups
+        self._refresh_capabilities()
+        self.timeline_widget.update()
 
     def on_riff_dropped(self, riff_path: str, drop_time: float):
         """Handle a riff being dropped onto the timeline.
@@ -900,13 +911,13 @@ class LightLaneWidget(QFrame):
                 riff_library = main_window.riff_library
 
         if not riff_library:
-            print(f"Error: No riff library available")
+            logger.warning("No riff library available")
             return
 
         # Get the riff
         riff = riff_library.get_riff(riff_path)
         if not riff:
-            print(f"Error: Riff not found: {riff_path}")
+            logger.warning(f"Riff not found: {riff_path}")
             return
 
         # Check compatibility with fixture group
@@ -916,8 +927,8 @@ class LightLaneWidget(QFrame):
             if not is_compatible:
                 QMessageBox.warning(
                     self,
-                    "Incompatible Riff",
-                    f"Cannot drop riff '{riff.name}' on this lane.\n{reason}"
+                    QCoreApplication.translate("LightLaneWidget", "Incompatible Riff"),
+                    QCoreApplication.translate("LightLaneWidget", "Cannot drop riff '{0}' on this lane.\n{1}").format(riff.name, reason)
                 )
                 return
 
@@ -945,7 +956,7 @@ class LightLaneWidget(QFrame):
             # Use undo command
             cmd = InsertRiffCommand(
                 self, new_block, removed_blocks,
-                f"Insert Riff: {riff.name}"
+                QCoreApplication.translate("LightLaneWidget", "Insert Riff: {0}").format(riff.name)
             )
             undo_stack.push(cmd)
         else:

@@ -4,20 +4,20 @@
 import html
 import math
 import colorsys
-from typing import Optional, List
 
 import numpy as np
 
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QSplitter, QSizePolicy,
+    QWidget, QVBoxLayout, QLabel, QSplitter, QSizePolicy,
 )
-from PyQt6.QtCore import Qt, QRectF, QPointF
+from PyQt6.QtCore import Qt, QRectF, QPointF, QCoreApplication
 from PyQt6.QtGui import (
     QPainter, QPen, QColor, QBrush, QPainterPath, QFont, QFontMetrics,
     QImage, QPixmap,
 )
 
 from autogen.report import GenerationReport, SectionReport
+from gui.theme_tokens import ANALYSIS_PLOT
 
 
 # ── Color constants ──────────────────────────────────────
@@ -44,12 +44,19 @@ SCORE_COLORS = {
     "coherence": QColor(160, 80, 200),  # purple
 }
 
-BG_DARK = QColor(30, 30, 35)
-BG_PANEL = QColor(40, 40, 48)
-TEXT_COLOR = QColor(200, 200, 210)
-GRID_COLOR = QColor(60, 60, 70)
-CURSOR_COLOR = QColor(255, 40, 40)
-HIGHLIGHT_COLOR = QColor(255, 255, 255, 50)
+def _plot(key: str, alpha: int = 255) -> QColor:
+    """An ANALYSIS_PLOT chrome colour (fixed dark plot ground in every
+    theme; gui/theme_tokens.py), optionally with an alpha."""
+    color = QColor(ANALYSIS_PLOT[key])
+    if alpha != 255:
+        color.setAlpha(alpha)
+    return color
+
+
+BG_PANEL = _plot("panel")
+TEXT_COLOR = _plot("text")
+GRID_COLOR = _plot("grid")
+CURSOR_COLOR = _plot("cursor")
 
 
 # ── Audio Features Timeline ─────────────────────────────
@@ -166,11 +173,11 @@ class AudioFeaturesWidget(QWidget):
         for i, sec in enumerate(self.report.sections):
             x1 = margin_left + (sec.start_time / total_time) * plot_w
             x2 = margin_left + (sec.end_time / total_time) * plot_w
-            shade = QColor(50, 50, 58) if i % 2 == 0 else QColor(42, 42, 50)
+            shade = _plot("band_even") if i % 2 == 0 else _plot("band_odd")
             p.fillRect(QRectF(x1, margin_top, x2 - x1, plot_h), shade)
 
             # Section name label
-            p.setPen(QPen(QColor(140, 140, 150), 1))
+            p.setPen(QPen(_plot("axis_text"), 1))
             p.setFont(QFont("Arial", 7))
             label_w = x2 - x1
             if label_w > 20:
@@ -246,7 +253,7 @@ class AudioFeaturesWidget(QWidget):
                 dimmed = QColor(color.red(), color.green(), color.blue(), 60)
                 p.setPen(QPen(dimmed, 1))
                 p.drawLine(QPointF(legend_x, legend_y + 4), QPointF(legend_x + 12, legend_y + 4))
-                p.setPen(QPen(QColor(120, 120, 130), 1))
+                p.setPen(QPen(_plot("dim_text"), 1))
             p.drawText(QPointF(legend_x + 15, legend_y + 8), key)
             legend_x += item_w
 
@@ -425,7 +432,8 @@ class FluxPlot3DWidget(QWidget):
             p.setPen(QPen(TEXT_COLOR, 1))
             p.setFont(QFont("Arial", 10))
             p.drawText(QRectF(0, 0, w, h), Qt.AlignmentFlag.AlignCenter,
-                       "Loading audio data...")
+                       QCoreApplication.translate(
+                           "GenerationInspector", "Loading audio data..."))
             p.end()
             return
 
@@ -454,9 +462,12 @@ class FluxPlot3DWidget(QWidget):
         z_end = self._project(0, 0, 1)
 
         axes = [
-            (origin, x_end, "Time", QColor(200, 80, 80)),
-            (origin, y_end, "Flux", QColor(80, 200, 80)),
-            (origin, z_end, "Transient", QColor(80, 80, 200)),
+            (origin, x_end, QCoreApplication.translate(
+                "GenerationInspector", "Time"), QColor(200, 80, 80)),
+            (origin, y_end, QCoreApplication.translate(
+                "GenerationInspector", "Flux"), QColor(80, 200, 80)),
+            (origin, z_end, QCoreApplication.translate(
+                "GenerationInspector", "Transient"), QColor(80, 80, 200)),
         ]
 
         p.setFont(QFont("Arial", 8, QFont.Weight.Bold))
@@ -537,9 +548,12 @@ class FluxPlot3DWidget(QWidget):
         """Draw axis legend in corner."""
         p.setFont(QFont("Arial", 7))
         x, y = 6, self.height() - 36
-        for label, color in [("X: Time", QColor(200, 80, 80)),
-                              ("Y: Flux", QColor(80, 200, 80)),
-                              ("Z: Transient", QColor(80, 80, 200))]:
+        legend = [
+            (QCoreApplication.translate("GenerationInspector", "X: Time"), QColor(200, 80, 80)),
+            (QCoreApplication.translate("GenerationInspector", "Y: Flux"), QColor(80, 200, 80)),
+            (QCoreApplication.translate("GenerationInspector", "Z: Transient"), QColor(80, 80, 200)),
+        ]
+        for label, color in legend:
             p.setPen(QPen(color, 2))
             p.drawLine(QPointF(x, y + 4), QPointF(x + 12, y + 4))
             p.setPen(QPen(TEXT_COLOR, 1))
@@ -646,7 +660,8 @@ class MelSpectrogramWidget(QWidget):
             p.setPen(QPen(TEXT_COLOR, 1))
             p.setFont(QFont("Arial", 9))
             p.drawText(QRectF(0, 0, w, h), Qt.AlignmentFlag.AlignCenter,
-                       "No spectrogram data")
+                       QCoreApplication.translate(
+                           "GenerationInspector", "No spectrogram data"))
             p.end()
             return
 
@@ -671,7 +686,7 @@ class MelSpectrogramWidget(QWidget):
                 p.drawText(QRectF(0, y - 8, ml - 4, 16),
                            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                            label)
-                p.setPen(QPen(QColor(255, 255, 255, 30), 0.5))
+                p.setPen(QPen(_plot("line_light", 30), 0.5))
                 p.drawLine(QPointF(ml, y), QPointF(w - mr, y))
                 p.setPen(QPen(TEXT_COLOR, 1))
 
@@ -771,13 +786,13 @@ class GroupActivationWidget(QWidget):
                     color = QColor(base_color.red(), base_color.green(),
                                    base_color.blue(), alpha)
                 else:
-                    color = QColor(50, 50, 55, 120)
+                    color = _plot("inactive_cell", 120)
 
                 p.fillRect(QRectF(x + 1, y + 1, cell_w - 2, cell_h - 2), color)
 
                 # Role letter
                 if gr and gr.weight > 0:
-                    p.setPen(QPen(QColor(255, 255, 255, 180), 1))
+                    p.setPen(QPen(_plot("line_light", 180), 1))
                     p.setFont(QFont("Arial", 7, QFont.Weight.Bold))
                     label = gr.role[0].upper()  # F, G, or f
                     p.drawText(QRectF(x, y, cell_w, cell_h),
@@ -786,7 +801,7 @@ class GroupActivationWidget(QWidget):
         # Highlight current section column
         if 0 <= self.current_section_idx < n_sections:
             x = margin_left + self.current_section_idx * cell_w
-            p.setPen(QPen(QColor(255, 255, 255), 2))
+            p.setPen(QPen(_plot("line_light"), 2))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(QRectF(x, margin_top, cell_w, n_groups * cell_h))
 
@@ -794,7 +809,7 @@ class GroupActivationWidget(QWidget):
         if self.selected_group and self.selected_group in self.report.group_names:
             row = self.report.group_names.index(self.selected_group)
             y = margin_top + row * cell_h
-            p.setPen(QPen(QColor(255, 255, 100), 1.5))
+            p.setPen(QPen(_plot("mark"), 1.5))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(QRectF(margin_left, y, n_sections * cell_w, cell_h))
 
@@ -831,14 +846,18 @@ class RudimentScoresWidget(QWidget):
             p.setPen(QPen(TEXT_COLOR, 1))
             p.setFont(QFont("Arial", 9))
             p.drawText(QRectF(0, 0, w, h), Qt.AlignmentFlag.AlignCenter,
-                       "Click a group cell to see match scores")
+                       QCoreApplication.translate(
+                           "GenerationInspector",
+                           "Click a group cell to see match scores"))
             p.end()
             return
 
         # Header
         p.setPen(QPen(TEXT_COLOR, 1))
         p.setFont(QFont("Arial", 8, QFont.Weight.Bold))
-        p.drawText(QPointF(4, 12), f"Match scores: {self._group_name}")
+        p.drawText(QPointF(4, 12), QCoreApplication.translate(
+            "GenerationInspector", "Match scores: {0}").format(
+                self._group_name))
 
         margin_top = 20
         margin_left = 90
@@ -850,7 +869,8 @@ class RudimentScoresWidget(QWidget):
             is_selected = (entry.rudiment_name == self._selected_rudiment)
 
             # Rudiment name label
-            p.setPen(QPen(QColor(255, 255, 200) if is_selected else TEXT_COLOR, 1))
+            p.setPen(QPen(_plot("selected_text") if is_selected else TEXT_COLOR,
+                          1))
             p.setFont(QFont("Arial", 7, QFont.Weight.Bold if is_selected else QFont.Weight.Normal))
             p.drawText(QRectF(2, y, margin_left - 4, bar_h),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -877,7 +897,7 @@ class RudimentScoresWidget(QWidget):
 
             # Selection highlight border
             if is_selected:
-                p.setPen(QPen(QColor(255, 255, 100), 1.5))
+                p.setPen(QPen(_plot("mark"), 1.5))
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawRect(QRectF(margin_left, y + 1, x - margin_left, bar_h - 2))
 
@@ -922,7 +942,8 @@ class ColorPaletteWidget(QWidget):
         # Header
         p.setPen(QPen(TEXT_COLOR, 1))
         p.setFont(QFont("Arial", 8, QFont.Weight.Bold))
-        p.drawText(QPointF(4, 12), "Color Palette")
+        p.drawText(QPointF(4, 12), QCoreApplication.translate(
+            "GenerationInspector", "Colour Palette"))
 
         # Wheel center and radius
         cx = w / 2
@@ -946,11 +967,13 @@ class ColorPaletteWidget(QWidget):
 
         # Song palette dots
         for color_tuple in self.report.song_palette_rgb:
-            self._draw_color_dot(p, cx, cy, radius, color_tuple, size=8, outline=QColor(180, 180, 180))
+            self._draw_color_dot(p, cx, cy, radius, color_tuple, size=8,
+                                 outline=_plot("dot_outline"))
 
         # Current section colors (larger, highlighted)
         for color_tuple in self._current_colors:
-            self._draw_color_dot(p, cx, cy, radius, color_tuple, size=12, outline=QColor(255, 255, 255))
+            self._draw_color_dot(p, cx, cy, radius, color_tuple, size=12,
+                                 outline=_plot("line_light"))
 
         p.end()
 
@@ -986,7 +1009,8 @@ class GenerationInspector(QWidget):
         self._current_section_idx = -1
         self._selected_group = None
 
-        self.setWindowTitle("Generation Inspector")
+        self.setWindowTitle(QCoreApplication.translate(
+            "GenerationInspector", "Generation Inspector"))
         self.setWindowFlags(Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.resize(900, 750)
@@ -1040,7 +1064,8 @@ class GenerationInspector(QWidget):
             f"padding: 6px; font-family: monospace; font-size: 9pt;"
         )
         self.info_label.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.info_label.setText("Waiting for playback...")
+        self.info_label.setText(QCoreApplication.translate(
+            "GenerationInspector", "Waiting for playback..."))
         right_layout.addWidget(self.info_label, stretch=2)
 
         bottom_splitter.addWidget(right_widget)
@@ -1118,20 +1143,33 @@ class GenerationInspector(QWidget):
         def esc(value) -> str:
             return html.escape(str(value))
         lines.append(f"<b>{esc(section.name)}</b>")
-        lines.append(f"Energy: <b>{section.relative_energy:.2f}</b> | "
-                      f"Flux: {section.spectral_flux:.2f} | "
-                      f"Transient: {section.transient_sharpness:.2f}")
-        lines.append(f"Richness: {section.spectral_richness:.2f} | "
-                      f"Vocal: {section.vocal_presence:.2f} | "
-                      f"Centroid: {section.spectral_centroid:.0f}")
-        lines.append(f"Movement: <b>{esc(section.movement_shape)}</b> "
-                      f"(amp={section.movement_amplitude:.0f}, "
-                      f"target={esc(section.movement_target or 'none')})")
+        lines.append(QCoreApplication.translate(
+            "GenerationInspector",
+            "Energy: <b>{0:.2f}</b> | Flux: {1:.2f} | Transient: {2:.2f}").format(
+                section.relative_energy, section.spectral_flux,
+                section.transient_sharpness))
+        lines.append(QCoreApplication.translate(
+            "GenerationInspector",
+            "Richness: {0:.2f} | Vocal: {1:.2f} | Centroid: {2:.0f}").format(
+                section.spectral_richness, section.vocal_presence,
+                section.spectral_centroid))
+        lines.append(QCoreApplication.translate(
+            "GenerationInspector",
+            "Movement: <b>{0}</b> (amp={1:.0f}, target={2})").format(
+                esc(section.movement_shape), section.movement_amplitude,
+                esc(section.movement_target or 'none')))
         lines.append("")
         lines.append("<table cellspacing='2' style='font-size:8pt'>")
-        lines.append("<tr><td><b>Group</b></td><td><b>Groove</b></td>"
-                      "<td><b>Fill</b></td><td><b>Role</b></td>"
-                      "<td><b>Wt</b></td><td><b>Spd</b></td></tr>")
+        headers = (
+            QCoreApplication.translate("GenerationInspector", "Group"),
+            QCoreApplication.translate("GenerationInspector", "Groove"),
+            QCoreApplication.translate("GenerationInspector", "Fill"),
+            QCoreApplication.translate("GenerationInspector", "Role"),
+            QCoreApplication.translate("GenerationInspector", "Wt"),
+            QCoreApplication.translate("GenerationInspector", "Spd"),
+        )
+        lines.append("<tr>" + "".join(f"<td><b>{esc(h)}</b></td>"
+                                      for h in headers) + "</tr>")
 
         for name, gr in section.group_reports.items():
             if gr.weight <= 0:

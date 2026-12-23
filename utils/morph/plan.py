@@ -66,11 +66,12 @@ class PlanError(Exception):
 
 def config_hash(config) -> str:
     """Stable content hash of a Configuration (sha256 of its canonical
-    YAML serialization). Used to pin plan <-> config identity."""
+    YAML serialization). Used to pin plan <-> config identity. Leaves
+    ``config`` untouched: it is usually the live project."""
     fd, path = tempfile.mkstemp(suffix=".yaml")
     os.close(fd)
     try:
-        config.save(path)
+        config.write_copy(path)
         with open(path, "rb") as f:
             return hashlib.sha256(f.read()).hexdigest()
     finally:
@@ -195,9 +196,6 @@ class MorphPlan:
     def edges_for_song(self, song_name: str) -> List[MorphEdge]:
         return self.song_overrides.get(song_name, self.edges)
 
-    def effective_seed(self, edge: MorphEdge) -> int:
-        return edge.seed if edge.seed is not None else self.seed
-
     def is_protected(self, target_group: str) -> bool:
         return target_group in self.protected_target_lanes
 
@@ -218,7 +216,7 @@ class MorphPlan:
                 if edge.target_group not in known_groups:
                     problems.append(
                         f"edge {edge.edge_id}: target group "
-                        f"'{edge.target_group}' not in the target config")
+                        f"'{edge.target_group}' not in the target project")
         if source_config is not None:
             known_groups = set(source_config.groups)
             for edge in self._all_edges():
@@ -226,7 +224,7 @@ class MorphPlan:
                         edge.source_base_group not in known_groups:
                     problems.append(
                         f"edge {edge.edge_id}: source group "
-                        f"'{edge.source_group}' not in the source config")
+                        f"'{edge.source_group}' not in the source project")
         return problems
 
     # -- migration ---------------------------------------------------------

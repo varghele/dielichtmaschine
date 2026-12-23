@@ -19,8 +19,6 @@ from __future__ import annotations
 
 import os
 
-import pytest
-
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from config.models import Configuration, Song, TimelineData
@@ -54,7 +52,9 @@ class _TabStub:
         self.current_song_name = song_name
         self.audio_lane = _AudioLaneStub()
         self.simple_audio_player = None
-        self.audio_mixer = None
+
+    def _remember_audio(self, song):
+        pass
 
 
 def _make_config(tmp_path, shows_directory):

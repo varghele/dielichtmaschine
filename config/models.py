@@ -1,5 +1,6 @@
 # config/models.py
 
+import logging
 from dataclasses import dataclass, field, asdict, InitVar
 from typing import Dict, List, Optional, Tuple
 import yaml
@@ -12,6 +13,10 @@ import sys
 import tempfile
 import time
 import uuid
+
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
+
+logger = logging.getLogger(__name__)
 
 # Prefer libyaml's C emitter/parser when the extension is present: the
 # output text is IDENTICAL to the pure-python Dumper's (verified on real
@@ -50,12 +55,15 @@ class Fixture:
     # intensity all come from it. Empty list = ungrouped.
     groups: List[str] = field(default_factory=list)
 
-    # Legacy single-group constructor keyword / YAML key. Consumed by
-    # __post_init__: Fixture(group="X") becomes groups=["X"] ("" -> [])
-    # unless `groups` was given too, in which case `groups` wins and
-    # this is ignored (dual-written files carry both). Reading/writing
-    # `fixture.group` goes through the compat property attached below
-    # the class (getter = primary group, setter REPLACES the list).
+    # Legacy single-group constructor keyword, kept for the CSV/JSON
+    # fixture import. Project files written before multi-group (only
+    # `group:`) are rewritten by the schema 0 -> 1 step in
+    # config/migrations.py, same rule. Consumed by __post_init__:
+    # Fixture(group="X") becomes groups=["X"] ("" -> []) unless
+    # `groups` was given too, in which case `groups` wins.
+    # There is NO `fixture.group` attribute (the compat property was
+    # removed in multi-group stage 5, v1.5.6): read the primary with
+    # primary_group_name(fixture), write `fixture.groups`.
     group: InitVar[Optional[str]] = None
 
     type: str = "PAR"  # Default type if none specified
@@ -137,37 +145,18 @@ class Fixture:
         return self.z
 
 
-def _fixture_group_get(self) -> str:
-    """Compat: the primary group (groups[0]), or "" when ungrouped."""
-    return self.groups[0] if self.groups else ""
+# The InitVar's class-level default (None) is only needed while
+# @dataclass generates __init__ (the default is captured there). Drop it
+# so `fixture.group` raises AttributeError instead of silently reading
+# None (multi-group stage 5 removed the compat property). Side effect:
+# dataclasses.replace(fixture, ...) needs an explicit group=None.
+del Fixture.group
 
 
-def _fixture_group_set(self, value: str) -> None:
-    """Compat: REPLACES the whole membership list with [value] ("" clears).
-
-    Existing single-group callers keep their replace semantics; multi-group
-    membership editing goes through `groups` directly (plan stage 2)."""
-    self.groups = [value] if value else []
-
-
-# Attached after the class body: the InitVar's class-level default (None)
-# must still be None when @dataclass generates __init__; a property named
-# `group` inside the body would be picked up as that default. Instances
-# never store a `group` attribute (InitVar), so this data descriptor
-# handles every read/write of `fixture.group`.
-Fixture.group = property(_fixture_group_get, _fixture_group_set)
-
-
-def fixture_asdict(fixture: Fixture) -> dict:
-    """asdict plus the legacy `group` key (= groups[0] or "").
-
-    Dual-write: saved configs carry `groups` (the source of truth) AND
-    the old single `group` string for one release so older builds still
-    open the file. Dropping the legacy key is stage 5 of
-    docs/multi-group-fixtures-plan.md."""
-    d = asdict(fixture)
-    d['group'] = fixture.group
-    return d
+def primary_group_name(fixture) -> str:
+    """The fixture's PRIMARY group name (groups[0], "first group
+    wins"), or "" when ungrouped."""
+    return fixture.groups[0] if fixture.groups else ""
 
 
 def primary_group(config, fixture) -> Optional['FixtureGroup']:
@@ -176,7 +165,7 @@ def primary_group(config, fixture) -> Optional['FixtureGroup']:
     or None when the fixture is ungrouped or its primary group name is
     not in ``config.groups``. The one lookup every consumer shares;
     only reads ``config.groups``, so duck-typed configs work too."""
-    name = fixture.group
+    name = primary_group_name(fixture)
     return config.groups.get(name) if name else None
 
 
@@ -282,9 +271,16 @@ class FixtureGroup:
         if self.order_mode == "spatial":
             self.fixtures.sort(key=lambda f: (f.x, f.y, f.name))
         elif self.fixture_order:
-            index = {name: i for i, name in enumerate(self.fixture_order)}
-            self.fixtures.sort(
-                key=lambda f: index.get(f.name, len(index)))
+            # Names may repeat: the nth fixture of a name takes its nth place.
+            places: Dict[str, List[int]] = {}
+            for place, name in enumerate(self.fixture_order):
+                places.setdefault(name, []).append(place)
+            end = len(self.fixture_order)
+            order = {}
+            for fixture in self.fixtures:
+                free = places.get(fixture.name)
+                order[id(fixture)] = free.pop(0) if free else end
+            self.fixtures.sort(key=lambda f: order[id(f)])
         self.fixture_order = [f.name for f in self.fixtures]
 
     def sort_spatially(self) -> None:
@@ -636,9 +632,13 @@ class RiffDimmerBlock:
     iris: float = 255.0
     effect_type: str = "static"
     effect_speed: str = "1"
+    direction: str = "down"
+    chase_scope: str = "fixture"
+    phase_offset_per_fixture: bool = False
+    build_fraction: float = 0.7
 
     def to_dict(self) -> Dict:
-        return {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "intensity": self.intensity,
@@ -647,6 +647,16 @@ class RiffDimmerBlock:
             "effect_type": self.effect_type,
             "effect_speed": self.effect_speed
         }
+        # Only non-default values, as in DimmerBlock
+        if self.direction != "down":
+            data["direction"] = self.direction
+        if self.chase_scope != "fixture":
+            data["chase_scope"] = self.chase_scope
+        if self.phase_offset_per_fixture:
+            data["phase_offset_per_fixture"] = self.phase_offset_per_fixture
+        if self.build_fraction != 0.7:
+            data["build_fraction"] = self.build_fraction
+        return data
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffDimmerBlock':
@@ -657,7 +667,11 @@ class RiffDimmerBlock:
             strobe_speed=data.get("strobe_speed", 0.0),
             iris=data.get("iris", 255.0),
             effect_type=data.get("effect_type", "static"),
-            effect_speed=data.get("effect_speed", "1")
+            effect_speed=data.get("effect_speed", "1"),
+            direction=data.get("direction", "down"),
+            chase_scope=data.get("chase_scope", "fixture"),
+            phase_offset_per_fixture=data.get("phase_offset_per_fixture", False),
+            build_fraction=data.get("build_fraction", 0.7)
         )
 
 
@@ -683,9 +697,10 @@ class RiffColourBlock:
     saturation: float = 0.0
     value: float = 0.0
     color_wheel_position: int = 0
+    palette_role: str = ""
 
     def to_dict(self) -> Dict:
-        return {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "color_mode": self.color_mode,
@@ -704,6 +719,9 @@ class RiffColourBlock:
             "value": self.value,
             "color_wheel_position": self.color_wheel_position
         }
+        if self.palette_role:
+            data["palette_role"] = self.palette_role
+        return data
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffColourBlock':
@@ -724,7 +742,8 @@ class RiffColourBlock:
             hue=data.get("hue", 0.0),
             saturation=data.get("saturation", 0.0),
             value=data.get("value", 0.0),
-            color_wheel_position=data.get("color_wheel_position", 0)
+            color_wheel_position=data.get("color_wheel_position", 0),
+            palette_role=data.get("palette_role", "")
         )
 
 
@@ -752,9 +771,12 @@ class RiffMovementBlock:
     lissajous_ratio: str = "1:2"
     phase_offset_enabled: bool = False
     phase_offset_degrees: float = 0.0
+    target_spot_name: Optional[str] = None
+    target_plane_name: Optional[str] = None
+    target_point: Optional[List[float]] = None
 
     def to_dict(self) -> Dict:
-        return {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "pan": self.pan,
@@ -775,6 +797,13 @@ class RiffMovementBlock:
             "phase_offset_enabled": self.phase_offset_enabled,
             "phase_offset_degrees": self.phase_offset_degrees
         }
+        if self.target_spot_name:
+            data["target_spot_name"] = self.target_spot_name
+        if self.target_plane_name:
+            data["target_plane_name"] = self.target_plane_name
+        if self.target_point:
+            data["target_point"] = list(self.target_point)
+        return data
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffMovementBlock':
@@ -797,7 +826,11 @@ class RiffMovementBlock:
             tilt_amplitude=data.get("tilt_amplitude", 50.0),
             lissajous_ratio=data.get("lissajous_ratio", "1:2"),
             phase_offset_enabled=data.get("phase_offset_enabled", False),
-            phase_offset_degrees=data.get("phase_offset_degrees", 0.0)
+            phase_offset_degrees=data.get("phase_offset_degrees", 0.0),
+            target_spot_name=data.get("target_spot_name"),
+            target_plane_name=data.get("target_plane_name"),
+            target_point=(list(data["target_point"])
+                          if data.get("target_point") else None)
         )
 
 
@@ -1080,6 +1113,10 @@ class Riff:
                 iris=rb.iris,
                 effect_type=rb.effect_type,
                 effect_speed=rb.effect_speed,
+                direction=rb.direction,
+                chase_scope=rb.chase_scope,
+                phase_offset_per_fixture=rb.phase_offset_per_fixture,
+                build_fraction=rb.build_fraction,
                 modified=False
             ))
 
@@ -1104,6 +1141,7 @@ class Riff:
                 saturation=rb.saturation,
                 value=rb.value,
                 color_wheel_position=rb.color_wheel_position,
+                palette_role=rb.palette_role,
                 modified=False
             ))
 
@@ -1130,6 +1168,10 @@ class Riff:
                 lissajous_ratio=rb.lissajous_ratio,
                 phase_offset_enabled=rb.phase_offset_enabled,
                 phase_offset_degrees=rb.phase_offset_degrees,
+                target_spot_name=rb.target_spot_name,
+                target_plane_name=rb.target_plane_name,
+                target_point=(list(rb.target_point)
+                              if rb.target_point else None),
                 modified=False
             ))
 
@@ -1216,10 +1258,6 @@ class LightBlock:
     # Re-morph uses this to list exactly what a replace will destroy.
     provenance: str = ""
 
-    # Legacy support (deprecated, kept for migration)
-    duration: Optional[float] = None  # Deprecated: use end_time - start_time
-    parameters: Dict[str, any] = field(default_factory=dict)  # Deprecated
-
     def get_duration(self) -> float:
         """Calculate duration from start and end times."""
         return self.end_time - self.start_time
@@ -1255,9 +1293,6 @@ class LightBlock:
             "name": self.name,
             # Morph provenance (only when set - keeps old files stable)
             **({"provenance": self.provenance} if self.provenance else {}),
-            # Legacy fields
-            "duration": self.get_duration(),
-            "parameters": self.parameters
         }
 
     @classmethod
@@ -1266,7 +1301,9 @@ class LightBlock:
         start_time = data.get("start_time", 0.0)
         end_time = data.get("end_time")
 
-        # Legacy: if no end_time, calculate from duration
+        # Legacy: blocks written before end_time existed carry a duration
+        # instead (the field itself is gone since v1.5.6). Not a schema
+        # step: the effect clipboard and song YAML import come here too.
         if end_time is None:
             duration = data.get("duration", 4.0)
             end_time = start_time + duration
@@ -1280,8 +1317,6 @@ class LightBlock:
             riff_version=data.get("riff_version"),
             name=data.get("name"),
             provenance=data.get("provenance", ""),
-            duration=data.get("duration"),
-            parameters=data.get("parameters", {})
         )
 
         # Load sublane blocks - handle both new list format and old single-block format
@@ -1308,6 +1343,23 @@ class LightBlock:
             block.special_blocks = [SpecialBlock.from_dict(data["special_block"])]
 
         return block
+
+
+def retarget_spot(light_blocks, old_name: str, new_name: str) -> None:
+    """Movement blocks aiming at mark ``old_name`` aim at ``new_name``."""
+    for light_block in light_blocks:
+        for block in light_block.movement_blocks:
+            if block.target_spot_name == old_name:
+                block.target_spot_name = new_name
+
+
+def audible_lanes(lanes) -> list:
+    """The lanes that drive fixtures: every lane that is not muted, or
+    only the soloed ones once a lane is soloed. MUTE wins over SOLO."""
+    lanes = list(lanes)
+    solo = any(lane.solo for lane in lanes)
+    return [lane for lane in lanes
+            if not lane.muted and (lane.solo or not solo)]
 
 
 @dataclass
@@ -1690,12 +1742,6 @@ class Universe:
         if self.name is None:
             self.name = f"Universe {self.id}"
 
-@dataclass
-class UniverseOutput:
-    plugin: str
-    line: str
-    parameters: Dict[str, str]
-
 
 
 def _process_umask() -> int:
@@ -1795,6 +1841,51 @@ class Configuration:
     grid_size: float = 0.5  # Grid spacing in meters
     stage_layers: List[StageLayer] = field(default_factory=list)
     stage_elements: List[StageElement] = field(default_factory=list)
+    # Universes deleted in the Setup tab with fixtures still patched to
+    # them; read them through dark_universes().
+    removed_universes: List[int] = field(default_factory=list)
+
+    def remove_universe(self, universe_id: int) -> None:
+        """Delete a universe. Fixtures patched to it keep their address
+        and have no output until Add Universe brings it back."""
+        self.universes.pop(universe_id, None)
+        if any(f.universe == universe_id for f in self.fixtures):
+            self.removed_universes = sorted(
+                {*self.removed_universes, universe_id})
+
+    def dark_universes(self) -> set:
+        """The deleted universes that fixtures are still patched to. An
+        id without fixtures is forgotten: the next one patched there
+        makes a new universe, as everywhere."""
+        return {f.universe for f in self.fixtures
+                if f.universe in self.removed_universes
+                and f.universe not in self.universes}
+
+    def _all_light_blocks(self):
+        for song in self.songs.values():
+            for lane in (song.timeline_data.lanes if song.timeline_data
+                         else []):
+                yield from lane.light_blocks
+
+    def blocks_aiming_at_spot(self, name: str) -> int:
+        """How many movement blocks of all songs target the mark."""
+        return sum(1 for light_block in self._all_light_blocks()
+                   for block in light_block.movement_blocks
+                   if block.target_spot_name == name)
+
+    def rename_spot(self, old_name: str, new_name: str) -> None:
+        """Rename a mark (it keeps its place in the list) and every
+        movement that aims at it."""
+        # Playback reads both on its own thread: no frame in between.
+        with TIMELINE_EDIT_LOCK:
+            self.spots[old_name].name = new_name
+            self.spots = {(new_name if key == old_name else key): spot
+                          for key, spot in self.spots.items()}
+            retarget_spot(self._all_light_blocks(), old_name, new_name)
+        for song in self.songs.values():
+            for effect in song.effects:     # legacy, converted on demand
+                if effect.spot == old_name:
+                    effect.spot = new_name
 
     def get_stage_layer(self, name: str) -> Optional[StageLayer]:
         return next((l for l in self.stage_layers if l.name == name), None)
@@ -1901,12 +1992,26 @@ class Configuration:
         return None
 
     def save(self, filename: str):
-        """Save configuration to YAML file"""
+        """Save the project to its YAML file and make that file the
+        project's location."""
+        self.write_copy(filename)
+
+        # Track save location so audio_bundle_dir resolves correctly after
+        # Save As (file moved relative to where audio was last written).
+        self._loaded_from = os.path.abspath(filename)
+
+    def write_copy(self, filename: str):
+        """Write the bytes ``save`` would write, without moving the
+        project there: backups and content hashes go to files that are
+        not the project, and must not redirect its audio bundle."""
+        from config.migrations import (CURRENT_SCHEMA_VERSION,
+                                       SCHEMA_VERSION_KEY)
         data = {
-            # fixture_asdict dual-writes `groups` (source of truth) and
-            # the legacy `group` key for older builds (plan stage 5
-            # removes it).
-            'fixtures': [fixture_asdict(f) for f in self.fixtures],
+            # Load runs config/migrations.py steps from this stamp up.
+            SCHEMA_VERSION_KEY: CURRENT_SCHEMA_VERSION,
+            # `groups` is the only membership key written; the legacy
+            # `group` key is load-only since multi-group stage 5.
+            'fixtures': [asdict(f) for f in self.fixtures],
             'groups': {
                 name: {
                     'name': group.name,
@@ -1922,7 +2027,7 @@ class Configuration:
                     # target and chase consumes, pinned by name.
                     'fixture_order': [f.name for f in group.fixtures],
                     'order_mode': group.order_mode,
-                    'fixtures': [fixture_asdict(f) for f in group.fixtures]
+                    'fixtures': [asdict(f) for f in group.fixtures]
                 }
                 for name, group in self.groups.items()
             },
@@ -1956,15 +2061,14 @@ class Configuration:
             'stage_layers': [asdict(layer) for layer in self.stage_layers],
             'stage_elements': [asdict(e) for e in self.stage_elements],
         }
+        dark = self.dark_universes()
+        if dark:
+            data['removed_universes'] = sorted(dark)
 
         from config.compact_serializer import compact_serialize
         data = compact_serialize(data)
 
         _atomic_write_yaml(filename, data)
-
-        # Track save location so audio_bundle_dir resolves correctly after
-        # Save As (file moved relative to where audio was last written).
-        self._loaded_from = os.path.abspath(filename)
 
     @classmethod
     def load(cls, filename: str) -> 'Configuration':
@@ -1972,13 +2076,16 @@ class Configuration:
         with open(filename, 'r') as f:
             data = yaml.load(f, Loader=_YAML_SAFE_LOADER)
 
-        # Legacy key migration: configs written before the setlist rework
-        # store the songs under a top-level `shows:` key. Accept it forever;
-        # the per-file block tables (block_defs / light_block_defs) are
-        # untouched by the rename, so expand_compact works on the migrated
-        # key exactly as before.
-        if 'songs' not in data and 'shows' in data:
-            data['songs'] = data.pop('shows')
+        # Raw-dict schema migrations (config/migrations.py): runs every
+        # step from the file's `schema_version` (missing = 0) up to the
+        # current one, on the compact dict, before expansion. Legacy
+        # `shows:` -> `songs`, fixture `group:` -> `groups` and the
+        # deprecated fixture `direction` / `rotation` drop live there.
+        from config.migrations import migrate
+        from utils import user_warnings
+        _version, migration_warnings = migrate(data)
+        for warning in migration_warnings:
+            user_warnings.warn(warning, category="config-load")
 
         from config.compact_serializer import expand_compact
         data = expand_compact(data)
@@ -2000,10 +2107,6 @@ class Configuration:
                     modes.append(mode)
                 f_data['available_modes'] = modes
 
-            # Remove deprecated fields if present (direction, rotation)
-            f_data.pop('direction', None)
-            f_data.pop('rotation', None)
-
             fixtures.append(
                 _from_known_keys(Fixture, f_data, 'Fixtures', unknown_keys))
 
@@ -2012,10 +2115,11 @@ class Configuration:
         # differently-named modes; without this, such fixtures fall back
         # to empty channel maps (docs/gdtf-coverage-note.md item 4).
         from utils.fixture_io import reconcile_fixture_modes
-        from utils import user_warnings
         for warning in reconcile_fixture_modes(fixtures):
             user_warnings.warn(warning, category="config-load")
 
+        # Not a schema step (config/migrations.py): this also repairs
+        # hand-edited or imported angles, so it runs on every load.
         # Bring stored orientations onto the canonical mounting table
         # (utils/orientation.py). Configs written before 2026-07-12 saved
         # `mounting: hanging` next to yaw/pitch/roll = 0, and every
@@ -2064,7 +2168,8 @@ class Configuration:
             )
             groups[name].apply_fixture_order()
 
-        # Handle songs (legacy `shows:` was migrated to `songs` above)
+        # Handle songs (legacy `shows:` was migrated to `songs` by the
+        # schema step above)
         songs = {}
         if 'songs' in data:
             for song_name, song_data in data['songs'].items():
@@ -2146,6 +2251,8 @@ class Configuration:
                                  'Stage elements', unknown_keys)
                 for element_data in data.get('stage_elements', [])
             ],
+            removed_universes=[
+                int(u) for u in data.get('removed_universes') or []],
         )
 
         # Transient attribute (not persisted): the path the config was loaded
@@ -2293,38 +2400,18 @@ class Configuration:
                 }
             )
 
-    def add_universe(self, universe_id: int, output_type: str, ip: str, port: str, subnet: str, universe: str):
-        """Add or update a universe configuration"""
-        self.universes[universe_id] = Universe(
-            id=universe_id,
-            name=f"Universe {universe_id}",
-            output={
-                'plugin': output_type,
-                'line': '0',
-                'parameters': {
-                    'ip': ip,
-                    'port': port,
-                    'subnet': subnet,
-                    'universe': universe
-                }
-            }
-        )
-
-    def remove_universe(self, universe_id: int):
-        """Remove a universe configuration"""
-        if universe_id in self.universes:
-            del self.universes[universe_id]
-
     def ensure_universes_for_fixtures(self):
         """
         Ensure universes exist for all fixtures.
 
-        Creates universes automatically based on fixture assignments.
+        Creates universes automatically based on fixture assignments,
+        never one that was deleted with fixtures on it (dark_universes).
         Uses ArtNet broadcast output for visualizer compatibility.
 
         Returns:
             bool: True if any universes were created, False if all already existed
         """
+        self.removed_universes = sorted(self.dark_universes())
         if not self.fixtures:
             # No fixtures, nothing to do
             return False
@@ -2336,7 +2423,8 @@ class Configuration:
 
         # Find missing universes
         existing_ids = set(self.universes.keys())
-        missing_ids = universe_ids_needed - existing_ids
+        missing_ids = universe_ids_needed - existing_ids \
+            - set(self.removed_universes)
 
         if not missing_ids:
             # All needed universes already exist
@@ -2354,12 +2442,11 @@ class Configuration:
                         'ip': '255.255.255.255',  # Broadcast for visualizer
                         'port': '6454',
                         'subnet': '0',
-                        'universe': str(universe_id)
+                        'universe': str(max(0, universe_id - 1))  # 0-based
                     }
                 }
             )
 
-        print(f"Auto-created {len(missing_ids)} universe(s) for visualizer: {sorted(missing_ids)}")
+        logger.info(f"Auto-created {len(missing_ids)} universe(s) for visualizer: {sorted(missing_ids)}")
 
         return True
-

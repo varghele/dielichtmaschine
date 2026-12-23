@@ -1,8 +1,10 @@
+import copy
+import logging
 import xml.etree.ElementTree as ET
 import xml.dom.minidom as minidom
 import os
 from typing import Dict, Optional
-from config.models import Configuration, FixtureGroupCapabilities
+from config.models import Configuration
 from utils import user_warnings
 from utils.to_xml.setup_to_xml import (create_universe_elements, create_fixture_elements,
                                        create_channels_groups)
@@ -10,6 +12,8 @@ from utils.to_xml.shows_to_xml import create_shows
 from utils.to_xml.preset_scenes_to_xml import generate_all_preset_functions, create_master_presets
 from utils.to_xml.virtual_console_to_xml import build_virtual_console
 from utils.fixture_utils import load_fixture_definitions_from_qlc, detect_fixture_group_capabilities
+
+logger = logging.getLogger(__name__)
 
 
 def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, bool]] = None,
@@ -47,6 +51,33 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
     # Load fixture definitions
     fixture_definitions = load_fixture_definitions_from_qlc(models_in_config)
 
+    # Detect fixture group capabilities (needed for PAUSE show and VC generation)
+    capabilities_map = {}
+    for group_name, group in config.groups.items():
+        if group.fixtures:
+            capabilities_map[group_name] = detect_fixture_group_capabilities(
+                group.fixtures, fixture_definitions
+            )
+
+    # Generate PAUSE show if configured. It and its MIDI trigger device
+    # exist only in the export: they go onto a copy of the config, under
+    # a name no song of the project has.
+    if config.pause_show and config.pause_show.enabled:
+        from utils.config_merge import _unique_show_name
+        from utils.pause_show_generator import generate_pause_show
+        from utils.midi_utils import ensure_midi_device_in_config
+        pause_show = generate_pause_show(config, fixture_definitions, capabilities_map)
+        if pause_show:
+            config = copy.copy(config)
+            config.songs = dict(config.songs)
+            config.midi_input_devices = list(config.midi_input_devices)
+            if pause_show.name in config.songs:
+                pause_show.name = _unique_show_name(pause_show.name, config.songs)
+            config.songs[pause_show.name] = pause_show
+            # Ensure MIDI device exists for the pause trigger
+            if config.pause_show.trigger_device:
+                ensure_midi_device_in_config(config, config.pause_show.trigger_device)
+
     # Create the root element with namespace
     root = ET.Element("Workspace")
     root.set("xmlns", "http://www.qlcplus.org/Workspace")
@@ -72,31 +103,12 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
     # Create ChannelsGroups using Configuration data and fixture ID mapping
     create_channels_groups(engine, config, fixture_id_map, fixture_definitions)
 
-    # Detect fixture group capabilities (needed for PAUSE show and VC generation)
-    capabilities_map = {}
-    for group_name, group in config.groups.items():
-        if group.fixtures:
-            capabilities_map[group_name] = detect_fixture_group_capabilities(
-                group.fixtures, fixture_definitions
-            )
-
-    # Generate PAUSE show if configured
-    _injected_pause = False
-    if config.pause_show and config.pause_show.enabled:
-        from utils.pause_show_generator import generate_pause_show
-        from utils.midi_utils import ensure_midi_device_in_config
-        pause_show = generate_pause_show(config, fixture_definitions, capabilities_map)
-        if pause_show:
-            config.songs["PAUSE"] = pause_show
-            _injected_pause = True
-            # Ensure MIDI device exists for the pause trigger
-            if config.pause_show.trigger_device:
-                ensure_midi_device_in_config(config, config.pause_show.trigger_device)
-
     # Create Shows using Configuration data and collect show function IDs
-    export_overrides = {}
-    if vc_options and 'group_intensities' in vc_options:
-        export_overrides['group_intensities'] = vc_options['group_intensities']
+    # Without values from the options dialog (CLI) the project's own count.
+    export_overrides = {'group_intensities': (vc_options or {}).get(
+        'group_intensities',
+        {name: group.export_intensity
+         for name, group in config.groups.items()})}
     function_id_counter = create_shows(engine, config, fixture_id_map, fixture_definitions,
                                        export_overrides=export_overrides)
 
@@ -158,10 +170,6 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
         grandmaster.set("ValueMode", "Reduce")
         grandmaster.set("SliderMode", "Normal")
 
-    # Remove injected PAUSE show from config (it's ephemeral, only for export)
-    if _injected_pause:
-        del config.songs["PAUSE"]
-
     # Create SimpleDesk section
     simple_desk = ET.SubElement(engine, "SimpleDesk")
     ET.SubElement(simple_desk, "Engine")
@@ -215,7 +223,7 @@ def _write_gdtf_companion_qxfs(models_in_config, out_dir: str):
         generated.append(out_path)
 
     if matched:
-        print("GDTF fixtures with a same-identity .qxf in the QLC+ library "
+        logger.info("GDTF fixtures with a same-identity .qxf in the QLC+ library "
               "(no companion needed): " + ", ".join(matched))
     if generated:
         user_warnings.warn(

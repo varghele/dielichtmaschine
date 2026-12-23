@@ -1,18 +1,23 @@
 # unified_sequence.py
 # Functions for creating unified QLC+ sequences that combine all effect types
 
+import bisect
+import logging
 import math
 import xml.etree.ElementTree as ET
 from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
-from utils.yoke import export_aim_dmx  # noqa: F401 (aiming moved to the yoke helper)
+from utils.shutter import shutter_values_to_export
+from utils.to_xml.sequence_loop import MIN_STEP_DURATION_MS, find_loop
 from utils.to_xml.step_compaction import compact_step_values
 from effects import (
     DIMMER_REGISTRY, MOVEMENT_REGISTRY, DimmerContext, DimmerResult,
     MovementContext, parse_speed,
 )
 from effects.timing import movement_seconds_per_bar, movement_total_cycles
+
+logger = logging.getLogger(__name__)
 
 
 def _map_rgb_to_color_wheel(r: int, g: int, b: int) -> int:
@@ -57,59 +62,37 @@ def _map_rgb_to_color_wheel(r: int, g: int, b: int) -> int:
     return closest_value
 
 
-def calculate_unified_step_grid(
-    dimmer_blocks: List,
-    colour_blocks: List,
-    movement_blocks: List,
-    special_blocks: List,
-    bpm: float,
-    signature: str = "4/4"
-) -> Tuple[List[float], int]:
-    """
-    Calculate a unified step timing grid that covers all effect blocks.
+# A sequence with more steps than this becomes a loop of one period when
+# the block repeats (sequence_loop.find_loop). Not a limit: other blocks
+# get every step their effects need, however long they are. With fewer
+# steps the steps beat with the effect, and a strobe exports as steady
+# light.
+LOOP_ABOVE_STEPS = 512
 
-    Uses the highest resolution needed (movement effects typically need more steps).
 
-    Args:
-        dimmer_blocks: List of DimmerBlock objects
-        colour_blocks: List of ColourBlock objects
-        movement_blocks: List of MovementBlock objects
-        special_blocks: List of SpecialBlock objects
-        bpm: Beats per minute
-        signature: Time signature (e.g., "4/4")
+def _time_range(blocks: List) -> Tuple[float, int]:
+    """(start in seconds, length in milliseconds) of the blocks."""
+    start_time = min(b.start_time for b in blocks)
+    end_time = max(b.end_time for b in blocks)
+    return start_time, int((end_time - start_time) * 1000)
 
-    Returns:
-        Tuple of (step_times_ms, step_duration_ms):
-            step_times_ms: List of step start times in milliseconds
-            step_duration_ms: Duration of each step in milliseconds
-    """
-    # Find the overall time range
-    all_blocks = dimmer_blocks + colour_blocks + movement_blocks + special_blocks
-    if not all_blocks:
-        return [], 0
 
-    start_time = min(b.start_time for b in all_blocks)
-    end_time = max(b.end_time for b in all_blocks)
-    total_duration_s = end_time - start_time
-    total_duration_ms = int(total_duration_s * 1000)
-
-    if total_duration_ms <= 0:
-        return [], 0
-
+def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
+                total_duration_ms: int, duration: float) -> int:
+    """How many steps the fastest effect needs over the whole time range
+    (``duration`` in seconds; the steps are equally long)."""
     # Determine the step resolution based on the fastest effect
     # Movement effects need ~24 steps/second for smooth motion
     # Dimmer effects typically need 1-8 steps per beat
 
     MAX_STEPS_PER_SECOND = 24
-    MIN_STEP_DURATION_MS = 40  # Don't go faster than 25 steps/second
 
     # Calculate steps needed for movement effects (highest resolution)
     movement_steps_needed = 0
     for block in movement_blocks:
-        block_duration = block.end_time - block.start_time
         if block.effect_type != "static":
             # Dynamic movement needs many steps
-            movement_steps_needed = max(movement_steps_needed, int(block_duration * MAX_STEPS_PER_SECOND))
+            movement_steps_needed = max(movement_steps_needed, int(duration * MAX_STEPS_PER_SECOND))
         else:
             # Static movement only needs 1 step
             movement_steps_needed = max(movement_steps_needed, 1)
@@ -118,8 +101,6 @@ def calculate_unified_step_grid(
     # We need to calculate the minimum step interval required across all effects
     # then apply that to the total duration
     min_step_interval_ms = total_duration_ms  # Start with max (will be reduced)
-    numerator, denominator = map(int, signature.split('/'))
-    beats_per_bar = (numerator * 4) / denominator
     ms_per_beat = 60000 / bpm
 
     for block in dimmer_blocks:
@@ -127,12 +108,13 @@ def calculate_unified_step_grid(
 
         # Calculate the step interval needed for this effect type
         if block.effect_type == "static":
-            # Static effects only need steps at block boundaries
-            # We'll handle this with block boundary detection below
+            # Static effects only need steps where a block begins or
+            # ends (_cut_at_block_edges)
             pass
         elif block.effect_type == "strobe":
-            # Strobe needs fast steps - half beat per toggle
-            step_interval = (ms_per_beat / speed_mult) / 2
+            # One step per on and off phase. The strobe counts in seconds
+            # (2 Hz at speed 1), not in beats.
+            step_interval = 250.0 / speed_mult
             min_step_interval_ms = min(min_step_interval_ms, step_interval)
         elif block.effect_type in ("stroke", "throb"):
             # Stroke and throb need fine steps to show the per-beat decay
@@ -185,10 +167,52 @@ def calculate_unified_step_grid(
     # Use the maximum steps needed
     total_steps = max(movement_steps_needed, dimmer_steps_needed, 1)
 
-    # Cap at reasonable limits
+    # No step shorter than the minimum
     max_steps = int(total_duration_ms / MIN_STEP_DURATION_MS)
-    total_steps = min(total_steps, max_steps, 512)  # Hard cap at 512 steps
+    total_steps = min(total_steps, max_steps)
     total_steps = max(total_steps, 1)
+    return total_steps
+
+
+def calculate_unified_step_grid(
+    dimmer_blocks: List,
+    colour_blocks: List,
+    movement_blocks: List,
+    special_blocks: List,
+    bpm: float,
+    signature: str = "4/4"
+) -> Tuple[List[float], int]:
+    """
+    Calculate a unified step timing grid that covers all effect blocks.
+
+    Uses the highest resolution needed (movement effects typically need more steps).
+
+    Args:
+        dimmer_blocks: List of DimmerBlock objects
+        colour_blocks: List of ColourBlock objects
+        movement_blocks: List of MovementBlock objects
+        special_blocks: List of SpecialBlock objects
+        bpm: Beats per minute
+        signature: Time signature (e.g., "4/4")
+
+    Returns:
+        Tuple of (step_times_ms, step_duration_ms):
+            step_times_ms: List of step start times in milliseconds
+            step_duration_ms: Duration of each step in milliseconds
+    """
+    # Find the overall time range
+    all_blocks = dimmer_blocks + colour_blocks + movement_blocks + special_blocks
+    if not all_blocks:
+        return [], 0
+
+    start_time, total_duration_ms = _time_range(all_blocks)
+
+    if total_duration_ms <= 0:
+        return [], 0
+
+    total_steps = _step_count(
+        dimmer_blocks, movement_blocks, bpm, total_duration_ms,
+        max(b.end_time for b in all_blocks) - start_time)
 
     # Calculate step duration
     step_duration_ms = total_duration_ms // total_steps
@@ -377,19 +401,11 @@ def _solver_aim(config, fixture, target):
 
 
 def _stage_planes_for(config):
-    """Stage planes for world-space movement export, cached per config
-    (compute_stage_planes walks the whole rig; exports sample hundreds
-    of steps)."""
-    cache = getattr(config, '_export_stage_planes', None)
-    if cache is None:
-        from autogen.spatial import compute_stage_planes
-        cache = {plane.name: plane
-                 for plane in compute_stage_planes(config)}
-        try:
-            config._export_stage_planes = cache
-        except AttributeError:
-            pass
-    return cache
+    """Stage planes by name, computed fresh: they follow the stage size
+    and the fixture heights. compute_stage_planes walks the whole rig,
+    so a sequence computes them once and hands them to its steps."""
+    from autogen.spatial import compute_stage_planes
+    return {plane.name: plane for plane in compute_stage_planes(config)}
 
 
 def _solver_shape_position(t, progress, total_cycles, active_block,
@@ -425,7 +441,8 @@ def sample_movement_at_time(
     bpm: float = 120.0,
     signature: str = "4/4",
     config: Any = None,
-    fixture: Any = None
+    fixture: Any = None,
+    stage_planes: Optional[Dict[str, Any]] = None
 ) -> Optional[Tuple[int, int]]:
     """
     Sample the pan/tilt position at a given time.
@@ -441,6 +458,7 @@ def sample_movement_at_time(
         signature: Time signature (e.g., "4/4")
         config: Configuration object (for spot lookup)
         fixture: Fixture object (for position and orientation)
+        stage_planes: Stage planes by name; computed from config if omitted
 
     Returns:
         Tuple of (pan, tilt) values (0-255) or None if no movement block at this time
@@ -530,7 +548,9 @@ def sample_movement_at_time(
     # priority over spot/point/manual centres, matching dmx_manager.
     plane = None
     if getattr(active_block, 'target_plane_name', None) and config and fixture:
-        plane = _stage_planes_for(config).get(active_block.target_plane_name)
+        if stage_planes is None:
+            stage_planes = _stage_planes_for(config)
+        plane = stage_planes.get(active_block.target_plane_name)
     if plane is not None:
         norm_pan, norm_tilt = _solver_shape_position(
             t, progress, total_cycles, active_block,
@@ -653,7 +673,8 @@ def build_unified_step(
     bpm: float = 120.0,  # BPM for timing calculations
     signature: str = "4/4",  # Time signature for movement calculations
     config: Any = None,  # Configuration object for spot targeting
-    export_overrides: dict = None
+    export_overrides: dict = None,
+    stage_planes: Optional[Dict[str, Any]] = None
 ) -> ET.Element:
     """
     Build a single unified step with all channel values for all fixtures.
@@ -674,6 +695,7 @@ def build_unified_step(
         bpm: BPM for timing calculations
         signature: Time signature for movement calculations
         config: Configuration object for spot targeting
+        stage_planes: Stage planes by name (see sample_movement_at_time)
 
     Returns:
         ET.Element for the Step
@@ -738,7 +760,7 @@ def build_unified_step(
         # Use global_fixture_idx and total_fixtures_for_effects for cross-group effects
         _max_intensity = export_overrides.get('group_max_intensity', 255) if export_overrides else 255
         dimmer_value = sample_dimmer_at_time(time_s, dimmer_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, max_intensity=_max_intensity, fixture_name=fixture.name)
-        movement_values = sample_movement_at_time(time_s, movement_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, signature, config, fixture)
+        movement_values = sample_movement_at_time(time_s, movement_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, signature, config, fixture, stage_planes)
         colour_values = sample_colour_at_time(time_s, colour_blocks)
         special_values = sample_special_at_time(time_s, special_blocks)
 
@@ -798,6 +820,12 @@ def build_unified_step(
                     channel_values.append(f"{ch['channel']},{dimmer_to_use}")
                     total_channel_count += 1
                 break  # Only use one dimmer preset
+
+        # Shutter: left out it is 0, and that is closed on many heads.
+        for ch, value in shutter_values_to_export(
+                fixture_def, fixture.current_mode).items():
+            channel_values.append(f"{ch},{value}")
+            total_channel_count += 1
 
         # Color channels
         if colour_values:
@@ -957,6 +985,47 @@ def build_unified_step(
     return step
 
 
+def _exact_timing(start_time: float, time_ms: float, length_ms: int,
+                  count: int) -> List[Tuple[float, int]]:
+    """``count`` equal steps over ``time_ms`` of effect time, as (time to
+    sample at, whole milliseconds to hold). The holds add up to
+    ``length_ms``; a step begins just inside its stretch, so float noise
+    cannot put it on the wrong side of a strobe edge."""
+    edges = [round(i * length_ms / count) for i in range(count + 1)]
+    return [(start_time + i * time_ms / count / 1000.0 + 1e-6,
+             edges[i + 1] - edges[i]) for i in range(count)]
+
+
+def _cut_at_block_edges(timing: List[Tuple[float, int]], start_time: float,
+                        blocks: List) -> List[Tuple[float, int]]:
+    """Let a step begin where a block begins or ends. Steps are only as
+    short as the effects need, so a second colour under a static dimmer
+    would come late or not at all. An edge that would leave a step under
+    the minimum moves the nearest step instead, or, between short steps,
+    waits for the next one."""
+    samples = [sample for sample, _hold in timing]
+    begins = [0]
+    for _sample, hold in timing:
+        begins.append(begins[-1] + hold)          # the last one is the end
+    for edge in sorted({t for b in blocks for t in (b.start_time, b.end_time)}):
+        at = round((edge - start_time) * 1000)
+        if not 0 < at < begins[-1]:
+            continue
+        i = bisect.bisect_right(begins, at) - 1
+        before, after = at - begins[i], begins[i + 1] - at
+        if before == 0:
+            samples[i] = max(samples[i], edge)
+        elif min(before, after) >= MIN_STEP_DURATION_MS:
+            begins.insert(i + 1, at)
+            samples.insert(i + 1, edge)
+        elif before < MIN_STEP_DURATION_MS <= after and i > 0:
+            begins[i], samples[i] = at, edge
+        elif after < MIN_STEP_DURATION_MS <= before and i + 1 < len(samples):
+            begins[i + 1], samples[i + 1] = at, edge
+    return [(sample, begins[i + 1] - begins[i])
+            for i, sample in enumerate(samples)]
+
+
 def generate_unified_sequence_steps(
     fixtures: List,
     fixture_id_map: Dict,
@@ -967,7 +1036,7 @@ def generate_unified_sequence_steps(
     all_lane_fixtures: List = None,  # All fixtures in the lane for cross-group effects
     config: Any = None,  # Configuration object for spot targeting
     export_overrides: dict = None
-) -> List[ET.Element]:
+) -> Tuple[List[ET.Element], bool]:
     """
     Generate unified sequence steps for a light block.
 
@@ -986,7 +1055,8 @@ def generate_unified_sequence_steps(
         config: Configuration object for spot targeting
 
     Returns:
-        List of Step ET.Elements
+        (steps, loops): List of Step ET.Elements, and whether they are one
+        period of the block that has to be looped for its length
     """
     # For cross-group effects, use the full lane fixture list
     if all_lane_fixtures is None:
@@ -997,25 +1067,51 @@ def generate_unified_sequence_steps(
     special_blocks = light_block.special_blocks if hasattr(light_block, 'special_blocks') else []
 
     # Debug: Log block counts
-    print(f"        [unified_sequence] dimmer={len(dimmer_blocks)}, colour={len(colour_blocks)}, movement={len(movement_blocks)}, special={len(special_blocks)}")
+    logger.debug(f"        [unified_sequence] dimmer={len(dimmer_blocks)}, colour={len(colour_blocks)}, movement={len(movement_blocks)}, special={len(special_blocks)}")
 
     # Calculate the unified step grid
     step_times_ms, step_duration_ms = calculate_unified_step_grid(
         dimmer_blocks, colour_blocks, movement_blocks, special_blocks, bpm, signature
     )
 
-    print(f"        [unified_sequence] step_times_ms count={len(step_times_ms)}, step_duration_ms={step_duration_ms}")
+    logger.debug(f"        [unified_sequence] step_times_ms count={len(step_times_ms)}, step_duration_ms={step_duration_ms}")
 
     if not step_times_ms:
-        print(f"        [unified_sequence] Returning empty - no step times calculated")
-        return []
+        logger.debug(f"        [unified_sequence] Returning empty - no step times calculated")
+        return [], False
 
-    total_steps = len(step_times_ms)
+    all_blocks = dimmer_blocks + colour_blocks + movement_blocks + special_blocks
+    start_time, total_ms = _time_range(all_blocks)
+
+    # (time to sample at, length in ms) of every step
+    # (a start between two milliseconds is rounded down: still dark)
+    timing = [(max(t / 1000.0, start_time), step_duration_ms)
+              for t in step_times_ms]
+    count = _step_count(dimmer_blocks, movement_blocks, bpm, total_ms,
+                        max(b.end_time for b in all_blocks) - start_time)
+    loop = None
+    if count > LOOP_ABOVE_STEPS:
+        loop = find_loop([dimmer_blocks, colour_blocks, movement_blocks,
+                          special_blocks], bpm, all_lane_fixtures, total_ms)
+    if loop is not None:
+        timing = _exact_timing(
+            start_time, loop.period_ms, loop.length_ms,
+            math.ceil(count * loop.period_ms / total_ms - 1e-6))
+    elif any(b.effect_type == "strobe" for b in dimmer_blocks):
+        # One step per phase leaves no room for rounding: steps of a
+        # whole number of milliseconds slip against the strobe.
+        timing = _exact_timing(start_time, total_ms, total_ms, count)
+    if loop is None:
+        timing = _cut_at_block_edges(timing, start_time, all_blocks)
+
+    total_steps = len(timing)
     steps = []
+    stage_planes = None
+    if config and any(getattr(b, 'target_plane_name', None)
+                      for b in movement_blocks):
+        stage_planes = _stage_planes_for(config)
 
-    for step_idx, step_time_ms in enumerate(step_times_ms):
-        time_s = step_time_ms / 1000.0
-
+    for step_idx, (time_s, step_duration_ms) in enumerate(timing):
         step = build_unified_step(
             step_idx=step_idx,
             time_s=time_s,
@@ -1032,7 +1128,8 @@ def generate_unified_sequence_steps(
             bpm=bpm,  # Pass BPM for timing-based effects like ping-pong
             signature=signature,  # Pass signature for movement timing
             config=config,  # Pass config for spot targeting
-            export_overrides=export_overrides
+            export_overrides=export_overrides,
+            stage_planes=stage_planes
         )
 
         steps.append(step)
@@ -1040,7 +1137,12 @@ def generate_unified_sequence_steps(
     # Merge consecutive steps with identical values to reduce file size
     merged_steps = merge_identical_steps(steps)
 
-    return merged_steps
+    if loop is not None and len(merged_steps) == 1:
+        # Nothing these fixtures show changes: one step for all of it.
+        merged_steps[0].set("Hold", str(total_ms))
+        loop = None
+
+    return merged_steps, loop is not None
 
 
 def merge_identical_steps(steps: List[ET.Element]) -> List[ET.Element]:

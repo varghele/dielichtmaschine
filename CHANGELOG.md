@@ -11,6 +11,189 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ## [Unreleased]
 
+## [1.5.6] - 2026-12-23
+
+A repair release. A full review of the app turned up 63 bugs, and all of them
+are fixed: lost edits, DMX output that did not follow the rig, wrong QLC+
+exports, and buttons that did nothing. The app also asks before unsaved work
+is lost, and it looks the same on every screen. The
+[detailed list](https://github.com/varghele/dielichtmaschine/blob/281f9a2/CHANGELOG.md#unreleased)
+describes every change at length.
+
+The Windows build passes the automatic tests on Windows but was not tried by
+hand. Please report anything odd.
+
+### Check after updating
+
+- **SOLO works now.** The S button of a lane was saved but did nothing. A song
+  with an S left on now plays, renders and exports only its soloed lanes.
+- **DMX goes out on the ArtNet universe number you set.** "Universe
+  (0-based)" and "Net" on the Setup tab were ignored. Numbers the app filled
+  in send what they sent before; a number you typed yourself takes effect now.
+- **Auto mode's movement speed limit is the real maximum.** Pan was about 1.5
+  times too fast, so it looks slower at the same setting.
+- **Fixtures no lane drives are dark during a song**, instead of full white.
+  Between songs that follow timecode the rig stays dark as well.
+- **Opening another project switches OUTPUT off** and stops whatever is
+  running.
+- **Two values may need setting once more:** a max export intensity that was
+  put back to 255, and the positions of fixtures that share a name.
+- **Shift+click used to leave a hidden copy on top of an effect.** If an effect
+  still plays after you delete it, delete the copy underneath too.
+- **Projects saved with this version need 1.4.0 or later to open.** Older
+  projects open as before.
+
+### Changed in QLC+ exports
+
+- **Long strobes strobe.** Fast effects in one long block exported as steady
+  light. They now export one exact repeat that QLC+ loops. Blocks that never
+  repeat (sparkle, random stroke) get all the steps they need, so files with
+  minutes of those grow.
+- **Strobes flash evenly at every tempo**, not only at 120 BPM. This changes
+  every song with strobe blocks away from 120 BPM.
+- **Blocks change when their parts do.** A second colour under a static dimmer
+  was missing, and short movements in long effects moved in coarse jumps.
+- **The master buttons light every fixture.** Heads and washes with a "master
+  dimmer" channel stayed dark, and colour wheels now show their closest
+  colour. This changes the master functions of every export.
+- **Shutters open.** Heads whose shutter is closed at 0, such as the MAC Aura
+  and the MagicBlade, stayed dark in QLC+. Every step and scene that lights
+  them opens the shutter now.
+- **Fixtures in two groups count once** in master effects, scenes and the
+  automatic pause show.
+- **Muted by SOLO:** lanes that are not soloed arrive as muted tracks.
+- **A second export follows the changed stage** instead of repeating the pan
+  and tilt values of the first.
+- **Max export intensity stays set**, also for `lichtmaschine export` on the
+  command line.
+- **A deleted universe is exported without an output.**
+- **A song named PAUSE survives the export**, and exporting no longer marks
+  the project as changed or moves its audio folder.
+
+### Added
+
+- **The app asks before unsaved work is lost**: Save, Don't Save or Cancel when
+  you close it, open another project, use a template or import a workspace.
+- **Project files carry a schema version**, so later versions can upgrade them
+  safely.
+- **View > Language in a source checkout** with compiled translations. The
+  release builds are English only, because the German texts are not good
+  enough yet.
+
+### Changed
+
+- **Questions about a loss default to No**, and after generating lanes Enter
+  appends them instead of replacing the existing ones.
+- **One name for each thing.** The file is a project, a song is a song, and
+  "show" is the whole setlist. Messages name tabs and controls that exist.
+- **Buttons have one look and one meaning.** Green is PLAY, filled red is STOP,
+  filled orange is the main action, outlined red deletes, and every disabled
+  button looks disabled.
+- **TAP and FLASH are big enough to hit in time**, and the newest playback is
+  at the top of the list.
+- **Everything fits at 1280x720.** Lists scroll instead of covering buttons.
+- **Drop-downs, number fields and check boxes show their usual marks**, and a
+  box that is only partly on shows a dash.
+- **The render and progress dialogs match the rest of the app.**
+- **Messages go to the log file**, which Help > Diagnostics shows. Start the app
+  with `QLC_LOG_LEVEL=DEBUG` for more detail.
+
+### Fixed
+
+**Starting the app**
+
+- The Linux download crashed at start on computers without PortAudio. It uses
+  the copy it carries now, and every build is started once before it is
+  released.
+
+**Projects and saving**
+
+- Audio or lanes added on the Structure tab, edits after renaming a song, and
+  imports over the open song were lost with the next save.
+- Stepping quickly through the song selector could empty a song.
+- A missing audio file cost the song its audio reference for good. Save As now
+  takes the audio files along, two songs can use different files with the same
+  name, and deleting a song leaves audio that another song uses.
+- Importing a QLC+ workspace kept the old file name, so Ctrl+S overwrote that
+  project.
+- Opening a project marked it as changed, and outdated changes were offered for
+  recovery. Saving one project deleted the backup of another.
+- Groups and colours of the previous project leaked into the next one.
+- Fixtures with the same name overwrote each other.
+- Effects without content came back at 0 to 4 seconds without a name.
+- CSV sheets with addresses like 2.101 were read as universe 1, address 2.
+- Duplicated fixtures and JSON fixture lists lost their invert settings.
+
+**DMX output**
+
+- Rig edits (address, mode, groups, new models, Target IP) reach the running
+  output. Before, they often needed a restart.
+- Stopping Auto mode killed the output while the button still read ON.
+- Switching OUTPUT on during a song joins the song at once.
+- Opening another project hands the output over to its patch.
+- Removed and muted lanes let go of their lights at once.
+- Deleting a universe really switches its fixtures off, also after saving.
+- LED bars keep their colour when a dimmer block ends first.
+- Fixtures that strobe at 255 no longer flash all the time. The shutter opens
+  at the value the fixture definition gives.
+
+**Playback and timecode**
+
+- Songs without audio, or longer than their audio, play to the end.
+- A show that follows timecode keeps running when you change tabs, follows
+  setlist edits while armed, and no longer stutters late in a long MP3.
+- Audio Settings and the audio lane's mute button take effect.
+- Rendered videos have sound for every song.
+- The Structure and Timeline tabs share one player and open the same song.
+- Closing the app while a song loads its audio no longer crashes.
+
+**Timeline and Structure**
+
+- Undo restores the first deleted effect, puts a removed lane back in its place,
+  and no longer changes a locked song.
+- SNAP off places effects freely, and copied effects go back to their own lane.
+- Lanes stay aligned when their targets change, and part edits on the Structure
+  tab reach the timeline at once.
+- OK in the effect dialogs changes only what you changed, and fractions can be
+  typed.
+- Save as Riff keeps direction, chase settings, palette roles and targets.
+- Songs from very old project files open again.
+- Autogenerate keeps every section inside its own time in 6/8, 7/8, 2/2 and
+  tempo changes, treats a repeated section name as its own section, and says
+  what is missing when the groups are empty.
+
+**Stage, Live and morphing**
+
+- Editing the height or angle of a fixture switched off its pan and tilt
+  inversion. Pre-flight corrections were put back by the next stage edit.
+- Renaming a mark, layer or fixture takes the movements, trusses and positions
+  along.
+- Running movement shapes follow the stage plan.
+- New groups can be busked at once.
+- A morph onto half a group still lights it after saving, and MORPH... on the
+  Stage tab works.
+
+**3D views and look**
+
+- The 3D views stayed black on Linux computers without the OpenGL developer
+  packages.
+- The 3D views follow the patch and the open project, and are sharp and
+  correctly placed on a scaled display.
+- Switching the theme restyles everything without a restart, and the light
+  theme has no dark leftovers.
+- Enter presses the right button in every dialog. It never starts DRIVE in the
+  venue pre-flight, and it cancels an export past an open pre-flight.
+
+### Removed
+
+- **The second song player**, which only ran when pygame failed, and the Audio
+  Input group in Audio Settings, which nothing read.
+- **The old single `group` key in saved fixtures.** Files that have it still
+  load.
+- **For people running from source:** pandas is no longer needed, the core
+  packages import without Qt, CI and release builds use the versions pinned in
+  `constraints/qt-gl.txt`, and unused code is gone.
+
 ## [1.5.5] - 2026-10-13
 
 Version 1.5.0 never shipped as a final release: its alpha went out on
@@ -1472,7 +1655,7 @@ everything below is new.
   of a fixed palette (colour rows show the real gradient); the riff
   browser and the colour/movement/dimmer/special/target/save dialogs
   moved onto the theme's roles and accent. Custom-painted widgets read the
-  theme tokens directly (see docs/timeline-styling-review.md).
+  theme tokens directly (see docs/archive/timeline-styling-review.md).
 - **The Add button stays put between the Universes and Fixtures tabs.**
   The Universes tab now uses the same top action strip as Fixtures, so
   "+ ADD UNIVERSE" and "+ ADD FIXTURE" sit in the identical spot and the
@@ -2124,7 +2307,8 @@ The first beta (~137 commits since the alpha).
 
 Initial public alpha - proof-of-concept timeline + export pipeline.
 
-[Unreleased]: https://github.com/varghele/dielichtmaschine/compare/v1.5.5...HEAD
+[Unreleased]: https://github.com/varghele/dielichtmaschine/compare/v1.5.6...HEAD
+[1.5.6]: https://github.com/varghele/dielichtmaschine/releases/tag/v1.5.6
 [1.5.5]: https://github.com/varghele/dielichtmaschine/releases/tag/v1.5.5
 [1.4.0]: https://github.com/varghele/dielichtmaschine/releases/tag/v1.4.0
 [1.0.0]: https://github.com/varghele/dielichtmaschine/releases/tag/v1.0.0

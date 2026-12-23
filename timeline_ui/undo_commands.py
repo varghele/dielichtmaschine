@@ -1,6 +1,7 @@
 # timeline_ui/undo_commands.py
 """Undo/redo commands for timeline operations."""
 
+from PyQt6.QtCore import QCoreApplication
 from PyQt6.QtGui import QUndoCommand
 from config.models import LightBlock
 from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
@@ -10,7 +11,82 @@ if TYPE_CHECKING:
     from timeline_ui.light_lane_widget import LightLaneWidget
 
 
-class InsertRiffCommand(QUndoCommand):
+def light_blocks_in_history(undo_stack):
+    """Every light block undo or redo could bring back, and the envelope
+    states that hold movements trimmed off a block."""
+    def walk(command):
+        yield from getattr(command, "removed_blocks", ())
+        for attribute in ("block", "new_block", "before", "after"):
+            block = getattr(command, attribute, None)
+            if block is not None:
+                yield block
+        yield from getattr(getattr(command, "lane", None),
+                           "light_blocks", ())
+        for i in range(command.childCount()):
+            yield from walk(command.child(i))
+    for i in range(undo_stack.count()):
+        yield from walk(undo_stack.command(i))
+
+
+class _BlockCommand(QUndoCommand):
+    """Base of the commands that edit blocks on one lane.
+
+    Holds the runtime LANE, not its widget: removing and restoring a lane
+    builds a new widget around the same lane, and the old one is deleted.
+    The current widget is looked up on the Shows tab when undo or redo
+    runs. A lane widget outside a Shows tab has no such list and is kept."""
+
+    def __init__(self, lane_widget: 'LightLaneWidget', text: str):
+        super().__init__(text)
+        self.lane = getattr(lane_widget, "lane", None)
+        find_tab = getattr(lane_widget, "_get_shows_tab", None)
+        self._shows_tab = find_tab() if find_tab is not None else None
+        self._standalone = lane_widget if self._shows_tab is None else None
+
+    def _lane_widget(self):
+        """The widget showing the lane now, or None."""
+        if self._shows_tab is None:
+            return self._standalone
+        for widget in self._shows_tab.lane_widgets:
+            if widget.lane is self.lane:
+                return widget
+        return None
+
+    def _block_widget(self, block: LightBlock):
+        """The widget showing the block now, or None."""
+        lane_widget = self._lane_widget()
+        if lane_widget is not None:
+            for widget in lane_widget.light_block_widgets:
+                if widget.block is block:
+                    return widget
+        return None
+
+    # Blocks are compared by identity: a pasted copy equals its original.
+
+    def _add_block(self, block: LightBlock):
+        """Put the block on the lane, unless it is there."""
+        if any(b is block for b in self.lane.light_blocks):
+            return
+        self.lane.light_blocks.append(block)
+        lane_widget = self._lane_widget()
+        if lane_widget is not None:
+            lane_widget.create_light_block_widget(block)
+
+    def _remove_block(self, block: LightBlock):
+        """Take the block off the lane, if it is there."""
+        for i, candidate in enumerate(self.lane.light_blocks):
+            if candidate is block:
+                break
+        else:
+            return
+        widget = self._block_widget(block)
+        if widget is not None:
+            self._lane_widget().light_block_widgets.remove(widget)
+            widget.deleteLater()
+        del self.lane.light_blocks[i]
+
+
+class InsertRiffCommand(_BlockCommand):
     """Command to insert a riff as a LightBlock, removing overlapping blocks."""
 
     def __init__(self, lane_widget: 'LightLaneWidget', new_block: LightBlock,
@@ -23,56 +99,25 @@ class InsertRiffCommand(QUndoCommand):
             removed_blocks: List of blocks that were removed due to overlap
             description: Optional description for undo stack
         """
-        super().__init__(description or f"Insert Riff")
-        self.lane_widget = lane_widget
+        super().__init__(lane_widget, description or QCoreApplication.translate(
+            "UndoCommands", "Insert Riff"))
         self.new_block = new_block
         self.removed_blocks = removed_blocks
-        self._new_block_widget = None
 
     def redo(self):
         """Insert the riff block and remove overlapping blocks."""
-        # Remove overlapping blocks (if any still exist from previous redo)
         for block in self.removed_blocks:
-            if block in self.lane_widget.lane.light_blocks:
-                # Find and remove widget
-                widget = self._find_widget_for_block(block)
-                if widget:
-                    self.lane_widget.light_block_widgets.remove(widget)
-                    widget.deleteLater()
-                self.lane_widget.lane.light_blocks.remove(block)
-
-        # Add the new block
-        if self.new_block not in self.lane_widget.lane.light_blocks:
-            self.lane_widget.lane.light_blocks.append(self.new_block)
-            self.lane_widget.create_light_block_widget(self.new_block)
-            # Store reference to the widget for undo
-            self._new_block_widget = self._find_widget_for_block(self.new_block)
+            self._remove_block(block)
+        self._add_block(self.new_block)
 
     def undo(self):
         """Remove the riff block and restore overlapping blocks."""
-        # Remove the new block
-        if self.new_block in self.lane_widget.lane.light_blocks:
-            widget = self._find_widget_for_block(self.new_block)
-            if widget:
-                self.lane_widget.light_block_widgets.remove(widget)
-                widget.deleteLater()
-            self.lane_widget.lane.light_blocks.remove(self.new_block)
-
-        # Restore the removed blocks
+        self._remove_block(self.new_block)
         for block in self.removed_blocks:
-            if block not in self.lane_widget.lane.light_blocks:
-                self.lane_widget.lane.light_blocks.append(block)
-                self.lane_widget.create_light_block_widget(block)
-
-    def _find_widget_for_block(self, block: LightBlock):
-        """Find the widget for a given block."""
-        for widget in self.lane_widget.light_block_widgets:
-            if widget.block is block:
-                return widget
-        return None
+            self._add_block(block)
 
 
-class DeleteBlockCommand(QUndoCommand):
+class DeleteBlockCommand(_BlockCommand):
     """Command to delete a LightBlock."""
 
     def __init__(self, lane_widget: 'LightLaneWidget', block: LightBlock,
@@ -84,35 +129,20 @@ class DeleteBlockCommand(QUndoCommand):
             block: The block to delete
             description: Optional description for undo stack
         """
-        super().__init__(description or "Delete Block")
-        self.lane_widget = lane_widget
+        super().__init__(lane_widget, description or QCoreApplication.translate(
+            "UndoCommands", "Delete Block"))
         self.block = block
 
     def redo(self):
         """Delete the block."""
-        if self.block in self.lane_widget.lane.light_blocks:
-            # Find and remove widget
-            widget = self._find_widget_for_block(self.block)
-            if widget:
-                self.lane_widget.light_block_widgets.remove(widget)
-                widget.deleteLater()
-            self.lane_widget.lane.light_blocks.remove(self.block)
+        self._remove_block(self.block)
 
     def undo(self):
         """Restore the block."""
-        if self.block not in self.lane_widget.lane.light_blocks:
-            self.lane_widget.lane.light_blocks.append(self.block)
-            self.lane_widget.create_light_block_widget(self.block)
-
-    def _find_widget_for_block(self, block: LightBlock):
-        """Find the widget for a given block."""
-        for widget in self.lane_widget.light_block_widgets:
-            if widget.block is block:
-                return widget
-        return None
+        self._add_block(self.block)
 
 
-class MoveBlockCommand(QUndoCommand):
+class MoveBlockCommand(_BlockCommand):
     """Command to move a LightBlock to a new position.
 
     Pass ``already_applied=True`` when the move has ALREADY happened
@@ -138,8 +168,8 @@ class MoveBlockCommand(QUndoCommand):
             description: Optional description
             already_applied: The first redo() is a no-op (see class doc)
         """
-        super().__init__(description or "Move Block")
-        self.lane_widget = lane_widget
+        super().__init__(lane_widget, description or QCoreApplication.translate(
+            "UndoCommands", "Move Block"))
         self.block = block
         self.old_start = old_start
         self.old_end = old_end
@@ -188,13 +218,12 @@ class MoveBlockCommand(QUndoCommand):
 
     def _update_block_widget(self):
         """Update the block widget's position."""
-        for widget in self.lane_widget.light_block_widgets:
-            if widget.block is self.block:
-                widget.update_position()
-                break
+        widget = self._block_widget(self.block)
+        if widget is not None:
+            widget.update_position()
 
 
-class EnvelopeEditCommand(QUndoCommand):
+class EnvelopeEditCommand(_BlockCommand):
     """An envelope-edge trim or stretch (utils/envelope_edit): restores
     whole EnvelopeState snapshots, so a trim's dropped sublane blocks come
     back as the same objects on undo. Pushed already applied (the drag
@@ -202,8 +231,8 @@ class EnvelopeEditCommand(QUndoCommand):
 
     def __init__(self, lane_widget: 'LightLaneWidget', block: LightBlock,
                  before, after, description: str = None):
-        super().__init__(description or "Trim Block")
-        self.lane_widget = lane_widget
+        super().__init__(lane_widget, description or QCoreApplication.translate(
+            "UndoCommands", "Trim Block"))
         self.block = block
         self.before = before
         self.after = after
@@ -223,14 +252,13 @@ class EnvelopeEditCommand(QUndoCommand):
         self._update_block_widget()
 
     def _update_block_widget(self):
-        for widget in self.lane_widget.light_block_widgets:
-            if widget.block is self.block:
-                widget.update_position()
-                widget.update()
-                break
+        widget = self._block_widget(self.block)
+        if widget is not None:
+            widget.update_position()
+            widget.update()
 
 
-class ResizeBlockCommand(QUndoCommand):
+class ResizeBlockCommand(_BlockCommand):
     """Command to resize a LightBlock."""
 
     def __init__(self, lane_widget: 'LightLaneWidget', block: LightBlock,
@@ -248,8 +276,8 @@ class ResizeBlockCommand(QUndoCommand):
             new_end: New end time
             description: Optional description
         """
-        super().__init__(description or "Resize Block")
-        self.lane_widget = lane_widget
+        super().__init__(lane_widget, description or QCoreApplication.translate(
+            "UndoCommands", "Resize Block"))
         self.block = block
         self.old_start = old_start
         self.old_end = old_end
@@ -272,66 +300,74 @@ class ResizeBlockCommand(QUndoCommand):
 
     def _update_block_widget(self):
         """Update the block widget's size."""
-        for widget in self.lane_widget.light_block_widgets:
-            if widget.block is self.block:
-                widget.update_position()
+        widget = self._block_widget(self.block)
+        if widget is not None:
+            widget.update_position()
+
+
+class _LaneCommand(QUndoCommand):
+    """Base of the commands that add or remove a whole lane.
+
+    Works on the SAME runtime lane object through the tab's helpers (its
+    widget is rebuilt from lane.light_blocks), so block identities
+    survive round trips. A removal remembers the lane's row: which lane
+    wins on a shared channel follows from the lane order."""
+
+    def __init__(self, shows_tab, lane, text: str):
+        super().__init__(text)
+        self.shows_tab = shows_tab
+        self.lane = lane
+        self._index = None
+
+    def _remove(self):
+        for index, widget in enumerate(self.shows_tab.lane_widgets):
+            if widget.lane is self.lane:
+                self._index = index
+                self.shows_tab._remove_lane_widget(widget)
                 break
 
+    def _restore(self):
+        self.shows_tab._add_lane_widget(self.lane, self._index)
 
-class AddLaneCommand(QUndoCommand):
+
+class AddLaneCommand(_LaneCommand):
     """Command for adding a whole lane to the Shows tab timeline.
 
     Built AFTER the lane was created and its widget added (the first
-    redo is a no-op); undo/redo then remove/re-add the SAME runtime
-    lane object through the tab's helpers, so block identities (and
-    every block widget's ``.block`` reference) survive round trips.
-    """
+    redo is a no-op)."""
 
     def __init__(self, shows_tab, lane, description: str = None):
-        super().__init__(description or "Add Lane")
-        self.shows_tab = shows_tab
-        self.lane = lane
+        super().__init__(shows_tab, lane,
+                         description or QCoreApplication.translate(
+                             "UndoCommands", "Add Lane"))
         self._skip_first_redo = True
 
     def redo(self):
         if self._skip_first_redo:
             self._skip_first_redo = False
             return
-        self.shows_tab._add_lane_widget(self.lane)
+        self._restore()
 
     def undo(self):
-        for widget in list(self.shows_tab.lane_widgets):
-            if widget.lane is self.lane:
-                self.shows_tab._remove_lane_widget(widget)
-                break
+        self._remove()
 
 
-class RemoveLaneCommand(QUndoCommand):
-    """Command for removing a lane.
-
-    Undo re-adds the SAME runtime lane object (its widget is rebuilt
-    from lane.light_blocks by the LightLaneWidget constructor, so every
-    block survives). The restored lane appears at the BOTTOM of the
-    timeline - the grid only appends rows; index-preserving restore is
-    a future nicety.
-    """
+class RemoveLaneCommand(_LaneCommand):
+    """Command for removing a lane."""
 
     def __init__(self, shows_tab, lane_widget, description: str = None):
-        super().__init__(description or "Remove Lane")
-        self.shows_tab = shows_tab
-        self.lane = lane_widget.lane
+        super().__init__(shows_tab, lane_widget.lane,
+                         description or QCoreApplication.translate(
+                             "UndoCommands", "Delete lane"))
 
     def redo(self):
-        for widget in list(self.shows_tab.lane_widgets):
-            if widget.lane is self.lane:
-                self.shows_tab._remove_lane_widget(widget)
-                break
+        self._remove()
 
     def undo(self):
-        self.shows_tab._add_lane_widget(self.lane)
+        self._restore()
 
 
-class AddBlockCommand(QUndoCommand):
+class AddBlockCommand(_BlockCommand):
     """Command to add a new LightBlock."""
 
     def __init__(self, lane_widget: 'LightLaneWidget', block: LightBlock,
@@ -343,28 +379,14 @@ class AddBlockCommand(QUndoCommand):
             block: The new block
             description: Optional description
         """
-        super().__init__(description or "Add Block")
-        self.lane_widget = lane_widget
+        super().__init__(lane_widget, description or QCoreApplication.translate(
+            "UndoCommands", "Add Block"))
         self.block = block
 
     def redo(self):
         """Add the block."""
-        if self.block not in self.lane_widget.lane.light_blocks:
-            self.lane_widget.lane.light_blocks.append(self.block)
-            self.lane_widget.create_light_block_widget(self.block)
+        self._add_block(self.block)
 
     def undo(self):
         """Remove the block."""
-        if self.block in self.lane_widget.lane.light_blocks:
-            widget = self._find_widget_for_block(self.block)
-            if widget:
-                self.lane_widget.light_block_widgets.remove(widget)
-                widget.deleteLater()
-            self.lane_widget.lane.light_blocks.remove(self.block)
-
-    def _find_widget_for_block(self, block: LightBlock):
-        """Find the widget for a given block."""
-        for widget in self.lane_widget.light_block_widgets:
-            if widget.block is block:
-                return widget
-        return None
+        self._remove_block(self.block)

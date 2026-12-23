@@ -36,16 +36,26 @@ editors write straight into the config, then refresh the affected table
 row(s), the DMX lint, the groups panel and the status strip.
 """
 
+import copy
+import logging
 import math
 
 from PyQt6 import QtWidgets, QtCore, QtGui
 from PyQt6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLineEdit,
+    QComboBox, QDialog, QFormLayout, QLineEdit,
 )
 from PyQt6.QtGui import QFont
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 from config.models import (
     Configuration, Fixture, FixtureMode, FixtureGroup, primary_group,
+    primary_group_name,
+)
+from gui.dialog_buttons import dialog_buttons
+from gui.group_palette import GROUP_PALETTE, saved_group_color
+from gui.theme_tokens import THEMES
+from gui.theme_style import active_tokens
+from gui.ui_metrics import (
+    ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT, TOOLBAR_BTN_WIDTH,
 )
 from utils.fixture_utils import get_cached_fixture_definitions
 from utils.dmx_conflicts import (
@@ -57,10 +67,19 @@ from utils.dmx_conflicts import (
 from .base_tab import BaseTab
 from utils import user_warnings
 
+logger = logging.getLogger(__name__)
+
 # Table columns, reference order.
 COL_NUM, COL_FIXTURE, COL_TYPE, COL_MODE, COL_UNI, COL_ADDRESS, COL_GROUP = \
     range(7)
-TABLE_HEADERS = ("#", "FIXTURE", "TYPE", "MODE", "UNI", "ADDRESS", "GROUP")
+# Marked with QT_TRANSLATE_NOOP, translated where the header is set.
+TABLE_HEADERS = ("#",
+                 QT_TRANSLATE_NOOP("FixturesTab", "FIXTURE"),
+                 QT_TRANSLATE_NOOP("FixturesTab", "TYPE"),
+                 QT_TRANSLATE_NOOP("FixturesTab", "MODE"),
+                 QT_TRANSLATE_NOOP("FixturesTab", "UNI"),
+                 QT_TRANSLATE_NOOP("FixturesTab", "ADDRESS"),
+                 QT_TRANSLATE_NOOP("FixturesTab", "GROUP"))
 
 # Row tint: the group color at the reference's rgba(...,0.17).
 GROUP_TINT_ALPHA = 43
@@ -81,10 +100,10 @@ STRIPE_ANGLE_DEG = 18.0
 _STRIPE_TILE_CACHE = {}
 
 # Warning treatment for Universe / Address cells of conflicting fixtures.
-# A fixed red (not theme-derived) so it reads as "error" on both themes
-# and can't collide with the group tints.
-CONFLICT_BG = "#d9534f"
-CONFLICT_FG = "#ffffff"
+# A fixed red (a shared token, the same in every theme) so it reads as
+# "error" on both themes and can't collide with the group tints.
+CONFLICT_BG = THEMES["dark"]["conflict"]
+CONFLICT_FG = THEMES["dark"]["on_function"]
 
 # Readable words for the legacy fixture-type strings.
 TYPE_LABELS = {
@@ -95,15 +114,6 @@ TYPE_LABELS = {
     "PIXELBAR": "PIXEL BAR",
     "SUNSTRIP": "SUNSTRIP",
 }
-
-# Group data colors, reference-flavoured (amber / cyan / magenta /
-# green / blue / terracotta / violet / gray). Saturated mid-tones so
-# they read as foreground text on the dark theme and as a tint at
-# GROUP_TINT_ALPHA on both themes.
-GROUP_PALETTE = (
-    "#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-    "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299",
-)
 
 LIGHTING_ROLES = ("", "wash", "key", "texture", "accent")
 
@@ -159,7 +169,7 @@ def group_role_line(group) -> str:
     parts = []
     role = (getattr(group, "lighting_role", "") or "").strip()
     if role:
-        parts.append(f"Role: {role}")
+        parts.append(QCoreApplication.translate("FixturesTab", "Role: {0}").format(role))
     counts = {}
     for fixture in getattr(group, "fixtures", None) or []:
         token = (getattr(fixture, "type", "") or "PAR").strip().upper() or "PAR"
@@ -291,7 +301,9 @@ def group_column_tooltip(fixture) -> str:
         return ""
     if len(names) == 1:
         return names[0]
-    return " · ".join([f"{names[0]} (primary)"] + names[1:])
+    primary = QCoreApplication.translate(
+        "FixturesTab", "{0} (primary)").format(names[0])
+    return " · ".join([primary] + names[1:])
 
 
 def group_tint_color(group_color: QtGui.QColor,
@@ -350,25 +362,6 @@ def group_stripe_pixmap(color_names) -> QtGui.QPixmap:
     return pixmap
 
 
-def _active_tokens() -> dict:
-    """The token dict of the theme currently applied to the app.
-
-    The applied stylesheet is the only reliable record of the active
-    theme (ThemeManager.apply deliberately doesn't persist), so sniff
-    it: the light theme's window color is unique to light. Falls back
-    to dark.
-    """
-    from PyQt6.QtWidgets import QApplication
-    from gui.theme_tokens import THEMES
-
-    app = QApplication.instance()
-    qss = app.styleSheet() if app is not None else ""
-    light = THEMES.get("light")
-    if light is not None and light["window"] in qss:
-        return light
-    return THEMES["dark"]
-
-
 # The wrapping chip layout moved to gui/widgets/flow_layout.py when the
 # morph patchbay needed it too; the alias keeps this tab's call sites.
 from gui.widgets.flow_layout import FlowLayout as _FlowLayout  # noqa: E402
@@ -413,9 +406,6 @@ class FixturesTab(BaseTab):
         self.color_index = 0
         self.predefined_colors = [QtGui.QColor(c) for c in GROUP_PALETTE]
         self.existing_groups = set()
-        # Groups created via the panel's "+" that no fixture references
-        # yet; _update_groups preserves them instead of dropping them.
-        self._manual_groups = set()
         # Groups-panel selection (independent of the table selection).
         self._selected_group = None
         # (manufacturer, model) -> legacy definition dict or None.
@@ -431,6 +421,25 @@ class FixturesTab(BaseTab):
         self._is_rebuilding = False
 
         super().__init__(config, parent)
+
+        self._notify_timer = QtCore.QTimer(self)
+        self._notify_timer.setSingleShot(True)
+        self._notify_timer.setInterval(400)
+        self._notify_timer.timeout.connect(self._notify_main_window)
+
+    @property
+    def config(self) -> Configuration:
+        return self._config
+
+    @config.setter
+    def config(self, config: Configuration):
+        """Another project: nothing remembered about the previous one's
+        groups may reach it."""
+        if config is not getattr(self, "_config", None):
+            self.group_colors = {}
+            self.color_index = 0
+            self._selected_group = None
+        self._config = config
 
     # ------------------------------------------------------------------
     # Tab lifecycle
@@ -480,7 +489,7 @@ class FixturesTab(BaseTab):
         from gui.typography import MicroLabel, display_font
         from gui.widgets.chip import Chip
 
-        self._tokens = _active_tokens()
+        self._tokens = active_tokens()
 
         main_layout = QtWidgets.QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -488,7 +497,7 @@ class FixturesTab(BaseTab):
 
         # -- Action strip (38px): conflict chip left, accent CTA right --
         strip = QtWidgets.QWidget()
-        strip.setFixedHeight(38)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         strip_row = QtWidgets.QHBoxLayout(strip)
         strip_row.setContentsMargins(16, 0, 16, 0)
         strip_row.setSpacing(12)
@@ -501,11 +510,11 @@ class FixturesTab(BaseTab):
         # Accent primary CTA (reference: "+ IMPORT .QXF" in the subnav
         # row); opens the fixture browser dialog. The display family is
         # pinned by the theme's QPushButton[role="cta-accent"] rule.
-        self.add_btn = QtWidgets.QPushButton("+ ADD FIXTURE")
+        self.add_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "+ ADD FIXTURE"))
         self.add_btn.setProperty("role", "cta-accent")
         self.add_btn.setFont(display_font(11, QFont.Weight.Bold,
                                           tracking_em=0.08))
-        self.add_btn.setToolTip("Add Fixture")
+        self.add_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Add Fixture"))
         self.add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         # Pin the width from the button's own font metrics (plus the
         # theme's 28px padding + border and some slack) so the
@@ -530,7 +539,7 @@ class FixturesTab(BaseTab):
 
         # -- Status strip: counts + per-universe usage --------------------
         status = QtWidgets.QWidget()
-        status.setFixedHeight(26)
+        status.setFixedHeight(STATUS_STRIP_HEIGHT)
         status_row = QtWidgets.QHBoxLayout(status)
         status_row.setContentsMargins(16, 0, 16, 0)
         status_row.setSpacing(24)
@@ -548,7 +557,6 @@ class FixturesTab(BaseTab):
     def _build_groups_panel(self) -> QtWidgets.QWidget:
         """The 280px GROUPS panel (reference left column)."""
         from gui.typography import MicroLabel
-        from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
 
         panel = QtWidgets.QWidget()
         panel.setObjectName("GroupsPanel")
@@ -567,12 +575,12 @@ class FixturesTab(BaseTab):
         header_row = QtWidgets.QHBoxLayout(header)
         header_row.setContentsMargins(16, 8, 8, 8)
         header_row.setSpacing(8)
-        header_row.addWidget(MicroLabel("Groups", point_size=8,
+        header_row.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Groups"), point_size=8,
                                         tracking_em=0.12))
         header_row.addStretch()
         self.group_add_btn = QtWidgets.QPushButton("+")
         self.group_add_btn.setFixedWidth(TOOLBAR_BTN_WIDTH)
-        self.group_add_btn.setToolTip("Add Group")
+        self.group_add_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Add Group"))
         header_row.addWidget(self.group_add_btn)
         layout.addWidget(header)
 
@@ -588,8 +596,9 @@ class FixturesTab(BaseTab):
         # role yet (see NEEDED-QSS in the report); colors come from the
         # active theme's tokens.
         self.groups_hint = QtWidgets.QLabel(
-            "Groups are the unit the timeline, Autogen and Live Controls "
-            "address. Keep them role-based.")
+            QCoreApplication.translate("FixturesTab", "Groups are what the "
+            "timeline, Autogenerate and the Live tab address. Keep them "
+            "role-based."))
         self.groups_hint.setObjectName("GroupsHint")
         self.groups_hint.setWordWrap(True)
         hint_font = self.groups_hint.font()
@@ -629,7 +638,9 @@ class FixturesTab(BaseTab):
         from gui.widgets.group_row_delegate import GroupRowDelegate
 
         self.table.setColumnCount(len(TABLE_HEADERS))
-        self.table.setHorizontalHeaderLabels(list(TABLE_HEADERS))
+        self.table.setHorizontalHeaderLabels(
+            [QCoreApplication.translate("FixturesTab", h)
+             for h in TABLE_HEADERS])
         self.table.horizontalHeader().setFont(mono_font(8, tracking_em=0.1))
         self.table.setSizePolicy(
             QtWidgets.QSizePolicy.Policy.Expanding,
@@ -704,7 +715,7 @@ class FixturesTab(BaseTab):
         layout.setSpacing(8)
 
         # Header: "MHX-50 MOVING HEAD · L" / "mhx-50.qxf · QLC+ LIBRARY".
-        self.inspector_title = DisplayLabel("No fixture", point_size=13,
+        self.inspector_title = DisplayLabel(QCoreApplication.translate("FixturesTab", "No fixture"), point_size=13,
                                             weight=QFont.Weight.Bold)
         self.inspector_title.setWordWrap(True)
         layout.addWidget(self.inspector_title)
@@ -717,12 +728,12 @@ class FixturesTab(BaseTab):
         layout.addSpacing(6)
 
         # CAPABILITIES chip row (from the fixture definition cache).
-        layout.addWidget(MicroLabel("Capabilities", point_size=8,
+        layout.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Capabilities"), point_size=8,
                                     tracking_em=0.12))
         self._caps_container = QtWidgets.QWidget()
         self._caps_flow = _FlowLayout(self._caps_container)
         layout.addWidget(self._caps_container)
-        self.caps_placeholder = MicroLabel("No definition found",
+        self.caps_placeholder = MicroLabel(QCoreApplication.translate("FixturesTab", "No definition found"),
                                            point_size=8, tracking_em=0.1)
         self.caps_placeholder.hide()
         layout.addWidget(self.caps_placeholder)
@@ -730,7 +741,7 @@ class FixturesTab(BaseTab):
         layout.addSpacing(6)
 
         # CHANNEL MAP · MODE <N> CH (scrollable for big fixtures).
-        self.channel_map_header = MicroLabel("Channel map", point_size=8,
+        self.channel_map_header = MicroLabel(QCoreApplication.translate("FixturesTab", "Channel map"), point_size=8,
                                              tracking_em=0.12)
         layout.addWidget(self.channel_map_header)
         self.channel_map_area = QtWidgets.QScrollArea()
@@ -752,7 +763,7 @@ class FixturesTab(BaseTab):
         layout.addSpacing(4)
 
         # Editors: the single write path into the config.
-        layout.addWidget(MicroLabel("Name", point_size=8, tracking_em=0.1))
+        layout.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Name"), point_size=8, tracking_em=0.1))
         self.insp_name = QtWidgets.QLineEdit()
         self.insp_name.textEdited.connect(self._on_inspector_name)
         layout.addWidget(self.insp_name)
@@ -761,7 +772,7 @@ class FixturesTab(BaseTab):
         patch_row.setSpacing(8)
         uni_col = QtWidgets.QVBoxLayout()
         uni_col.setSpacing(4)
-        uni_col.addWidget(MicroLabel("Universe", point_size=8,
+        uni_col.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Universe"), point_size=8,
                                      tracking_em=0.1))
         self.insp_universe = QtWidgets.QSpinBox()
         self.insp_universe.setRange(0, 16)
@@ -770,7 +781,7 @@ class FixturesTab(BaseTab):
         patch_row.addLayout(uni_col)
         addr_col = QtWidgets.QVBoxLayout()
         addr_col.setSpacing(4)
-        addr_col.addWidget(MicroLabel("Address", point_size=8,
+        addr_col.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Address"), point_size=8,
                                       tracking_em=0.1))
         self.insp_address = QtWidgets.QSpinBox()
         self.insp_address.setRange(1, 512)
@@ -779,7 +790,7 @@ class FixturesTab(BaseTab):
         patch_row.addLayout(addr_col)
         layout.addLayout(patch_row)
 
-        layout.addWidget(MicroLabel("Mode", point_size=8, tracking_em=0.1))
+        layout.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Mode"), point_size=8, tracking_em=0.1))
         self.insp_mode = QtWidgets.QComboBox()
         self.insp_mode.currentIndexChanged.connect(self._on_inspector_mode)
         layout.addWidget(self.insp_mode)
@@ -791,7 +802,7 @@ class FixturesTab(BaseTab):
         # Edits the PRIMARY group slot only (labelled so): secondary
         # memberships are untouched; membership add/remove lives in the
         # table's right-click menu.
-        group_col.addWidget(MicroLabel("Primary group", point_size=8,
+        group_col.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Primary group"), point_size=8,
                                        tracking_em=0.1))
         self.insp_group = QtWidgets.QComboBox()
         self.insp_group.currentTextChanged.connect(self._on_inspector_group)
@@ -799,7 +810,7 @@ class FixturesTab(BaseTab):
         group_role_row.addLayout(group_col, 1)
         role_col = QtWidgets.QVBoxLayout()
         role_col.setSpacing(4)
-        role_col.addWidget(MicroLabel("Role", point_size=8,
+        role_col.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Role"), point_size=8,
                                       tracking_em=0.1))
         self.insp_role = QtWidgets.QComboBox()
         self.insp_role.addItems(list(LIGHTING_ROLES))
@@ -809,7 +820,7 @@ class FixturesTab(BaseTab):
         layout.addLayout(group_role_row)
 
         layout.addSpacing(4)
-        layout.addWidget(MicroLabel("Position", point_size=8,
+        layout.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Position"), point_size=8,
                                     tracking_em=0.1))
         self.insp_position = QtWidgets.QLabel("")
         self.insp_position.setFont(mono_font(9))
@@ -819,12 +830,12 @@ class FixturesTab(BaseTab):
         # row's icon buttons).
         footer = QtWidgets.QHBoxLayout()
         footer.setSpacing(8)
-        self.duplicate_btn = QtWidgets.QPushButton("Duplicate")
-        self.duplicate_btn.setToolTip("Duplicate Fixture")
+        self.duplicate_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Duplicate"))
+        self.duplicate_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Duplicate Fixture"))
         footer.addWidget(self.duplicate_btn, 1)
-        self.remove_btn = QtWidgets.QPushButton("Remove")
-        self.remove_btn.setProperty("role", "destructive")
-        self.remove_btn.setToolTip("Remove Fixture")
+        self.remove_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Delete"))
+        self.remove_btn.setProperty("role", "destructive-outline")
+        self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Delete Fixture"))
         footer.addWidget(self.remove_btn, 1)
         layout.addLayout(footer)
 
@@ -865,10 +876,36 @@ class FixturesTab(BaseTab):
     def _sync_fingerprint(self):
         self._last_fixture_fingerprint = self._get_fixture_fingerprint()
 
+    def _notify_main_window_soon(self):
+        """For edits that arrive once per keystroke: the output and the
+        previews follow when the typing stops (or the tab is left), so an
+        address passing through 4 and 40 on its way to 400 does not light
+        whatever is patched there."""
+        self._notify_timer.start()
+
+    def on_tab_deactivated(self):
+        super().on_tab_deactivated()
+        if self._notify_timer.isActive():
+            self._notify_main_window()
+
     def _notify_main_window(self):
+        self._notify_timer.stop()
         main_window = self.window()
         if main_window and hasattr(main_window, 'on_groups_changed'):
             main_window.on_groups_changed()
+
+    def changeEvent(self, event):
+        """A theme switch (app.setStyleSheet) lands here as a
+        StyleChange: the table's row tints and column inks are item
+        brushes built from the token cache, so re-tint them."""
+        if (event.type() == QtCore.QEvent.Type.StyleChange
+                and getattr(self, "table", None) is not None):
+            tokens = active_tokens()
+            if tokens is not self._tokens:
+                self._tokens = tokens
+                self._refresh_all_row_visuals()
+                self._update_conflict_indicators()
+        super().changeEvent(event)
 
     def update_from_config(self, force: bool = False):
         """Refresh the tab from the configuration.
@@ -880,6 +917,7 @@ class FixturesTab(BaseTab):
             return
         current_fingerprint = self._get_fixture_fingerprint()
         if not force and current_fingerprint == self._last_fixture_fingerprint:
+            self._update_status_strip()     # the universes may have changed
             return  # No changes, skip expensive rebuild
         self._is_rebuilding = True
         try:
@@ -890,7 +928,7 @@ class FixturesTab(BaseTab):
     def _update_from_config_inner(self, current_fingerprint):
         """Inner implementation of update_from_config."""
         self._last_fixture_fingerprint = current_fingerprint
-        self._tokens = _active_tokens()
+        self._tokens = active_tokens()
         self._style_groups_hint()
         self.existing_groups = set(self.config.groups.keys())
 
@@ -913,6 +951,15 @@ class FixturesTab(BaseTab):
             self.table.selectRow(0)
         self._refresh_inspector()
         self._update_status_strip()
+
+    def complete_config(self):
+        """Fill in what a project just opened leaves to this tab: group
+        members and their order, universes and group colours. Visiting
+        the tab would do it too, and the project then looked edited."""
+        self._update_groups()
+        self.config.ensure_universes_for_fixtures()
+        for name in self.config.groups:
+            self._ensure_group_color(name)
 
     def save_to_config(self, item=None):
         """Sync derived config state (groups, universes).
@@ -980,7 +1027,7 @@ class FixturesTab(BaseTab):
         if row >= len(self.config.fixtures):
             return
         fixture = self.config.fixtures[row]
-        tokens = self._tokens or _active_tokens()
+        tokens = self._tokens or active_tokens()
 
         base = QtGui.QColor(tokens["panel"])
         member_colors = [QtGui.QColor(self._ensure_group_color(name))
@@ -1024,17 +1071,19 @@ class FixturesTab(BaseTab):
     def _ensure_group_color(self, group_name: str) -> str:
         """The group's data color as '#rrggbb', assigning one if new.
 
-        Saved config colors win (unless the '#808080' default); new
+        Saved config colors win (unless it is the grey default); new
         groups take the next unused palette color. The chosen color is
         written back to the config group so every tab agrees.
         """
-        color = self.group_colors.get(group_name)
-        if color is None:
-            group = self.config.groups.get(group_name)
-            saved = getattr(group, "color", None) if group else None
-            if saved and saved != "#808080" and QtGui.QColor(saved).isValid():
-                color = QtGui.QColor(saved)
-            else:
+        group = self.config.groups.get(group_name)
+        saved = saved_group_color(group)
+        if saved:
+            # Also over a remembered one: an import may bring its own.
+            color = QtGui.QColor(saved)
+            self.group_colors[group_name] = color
+        else:
+            color = self.group_colors.get(group_name)
+            if color is None:
                 used = {c.name() for c in self.group_colors.values()}
                 for _ in range(len(self.predefined_colors)):
                     candidate = self.predefined_colors[
@@ -1048,7 +1097,6 @@ class FixturesTab(BaseTab):
                         self.color_index % len(self.predefined_colors)]
                     self.color_index += 1
             self.group_colors[group_name] = color
-        group = self.config.groups.get(group_name)
         if group is not None:
             group.color = color.name()
         return color.name()
@@ -1061,12 +1109,10 @@ class FixturesTab(BaseTab):
             other_idx = finding.index_b if finding.index_a == row else finding.index_a
             other = fixtures[other_idx]
             return (
-                f"Overlaps '{other.name}' on universe {finding.universe}, "
-                f"channels {finding.overlap_start}-{finding.overlap_end}"
+                QCoreApplication.translate("FixturesTab", "Overlaps '{0}' on universe {1}, channels {2}-{3}").format(other.name, finding.universe, finding.overlap_start, finding.overlap_end)
             )
         return (
-            f"Runs past the end of universe {finding.universe} "
-            f"(ends at channel {finding.end_address}, max {DMX_MAX_ADDRESS})"
+            QCoreApplication.translate("FixturesTab", "Runs past the end of universe {0} (ends at channel {1}, max {2})").format(finding.universe, finding.end_address, DMX_MAX_ADDRESS)
         )
 
     def _update_conflict_indicators(self):
@@ -1101,10 +1147,16 @@ class FixturesTab(BaseTab):
 
         issue_count = len(lint.conflicts) + len(lint.overflows)
         if issue_count:
-            noun = "issue" if issue_count == 1 else "issues"
             # No warning glyph: the chip's warning variant carries the
             # signal, and the character is missing from Barlow.
-            self.conflict_label.setText(f"{issue_count} DMX addressing {noun}")
+            if issue_count == 1:
+                text = QCoreApplication.translate(
+                    "FixturesTab", "1 DMX addressing issue")
+            else:
+                text = QCoreApplication.translate(
+                    "FixturesTab", "{0} DMX addressing issues").format(
+                        issue_count)
+            self.conflict_label.setText(text)
             self.conflict_label.show()
         else:
             self.conflict_label.hide()
@@ -1126,7 +1178,7 @@ class FixturesTab(BaseTab):
         from gui.typography import MicroLabel
         from gui.fonts import FONT_UI
 
-        tokens = self._tokens or _active_tokens()
+        tokens = self._tokens or active_tokens()
         color = self._ensure_group_color(name)
         selected = (name == self._selected_group)
 
@@ -1150,7 +1202,7 @@ class FixturesTab(BaseTab):
         top.addWidget(name_label)
         top.addStretch()
         count = len(getattr(group, "fixtures", None) or [])
-        top.addWidget(MicroLabel(f"{count} FIX", point_size=8,
+        top.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "{0} FIX").format(count), point_size=8,
                                  tracking_em=0.08))
         layout.addLayout(top)
 
@@ -1190,21 +1242,16 @@ class FixturesTab(BaseTab):
     def _add_group(self):
         """The groups panel '+' flow: name + lighting role dialog."""
         dialog = QDialog(self)
-        dialog.setWindowTitle("Add New Group")
+        dialog.setWindowTitle(QCoreApplication.translate("FixturesTab", "Add New Group"))
         layout = QFormLayout()
         new_group_input = QLineEdit()
-        layout.addRow("Group Name:", new_group_input)
+        layout.addRow(QCoreApplication.translate("FixturesTab", "Group Name:"), new_group_input)
 
         role_combo = QComboBox()
         role_combo.addItems(list(LIGHTING_ROLES))
-        layout.addRow("Lighting Role:", role_combo)
+        layout.addRow(QCoreApplication.translate("FixturesTab", "Lighting Role:"), role_combo)
 
-        button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok |
-            QDialogButtonBox.StandardButton.Cancel
-        )
-        button_box.accepted.connect(dialog.accept)
-        button_box.rejected.connect(dialog.reject)
+        button_box = dialog_buttons(dialog)
         layout.addWidget(button_box)
         dialog.setLayout(layout)
 
@@ -1220,7 +1267,6 @@ class FixturesTab(BaseTab):
             # topology decision); imported/derived groups stay manual.
             self.config.groups[name] = FixtureGroup(
                 name, [], lighting_role=role, order_mode="spatial")
-            self._manual_groups.add(name)
             self._ensure_group_color(name)
         elif role:
             self.config.groups[name].lighting_role = role
@@ -1232,61 +1278,34 @@ class FixturesTab(BaseTab):
         self._notify_main_window()
 
     def _update_groups(self):
-        """Rebuild groups from fixtures, preserving colors, orientation
-        defaults and lighting roles. Panel-created empty groups survive
-        until a fixture joins them."""
-        existing_props = {
-            name: {
-                'color': getattr(group, 'color', '#808080'),
-                'default_mounting': getattr(group, 'default_mounting', 'hanging'),
-                'default_yaw': getattr(group, 'default_yaw', 0.0),
-                'default_pitch': getattr(group, 'default_pitch', 0.0),
-                'default_roll': getattr(group, 'default_roll', 0.0),
-                'default_z_height': getattr(group, 'default_z_height', 3.0),
-                'lighting_role': getattr(group, 'lighting_role', ''),
-                # Topology survives the rebuild: the LIVE order (list
-                # as-is) is the truth, not the possibly-stale snapshot.
-                'fixture_order': [f.name for f in group.fixtures],
-                'order_mode': getattr(group, 'order_mode', 'manual'),
-            }
-            for name, group in self.config.groups.items()
-        }
-
-        def build_group(name):
-            props = existing_props.get(name, {})
-            return FixtureGroup(
-                name,
-                [],
-                color=props.get('color', '#808080'),
-                default_mounting=props.get('default_mounting', 'hanging'),
-                default_yaw=props.get('default_yaw', 0.0),
-                default_pitch=props.get('default_pitch', 0.0),
-                default_roll=props.get('default_roll', 0.0),
-                default_z_height=props.get('default_z_height', 3.0),
-                lighting_role=props.get('lighting_role', ''),
-                fixture_order=props.get('fixture_order', []),
-                order_mode=props.get('order_mode', 'manual'),
-            )
-
-        self.config.groups = {}
+        """Rebuild the groups' members from the fixtures. The group
+        objects stay, so none of their settings can be forgotten. A group
+        whose last fixture left is dropped; one that was empty before
+        (just created, or loaded that way) stays until it is deleted."""
+        members = {}
         for fixture in self.config.fixtures:
             # Full membership: a fixture appears in EVERY group it lists
             # (multi-group plan stage 1), not just its primary one.
             for group_name in fixture.groups:
-                if group_name not in self.config.groups:
-                    self.config.groups[group_name] = build_group(group_name)
-                self.config.groups[group_name].fixtures.append(fixture)
-        # Re-establish each group's canonical order (manual: preserved
-        # order with newcomers appended; spatial: re-sorted).
-        for group in self.config.groups.values():
-            group.apply_fixture_order()
+                members.setdefault(group_name, []).append(fixture)
 
-        for name in list(self._manual_groups):
-            if name in self.config.groups:
-                if self.config.groups[name].fixtures:
-                    self._manual_groups.discard(name)
-            else:
-                self.config.groups[name] = build_group(name)
+        groups = {}
+        for name, fixtures in members.items():
+            group = self.config.groups.get(name) or FixtureGroup(name, [])
+            # The LIVE order (list as-is) is the truth, not the
+            # possibly-stale snapshot; newcomers go to the end.
+            order = {id(f): i for i, f in enumerate(group.fixtures)}
+            fixtures.sort(key=lambda f: order.get(id(f), len(order)))
+            if set(order) != {id(f) for f in fixtures}:
+                group.capabilities = None   # detected for other members
+            group.fixtures = fixtures
+            group.fixture_order = [f.name for f in fixtures]
+            group.apply_fixture_order()     # spatial groups re-sort
+            groups[name] = group
+        for name, group in self.config.groups.items():
+            if not group.fixtures:
+                groups.setdefault(name, group)
+        self.config.groups = groups
 
         self.existing_groups = set(self.config.groups.keys())
 
@@ -1332,7 +1351,7 @@ class FixturesTab(BaseTab):
         self.remove_btn.setEnabled(enabled)
 
         if fixture is None:
-            self.inspector_title.setText("No fixture")
+            self.inspector_title.setText(QCoreApplication.translate("FixturesTab", "No fixture"))
             self.inspector_source.setText("")
             self.insp_position.setText("")
             for editor in self._inspector_editors:
@@ -1383,7 +1402,7 @@ class FixturesTab(BaseTab):
             self.insp_group.addItem("")
             for group in sorted(self.config.groups.keys()):
                 self.insp_group.addItem(group)
-            self.insp_group.setCurrentText(fixture.group)
+            self.insp_group.setCurrentText(primary_group_name(fixture))
             self.insp_group.blockSignals(False)
 
         if not self.insp_role.hasFocus():
@@ -1393,7 +1412,7 @@ class FixturesTab(BaseTab):
             index = self.insp_role.findText(role or "")
             self.insp_role.setCurrentIndex(index if index >= 0 else 0)
             self.insp_role.blockSignals(False)
-            self.insp_role.setEnabled(bool(fixture.group))
+            self.insp_role.setEnabled(bool(fixture.groups))
 
         group = primary_group(self.config, fixture)
         z = fixture.get_effective_z(group)
@@ -1442,13 +1461,13 @@ class FixturesTab(BaseTab):
         self._clear_layout_widgets(self._map_layout, keep_stretch=True)
 
         if fixture is None:
-            self.channel_map_header.setText("Channel map")
+            self.channel_map_header.setText(QCoreApplication.translate("FixturesTab", "Channel map"))
             self.caps_placeholder.hide()
             return
 
         channels_count = fixture_channel_count(fixture)
         self.channel_map_header.setText(
-            f"Channel map · mode {channels_count} CH")
+            QCoreApplication.translate("FixturesTab", "Channel map · mode {0} CH").format(channels_count))
 
         definition = self._resolve_definition(fixture)
         mode_channels = mode_channel_dicts(definition, fixture.current_mode,
@@ -1483,11 +1502,15 @@ class FixturesTab(BaseTab):
             return
         fixture = self.config.fixtures[row]
         fixture.name = text
+        # The groups remember their order by name.
+        for group in self.config.groups.values():
+            group.fixture_order = [f.name for f in group.fixtures]
         item = self.table.item(row, COL_FIXTURE)
         if item is not None:
             item.setText(text)
         self.inspector_title.setText(text or fixture.model)
         self._sync_fingerprint()
+        self._notify_main_window_soon()
 
     def _on_inspector_universe(self, value: int):
         row = self._selected_fixture_row()
@@ -1504,7 +1527,7 @@ class FixturesTab(BaseTab):
         self._update_conflict_indicators()
         self._update_status_strip()
         self._sync_fingerprint()
-        self._notify_main_window()
+        self._notify_main_window_soon()
 
     def _on_inspector_address(self, value: int):
         row = self._selected_fixture_row()
@@ -1520,6 +1543,7 @@ class FixturesTab(BaseTab):
                 value, fixture_channel_count(fixture)))
         self._update_conflict_indicators()
         self._sync_fingerprint()
+        self._notify_main_window_soon()
 
     def _on_inspector_mode(self, index: int):
         row = self._selected_fixture_row()
@@ -1548,8 +1572,8 @@ class FixturesTab(BaseTab):
     def _on_inspector_group(self, text: str):
         """The inspector's "Primary group" combo: edits groups[0] ONLY.
 
-        Secondary memberships survive (never `fixture.group = text` -
-        the compat setter would REPLACE the whole list). Picking a group
+        Secondary memberships survive (only groups[0] is replaced).
+        Picking a group
         the fixture is already a secondary member of promotes it to
         primary (the old primary membership is what the edit replaces);
         picking "" drops the primary membership and promotes the next
@@ -1560,7 +1584,7 @@ class FixturesTab(BaseTab):
         if row < 0 or self._is_rebuilding:
             return
         fixture = self.config.fixtures[row]
-        if fixture.group == text:
+        if primary_group_name(fixture) == text:
             return
         rest = [g for g in fixture.groups[1:] if g != text]
         fixture.groups = ([text] + rest) if text else rest
@@ -1582,7 +1606,7 @@ class FixturesTab(BaseTab):
         index = self.insp_role.findText(role or "")
         self.insp_role.setCurrentIndex(index if index >= 0 else 0)
         self.insp_role.blockSignals(False)
-        self.insp_role.setEnabled(bool(fixture.group))
+        self.insp_role.setEnabled(bool(fixture.groups))
         self._sync_fingerprint()
         self._notify_main_window()
 
@@ -1607,17 +1631,30 @@ class FixturesTab(BaseTab):
 
         n_fixtures = len(self.config.fixtures)
         n_groups = len(self.config.groups)
-        fixture_noun = "fixture" if n_fixtures == 1 else "fixtures"
-        group_noun = "group" if n_groups == 1 else "groups"
-        self.summary_label.setText(
-            f"{n_fixtures} {fixture_noun} · {n_groups} {group_noun}")
+        if n_fixtures == 1:
+            fixture_text = QCoreApplication.translate("FixturesTab", "1 fixture")
+        else:
+            fixture_text = QCoreApplication.translate(
+                "FixturesTab", "{0} fixtures").format(n_fixtures)
+        if n_groups == 1:
+            group_text = QCoreApplication.translate("FixturesTab", "1 group")
+        else:
+            group_text = QCoreApplication.translate(
+                "FixturesTab", "{0} groups").format(n_groups)
+        self.summary_label.setText(f"{fixture_text} · {group_text}")
 
         universe_ids = sorted(
             {f.universe for f in self.config.fixtures}
             | set((self.config.universes or {}).keys()))
-        self.universe_usage_label.setText(" · ".join(
+        usage = " · ".join(
             f"U{uid} {channels_used(self.config, uid)}/512"
-            for uid in universe_ids))
+            for uid in universe_ids)
+        dark = sorted(self.config.dark_universes())
+        if dark:
+            usage += " · " + QCoreApplication.translate(
+                "FixturesTab", "NO OUTPUT: {0} (deleted in Setup)").format(
+                    ", ".join(f"U{uid}" for uid in dark))
+        self.universe_usage_label.setText(usage)
 
     # ------------------------------------------------------------------
     # Fixture CRUD
@@ -1641,24 +1678,24 @@ class FixturesTab(BaseTab):
         so the wiring is testable without popping the (blocking) menu.
         """
         menu = QtWidgets.QMenu(self.table)
-        add_action = menu.addAction("Add fixture...")
+        add_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Add fixture..."))
         add_action.triggered.connect(self._add_fixture)
 
         # Addressing actions are table-wide, so they ride along whether
         # or not a row is under the cursor. Untangle only lights up
         # when the lint actually flags something.
         menu.addSeparator()
-        untangle_action = menu.addAction("Untangle addresses")
+        untangle_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Untangle addresses"))
         untangle_action.setToolTip(
-            "Move only the conflicting fixtures to the nearest free "
-            "addresses; everything else stays put.")
+            QCoreApplication.translate("FixturesTab", "Move only the conflicting fixtures to the nearest free "
+            "addresses; everything else stays put."))
         untangle_action.setEnabled(
             not lint_dmx_addresses(self.config.fixtures).is_clean)
         untangle_action.triggered.connect(self._untangle_addresses)
-        compact_action = menu.addAction("Compact addresses")
+        compact_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Compact addresses"))
         compact_action.setToolTip(
-            "Repack each universe to consecutive addresses with no "
-            "gaps, keeping the current order.")
+            QCoreApplication.translate("FixturesTab", "Repack each universe to consecutive addresses with no "
+            "gaps, keeping the current order."))
         compact_action.setEnabled(bool(self.config.fixtures))
         compact_action.triggered.connect(self._compact_addresses)
 
@@ -1666,9 +1703,9 @@ class FixturesTab(BaseTab):
             return menu
         menu.addSeparator()
 
-        duplicate_action = menu.addAction("Duplicate")
+        duplicate_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Duplicate"))
         duplicate_action.triggered.connect(self._duplicate_fixture)
-        remove_action = menu.addAction("Remove")
+        remove_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Delete"))
         remove_action.triggered.connect(self._remove_fixture)
 
         # Assign to group: MEMBERSHIP editing over every selected row.
@@ -1679,9 +1716,9 @@ class FixturesTab(BaseTab):
         # checked one REMOVES that membership from the whole selection.
         rows = self._selected_fixture_rows()
         selected = [self.config.fixtures[r] for r in rows]
-        assign_menu = menu.addMenu("Assign to group")
+        assign_menu = menu.addMenu(QCoreApplication.translate("FixturesTab", "Assign to group"))
         if len(rows) > 1:
-            assign_menu.setTitle(f"Assign {len(rows)} to group")
+            assign_menu.setTitle(QCoreApplication.translate("FixturesTab", "Assign {0} to group").format(len(rows)))
         for name in self.config.groups:
             act = assign_menu.addAction(name)
             act.setCheckable(True)
@@ -1691,11 +1728,11 @@ class FixturesTab(BaseTab):
                 lambda _checked, g=name: self._assign_selected_to_group(g))
         if self.config.groups:
             assign_menu.addSeparator()
-        new_group_action = assign_menu.addAction("New group...")
+        new_group_action = assign_menu.addAction(QCoreApplication.translate("FixturesTab", "New group..."))
         new_group_action.triggered.connect(self._assign_selected_to_new_group)
         # Ungroup clears the selection's whole membership list.
         assign_menu.addSeparator()
-        clear_action = assign_menu.addAction("Ungroup")
+        clear_action = assign_menu.addAction(QCoreApplication.translate("FixturesTab", "Ungroup"))
         clear_action.triggered.connect(
             lambda: self._assign_selected_to_group(""))
 
@@ -1705,7 +1742,7 @@ class FixturesTab(BaseTab):
         # meaningful for one multi-group fixture.
         if len(selected) == 1 and len(selected[0].groups) > 1:
             assign_menu.addSeparator()
-            primary_menu = assign_menu.addMenu("Make primary")
+            primary_menu = assign_menu.addMenu(QCoreApplication.translate("FixturesTab", "Make primary"))
             for name in selected[0].groups:
                 act = primary_menu.addAction(name)
                 act.setCheckable(True)
@@ -1733,14 +1770,14 @@ class FixturesTab(BaseTab):
                 self.config.fixtures[index].address = address
         if moves:
             self.update_from_config(force=True)
+            self._notify_main_window()
         if unresolved:
             names = ", ".join(
                 self.config.fixtures[i].name for i in unresolved
                 if 0 <= i < len(self.config.fixtures))
             QtWidgets.QMessageBox.warning(
-                self, "Addresses",
-                "No free address range fits these fixtures in their "
-                f"universe; they were left unchanged:\n{names}")
+                self, QCoreApplication.translate("FixturesTab", "Addresses"),
+                QCoreApplication.translate("FixturesTab", "No free address range fits these fixtures in their universe; they were left unchanged:\n{0}").format(names))
 
     def _assign_selected_to_group(self, group_name: str):
         """Toggle ``group_name`` membership on every selected fixture.
@@ -1752,8 +1789,7 @@ class FixturesTab(BaseTab):
         secondary). When every selected fixture already has the group,
         the click removes that membership instead (the menu entry shows
         checked in that state). "" is Ungroup: clears the whole
-        membership list. Always mutate `fixture.groups`; the compat
-        `fixture.group` setter would replace the list.
+        membership list. Always mutate `fixture.groups` in place.
         """
         rows = self._selected_fixture_rows()
         if not rows:
@@ -1792,7 +1828,7 @@ class FixturesTab(BaseTab):
         if not rows:
             return
         name, ok = QtWidgets.QInputDialog.getText(
-            self, "New Group", "Group name:")
+            self, QCoreApplication.translate("FixturesTab", "New Group"), QCoreApplication.translate("FixturesTab", "Group name:"))
         name = name.strip() if ok else ""
         if not name:
             return
@@ -1846,7 +1882,6 @@ class FixturesTab(BaseTab):
         for fixture in self.config.fixtures:
             if name in fixture.groups:
                 fixture.groups[:] = [g for g in fixture.groups if g != name]
-        self._manual_groups.discard(name)
         self.config.groups.pop(name, None)
         self.group_colors.pop(name, None)
         if self._selected_group == name:
@@ -1863,19 +1898,19 @@ class FixturesTab(BaseTab):
 
     def _show_group_context_menu(self, name: str, global_pos):
         menu = QtWidgets.QMenu(self)
-        add_action = menu.addAction("Add group...")
+        add_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Add group..."))
         add_action.triggered.connect(self._add_group)
-        duplicate_action = menu.addAction("Duplicate group")
+        duplicate_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Duplicate group"))
         duplicate_action.triggered.connect(
             lambda: self._duplicate_group(name))
-        delete_action = menu.addAction("Delete group")
+        delete_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Delete group"))
         delete_action.triggered.connect(
             lambda: self._delete_group(name))
         menu.addSeparator()
         # Deterministic topology (v1.5): the group's fixture order is
         # what Group:N targets and chases run along.
         group = self.config.groups.get(name)
-        spatial_action = menu.addAction("Order spatially (stage X, Y)")
+        spatial_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Order spatially (stage X, Y)"))
         spatial_action.setCheckable(True)
         spatial_action.setChecked(
             getattr(group, "order_mode", "manual") == "spatial")
@@ -1899,7 +1934,7 @@ class FixturesTab(BaseTab):
     def _show_groups_panel_menu(self, panel, pos):
         """Right-click on empty groups-panel space: offer Add group."""
         menu = QtWidgets.QMenu(self)
-        add_action = menu.addAction("Add group...")
+        add_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Add group..."))
         add_action.triggered.connect(self._add_group)
         menu.exec(panel.mapToGlobal(pos))
 
@@ -1942,8 +1977,7 @@ class FixturesTab(BaseTab):
 
         except Exception as e:
             user_warnings.warn(f"Adding the fixture failed: {e}", category="fixture-library")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Adding the fixture failed")
 
     def _find_next_available_address(self, channel_count: int) -> tuple:
         """Find the next available DMX address that can fit the given channel count.
@@ -1964,7 +1998,10 @@ class FixturesTab(BaseTab):
             used_addresses[universe].append((start, end))
 
         # Try to find space in existing universes first
+        dark = self.config.dark_universes()
         for universe in range(1, 17):
+            if universe in dark:
+                continue        # it would have no output
             if universe not in used_addresses:
                 # Empty universe, use address 1
                 return (universe, 1)
@@ -2054,7 +2091,7 @@ class FixturesTab(BaseTab):
             # Show loading dialog with animated progress bar
             # Run the slow operation in a thread so animation keeps moving
             loading_dialog = QtWidgets.QDialog(self)
-            loading_dialog.setWindowTitle("Loading Fixture")
+            loading_dialog.setWindowTitle(QCoreApplication.translate("FixturesTab", "Loading Fixture"))
             loading_dialog.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
             loading_dialog.setFixedSize(320, 100)
             loading_dialog.setWindowFlags(
@@ -2064,7 +2101,7 @@ class FixturesTab(BaseTab):
             layout = QtWidgets.QVBoxLayout(loading_dialog)
             layout.setContentsMargins(20, 15, 20, 15)
 
-            label = QtWidgets.QLabel(f"Loading {manufacturer} {model}...")
+            label = QtWidgets.QLabel(QCoreApplication.translate("FixturesTab", "Loading {0} {1}...").format(manufacturer, model))
             label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(label)
 
@@ -2109,7 +2146,7 @@ class FixturesTab(BaseTab):
         # Notify main window of changes
         self._notify_main_window()
 
-        print(f"Added {quantity}x fixture: {manufacturer} {model}")
+        logger.info(f"Added {quantity}x fixture: {manufacturer} {model}")
 
     def _remove_fixture(self):
         """Remove the selected fixture from the configuration."""
@@ -2118,6 +2155,7 @@ class FixturesTab(BaseTab):
             return
         self.config.fixtures.pop(row)
         self._update_groups()
+        self.config.ensure_universes_for_fixtures()
         self.update_from_config(force=True)
         self._notify_main_window()
 
@@ -2133,6 +2171,8 @@ class FixturesTab(BaseTab):
             Tuple of (universe, address) for the next free slot
         """
         max_address = 512
+        while universe in self.config.dark_universes():
+            universe += 1       # it would have no output
 
         # Collect all used address ranges in this universe
         used_ranges = []
@@ -2192,8 +2232,8 @@ class FixturesTab(BaseTab):
         if row < 0:
             QtWidgets.QMessageBox.warning(
                 self,
-                "No Selection",
-                "Please select a fixture to duplicate.",
+                QCoreApplication.translate("FixturesTab", "No Selection"),
+                QCoreApplication.translate("FixturesTab", "Please select a fixture to duplicate."),
                 QtWidgets.QMessageBox.StandardButton.Ok
             )
             return
@@ -2212,36 +2252,11 @@ class FixturesTab(BaseTab):
         # Generate unique copy name
         new_name = self._generate_unique_copy_name(original_fixture.name)
 
-        # Create duplicate
-        new_fixture = Fixture(
-            universe=new_universe,
-            address=new_address,
-            manufacturer=original_fixture.manufacturer,
-            model=original_fixture.model,
-            name=new_name,
-            # Full membership, not the compat `group=` keyword (which
-            # would keep only the primary group). Copy the list so the
-            # twins don't share one mutable membership.
-            groups=list(original_fixture.groups),
-            current_mode=original_fixture.current_mode,
-            available_modes=[
-                FixtureMode(name=mode.name, channels=mode.channels)
-                for mode in original_fixture.available_modes
-            ],
-            type=original_fixture.type,
-            x=original_fixture.x,
-            y=original_fixture.y,
-            z=original_fixture.z,
-            # Copy orientation settings
-            mounting=original_fixture.mounting,
-            yaw=original_fixture.yaw,
-            pitch=original_fixture.pitch,
-            roll=original_fixture.roll,
-            orientation_uses_group_default=original_fixture.orientation_uses_group_default,
-            z_uses_group_default=original_fixture.z_uses_group_default,
-            definition_source=original_fixture.definition_source,
-            gdtf_fixture_type_id=original_fixture.gdtf_fixture_type_id,
-        )
+        # A full copy, so no property can be forgotten.
+        new_fixture = copy.deepcopy(original_fixture)
+        new_fixture.name = new_name
+        new_fixture.universe = new_universe
+        new_fixture.address = new_address
 
         # Add to configuration
         self.config.fixtures.append(new_fixture)
@@ -2258,4 +2273,4 @@ class FixturesTab(BaseTab):
         # Notify main window of changes
         self._notify_main_window()
 
-        print(f"Duplicated fixture: {original_fixture.manufacturer} {original_fixture.model}")
+        logger.info(f"Duplicated fixture: {original_fixture.manufacturer} {original_fixture.model}")

@@ -27,7 +27,7 @@ Don't put a `QTableView::item` block in your stylesheet. Apply the equivalent vi
 - Grid → `table.setShowGrid(False)`.
 - Alternating rows → `table.setAlternatingRowColors(True)` and the table-level `alternate-background-color` property in QSS (which is fine — it's on `QTableView`, not `QTableView::item`).
 
-Both `resources/themes/dark.qss` and `light.qss` carry a comment explaining why the `::item` block is intentionally absent. **Don't re-add it.**
+`resources/themes/theme.qss.template` (the single stylesheet every theme renders through; themes are token dicts in `gui/theme_tokens.py`) carries a comment after the `QTableView` rule explaining why the `::item` block is intentionally absent. **Don't re-add it.**
 
 ### Why not just live with the override?
 
@@ -242,10 +242,10 @@ class StageView(QtWidgets.QGraphicsView):
 ```
 
 ```qss
-/* resources/themes/dark.qss */
+/* resources/themes/theme.qss.template ($...$ = tokens from gui/theme_tokens.py) */
 StageView {
-    qproperty-stageFillColor: #2d2d2e;
-    qproperty-fixtureTextColor: #e0e0e0;
+    qproperty-stageFillColor: $stage_fill$;
+    qproperty-fixtureTextColor: $text$;
     /* ... */
 }
 ```
@@ -300,6 +300,30 @@ def _theme_text_color(self):
   widget-background case but not for `drawBackground` (where the
   Python painter doesn't read QSS at all), and re-introduces the
   mess the modernization rework was supposed to eliminate.
+
+An inline sheet is also BAKED: `ThemeManager.apply` replaces the app
+stylesheet and re-polishes, but every widget-local sheet keeps the
+colours it was written with. Where a local sheet is unavoidable (it
+mixes a data colour with chrome), build it from tokens with
+`gui/theme_style.bind_style(widget, build)`, which re-runs the builder
+on every `StyleChange`; pure chrome goes into the template, keyed by
+objectName or a dynamic property. `tests/unit/test_theme_lint.py`
+rejects colour literals outside `gui/theme_tokens.py` (2026-11-22
+theme sweep).
+
+Two traps with bound sheets (2026-11-22 follow-up). Appending to a
+bound widget's `styleSheet()` is lost on the next switch, because the
+builder rebuilds the sheet without the suffix: extend the builder
+instead (`build = unbind_style(w)`, then bind `build(t) + suffix`; the
+orientation panel's +90 buttons). And a `StyleChange` handler must read
+the APPLIED theme (`active_tokens()` / `active_theme_name()`), never
+`ThemeManager.current()`: View > Theme applies before it persists, so
+the settings store still names the old theme while the handlers run
+(the Shows and Auto pane chevrons re-inked in the old colour).
+Caches of tokens in a tab (`self._tokens`, item brushes, line icons)
+need the tab's own `changeEvent` re-run; `tests/e2e/test_theme_switch.py`
+scans every sheet in the main window for the old theme's colours after
+a switch.
 
 ---
 
@@ -546,7 +570,7 @@ almost certainly leaking widget trees.
 - `gui/widgets/group_row_delegate.py` — strips `State_Selected` so the row tint survives selection
 - `gui/widgets/row_outline_table.py` — overlay-based row-selection outline that spans widget cells
 - `gui/widgets/modern_table.py` — `apply_modern_table_style` (the right way to set table visuals without `QTableView::item`); also centralises `setDefaultAlignment(AlignLeft|AlignVCenter)` so every table reads the same
-- `resources/themes/{dark,light}.qss` — comments mark where the `::item` rule used to live; `StageView { qproperty-* }` block lives near the bottom and shows the canonical theme-driven custom-paint pattern
+- `resources/themes/theme.qss.template` — a comment after the `QTableView` rule marks where the `::item` rule used to live; the `StageView { qproperty-* }` block lives near the bottom (colours come from the `stage_*` tokens in `gui/theme_tokens.py`) and shows the canonical theme-driven custom-paint pattern
 - `gui/tabs/fixtures_tab.py::_update_row_colors` — concrete example of per-row tinting that works around all three table gotchas at once
 - `gui/StageView.py` — five `pyqtProperty(QColor)` declarations + the `_on_theme_color_changed` helper that invalidates viewport + items in lockstep
 - `gui/tabs/stage_tab.py::_on_show_axes_changed` — canonical "every item changed, repaint each one" handler (gotcha #4)

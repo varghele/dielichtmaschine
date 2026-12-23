@@ -16,7 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from config.models import Configuration
 from utils.csv_table_import import (
-    FIELDS, REQUIRED_FIELDS, apply_mapping, build_fixtures, detect_delimiter,
+    FIELDS, apply_mapping, build_fixtures, detect_delimiter,
     guess_mapping, resolve_fixtures, sniff_csv,
 )
 
@@ -225,14 +225,14 @@ class TestBuildFixtures:
             ("Default", 1)]
         assert f.type == "PAR"
         assert (f.universe, f.address) == (1, 1)
-        assert f.group == ""
+        assert f.groups == []
         # No orientation in a venue sheet: group defaults stay in charge.
         assert f.orientation_uses_group_default is True
 
     def test_group_and_position_land_on_the_model(self):
         fixtures, _ = build_fixtures(self._records(
             group="Front Wash", position="FOH Truss"))
-        assert fixtures[0].group == "Front Wash"
+        assert fixtures[0].groups[0] == "Front Wash"
         assert fixtures[0].layer == "FOH Truss"
 
     def test_semicolon_group_cell_joins_every_group(self):
@@ -245,6 +245,33 @@ class TestBuildFixtures:
             universe="2", address="10.0"))
         assert errors == []
         assert (fixtures[0].universe, fixtures[0].address) == (2, 10)
+
+    @pytest.mark.parametrize("universe, address, expected", [
+        ("", "2.101", (2, 101)),
+        ("", "2,101", (2, 101)),
+        ("2", "2.101", (2, 101)),
+        ("", "1.001", (1, 1)),
+        ("3", "101,0", (3, 101)),
+        ("", "101.000", (1, 101)),
+    ])
+    def test_universe_dot_address(self, universe, address, expected):
+        fixtures, errors = build_fixtures(self._records(
+            universe=universe, address=address))
+        assert errors == []
+        assert [(f.universe, f.address) for f in fixtures] == [expected]
+
+    @pytest.mark.parametrize("universe, address", [
+        ("1", "2.101"),     # the two columns disagree
+        ("", "2.1"),        # 2.100 stored as a number, or address 1?
+        ("", "2.600"),
+        ("1.5", "10"),
+        ("", "inf"),
+    ])
+    def test_unclear_patch_is_a_row_error(self, universe, address):
+        fixtures, errors = build_fixtures(self._records(
+            universe=universe, address=address))
+        assert fixtures == []
+        assert len(errors) == 1 and errors[0].startswith("Row 1:")
 
     def test_missing_required_is_an_error_not_a_drop(self):
         fixtures, errors = build_fixtures(
@@ -315,7 +342,7 @@ class TestResolve:
         f = fixtures[0]
         assert report.is_resolved(f)
         assert f.address == 17
-        assert f.group == "Wäsche"
+        assert f.groups[0] == "Wäsche"
         assert f.layer == "Traverse Bühne"
         assert len(f.available_modes) == 3  # real .qxf modes, not synthesized
 

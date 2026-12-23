@@ -1,13 +1,16 @@
 # visualizer/artnet/listener.py
 # ArtNet UDP listener for receiving DMX data
 
+import logging
 import socket
 import struct
 import threading
 import time
-from typing import Dict, Optional, Callable
+from typing import Dict, Optional
 
 from PyQt6.QtCore import QObject, pyqtSignal
+
+logger = logging.getLogger(__name__)
 
 
 class ArtNetListener(QObject):
@@ -117,12 +120,12 @@ class ArtNetListener(QObject):
             self.listen_thread = threading.Thread(target=self._listen_loop, daemon=True)
             self.listen_thread.start()
 
-            print(f"ArtNet listener started on port {self.port}")
+            logger.info(f"ArtNet listener started on port {self.port}")
             return True
 
         except OSError as e:
             error_msg = f"Failed to start ArtNet listener: {e}"
-            print(error_msg)
+            logger.warning(error_msg, exc_info=True)
             self.error_occurred.emit(error_msg)
             return False
 
@@ -145,7 +148,7 @@ class ArtNetListener(QObject):
             self.is_receiving = False
             self.receiving_stopped.emit()
 
-        print("ArtNet listener stopped")
+        logger.info("ArtNet listener stopped")
 
     def _listen_loop(self):
         """Background thread: receive and parse ArtNet packets."""
@@ -272,53 +275,3 @@ class ArtNetListener(QObject):
         if not any_recent:
             self.is_receiving = False
             self.receiving_stopped.emit()
-
-    def get_dmx(self, universe: int) -> Optional[bytes]:
-        """
-        Get current DMX values for a universe.
-
-        Args:
-            universe: Universe number
-
-        Returns:
-            512 bytes of DMX data, or None if no data received
-        """
-        with self.dmx_lock:
-            return self.dmx_data.get(universe)
-
-    def get_channel(self, universe: int, channel: int) -> int:
-        """
-        Get a single DMX channel value.
-
-        Args:
-            universe: Universe number
-            channel: Channel number (1-512)
-
-        Returns:
-            Channel value (0-255), or 0 if no data
-        """
-        with self.dmx_lock:
-            data = self.dmx_data.get(universe)
-            if data and 1 <= channel <= 512:
-                return data[channel - 1]
-            return 0
-
-    def get_universes(self) -> list:
-        """Get list of universes that have received data."""
-        with self.dmx_lock:
-            return list(self.dmx_data.keys())
-
-    def get_statistics(self) -> dict:
-        """Get packet statistics."""
-        return {
-            'packets_received': self.packets_received,
-            'packets_invalid': self.packets_invalid,
-            'universes': len(self.dmx_data),
-            'is_receiving': self.is_receiving
-        }
-
-    def clear_data(self):
-        """Clear all stored DMX data."""
-        with self.dmx_lock:
-            self.dmx_data.clear()
-            self.last_receive_time.clear()

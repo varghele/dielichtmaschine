@@ -6,13 +6,14 @@ SectionAnalysis-compatible profile, and runs a groove+fill riff cycle
 that auto-generates lighting blocks matching the incoming sound.
 """
 
+import logging
 import time
 import threading
 import colorsys
 import numpy as np
 from collections import deque
-from dataclasses import dataclass, field
-from typing import Optional, Tuple, Dict, List, Set, Callable
+from dataclasses import dataclass
+from typing import Optional, Tuple, Dict, Set, Callable
 
 from audio.realtime_spectral import LiveFeatureFrame
 from audio.spectral_analysis import SectionAnalysis
@@ -22,7 +23,9 @@ from autogen.spatial import (
     assign_group_roles, get_gobo_prism_groups, ActivationRole,
 )
 from rudiments.block_converter import rudiment_to_dimmer_block, rudiment_to_movement_block
-from config.models import DimmerBlock, ColourBlock, MovementBlock, SpecialBlock, Configuration
+from config.models import ColourBlock, SpecialBlock, Configuration
+
+logger = logging.getLogger(__name__)
 
 
 # How many feature frames to keep (~86 frames/sec at 44100/512)
@@ -196,11 +199,6 @@ class AutoShowEngine:
     def is_fill(self) -> bool:
         with self._lock:
             return self._cycle.is_fill
-
-    @property
-    def current_groove_name(self) -> str:
-        with self._lock:
-            return self._cycle.groove_rudiment
 
     @property
     def cycle_bars(self) -> int:
@@ -456,7 +454,7 @@ class AutoShowEngine:
         try:
             callback(pending)
         except Exception:
-            pass
+            logger.debug("riffs-updated callback failed", exc_info=True)
 
     def _update_auto_color(self, profile: SectionAnalysis):
         """Generate color from spectral centroid."""
@@ -615,7 +613,8 @@ class AutoShowEngine:
                         lane_key, group.fixtures, movement_block, 'movement', bar_start,
                     )
                 except Exception:
-                    pass  # Not all movement rudiments may be registered
+                    logger.debug("Auto movement block could not start", exc_info=True)
+                    # Not all movement rudiments may be registered
 
     def _end_all_blocks(self):
         """Unregister all active blocks from DMXManager."""
@@ -627,6 +626,6 @@ class AutoShowEngine:
                 try:
                     self._dmx_manager.block_ended(lane_key, block_type)
                 except Exception:
-                    pass
+                    logger.debug("Auto block end failed", exc_info=True)
 
         self._active_lanes.clear()

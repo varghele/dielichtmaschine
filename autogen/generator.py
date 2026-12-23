@@ -12,34 +12,36 @@ Implements the algorithm from theory Section 5 (Steps 1-11):
 10-11. Generate blocks on timeline
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from config.models import (
-    Configuration, LightLane, LightBlock, DimmerBlock, ColourBlock,
-    MovementBlock, SpecialBlock, ShowPart,
+    Configuration, LightLane, LightBlock, ColourBlock,
+    SpecialBlock, ShowPart,
 )
 from timeline.song_structure import SongStructure
-from audio.spectral_analysis import analyze_song, SongAnalysis, SectionAnalysis
+from audio.spectral_analysis import analyze_song, SectionAnalysis
 from autogen.color_generator import (
     SongPalette, SectionColorAssignment,
     generate_palette_from_audio, assign_section_colors,
-    get_preset_palette,
 )
 from autogen.matcher import (
-    match_rudiments_to_section, select_groove_and_fill,
+    match_rudiments_to_section,
     select_rudiments_per_group, AutogenConfig,
 )
 from autogen.spatial import (
     classify_fixture_groups, apply_vocal_rule, compute_richness_weights,
-    get_gobo_prism_groups, GroupClassification, ensure_default_spots,
+    get_gobo_prism_groups, ensure_default_spots,
     ActivationRole, assign_group_roles,
 )
-from rudiments.registry import get_intensity_rudiments, get_movement_rudiments
+from rudiments.registry import get_intensity_rudiments
 from rudiments.block_converter import rudiment_to_dimmer_block, rudiment_to_movement_block
 from autogen.report import (
     GenerationReport, SectionReport, GroupSectionReport, MatchScoreEntry,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def generate_show(
@@ -82,7 +84,7 @@ def generate_show(
     spot_names = ensure_default_spots(config)
     group_classifications = classify_fixture_groups(config)
     if not group_classifications:
-        return []
+        return [], GenerationReport()
 
     # Step 3-7: Per-section rudiment selection and block generation
     section_rudiments: Dict[str, Dict[str, str]] = {}
@@ -98,7 +100,9 @@ def generate_show(
         )
 
     # Assign colors per section type
-    section_types = {p.name: p.name.lower().split()[0] for p in song_structure.parts}
+    # (a part's name may have been cleared)
+    section_types = {p.name: (p.name.lower().split() or ["generic"])[0]
+                     for p in song_structure.parts}
     section_color_assignments = assign_section_colors(song_palette, section_types)
 
     # Initialize generation report
@@ -107,6 +111,7 @@ def generate_show(
         from audio.spectral_analysis import compute_frame_features
         frame_features = compute_frame_features(audio_path)
     except Exception:
+        logger.debug("Frame features unavailable; generating without them", exc_info=True)
         frame_features = None
 
     report = GenerationReport(
@@ -136,11 +141,10 @@ def generate_show(
         lanes[group_name] = lane
 
     # Process each section
-    for part in song_structure.parts:
-        section = _find_section(analysis, part)
-        if section is None:
-            continue
-
+    # The analysis has one section per part, in order; the names may
+    # repeat (Verse, Chorus, Verse, Chorus).
+    for section_idx, (part, section) in enumerate(
+            zip(song_structure.parts, analysis.sections)):
         color_assignment = section_color_assignments.get(part.name)
         section_type = section_types.get(part.name, "generic")
 
@@ -171,7 +175,7 @@ def generate_show(
 
         # Quiet section override: very low relative energy → static/fade only
         is_quiet = relative_energy < 0.1
-        is_last_section = (song_structure.parts.index(part) == len(song_structure.parts) - 1)
+        is_last_section = (section_idx == len(song_structure.parts) - 1)
 
         # Select different groove+fill rudiments per fixture group (visual diversity)
         group_names = list(group_classifications.keys())
@@ -199,7 +203,6 @@ def generate_show(
         )
 
         # Select movement strategy for moving heads (using relative energy)
-        section_idx = song_structure.parts.index(part)
         movement = _select_movement_strategy(
             section, part.bpm, spot_names, section_idx, relative_energy
         )
@@ -305,6 +308,7 @@ def generate_show(
 
             _generate_section_blocks(
                 lane=lanes[group_name],
+                structure=song_structure,
                 part=part,
                 groove_name=groove_name,
                 fill_name=fill_name,
@@ -321,14 +325,6 @@ def generate_show(
         report.sections.append(section_report)
 
     return list(lanes.values()), report
-
-
-def _find_section(analysis: SongAnalysis, part: ShowPart) -> Optional[SectionAnalysis]:
-    """Find the SectionAnalysis matching a ShowPart by name."""
-    for section in analysis.sections:
-        if section.name == part.name:
-            return section
-    return None
 
 
 @dataclass
@@ -438,6 +434,7 @@ def _compute_effect_speed(bpm: float, section: SectionAnalysis, offset: int = 0)
 
 def _generate_section_blocks(
     lane: LightLane,
+    structure: SongStructure,
     part: ShowPart,
     groove_name: str,
     fill_name: str,
@@ -464,17 +461,6 @@ def _generate_section_blocks(
     if section_end <= section_start:
         return
 
-    # Parse time signature for beats per bar
-    beats_per_bar = 4  # Default
-    try:
-        sig_parts = part.signature.split('/')
-        beats_per_bar = int(sig_parts[0])
-    except (ValueError, IndexError, AttributeError):
-        pass
-
-    seconds_per_beat = 60.0 / part.bpm
-    seconds_per_bar = seconds_per_beat * beats_per_bar
-
     # Determine phrase structure from section bar count
     total_section_bars = part.num_bars
     phrase_bars = min(config.phrase_length_bars, total_section_bars)
@@ -488,12 +474,8 @@ def _generate_section_blocks(
         groove_bars = total_section_bars
         fill_bars = 0
 
-    groove_duration = groove_bars * seconds_per_bar
-    fill_duration = fill_bars * seconds_per_bar
-    phrase_duration = groove_duration + fill_duration
-
     # Calculate how many full phrases fit and handle remainder
-    if phrase_duration > 0:
+    if phrase_bars > 0:
         full_phrases = total_section_bars // phrase_bars
         remainder_bars = total_section_bars % phrase_bars
     else:
@@ -504,10 +486,14 @@ def _generate_section_blocks(
     emit_groove = role in (ActivationRole.FULL, ActivationRole.GROOVE_ONLY)
     emit_fill = role in (ActivationRole.FULL, ActivationRole.FILL_ONLY)
 
+    # Bar times come from the structure: it knows the meter and the bars
+    # of a gradual tempo change, so the phrases end with the section.
     current_time = section_start
+    current_bar = 0
     for _ in range(full_phrases):
         # Groove portion
-        groove_end = current_time + groove_duration
+        groove_end = current_time + structure.get_bars_duration(
+            part, current_bar, groove_bars)
         if emit_groove:
             _add_light_block(
                 lane, current_time, groove_end,
@@ -516,9 +502,10 @@ def _generate_section_blocks(
             )
 
         # Fill portion (if any)
-        if fill_duration > 0:
+        if fill_bars > 0:
             fill_start = groove_end
-            fill_end = fill_start + fill_duration
+            fill_end = fill_start + structure.get_bars_duration(
+                part, current_bar + groove_bars, fill_bars)
             if emit_fill:
                 _add_light_block(
                     lane, fill_start, fill_end,
@@ -528,11 +515,13 @@ def _generate_section_blocks(
             current_time = fill_end
         else:
             current_time = groove_end
+        current_bar += phrase_bars
 
     # Remainder bars — groove by definition (too short for groove + fill)
     # FILL_ONLY groups produce nothing here, which is correct
     if remainder_bars > 0 and emit_groove:
-        remainder_duration = remainder_bars * seconds_per_bar
+        remainder_duration = structure.get_bars_duration(
+            part, current_bar, remainder_bars)
         remainder_end = min(current_time + remainder_duration, section_end)
         _add_light_block(
             lane, current_time, remainder_end,

@@ -25,9 +25,7 @@ import glm
 
 from utils.fixture_capabilities import (
     CellArray,
-    CellSegment,
     Emitter,
-    HeadDescriptor,
     LaserVector,
     MultiHead,
     ParticlePlume,
@@ -240,19 +238,6 @@ def _compute_cell_offsets(
                 start_y + row * cell_h,
                 z,
             )
-
-
-def compute_cell_offsets(
-    emitter: CellArray,
-    body_dims_m: Tuple[float, float, float],
-) -> List[glm.vec3]:
-    """Public helper: list version of :func:`_compute_cell_offsets`.
-
-    Used by chassis geometries that need to position visible per-cell
-    emitter geometry at the same offsets the :class:`CellArrayRunner`
-    uses for its emissions.
-    """
-    return list(_compute_cell_offsets(emitter, body_dims_m))
 
 
 # ---------------------------------------------------------------------------

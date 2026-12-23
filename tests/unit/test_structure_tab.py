@@ -1,7 +1,7 @@
 # tests/unit/test_structure_tab.py
 """Structure tab (reference screen 05b): action strip with the
 directory chip, audio readout + AUTOGENERATE button; the song title
-row (condensed caps name, mono meta line, RENAME SONG / DELETE
+row (condensed caps name, mono meta line, RENAME / DELETE
 chips); song parts as colored cards with clickable transition chips;
 the master grid behind its 150px MASTER / AUDIO header column with a
 compact transport row; the 340px inspector on the right (S2c: SONG
@@ -209,7 +209,7 @@ class TestPartsStrip:
 
     def test_grid_hint_row(self, tab):
         # Sentence case survives (plain QLabel, not a caps MicroLabel).
-        assert tab.grid_hint.text().startswith("Every downstream feature")
+        assert tab.grid_hint.text().startswith("Blocks, riffs and")
         assert tab.grid_hint.property("role") == "micro"
 
 
@@ -250,11 +250,11 @@ class TestStrips:
         tab.current_show.timeline_data.audio_file_path = "neon_ruinen.wav"
         tab._autogen_report = _Report()
         tab._update_audio_readout()
-        assert tab.audio_status.text() == "ANALYZED"
+        assert tab.audio_status.text() == "ANALYSED"
         assert THEMES["dark"]["success"] in tab.audio_status.styleSheet()
 
     def test_autogen_button_caps_label(self, tab):
-        assert tab.autogen_btn.text() == "AUTOGENERATE SONG..."
+        assert tab.autogen_btn.text() == "AUTOGEN"
 
 
 # ---------------------------------------------------------------------------
@@ -354,7 +354,7 @@ class TestSelection:
             assert row.isHidden()
         assert not tab.analysis_empty_hint.isHidden()
         assert tab.analysis_empty_hint.text() == \
-            "No analysis yet · runs with autogen"
+            "No analysis yet · runs with Autogenerate"
 
     def test_analysis_rows_render_report_values(self, tab):
         class _Section:
@@ -939,12 +939,12 @@ class TestRailTextHelpers:
         assert song_edge_color("X", song).lower() == "#4ecbd4"
 
     def test_song_edge_color_falls_back_to_stable_palette_pick(self):
-        from gui.tabs.structure_tab import song_edge_color, \
-            SONG_COLOR_PALETTE
+        from gui.group_palette import GROUP_PALETTE
+        from gui.tabs.structure_tab import song_edge_color
 
         empty = Song(name="X", parts=[], effects=[], timeline_data=None)
         color = song_edge_color("X", empty)
-        assert color in SONG_COLOR_PALETTE
+        assert color in GROUP_PALETTE
         assert color == song_edge_color("X", None)     # name-stable
         assert song_edge_color("X") == song_edge_color("X")
 

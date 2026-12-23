@@ -14,8 +14,6 @@ from __future__ import annotations
 import os
 from unittest.mock import patch
 
-import pytest
-
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
@@ -240,7 +238,7 @@ class TestContextMenu:
                     "texts", [act.text() for act in menu.actions()]))
             tab._show_card_context_menu(2, QPoint(0, 0))
             assert tab._selected_id == 2      # right-click selected the card
-            assert captured["texts"] == ["Add Universe", "Remove Universe"]
+            assert captured["texts"] == ["Add Universe", "Delete Universe"]
         finally:
             tab.deleteLater()
 
@@ -268,7 +266,7 @@ class TestContextMenu:
         try:
             def fake_exec(menu, *a, **k):
                 for act in menu.actions():
-                    if act.text() == "Remove Universe":
+                    if act.text() == "Delete Universe":
                         act.trigger()
             monkeypatch.setattr(QtWidgets.QMenu, "exec", fake_exec)
             tab._exec_universe_menu(QPoint(0, 0), 2)
@@ -366,7 +364,12 @@ class TestRemoveConfirmation:
                                 staticmethod(no))
             tab._remove_universe_by_id(2)
             assert sorted(tab.config.universes) == [1, 2]  # kept
-            assert "patched" in asked["text"]
+            assert asked["text"].startswith(
+                "Universe 2 still has 1 fixture patched to it.")
+            tab.config.fixtures.append(_patch_fixture(2, 20))
+            tab._remove_universe_by_id(2)
+            assert asked["text"].startswith(
+                "Universe 2 still has 2 fixtures patched to it.")
         finally:
             tab.deleteLater()
 
@@ -486,13 +489,6 @@ class TestReferenceChrome:
 
 
 class TestContract:
-    def test_toolbar_width_constant_still_exported(self):
-        """FixturesTab and StageTab import TOOLBAR_BTN_WIDTH from here."""
-        from gui.tabs.configuration_tab import (
-            TOOLBAR_BTN_SIZE, TOOLBAR_BTN_WIDTH,
-        )
-        assert TOOLBAR_BTN_WIDTH == TOOLBAR_BTN_SIZE == 40
-
     def test_update_from_config_rebuilds_after_external_change(self, qapp):
         from config.models import Universe
         tab = _make_tab(qapp, ("ArtNet",))

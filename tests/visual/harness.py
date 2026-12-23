@@ -131,6 +131,62 @@ def assert_text_not_clipped(button, *, min_edge_margin: int = 1,
     )
 
 
+def cut_off_buttons(root) -> list:
+    """What is wrong with the visible text buttons below ``root``: too
+    narrow or too flat for the text, or cut off by the widget around it.
+
+    Measured, not rendered, so nothing has to be listed: the width against
+    the button's own size hint (which knows the bold of a checked one), the
+    height of the ink against the room inside border and padding. A button
+    in a scroll area may be scrolled out of view, not cut by its parents
+    inside it, and only in a direction that has a scroll bar. An icon-only
+    button has no text to lose."""
+    from PyQt6.QtCore import QPoint, QRect, Qt
+    from PyQt6.QtWidgets import (QAbstractScrollArea, QPushButton, QStyle,
+                                 QStyleOptionButton)
+    found = []
+    for button in root.findChildren(QPushButton):
+        text = button.text().replace("&", "")
+        if not button.isVisible() or not text.strip():
+            continue
+        button.ensurePolished()
+        problems = []
+        need = button.sizeHint().width()
+        if button.width() < need:
+            problems.append(f"{button.width()} px wide, needs {need}")
+        option = QStyleOptionButton()
+        option.initFrom(button)
+        room = button.style().subElementRect(
+            QStyle.SubElement.SE_PushButtonContents, option, button).height()
+        ink = QFontMetrics(button.font()).tightBoundingRect(text).height()
+        if room < ink:
+            problems.append(f"{room} px high inside, needs {ink}")
+        parent = button.parentWidget()
+        while parent is not None and parent is not root.parentWidget():
+            area = QRect(button.mapTo(parent, QPoint(0, 0)), button.size())
+            if isinstance(parent.parentWidget(), QAbstractScrollArea):
+                # The viewport: rows above and below it can be scrolled to,
+                # columns only when there is a bar for them.
+                if (parent.parentWidget().horizontalScrollBarPolicy()
+                        == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+                        and (area.left() < 0
+                             or area.right() >= parent.width())):
+                    problems.append("wider than its scroll area")
+                break
+            if not parent.rect().contains(area):
+                problems.append(f"cut off by {type(parent).__name__} "
+                                f"{parent.objectName()!r}")
+                break
+            parent = parent.parentWidget()
+        if problems:
+            found.append(f"{text!r}: {', '.join(problems)}")
+    return found
+
+
+#: For the message of an assertion on :func:`cut_off_buttons`.
+CUT_OFF = 'docs/design/GUIDE.md, "Buttons": a button shows its whole text.'
+
+
 def compare_to_golden(image: QImage, name: str, *,
                       channel_tolerance: int = 25,
                       max_diff_fraction: float = 0.01) -> None:

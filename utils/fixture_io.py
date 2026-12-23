@@ -21,8 +21,8 @@ Two formats, mirroring utils/show_io.py's CSV/YAML split:
 - **JSON** (.json): full fidelity. Fixture definitions (manufacturer,
   model, type, modes) are deduplicated into a ``definitions`` list that
   fixtures reference by index, group metadata (color, defaults, lighting
-  role) is preserved, and the group-default override flags survive the
-  round-trip exactly.
+  role) is preserved, and the group-default override flags, the pan/tilt
+  invert flags and the venue calibration survive the round-trip exactly.
 
 Neither read function touches the QLC+ fixture library; CSV rows fall back
 to a single synthesized mode. Call ``resolve_modes_from_library`` afterwards
@@ -36,6 +36,7 @@ from typing import Dict, List, Optional, Tuple
 
 from config.models import (
     Fixture, FixtureGroup, FixtureMode, StageLayer, primary_group,
+    primary_group_name,
 )
 from utils.dmx_conflicts import fixture_channel_count
 
@@ -109,7 +110,7 @@ def write_fixture_list_csv(path: str, config) -> None:
                 'channels': fixture_channel_count(fixture),
                 'universe': fixture.universe,
                 'address': fixture.address,
-                'group': fixture.group,
+                'group': primary_group_name(fixture),
                 'groups': GROUPS_SEPARATOR.join(fixture.groups),
                 'layer': fixture.layer,
                 'x': fixture.x,
@@ -203,10 +204,10 @@ def write_fixture_list_json(path: str, config) -> None:
             'mode': fixture.current_mode,
             'universe': fixture.universe,
             'address': fixture.address,
-            # Dual-write: `groups` is the source of truth, the legacy
-            # single `group` (= primary) keeps older builds importing
-            # the file (removal is multi-group plan stage 5).
-            'group': fixture.group,
+            # `groups` is the source of truth; the single `group`
+            # (= primary) stays in the interchange file so older builds
+            # and external tools keep importing it unchanged.
+            'group': primary_group_name(fixture),
             'groups': list(fixture.groups),
             'layer': fixture.layer,
             'x': fixture.x,
@@ -218,6 +219,9 @@ def write_fixture_list_json(path: str, config) -> None:
             'roll': fixture.roll,
             'orientation_uses_group_default': fixture.orientation_uses_group_default,
             'z_uses_group_default': fixture.z_uses_group_default,
+            'invert_pan': fixture.invert_pan,
+            'invert_tilt': fixture.invert_tilt,
+            'calibration': dict(fixture.calibration),
         })
 
     groups = {
@@ -287,6 +291,9 @@ def read_fixture_list_json(path: str) -> Tuple[List[Fixture], Dict[str, dict], L
                 orientation_uses_group_default=bool(
                     fd.get('orientation_uses_group_default', True)),
                 z_uses_group_default=bool(fd.get('z_uses_group_default', True)),
+                invert_pan=bool(fd.get('invert_pan', False)),
+                invert_tilt=bool(fd.get('invert_tilt', False)),
+                calibration=dict(fd.get('calibration') or {}),
                 definition_source=definition.get('source', 'qxf'),
                 gdtf_fixture_type_id=definition.get('gdtf_fixture_type_id'),
             ))
@@ -456,6 +463,7 @@ def apply_fixture_list(config, fixtures: List[Fixture],
         config.fixtures = []
         config.groups = {}
         config.stage_layers = []
+        config.removed_universes = []   # nothing is left on them
 
     existing_names = {f.name for f in config.fixtures}
     for fixture in fixtures:
@@ -492,6 +500,11 @@ def apply_fixture_list(config, fixtures: List[Fixture],
                         setattr(group, key, value)
                 config.groups[group_name] = group
             config.groups[group_name].fixtures.append(fixture)
+
+    # Groups that were waiting for fixtures stay (replace: none left).
+    for name, group in old_groups.items():
+        if not group.fixtures:
+            config.groups.setdefault(name, group)
 
     # Canonical topology: imported groups keep their import order
     # (manual mode) but snapshot it; pre-existing groups re-apply

@@ -6,12 +6,17 @@ but operates on streaming audio chunks from a ring buffer.
 Uses pure numpy in the hot path — no librosa dependency at runtime.
 """
 
+import logging
 import numpy as np
 import threading
 import time
 from dataclasses import dataclass
 from typing import Callable, List, Optional
 from .ring_buffer import AudioRingBuffer
+
+from utils.app_logging import warn_once
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -98,11 +103,6 @@ class _EMANormalizer:
             return 0.5  # No useful range yet — keep meters quiet.
 
         return float(np.clip((value - self._running_min) / span, 0.0, 1.0))
-
-    def set_range(self, min_val: float, max_val: float):
-        """Pre-set normalization range (e.g. from offline analysis)."""
-        self._running_min = min_val
-        self._running_max = max_val
 
 
 class _OutputSmoother:
@@ -295,7 +295,7 @@ class RealtimeSpectralAnalyzer:
         """Subscribe to feature updates.
 
         Callbacks are called on the analysis thread. For Qt thread safety,
-        use LiveFeatureBridge instead.
+        use LiveFeatureBridge (gui/live_feature_bridge.py) instead.
         """
         with self._callbacks_lock:
             if callback not in self._callbacks:
@@ -306,21 +306,6 @@ class RealtimeSpectralAnalyzer:
         with self._callbacks_lock:
             if callback in self._callbacks:
                 self._callbacks.remove(callback)
-
-    def set_calibration_range(self, metric: str, min_val: float, max_val: float) -> None:
-        """Pre-set normalization range for a metric.
-
-        Useful when offline analysis results are available to seed
-        the normalizer with known dynamic ranges.
-
-        Args:
-            metric: One of 'flux', 'transient', 'richness', 'vocal', 'centroid', 'rms', 'contrast'
-            min_val: Minimum expected raw value
-            max_val: Maximum expected raw value
-        """
-        normalizer = getattr(self, f'_norm_{metric}', None)
-        if normalizer:
-            normalizer.set_range(min_val, max_val)
 
     def _reset_state(self):
         """Reset internal state for a fresh start."""
@@ -436,7 +421,7 @@ class RealtimeSpectralAnalyzer:
                         try:
                             cb(frame)
                         except Exception as e:
-                            print(f"Error in spectral callback: {e}")
+                            warn_once(logger, "realtime_spectral.callback", "Error in spectral callback: %s", e)
 
     def _compute_frame(self) -> Optional[LiveFeatureFrame]:
         """Compute all 7 features for the current sliding window."""

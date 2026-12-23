@@ -1,6 +1,7 @@
 # visualizer/renderer/fixtures.py
 # Fixture rendering for the 3D visualizer
 
+import logging
 import math
 import os
 import numpy as np
@@ -10,6 +11,10 @@ from typing import Dict, List, Any, Optional, Tuple
 from abc import ABC, abstractmethod
 
 from utils.geometry import GeometryBuilder
+
+from utils.app_logging import warn_once
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -536,7 +541,7 @@ class FixtureRenderer(ABC):
         self.vbo: Optional[moderngl.Buffer] = None
         self.nbo: Optional[moderngl.Buffer] = None
 
-        # Beam resources (optional, created by _create_glow_beam)
+        # Beam resources (optional, created by subclasses)
         self.beam_program: Optional[moderngl.Program] = None
         self.beam_vao: Optional[moderngl.VertexArray] = None
         self.beam_vbo: Optional[moderngl.Buffer] = None
@@ -625,86 +630,6 @@ class FixtureRenderer(ABC):
         """Get current dimmer value (0-1 range)."""
         # Default to 0 (off) when no DMX received, not 255
         return self.dmx_values.get('dimmer', 0) / 255.0
-
-    def _create_glow_beam(self, beam_length: float = 0.8, beam_angle: float = 40.0):
-        """
-        Create a short glow beam for non-moving-head fixtures.
-
-        Args:
-            beam_length: Length of the beam in meters (default 0.8m - short glow)
-            beam_angle: Beam spread angle in degrees (default 40 - wide spread)
-        """
-        # Create beam shader program
-        self.beam_program = self.ctx.program(
-            vertex_shader=BEAM_VERTEX_SHADER,
-            fragment_shader=BEAM_FRAGMENT_SHADER
-        )
-
-        # Calculate beam radius at end based on angle
-        beam_radius = beam_length * math.tan(math.radians(beam_angle / 2))
-
-        beam_verts, beam_alphas = GeometryBuilder.create_beam_cone(
-            beam_radius, beam_length, segments=16
-        )
-
-        self.beam_vbo = self.ctx.buffer(beam_verts.tobytes())
-        self.beam_abo = self.ctx.buffer(beam_alphas.tobytes())
-
-        self.beam_vao = self.ctx.vertex_array(
-            self.beam_program,
-            [
-                (self.beam_vbo, '3f', 'in_position'),
-                (self.beam_abo, '1f', 'in_alpha'),
-            ]
-        )
-        self.beam_vertex_count = len(beam_verts) // 3
-
-    def _render_glow_beam(self, mvp: glm.mat4, model: glm.mat4,
-                          color: Tuple[float, float, float], dimmer: float,
-                          beam_offset_z: float = 0.0):
-        """
-        Render a short glow beam.
-
-        Args:
-            mvp: View-projection matrix
-            model: Model matrix for the fixture
-            color: RGB color tuple (0-1 range)
-            dimmer: Dimmer value (0-1 range)
-            beam_offset_z: Offset along Z axis to position beam at lens
-        """
-        if not self.beam_vao or dimmer < 0.01:
-            return
-
-        try:
-            # Offset beam to start at lens position
-            beam_offset = glm.translate(glm.mat4(1.0), glm.vec3(0, 0, beam_offset_z))
-            beam_model = model * beam_offset
-
-            beam_mvp = mvp * beam_model
-            mvp_bytes = np.array([x for col in beam_mvp.to_list() for x in col], dtype='f4').tobytes()
-
-            # Enable additive blending
-            self.ctx.enable(moderngl.BLEND)
-            self.ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE)
-            self.ctx.depth_mask = False
-
-            self.beam_program['mvp'].write(mvp_bytes)
-            self.beam_program['beam_color'].value = color
-            self.beam_program['beam_intensity'].value = dimmer * self.brightness_scale
-
-            self.beam_vao.render(moderngl.TRIANGLES)
-
-            # Restore state
-            self.ctx.depth_mask = True
-            self.ctx.disable(moderngl.BLEND)
-
-        except Exception as e:
-            # Restore state on error
-            try:
-                self.ctx.depth_mask = True
-                self.ctx.disable(moderngl.BLEND)
-            except:
-                pass
 
     @abstractmethod
     def render(self, mvp: glm.mat4):
@@ -1941,7 +1866,7 @@ class MovingHeadRenderer(FixtureRenderer):
                 self._color_log_count = 0
             if self._color_log_count < 3 and color_wheel_value > 0:
                 self._color_log_count += 1
-                print(f"MH {self.name}: color_wheel DMX={color_wheel_value} -> RGB={wheel_color}")
+                logger.debug(f"MH {self.name}: color_wheel DMX={color_wheel_value} -> RGB={wheel_color}")
             return wheel_color
 
         # If still no color from wheel (no wheel data), use white as fallback
@@ -2705,14 +2630,12 @@ class MovingHeadRenderer(FixtureRenderer):
             self.ctx.disable(moderngl.BLEND)
 
         except Exception as e:
-            print(f"Error rendering beam: {e}")
-            import traceback
-            traceback.print_exc()
+            warn_once(logger, f"moving_head.beam.{self.name}", "Error rendering beam for %s: %s", self.name, e)
             # Try to restore state on error
             try:
                 self.ctx.depth_mask = True
                 self.ctx.disable(moderngl.BLEND)
-            except:
+            except Exception:
                 pass
 
     def _calculate_prism_floor_intersection(self, prism_offset_angle: float, prism_tilt: float
@@ -2903,15 +2826,13 @@ class MovingHeadRenderer(FixtureRenderer):
             self.ctx.disable(moderngl.BLEND)
 
         except Exception as e:
-            print(f"Error rendering floor projection: {e}")
-            import traceback
-            traceback.print_exc()
+            warn_once(logger, f"moving_head.floor_projection.{self.name}", "Error rendering floor projection for %s: %s", self.name, e)
             # Try to restore state on error
             try:
                 self.ctx.enable(moderngl.DEPTH_TEST)
                 self.ctx.depth_mask = True
                 self.ctx.disable(moderngl.BLEND)
-            except:
+            except Exception:
                 pass
 
     def release(self):
@@ -3602,7 +3523,7 @@ def _detect_capabilities_from_payload(fixture_data: Dict[str, Any]):
     try:
         return get_capabilities_for_fixture(_CapsLookupProxy(mfr, model, mode))
     except Exception as e:  # pragma: no cover — environment / QXF issue
-        print(f"Capability re-detection failed for {mfr}/{model}: {e}")
+        logger.warning(f"Capability re-detection failed for {mfr}/{model}: {e}", exc_info=True)
         return None
 
 
@@ -3618,6 +3539,7 @@ class FixtureManager:
         """
         self.ctx = ctx
         self.fixtures: Dict[str, FixtureRenderer] = {}
+        self._built_from: Dict[str, Dict[str, Any]] = {}
 
     def update_fixtures(self, fixtures_data: List[Dict[str, Any]]):
         """
@@ -3626,40 +3548,41 @@ class FixtureManager:
         Args:
             fixtures_data: List of fixture dictionaries from TCP
         """
-        # Track which fixtures we've seen
-        seen_fixtures = set()
-
+        # Fixtures may share a name: the second one gets a key of its own.
+        counts: Dict[str, int] = {}
+        keyed = []
         for fixture_data in fixtures_data:
             name = fixture_data.get('name', '')
             if not name:
                 continue
+            counts[name] = counts.get(name, 0) + 1
+            keyed.append((name + "\0" * (counts[name] - 1), fixture_data))
 
+        # Track which fixtures we've seen
+        seen_fixtures = set()
+
+        for name, fixture_data in keyed:
             seen_fixtures.add(name)
 
-            # Check if fixture already exists
+            # A renderer keeps the patch, model and pose it was built
+            # with: rebuild it when any of that changed, and only then.
+            # The capabilities follow from the model and mode, and the
+            # wire number is the receiver's business.
+            built_from = {k: v for k, v in fixture_data.items()
+                          if k not in ('capabilities', 'artnet_universe')}
             if name in self.fixtures:
-                existing = self.fixtures[name]
-                # Check if fixture has changed significantly
-                new_orientation = fixture_data.get('orientation', {})
-                orientation_changed = (
-                    existing.mounting != new_orientation.get('mounting', 'hanging') or
-                    existing.yaw != new_orientation.get('yaw', 0.0) or
-                    existing.pitch != new_orientation.get('pitch', 0.0) or
-                    existing.roll != new_orientation.get('roll', 0.0)
-                )
-                if existing.position != fixture_data.get('position') or orientation_changed:
-                    # Recreate fixture
-                    existing.release()
-                    self.fixtures[name] = self._create_fixture(fixture_data)
-            else:
-                # Create new fixture
-                self.fixtures[name] = self._create_fixture(fixture_data)
+                if self._built_from.get(name) == built_from:
+                    continue
+                self.fixtures[name].release()
+            self.fixtures[name] = self._create_fixture(fixture_data)
+            self._built_from[name] = built_from
 
         # Remove fixtures that no longer exist
         for name in list(self.fixtures.keys()):
             if name not in seen_fixtures:
                 self.fixtures[name].release()
                 del self.fixtures[name]
+                self._built_from.pop(name, None)
 
         # Normalize brightness based on estimated lumens
         max_lumens = 0.0
@@ -3669,15 +3592,14 @@ class FixtureManager:
                 max_lumens = lumens
 
         if max_lumens > 0:
-            for fixture_data in fixtures_data:
-                name = fixture_data.get('name', '')
+            for name, fixture_data in keyed:
                 if name in self.fixtures:
                     lumens = fixture_data.get('lumens', 10000.0)
                     # Use sqrt compression to prevent extreme dimming of low-wattage fixtures
                     self.fixtures[name].brightness_scale = math.sqrt(lumens / max_lumens)
-                    print(f"  Brightness: {name} = {lumens:.0f} lm -> scale {self.fixtures[name].brightness_scale:.2f}")
+                    logger.debug(f"  Brightness: {name} = {lumens:.0f} lm -> scale {self.fixtures[name].brightness_scale:.2f}")
 
-        print(f"FixtureManager: {len(self.fixtures)} fixtures loaded")
+        logger.info(f"FixtureManager: {len(self.fixtures)} fixtures loaded")
         for name, fix in self.fixtures.items():
             extra_info = ""
             if isinstance(fix, MovingHeadRenderer):
@@ -3689,7 +3611,7 @@ class FixtureManager:
                 color_ch = [k for k, v in ch_map.items() if v == 'color_wheel']
                 cw_count = len(fix.color_wheel) if hasattr(fix, 'color_wheel') else 0
                 extra_info = f", pan={pan_ch}, tilt={tilt_ch}, dim={dimmer_ch}, color={color_ch}, wheel_colors={cw_count}"
-            print(f"  - {name}: type={fix.__class__.__name__}, U{fix.universe}@{fix.address}{extra_info}")
+            logger.debug(f"  - {name}: type={fix.__class__.__name__}, U{fix.universe}@{fix.address}{extra_info}")
 
     def _create_fixture(self, fixture_data: Dict[str, Any]):
         """
@@ -3758,7 +3680,7 @@ class FixtureManager:
             self._dmx_log_count += 1
             # Show first 20 channels
             ch_preview = [dmx_data[i] for i in range(min(20, len(dmx_data)))]
-            print(f"DMX U{universe}: {updated_count} fixtures, ch1-20: {ch_preview}")
+            logger.debug(f"DMX U{universe}: {updated_count} fixtures, ch1-20: {ch_preview}")
 
     def render(self, mvp: glm.mat4):
         """
@@ -3795,10 +3717,6 @@ class FixtureManager:
         # Legacy fixtures keep their old chassis-then-beam single pass.
         for fixture in single_pass:
             fixture.render(mvp)
-
-    def get_fixture(self, name: str) -> Optional[FixtureRenderer]:
-        """Get fixture by name."""
-        return self.fixtures.get(name)
 
     def release(self):
         """Release all GPU resources."""

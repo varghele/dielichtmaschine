@@ -135,7 +135,8 @@ class TestSparkleChaser:
 
     def _build(self):
         import xml.etree.ElementTree as ET
-        fixtures = [(i, SimpleNamespace(channel=i)) for i in range(12)]
+        fixtures = [(i, SimpleNamespace(
+            channel=i, manufacturer="", model="")) for i in range(12)]
         engine = ET.Element("Engine")
         create_sparkle_chaser(engine, 1, fixtures, {}, {})
         return ET.tostring(engine)

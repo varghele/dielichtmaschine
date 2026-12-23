@@ -6,34 +6,28 @@ from PyQt6.QtWidgets import (QDialog, QButtonGroup, QVBoxLayout, QHBoxLayout, QF
                              QGroupBox, QSlider, QSpinBox, QLabel,
                              QDialogButtonBox, QWidget, QPushButton,
                              QComboBox, QFrame, QGridLayout, QLineEdit,
-                             QScrollArea)
-from PyQt6.QtCore import Qt
+                             QScrollArea, QSizePolicy)
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 from PyQt6.QtGui import QColor
 from config.models import ColourBlock
+from gui.dialog_buttons import dialog_buttons
 from gui.typography import mono_font
+from gui.theme_style import active_tokens, ink_on
 
-#: role combo sentinel labels (v1.5 palette roles)
-LITERAL_LABEL = "Literal colour (no role)"
-NEW_ROLE_LABEL = "New role..."
+#: role combo sentinel labels (v1.5 palette roles). English sources,
+#: translated where shown; the combo's itemData is the key ("" literal,
+#: None new role), never the text.
+LITERAL_LABEL = QT_TRANSLATE_NOOP("ColourBlockDialog",
+                                  "Literal colour (no role)")
+NEW_ROLE_LABEL = QT_TRANSLATE_NOOP("ColourBlockDialog", "New role...")
 
 
-def _active_tokens() -> dict:
-    """Token dict of the theme currently applied to the app.
-
-    Same stylesheet sniff as gui/tabs/stage_tab.py: the light theme's
-    window color only ever appears in the light stylesheet. The colour
-    swatches below are *data* colors (the user's chosen colour), so only
-    their neutral chrome (borders) is sourced from the theme.
-    """
-    from PyQt6.QtWidgets import QApplication
-    from gui.theme_tokens import THEMES
-
-    app = QApplication.instance()
-    qss = app.styleSheet() if app is not None else ""
-    light = THEMES.get("light")
-    if light is not None and light["window"] in qss:
-        return light
-    return THEMES["dark"]
+def rgbw_color(r: int, g: int, b: int, w: int) -> QColor:
+    """How an RGBW value looks: the white channel lifts the RGB mix
+    towards white."""
+    factor = w / 255.0
+    return QColor(*(min(255, int(c + (255 - c) * factor))
+                    for c in (r, g, b)))
 
 
 class ColorPreviewWidget(QFrame):
@@ -43,7 +37,9 @@ class ColorPreviewWidget(QFrame):
         super().__init__(parent)
         self.setMinimumHeight(60)
         self.setFrameShape(QFrame.Shape.Box)
-        self._border = _active_tokens()["border"]
+        # Read once: only ever inside a modal dialog (exec'd), so no
+        # theme switch can happen while it is open.
+        self._border = active_tokens()["border"]
         self.setStyleSheet(
             f"background-color: #000000; border: 1px solid {self._border};")
         self._color = QColor(0, 0, 0)
@@ -71,11 +67,13 @@ class ColorPresetButton(QPushButton):
         self.color_value = color
         self.setFixedHeight(35)
         self.setMinimumWidth(70)
-        tokens = _active_tokens()
+        # Read once: only ever inside a modal dialog (exec'd), so no
+        # theme switch can happen while it is open.
+        tokens = active_tokens()
         border = tokens["border"]
         accent = tokens["accent"]
         # Set button style with the color
-        text_color = "#000000" if color.lightness() > 128 else "#ffffff"
+        text_color = ink_on(color)
         self.setStyleSheet(f"""
             QPushButton {{
                 background-color: {color.name()};
@@ -106,15 +104,17 @@ class PaletteEditorDialog(QDialog):
     def __init__(self, song, parent=None):
         super().__init__(parent)
         self.song = song
-        self.setWindowTitle("Edit Palette")
+        self.setWindowTitle(QCoreApplication.translate("ColourBlockDialog", "Edit Palette"))
         self.setMinimumWidth(380)
         self._rows = []   # (name_edit, swatch_btn, remove_btn, container)
 
         layout = QVBoxLayout(self)
         hint = QLabel(
-            "Roles resolve to colours per song. Blocks tagged with a "
-            "role re-resolve when the palette changes; literal blocks "
-            "are never touched.")
+            QCoreApplication.translate(
+                "ColourBlockDialog",
+                "Roles resolve to colours per song. Blocks tagged with a "
+                "role re-resolve when the palette changes; literal blocks "
+                "are never touched."))
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
@@ -122,16 +122,12 @@ class PaletteEditorDialog(QDialog):
         self._rows_layout.setSpacing(4)
         layout.addLayout(self._rows_layout)
 
-        add_btn = QPushButton("Add Role")
+        add_btn = QPushButton(QCoreApplication.translate("ColourBlockDialog", "Add role"))
         add_btn.clicked.connect(lambda: self.add_role("", (255, 255, 255)))
         layout.addWidget(add_btn)
         layout.addStretch()
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok
-            | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons = dialog_buttons(self)
         layout.addWidget(buttons)
 
         for role, rgb in (song.palette or {}).items():
@@ -147,7 +143,9 @@ class PaletteEditorDialog(QDialog):
         row.setSpacing(6)
 
         name_edit = QLineEdit(name)
-        name_edit.setPlaceholderText("role name (e.g. primary)")
+        name_edit.setPlaceholderText(QCoreApplication.translate(
+            "ColourBlockDialog",
+            "role name (e.g. primary)"))
         row.addWidget(name_edit, 1)
 
         swatch = QPushButton()
@@ -156,7 +154,8 @@ class PaletteEditorDialog(QDialog):
                                self._pick_colour(c))
         row.addWidget(swatch)
 
-        remove = QPushButton("Remove")
+        remove = QPushButton(QCoreApplication.translate("ColourBlockDialog", "Delete"))
+        remove.setProperty("role", "destructive-outline")
         remove.clicked.connect(lambda _=False, c=container:
                                self._remove_row(c))
         row.addWidget(remove)
@@ -168,7 +167,9 @@ class PaletteEditorDialog(QDialog):
 
     def _set_swatch(self, swatch: QPushButton, rgb: tuple) -> None:
         swatch.rgb = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
-        border = _active_tokens()["border"]
+        # Read once: only ever inside a modal dialog (exec'd), so no
+        # theme switch can happen while it is open.
+        border = active_tokens()["border"]
         swatch.setStyleSheet(
             f"QPushButton {{ background-color: "
             f"rgb({swatch.rgb[0]}, {swatch.rgb[1]}, {swatch.rgb[2]}); "
@@ -225,20 +226,22 @@ class ColourBlockDialog(QDialog):
     - Optional color wheel (if fixture supports it)
     """
 
-    # Standard light color presets (name, R, G, B, W values)
+    # Standard light color presets (name, R, G, B, W values). Names are
+    # QT_TRANSLATE_NOOP-marked and translated on the preset buttons.
     PRESET_COLORS = [
-        ("Red", 255, 0, 0, 0),
-        ("Green", 0, 255, 0, 0),
-        ("Blue", 0, 0, 255, 0),
-        ("White", 0, 0, 0, 255),  # Use W channel for white
-        ("Amber", 255, 100, 0, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Red"), 255, 0, 0, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Green"), 0, 255, 0, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Blue"), 0, 0, 255, 0),
+        # Use W channel for white
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "White"), 0, 0, 0, 255),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Amber"), 255, 100, 0, 0),
         ("UV", 75, 0, 130, 0),
-        ("Lime", 180, 255, 0, 0),
-        ("Yellow", 255, 255, 0, 0),
-        ("Cyan", 0, 255, 255, 0),
-        ("Magenta", 255, 0, 255, 0),
-        ("Orange", 255, 165, 0, 0),
-        ("Pink", 255, 105, 180, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Lime"), 180, 255, 0, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Yellow"), 255, 255, 0, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Cyan"), 0, 255, 255, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Magenta"), 255, 0, 255, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Orange"), 255, 165, 0, 0),
+        (QT_TRANSLATE_NOOP("ColourBlockDialog", "Pink"), 255, 105, 180, 0),
     ]
 
     def __init__(self, block: ColourBlock, color_wheel_options: list = None,
@@ -263,13 +266,14 @@ class ColourBlockDialog(QDialog):
         self.color_wheel_options = color_wheel_options or []
         self.has_rgb = has_rgb
 
-        self.setWindowTitle("Edit Colour Block")
+        self.setWindowTitle(QCoreApplication.translate("ColourBlockDialog", "Edit Colour Block"))
         self.setMinimumWidth(500)
         self.setMinimumHeight(650)
 
         self.setup_ui()
         self.load_current_values()
         self._update_preview_from_sliders()
+        self._opened_with = self._shown_values()
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
@@ -282,21 +286,21 @@ class ColourBlockDialog(QDialog):
         layout = QVBoxLayout(scroll_widget)
 
         # Timing info (read-only display)
-        timing_group = QGroupBox("Timing")
+        timing_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Timing"))
         timing_layout = QFormLayout()
 
         self.start_label = QLabel()
         self.end_label = QLabel()
         self.duration_label = QLabel()
-        timing_layout.addRow("Start:", self.start_label)
-        timing_layout.addRow("End:", self.end_label)
-        timing_layout.addRow("Duration:", self.duration_label)
+        timing_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "Start:"), self.start_label)
+        timing_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "End:"), self.end_label)
+        timing_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "Duration:"), self.duration_label)
 
         timing_group.setLayout(timing_layout)
         layout.addWidget(timing_group)
 
         # Color preview and hex picker
-        preview_group = QGroupBox("Color Preview")
+        preview_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Colour Preview"))
         preview_layout = QVBoxLayout()
 
         self.color_preview = ColorPreviewWidget()
@@ -304,7 +308,9 @@ class ColourBlockDialog(QDialog):
 
         # Hex picker row
         hex_layout = QHBoxLayout()
-        self.pick_color_btn = QPushButton("Pick Color...")
+        self.pick_color_btn = QPushButton(QCoreApplication.translate(
+            "ColourBlockDialog",
+            "Pick colour..."))
         self.pick_color_btn.clicked.connect(self._open_color_picker)
         self.hex_label = QLabel("#000000")
         self.hex_label.setFont(mono_font(11))
@@ -319,7 +325,7 @@ class ColourBlockDialog(QDialog):
         # Palette role (v1.5): the block can carry a role instead of
         # being a pure literal; Song.apply_palette() re-resolves tagged
         # blocks when the palette changes.
-        role_group = QGroupBox("Palette Role")
+        role_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Palette Role"))
         role_layout = QHBoxLayout()
 
         self.role_combo = QComboBox()
@@ -328,32 +334,38 @@ class ColourBlockDialog(QDialog):
         role_layout.addWidget(self.role_combo, 1)
 
         self.new_role_edit = QLineEdit()
-        self.new_role_edit.setPlaceholderText("new role name")
+        self.new_role_edit.setPlaceholderText(QCoreApplication.translate(
+            "ColourBlockDialog",
+            "new role name"))
         self.new_role_edit.setVisible(False)
         role_layout.addWidget(self.new_role_edit, 1)
 
-        self.edit_palette_btn = QPushButton("Edit Palette...")
+        self.edit_palette_btn = QPushButton(QCoreApplication.translate(
+            "ColourBlockDialog",
+            "Edit palette..."))
         self.edit_palette_btn.clicked.connect(self._edit_palette)
         if self.song is None:
             self.edit_palette_btn.setEnabled(False)
             self.edit_palette_btn.setToolTip(
-                "The song owning this block could not be resolved; "
-                "roles can still be typed, the palette is edited from "
-                "the song's timeline.")
+                QCoreApplication.translate(
+                    "ColourBlockDialog",
+                    "The song owning this block could not be resolved; "
+                    "roles can still be typed, the palette is edited from "
+                    "the song's timeline."))
         role_layout.addWidget(self.edit_palette_btn)
 
         role_group.setLayout(role_layout)
         layout.addWidget(role_group)
 
         # Quick preset buttons
-        preset_group = QGroupBox("Quick Presets")
+        preset_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Quick Presets"))
         preset_layout = QGridLayout()
         preset_layout.setSpacing(5)
 
         self.preset_buttons = []
         for i, (name, r, g, b, w) in enumerate(self.PRESET_COLORS):
-            color = QColor(r, g, b)
-            btn = ColorPresetButton(name, color)
+            color = rgbw_color(r, g, b, w)
+            btn = ColorPresetButton(QCoreApplication.translate("ColourBlockDialog", name), color)
             btn.clicked.connect(lambda checked, r=r, g=g, b=b, w=w: self._apply_preset(r, g, b, w))
             self.preset_buttons.append(btn)
             row = i // 4
@@ -365,7 +377,7 @@ class ColourBlockDialog(QDialog):
 
         # Color wheel (only if fixture has one)
         if self.color_wheel_options:
-            wheel_group = QGroupBox("Color Wheel")
+            wheel_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Colour Wheel"))
             wheel_layout = QFormLayout()
 
             # Explicit output mode (decision 2026-10-12): RGB drives the
@@ -374,13 +386,19 @@ class ColourBlockDialog(QDialog):
             # option meant WHEEL), so an RGB edit on a par with a colour
             # macro played the macro colour instead.
             mode_row = QWidget()
+            # The theme gives a segment no minimum height, so without this
+            # the scrolled form presses the pair to 15 px.
+            mode_row.setSizePolicy(QSizePolicy.Policy.Preferred,
+                                   QSizePolicy.Policy.Fixed)
             mode_layout = QHBoxLayout(mode_row)
             mode_layout.setContentsMargins(0, 0, 0, 0)
             mode_layout.setSpacing(0)
             self.mode_group = QButtonGroup(self)
             self.mode_group.setExclusive(True)
             self.mode_rgb_btn = QPushButton("RGB")
-            self.mode_wheel_btn = QPushButton("WHEEL")
+            self.mode_wheel_btn = QPushButton(QCoreApplication.translate(
+                "ColourBlockDialog",
+                "WHEEL"))
             for idx, btn in enumerate((self.mode_rgb_btn, self.mode_wheel_btn)):
                 btn.setCheckable(True)
                 btn.setProperty("role", "segment")
@@ -392,31 +410,33 @@ class ColourBlockDialog(QDialog):
             if not self.has_rgb:
                 self.mode_rgb_btn.setEnabled(False)
                 self.mode_rgb_btn.setToolTip(
-                    "These fixtures have no RGB channels")
+                    QCoreApplication.translate(
+                        "ColourBlockDialog",
+                        "These fixtures have no RGB channels"))
             self.mode_wheel_btn.setChecked(True)
-            wheel_layout.addRow("Output:", mode_row)
+            wheel_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "Output:"), mode_row)
 
             self.wheel_combo = QComboBox()
             for name, dmx_value, hex_color in self.color_wheel_options:
                 self.wheel_combo.addItem(name, (dmx_value, hex_color))
 
             self.wheel_combo.currentIndexChanged.connect(self._on_wheel_changed)
-            wheel_layout.addRow("Position:", self.wheel_combo)
+            wheel_layout.addRow(QCoreApplication.translate("ColourBlockDialog", "Position:"), self.wheel_combo)
 
             wheel_group.setLayout(wheel_layout)
             layout.addWidget(wheel_group)
 
         # RGBW sliders
-        rgbw_group = QGroupBox("RGBW Values")
+        rgbw_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "RGBW Values"))
         rgbw_layout = QFormLayout()
 
         # Create sliders for R, G, B, W. The sliders adopt the themed
         # look (accent handle); the channel is named by the row label.
         self.sliders = {}
-        for channel, label in [("red", "Red"),
-                               ("green", "Green"),
-                               ("blue", "Blue"),
-                               ("white", "White")]:
+        for channel, label in [("red", QCoreApplication.translate("ColourBlockDialog", "Red")),
+                               ("green", QCoreApplication.translate("ColourBlockDialog", "Green")),
+                               ("blue", QCoreApplication.translate("ColourBlockDialog", "Blue")),
+                               ("white", QCoreApplication.translate("ColourBlockDialog", "White"))]:
             row = QHBoxLayout()
             slider = QSlider(Qt.Orientation.Horizontal)
             slider.setRange(0, 255)
@@ -446,13 +466,8 @@ class ColourBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons (outside scroll area)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     # -- palette role (v1.5) ------------------------------------------------
@@ -468,10 +483,10 @@ class ColourBlockDialog(QDialog):
             roles.append(current)
         self.role_combo.blockSignals(True)
         self.role_combo.clear()
-        self.role_combo.addItem(LITERAL_LABEL, "")
+        self.role_combo.addItem(QCoreApplication.translate("ColourBlockDialog", LITERAL_LABEL), "")
         for role in roles:
             self.role_combo.addItem(role, role)
-        self.role_combo.addItem(NEW_ROLE_LABEL, None)
+        self.role_combo.addItem(QCoreApplication.translate("ColourBlockDialog", NEW_ROLE_LABEL), None)
         index = self.role_combo.findData(current) if current else 0
         self.role_combo.setCurrentIndex(max(0, index))
         self.role_combo.blockSignals(False)
@@ -605,15 +620,7 @@ class ColourBlockDialog(QDialog):
         b = self.sliders["blue"][1].value()
         w = self.sliders["white"][1].value()
 
-        # Blend white into RGB for preview
-        # If white is set, brighten the RGB values towards white
-        if w > 0:
-            factor = w / 255.0
-            r = min(255, int(r + (255 - r) * factor))
-            g = min(255, int(g + (255 - g) * factor))
-            b = min(255, int(b + (255 - b) * factor))
-
-        color = QColor(r, g, b)
+        color = rgbw_color(r, g, b, w)
         self.color_preview.set_color(color)
         self.hex_label.setText(color.name().upper())
 
@@ -656,24 +663,56 @@ class ColourBlockDialog(QDialog):
 
         # Color wheel (if available)
         if self.color_wheel_options and hasattr(self, 'wheel_combo'):
-            # Try to find matching wheel position
-            for i in range(self.wheel_combo.count()):
-                dmx_value, _ = self.wheel_combo.itemData(i)
-                if dmx_value == self.block.color_wheel_position:
-                    self.wheel_combo.setCurrentIndex(i)
-                    break
+            self._show_slot()
             wheel_mode = (self.block.color_mode == "Wheel"
                           or not self.has_rgb)
             (self.mode_wheel_btn if wheel_mode
              else self.mode_rgb_btn).setChecked(True)
 
+    def _show_slot(self):
+        """Select the block's wheel slot. OK only writes changes, so a slot
+        that is not the block's must not look chosen: a wheel block with a
+        slot these fixtures do not have shows none, and an RGB block on
+        wheel-only fixtures shows the slot closest to its colour."""
+        wheel = self.block.color_mode == "Wheel"
+        if not wheel and not self.has_rgb:
+            index = self._find_closest_wheel_color(
+                int(self.block.red), int(self.block.green),
+                int(self.block.blue))
+        else:
+            index = next(
+                (i for i in range(self.wheel_combo.count())
+                 if self.wheel_combo.itemData(i)[0]
+                 == self.block.color_wheel_position), -1 if wheel else 0)
+        self.wheel_combo.setCurrentIndex(index)
+
+    def _shown_values(self) -> dict:
+        """What the dialog shows now; accept writes the differences to
+        what it showed when it opened."""
+        values = {channel: spinbox.value()
+                  for channel, (_slider, spinbox) in self.sliders.items()}
+        values["role"] = self.selected_role()
+        if self.color_wheel_options:
+            values["slot"] = self.wheel_combo.currentIndex()
+            values["wheel"] = self.mode_wheel_btn.isChecked()
+        return values
+
     def accept(self):
-        """Save parameters to block and close."""
+        """Save parameters to block and close. The dialog cannot show
+        everything a block can hold (another colour mode, a wheel slot
+        these fixtures do not have, fractions), so what was not touched
+        stays as it is."""
+        shown = self._shown_values()
+        changed = {key for key, value in shown.items()
+                   if value != self._opened_with[key]}
+        if not changed:
+            super().accept()
+            return
+
         # Save RGBW values
-        self.block.red = float(self.sliders["red"][1].value())
-        self.block.green = float(self.sliders["green"][1].value())
-        self.block.blue = float(self.sliders["blue"][1].value())
-        self.block.white = float(self.sliders["white"][1].value())
+        for channel in self.sliders:
+            if channel in changed:
+                setattr(self.block, channel, float(shown[channel]))
 
         # Palette role. A role that RESOLVES wins over the sliders: the
         # block IS the role's colour, and the next Song.apply_palette()
@@ -681,7 +720,7 @@ class ColourBlockDialog(QDialog):
         # so letting them win here only shows a colour the block will
         # not keep. An unresolvable role (brand new, or one the palette
         # has no entry for) leaves the literals alone.
-        role = self.selected_role()
+        role = shown["role"]
         self.block.palette_role = role
         rgb = self._palette_rgb(role)
         if rgb is not None:
@@ -690,12 +729,12 @@ class ColourBlockDialog(QDialog):
 
         # Colour mode: the explicit RGB / WHEEL switch decides. The slot
         # is kept either way, so switching back to WHEEL later finds it.
-        if self.color_wheel_options and hasattr(self, 'wheel_combo'):
-            dmx_value, _ = self.wheel_combo.currentData()
-            self.block.color_wheel_position = dmx_value
-            self.block.color_mode = (
-                "Wheel" if self.mode_wheel_btn.isChecked() else "RGB")
-        else:
+        was_wheel = self.block.color_mode == "Wheel"
+        if shown.get("wheel"):
+            self.block.color_mode = "Wheel"
+        elif "wheel" in shown or changed & set(self.sliders):
             self.block.color_mode = "RGB"
+        if "slot" in changed or (shown.get("wheel") and not was_wheel):
+            self.block.color_wheel_position, _ = self.wheel_combo.currentData()
 
         super().accept()
