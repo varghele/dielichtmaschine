@@ -3530,6 +3530,16 @@ def _detect_capabilities_from_payload(fixture_data: Dict[str, Any]):
 class FixtureManager:
     """Manages all fixture renderers and coordinates updates."""
 
+    def __new__(cls, *_args, **_kwargs):
+        """``LAMP_DRAWING=batched`` draws equal lamps together (trial, off
+        by default): visualizer/renderer/batched_fixtures.py."""
+        if cls is FixtureManager and \
+                os.environ.get('LAMP_DRAWING', '').lower() == 'batched':
+            from visualizer.renderer.batched_fixtures import (
+                BatchedFixtureManager)
+            return BatchedFixtureManager(*_args, **_kwargs)
+        return super().__new__(cls)
+
     def __init__(self, ctx: moderngl.Context):
         """
         Initialize fixture manager.
