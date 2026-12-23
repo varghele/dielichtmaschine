@@ -263,7 +263,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   only what the song drives, pauses included, exactly as on the LIVE tabs: a
   lamp with no dimmer block, or no colour, at that moment is not filled up
   with white either. While nothing plays, the idle look that keeps the rig
-  visible stays as it was.
+  visible stays as it was. OUTPUT switched on while the song is paused shows
+  its held look as well, not full white.
 - **Removed and muted lanes let go of the rig at once.** A lane removed or
   muted in the middle of a block kept its lights on until the show was
   stopped, and a song without a timeline played the lanes of the song opened

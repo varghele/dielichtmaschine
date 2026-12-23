@@ -235,6 +235,7 @@ class ShowsTab(BaseTab):
         # ArtNet controller (lazy init)
         self.artnet_controller = None
         self.artnet_enabled = True  # Default to enabled
+        self._song_paused = False   # paused, not stopped
 
         # TCP server for Visualizer (lazy init)
         self.tcp_server = None
@@ -2231,6 +2232,7 @@ class ShowsTab(BaseTab):
             return
 
         self.is_playing = True
+        self._song_paused = False
         self._apply_chrome_icons()  # play glyph -> pause glyph
 
         # Reset visual update counter for consistent timing
@@ -2286,6 +2288,7 @@ class ShowsTab(BaseTab):
 
     def _pause_playback(self):
         """Pause playback."""
+        self._song_paused |= self.is_playing
         self.is_playing = False
         self._apply_chrome_icons()  # pause glyph -> play glyph
         self.playback_timer.stop()
@@ -2300,6 +2303,7 @@ class ShowsTab(BaseTab):
     def _stop_playback(self):
         """Stop playback and reset position."""
         self.is_playing = False
+        self._song_paused = False
         self._apply_chrome_icons()  # pause glyph -> play glyph
         self.playback_timer.stop()
 
@@ -2502,12 +2506,15 @@ class ShowsTab(BaseTab):
 
     def rejoin_output(self) -> None:
         """Auto mode let go of the output: a song that runs without DMX
-        because of it is sent from here on, as its message promises.
+        because of it is sent from here on, as its message promises; one
+        paused meanwhile gets its held look.
         The preview shows the output again, playing or not."""
         if self.artnet_controller is not None:
             self.artnet_controller.take_preview_back()
         if self.is_playing and self.output_on():
             self._send_song_to_output()
+        elif self._song_paused and self.output_on():
+            self.artnet_controller.join_paused(self.playhead_position)
 
     def output_on(self) -> bool:
         """Whether the OUTPUT switch is on (not whether DMX streams: a
@@ -2539,7 +2546,11 @@ class ShowsTab(BaseTab):
                 # The master switch alone never contends the playback
                 # slot; timeline XOR auto applies at PLAY time.
                 if self.artnet_controller:
-                    self.artnet_controller.enable_output()
+                    if self._song_paused:
+                        self.artnet_controller.join_paused(
+                            self.playhead_position)
+                    else:
+                        self.artnet_controller.enable_output()
         else:
             # Disable
             if self.artnet_controller:

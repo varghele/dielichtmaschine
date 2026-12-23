@@ -281,6 +281,14 @@ class ShowsArtNetController(QObject):
         self.enable_output()
         return joined
 
+    def join_paused(self, position: float) -> None:
+        """Switch the output on with the song paused at ``position``: it
+        holds its look, also when it never played to the rig. Nothing but
+        the output is on while another producer has the slot."""
+        self.update_position(position)
+        self._paused_while_off = True
+        self.enable_output()
+
     def pause_playback(self):
         """Playback paused: hold (and keep refreshing) the last frame
         instead of dropping to the idle floor mid-song. The slot stays

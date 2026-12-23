@@ -368,6 +368,32 @@ class TestOutputOnMidSong:
         assert wait_for(lambda: wire.value(1) == 255)
         assert rig._output_arbiter.playback_slot_owner() is None
 
+    @pytest.mark.parametrize("held_by", ["nobody", "auto"])
+    def test_first_on_while_paused_holds_the_look(
+            self, rig, wire, audio_input, held_by):
+        """The song never played to the rig: OUTPUT was off, or Auto had
+        it. It holds its look all the same, not the idle look."""
+        tab = rig.shows_tab
+        tab.show_error = lambda *a: None             # "DMX output busy"
+        if held_by == "auto":
+            assert start_auto(rig)
+        else:
+            tab.artnet_enabled = False
+        play(rig)
+        tab.play_btn.click()                         # pause
+        wire.seen.clear()
+        if held_by == "auto":
+            rig.auto_tab._stop_btn.click()
+        else:
+            rig._toggle_artnet()
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        assert wire.value(2) == 255 and wire.value(3) == 0      # red
+        if held_by == "nobody":
+            assert {f[2][0] for f in wire.seen} == {LEVEL}
+        tab.stop_btn.click()
+        assert wait_for(lambda: wire.value(1) == 255)
+        assert rig._output_arbiter.playback_slot_owner() is None
+
     def test_lane_removed_while_the_output_was_off(self, rig, wire):
         play(rig)
         assert wait_for(lambda: wire.value(1) == LEVEL)
