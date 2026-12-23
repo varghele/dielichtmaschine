@@ -122,6 +122,11 @@ class AutosaveManager:
         just-opened, unchanged project is not backed up on the next tick."""
         self._clean_fp = self._fingerprint_fn()
 
+    def adopt(self, path: str) -> None:
+        """The work was recovered from this backup: the save that
+        persists it clears the file, wherever it saves to."""
+        self._last_backup = path
+
     def maybe_backup(self) -> Optional[str]:
         """Write a backup if the content changed since it was last
         persisted; return the path written, or None when unchanged or the

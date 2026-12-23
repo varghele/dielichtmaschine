@@ -908,6 +908,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         """Drop the crash-recovery backup (and the pointer to it) after a
         real save, so a later crash offers no stale recovery."""
         if hasattr(self, "_autosave"):
+            # A write under way would put an older state back afterwards.
+            worker = self._autosave_worker
+            if worker is not None:
+                worker.wait()
             self._autosave.clear()
         from utils.app_settings import app_settings
         app_settings().remove("autosave/last_project")
@@ -1071,6 +1075,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if resp != QMessageBox.StandardButton.Yes:
             return
         self.config = Configuration.load(backup)
+        if hasattr(self, "_autosave"):
+            self._autosave.adopt(backup)
         self.config_path = last or None  # None keeps it an untitled project
         self._rebind_tabs_to_config()
         # Leave it dirty (no prime) so the recovered work keeps autosaving
@@ -1661,6 +1667,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             with user_warnings.operation("Load project"):
                 self.config = Configuration.load(load_from)
             self.config_path = file_path
+            if hasattr(self, "_autosave") and recovered:
+                self._autosave.adopt(backup)
             if hasattr(self, "_autosave") and not recovered:
                 # Freshly loaded, unchanged content is clean. When recovered
                 # we leave it dirty so it keeps backing up until the user

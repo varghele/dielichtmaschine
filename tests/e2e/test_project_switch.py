@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import threading
+import time
 
 import pytest
 import yaml
@@ -134,3 +136,49 @@ class TestExportIntensity:
                                    "--out", str(out)]) == 0
             return out.read_bytes()
         assert export(255) != export(120)
+
+
+class TestNoRecoveryFileOutlivesASave:
+    """#71."""
+
+    def test_a_save_during_an_autosave(self, main_window, tmp_path,
+                                       message_boxes, monkeypatch):
+        path = write_rig(tmp_path / "p" / "p.lms", "#4477cc")
+        open_project(main_window, path)
+        import utils.autosave
+        write, running = utils.autosave.write_snapshot, threading.Event()
+
+        def slow_write(data, dest):
+            running.set()
+            time.sleep(0.3)
+            write(data, dest)
+        monkeypatch.setattr(utils.autosave, "write_snapshot", slow_write)
+        main_window.config.fixtures[0].x = 1.0
+        main_window._autosave_tick()
+        assert running.wait(5)
+        main_window.config.fixtures[0].x = 2.0
+        main_window.stage_tab.update_from_config()
+        assert save(main_window, message_boxes).fixtures[0].x == \
+            pytest.approx(2.0)
+        main_window.wait_for_background_workers()
+        assert utils.autosave.find_recoverable(str(path), str(tmp_path)) \
+            is None
+        assert list(path.parent.glob("*.autosave")) == []
+
+    def test_recovered_untitled_work_that_was_saved(
+            self, main_window, tmp_path, monkeypatch, message_boxes):
+        """Saved before the next autosave tick: the next launch offered
+        the same recovery again."""
+        from PyQt6.QtWidgets import QMessageBox
+        from utils.autosave import autosave_dir, find_recoverable
+        os.makedirs(autosave_dir(), exist_ok=True)
+        backup = os.path.join(autosave_dir(), "untitled.autosave.yaml")
+        shutil.copy(write_rig(tmp_path / "p" / "p.lms", "#4477cc"), backup)
+        with monkeypatch.context() as m:
+            m.setattr(QMessageBox, "question",
+                      lambda *a, **k: QMessageBox.StandardButton.Yes)
+            main_window._offer_launch_recovery()
+        assert main_window.is_config_dirty()
+        main_window.config_path = str(tmp_path / "saved.lms")
+        assert len(save(main_window, message_boxes).fixtures) == 2
+        assert find_recoverable(None, autosave_dir()) is None

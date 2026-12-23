@@ -403,6 +403,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   truss gets the layer and its height again. Removing a layer also clears it
   from trusses and other stage elements.
 
+- **No outdated recovery offer after a save.** Saving in the moment an
+  autosave was being written left the older state behind as "newer changes".
+  Recovered work of a project that was never saved is also not offered a
+  second time once it is saved.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
