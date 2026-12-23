@@ -58,6 +58,10 @@ def _tab_params():
 
 @pytest.fixture(scope="module")
 def small_window(qapp, tmp_path_factory):
+    yield from open_small_window(qapp, tmp_path_factory)
+
+
+def open_small_window(qapp, tmp_path_factory):
     """The real shell at 1280x720 with the demo project open.
 
     Module-scoped: MainWindow construction is expensive and every test
@@ -397,6 +401,34 @@ def test_local_sheets_name_the_role_of_their_widget(small_window):
                 child.property("role") == role
                 for child in widget.findChildren(QWidget)), (
                 f"{widget!r}: {widget.styleSheet()}")
+
+
+def assert_song_header_is_whole(window):
+    from PyQt6.QtWidgets import QApplication
+    _open_tab(window, 3)
+    tab = window.structure_tab
+    parts = tab.current_show.parts
+    bars = [part.num_bars for part in parts]
+    try:
+        # A normal song: a bar count with three digits.
+        parts[0].num_bars = 148
+        tab._update_title_row()
+        QApplication.processEvents()
+        assert "148" not in tab.song_meta.text()  # the sum of the parts
+        assert tab.song_meta.width() >= tab.song_meta.sizeHint().width(), \
+            tab.song_meta.text()
+        load = tab.load_audio_btn
+        assert load.visibleRegion().boundingRect() == load.rect(), \
+            "the LOAD button of the audio row is cut off"
+    finally:
+        for part, count in zip(parts, bars):
+            part.num_bars = count
+        tab._update_title_row()
+
+
+def test_the_song_info_is_whole(small_window):
+    """"192.0 BPM · 4/4 · 19 BARS ·": the duration was cut off."""
+    assert_song_header_is_whole(small_window)
 
 
 def test_the_song_buttons_have_room_for_their_text(small_window):

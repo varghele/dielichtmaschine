@@ -1067,6 +1067,8 @@ class AutoTab(BaseTab):
         value_label = QLabel("-")
         value_label.setFont(mono_font(8))
         value_label.setStyleSheet(f"font-family: '{FONT_MONO}';")
+        # A long device name must not make the window wider.
+        value_label.setMinimumWidth(1)
         row_layout.addWidget(value_label)
         layout.addWidget(row)
         return value_label
@@ -1794,7 +1796,9 @@ class AutoTab(BaseTab):
 
     def _refresh_input_readout(self) -> None:
         channels = self._live_input.channels if self._live_input else 1
-        self._input_value.setText(f"{self._device_label()} · {channels} CH")
+        text = f"{self._device_label()} · {channels} CH"
+        self._input_value.setText(text)
+        self._input_value.setToolTip(text)
 
     def _refresh_static_readouts(self) -> None:
         # Engine analysis window (its sliding feature window).

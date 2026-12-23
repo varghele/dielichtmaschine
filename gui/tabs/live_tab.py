@@ -1712,6 +1712,9 @@ class LiveTab(BaseTab):
         self._sync_device_combo.setProperty("role", "lane-chip")
         self._sync_device_combo.setFont(mono_font(8))
         self._sync_device_combo.setMaximumWidth(180)
+        # Long device names must not make the window wider than a 1280 px
+        # screen; the open list shows them whole.
+        self._sync_device_combo.setMinimumWidth(100)
         self._sync_device_combo.setToolTip(
             QCoreApplication.translate(
                 "LiveTab", "Audio input carrying the LTC/SMPTE signal"))

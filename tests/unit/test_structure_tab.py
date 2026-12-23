@@ -1,7 +1,7 @@
 # tests/unit/test_structure_tab.py
 """Structure tab (reference screen 05b): action strip with the
 directory chip, audio readout + AUTOGENERATE button; the song title
-row (condensed caps name, mono meta line, RENAME SONG / DELETE
+row (condensed caps name, mono meta line, RENAME / DELETE
 chips); song parts as colored cards with clickable transition chips;
 the master grid behind its 150px MASTER / AUDIO header column with a
 compact transport row; the 340px inspector on the right (S2c: SONG
@@ -209,7 +209,7 @@ class TestPartsStrip:
 
     def test_grid_hint_row(self, tab):
         # Sentence case survives (plain QLabel, not a caps MicroLabel).
-        assert tab.grid_hint.text().startswith("Every downstream feature")
+        assert tab.grid_hint.text().startswith("Blocks, riffs and")
         assert tab.grid_hint.property("role") == "micro"
 
 

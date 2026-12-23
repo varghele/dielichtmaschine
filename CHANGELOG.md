@@ -750,6 +750,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   show one column there now and two where there is room, and the small notes
   beside the titles are only shown when they fit.
 
+- **Nothing is cut off at 1280x720, in English and German.** The song's
+  tempo, bars and duration are under its name on the Structure tab, where
+  the duration used to be cut off, and RENAME SONG is RENAME. The 1/16 grid
+  button on the Timeline tab stays whole when a swing is set. In German, and
+  with long audio device names, the window was wider than the screen.
+
 - **Dialogs do not squeeze their fields.** The options of the QLC+ workspace
   export scroll when the screen is too small for them (in German the number
   fields were cut in half), and OK and Cancel stay in view. The RGB / WHEEL
