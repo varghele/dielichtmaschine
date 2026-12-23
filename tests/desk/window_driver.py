@@ -163,6 +163,28 @@ def main(project, folder):
     result["stopped"] = not shows.is_playing
     played = [(at - started, data) for at, data in node.frames
               if at >= started + 0.5]
+
+    # A look over all groups: it moves in the 3D view and on the wire.
+    live = window.live_tab
+    window.tabWidget.setCurrentIndex(TABS.index("live"))
+    live.select_all()
+    live.touch("colour", "red_cyan")
+    live.touch("look", "wave")
+    QTest.qWait(300)
+    picture("live-look")
+    window.tabWidget.setCurrentIndex(TABS.index("timeline"))
+    QTest.qWait(500)
+    begun = len(node.frames)
+    looks = result["3d look"] = []
+    # The colours change places once in two seconds, whatever the pace of
+    # the pictures.
+    wait_for(lambda: looks.append(three_d(f"3d-look-{len(looks) % 4}"))
+             or max(looks) > min(looks) + 200, 8)
+    QTest.qWait(1000)
+    result["different look frames"] = len(
+        {data for _, data in node.frames[begun:]})
+    live.state.release_all()
+    QTest.qWait(300)
     result["frames"] = len(played)
     result["different frames"] = len({data for _, data in played})
     click(window.artnet_toggle_btn)

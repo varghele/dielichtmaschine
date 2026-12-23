@@ -102,8 +102,9 @@ HEX_ALLOWLIST = {
     "gui/midi/functions.py": {
         **_in("WHITE", "#FFFFFF"),
         **_in("KIND_COLOURS", "#FF40C0", "#00B0FF", "#8050FF", "#8050FF",
-              "#FFB000", "#00E070", "#FF40C0", "#FF6000", "#FF0000",
-              "#FF0000", "#FFB000", "#FF0000", "#00B0FF", "#00E070"),
+              "#FFB000", "#00E070", "#C0FF00", "#FF40C0", "#FF6000",
+              "#FF0000", "#FF0000", "#FFB000", "#FF0000", "#00B0FF",
+              "#00E070"),
     },
     # The group palette, and the "no colour set" group default.
     "gui/group_palette.py": {

@@ -25,6 +25,11 @@ busk programmer actually drives:
   time-cycling source (overriding the static swatch/scene on that
   group). The hue fans across the group's fixtures by stage X, so the
   group reads as a moving rainbow.
+- A group with a LOOK (LiveState.looks, effects/looks.py) is a picture in
+  motion over the group's grid, written pixel by pixel in the colours of
+  its swatch (else its scene, else white) by utils/artnet/look_writer.py.
+  A colour FX colours the look. It runs in the Live tempo, and PAUSE
+  freezes it.
 - A group HELD ON FLASH without a colour claims only dimmer +
   shutter - the show's colour keeps showing through underneath at
   busk intensity (dimmer merges HTP in the arbiter).
@@ -65,6 +70,7 @@ timeline/Auto playback too.
 from typing import Callable, Dict, Optional, Tuple
 
 from config.models import primary_group
+from utils.matrix_grid import group_grid
 from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx16
 from utils.position_presets import (
     compute_presets, group_has_movers, resolve_position_target,
@@ -72,6 +78,7 @@ from utils.position_presets import (
 
 from .arbiter import Frame
 from .dmx_manager import channel_map_of, rgb_to_color_wheel
+from .look_writer import LookPlan
 
 # Strobe rate fader (0-100) maps linearly onto this chop frequency
 # band (Hz); 50% duty cycle against the arbiter clock.
@@ -135,13 +142,19 @@ class BuskStateSnapshot:
     renders from the copies.
     """
 
-    __slots__ = ("scene", "colours", "colour_fx", "flash", "positions",
-                 "submasters", "blackout", "strobe_on", "strobe_rate")
+    __slots__ = ("scene", "colours", "colour_fx", "looks", "paused_looks",
+                 "bpm", "flash", "positions", "submasters", "blackout",
+                 "strobe_on", "strobe_rate")
 
     def __init__(self, state) -> None:
         self.scene = getattr(state, "scene", None)
         self.colours = dict(getattr(state, "colours", None) or {})
         self.colour_fx = dict(getattr(state, "colour_fx", None) or {})
+        self.looks = dict(getattr(state, "looks", None) or {})
+        self.paused_looks = frozenset(
+            r["key"] for r in list(getattr(state, "running", None) or ())
+            if r["kind"] == "look" and r["paused"])
+        self.bpm = getattr(state, "bpm", 120.0)
         self.flash = frozenset(getattr(state, "flash", None) or ())
         self.positions = dict(getattr(state, "positions", None) or {})
         self.submasters = dict(getattr(state, "submasters", None) or {})
@@ -253,9 +266,39 @@ class LiveBuskLayer:
         # so the pattern can emit over the LIVE blackout floor.
         self._dimmer_groups_provider = dimmer_groups_provider
         self._fixture_maps: Dict = {}
+        # Looks: how many beats each has run, and the channels of each
+        # group that shows one.
+        self._look_beats: Dict[str, float] = {}
+        self._looks_at: Optional[float] = None
+        self._look_plans: Dict[str, LookPlan] = {}
 
     def set_fixture_maps(self, fixture_maps) -> None:
         self._fixture_maps = dict(fixture_maps)
+
+    # -- looks ---------------------------------------------------------------
+
+    def _run_looks(self, state, now: float) -> None:
+        """Move every look on by the time since the last frame, so a new
+        tempo changes its speed and not its place."""
+        last, self._looks_at = self._looks_at, now
+        beats = max(0.0, now - (now if last is None else last)) \
+            * state.bpm / 60.0
+        self._look_beats = {
+            look: self._look_beats[look]
+            + (0.0 if look in state.paused_looks else beats)
+            if look in self._look_beats else 0.0
+            for look in set(state.looks.values())}
+        for group in [g for g in self._look_plans if g not in state.looks]:
+            del self._look_plans[group]
+
+    def _look_plan(self, config, name: str, group) -> LookPlan:
+        grid = group_grid(config, group)
+        plan = self._look_plans.get(name)
+        if plan is None or plan.grid is not grid \
+                or plan.fixture_maps is not self._fixture_maps:
+            plan = self._look_plans[name] = LookPlan(
+                grid, list(group.fixtures), self._fixture_maps)
+        return plan
 
     # -- the arbiter layer contract -----------------------------------------
 
@@ -270,6 +313,7 @@ class LiveBuskLayer:
         # the riff keeps every other claim.
         engine_frame: Frame = self._engine.render(now) \
             if self._engine is not None else {}
+        self._run_looks(state, now)
         if config is None or not self._fixture_maps:
             return engine_frame
 
@@ -317,7 +361,8 @@ class LiveBuskLayer:
             has_scene = bool(scene_hex) and group_name in scene_groups
             has_flash = group_name in state.flash
             has_fx = group_name in colour_fx
-            if has_swatch or has_scene or has_flash or has_fx:
+            has_look = group_name in state.looks
+            if has_swatch or has_scene or has_flash or has_fx or has_look:
                 claimed_groups.append(
                     (group_name, group, has_swatch or has_scene or has_fx))
             # An explicitly held position beats the staged scene's aim.
@@ -373,6 +418,17 @@ class LiveBuskLayer:
             # the bench finding behind live-output phase 5's fix).
             dimmer_yields = group_name in engine_dimmer_groups \
                 and group_name not in state.flash
+
+            look = state.looks.get(group_name)
+            if look:
+                self._look_plan(config, group_name, group).write(
+                    values, masks, look, self._look_beats[look],
+                    _hex_to_rgb(primary_hex or "#FFFFFF"),
+                    _hex_to_rgb(secondary_hex) if secondary_hex else None,
+                    effective, full=group_name in state.flash,
+                    keep_dimmer=dimmer_yields,
+                    hue_from=now / RAINBOW_PERIOD_S if fx_id else None)
+                continue
 
             fixtures = sorted(getattr(group, "fixtures", None) or [],
                               key=lambda f: f.x)

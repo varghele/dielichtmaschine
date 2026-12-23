@@ -85,7 +85,8 @@ def test_the_default_layout_of_the_sketch(midi):
     assert "position:mark:Drums" in line(2)
     assert line(3)[0] == "shape:circle"
     assert line(4)[0].startswith("intensity:")
-    assert line(6)[0] == "effect:pulse_sweep"
+    assert line(5)[0] == "effect:pulse_sweep"
+    assert line(6)[:2] == ["look:roll", "look:wave"]
     assert line(7)[:3] == ["flash:Front", "flash:Movers", "flash:Back"]
     shared = midi.map(APC).shared
     assert [shared.get(f"track.{n}") for n in range(1, 9)] == [
@@ -114,6 +115,16 @@ def test_every_board_gets_a_layout_that_works(midi, board_id):
         assert "select:Front" in assigned.values()
     if any(c.kind == "fader" for c in board.controls):
         assert "grand" in assigned.values()
+
+
+def test_a_look_from_the_board(midi, apc, live):
+    press(midi, apc, "select:Movers")
+    press(midi, apc, "look:wave")
+    assert live.state.looks == {"Movers": "wave"}
+    assert midi.functions.look("look:wave", 0) == Look(ON, "#c0ff00")
+    live._queue_latch_btn.setChecked(True)
+    press(midi, apc, "look:roll")
+    assert midi.functions.look("look:roll", 0) == Look(BLINK, "#c0ff00")
 
 
 def test_selecting_and_colouring_from_the_board(midi, apc, live):

@@ -39,6 +39,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   pixel of a bar or panel counts. It works on every lane, is kept in riffs,
   and the QLC+ export plays the same. Existing shows play and export as
   before.
+- **Matrix looks on the Live tab.** A new section MATRIX in the EFFECTS pool:
+  roll, wave, ripple, plasma, rain, sparkle, checker, gradient and rainbow run
+  over all pixels of the selected groups, in the tempo of the Live tab and in
+  the colours of the swatch (two with a split swatch, else light and dark).
+  They can be queued, paused and killed like other effects, are functions for
+  MIDI boards, and show in the 3D view.
 - **Blackout on the Live tab** (BO, next to DBO), and as a function for MIDI
   boards. Everything goes dark, also the running show, but a held FLASH still
   lights its group. DBO stays the harder one that nothing overrides.

@@ -1,6 +1,6 @@
 # Matrix effects and pixel mapping (v1.6b)
 
-Status: decided 2026-12-23 (see the end), stages 1 and 2 built on branch
+Status: decided 2026-12-23 (see the end), stages 1 to 3 built on branch
 `v1.6b-matrix-effects` (from `v1.9-midi-control`). Background and console survey: ROADMAP v1.6b.
 
 ## What we want
@@ -72,12 +72,24 @@ Each stage is usable alone and ships with its tests.
    Done: `spread`, `spread_mirror`, `spread_blocks` on the dimmer blocks,
    `effects/spread.py` (one `run_dimmer` for native output and export),
    `utils/matrix_grid.lane_grid`. Only the effects that travel have a
-   direction. A moving head with several pixels still counts as one place,
-   as its pixels are not driven one by one yet (stage 3). Measured on the
+   direction. A moving head with several pixels counts as one place here;
+   the looks drive its pixels one by one. Measured on the
    festival rig with all 60 fixtures: 1.3 ms a frame, sparkle 3.1 ms. Tests:
    `tests/unit/test_dimmer_spread.py`, and in the real QLC+ 4 and 5
    `tests/desk/test_qlcplus_playback.py`.
 3. **Looks on the Live tab** and as MIDI functions, visible in the 3D view.
+   Done: `effects/looks.py` (the nine looks as functions of place and beat,
+   no state, so the export can sample them), `utils/artnet/look_writer.py`
+   (one plan of channels for a group, every pixel on its own),
+   `LiveState.looks`, the section MATRIX in the EFFECTS pool, the MIDI
+   functions `look:<id>`. A look runs in the Live tempo and takes the colours
+   of the group's swatch, with one colour it runs into dark, without a swatch
+   it is white. The song palette is still a placeholder on the Live tab.
+   Lamps without colour always show light and dark. An intensity FX on the
+   group and its level go on top. Measured on the festival rig (60 fixtures,
+   264 pixels): 0.3 ms a frame. Tests: `tests/unit/test_looks.py`,
+   `test_live_tab.py`, `test_midi_controller.py`, and with the 3D view in
+   `tests/desk/test_real_window.py`.
 4. **Looks on the timeline**, with fades and crossfades (v1.7), and exported.
 5. **Movement over the grid**: phase by column, row or from the centre.
 6. **Text and pictures** as content. Video becomes a milestone of its own.

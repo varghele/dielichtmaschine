@@ -12,7 +12,8 @@ from typing import Dict, List, Optional, Tuple
 from PyQt6.QtCore import QCoreApplication
 
 from gui.tabs.live_tab import (COLOUR_FX, COLOUR_SWATCHES, COMPOSITE_EFFECTS,
-                               FADE_OPTIONS, MOVEMENT_SHAPES, SHAPE_SIZES)
+                               FADE_OPTIONS, MATRIX_LOOKS, MOVEMENT_SHAPES,
+                               SHAPE_SIZES, look_label)
 from utils.midi.lights import BLINK, DARK, DIM, ON, Look
 from utils.position_presets import pool_positions
 
@@ -24,7 +25,7 @@ WHITE = "#ffffff"
 KIND_COLOURS = {
     "colour_fx": "#ff40c0", "fade": WHITE, "position": "#00b0ff",
     "shape": "#8050ff", "size": "#8050ff", "intensity": "#ffb000",
-    "effect": "#00e070", "scene": "#ff40c0", "page": WHITE,
+    "effect": "#00e070", "look": "#c0ff00", "scene": "#ff40c0", "page": WHITE,
     "strobe": WHITE, "strobe_toggle": WHITE,
     "strobe_kill": "#ff6000", "dbo": "#ff0000", "blackout": "#ff0000", "hold_look": "#ffb000",
     "release_all": "#ff0000", "tap": "#00b0ff", "go": "#00e070",
@@ -116,6 +117,9 @@ class Functions:
                     pool("intensity", intensities)),
             Section("effect", QCoreApplication.translate("MidiTab", "Effects"),
                     pool("effect", [(c[0], c[1]) for c in COMPOSITE_EFFECTS])),
+            Section("look", QCoreApplication.translate("MidiTab", "Matrix looks"),
+                    pool("look", [(k[0], look_label(k[0]))
+                                  for k in MATRIX_LOOKS])),
             Section("scene", QCoreApplication.translate("MidiTab", "Scenes"), pool("scene", scenes)),
             Section("fade", QCoreApplication.translate("MidiTab", "Fade time"), pool("fade", [
                 (key, QCoreApplication.translate("LiveTab", label))
@@ -159,10 +163,10 @@ class Functions:
             return Look(ON, function.colour)
         state = self.state
         kind, key = function.kind, function.key
-        queued = kind in ("effect", "scene") and any(
+        queued = kind in ("effect", "look", "scene") and any(
             record["key"] == key
-            and record["kind"] == ("scene" if kind == "scene"
-                                   else "composite")
+            and record["kind"] == ("composite" if kind == "effect"
+                                   else kind)
             for record in state.next_up)
         if queued:
             return Look(BLINK, function.colour)
@@ -177,6 +181,7 @@ class Functions:
             "size": lambda: abs(state.shape_size - float(key)) < 1e-9,
             "intensity": lambda: key in state.active_intensity_keys(),
             "effect": lambda: key in state.active_composite_ids(),
+            "look": lambda: key in state.active_look_ids(),
             "scene": lambda: key == state.scene,
             "fade": lambda: key == state.fade_key,
             "flash": lambda: key in state.flash,

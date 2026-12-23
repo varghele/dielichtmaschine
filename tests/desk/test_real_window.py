@@ -74,6 +74,11 @@ def test_dmx_arrives_only_while_output_is_on(result):
     assert result["silent after output off"]
 
 
+def test_a_look_moves_in_the_3d_view_and_on_the_wire(result):
+    assert max(result["3d look"]) > min(result["3d look"]) + 200
+    assert result["different look frames"] > 20
+
+
 def test_a_midi_board_works_the_live_tab_and_lights_up(result):
     """Over the real MIDI of the system, from a key to its light."""
     if "midi connected" not in result:

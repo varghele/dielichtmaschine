@@ -762,6 +762,52 @@ def _scene_library(tmp_path, scenes):
     return lib
 
 
+class TestMatrixLooks:
+    def test_the_section_has_every_look(self, live_tab):
+        from effects.looks import LOOK_REGISTRY
+        assert set(live_tab._look_cells) == set(LOOK_REGISTRY)
+
+    def test_touch_applies_and_releases(self, live_tab):
+        state = live_tab.state
+        state.toggle_group("Movers")
+        live_tab._look_cells["wave"].clicked.emit("wave")
+        assert state.looks == {"Movers": "wave"}
+        assert live_tab._look_cells["wave"].is_active()
+        assert "MATRIX: WAVE" in live_tab._programmer_label.text()
+        assert live_tab._tile_readout("Movers") == "Wave"
+        assert [(r["kind"], r["label"]) for r in state.running] == [
+            ("look", "Wave")]
+        live_tab._look_cells["wave"].clicked.emit("wave")
+        assert state.looks == {} and state.running == []
+
+    def test_no_selection_warns(self, live_tab):
+        live_tab.touch("look", "roll")
+        assert live_tab.state.looks == {}
+        assert "NO GROUP SELECTED" in live_tab._programmer_label.text()
+
+    def test_kill_release_all_and_a_deleted_group(self, live_tab):
+        state = live_tab.state
+        for end in (lambda: state.kill_playback(0), state.release_all,
+                    lambda: state.update_from_config([])):
+            state.update_from_config(["Movers"])
+            state.set_selection(["Movers"])
+            state.stage_look("rain")
+            assert state.looks
+            end()
+            assert state.looks == {} and state.running == []
+
+    def test_queue_and_go(self, live_tab):
+        state = live_tab.state
+        state.toggle_group("Movers")
+        live_tab._queue_latch_btn.setChecked(True)
+        live_tab.touch("look", "roll")
+        assert state.looks == {}
+        assert state.next_up == [
+            {"kind": "look", "key": "roll", "label": "Roll"}]
+        state.fire_next()
+        assert state.looks == {"Movers": "roll"}
+
+
 class TestCompositeEffectsPool:
     """The EFFECTS pool is COMPOSITE macros (2026-07-24): one grab
     fires a coordinated INTENSITY FX + MOVEMENT SHAPE onto the selected
@@ -836,14 +882,14 @@ class TestCompositeEffectsPool:
         assert len(hits) == 2
         assert live_tab.state.intensities == {}
 
-    def test_category_headers_split_loops_and_hits(self, live_tab):
+    def test_category_headers(self, live_tab):
         """The pool renders a header per COMPOSITE_CATEGORIES over its
-        cells (the position pool's subsection precedent)."""
+        cells (the position pool's subsection precedent), then MATRIX."""
         from gui.typography import MicroLabel
         grid = live_tab._effects_grid
         headers = [grid.itemAt(i).widget() for i in range(grid.count())
                    if isinstance(grid.itemAt(i).widget(), MicroLabel)]
-        assert [h.text() for h in headers] == ["LOOPS", "HITS"]
+        assert [h.text() for h in headers] == ["LOOPS", "HITS", "MATRIX"]
 
     def test_no_selection_touch_warns(self, live_tab):
         live_tab._effect_cells["pulse_sweep"].clicked.emit("pulse_sweep")

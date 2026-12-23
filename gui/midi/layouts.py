@@ -60,7 +60,7 @@ def default_layout(board: Board, functions: Functions) -> MidiBoardMap:
     plans = [] if select_on_pads else [selects]
     if not pads:
         plans += [of("flash"), of("colour"), of("position"), of("effect"),
-                  of("intensity"), of("shape", "shape"), of("fade")]
+                  of("look"), of("intensity"), of("shape", "shape"), of("fade")]
     for strip, plan in zip(wide, plans):
         layout.shared.update(zip((c.id for c in strip), plan))
         free = strip[len(plan):]
@@ -84,7 +84,7 @@ def _pads(layout, pads, of, selects) -> None:
     blocks = [(0, selects), (1, colours[:width]),
               (5, colours[width:] + fades), (3, of("position")),
               (6, of("shape", "shape")), (7, of("intensity")),
-              (4, of("effect")), (2, of("flash"))]
+              (4, of("effect")), (8, of("look")), (2, of("flash"))]
     first, later = [], []
     for order, (rank, items) in enumerate(blocks):
         for number, row in enumerate(_rows(items, width)):

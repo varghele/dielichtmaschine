@@ -199,6 +199,31 @@ COMPOSITE_BY_ID = {c[0]: c for c in COMPOSITE_EFFECTS}
 #: Category display order + labels for the EFFECTS pool headers.
 COMPOSITE_CATEGORIES = (("loops", QT_TRANSLATE_NOOP("LiveTab", "Loops")),
                         ("hits", QT_TRANSLATE_NOOP("LiveTab", "Hits")))
+
+# MATRIX looks (effects/looks.py): pictures in motion over the grid of a
+# group, in the colours of its swatch. (id, label, what it looks like.)
+MATRIX_LOOKS: Tuple[Tuple[str, str, str], ...] = (
+    ("roll", QT_TRANSLATE_NOOP("LiveTab", "Roll"),
+     QT_TRANSLATE_NOOP("LiveTab", "a bar runs across")),
+    ("wave", QT_TRANSLATE_NOOP("LiveTab", "Wave"),
+     QT_TRANSLATE_NOOP("LiveTab", "crests run across, each row a little later")),
+    ("ripple", QT_TRANSLATE_NOOP("LiveTab", "Ripple"),
+     QT_TRANSLATE_NOOP("LiveTab", "rings run out from the centre")),
+    ("plasma", QT_TRANSLATE_NOOP("LiveTab", "Plasma"),
+     QT_TRANSLATE_NOOP("LiveTab", "slow clouds")),
+    ("rain", QT_TRANSLATE_NOOP("LiveTab", "Rain"),
+     QT_TRANSLATE_NOOP("LiveTab", "drops fall down the columns")),
+    ("sparkle", QT_TRANSLATE_NOOP("LiveTab", "Sparkle"),
+     QT_TRANSLATE_NOOP("LiveTab", "single pixels flash up")),
+    ("checker", QT_TRANSLATE_NOOP("LiveTab", "Checker"),
+     QT_TRANSLATE_NOOP("LiveTab", "a chessboard that swaps on the beat")),
+    ("gradient", QT_TRANSLATE_NOOP("LiveTab", "Gradient"),
+     QT_TRANSLATE_NOOP("LiveTab", "one colour runs into the other")),
+    ("rainbow", QT_TRANSLATE_NOOP("LiveTab", "Rainbow"),
+     QT_TRANSLATE_NOOP("LiveTab", "all colours drift across")),
+)
+_LOOK_LABELS = {look_id: label for look_id, label, _hint in MATRIX_LOOKS}
+
 # INTENSITY FX: the riff-library category the pool lists (bundled
 # dimmer-only riffs in riffs/intensity/). Staged on the engine's own
 # "intensity" slot, concurrent with a colour riff from EFFECTS.
@@ -212,6 +237,12 @@ SHAPE_SIZES: Tuple[Tuple[str, float], ...] = (
     ("L", 1.5),
 )
 DEFAULT_SHAPE_SIZE_M = 0.75
+
+
+def look_label(look_id: str) -> str:
+    """The shown name of a MATRIX look."""
+    label = _LOOK_LABELS.get(look_id)
+    return QCoreApplication.translate("LiveTab", label) if label else look_id
 
 
 def _display_name(raw: Optional[str]) -> str:
@@ -324,6 +355,10 @@ class LiveState(QObject):
         # cleared by release_all and pruned with its group. Same staging
         # pattern as the swatches.
         self.colour_fx: Dict[str, str] = {}
+        # MATRIX looks, PER GROUP: group name -> MATRIX_LOOKS id. A look
+        # brings light and movement of its own and takes its colours from
+        # the group's swatch; rendered by the busk layer.
+        self.looks: Dict[str, str] = {}
         # Dual queue. ``running`` is the running-playbacks stack - plain
         # dict records {"kind", "key", "label", "paused"}; effect-kind
         # records additionally carry "groups" (sorted list) and there
@@ -365,8 +400,10 @@ class LiveState(QObject):
                             if g in valid}
         self.shapes = {g: k for g, k in self.shapes.items()
                        if g in valid}
+        self.looks = {g: k for g, k in self.looks.items() if g in valid}
         self._sync_running_grouped("intensity", self.intensities)
         self._sync_running_grouped("shape", self.shapes)
+        self._sync_running_grouped("look", self.looks)
 
     def _prune_positions(self, spot_names, valid_element_ids) -> None:
         spot_names = set(spot_names)
@@ -474,6 +511,7 @@ class LiveState(QObject):
         output."""
         self.colours.clear()
         self.colour_fx.clear()
+        self.looks.clear()
         self.staged_colour = None
         self.selected.clear()
         self.scene = None
@@ -637,6 +675,13 @@ class LiveState(QObject):
         """Touch an intensity FX (per-group, see _stage_grouped)."""
         return self._stage_grouped(self.intensities, "intensity", key)
 
+    def stage_look(self, key: str, apply_only: bool = False) -> int:
+        """Touch a MATRIX look (per-group, see _stage_grouped)."""
+        return self._stage_grouped(self.looks, "look", key, apply_only)
+
+    def active_look_ids(self) -> set:
+        return self._active_keys(self.looks, self.selected)
+
     def stage_shape(self, key: str) -> int:
         """Touch a movement shape (per-group; non-mover groups hold
         the id silently - the binder only drives movers)."""
@@ -653,8 +698,8 @@ class LiveState(QObject):
         return self._active_keys(self.shapes, self.selected)
 
     def _grouped_mapping(self, kind: str) -> Optional[Dict[str, str]]:
-        return {"intensity": self.intensities,
-                "shape": self.shapes}.get(kind)
+        return {"intensity": self.intensities, "shape": self.shapes,
+                "look": self.looks}.get(kind)
 
     def _sync_running_grouped(self, kind: str,
                               mapping: Dict[str, str]) -> None:
@@ -678,7 +723,8 @@ class LiveState(QObject):
         for key in groups_by_key:
             label = key.split("/")[-1] if "/" in key else key
             kept.append({"kind": kind, "key": key,
-                         "label": _display_name(label),
+                         "label": (look_label(key) if kind == "look"
+                                   else _display_name(label)),
                          "groups": sorted(groups_by_key[key]),
                          "paused": False})
         self.running[:] = kept
@@ -758,8 +804,8 @@ class LiveState(QObject):
     # -- dual queue (running stack + next-up list) ----------------------
     def enqueue(self, kind: str, key: str, label: str) -> None:
         """Stage a record in the next-up list (repeats allowed). Kinds:
-        "composite" (a composite effect id) or "scene"."""
-        kind = "scene" if kind == "scene" else "composite"
+        "composite" (a composite effect id), "look" or "scene"."""
+        kind = kind if kind in ("scene", "look") else "composite"
         self.next_up.append({"kind": kind, "key": key, "label": label})
         self.state_changed.emit()
 
@@ -780,6 +826,9 @@ class LiveState(QObject):
             if record["key"] != self.scene:
                 self.set_scene(record["key"])
                 return
+        elif record["kind"] == "look":
+            self.stage_look(record["key"], apply_only=True)
+            return
         else:
             self.stage_composite(record["key"], apply_only=True)
             return
@@ -1386,6 +1435,7 @@ class LiveTab(BaseTab):
         self._effect_library = None
         self._scene_library = None
         self._effect_cells: Dict[str, _LibraryCell] = {}
+        self._look_cells: Dict[str, _LibraryCell] = {}
         self._scene_cells: Dict[str, _LibraryCell] = {}
         self._fade_buttons: List[Tuple[QPushButton, str, Optional[float]]] = []
         # Dual-queue rows (rebuilt on every state sync).
@@ -2549,7 +2599,8 @@ class LiveTab(BaseTab):
     def _build_effects_pool(self) -> QWidget:
         """EFFECTS pool: COMPOSITE looks (2026-07-24). Each cell fires
         a coordinated intensity FX + movement shape on the selected
-        groups; the pool greys out with no selection."""
+        groups; below them the MATRIX looks. The pool greys out with no
+        selection."""
         pool, layout = self._pool_shell()
         layout.addWidget(self._pool_header(
             QCoreApplication.translate(
@@ -2660,6 +2711,21 @@ class LiveTab(BaseTab):
                 cell.clicked.connect(self._on_composite_touched)
                 self._effect_cells[cid] = cell
                 self._effects_grid.addWidget(cell)
+        self._look_cells = {}
+        self._effects_grid.addWidget(MicroLabel(
+            QCoreApplication.translate("LiveTab", "Matrix"),
+            point_size=7, tracking_em=0.12))
+        for look_id, _label, hint in MATRIX_LOOKS:
+            cell = _LibraryCell(look_id, look_label(look_id))
+            cell.setToolTip(QCoreApplication.translate(
+                "LiveTab",
+                "{0} · {1} · runs over all pixels of the selected groups in "
+                "the colours of their swatch · touch again to release").format(
+                    look_label(look_id),
+                    QCoreApplication.translate("LiveTab", hint)))
+            cell.clicked.connect(self._on_look_touched)
+            self._look_cells[look_id] = cell
+            self._effects_grid.addWidget(cell)
         self._effects_scroller.arrange()
 
     def _populate_scenes_pool(self) -> None:
@@ -2759,6 +2825,20 @@ class LiveTab(BaseTab):
         else:
             self._clear_programmer_warning()
 
+    def _on_look_touched(self, look_id: str) -> None:
+        """A MATRIX look: queued with the QUEUE latch, else on the
+        selected groups."""
+        if self._queue_latch_btn.isChecked():
+            self.state.enqueue("look", look_id, look_label(look_id))
+            return
+        if not self.state.stage_look(look_id):
+            self._flash_programmer_warning(
+                QCoreApplication.translate(
+                    "LiveTab",
+                    "NO GROUP SELECTED · PICK GROUPS, THEN TOUCH AN EFFECT"))
+        else:
+            self._clear_programmer_warning()
+
     def _on_scene_touched(self, key: str) -> None:
         """Latched QUEUE stages the scene in next_up; unlatched fires."""
         if self._queue_latch_btn.isChecked():
@@ -2793,6 +2873,7 @@ class LiveTab(BaseTab):
          "shape": self._on_shape_touched,
          "intensity": self._on_intensity_touched,
          "effect": self._on_composite_touched,
+         "look": self._on_look_touched,
          "scene": self._on_scene_touched}[pool](key)
 
     def tap_tempo(self) -> None:
@@ -3249,16 +3330,18 @@ class LiveTab(BaseTab):
     def _tile_readout(self, group: str) -> str:
         """A group's running-effect tile line: the COMPOSITE name when
         its (intensity, shape) matches one, else the raw intensity FX
-        (+ shape) it holds. Empty when the group runs neither."""
+        (+ shape) it holds; before it the MATRIX look. Empty when the
+        group runs none."""
         state = self.state
         intensity = state.intensities.get(group)
         shape = state.shapes.get(group)
         composite = next(
             (c[1] for c in COMPOSITE_EFFECTS
              if c[3] == intensity and c[4] == shape), None)
+        parts = [look_label(state.looks[group])] \
+            if group in state.looks else []
         if composite:
-            return composite
-        parts = []
+            return " · ".join([*parts, composite])
         if intensity:
             parts.append(_display_name(intensity.split("/")[-1]))
         if shape:
@@ -3286,6 +3369,9 @@ class LiveTab(BaseTab):
         active_composites = state.active_composite_ids()
         for cid, cell in self._effect_cells.items():
             cell.set_active(cid in active_composites)
+        active_looks = state.active_look_ids()
+        for look_id, cell in self._look_cells.items():
+            cell.set_active(look_id in active_looks)
         self._intensity_pool.setEnabled(bool(state.selected))
         active_intensities = state.active_intensity_keys()
         for key, cell in self._intensity_cells.items():
@@ -3401,6 +3487,7 @@ class LiveTab(BaseTab):
     _RECORD_TAGS = {"intensity": QT_TRANSLATE_NOOP("LiveTab", "DIM"),
                     "shape": QT_TRANSLATE_NOOP("LiveTab", "SHAPE"),
                     "scene": QT_TRANSLATE_NOOP("LiveTab", "SCENE"),
+                    "look": QT_TRANSLATE_NOOP("LiveTab", "MATRIX"),
                     "composite": QT_TRANSLATE_NOOP("LiveTab", "FX")}
 
     def _make_running_row(self, index: int, record: dict) -> QWidget:
@@ -3518,6 +3605,12 @@ class LiveTab(BaseTab):
             text += QCoreApplication.translate(
                 "LiveTab", " · SCENE: {0}").format(
                     self._key_name(state.scene).upper())
+        look_ids = state.active_look_ids() if state.selected \
+            else set(state.looks.values())
+        if look_ids:
+            text += QCoreApplication.translate(
+                "LiveTab", " · MATRIX: {0}").format(" · ".join(
+                    sorted(look_label(k).upper() for k in look_ids)))
         shape_ids = state.active_shape_keys() if state.selected \
             else set(state.shapes.values())
         if shape_ids:
@@ -3579,6 +3672,7 @@ class LiveTab(BaseTab):
                     + list(self._intensity_cells.values()):
                 cell._restyle()
             for cell in list(self._effect_cells.values()) + \
+                    list(self._look_cells.values()) + \
                     list(self._scene_cells.values()) + \
                     list(self._position_cells.values()) + \
                     list(self._colour_fx_cells.values()):

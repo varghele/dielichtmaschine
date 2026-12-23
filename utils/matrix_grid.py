@@ -6,8 +6,8 @@ the fixture definition, ``build_grid`` places the cells of a whole group in
 one picture, seen from the audience: row 0 at the top (highest, or furthest
 upstage), column 0 on the left.
 
-Qt-free. ``build_grid`` is not for every frame; ``lane_grid`` keeps what it
-built and is.
+Qt-free. ``build_grid`` is not for every frame; ``lane_grid`` and
+``group_grid`` keep what they built and are.
 """
 from __future__ import annotations
 
@@ -402,15 +402,9 @@ def _lane_matrix(config, fixtures) -> Optional[MatrixGrid]:
     return min(found, key=lambda g: len(g.fixtures)).matrix if found else None
 
 
-def lane_grid(config, fixtures: Sequence, blocks) -> Optional[LaneGrid]:
-    """The grid for the dimmer ``blocks`` of a lane; None when none of them
-    runs over one. ``fixtures`` in the order the effects count them.
-
-    Called for every frame, so grids are kept, by everything they are
-    made from: a fixture that moves on the stage gets a new one."""
-    if not fixtures or not any(is_spread(block) for block in blocks):
-        return None
-    matrix = _lane_matrix(config, fixtures)
+def _kept_grid(config, fixtures: Sequence, matrix) -> LaneGrid:
+    """The grid of ``fixtures``, kept by everything it is made from: a
+    fixture that moves on the stage gets a new one."""
     key = [matrix and (matrix.rows_from, tuple(matrix.rows.items()))]
     for f in fixtures:
         group = config and primary_group(config, f)
@@ -428,3 +422,20 @@ def lane_grid(config, fixtures: Sequence, blocks) -> Optional[LaneGrid]:
             _lane_grids.pop(next(iter(_lane_grids)), None)
         _lane_grids[key] = grid
     return grid
+
+
+def lane_grid(config, fixtures: Sequence, blocks) -> Optional[LaneGrid]:
+    """The grid for the dimmer ``blocks`` of a lane; None when none of them
+    runs over one. ``fixtures`` in the order the effects count them. For
+    every frame."""
+    if not fixtures or not any(is_spread(block) for block in blocks):
+        return None
+    return _kept_grid(config, fixtures, _lane_matrix(config, fixtures))
+
+
+def group_grid(config, group: FixtureGroup) -> Grid:
+    """``build_grid`` for every frame: the same object until something in
+    it changes."""
+    if not group.fixtures:
+        return build_grid(config, group)
+    return _kept_grid(config, group.fixtures, group.matrix).grid
