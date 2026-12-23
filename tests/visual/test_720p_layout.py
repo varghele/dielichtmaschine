@@ -318,6 +318,30 @@ def test_no_button_is_cut_off(small_window, index, slug):
     assert cut_off_buttons(small_window) == [], CUT_OFF
 
 
+def test_a_missing_note_takes_no_room_from_the_controls(small_window):
+    """The device list was down to "Default in" beside an empty space."""
+    combo = small_window.live_tab._sync_device_combo
+    _open_tab(small_window, 6)
+    names = [(combo.itemText(i), combo.itemData(i))
+             for i in range(combo.count())]
+    current = combo.currentIndex()
+    combo.blockSignals(True)
+    try:
+        combo.clear()
+        combo.addItem("Default input", "")
+        _open_tab(small_window, 6)
+        # The text, and the arrow with its padding. (The size hint still
+        # knows the longest device of this machine.)
+        assert combo.width() >= 28 + combo.fontMetrics().horizontalAdvance(
+            "Default input")
+    finally:
+        combo.clear()
+        for name in names:
+            combo.addItem(*name)
+        combo.setCurrentIndex(current)
+        combo.blockSignals(False)
+
+
 @pytest.mark.parametrize("index, name", [(5, "auto_tab"), (6, "live_tab")])
 def test_tap_is_a_comfortable_target(small_window, index, name):
     """TAP is hit in time with the music: on Auto it had shrunk to a

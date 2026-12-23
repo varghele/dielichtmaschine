@@ -66,7 +66,7 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPolygon
 from PyQt6.QtCore import QPoint
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QScrollArea,
-    QFrame, QPushButton, QLabel, QButtonGroup, QComboBox,
+    QFrame, QPushButton, QLabel, QButtonGroup, QComboBox, QSizePolicy,
 )
 
 from auto.bpm_detector import TapBPM
@@ -1086,11 +1086,14 @@ class _ColourSwatch(QWidget):
 
 class _SideNote(MicroLabel):
     """A note that is only there when it fits: half a word beside a pool's
-    title says nothing."""
+    title says nothing. It takes the room that is left in its row (add it
+    with a stretch) and never any from the controls beside it."""
 
     def __init__(self, text: str, parent=None):
         super().__init__(text, point_size=7, tracking_em=0.08, parent=parent)
         self.setMinimumWidth(1)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored,
+                           QSizePolicy.Policy.Preferred)
 
     def paintEvent(self, event) -> None:
         if self.width() >= self.sizeHint().width():
@@ -1670,8 +1673,7 @@ class LiveTab(BaseTab):
                 "LiveTab",
                 "Touch a palette · selection fades to it over this time"))
         hbox.addSpacing(6)
-        hbox.addWidget(hint)
-        hbox.addStretch(1)
+        hbox.addWidget(hint, 1)
 
         # Engine-status chips (left of the tempo cluster, same glance
         # line as the BPM): OUT shows what is actually on the wire -
@@ -2109,15 +2111,18 @@ class LiveTab(BaseTab):
         row.setContentsMargins(14, 8, 14, 4)
         row.setSpacing(8)
         row.addWidget(MicroLabel(title, point_size=8, tracking_em=0.12))
-        row.addStretch(1)
-        if tag:
+        if not tag:
+            row.addStretch(1)
+        else:
             tag_label = _SideNote(tag)
+            tag_label.setAlignment(Qt.AlignmentFlag.AlignRight
+                                   | Qt.AlignmentFlag.AlignVCenter)
             header.setToolTip(tag)
             if tag_accent:
                 self._accent_labels.append(tag_label)
                 tag_label.setStyleSheet(
                     f"color: {active_tokens()['accent_line']};")
-            row.addWidget(tag_label)
+            row.addWidget(tag_label, 1)
         return header
 
     def _marker(self, text: str) -> QLabel:
