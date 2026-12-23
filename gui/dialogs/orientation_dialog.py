@@ -2019,6 +2019,7 @@ class OrientationPanel(QWidget):
         super().__init__(parent)
         self.fixtures = fixtures
         self.config = config
+        self._changed_fields: set = set()
 
         self._setup_ui()
         self._connect_signals()
@@ -2235,26 +2236,44 @@ class OrientationPanel(QWidget):
                 "opposite to every calculated aim. The 3D preview is "
                 "unaffected."))
             gd_layout.addWidget(box)
-        first = self._first_config_fixture()
-        if first is not None:
-            self.invert_pan_checkbox.setChecked(
-                getattr(first, "invert_pan", False))
-            self.invert_tilt_checkbox.setChecked(
-                getattr(first, "invert_tilt", False))
+        self._load_invert_flags()
 
         layout.addWidget(group_defaults_group)
 
-    def _first_config_fixture(self):
-        """The config Fixture behind the first selected item, for
-        initializing per-fixture flags."""
-        if not self.fixtures or self.config is None:
-            return None
-        name = getattr(self.fixtures[0], "fixture_name",
-                       getattr(self.fixtures[0], "name", None))
-        for fixture in getattr(self.config, "fixtures", []):
-            if fixture.name == name:
-                return fixture
-        return None
+    def _load_invert_flags(self) -> None:
+        """Show the selection's invert flags; fixtures that disagree
+        show as partially checked, and a click then ticks it for all."""
+        names = {getattr(fx, "fixture_name", getattr(fx, "name", None))
+                 for fx in self.fixtures}
+        selected = [f for f in getattr(self.config, "fixtures", [])
+                    if f.name in names]
+        for flag, box in (("invert_pan", self.invert_pan_checkbox),
+                          ("invert_tilt", self.invert_tilt_checkbox)):
+            states = {bool(getattr(f, flag, False)) for f in selected}
+            box.setTristate(False)
+            if len(states) > 1:
+                box.setCheckState(Qt.CheckState.PartiallyChecked)
+            else:
+                box.setChecked(states == {True})
+
+    def _on_invert_clicked(self, flag: str, box: QCheckBox) -> None:
+        if not self.fixtures:
+            self._load_invert_flags()      # nothing to write it to
+            return
+        box.setTristate(False)             # the next click unticks again
+        self._mark_changed(flag)
+
+    def _mark_changed(self, *fields: str) -> None:
+        """The user changed these fields: note them, tell the embedder."""
+        self._changed_fields.update(fields)
+        self.values_changed.emit()
+
+    def take_changed_fields(self) -> set:
+        """The fields the user changed since the selection was loaded or
+        this was last called: "orientation" (mounting, yaw, pitch and roll
+        are one pose), "z_height", "invert_pan", "invert_tilt"."""
+        fields, self._changed_fields = self._changed_fields, set()
+        return fields
 
     @staticmethod
     def _format_info_text(fixtures: list) -> str:
@@ -2312,6 +2331,8 @@ class OrientationPanel(QWidget):
         self.info_label.setText(self._format_info_text(fixtures))
         self._refresh_apply_to_group(fixtures)
         self._set_inputs_enabled(bool(fixtures))
+        self._changed_fields = set()
+        self._load_invert_flags()
         if fixtures:
             self._load_initial_values()
 
@@ -2346,7 +2367,8 @@ class OrientationPanel(QWidget):
         self.roll_spin.valueChanged.connect(self._on_values_changed)
         # Z-height edits don't reshape the gimbal, but inline embedders need
         # to know when the value changed so they can write it back.
-        self.z_spin.valueChanged.connect(lambda _v: self.values_changed.emit())
+        self.z_spin.valueChanged.connect(
+            lambda _v: self._mark_changed("z_height"))
 
         # Ticking "apply to group default" must take effect immediately in
         # the inline (Stage tab) path, which acts on values_changed. Without
@@ -2355,8 +2377,16 @@ class OrientationPanel(QWidget):
         # `clicked` (not `toggled`): fire only on real user interaction, so
         # the programmatic setChecked(False) that runs while re-binding the
         # panel to a new selection does not spuriously re-apply values.
+        # Ticking it applies the shown pose and height as a whole.
         self.apply_to_group_checkbox.clicked.connect(
-            lambda _checked: self.values_changed.emit())
+            lambda checked: self._mark_changed(
+                *(("orientation", "z_height") if checked else ())))
+        self.invert_pan_checkbox.clicked.connect(
+            lambda _checked: self._on_invert_clicked(
+                "invert_pan", self.invert_pan_checkbox))
+        self.invert_tilt_checkbox.clicked.connect(
+            lambda _checked: self._on_invert_clicked(
+                "invert_tilt", self.invert_tilt_checkbox))
 
         # Connect preview widget's ring drag signal to update spin boxes
         self.preview_widget.orientation_changed.connect(self._on_preview_orientation_changed)
@@ -2380,7 +2410,7 @@ class OrientationPanel(QWidget):
         matched_preset = self._find_matching_preset(yaw, pitch, roll)
         self._update_preset_selection(matched_preset)
 
-        self.values_changed.emit()
+        self._mark_changed("orientation")
 
     def _load_initial_values(self):
         """Load initial values from the first fixture."""
@@ -2472,7 +2502,7 @@ class OrientationPanel(QWidget):
         # Update preview with absolute values
         self.preview_widget.set_orientation(preset_id, yaw, pitch, roll)
 
-        self.values_changed.emit()
+        self._mark_changed("orientation")
 
     def _update_preset_selection(self, preset_id: str):
         """Update preset button checked states."""
@@ -2492,7 +2522,7 @@ class OrientationPanel(QWidget):
         # Update preview with absolute values
         self.preview_widget.set_orientation(matched_preset, yaw, pitch, roll)
 
-        self.values_changed.emit()
+        self._mark_changed("orientation")
 
     def _find_matching_preset(self, yaw: float, pitch: float, roll: float) -> str:
         """Find which preset matches the given values, or 'custom' if none match."""
@@ -2538,17 +2568,22 @@ class OrientationPanel(QWidget):
         return 'hanging'
 
     def get_orientation_values(self) -> dict:
-        """Get all orientation values as a dictionary."""
-        return {
+        """The panel's values. The invert flags are in it only when the
+        user changed them: the fixtures may differ, and an untouched box
+        must not level them."""
+        values = {
             'mounting': self.get_selected_mounting(),
             'yaw': self.yaw_spin.value(),
             'pitch': self.pitch_spin.value(),
             'roll': self.roll_spin.value(),
             'z_height': self.z_spin.value(),
             'apply_to_group': self.apply_to_group_checkbox.isChecked(),
-            'invert_pan': self.invert_pan_checkbox.isChecked(),
-            'invert_tilt': self.invert_tilt_checkbox.isChecked(),
         }
+        for flag, box in (("invert_pan", self.invert_pan_checkbox),
+                          ("invert_tilt", self.invert_tilt_checkbox)):
+            if flag in self._changed_fields:
+                values[flag] = box.isChecked()
+        return values
 
     def cleanup(self) -> None:
         """Release GL resources owned by the preview widget. Called by the

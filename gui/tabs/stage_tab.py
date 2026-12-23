@@ -1581,6 +1581,8 @@ class StageTab(BaseTab):
 
     def update_from_config(self):
         """Refresh stage view from configuration"""
+        # The panel looks fixtures up in it: another project may be open.
+        self.orientation_panel.config = self.config
         if self.stage_view:
             self.stage_view.set_config(self.config)
 
@@ -2677,20 +2679,31 @@ class StageTab(BaseTab):
         if not fixture_items:
             return
         values = self.orientation_panel.get_orientation_values()
-        self._apply_orientation_to_fixtures(fixture_items, values)
+        self._apply_orientation_to_fixtures(
+            fixture_items, values, self.orientation_panel.take_changed_fields())
 
-    def _apply_orientation_to_fixtures(self, fixture_items: list, values: dict) -> None:
+    def _apply_orientation_to_fixtures(self, fixture_items: list, values: dict,
+                                       fields=("orientation", "z_height")) -> None:
         """Write a values dict (mounting, yaw, pitch, roll, z_height,
         apply_to_group) back to the fixture items, the config, and group
-        defaults if requested. Shared by the inline panel and the modal."""
+        defaults if requested. Shared by the inline panel and the modal.
+
+        ``fields`` says whether the pose, the height or both are written:
+        the inline panel passes what the user changed, so the rest of a
+        mixed selection stays; the modal's Apply writes both. The invert
+        flags are written when ``values`` has them."""
+        pose = "orientation" in fields
+        height = "z_height" in fields
         for fixture_item in fixture_items:
-            fixture_item.mounting = values['mounting']
-            fixture_item.rotation_angle = values['yaw']  # yaw maps to rotation_angle
-            fixture_item.pitch = values['pitch']
-            fixture_item.roll = values['roll']
-            fixture_item.z_height = values['z_height']
-            fixture_item.orientation_uses_group_default = False
-            fixture_item.z_uses_group_default = False
+            if pose:
+                fixture_item.mounting = values['mounting']
+                fixture_item.rotation_angle = values['yaw']  # yaw maps to rotation_angle
+                fixture_item.pitch = values['pitch']
+                fixture_item.roll = values['roll']
+                fixture_item.orientation_uses_group_default = False
+            if height:
+                fixture_item.z_height = values['z_height']
+                fixture_item.z_uses_group_default = False
             fixture_item.update()
 
             if self.config:
@@ -2699,16 +2712,18 @@ class StageTab(BaseTab):
                     None
                 )
                 if config_fixture:
-                    config_fixture.mounting = values['mounting']
-                    config_fixture.yaw = values['yaw']
-                    config_fixture.pitch = values['pitch']
-                    config_fixture.roll = values['roll']
-                    config_fixture.z = values['z_height']
-                    config_fixture.orientation_uses_group_default = False
-                    config_fixture.z_uses_group_default = False
+                    if pose:
+                        config_fixture.mounting = values['mounting']
+                        config_fixture.yaw = values['yaw']
+                        config_fixture.pitch = values['pitch']
+                        config_fixture.roll = values['roll']
+                        config_fixture.orientation_uses_group_default = False
+                    if height:
+                        config_fixture.z = values['z_height']
+                        config_fixture.z_uses_group_default = False
                     # Per-fixture DMX inversion (v1.5a): only written
-                    # when the panel provided the keys, so older
-                    # values dicts stay valid.
+                    # when the panel provided the keys, which it does
+                    # for a box the user clicked.
                     if 'invert_pan' in values:
                         config_fixture.invert_pan = values['invert_pan']
                     if 'invert_tilt' in values:
@@ -2721,31 +2736,33 @@ class StageTab(BaseTab):
             for group_name in groups:
                 if group_name in self.config.groups:
                     group = self.config.groups[group_name]
-                    group.default_mounting = values['mounting']
-                    group.default_yaw = values['yaw']
-                    group.default_pitch = values['pitch']
-                    group.default_roll = values['roll']
-                    group.default_z_height = values['z_height']
+                    if pose:
+                        group.default_mounting = values['mounting']
+                        group.default_yaw = values['yaw']
+                        group.default_pitch = values['pitch']
+                        group.default_roll = values['roll']
+                    if height:
+                        group.default_z_height = values['z_height']
 
                     for config_fixture in self.config.fixtures:
                         if (primary_group_name(config_fixture) == group_name and
                                 config_fixture.name not in selected_fixture_names):
-                            if config_fixture.orientation_uses_group_default:
+                            if pose and config_fixture.orientation_uses_group_default:
                                 config_fixture.mounting = values['mounting']
                                 config_fixture.yaw = values['yaw']
                                 config_fixture.pitch = values['pitch']
                                 config_fixture.roll = values['roll']
-                            if config_fixture.z_uses_group_default:
+                            if height and config_fixture.z_uses_group_default:
                                 config_fixture.z = values['z_height']
 
                             if config_fixture.name in self.stage_view.fixtures:
                                 stage_item = self.stage_view.fixtures[config_fixture.name]
-                                if config_fixture.orientation_uses_group_default:
+                                if pose and config_fixture.orientation_uses_group_default:
                                     stage_item.mounting = values['mounting']
                                     stage_item.rotation_angle = values['yaw']
                                     stage_item.pitch = values['pitch']
                                     stage_item.roll = values['roll']
-                                if config_fixture.z_uses_group_default:
+                                if height and config_fixture.z_uses_group_default:
                                     stage_item.z_height = values['z_height']
                                 stage_item.update()
 

@@ -319,6 +319,17 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   history ends there, because it belongs to the lanes that are gone; appending
   keeps it.
 
+- **The Stage tab's orientation panel changes only what you edit.** Any edit
+  there, for example the height, switched off Invert pan and Invert tilt, so
+  the head ran mirrored on the rig and in the QLC+ export; ticking one of the
+  boxes did nothing at first and then hit whichever fixture was edited next.
+  The boxes now show the selected fixture's own setting and a click takes
+  effect at once. With several fixtures selected, changing the height no longer
+  overwrites their orientation, turning them no longer overwrites their
+  heights, and the invert settings stay as they are unless you click them,
+  which sets them for the whole selection. The same goes for the invert
+  settings in the Set Orientation dialog and the pre-flight.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
