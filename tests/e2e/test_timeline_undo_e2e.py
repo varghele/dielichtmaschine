@@ -168,7 +168,12 @@ class TestLockedSong:
         key = Qt.Key.Key_Y if action.shortcut().toString().endswith("Y") \
             else Qt.Key.Key_Z
         QTest.keyClick(window, key, modifiers)
+        # Qt remembers the modifiers of the last event: a Ctrl left held
+        # makes selectRow() of a later test toggle the row off.
+        QTest.keyClick(window, Qt.Key.Key_F35)
         QApplication.processEvents()
+        assert QApplication.keyboardModifiers() == \
+            Qt.KeyboardModifier.NoModifier
 
     @pytest.mark.parametrize("how", ["menu", "key"])
     @pytest.mark.parametrize("lock_on", ["shows", "structure"])
