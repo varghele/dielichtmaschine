@@ -166,7 +166,7 @@ class AutoDMXController:
             self._engine.tick(now)
         self.dmx_manager.update_dmx(now)
         frames: Frame = {}
-        for universe_id in list(self.config.universes):
-            universe_int = int(universe_id)
-            frames[universe_int] = self.dmx_manager.get_frame(universe_int)
+        # As the timeline: a removed universe can still have fixtures.
+        for universe_id in list(self.dmx_manager.dmx_state):
+            frames[universe_id] = self.dmx_manager.get_frame(universe_id)
         return frames

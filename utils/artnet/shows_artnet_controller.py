@@ -358,9 +358,11 @@ class ShowsArtNetController(QObject):
                 self.dmx_manager.update_dmx(now_t)
 
             frames: Frame = {}
-            for universe_id in list(self.config.universes):
-                universe_int = int(universe_id)
-                frames[universe_int] = self.dmx_manager.get_frame(universe_int)
+            # The renderer's universes, not the config's: a universe
+            # removed in the Setup tab can still have fixtures, and
+            # without a frame they would show the idle look mid-song.
+            for universe_id in list(self.dmx_manager.dmx_state):
+                frames[universe_id] = self.dmx_manager.get_frame(universe_id)
             return frames
 
     # -- lane block scheduling (unchanged behaviour) -------------------------

@@ -435,6 +435,34 @@ class TestRigEditsReachTheOutput:
         assert settle(wire)
         assert {u for _i, u, _a in wire.lit()} == {2}
 
+    @pytest.mark.parametrize("by", ["output", "play"])
+    def test_target_ip_from_the_next_output_or_play(self, playing, wire, by):
+        playing.shows_tab.stop_btn.click()
+        playing.config_tab._selected_id = 1
+        playing.config_tab._on_param_edited("ip", "10.2.2.2")
+        if by == "output":
+            playing._toggle_artnet()
+            playing._toggle_artnet()
+            level = 255
+        else:
+            play(playing)
+            level = LEVEL
+        assert wait_for(lambda: wire.value(1, ip="10.2.2.2") == level)
+        assert settle(wire)
+        assert {ip for ip, _u, _a in wire.lit()} == {"10.2.2.2"}
+
+    def test_song_plays_on_when_its_universe_is_removed(
+            self, playing, wire, monkeypatch):
+        goto_tab(playing, 0)
+        monkeypatch.setattr(playing.config_tab,
+                            "_confirm_remove_with_fixtures", lambda *a: True)
+        playing.config_tab._remove_universe_by_id(1)
+        self._replay(playing)
+        wire.seen.clear()
+        assert settle(wire)
+        # Never the full-white idle look in the middle of the song.
+        assert {f[2][0] for f in wire.seen} == {LEVEL}
+
     def test_renamed_fixture_stays_lit(self, playing, wire):
         editor = self._select(playing).insp_name
         editor.selectAll()

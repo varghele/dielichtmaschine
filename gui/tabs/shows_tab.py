@@ -2199,8 +2199,7 @@ class ShowsTab(BaseTab):
     def _send_song_to_output(self):
         """Switch the output on with the playing song in it, from the
         current position."""
-        if self.artnet_controller is None:
-            self._init_artnet_controller()
+        self._ready_artnet_controller()
         # The exclusive playback slot is contended at PLAY time
         # (timeline XOR auto); a refusal keeps the audio transport
         # running, only DMX stays with Auto.
@@ -2340,6 +2339,17 @@ class ShowsTab(BaseTab):
         if self._owns_audio():
             self.simple_audio_player.set_muted(muted)
 
+    def _ready_artnet_controller(self):
+        """Build the controller, or point the shared output of an
+        existing one at the node the project names now (its Target IP can
+        have changed since)."""
+        if self.artnet_controller is None:
+            self._init_artnet_controller()
+            return
+        window = self.window()
+        if hasattr(window, "output_arbiter"):
+            window.output_arbiter()
+
     def _init_artnet_controller(self):
         """Build the ArtNet controller on first use, output still off."""
         if not ARTNET_AVAILABLE:
@@ -2442,9 +2452,7 @@ class ShowsTab(BaseTab):
         self.artnet_enabled = checked
 
         if checked:
-            if self.artnet_controller is None:
-                self._init_artnet_controller()
-            elif self.artnet_controller:
+            if self.artnet_controller:
                 # Update song structure and lanes
                 self.artnet_controller.set_song_structure(self.song_structure)
                 self.artnet_controller.set_light_lanes(
@@ -2452,10 +2460,12 @@ class ShowsTab(BaseTab):
                 )
             if self.is_playing:
                 self._send_song_to_output()
-            elif self.artnet_controller:
+            else:
+                self._ready_artnet_controller()
                 # The master switch alone never contends the playback
                 # slot; timeline XOR auto applies at PLAY time.
-                self.artnet_controller.enable_output()
+                if self.artnet_controller:
+                    self.artnet_controller.enable_output()
         else:
             # Disable
             if self.artnet_controller:

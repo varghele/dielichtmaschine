@@ -269,7 +269,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   change of the patch, the models and the groups, also while playing or
   paused, and channels that are no longer patched go dark. Typing an address
   takes effect shortly after the last key, so 4 and 40 are not lit on the
-  way to 400.
+  way to 400. A changed Target IP takes effect with the next PLAY or OUTPUT
+  on, and removing a universe that still has fixtures no longer turns them
+  full white during a song.
 - **Opening another project hands the DMX output over to it.** After the first
   PLAY the output stayed on the old project's patch until the app was
   restarted, so the new show never reached the rig. Opening, recovering or
