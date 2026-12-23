@@ -119,6 +119,44 @@ class TestStructureWritesSurvive:
         assert len(song.timeline_data.lanes[0].light_blocks) == 1
         assert song.timeline_data.audio_file_path == "my.wav"
 
+    @pytest.mark.parametrize("saved", [True, False])
+    def test_missing_file_loaded_again_there_plays_on_the_shows_tab(
+            self, songs, tmp_path, saved):
+        """The reference stays the same, the file behind it is back."""
+        path = tmp_path / "x" / "my.wav"
+        song = songs.config.songs["A"]
+        song.timeline_data.audio_file_path = "my.wav" if saved else str(path)
+        if not saved:
+            songs.config._loaded_from = songs.config_path = None
+        songs._rebind_tabs_to_config()
+        assert not songs.shows_tab.audio_lane.audio_file_path
+        self._load_on_structure(songs, make_wav(path))
+        goto_tab(songs, TAB_SHOWS)
+        shows_lane = songs.shows_tab.audio_lane
+        wait_audio(shows_lane)
+        assert os.path.basename(shows_lane.audio_file_path) == "my.wav"
+
+    def test_other_file_of_the_same_name_replaces_the_first(
+            self, songs, tmp_path):
+        """The first one never got into the bundle (loaded before the
+        project was saved), so the second one takes the plain name."""
+        tab = songs.shows_tab
+        location, songs.config._loaded_from = songs.config._loaded_from, None
+        first = make_wav(tmp_path / "x" / "mix.wav", 1)
+        songs.config.songs["A"].timeline_data.audio_file_path = first
+        tab._load_show("A")
+        wait_audio(tab.audio_lane)
+        songs.config._loaded_from = location
+        os.remove(first)   # or the Structure tab bundles it on opening
+
+        second = make_wav(tmp_path / "y" / "mix.wav", 2)
+        self._load_on_structure(songs, second)
+        goto_tab(songs, TAB_SHOWS)
+        wait_audio(tab.audio_lane)
+        with open(tab.audio_lane.audio_file_path, "rb") as loaded, \
+                open(second, "rb") as wanted:
+            assert loaded.read() == wanted.read()
+
     def test_generated_lanes_replace_the_timeline(
             self, songs, message_boxes):
         from gui.dialogs.autogen_dialog import AutogenJob

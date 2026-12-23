@@ -13,7 +13,8 @@ from PyQt6.QtCore import QCoreApplication, Qt, QTimer, QEvent, QPoint, QRect
 from PyQt6.QtGui import QShortcut, QKeySequence, QActionGroup
 from config.models import Configuration, Song, TimelineData
 from utils import user_warnings
-from utils.audio_bundle import bundle_audio_file, resolve_audio_file
+from utils.audio_bundle import (bundle_audio_file, resolve_audio_file,
+                                same_audio)
 from timeline.song_structure import SongStructure
 from timeline.light_lane import LightLane
 from utils.fixture_utils import load_fixture_definitions_from_qlc
@@ -109,14 +110,6 @@ def _same_lanes(state_a: list, state_b: list) -> bool:
         head_a == head_b and len(blocks_a) == len(blocks_b)
         and all(x is y for x, y in zip(blocks_a, blocks_b))
         for (head_a, blocks_a), (head_b, blocks_b) in zip(state_a, state_b))
-
-
-def _same_audio_reference(ref_a, ref_b) -> bool:
-    """A bundled file's absolute path and its basename are one reference."""
-    ref_a, ref_b = ref_a or "", ref_b or ""
-    return ref_a == ref_b or (
-        os.path.basename(ref_a) == os.path.basename(ref_b)
-        and not (os.path.isabs(ref_a) and os.path.isabs(ref_b)))
 
 
 class LiveShowTransport:
@@ -1213,9 +1206,21 @@ class ShowsTab(BaseTab):
             if not _same_lanes(_lane_state(timeline.lanes),
                                self._config_lanes_baseline):
                 self._load_show(name)
-            elif not _same_audio_reference(timeline.audio_file_path,
-                                           self._config_audio_baseline):
+            elif self._audio_changed_outside(timeline.audio_file_path or ""):
                 self._load_song_audio(song)
+            else:
+                self._remember_audio(song)
+
+    def _audio_changed_outside(self, reference: str) -> bool:
+        """The song's file is not the one in the audio lane. Judged by the
+        file, not by its name: a missing file may be back, and another one
+        may have taken the name."""
+        path = resolve_audio_file(reference, self.config.audio_bundle_dir()) \
+            if reference else None
+        if path is None:
+            return reference != (self._config_audio_baseline or "")
+        loaded = self.audio_lane.audio_file_path
+        return path != loaded and not same_audio(path, loaded)
 
     def _loaded_song_name(self) -> str:
         """The open song's current name in the config; "" when no song is

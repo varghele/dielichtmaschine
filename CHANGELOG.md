@@ -236,6 +236,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Structure tab could finish reading a song's old file after another one was
   loaded on the Shows tab, and put the old one back. It also finds audio
   that a project from another PC refers to by its full path.
+- **Loading a missing audio file again works on both tabs.** When the file
+  was picked on the Structure tab, the Shows tab stayed silent until the
+  song was reopened, because the file name had not changed.
 
 ### Removed
 

@@ -2714,12 +2714,13 @@ class StructureTab(BaseTab):
 
     def _store_audio_reference(self, stored: str):
         """Write the open song's audio reference. Every finished decode
-        lands here, also of a song that was merely opened."""
+        lands here, also of a song that was merely opened. The Shows
+        tab hears of it either way: a missing file that was loaded again
+        keeps its name."""
         if self.current_show.timeline_data is None:
             self.current_show.timeline_data = TimelineData()
-        if self.current_show.timeline_data.audio_file_path != stored:
-            self.current_show.timeline_data.audio_file_path = stored
-            self._sync_shows_tab()
+        self.current_show.timeline_data.audio_file_path = stored
+        self._sync_shows_tab()
 
     def _autogen_running(self) -> bool:
         """A run is in flight: its worker is still running, or its
@@ -3618,6 +3619,7 @@ class StructureTab(BaseTab):
             timeline = self.current_show.timeline_data
             if timeline and timeline.audio_file_path == \
                     os.path.abspath(file_path):
+                self._sync_shows_tab()
                 self._update_audio_readout()
                 return   # merely opened: the user was told when loading it
             QMessageBox.warning(
