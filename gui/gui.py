@@ -1295,7 +1295,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         basename, looked up next to the project file, so the files have
         to come along."""
         from utils import user_warnings
-        from utils.audio_bundle import bundle_audio_file
+        from utils.audio_bundle import bundle_audio_file, resolve_audio_file
         old_dir = self.config.audio_bundle_dir()
         new_folder = os.path.dirname(os.path.abspath(new_path))
         old_file = getattr(self.config, "_loaded_from", None)
@@ -1306,10 +1306,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         for song in self.config.songs.values():
             reference = song.timeline_data.audio_file_path \
                 if song.timeline_data else None
-            if not reference or os.path.isabs(reference):
-                continue
-            source = os.path.join(old_dir, reference)
-            if not os.path.exists(source):
+            source = resolve_audio_file(reference, old_dir) \
+                if reference else None
+            # A file outside the bundle keeps its absolute path.
+            if not source or os.path.dirname(source) != old_dir:
                 continue
             try:
                 os.makedirs(new_dir, exist_ok=True)

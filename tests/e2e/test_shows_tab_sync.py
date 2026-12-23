@@ -260,6 +260,20 @@ class TestAudioReference:
         assert songs.config.songs["B"].timeline_data.audio_file_path == \
             "B.wav"
 
+    def test_save_as_takes_absolute_references_into_the_bundle_along(
+            self, songs, tmp_path, message_boxes, monkeypatch):
+        songs.config.songs["C"].timeline_data.audio_file_path = make_wav(
+            tmp_path / "project" / "audiofiles" / "c.wav")
+        elsewhere = tmp_path / "elsewhere" / "copy.lms"
+        elsewhere.parent.mkdir()
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(
+            lambda *a, **k: (str(elsewhere), "")))
+        message_boxes.expect("Success")
+        songs.save_configuration_as()
+        assert Configuration.load(str(elsewhere)).songs[
+            "C"].timeline_data.audio_file_path == "c.wav"
+        assert (elsewhere.parent / "audiofiles" / "c.wav").is_file()
+
     def test_bundled_file_is_stored_by_name_and_follows_save_as(
             self, songs, tmp_path, message_boxes, monkeypatch):
         goto_tab(songs, TAB_SHOWS)
