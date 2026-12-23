@@ -68,6 +68,16 @@ class TestMorphScreenShell:
         # Stack screens carry no active shell section; the subnav hides.
         assert not main_window.subnav.isVisibleTo(main_window)
 
+    def test_the_stage_tabs_morph_button_opens_it(self, main_window):
+        _add_song(main_window)
+        button = main_window.stage_tab.morph_btn
+        assert button.isEnabled()
+        assert "milestone" not in button.toolTip()
+        button.click()
+        assert main_window._morph_screen is not None
+        assert main_window.page_stack.currentWidget() is \
+            main_window._morph_screen
+
     def test_navigate_away_keeps_reopen_resumes(self, main_window):
         lane = _add_song(main_window)
         main_window.open_morph_screen()

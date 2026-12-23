@@ -635,6 +635,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **The INVERT boxes on the Stage tab are off while nothing is selected**,
   like every other field of the orientation panel.
 
+- **MORPH... on the Stage tab works.** The button was greyed out and said
+  that morphing had not arrived yet; it opens the same screen as Tools >
+  Morph to Venue now.
+
+- **The PLACE MARK tooltip describes what the button does.** It still said
+  that a click points the selected movement block at the spot; a click drops
+  a mark, and Shift keeps placing.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

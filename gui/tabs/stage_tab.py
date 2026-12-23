@@ -42,7 +42,8 @@ import sys
 import os
 
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import Qt, QTimer, QEvent, QCoreApplication
+from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication,
+                          pyqtSignal)
 
 from utils.app_settings import app_settings
 from config.models import Configuration, primary_group_name
@@ -280,6 +281,9 @@ class StageTab(BaseTab):
     left and the 3D preview + selection inspector on the right.
     """
 
+    #: MORPH...: the shell opens the morph screen (Tools > Morph to Venue).
+    morph_requested = pyqtSignal()
+
     def __init__(self, config: Configuration, parent=None):
         """Initialize stage tab
 
@@ -424,10 +428,8 @@ class StageTab(BaseTab):
 
         strip_font = display_font(11, QFont.Weight.DemiBold, tracking_em=0.08)
 
-        # Click-to-aim toggle (v1.5a focus geometry): while checked,
-        # clicking the plan writes the clicked stage coordinate into the
-        # selected movement block's target_point (Shift keeps the
-        # current target height). Auto-sized display-caps toggle - NOT
+        # Mark placement toggle: while checked, a click on the plan drops
+        # a mark there (_on_aim_clicked). Auto-sized display-caps toggle - NOT
         # fixed-width, so it stays outside the clipping sweep's scope
         # (tests/visual/test_widget_clipping.py); the base :checked rule
         # tints it while the mode is armed, like the Shows INSPECTOR
@@ -441,18 +443,19 @@ class StageTab(BaseTab):
         self.aim_btn.setToolTip(
             QCoreApplication.translate(
                 "StageTab",
-                "Click-to-aim: click the stage plan to point the movement\n"
-                "block selected in the Show timeline at that spot (floor,\n"
-                "z=0). Hold Shift to keep the target's current height."))
+                "Click the stage plan to drop one mark there, on the floor.\n"
+                "Hold Shift to keep placing. Movement effects and the Live\n"
+                "tab aim at marks."))
         strip_row.addWidget(self.aim_btn)
 
         self.morph_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "StageTab", "MORPH..."))
-        self.morph_btn.setIcon(line_icon("morph", tokens["text_disabled"]))
+        self.morph_btn.setIcon(line_icon("morph", tokens["text_secondary"]))
         self.morph_btn.setFont(strip_font)
-        self.morph_btn.setEnabled(False)
+        self.morph_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.morph_btn.setToolTip(QCoreApplication.translate(
-            "StageTab", "Arrives with the morph milestone"))
+            "StageTab", "Take this show to another venue's rig"))
+        self.morph_btn.clicked.connect(lambda: self.morph_requested.emit())
         strip_row.addWidget(self.morph_btn)
 
         self.export_rider_btn = QtWidgets.QPushButton(QCoreApplication.translate(
@@ -1549,7 +1552,7 @@ class StageTab(BaseTab):
     def _apply_token_icons(self) -> None:
         from gui.icons import line_icon
         tokens = self._tokens
-        self.morph_btn.setIcon(line_icon("morph", tokens["text_disabled"]))
+        self.morph_btn.setIcon(line_icon("morph", tokens["text_secondary"]))
         self.export_rider_btn.setIcon(
             line_icon("export", tokens["text_secondary"]))
         for section in self.sections.values():

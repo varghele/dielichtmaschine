@@ -706,6 +706,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.live_tab = LiveTab(self.config, self)
 
         self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)
+        self.stage_tab.morph_requested.connect(self.open_morph_screen)
 
         # LTC chase: the Structure tab's ARM CHASE chip only requests;
         # the SHELL arms/disarms (docs/ltc-plan.md phase 3).

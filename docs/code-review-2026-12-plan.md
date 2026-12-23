@@ -95,6 +95,8 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #53, #54 and #55 review, `fix(timeline): OK in the block dialogs keeps what was not changed`. The dimmer, movement and special dialogs wrote every field back: waterfall and fade directions were reset, the movement speed became 0 (its spinbox was never loaded), unknown targets (now possible through riffs) were cleared, fractions rounded. They write only changes now (`timeline_ui/dialog_values.py::write_changes`; `link_slider` moved there from `slider_link.py`). Tests: `tests/e2e/test_timeline_editing.py::TestUntouchedFieldsOfTheBlockDialogs`.
 - 2026-12-23: Enter bound to the wrong button done, `fix(dialogs): Enter presses the main button, never DRIVE`. Also `AutogenDialog`, whose first palette chip took Enter from GENERATE. Where a desktop lists Enter among the keys that press a focused button (GNOME, KDE), DRIVE ignores it itself. Tests: `tests/unit/test_dialog_default_buttons.py`.
 - 2026-12-23: Stage invert boxes without a selection done, `fix(stage): the invert boxes are disabled without a selection`. They stayed enabled although a click had nothing to write to. Tests: `tests/e2e/test_stage_inspector.py::test_a_click_without_a_selection_is_not_kept_for_the_next_one`.
+- 2026-12-23: The Stage tab says Morph has not shipped: done, `fix(stage): MORPH opens the morph screen, PLACE MARK says what it does`. The button asks, the shell opens the screen. Tests: `tests/e2e/test_morph_screen_shell.py::TestMorphScreenShell::test_the_stage_tabs_morph_button_opens_it`.
+- 2026-12-23: PLACE MARK tooltip: done, same commit. Tests: `tests/unit/test_stage_layers.py::TestActionStrip::test_place_mark_tooltip_says_what_a_click_does`.
 
 ## high (20)
 

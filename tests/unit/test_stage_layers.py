@@ -785,9 +785,12 @@ class TestActionStrip:
         assert THEMES["dark"]["accent"] in rule
         assert THEMES["dark"]["on_accent"] in rule
 
-    def test_morph_is_disabled_with_a_tooltip(self, tab):
-        assert not tab.morph_btn.isEnabled()
-        assert "morph milestone" in tab.morph_btn.toolTip()
+    def test_place_mark_tooltip_says_what_a_click_does(self, tab):
+        # A click drops a mark; it stopped pointing a movement block
+        # 2026-08-09, and Shift keeps the mode armed.
+        tip = tab.aim_btn.toolTip()
+        assert "drop one mark" in tip
+        assert "Hold Shift to keep placing" in tip
 
     def test_export_rider_runs_the_stage_plot_export(self, tab, monkeypatch):
         calls = []
