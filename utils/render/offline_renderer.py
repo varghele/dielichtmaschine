@@ -13,6 +13,7 @@ import glm
 
 from config.models import Configuration, Song
 from utils import user_warnings
+from utils.audio_bundle import resolve_audio_file
 from utils.target_resolver import resolve_targets_unique
 from utils.artnet.dmx_manager import DMXManager
 from utils.render.camera_presets import CAMERA_PRESETS
@@ -489,10 +490,11 @@ class OfflineRenderer:
             return None
 
         audio_file = self.show.timeline_data.audio_file_path
-        if os.path.isabs(audio_file) and os.path.exists(audio_file):
-            return audio_file
+        path = resolve_audio_file(audio_file, self.config.audio_bundle_dir())
+        if path:
+            return path
 
-        # Relative path — look in shows_directory/audiofiles/
+        # Legacy projects: a file left in shows_directory/audiofiles/
         if self.config.shows_directory:
             path = os.path.join(self.config.shows_directory, "audiofiles", audio_file)
             if os.path.exists(path):

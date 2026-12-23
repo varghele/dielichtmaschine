@@ -239,6 +239,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Loading a missing audio file again works on both tabs.** When the file
   was picked on the Structure tab, the Shows tab stayed silent until the
   song was reopened, because the file name had not changed.
+- **Rendered videos have sound again for every song.** The render looked for
+  bundled audio only in the last import or export folder and otherwise made
+  a silent video.
 
 ### Removed
 

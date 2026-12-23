@@ -232,6 +232,18 @@ class TestAudioReference:
         assert songs.config.songs["A"].timeline_data.audio_file_path == \
             "late.wav"
 
+    def test_video_render_finds_the_open_songs_audio(self, songs, tmp_path):
+        from utils.render.offline_renderer import OfflineRenderer
+        goto_tab(songs, TAB_SHOWS)
+        lane_widget = songs.shows_tab.audio_lane
+        lane_widget.load_audio_file(make_wav(tmp_path / "x" / "my.wav"),
+                                    force=True)
+        wait_audio(lane_widget)
+        songs.shows_tab.save_to_config()
+        renderer = OfflineRenderer(songs.config, songs.config.songs["A"], {})
+        assert renderer._resolve_audio_path() == str(
+            tmp_path / "project" / "audiofiles" / "my.wav")
+
     def test_absolute_path_from_another_pc_is_found_in_the_bundle(
             self, songs, tmp_path):
         """Older versions stored the open song's audio that way."""
