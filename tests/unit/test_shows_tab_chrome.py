@@ -636,10 +636,10 @@ class TestButtonCoherence:
     system so there is no font/weight/color drift within a zone."""
 
     def test_toolbar_action_roles(self, shows_tab):
-        # Add semantic -> success; the sole loud CTA -> cta-accent; every
-        # other toolbar text action -> cta-outline (bordered display
-        # caps); POP OUT is a pane-header button.
-        assert shows_tab.add_lane_btn.property("role") == "success"
+        # The sole loud CTA -> cta-accent; every other toolbar text action
+        # -> cta-outline (bordered display caps); POP OUT is a pane-header
+        # button.
+        assert shows_tab.add_lane_btn.property("role") == "cta-outline"
         assert shows_tab.autogen_btn.property("role") == "cta-accent"
         assert shows_tab.inspector_btn.property("role") == "cta-outline"
         assert shows_tab.pane_popout_btn.property("role") == "pane-icon"
@@ -681,7 +681,7 @@ class TestButtonCoherence:
         assert lane.solo_button.property("role") == "lane-chip"
         # + BLOCK is the lane's primary action: accent chip variant.
         assert lane.add_block_button.property("role") == "lane-chip-accent"
-        assert lane.remove_button.property("role") == "destructive"
+        assert lane.remove_button.property("role") == "destructive-outline"
         assert shows_tab.audio_lane.mute_button.property("role") == \
             "output-select"
         assert shows_tab.audio_lane.load_button.property("role") == \

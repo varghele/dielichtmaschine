@@ -454,7 +454,7 @@ class ShowsTab(BaseTab):
 
         # Add lane button ("+ LANE" per the 06b mock)
         self.add_lane_btn = QPushButton(QCoreApplication.translate("ShowsTab", "+ LANE"))
-        self.add_lane_btn.setProperty("role", "success")
+        self.add_lane_btn.setProperty("role", "cta-outline")
         self.add_lane_btn.setToolTip(QCoreApplication.translate(
             "ShowsTab",
             "Add an empty light lane"))

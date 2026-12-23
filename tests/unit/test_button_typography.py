@@ -141,7 +141,7 @@ class TestCallSitesMigrated:
 
         Autogen is the sole accent-filled CTA (cta-accent); the other
         text actions read uniform as bordered display caps (cta-outline);
-        the Add action stays the success color; LOCK is a checkable
+        green is for PLAY only; LOCK is a checkable
         output-select chip (it took the removed SAVE button's slot
         2026-07-22 - save_to_config runs on every edit, so manual SAVE
         was a relic).
@@ -152,7 +152,7 @@ class TestCallSitesMigrated:
         try:
             assert tab.autogen_btn.property("role") == "cta-accent"
             assert tab.inspector_btn.property("role") == "cta-outline"
-            assert tab.add_lane_btn.property("role") == "success"
+            assert tab.add_lane_btn.property("role") == "cta-outline"
             assert tab.pane_popout_btn.text() == "POP OUT"
             assert tab.pane_popout_btn.property("role") == "pane-icon"
             assert tab.lock_chip.property("role") == "output-select"

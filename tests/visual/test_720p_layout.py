@@ -272,6 +272,27 @@ def test_tap_is_a_comfortable_target(small_window, index, name):
     assert_text_not_clipped(button)
 
 
+def test_filled_buttons_keep_their_meaning(small_window):
+    """Accent is the one main action of a screen, green is PLAY, red is
+    STOP; the accept colour belongs to dialogs. + LANE was green, the x of
+    a lane filled red and the gain's AUTO a second accent button."""
+    from PyQt6.QtWidgets import QPushButton
+    window = small_window
+    transport = {window.shows_tab.play_btn, window.shows_tab.stop_btn,
+                 window.structure_tab.play_btn, window.structure_tab.stop_btn}
+    assert window.shows_tab.lane_widgets
+    for index, slug, _ in TABS:
+        filled = {}
+        for button in _open_tab(window, index).findChildren(QPushButton):
+            if button.property("role") in ("cta-accent", "primary",
+                                           "success", "destructive"):
+                filled.setdefault(button.property("role"), []).append(button)
+        assert len(filled.pop("cta-accent", [])) <= 1, slug
+        rest = [b for buttons in filled.values() for b in buttons
+                if b not in transport]
+        assert [(b.text(), b.property("role")) for b in rest] == [], slug
+
+
 #: Compact chips and coloured transport buttons speak the UI font by
 #: design, also next to a display-caps button.
 CHIP_ROLES = {"output-select", "segment", "lane-chip", "lane-chip-accent",

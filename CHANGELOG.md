@@ -745,6 +745,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   same plain header button on the Stage, Timeline and Auto tabs, and every
   delete button in a panel is outlined in red. Filled red is left for STOP.
 
+- **Button colours have one meaning.** On the main tabs, green is PLAY,
+  filled red is STOP, and the filled orange button is the main action of the
+  tab. + LANE is a normal outlined button now, the x that deletes a lane is
+  outlined in red like every other delete button and has a tooltip, and the
+  AUTO button of the input gain no longer competes with FILL NOW.
+
 - **TAP is big enough to hit in time.** The button that takes the tempo from
   your taps is at least 64 x 36 pixels on AUTO and LIVE. It was about half as
   wide.

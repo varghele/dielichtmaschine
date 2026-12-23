@@ -911,7 +911,7 @@ class AutoTab(BaseTab):
         row.addLayout(gain_column)
 
         self._gain_auto_btn = QPushButton(QCoreApplication.translate("AutoTab", "AUTO"))
-        self._gain_auto_btn.setProperty("role", "primary")
+        self._gain_auto_btn.setProperty("role", "output-select")
         self._gain_auto_btn.setFont(mono_font(8, QFont.Weight.DemiBold))
         self._gain_auto_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._gain_auto_btn.setToolTip(

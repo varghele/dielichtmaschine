@@ -207,10 +207,12 @@ class LightLaneWidget(QFrame):
         self.remove_button = QPushButton("×")
         self.remove_button.setFixedSize(20, 20)
         # density=compact gives tight padding so "×" fits in 20x20; role
-        # still drives the destructive color. Two independent property axes.
+        # still drives the red outline. Two independent property axes.
         # ("size" would collide with Qt's QSize Q_PROPERTY - don't use it.)
         self.remove_button.setProperty("density", "compact")
-        self.remove_button.setProperty("role", "destructive")
+        self.remove_button.setProperty("role", "destructive-outline")
+        self.remove_button.setToolTip(QCoreApplication.translate(
+            "LightLaneWidget", "Delete lane"))
         self.remove_button.clicked.connect(lambda: self.remove_requested.emit(self))
         name_layout.addWidget(self.remove_button)
 
