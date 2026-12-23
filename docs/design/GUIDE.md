@@ -213,6 +213,19 @@ menu, `→` leads to, `✓` done. No emoji. Check: `test_guide_lint.py` [glyph].
 | " · " separates, no em-dash | none |
 | Every string is a literal `translate` call with a German entry | `test_i18n_coverage.py` |
 
+### German
+
+Keep it short, without "Bitte" where an instruction will do, and without
+addressing anybody: "Zuerst einen Song auswählen." The About text is the
+author's own.
+
+| Rule | Check |
+|---|---|
+| Lighting and music jargon stays English: Fixture, Dimmer, Strobe, Flash, Beam, Truss, Release, Hold, Clear, Play, Stop, Speed, Beat, Yaw, Pitch, Roll, DMX-Output | `test_ui_wording.py::test_german_keeps_the_jargon` |
+| A stage layer is a Layer. Ebene is only the plane a movement runs on | same |
+| Autogenerate is "Autogen", with or without caps | same |
+| Tabs: "im Tab Bühne", not "im Bühnen-Tab" | same |
+
 ## Not there yet
 
 Leave these or fix them; do not copy them.

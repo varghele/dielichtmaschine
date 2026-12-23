@@ -24,7 +24,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   workflow compiles the translations into the app; the choice takes effect at
   the next start. A source checkout offers the languages whose catalog was
   compiled (`docs/releasing.md`). `scripts/review_translations.py` writes a
-  translation to a spreadsheet and reads corrections back.
+  translation to a spreadsheet and reads corrections back. The German keeps
+  the lighting jargon (Flash, Beam, Truss, Release, Layer) and is about a
+  fifth shorter where it was long-winded.
+
+- **A few tooltips told an old story.** On the Live tab, the playback list and
+  PAUSE no longer say that the output is still to come (both work), and
+  unfinished cells say "comes in a later version". The wall mountings now say
+  left and right as seen from the audience; the tooltips had called the left
+  wall "stage-left". No behaviour change.
 
 - **Yoke parity census for developers.** `scripts/yoke_parity_census.py`
   compares the exported pan/tilt of every mover with a real yoke (coarse and

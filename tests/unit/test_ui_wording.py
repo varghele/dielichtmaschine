@@ -108,3 +108,42 @@ def test_the_hidden_tab_titles_match_the_navigation(qapp):
         for _key, label, index in section.screens:
             assert ui.tabWidget.tabText(index) == label
     window.deleteLater()
+
+
+def _german():
+    """(context, German) of every string the code still uses. The About text
+    is the author's own."""
+    return [(context.find("name").text,
+             message.find("translation").text or "")
+            for context in ET.parse(TS_PATH).getroot().iter("context")
+            for message in context.iter("message")
+            if message.find("translation").get("type") != "vanished"
+            and context.find("name").text != "AboutDialog"]
+
+
+#: pattern -> what to write instead. Lighting jargon stays English.
+BANNED_GERMAN = {
+    r"(?i)scheinwerfer": "Fixture",
+    r"(?i)blitz": "Flash",
+    r"(?i)traverse": "Truss",
+    r"(?i)strahl(?!er)": "Beam",
+    r"\bSchl[aä]ge?\b": "Beat",
+    r"(?i)freigeben|freigabe": "Release",
+    r"\b(Gieren|Neigen)\b": "Yaw, Pitch, Roll",
+    r"(?i)\bSTOPP\b": "Stop",
+    r"(?i)geschwindigkeit": "Speed",
+    r"DMX-Ausgabe": "DMX-Output",
+    r"(?i)\bebenen? (zuweisen|hinzufügen|löschen|umbenennen)"
+    r"|aktive[nr]? ebene|bühnenebene": "Layer (Ebene is a movement plane)",
+    r"(?i)auto-generier": "Autogen",
+    r"Umschalt-|Umschalt halten": "Shift",
+    r"\b(Bühnen|Live|Auto)-Tab\b": "Tab Bühne, Tab Live, Tab Auto",
+    r"[„“]": 'straight quotes, "..."',
+}
+
+
+@pytest.mark.parametrize("pattern", sorted(BANNED_GERMAN))
+def test_german_keeps_the_jargon(pattern):
+    wrong = [s for s in _german() if re.search(pattern, s[1])]
+    assert wrong == [], (
+        f'docs/design/GUIDE.md, "German": write {BANNED_GERMAN[pattern]!r}')

@@ -641,10 +641,9 @@ class TestModeToggle:
         assert live_tab._active_playbacks_label.isHidden()
         assert live_tab._pinned_show_label is not None
         assert live_tab._pinned_show_label.text() == "SHOW"
-        # Honestly marked: there is no output engine yet.
         marker = live_tab._pinned_show_marker.text()
         assert "SHOW MODE" in marker
-        assert "NO ENGINE YET" in marker
+        assert "ENGINE" not in marker  # the song does play
         # Pinned = not killable: no KILL button belongs to the show row.
         assert live_tab._kill_buttons == []
 
