@@ -2,7 +2,7 @@
 //! ShowsArtNetController, LiveEngine, LiveBuskLayer and OutputArbiter.
 
 use crate::dimmer::{modulo, Kept};
-use crate::lanes::{update, Lane, Segments, Work};
+use crate::lanes::{look_ahead, update, Lane, Segments, Work};
 use crate::looks::{self, Plan, Wanted};
 use crate::rig::{wheel_slot, Frame, Lamp, Sink};
 use crate::tape::Tape;
@@ -425,6 +425,7 @@ impl Core {
                 &mut self.segments, &mut self.work, &mut self.play,
                 Some(&mut self.references),
             );
+            look_ahead(&self.lanes, &self.lamps, t, &mut self.kept);
         }
         self.busk.clear();
         self.run_slots(now);

@@ -142,6 +142,50 @@ impl Lane {
     }
 }
 
+/// Draws the numbers of the blocks that begin within a second, some lamps in
+/// each frame: all at once they would make the first frame a long one.
+pub fn look_ahead(lanes: &[Lane], lamps: &[Lamp], t: f64, kept: &mut Kept) {
+    for lane in lanes.iter().filter(|lane| lane.on) {
+        for (span, block) in &lane.dimmers {
+            let ahead = span.start - t;
+            if ahead > 1.0 {
+                break;
+            }
+            if ahead <= 0.0 || block.kind != dimmer::SPARKLE {
+                continue;
+            }
+            let all = block.names_in(lane.members.len());
+            let count = (((1.0 - ahead) * 1.1 * all as f64) as usize + 1).min(all);
+            for step in [0, 1] {
+                kept.draw(block.names(&lane.members, lamps, count), step);
+            }
+        }
+    }
+}
+
+impl Dimmer {
+    /// How many names the random numbers of the block come from: its lamps,
+    /// or its places on the grid.
+    fn names_in(&self, members: usize) -> usize {
+        self.spread.as_ref().map_or(members, |s| s.names.len())
+    }
+
+    /// The first `count` of them: number, name, how many segments.
+    fn names<'a>(
+        &'a self, members: &'a [i32], lamps: &'a [Lamp], count: usize,
+    ) -> Box<dyn Iterator<Item = (u32, &'a str, usize)> + 'a> {
+        match &self.spread {
+            Some(spread) => {
+                Box::new(spread.names[..count].iter().map(|(name, id)| (*id, &name[..], 1)))
+            }
+            None => Box::new(
+                present(&members[..count], lamps)
+                    .map(|(_, _, lamp)| (lamp.name_id, &lamp.name[..], lamp.segments)),
+            ),
+        }
+    }
+}
+
 /// (block, weight) from the lowest up, as timeline_sampling.active_layers.
 /// The blocks are in the order they start.
 fn active<T>(blocks: &[(Span, T)], t: f64, into: &mut Vec<(usize, f64)>) {
@@ -385,6 +429,16 @@ pub fn update(
         if !now.dimmer.is_empty() {
             levels.resize_with(now.dimmer.len().max(levels.len()), Levels::default);
             levels.iter_mut().for_each(Levels::clear);
+            for (block, _) in &now.dimmer {
+                let (span, block) = &lane.dimmers[*block];
+                if block.kind == dimmer::SPARKLE {
+                    kept.draw_ahead(
+                        |count| block.names(&lane.members, lamps, count),
+                        block.names_in(total),
+                        dimmer::sparkle_at(t - span.start, block.speed),
+                    );
+                }
+            }
             for (index, number, lamp) in present(&lane.members, lamps) {
                 let context = |span: &Span, block: &Dimmer| Context {
                     time: t - span.start,
@@ -402,7 +456,6 @@ pub fn update(
                     phase_per_lamp: block.phase_per_lamp,
                     build: block.build,
                     name_id: lamp.name_id,
-                    name: &lamp.name,
                     name_hash: lamp.name_hash,
                 };
                 if let [(only, 1.0)] = now.dimmer[..] {

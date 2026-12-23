@@ -53,6 +53,96 @@ pub fn md5_head(text: &[u8]) -> u32 {
 }
 
 const N: usize = 624;
+const M: usize = 397;
+
+/// What seeding starts from, the same for every seed.
+fn start() -> &'static [u32; N] {
+    static START: std::sync::OnceLock<[u32; N]> = std::sync::OnceLock::new();
+    START.get_or_init(|| {
+        let mut s = [0u32; N];
+        s[0] = 19650218;
+        for i in 1..N {
+            s[i] = 1812433253u32
+                .wrapping_mul(s[i - 1] ^ (s[i - 1] >> 30))
+                .wrapping_add(i as u32);
+        }
+        s
+    })
+}
+
+fn tempered(mut y: u32) -> u32 {
+    y ^= y >> 11;
+    y ^= (y << 7) & 0x9d2c5680;
+    y ^= (y << 15) & 0xefc60000;
+    y ^ (y >> 18)
+}
+
+fn turned(now: u32, next: u32, far: u32) -> u32 {
+    let y = (now & 0x80000000) | (next & 0x7fffffff);
+    far ^ (y >> 1) ^ if y & 1 == 1 { 0x9908b0df } else { 0 }
+}
+
+fn unit(a: u32, b: u32) -> f64 {
+    ((a >> 5) as f64 * 67108864.0 + (b >> 6) as f64) * (1.0 / 9007199254740992.0)
+}
+
+/// `random.Random(seed).random()` for eight seeds side by side, with the
+/// wide instructions of the processor if it has them.
+pub fn first_random(seeds: &[u32; 8]) -> [f64; 8] {
+    #[cfg(target_arch = "x86_64")]
+    {
+        #[target_feature(enable = "avx2")]
+        fn avx2(seeds: &[u32; 8]) -> [f64; 8] {
+            eight(seeds)
+        }
+        #[target_feature(enable = "sse4.1")]
+        fn sse41(seeds: &[u32; 8]) -> [f64; 8] {
+            eight(seeds)
+        }
+        // Safe: only called where the processor has them.
+        if is_x86_feature_detected!("avx2") {
+            return unsafe { avx2(seeds) };
+        }
+        if is_x86_feature_detected!("sse4.1") {
+            return unsafe { sse41(seeds) };
+        }
+    }
+    eight(seeds)
+}
+
+#[inline(always)]
+fn eight(seeds: &[u32; 8]) -> [f64; 8] {
+    type Eight = [u32; 8];
+    #[inline(always)]
+    fn step(own: Eight, before: Eight, factor: u32, add: &Eight) -> Eight {
+        let mut out = [0; 8];
+        for k in 0..8 {
+            let mixed = (before[k] ^ (before[k] >> 30)).wrapping_mul(factor);
+            out[k] = (own[k] ^ mixed).wrapping_add(add[k]);
+        }
+        out
+    }
+    let start = start();
+    let mut s = [[0u32; 8]; N];
+    // One word of seed, so its number in the key is always 0.
+    let mut before = [start[0]; 8];
+    for i in 1..N {
+        before = step([start[i]; 8], before, 1664525, seeds);
+        s[i] = before;
+    }
+    before = step(s[1], before, 1664525, seeds);
+    s[1] = before;
+    for i in 2..N {
+        before = step(s[i], before, 1566083941, &[(i as u32).wrapping_neg(); 8]);
+        s[i] = before;
+    }
+    s[1] = step(s[1], before, 1566083941, &[u32::MAX; 8]);
+    std::array::from_fn(|k| {
+        let a = turned(0x80000000, s[1][k], s[M][k]);
+        let b = turned(s[1][k], s[2][k], s[M + 1][k]);
+        unit(tempered(a), tempered(b))
+    })
+}
 
 /// The Mersenne Twister as Python seeds it.
 pub struct Twister {
@@ -66,13 +156,7 @@ impl Twister {
         let (low, high) = (seed as u32, (seed >> 32) as u32);
         let pair = [low, high];
         let key: &[u32] = if high == 0 { &pair[..1] } else { &pair };
-        let mut s = [0u32; N];
-        s[0] = 19650218;
-        for i in 1..N {
-            s[i] = 1812433253u32
-                .wrapping_mul(s[i - 1] ^ (s[i - 1] >> 30))
-                .wrapping_add(i as u32);
-        }
+        let mut s = *start();
         let (mut i, mut j) = (1, 0);
         for _ in 0..N {
             s[i] = (s[i] ^ (s[i - 1] ^ (s[i - 1] >> 30)).wrapping_mul(1664525))
@@ -99,25 +183,16 @@ impl Twister {
     }
 
     pub fn next(&mut self) -> u32 {
-        // One number at a time instead of all 624: mostly two are needed.
-        let s = &mut self.state;
-        let i = self.at;
-        let y = (s[i] & 0x80000000) | (s[(i + 1) % N] & 0x7fffffff);
-        let turned = s[(i + 397) % N] ^ (y >> 1) ^ if y & 1 == 1 { 0x9908b0df } else { 0 };
-        s[i] = turned;
+        // One number at a time instead of all 624: mostly few are needed.
+        let (s, i) = (&mut self.state, self.at);
+        s[i] = turned(s[i], s[(i + 1) % N], s[(i + M) % N]);
         self.at = (i + 1) % N;
-        let mut y = turned;
-        y ^= y >> 11;
-        y ^= (y << 7) & 0x9d2c5680;
-        y ^= (y << 15) & 0xefc60000;
-        y ^ (y >> 18)
+        tempered(s[i])
     }
 
     /// `random.Random(seed).random()`
     pub fn random(&mut self) -> f64 {
-        let a = (self.next() >> 5) as f64;
-        let b = (self.next() >> 6) as f64;
-        (a * 67108864.0 + b) * (1.0 / 9007199254740992.0)
+        unit(self.next(), self.next())
     }
 
     fn below(&mut self, n: u32) -> u32 {
@@ -155,9 +230,29 @@ mod tests {
 
     #[test]
     fn twister_as_python() {
-        assert_eq!(Twister::new(12345).random(), 0.41661987254534116);
-        assert_eq!(Twister::new(1 << 40).random(), BIG);
+        let mut big = Twister::new(1 << 40);
+        assert_eq!(big.random(), BIG);
+        let seeds = [12345, 0, 1, u32::MAX, 77, 78, 79, 3500];
+        assert_eq!(first_random(&seeds), EIGHT);
         assert_eq!(Twister::new(3500).shuffled(12), SHUFFLED);
     }
     include!("expected.in");
+}
+#[cfg(test)]
+mod speed {
+    use super::*;
+    #[test]
+    #[ignore]
+    fn speed() {
+        let t = std::time::Instant::now();
+        let mut x = 0.0;
+        for i in 0..2000u32 { x += first_random(&[i; 8])[3]; }
+        println!("eight {:?}", t.elapsed() / 2000);
+        let t = std::time::Instant::now();
+        for i in 0..2000 { x += Twister::new(i).next() as f64; }
+        println!("one {:?}", t.elapsed() / 2000);
+        let t = std::time::Instant::now();
+        for i in 0..2000 { x += md5_head(format!("abc_seg{i}_4").as_bytes()) as f64; }
+        println!("md5 {:?} {x}", t.elapsed() / 2000);
+    }
 }

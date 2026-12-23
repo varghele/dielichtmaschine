@@ -1,6 +1,6 @@
 //! effects/dimmer_effects.py and effects/spread.run_dimmer.
 
-use crate::rng::{md5_head, Twister};
+use crate::rng::{first_random, md5_head, Twister};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
@@ -20,10 +20,11 @@ pub const NAMES: [&str; 15] = [
     "random_stroke", "sparkle", "pulse", "strobe", "fade", "cascade", "heartbeat",
 ];
 const FILL: u8 = 7;
+pub const SPARKLE: u8 = 9;
 
 /// What an effect needs to know, for one lamp.
 #[derive(Clone)]
-pub struct Context<'a> {
+pub struct Context {
     pub time: f64,
     pub duration: f64,
     pub speed: f64,
@@ -38,9 +39,8 @@ pub struct Context<'a> {
     pub global: bool,
     pub phase_per_lamp: bool,
     pub build: f64,
-    /// Seed of the random effects: a number that stands for `name`.
+    /// Stands for the name, the seed of the random effects.
     pub name_id: u32,
-    pub name: &'a str,
     pub name_hash: u32,
 }
 
@@ -73,14 +73,42 @@ impl Kept {
         }
     }
 
-    fn levels(&mut self, name_id: u32, name: &str, step: i64, count: usize) -> &[f64] {
-        let (used, levels) = self.sparkle.entry((name_id, step)).or_default();
-        *used = self.frame;
-        for segment in levels.len()..count {
-            let seed = md5_head(format!("{name}_seg{segment}_{step}").as_bytes());
-            levels.push(Twister::new(seed as i64).random() * 0.7 + 0.3);
+    /// Draws the numbers of `sparkle` for a step, for all these lamps (id,
+    /// name, segments) together; those already there stay.
+    pub fn draw<'a>(&mut self, lamps: impl Iterator<Item = (u32, &'a str, usize)>, step: i64) {
+        let mut missing: Vec<(u32, usize, u32)> = Vec::new();
+        for (id, name, count) in lamps {
+            let (used, levels) = self.sparkle.entry((id, step)).or_default();
+            *used = self.frame;
+            for segment in levels.len()..count {
+                let seed = md5_head(format!("{name}_seg{segment}_{step}").as_bytes());
+                missing.push((id, segment, seed));
+                levels.push(0.0);
+            }
         }
-        levels
+        for some in missing.chunks(8) {
+            let seeds = std::array::from_fn(|k| some.get(k).map_or(0, |(_, _, seed)| *seed));
+            for ((id, segment, _), random) in some.iter().zip(first_random(&seeds)) {
+                self.sparkle.get_mut(&(*id, step)).unwrap().1[*segment] = random * 0.7 + 0.3;
+            }
+        }
+    }
+
+    /// Everything a running `sparkle` needs in this frame, and a part of the
+    /// step after that, so that no frame has to draw them all at once.
+    pub fn draw_ahead<'a, I>(&mut self, lamps: impl Fn(usize) -> I, count: usize, at: f64)
+    where
+        I: Iterator<Item = (u32, &'a str, usize)>,
+    {
+        let step = at as i64;
+        self.draw(lamps(count), step);
+        self.draw(lamps(count), step + 1);
+        let part = (at - step as f64) * 1.25 * count as f64;
+        self.draw(lamps((part as usize + 1).min(count)), step + 2);
+    }
+
+    fn levels(&self, name_id: u32, step: i64) -> &[f64] {
+        &self.sparkle[&(name_id, step)].1
     }
 
     fn shuffled(&mut self, seed: i64, count: usize) -> &[usize] {
@@ -115,6 +143,11 @@ fn tail(distance: f64, length: f64) -> f64 {
     } else {
         0.0
     }
+}
+
+/// Which step of `sparkle` runs, and how far it is.
+pub fn sparkle_at(time: f64, speed: f64) -> f64 {
+    time / (0.2 / speed)
 }
 
 /// One effect for one lamp: a level for all of it, or None and a level for
@@ -225,19 +258,15 @@ fn effect(kind: u8, c: &Context, kept: &mut Kept, out: &mut Vec<f64>) -> Option<
             }
         }
         "sparkle" => {
-            let at = c.time / (0.2 / c.speed);
+            let at = sparkle_at(c.time, c.speed);
             let step = at as i64;
             let t = at - step as f64;
             let smooth = t * t * (3.0 - 2.0 * t);
-            out.extend_from_slice(&kept.levels(c.name_id, c.name, step, c.segments)[..c.segments]);
-            let next = kept.levels(c.name_id, c.name, step + 1, c.segments);
-            for (level, next) in out.iter_mut().zip(next) {
+            // Drawn before (Kept::draw_ahead).
+            out.extend_from_slice(&kept.levels(c.name_id, step)[..c.segments]);
+            for (level, next) in out.iter_mut().zip(kept.levels(c.name_id, step + 1)) {
                 *level += (next - *level) * smooth;
             }
-            // The step after that in small portions, so that not all lamps
-            // draw all their numbers in the same frame.
-            let ready = ((t * 1.25 * c.segments as f64) as usize + 1).min(c.segments);
-            kept.levels(c.name_id, c.name, step + 2, ready);
             return None;
         }
         "pulse" => {
@@ -357,15 +386,13 @@ fn level_at(kind: u8, spread: &Spread, c: &Context, kept: &mut Kept, number: usi
         effect(kind, &own, kept, &mut out);
         return out[number + 1];
     }
-    let (name, name_id) = &spread.names[number];
     let own = Context {
         index: number,
         total: spread.count,
         segments: 1,
         segmented: false,
         phase_per_lamp: true,
-        name,
-        name_id: *name_id,
+        name_id: spread.names[number].1,
         ..c.clone()
     };
     match effect(kind, &own, kept, &mut out) {
