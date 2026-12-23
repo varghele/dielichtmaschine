@@ -474,6 +474,64 @@ def test_the_song_buttons_have_room_for_their_text(small_window):
         assert button.width() >= button.sizeHint().width(), button.text()
 
 
+def assert_a_busy_live_tab_is_whole(window):
+    """Everything touched that starts a playback, and four in the queue."""
+    from PyQt6.QtCore import QEvent, QPoint
+    from PyQt6.QtWidgets import QApplication
+    from tests.visual.harness import CUT_OFF, cut_off_buttons
+    _open_tab(window, 6)
+    live = window.live_tab
+    first = {}
+    for name in ("_queue_latch_btn", "_strobe_btn", "_release_all_btn"):
+        first[name] = getattr(live, name).height()
+
+    def pump():
+        # The replaced rows are gone only after this (qt-gotchas.md #9).
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+        for _ in range(5):
+            QApplication.processEvents()
+    try:
+        for name in list(live.config.groups)[:2]:
+            live.state.toggle_group(name)
+        for cells in (live._effect_cells, live._scene_cells):
+            next(iter(cells.values())).clicked.emit(next(iter(cells)))
+        live._queue_latch_btn.click()
+        for key in list(live._effect_cells)[:4]:
+            live._effect_cells[key].clicked.emit(key)
+        pump()
+        assert len(live._kill_buttons) >= 3
+        assert len(live._queue_remove_buttons) == 4
+        assert cut_off_buttons(window) == [], CUT_OFF
+        for name, height in first.items():
+            assert getattr(live, name).height() == height, name
+        hint = live.minimumSizeHint()
+        assert hint.width() <= live.width() and hint.height() <= live.height()
+        for rows, buttons in ((live._playbacks_list, live._kill_buttons),
+                              (live._next_up_list,
+                               live._queue_remove_buttons)):
+            # At least one row is in view, the others can be scrolled to.
+            shown = [b for b in buttons if rows.viewport().rect().contains(
+                b.geometry().translated(
+                    b.parentWidget().mapTo(rows.viewport(), QPoint(0, 0))))]
+            assert shown
+            hidden = rows.widget().height() - rows.viewport().height()
+            assert rows.verticalScrollBar().maximum() == max(0, hidden)
+    finally:
+        if live._queue_latch_btn.isChecked():
+            live._queue_latch_btn.click()
+        while live.state.next_up:
+            live.state.remove_queued(0)
+        live.state.release_all()
+        live.state.clear_selection()
+        pump()
+
+
+def test_a_busy_live_tab_is_whole(small_window):
+    """Three playbacks covered each other and pressed QUEUE and STROBE to
+    a line."""
+    assert_a_busy_live_tab_is_whole(small_window)
+
+
 def test_window_minimum_fits_a_720p_screen(small_window):
     """The WM-enforced window minimum (minimumSizeHint with no
     explicit override) fits a 1280x720 display - THE small-screen

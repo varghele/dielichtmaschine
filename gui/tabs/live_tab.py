@@ -63,7 +63,7 @@ from typing import Dict, List, Optional, Tuple
 from PyQt6.QtCore import (Qt, QObject, QTimer, pyqtSignal, QCoreApplication,
                           QT_TRANSLATE_NOOP)
 from PyQt6.QtGui import QColor, QFont, QPainter, QPolygon
-from PyQt6.QtCore import QPoint
+from PyQt6.QtCore import QEvent, QPoint, QSize
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QScrollArea,
     QFrame, QPushButton, QLabel, QButtonGroup, QComboBox, QSizePolicy,
@@ -1138,6 +1138,51 @@ class _CellScroller(QScrollArea):
             column += 1 if is_cell else self.columns
         for index in range(2):
             self._grid.setColumnStretch(index, int(index < self.columns))
+
+
+class _RowList(QScrollArea):
+    """A list of playback or queue rows: as tall as its rows while the
+    panel has the room, scrolling where it has not. The strobe and the
+    release buttons below it stay whole however much is running."""
+
+    def __init__(self, host: QWidget):
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred,
+                           QSizePolicy.Policy.Maximum)
+        self.setWidget(host)
+
+    def _rows_height(self, rows: Optional[int] = None) -> int:
+        """Height of the first ``rows`` rows, or of all of them."""
+        box = self.widget().layout()
+        heights = []
+        for index in range(box.count() if rows is None
+                           else min(rows, box.count())):
+            row = box.itemAt(index)
+            heights.append(row.heightForWidth(self.width())
+                           if row.hasHeightForWidth()
+                           else row.sizeHint().height())
+        return sum(heights) + box.spacing() * max(0, len(heights) - 1)
+
+    def sizeHint(self) -> QSize:
+        return QSize(super().sizeHint().width(), self._rows_height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(1, self._rows_height(1))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.updateGeometry()   # the texts wrap differently
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.widget() \
+                and event.type() == QEvent.Type.LayoutRequest:
+            self.updateGeometry()   # rows came, went or were shown
+        return super().eventFilter(watched, event)
 
 
 class _PlaceholderCell(QWidget):
@@ -2774,6 +2819,17 @@ class LiveTab(BaseTab):
 
     # -- RIGHT: playbacks, strobe, kills ---------------------------------
 
+    @staticmethod
+    def _fixed_row(row: QHBoxLayout) -> QWidget:
+        """``row`` in a widget that keeps its height. The theme gives a
+        chip no least height, so a full column pressed it to a line."""
+        host = QWidget()
+        host.setSizePolicy(QSizePolicy.Policy.Preferred,
+                           QSizePolicy.Policy.Fixed)
+        row.setContentsMargins(0, 0, 0, 0)
+        host.setLayout(row)
+        return host
+
     def _build_right_panel(self) -> QWidget:
         panel = QWidget()
         panel.setObjectName("LiveMasterPanel")
@@ -2795,7 +2851,8 @@ class LiveTab(BaseTab):
         self._playbacks_box = QVBoxLayout(self._playbacks_host)
         self._playbacks_box.setContentsMargins(0, 0, 0, 0)
         self._playbacks_box.setSpacing(6)
-        layout.addWidget(self._playbacks_host)
+        self._playbacks_list = _RowList(self._playbacks_host)
+        layout.addWidget(self._playbacks_list)
 
         self._active_playbacks_label = QLabel(QCoreApplication.translate(
             "LiveTab", "NOTHING ELSE RUNNING"))
@@ -2832,13 +2889,14 @@ class LiveTab(BaseTab):
                 "NEXT UP instead of firing it live · unlatch to fire live "
                 "again (colour swatches always fire live)"))
         next_caption.addWidget(self._queue_latch_btn)
-        layout.addLayout(next_caption)
+        layout.addWidget(self._fixed_row(next_caption))
 
         self._next_up_host = QWidget()
         self._next_up_box = QVBoxLayout(self._next_up_host)
         self._next_up_box.setContentsMargins(0, 0, 0, 0)
         self._next_up_box.setSpacing(6)
-        layout.addWidget(self._next_up_host)
+        self._next_up_list = _RowList(self._next_up_host)
+        layout.addWidget(self._next_up_list)
 
         self._queue_empty_hint = QLabel(
             QCoreApplication.translate(
@@ -2878,7 +2936,7 @@ class LiveTab(BaseTab):
             "LiveTab", "Toggle the strobe effect on the rig"))
         self._strobe_btn.toggled.connect(self.state.set_strobe_on)
         strobe_row.addWidget(self._strobe_btn)
-        layout.addLayout(strobe_row)
+        layout.addWidget(self._fixed_row(strobe_row))
 
         # STROBE KILL / HOLD LOOK / RELEASE ALL.
         kills_row = QHBoxLayout()

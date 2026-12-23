@@ -750,6 +750,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   show one column there now and two where there is room, and the small notes
   beside the titles are only shown when they fit.
 
+- **LIVE stays usable while a lot is running on a small screen.** At
+  1280x720 a few playbacks or queued items covered each other and pressed
+  QUEUE and STROBE to a line. The two lists scroll now, and the buttons keep
+  their size.
+
 - **Yes, No, Save and Qt's other button texts are German in the German
   app.** They come from Qt's own catalog, which is installed and packaged
   now.
