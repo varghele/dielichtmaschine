@@ -140,7 +140,14 @@ def collapse_linear_runs(steps: Sequence[ET.Element], times_ms: Sequence[int],
     n = len(steps)
     if n < 3 or not regions_ms:
         return list(steps)
-    values = [parse_step_values(s.text) for s in steps]
+    parsed: Dict[int, Values] = {}
+
+    def values(index: int) -> Values:
+        # Only what a fade might replace has to be read.
+        if index not in parsed:
+            parsed[index] = parse_step_values(steps[index].text)
+        return parsed[index]
+
     index_of = {t: i for i, t in enumerate(times_ms)}
     end_ms = times_ms[-1] + step_duration(steps[-1])
 
@@ -164,23 +171,23 @@ def collapse_linear_runs(steps: Sequence[ET.Element], times_ms: Sequence[int],
         piece_end[r] = j
 
     out: List[ET.Element] = []
-    out_values: List[Values] = []
+    last = -1       # the step whose values the end of ``out`` has
     i = 0
     while i < n:
         j = piece_end.get(i)
         if j is not None:
             if out:
-                origin: Optional[Values] = out_values[-1]
+                origin: Optional[Values] = values(last)
             elif allow_dark_start:
                 origin = {}
             else:
                 origin = None
             best = None
             while origin is not None and j is not None:
-                samples = [(times_ms[m], values[m]) for m in range(i, j + 1)]
+                samples = [(times_ms[m], values(m)) for m in range(i, j + 1)]
                 if not _holds(origin, samples, hold_keys):
                     break
-                if not _on_line(origin, times_ms[i], values[j], times_ms[j],
+                if not _on_line(origin, times_ms[i], values(j), times_ms[j],
                                 samples, tolerance):
                     break
                 best = j
@@ -194,11 +201,11 @@ def collapse_linear_runs(steps: Sequence[ET.Element], times_ms: Sequence[int],
                 fade.set("Values", steps[best].get("Values", "0"))
                 fade.text = steps[best].text
                 out.append(fade)
-                out_values.append(values[best])
+                last = best
                 i = best                    # the run's last sample stays
                 continue
         out.append(steps[i])
-        out_values.append(values[i])
+        last = i
         i += 1
     return out
 
