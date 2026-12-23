@@ -27,11 +27,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the mouse. Faders without a motor take over once they pass the level, so
   the light never jumps. Boards are found when plugged in, also in the middle
   of a show, and several work at once.
-- **Drawings for 39 MIDI boards**, among them every physical MIDI board QLC+
+- **Drawings for 40 MIDI boards**, among them every physical MIDI board QLC+
   5.3 has a profile for: AKAI APC mini (both), APC20, APC40 (both), APC64,
   LPD8 mk2, MIDImix; Novation Launchpads and Launch Controls; Behringer
   X-Touch family, BCF2000, BCR2000, LC2412; KORG nano series; ADJ, Elation,
-  M-VAVE, PMJ, Showtec, Worlde, Zoom (`docs/midi-boards.md`). They follow
+  M-VAVE, PMJ, Showtec, Wolfmix WING, Worlde, Zoom (`docs/midi-boards.md`). They follow
   the makers' documents and QLC+'s profiles; none was tried on the board
   itself yet. A board without a drawing works too: its controls appear as
   they are used. New dependency: `python-rtmidi`.

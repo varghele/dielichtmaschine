@@ -12,6 +12,11 @@ from utils.midi.messages import build_message, full_scale
 OFF, DIM, ON, BLINK = "off", "dim", "on", "blink"
 #: Brightness of an assigned pad that is not active.
 DIM_LEVEL = 0.15
+#: The same for the dark shades of a colour table: brighter, because the
+#: shades below it can hardly be told apart.
+TABLE_DIM_LEVEL = 0.35
+#: A table with this many colours has dark shades.
+FULL_TABLE = 64
 
 
 class Look(NamedTuple):
@@ -44,6 +49,11 @@ def nearest_entry(colours, wanted: str) -> Tuple[str, int]:
 
     lit = [c for c in colours if max(rgb_of(c[0])) > 24] or list(colours)
     return min(lit, key=distance)
+
+
+def _dark(colour: str) -> str:
+    return "#" + "".join(f"{round(c * TABLE_DIM_LEVEL):02x}"
+                         for c in rgb_of(colour))
 
 
 def _rgb_message(led: Led, number: int, colour: str, scale: float) -> bytes:
@@ -82,6 +92,8 @@ def light_messages(control: Control, look: Look,
             return plain(nearest(led.dim, look.colour), led.dim_ch)
         if led.dim_ch and led.colours:
             return plain(nearest(led.colours, look.colour), led.dim_ch)
+        if len(led.colours) >= FULL_TABLE:
+            return plain(nearest(led.colours, _dark(look.colour)))
         state = OFF
     if state == ON:
         if led.rgb:
@@ -99,7 +111,8 @@ def shown(control: Control, look: Look) -> Look:
     led = control.led
     if led is None or look.state == OFF:
         return look
-    if look.state == DIM and not (led.rgb or led.dim or led.dim_ch):
+    if look.state == DIM and not (led.rgb or led.dim or led.dim_ch
+                                  or len(led.colours) >= FULL_TABLE):
         return Look(OFF, look.colour)
     if led.rgb:
         return look

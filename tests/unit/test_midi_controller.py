@@ -312,3 +312,33 @@ def test_a_change_of_the_live_state_costs_little(midi, live):
     for _ in range(20):
         midi.show(APC)
     assert (time.perf_counter() - started) / 20 < 0.02
+
+
+def test_the_wolfmix_wing(live, ports):
+    """Its group keys and faders differ by channel only, and its encoders
+    send 1 and 0."""
+    wing = ports.plug("WOLFMIX-WING 1")
+    midi = MidiController(live)
+    midi.start()
+    key = "wolfmix-wing"
+    try:
+        assert midi.connected(key)
+        layout = midi.map(key)
+        assert layout.shared["group.2"] == "select:Movers"
+        assert layout.shared["main"] == "grand"
+        layout.shared["encoder.1"] = "strobe_rate"
+        wing.note(51, 1, channel=2)
+        wing.note(51, 0, channel=2)
+        wing.cc(7, 127, channel=3)
+        wing.cc(7, 64, channel=3)
+        settle(midi)
+        assert live.state.selected == {"Movers"}
+        assert live.state.submasters["Back"] == 50
+        rate = live.state.strobe_rate
+        wing.cc(17, 1)
+        wing.cc(17, 1)
+        wing.cc(17, 0)
+        settle(midi)
+        assert live.state.strobe_rate == rate + 2
+    finally:
+        midi.stop()

@@ -47,7 +47,7 @@ A group is a block of `cols` x `rows` equal controls (default 1 x 1).
 | `labels` | printed names, in the order of the ids (may be left out) |
 | `led` | name of the entry in `leds`, left out without a light |
 | `motor` | `true` for motor faders and for knobs with a light ring that take their value back on the same message |
-| `relative` | for `encoder`: `twos` (1 / 127), `offset` (65 / 63) or `sign` (1 / 65) |
+| `relative` | for `encoder`: `twos` (1 / 127), `offset` (65 / 63), `sign` (1 / 65) or `updown` (1 / 0) |
 | `fixed` | `true` for keys the board uses itself (SHIFT, BANK): drawn, not assignable |
 
 ## Lights
@@ -65,6 +65,9 @@ A group is a block of `cols` x `rows` equal controls (default 1 x 1).
 | `rgb` | SysEx in hex with `{n}` (number) and `{r} {g} {b}` for boards that take any colour |
 | `rgb_max` | highest value of `{r}`: 63, 127, or 255 with `{r1} {r0}` (two halves of 7 bits) |
 | `numbers` | numbers of the lights where they are not those of the controls |
+
+With a table of 64 colours or more and no other way to be dim, the app takes
+the dark shades of the table.
 
 Leave out what a board cannot do: the app then blinks by itself and leaves
 assigned but inactive lights off where there is no darker colour.

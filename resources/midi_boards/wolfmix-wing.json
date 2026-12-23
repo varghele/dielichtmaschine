@@ -1,0 +1,35 @@
+{
+ "id": "wolfmix-wing",
+ "maker": "Wolfmix",
+ "model": "WING",
+ "ports": ["WOLFMIX-WING", "WOLFMIX WING"],
+ "avoid_ports": [],
+ "setup": "Use the WING without a project and stay on its page 1. To clear a project, hold CUE LIST and MAPPING while switching it on: this deletes the project on the WING, so keep a copy.",
+ "init": [],
+ "exit": [],
+ "size": [10.45, 7.75],
+ "groups": [
+  {"id": "pad", "kind": "pad", "x": 0, "y": 0, "w": 0.82, "h": 0.42, "dy": 0.52, "cols": 8, "rows": 5, "msg": "note", "ch": 1, "numbers": [32, 33, 34, 35, 36, 37, 38, 39, 24, 25, 26, 27, 28, 29, 30, 31, 16, 17, 18, 19, 20, 21, 22, 23, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7], "led": "light"},
+  {"id": "fader", "kind": "fader", "x": 0, "y": 3.3, "w": 0.82, "h": 3.8, "cols": 8, "msg": "cc", "ch": 1, "ch_step": 1, "numbers": [7, 7, 7, 7, 7, 7, 7, 7]},
+  {"id": "main", "kind": "fader", "x": 8.3, "y": 3.3, "w": 0.82, "h": 3.8, "msg": "cc", "ch": 1, "numbers": [14], "labels": ["MAIN"]},
+  {"id": "group", "kind": "button", "x": 0, "y": 7.27, "w": 0.82, "h": 0.42, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [51, 51, 51, 51, 51, 51, 51, 51], "labels": ["A", "B", "C", "D", "E", "F", "G", "H"], "led": "light"},
+  {"id": "encoder", "kind": "encoder", "x": 8.22, "y": 0.5, "w": 0.95, "h": 1.25, "dx": 1.24, "cols": 2, "msg": "cc", "ch": 1, "numbers": [17, 16], "relative": "updown"},
+  {"id": "ok", "kind": "button", "x": 9.6, "y": 6.74, "w": 0.82, "h": 0.42, "msg": "note", "ch": 1, "numbers": [91], "labels": ["OK/GO"]},
+  {"id": "cancel", "kind": "button", "x": 9.6, "y": 7.27, "w": 0.82, "h": 0.42, "msg": "note", "ch": 1, "numbers": [92], "labels": ["CANCEL"]}
+ ],
+ "leds": {
+  "light": {"colours": "akai-novation-128"}
+ },
+ "sources": [
+  "Wolfmix WING Reference Manual, page 40, Using the WING as a MIDI controller: https://www.kirstein.de/docs/manuals/00122675/manual_E_2fea9bb4d61aca8cb6f930229de50f1d58a361023f1321837511a31aa0474fa8.pdf"
+ ],
+ "verified": "document",
+ "notes": [
+  "The manual speaks of a palette of 128 colours and does not print it. That it is the one AKAI and Novation use is an assumption: colours can be wrong.",
+  "The faders have motors, but the manual does not say that they follow a controller message. They are treated as faders without a motor and take over once they pass the level.",
+  "The port name WOLFMIX-WING is from a dealer's text about music programs.",
+  "Pages 2 to 4 of the WING send other channels (pads) and controllers (faders) and are not drawn.",
+  "Cue List, Control, Mapping, Pin, Shift, the arrows and the two lower encoders send nothing by MIDI and are not drawn.",
+  "OK/GO and CANCEL send only while no project is loaded, and their lights cannot be switched."
+ ]
+}

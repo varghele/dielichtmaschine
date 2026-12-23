@@ -19,7 +19,7 @@ KINDS = ("pad", "button", "fader", "knob", "encoder", "crossfader")
 #: Kinds that send a level instead of a press.
 LEVEL_KINDS = ("fader", "knob", "encoder", "crossfader")
 MESSAGES = ("note", "cc", "pitch")
-RELATIVE = ("twos", "offset", "sign")
+RELATIVE = ("twos", "offset", "sign", "updown")
 VERIFIED = ("document", "profile", "hardware")
 
 #: A control's MIDI address: (message, channel 1-16, number).

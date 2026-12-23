@@ -51,6 +51,8 @@ def encoder_step(control: Control, value: int) -> int:
     """The clicks of an endless encoder, negative to the left."""
     if control.relative == "twos":
         return value - 128 if value > 64 else value
+    if control.relative == "updown":
+        return 1 if value else -1
     if control.relative == "offset":
         return value - 64
     return 64 - value if value > 64 else value       # sign

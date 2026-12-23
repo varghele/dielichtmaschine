@@ -43,6 +43,7 @@ of each file in `resources/midi_boards/`.
 | PMJ 9 Faders, Circus, MidiKey | not known | yes | not found | profile |
 | Showtec ShowMaster 24 | none by MIDI | yes | old | document |
 | Worlde Easypad.12, OrcaPAD16 | not known | yes | not found | profile |
+| Wolfmix WING | 128 colours | no | yes | document |
 | Zoom R16 | not switched | yes | old | profile |
 
 QLC+ also has profiles for things that are no MIDI boards: Enttec wings, a
@@ -50,8 +51,7 @@ joystick, Lemur, TouchOSC, Mixxx and generic MIDI.
 
 ## At Thomann, neither in QLC+ nor here
 
-Worth adding first: Wolfmix WING (motor faders, made for lighting), DJ
-TechTools Midi Fighter Twister, Novation Launch Control 3, AKAI MPD218, and
+Worth adding first: DJ TechTools Midi Fighter Twister, Novation Launch Control 3, AKAI MPD218, and
 for the feet Nektar Pacer and Behringer FCB1010. Also seen: Midiplus Smart
 PAD II, Midi Fighter 64 and Spectra, Arturia BeatStep, Intech Grid,
 Faderfox, Studiologic SL Mixface, Allen & Heath Xone K3, NI Maschine Mikro.

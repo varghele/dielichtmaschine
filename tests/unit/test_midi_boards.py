@@ -103,7 +103,7 @@ def test_encoders_turn_both_ways(apc):
     from dataclasses import replace
     knob = apc.controls[0]
     for relative, right, left in (("twos", 1, 127), ("offset", 65, 63),
-                                  ("sign", 1, 65)):
+                                  ("sign", 1, 65), ("updown", 1, 0)):
         control = replace(knob, kind="encoder", relative=relative)
         assert encoder_step(control, right) == 1
         assert encoder_step(control, left) == -1
@@ -158,6 +158,15 @@ def test_the_nearest_colour_is_never_black():
     assert nearest(colours, "#ff2850") == 3
     assert nearest(colours, "#ffb43c") == 5
     assert nearest(colours, "#000040") != 0
+
+
+def test_a_full_colour_table_has_the_dark_shades():
+    pad = all_boards()["wolfmix-wing"].by_id["pad.1"]
+    table = {value: colour for colour, value in pad.led.colours}
+    (on,), (dim,) = (light_messages(pad, Look(state, "#ff0000"))
+                     for state in (ON, DIM))
+    assert on[:2] == dim[:2] == bytes((0x90, 32))
+    assert (table[on[2]], table[dim[2]]) == ("#ff0000", "#590000")
 
 
 def test_only_changes_are_sent(apc):
