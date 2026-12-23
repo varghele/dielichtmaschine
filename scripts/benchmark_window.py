@@ -195,6 +195,9 @@ def inside(project: str, out: str, seconds: float, stacks: str,
             QTest.qWait(20)
         sampler.active = False
         took = time.perf_counter() - start
+        if hasattr(window._output_arbiter, "tell"):
+            QTest.qWait(150)
+            collect()
         song = shows._get_current_position() - position
         gaps = [1000 * (b - a) for a, b in zip(answers, answers[1:])]
         figures = {"phase": name, "tick": summary(remote or ticks),
@@ -242,10 +245,10 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         """A block of the first lane is moved; how long until it is sent."""
         from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
         arbiter = window._output_arbiter
-        if step % 15:
+        if step % 6:
             return
-        lane = shows.lane_widgets[step // 15 % len(shows.lane_widgets)].lane
-        block, by = lane.light_blocks[2], 0.01 if step // 15 % 2 else -0.01
+        lane = shows.lane_widgets[step // 6 % len(shows.lane_widgets)].lane
+        block, by = lane.light_blocks[2], 0.01 if step // 6 % 2 else -0.01
         with TIMELINE_EDIT_LOCK:
             block.start_time += by
             block.end_time += by
@@ -254,28 +257,31 @@ def inside(project: str, out: str, seconds: float, stacks: str,
                 for part in parts:
                     part.start_time += by
                     part.end_time += by
-        if not hasattr(arbiter, "tell"):
-            return
-        # After the pump has sent it: the timer of the window does that.
-        began, seen = time.monotonic(), arbiter._player.feed._seen
-        key, before = id(lane), seen.get(id(lane))
+        if hasattr(arbiter, "tell"):
+            edited.append(time.monotonic())
 
-        def sent():
-            if seen.get(key) == before:
-                if time.monotonic() - began < 5:
-                    QTimer.singleShot(0, sent)
-                return
-            arbiter.tell("mark", began)
-            QTimer.singleShot(200, answered)
+    # The timer of the window finds the change and sends it. A mark right
+    # behind it says when the first frame with it was out.
+    edited, on_the_way = [], []
 
-        def answered():
-            for message in arbiter._link.received():
-                arbiter._answer(*message)
-            if began in arbiter._marks:
-                delays.append(1000 * (arbiter._marks.pop(began) - began))
-            elif time.monotonic() - began < 10:
-                QTimer.singleShot(200, answered)
-        QTimer.singleShot(0, sent)
+    def with_mark(feed, send):
+        def sent(kind, *arguments):
+            send(kind, *arguments)
+            if edited:
+                number = edited.pop(0)
+                edited.clear()
+                on_the_way.append(number)
+                window._output_arbiter.tell("mark", number)
+        feed._send = sent
+
+    def collect():
+        arbiter = window._output_arbiter
+        for message in arbiter._link.received():
+            arbiter._answer(*message)
+        for number in list(on_the_way):
+            if number in arbiter._marks:
+                on_the_way.remove(number)
+                delays.append(1000 * (arbiter._marks.pop(number) - number))
 
     def groups(step):
         if step % 40 == 0:
@@ -298,6 +304,10 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         widget = shows.lane_widgets[0].light_block_widgets[2]
         mouse(widget, QEvent.Type.MouseButtonRelease,
               QPoint(widget.width() // 2, 6), Qt.MouseButton.NoButton)
+    player = window._output_arbiter
+    player = getattr(player, "_player", None)
+    if player is not None:
+        with_mark(player.feed, player.feed._send)
     phase("play, moving a block", move)
     phase("play, autosave", edit_and_autosave)
     shows.embedded_visualizer.hide()
