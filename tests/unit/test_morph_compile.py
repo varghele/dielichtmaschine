@@ -218,6 +218,45 @@ class TestTransforms:
         subset = b.groups["WASH (left half)"]
         assert [f.name for f in subset.fixtures] == ["w1"]
 
+    def _subset_plan(self, lane, selector="left-half"):
+        return MorphPlan(edges=[_edge(
+            lane, "dimmer", "WASH", mode="copy_transform",
+            transforms=[{"type": "spatial_subset", "selector": selector}])])
+
+    def test_spatial_subset_keeps_its_fixtures_over_a_save(
+            self, rig_pair, tmp_path):
+        a, b, lane = rig_pair
+        plan = self._subset_plan(lane)
+        apply_morph(compile_setlist(a, plan, b), b, plan)
+        path = str(tmp_path / "venue.lms")
+        b.save(path)
+        loaded = Configuration.load(path)
+
+        (out_lane,) = loaded.songs["S"].timeline_data.lanes
+        (target,) = out_lane.fixture_targets
+        assert [f.name for f in loaded.groups[target].fixtures] == ["w1"]
+        # A secondary membership: the primary group decides colour,
+        # orientation and export intensity, and must not change.
+        assert [f.groups for f in loaded.fixtures] == [
+            ["WASH", "WASH (left half)"], ["WASH"], ["BLINDER"]]
+
+        # Morphing again changes nothing.
+        compile_setlist(a, plan, loaded)
+        assert loaded.fixtures[0].groups == ["WASH", "WASH (left half)"]
+        assert len(loaded.groups[target].fixtures) == 1
+
+    def test_spatial_subset_refills_a_group_that_lost_its_fixtures(
+            self, rig_pair):
+        """The files saved before the membership was written."""
+        a, b, lane = rig_pair
+        b.groups["WASH (right half)"] = FixtureGroup(
+            "WASH (right half)", [], color="#123456")
+        compile_setlist(a, self._subset_plan(lane, "right-half"), b)
+        subset = b.groups["WASH (right half)"]
+        assert [f.name for f in subset.fixtures] == ["w2"]
+        assert subset.color == "#123456"
+        assert b.fixtures[1].groups == ["WASH", "WASH (right half)"]
+
 
 class TestFanIn:
     def test_dimmer_htp_keeps_the_brighter_block(self, rig_pair):

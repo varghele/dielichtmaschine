@@ -185,14 +185,30 @@ def _subset_selector(edge: MorphEdge) -> Optional[str]:
 def resolve_spatial_subset(target_config, group_name: str,
                            selector: str) -> str:
     """Materialize a spatial-subset group in config B and return its
-    name. Uses the canonical group order's geometry; idempotent."""
+    name. Uses the canonical group order's geometry; idempotent.
+
+    The chosen fixtures join it as a SECONDARY membership:
+    ``Fixture.groups`` is what a save keeps, and ``groups[0]`` (the
+    primary) stays what it was. A group that exists but is empty (files
+    morphed before the membership was written) is filled again."""
     from config.models import FixtureGroup
     group = target_config.groups[group_name]
     label = {"left-half": "left half", "right-half": "right half",
              "front-half": "front half", "back-half": "back half"}.get(
         selector, selector)
     subset_name = f"{group_name} ({label})"
-    if subset_name in target_config.groups:
+    subset = target_config.groups.get(subset_name)
+    if subset is None:
+        subset = FixtureGroup(subset_name, [], color=group.color,
+                              default_mounting=group.default_mounting,
+                              default_yaw=group.default_yaw,
+                              default_pitch=group.default_pitch,
+                              default_roll=group.default_roll,
+                              default_z_height=group.default_z_height,
+                              lighting_role=group.lighting_role,
+                              export_intensity=group.export_intensity)
+        target_config.groups[subset_name] = subset
+    elif subset.fixtures:
         return subset_name
     fixtures = list(group.fixtures)
     axis = 0 if selector in ("left-half", "right-half") else 1
@@ -204,16 +220,12 @@ def resolve_spatial_subset(target_config, group_name: str,
     else:
         chosen = [f for f in fixtures
                   if (f.x if axis == 0 else f.y) >= median] or fixtures[-1:]
-    subset = FixtureGroup(subset_name, list(chosen), color=group.color,
-                          default_mounting=group.default_mounting,
-                          default_yaw=group.default_yaw,
-                          default_pitch=group.default_pitch,
-                          default_roll=group.default_roll,
-                          default_z_height=group.default_z_height,
-                          lighting_role=group.lighting_role,
-                          export_intensity=group.export_intensity)
+    subset.fixtures = chosen
+    subset.capabilities = None      # detected for the empty group, if set
     subset.apply_fixture_order()
-    target_config.groups[subset_name] = subset
+    for fixture in chosen:
+        if subset_name not in fixture.groups:
+            fixture.groups.append(subset_name)
     return subset_name
 
 

@@ -298,6 +298,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   chased song, which used to end at its old length. STOP still disarms the
   chase, and so does closing the window.
 
+- **A morph onto half a group still lights it after saving.** A wire with a
+  spatial subset (left half, right half, front half, back half) created its
+  group, for example "PAR (left half)", without telling the fixtures. After
+  saving and opening the project the group was empty and the lanes morphed onto
+  it lit nothing. The fixtures are now members of the half as well; their first
+  group, which decides colour, orientation and export intensity, stays the
+  same. Projects saved with an empty half are repaired by morphing again.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
