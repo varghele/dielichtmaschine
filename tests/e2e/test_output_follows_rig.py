@@ -583,7 +583,7 @@ def _dimmer_riff(window):
 
 class TestOpeningAnotherProject:
     """#17: the show stops, the old rig goes dark, the output belongs to
-    the new project."""
+    the new project. OUTPUT is off until the user switches it on."""
 
     NEW_IP = "10.1.1.1"
 
@@ -594,6 +594,7 @@ class TestOpeningAnotherProject:
         play(rig)
         rig.shows_tab.stop_btn.click()
         open_config(rig, self._other())
+        rig._toggle_artnet()
         play(rig)
         assert wait_for(
             lambda: wire.value(104, universe=1, ip=self.NEW_IP) == LEVEL)
@@ -606,12 +607,63 @@ class TestOpeningAnotherProject:
         open_config(rig, self._other())
         assert not rig.shows_tab.is_playing
         assert rig._output_arbiter.playback_slot_owner() is None
-        # OUTPUT stays on: the new rig idles, the old node is dark.
+        self._assert_off_and_said(rig, wire)
+        # PLAY alone does not light the new rig, as after OUTPUT off.
+        play(rig)
+        assert not settle(wire)
+        assert output_readout(rig) == "OFF"
+        rig.shows_tab.stop_btn.click()
+        rig.artnet_toggle_btn.click()
         assert output_readout(rig) == "ON"
+        assert "OUTPUT is off" not in rig.statusBar().currentMessage()
         assert wait_for(
             lambda: wire.value(104, universe=1, ip=self.NEW_IP) == 255)
         assert settle(wire)
         assert {(ip, u) for ip, u, _a in wire.lit()} == {(self.NEW_IP, 1)}
+
+    def _assert_off_and_said(self, window, wire):
+        """Switch, readout and arbiter agree, nothing is sent, the rig is
+        dark and the status bar says why."""
+        assert not window._output_arbiter.running
+        assert not window.shows_tab.output_on()
+        assert window.artnet_status_indicator.text() == "OFF"
+        assert window.artnet_toggle_btn.property("status") == "off"
+        assert "OUTPUT is off" in window.statusBar().currentMessage()
+        assert not settle(wire)
+        assert not wire.lit()
+
+    @pytest.mark.parametrize("way", ["open", "recover", "import"])
+    def test_every_way_in_switches_output_off(
+            self, rig, wire, monkeypatch, tmp_path, way):
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+
+        path = tmp_path / "other.lms"
+        self._other().save(str(path))
+        rig.artnet_toggle_btn.click()
+        assert wait_for(lambda: wire.lit())
+        if way == "open":
+            rig._pending_config_path = str(path)
+            rig._do_load_configuration()
+        elif way == "recover":
+            # Only an empty session is offered the recovery.
+            rig.config_path, rig.config = None, Configuration(universes={})
+            monkeypatch.setattr("utils.autosave.find_recoverable",
+                                lambda *a: str(path))
+            monkeypatch.setattr(QMessageBox, "question", lambda *a, **k:
+                                QMessageBox.StandardButton.Yes)
+            rig._offer_launch_recovery()
+        else:
+            monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                                lambda *a, **k: (str(path), ""))
+            monkeypatch.setattr(rig, "_confirm_replace_project",
+                                lambda *a: True)
+            monkeypatch.setattr(Configuration, "from_workspace",
+                                lambda *a: Configuration.load(str(path)))
+            monkeypatch.setattr(QMessageBox, "information",
+                                lambda *a, **k: None)
+            rig.import_workspace()
+        assert [f.name for f in rig.config.fixtures] == ["H1"]
+        self._assert_off_and_said(rig, wire)
 
     def test_no_white_flash_on_the_old_rig(self, rig, wire, monkeypatch):
         """However long the teardown takes, the old rig goes from the
@@ -633,6 +685,7 @@ class TestOpeningAnotherProject:
         rig._toggle_artnet()
         open_config(rig, self._other())
         assert output_readout(rig) == "OFF"
+        assert not rig.statusBar().currentMessage()
         assert not settle(wire)
         assert not wire.lit()
 
@@ -647,6 +700,7 @@ class TestOpeningAnotherProject:
         assert start_auto(rig)
         assert wait_for(lambda: wire.lit())
         open_config(rig, self._other())
+        self._assert_off_and_said(rig, wire)
         assert not rig.auto_tab._is_running
         assert rig.auto_tab._start_btn.isEnabled()
         assert output_readout(rig) == "OFF"
@@ -661,6 +715,7 @@ class TestOpeningAnotherProject:
         state.stage_intensity(_dimmer_riff(rig))
         assert wait_for(lambda: wire.lit())
         open_config(rig, self._other())
+        rig._toggle_artnet()
         assert wait_for(
             lambda: wire.value(104, universe=1, ip=self.NEW_IP) > 0)
         assert settle(wire)
@@ -819,6 +874,7 @@ class TestLiveEffectsFollow:
     def test_another_project_without_the_group(self, busking, wire):
         other = make_config([head("X1", 101, group="Other")])
         open_config(busking, other)
+        busking._toggle_artnet()
         assert self._slots(busking) == {}
         assert busking._live_engine.render(time.monotonic()) == {}
         wire.held.clear()
@@ -828,6 +884,7 @@ class TestLiveEffectsFollow:
     def test_another_project_with_the_same_group(self, busking, wire):
         other = make_config([head("X1", 101)])
         open_config(busking, other)
+        busking._toggle_artnet()
         for slot in self._slots(busking).values():
             assert _slot_fixtures(slot) <= {id(f) for f in other.fixtures}
         wire.held.clear()

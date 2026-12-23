@@ -276,8 +276,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   PLAY the output stayed on the old project's patch until the app was
   restarted, so the new show never reached the rig. Opening, recovering or
   importing a project now stops the running show, Auto mode and an armed
-  timecode chase, and the old rig goes straight to dark. If OUTPUT was on it stays on
-  and the new rig shows its idle look; if it was off it stays off.
+  timecode chase, and the old rig goes straight to dark.
+- **Opening another project switches OUTPUT off.** If DMX was being sent, the
+  button, its readout and the output are off after a project was opened,
+  recovered or imported, so a newly opened project never lights a rig by
+  itself. The status bar says why. PLAY does not send either until you switch
+  OUTPUT on again.
 - **A song without audio drives the lights after a song with audio.** The
   timeline ran, but the rig stayed on the song's first moment until STOP,
   and an armed timecode chase kept jumping to correct it.

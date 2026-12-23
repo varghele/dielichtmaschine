@@ -123,6 +123,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # the wire: every producer streams through the shared arbiter.
         arbiter = getattr(self, "_output_arbiter", None)
         if arbiter is not None and arbiter.running:
+            if self.statusBar().currentMessage() == self._output_off_text():
+                self.statusBar().clearMessage()
             self.artnet_status_indicator.setText(QCoreApplication.translate("MainWindow", "ON"))
             self._set_status(self.artnet_status_indicator, "on")
             self._set_status(self.artnet_toggle_btn, "on")
@@ -888,9 +890,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         refresh them. The one config-rebind ladder (used by file load and
         by crash recovery) - add new tabs here, nowhere else.
 
-        Whatever drove the old rig stops first and the rig goes dark;
-        an OUTPUT that was on comes back on with the new one."""
-        output_was_on = self._stop_output_for_rebind()
+        Whatever drove the old rig stops first and the rig goes dark.
+        OUTPUT stays off: only the operator lets another project drive
+        the rig."""
+        dmx_was_sent = self._stop_output_for_rebind()
         self._preload_fixture_definitions()
 
         self.fixtures_tab.config = self.config
@@ -925,21 +928,22 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.on_visualizer_config_changed()
         self.shows_tab.refresh_viewer_feed()
 
-        self._rebind_output(output_was_on)
+        self._rebind_output(dmx_was_sent)
 
     def _stop_output_for_rebind(self) -> bool:
         """Stop the chase, the show and Auto, and black the old rig out
-        at the addresses and node it was driven on. Returns whether the
-        OUTPUT switch was on."""
-        self.disarm_ltc_chase()
-        output_was_on = self.shows_tab.release_output()
-        self.auto_tab.stop_engine()
+        at the addresses and node it was driven on. Returns whether DMX
+        was being sent (OUTPUT read ON)."""
         arbiter = getattr(self, "_output_arbiter", None)
+        dmx_was_sent = arbiter is not None and arbiter.running
+        self.disarm_ltc_chase()
+        self.shows_tab.release_output()
+        self.auto_tab.stop_engine()
         if arbiter is not None and arbiter.running:
             arbiter.stop(blackout=True)
-        return output_was_on
+        return dmx_was_sent
 
-    def _rebind_output(self, switch_on: bool) -> None:
+    def _rebind_output(self, dmx_was_sent: bool) -> None:
         arbiter = getattr(self, "_output_arbiter", None)
         if arbiter is None:
             return
@@ -948,9 +952,18 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         arbiter.forget_universes()
         self.output_arbiter()       # node, universes and channel maps
         self.sync_output_rig()
-        if switch_on:
-            self.shows_tab.toggle_artnet()
+        if dmx_was_sent:
+            # As if switched off by hand: PLAY does not send either.
+            self.shows_tab.artnet_enabled = False
+            # No timeout: a dialog may still cover the status bar.
+            self.statusBar().showMessage(self._output_off_text())
         self._update_toolbar_status()
+
+    @staticmethod
+    def _output_off_text() -> str:
+        return QCoreApplication.translate(
+            "MainWindow", "OUTPUT is off: another project was opened. "
+            "Switch it on to send DMX to the rig.")
 
     def _clear_autosave(self):
         """Drop the crash-recovery backup (and the pointer to it) after a

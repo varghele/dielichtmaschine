@@ -2485,11 +2485,9 @@ class ShowsTab(BaseTab):
         disease toggle_tcp was cured of."""
         self._on_artnet_toggle(not self.output_on())
 
-    def release_output(self) -> bool:
+    def release_output(self) -> None:
         """Stop the show and drop the output controller, which is bound
-        to the open project; the next PLAY or OUTPUT builds a new one.
-        Returns whether OUTPUT was on."""
-        was_on = self.output_on()
+        to the open project; the next PLAY or OUTPUT builds a new one."""
         controller, self.artnet_controller = self.artnet_controller, None
         # The output goes first: a stopped show shows the idle look (full
         # white) until the loop ends.
@@ -2497,7 +2495,6 @@ class ShowsTab(BaseTab):
             controller.cleanup()
         if self.is_playing or controller is not None:
             self._stop_playback()
-        return was_on
 
     def rejoin_output(self) -> None:
         """Auto mode let go of the output: a song that runs without DMX
