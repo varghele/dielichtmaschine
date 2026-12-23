@@ -1402,11 +1402,12 @@ class ShowsTab(BaseTab):
                 runtime_lane = LightLane.from_data_model(lane_data)
                 self._add_lane_widget(runtime_lane)
 
-            # Update ArtNet controller with loaded lanes
-            if self.artnet_controller:
-                self.artnet_controller.set_light_lanes(
-                    [widget.lane for widget in self.lane_widgets]
-                )
+        # Also for a song without a timeline: the output must let go of
+        # the previous song's lanes.
+        if self.artnet_controller:
+            self.artnet_controller.set_light_lanes(
+                [widget.lane for widget in self.lane_widgets]
+            )
         self._loaded_song = show
         self._remember_lanes()
 

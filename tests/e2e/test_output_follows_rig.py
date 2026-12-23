@@ -334,6 +334,40 @@ class TestOutputOnMidSong:
         assert wait_for(lambda: wire.value(1) == 255)
         assert rig._output_arbiter.playback_slot_owner() is None
 
+    def test_lane_removed_while_the_output_was_off(self, rig, wire):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        rig._toggle_artnet()
+        tab = rig.shows_tab
+        tab._remove_lane_widget(tab.lane_widgets[0])
+        rig._toggle_artnet()
+        assert settle(wire)
+        assert wire.value(1) != LEVEL
+
+    @pytest.mark.parametrize("silence", ["remove", "mute"])
+    def test_lane_silenced_mid_block_lets_go(self, rig, wire, silence):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        tab = rig.shows_tab
+        if silence == "remove":
+            tab._remove_lane_widget(tab.lane_widgets[0])
+        else:
+            tab.lane_widgets[0].mute_button.click()
+        assert wait_for(lambda: wire.value(1) != LEVEL)
+
+    def test_song_without_a_timeline_plays_no_other_songs_lanes(
+            self, rig, wire):
+        empty = make_song("Empty")
+        empty.timeline_data = None
+        rig.config.songs["Empty"] = empty
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        rig.shows_tab._load_show("Empty")
+        play(rig)
+        wire.seen.clear()
+        assert settle(wire)
+        assert LEVEL not in {f[2][0] for f in wire.seen}
+
     def test_on_with_nothing_playing_shows_the_idle_look(self, rig, wire):
         rig._toggle_artnet()
         assert wait_for(lambda: wire.value(1) == 255)

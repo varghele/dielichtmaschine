@@ -354,9 +354,7 @@ class ShowsArtNetController(QObject):
             # timeline UI shifts them under the same lock, so a frame
             # never sees a half-applied drag (utils/timeline_edit_lock).
             with TIMELINE_EDIT_LOCK:
-                if self.light_lanes:
-                    self._process_lane_blocks(now_t)
-
+                self._process_lane_blocks(now_t)
                 self.dmx_manager.update_dmx(now_t)
 
             frames: Frame = {}
@@ -394,6 +392,7 @@ class ShowsArtNetController(QObject):
         thread (see render())."""
         if current_time is None:
             current_time = self.current_time
+        driving = set()
         for lane in tuple(self.light_lanes):
             if lane.muted:
                 continue
@@ -408,6 +407,7 @@ class ShowsArtNetController(QObject):
 
             # Unique lane key - id + name (multiple lanes can share a name).
             lane_key = f"{id(lane)}_{lane.name}" if lane.name else f"{id(lane)}_{targets[0]}" if targets else f"{id(lane)}_unknown"
+            driving.add(lane_key)
 
             if lane_key not in self.active_block_ids:
                 self.active_block_ids[lane_key] = {
@@ -448,3 +448,9 @@ class ShowsArtNetController(QObject):
                             logger.debug(f"[{current_time:.2f}s] Ending {sublane_type} blocks on lane {lane.name}")
                         self.dmx_manager.block_ended(lane_key, sublane_type)
                     self.active_block_ids[lane_key][sublane_type] = currently_active[sublane_type]
+
+        # A lane that was removed, muted or lost its fixtures lets go at
+        # once; nothing above would ever end its running blocks.
+        for lane_key in self.active_block_ids.keys() - driving:
+            for sublane_type in self.active_block_ids.pop(lane_key):
+                self.dmx_manager.block_ended(lane_key, sublane_type)

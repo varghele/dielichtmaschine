@@ -257,6 +257,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   current position with the first frame, also after OUTPUT off and on. A
   paused song gets its held look back the same way, and a song started while
   Auto held the output is sent as soon as Auto stops.
+- **Removed and muted lanes let go of the rig at once.** A lane removed or
+  muted in the middle of a block kept its lights on until the show was
+  stopped, and a song without a timeline played the lanes of the song opened
+  before it.
 - **Rig edits reach the running DMX output.** Once a show had played (or
   OUTPUT was on), a changed address, Compact and Untangle addresses, a
   renamed fixture or a newly added fixture model did not get through: old

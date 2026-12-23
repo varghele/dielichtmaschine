@@ -31,6 +31,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #17 done, `fix(app): opening another project moves the DMX output to its rig`. `_rebind_tabs_to_config` disarms the chase, stops the show and Auto and blacks the old rig out on its own node before anything is rebound, then registers the new rig and switches OUTPUT back on if it was on. Tests: `tests/e2e/test_output_follows_rig.py::TestOpeningAnotherProject`.
 - 2026-12-23: #17 review follow-up, `fix(app): the old rig does not flash white when another project is opened`: the output is released before the show stops, so no idle frame reaches the old rig. Tests: `tests/e2e/test_output_follows_rig.py::TestOpeningAnotherProject::test_no_white_flash_on_the_old_rig`.
 - 2026-12-23: #21 review follow-up, `fix(shows): a song kept off the output by Auto, or paused, is back on it afterwards`: `MainWindow.take_output_back` (Auto stopped) sends a song that was refused at PLAY, and OUTPUT off and on holds a paused song's look again. Both showed the full-white idle look. Tests: `tests/e2e/test_output_follows_rig.py::TestAutoAndOutputShareTheLoop`, `::TestOutputOnMidSong`.
+- 2026-12-23: #21 review follow-up, `fix(output): removed and muted lanes and the previous song let go of the rig`: a lane removed or muted inside a running block kept its light (also across OUTPUT off and on), and a song without a timeline played the previous song's lanes. Tests: `tests/e2e/test_output_follows_rig.py::TestOutputOnMidSong`.
 
 ## high (20)
 
