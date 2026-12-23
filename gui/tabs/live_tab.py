@@ -1393,8 +1393,8 @@ class LiveTab(BaseTab):
             "LiveTab", "SHOW"), "show",
             QCoreApplication.translate(
                 "LiveTab",
-                "Run a predefined show underneath the live surface · the "
-                "busk rides on top (busk-on-top merge)"))
+                "Run a song from the timeline underneath the live surface · "
+                "the busk rides on top (busk-on-top merge)"))
         self._live_mode_btn = self._mode_chip(QCoreApplication.translate(
             "LiveTab", "LIVE"), "live",
             QCoreApplication.translate(
@@ -1479,7 +1479,7 @@ class LiveTab(BaseTab):
         hbox.setSpacing(6)
 
         hbox.addWidget(MicroLabel(QCoreApplication.translate(
-            "LiveTab", "Show"), point_size=8, tracking_em=0.12))
+            "LiveTab", "Song"), point_size=8, tracking_em=0.12))
         self._show_combo = QComboBox()
         self._show_combo.setMinimumWidth(180)
         self._show_combo.setProperty("role", "lane-chip")
@@ -1499,7 +1499,7 @@ class LiveTab(BaseTab):
         self._show_play_btn.setToolTip(
             QCoreApplication.translate(
                 "LiveTab",
-                "Start / stop the selected show under the busk surface"))
+                "Start / stop the selected song under the busk surface"))
         self._show_play_btn.clicked.connect(self._on_show_play_clicked)
         hbox.addWidget(self._show_play_btn)
 
@@ -1507,12 +1507,12 @@ class LiveTab(BaseTab):
         self._show_time = QLabel("--:-- / --:--")
         self._show_time.setObjectName("TimeReadout")
         self._show_time.setToolTip(QCoreApplication.translate(
-            "LiveTab", "Show position / total"))
+            "LiveTab", "Song position / total"))
         hbox.addWidget(self._show_time)
 
         self._show_hint = MicroLabel(
             QCoreApplication.translate(
-                "LiveTab", "No show transport - open a project with songs"),
+                "LiveTab", "No song to play - open a project with songs"),
             point_size=7, tracking_em=0.08)
         self._show_hint.setMinimumWidth(1)
         hbox.addSpacing(6)
@@ -2841,7 +2841,7 @@ class LiveTab(BaseTab):
         self._hold_look_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._hold_look_btn.setToolTip(QCoreApplication.translate(
             "LiveTab",
-            "Latch the current look (block the show from taking it back)"))
+            "Latch the current look (keep the song from taking it back)"))
         self._hold_look_btn.toggled.connect(self.state.set_hold_look)
         kills_row.addWidget(self._hold_look_btn, 1)
 

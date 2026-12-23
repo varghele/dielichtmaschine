@@ -179,8 +179,8 @@ class Ui_MainWindow(object):
         self.actionSaveConfigAs.setShortcut("Ctrl+Shift+S")
         self.actionLoadConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Open Project..."), MainWindow)
         self.actionLoadConfig.setShortcut("Ctrl+O")
-        self.actionImportShowStructure = QAction(QtCore.QCoreApplication.translate("Shell", "Import Show Structure..."), MainWindow)
-        self.actionExportShowStructure = QAction(QtCore.QCoreApplication.translate("Shell", "Export Show Structure..."), MainWindow)
+        self.actionImportShowStructure = QAction(QtCore.QCoreApplication.translate("Shell", "Import Song Structure..."), MainWindow)
+        self.actionExportShowStructure = QAction(QtCore.QCoreApplication.translate("Shell", "Export Song Structure..."), MainWindow)
         self.actionImportFixtureList = QAction(QtCore.QCoreApplication.translate("Shell", "Import Fixture List..."), MainWindow)
         # Foreign venue spreadsheets (column-mapping wizard,
         # gui/dialogs/csv_import_wizard.py) vs. the app's own fixture
@@ -273,7 +273,7 @@ class Ui_MainWindow(object):
         # until 2026-07-22 - it is a tool over the loaded show, not a
         # menu category. gui.py wires the handler.
         self.menuTools.addSeparator()
-        self.actionRenderToVideo = QAction(QtCore.QCoreApplication.translate("Shell", "Render Show to Video..."),
+        self.actionRenderToVideo = QAction(QtCore.QCoreApplication.translate("Shell", "Render Songs to Video..."),
                                            MainWindow)
         self.menuTools.addAction(self.actionRenderToVideo)
 

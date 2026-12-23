@@ -507,7 +507,7 @@ class TestImportOverTheOpenSong:
             combo = dialog.findChild(QComboBox)
             combo.setCurrentIndex(combo.findData("overwrite"))
             return 1
-        dialogs.on("Import Shows from source.yaml", overwrite)
+        dialogs.on("Import Songs from source.yaml", overwrite)
         message_boxes.expect("Imported")
         songs.import_shows_from_config_file()
         self._check(songs, message_boxes)

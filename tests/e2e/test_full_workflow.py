@@ -684,7 +684,7 @@ class TestStep5Timeline:
         autouse modal guard records it, so we can assert it fired and that no
         lane was created."""
         goto_tab(main_window, TAB_SHOWS)
-        message_boxes.expect("No Show Selected")
+        message_boxes.expect("No Song Selected")
 
         main_window.shows_tab.add_lane_btn.click()
 

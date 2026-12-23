@@ -98,6 +98,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: The Stage tab says Morph has not shipped: done, `fix(stage): MORPH opens the morph screen, PLACE MARK says what it does`. The button asks, the shell opens the screen. Tests: `tests/e2e/test_morph_screen_shell.py::TestMorphScreenShell::test_the_stage_tabs_morph_button_opens_it`.
 - 2026-12-23: PLACE MARK tooltip: done, same commit. Tests: `tests/unit/test_stage_layers.py::TestActionStrip::test_place_mark_tooltip_says_what_a_click_does`.
 - 2026-12-23: The project file has three names done, `fix(ui): the project file is called project everywhere`. About 35 strings. Words like "configured" stay. The lint list is `BANNED` in the test. Tests: `tests/unit/test_ui_wording.py`.
+- 2026-12-23: "Show" and "song" are mixed done, `fix(ui): a song is not called a show`. Tests: `tests/unit/test_ui_wording.py`.
 
 ## high (20)
 

@@ -34,6 +34,10 @@ def _matching(pattern):
 BANNED = {
     # "configured" and "Configure ..." are ordinary words.
     r"(?i)\bconfig(s|uration|\.yaml)?\b": "project",
+    # A show is the setlist; the things in it are songs.
+    r"(?i)\b(no|selected|imported|existing|predefined|each) shows?\b"
+    r"|\bshow(\(s\)| name| structure| files?| trigger| transport)"
+    r"|\bshows (to|from)\b": "song",
 }
 
 

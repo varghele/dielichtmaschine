@@ -1993,7 +1993,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         more = QCoreApplication.translate("MainWindow", " (and {0} more)").format(len(candidates) - 5) if len(candidates) > 5 else ''
         reply = QMessageBox.question(
             self,
-            QCoreApplication.translate("MainWindow", "Legacy CSV Shows Found"),
+            QCoreApplication.translate("MainWindow", "Legacy CSV Songs Found"),
             QCoreApplication.translate("MainWindow", "Found {0} song CSV file(s) in:\n{1}\n\nthat are not in the project: {2}{3}\n\nImport them into the project? (Save the project afterwards to keep them.)").format(len(candidates), shows_dir, names_preview, more),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
@@ -2019,7 +2019,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.structure_tab.update_from_config()
             self.shows_tab.sync_from_config()
             QMessageBox.information(
-                self, QCoreApplication.translate("MainWindow", "Shows Imported"),
+                self, QCoreApplication.translate("MainWindow", "Songs Imported"),
                 QCoreApplication.translate("MainWindow", "Imported {0} legacy CSV song(s) into the project.\nSave the project to keep them.").format(imported)
             )
 
@@ -2137,9 +2137,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         )
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            QCoreApplication.translate("MainWindow", "Import Show Structure"),
+            QCoreApplication.translate("MainWindow", "Import Song Structure"),
             default_dir,
-            QCoreApplication.translate("MainWindow", "Show files")
+            QCoreApplication.translate("MainWindow", "Song files")
             + " (*.csv *.yaml *.yml);;CSV (*.csv);;YAML (*.yaml *.yml)"
         )
         if not file_path:
@@ -2155,7 +2155,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         if show.name in self.config.songs:
             reply = QMessageBox.question(
-                self, QCoreApplication.translate("MainWindow", "Overwrite Show?"),
+                self, QCoreApplication.translate("MainWindow", "Overwrite Song?"),
                 QCoreApplication.translate("MainWindow", "A song named '{0}' already exists in the project.\n\nOverwrite it with the imported one?").format(show.name),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
             )
@@ -2192,8 +2192,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         show = self.config.songs.get(current_name) if current_name else None
         if not show:
             QMessageBox.warning(
-                self, QCoreApplication.translate("MainWindow", "No Show Selected"),
-                QCoreApplication.translate("MainWindow", "Open a show in the Structure tab before exporting.")
+                self, QCoreApplication.translate("MainWindow", "No Song Selected"),
+                QCoreApplication.translate("MainWindow", "Open a song in the Structure tab before exporting.")
             )
             return
         default_dir = self.config.shows_directory or (
@@ -2202,7 +2202,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         default_path = os.path.join(default_dir, f"{show.name}.csv") if default_dir else f"{show.name}.csv"
         file_path, _ = QFileDialog.getSaveFileName(
             self,
-            QCoreApplication.translate("MainWindow", "Export Show Structure"),
+            QCoreApplication.translate("MainWindow", "Export Song Structure"),
             default_path,
             "CSV (*.csv);;YAML (*.yaml)"
         )
@@ -2264,8 +2264,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             return
         if not source.songs:
             QMessageBox.warning(
-                self, QCoreApplication.translate("MainWindow", "No Shows"),
-                QCoreApplication.translate("MainWindow", "{0} contains no shows.").format(os.path.basename(file_path))
+                self, QCoreApplication.translate("MainWindow", "No Songs"),
+                QCoreApplication.translate("MainWindow", "{0} contains no songs.").format(os.path.basename(file_path))
             )
             return
 
@@ -2273,11 +2273,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         # ── Picker dialog ────────────────────────────────────────────
         dialog = QtWidgets.QDialog(self)
-        dialog.setWindowTitle(QCoreApplication.translate("MainWindow", "Import Shows from {0}").format(os.path.basename(file_path)))
+        dialog.setWindowTitle(QCoreApplication.translate("MainWindow", "Import Songs from {0}").format(os.path.basename(file_path)))
         dialog.resize(520, 420)
         layout = QtWidgets.QVBoxLayout(dialog)
 
-        layout.addWidget(QtWidgets.QLabel(QCoreApplication.translate("MainWindow", "Select the shows to import:")))
+        layout.addWidget(QtWidgets.QLabel(QCoreApplication.translate("MainWindow", "Select the songs to import:")))
         show_list = QtWidgets.QListWidget()
         for candidate in candidates:
             text = QCoreApplication.translate("MainWindow", "{0} · {1} part(s)").format(candidate.name, candidate.num_parts)
@@ -2296,10 +2296,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         form = QtWidgets.QFormLayout()
         conflict_combo = QtWidgets.QComboBox()
-        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Rename the imported show"), "rename")
-        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Overwrite the existing show"), "overwrite")
-        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Skip the imported show"), "skip")
-        form.addRow(QCoreApplication.translate("MainWindow", "If a show name exists:"), conflict_combo)
+        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Rename the imported song"), "rename")
+        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Overwrite the existing song"), "overwrite")
+        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Skip the imported song"), "skip")
+        form.addRow(QCoreApplication.translate("MainWindow", "If a song name exists:"), conflict_combo)
         copy_audio_check = QtWidgets.QCheckBox(QCoreApplication.translate("MainWindow", "Copy audio files into this project's bundle"))
         copy_audio_check.setChecked(True)
         form.addRow(copy_audio_check)
@@ -2353,7 +2353,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 line += QCoreApplication.translate("MainWindow", ", missing groups: {0}").format(', '.join(r.missing_groups))
             lines.append(line)
         imported = sum(1 for r in results if r.action != 'skipped')
-        msg = QCoreApplication.translate("MainWindow", "Imported {0} show(s) from {1}:\n\n").format(imported, os.path.basename(file_path))
+        msg = QCoreApplication.translate("MainWindow", "Imported {0} song(s) from {1}:\n\n").format(imported, os.path.basename(file_path))
         msg += "\n".join(lines)
         if any(r.missing_groups for r in results):
             msg += (
@@ -2634,7 +2634,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         """Open the render-to-video dialog."""
         try:
             if not self.config.songs:
-                QMessageBox.warning(self, QCoreApplication.translate("MainWindow", "No Shows"), QCoreApplication.translate("MainWindow", "No shows available to render."))
+                QMessageBox.warning(self, QCoreApplication.translate("MainWindow", "No Songs"), QCoreApplication.translate("MainWindow", "No songs available to render."))
                 return
 
             # Load fixture definitions

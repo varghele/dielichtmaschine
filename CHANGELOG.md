@@ -649,6 +649,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   As... and Open Project... now, and all messages and their German texts
   follow.
 
+- **A song is called a song.** Dialogs, menus and tooltips still said "show"
+  for one song of the setlist: "No Show Selected", "Import Show
+  Structure...", "Shows to Render", the song picker on the LIVE tab, the
+  song buttons in the QLC+ export options. "Show" is the whole setlist now.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

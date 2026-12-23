@@ -77,7 +77,7 @@ class RenderDialog(QDialog):
         self._current_render_idx = 0
 
         self.setWindowTitle(QCoreApplication.translate(
-            "RenderDialog", "Render Show to Video"))
+            "RenderDialog", "Render Songs to Video"))
         self.setMinimumWidth(550)
         self.setMinimumHeight(500)
         self._setup_ui()
@@ -87,7 +87,7 @@ class RenderDialog(QDialog):
 
         # Show selection
         show_group = QGroupBox(QCoreApplication.translate(
-            "RenderDialog", "Shows to Render"))
+            "RenderDialog", "Songs to Render"))
         show_layout = QVBoxLayout(show_group)
 
         # Select all / none buttons
@@ -275,7 +275,7 @@ class RenderDialog(QDialog):
         self._log.clear()
 
         self._log.append(QCoreApplication.translate(
-            "RenderDialog", "Rendering {0} show(s)...").format(
+            "RenderDialog", "Rendering {0} song(s)...").format(
                 len(self._render_queue)))
 
         # Start first render

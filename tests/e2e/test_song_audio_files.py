@@ -118,7 +118,7 @@ class TestImportShowsFromConfig:
             return str(path), ""
         monkeypatch.setattr(QFileDialog, "getOpenFileName",
                             staticmethod(pick))
-        dialogs.on(f"Import Shows from {os.path.basename(path)}", handler)
+        dialogs.on(f"Import Songs from {os.path.basename(path)}", handler)
         message_boxes.expect("Imported")
         window.actionImportShowsFromConfig.trigger()
         return asked["filter"], message_boxes.shown[-1][2]

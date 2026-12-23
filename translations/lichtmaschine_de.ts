@@ -2897,8 +2897,8 @@ was einen wellenartigen Atmen-Effekt über die Gruppe erzeugt</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="1394" />
-      <source>Run a predefined show underneath the live surface · the busk rides on top (busk-on-top merge)</source>
-      <translation>Eine vordefinierte Show unter der Live-Oberfläche laufen lassen · der Busk liegt darüber (Busk-on-top-Merge)</translation>
+      <source>Run a song from the timeline underneath the live surface · the busk rides on top (busk-on-top merge)</source>
+      <translation>Einen Song aus der Timeline unter der Live-Oberfläche laufen lassen · der Busk liegt darüber (Busk-on-top-Merge)</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="1398" />
@@ -2953,8 +2953,8 @@ was einen wellenartigen Atmen-Effekt über die Gruppe erzeugt</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="1481" />
-      <source>Show</source>
-      <translation>Show</translation>
+      <source>Song</source>
+      <translation>Song</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="1487" />
@@ -2969,18 +2969,18 @@ was einen wellenartigen Atmen-Effekt über die Gruppe erzeugt</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="1500" />
-      <source>Start / stop the selected show under the busk surface</source>
-      <translation>Gewählte Show unter der Busk-Oberfläche starten / stoppen</translation>
+      <source>Start / stop the selected song under the busk surface</source>
+      <translation>Gewählten Song unter der Busk-Oberfläche starten / stoppen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="1509" />
-      <source>Show position / total</source>
-      <translation>Show-Position / gesamt</translation>
+      <source>Song position / total</source>
+      <translation>Song-Position / gesamt</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="1514" />
-      <source>No show transport - open a project with songs</source>
-      <translation>Kein Show-Transport - ein Projekt mit Songs öffnen</translation>
+      <source>No song to play - open a project with songs</source>
+      <translation>Kein Song zum Abspielen - ein Projekt mit Songs öffnen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="1594" />
@@ -3416,8 +3416,8 @@ was einen wellenartigen Atmen-Effekt über die Gruppe erzeugt</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2842" />
-      <source>Latch the current look (block the show from taking it back)</source>
-      <translation>Aktuellen Look einrasten (verhindert, dass die Show ihn zurückholt)</translation>
+      <source>Latch the current look (keep the song from taking it back)</source>
+      <translation>Aktuellen Look einrasten (verhindert, dass der Song ihn zurückholt)</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2848" />
@@ -3564,6 +3564,30 @@ was einen wellenartigen Atmen-Effekt über die Gruppe erzeugt</translation>
       <location filename="..\gui\tabs\live_tab.py" line="3383" />
       <source> · POS: {0}</source>
       <translation> · POS: {0}</translation>
+    </message>
+    <message>
+      <source>Run a predefined show underneath the live surface · the busk rides on top (busk-on-top merge)</source>
+      <translation type="vanished">Eine vordefinierte Show unter der Live-Oberfläche laufen lassen · der Busk liegt darüber (Busk-on-top-Merge)</translation>
+    </message>
+    <message>
+      <source>Show</source>
+      <translation type="vanished">Show</translation>
+    </message>
+    <message>
+      <source>Start / stop the selected show under the busk surface</source>
+      <translation type="vanished">Gewählte Show unter der Busk-Oberfläche starten / stoppen</translation>
+    </message>
+    <message>
+      <source>Show position / total</source>
+      <translation type="vanished">Show-Position / gesamt</translation>
+    </message>
+    <message>
+      <source>No show transport - open a project with songs</source>
+      <translation type="vanished">Kein Show-Transport - ein Projekt mit Songs öffnen</translation>
+    </message>
+    <message>
+      <source>Latch the current look (block the show from taking it back)</source>
+      <translation type="vanished">Aktuellen Look einrasten (verhindert, dass die Show ihn zurückholt)</translation>
     </message>
   </context>
   <context>
@@ -3935,8 +3959,8 @@ Wiederherstellen?</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="1996" />
-      <source>Legacy CSV Shows Found</source>
-      <translation>Alte CSV-Shows gefunden</translation>
+      <source>Legacy CSV Songs Found</source>
+      <translation>Alte CSV-Songs gefunden</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="1997" />
@@ -3955,8 +3979,8 @@ In das Projekt importieren? (Danach das Projekt speichern, um sie zu behalten.)<
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2022" />
-      <source>Shows Imported</source>
-      <translation>Shows importiert</translation>
+      <source>Songs Imported</source>
+      <translation>Songs importiert</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2023" />
@@ -4029,13 +4053,13 @@ Importieren?</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2140" />
-      <source>Import Show Structure</source>
-      <translation>Showstruktur importieren</translation>
+      <source>Import Song Structure</source>
+      <translation>Songstruktur importieren</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2142" />
-      <source>Show files</source>
-      <translation>Show-Dateien</translation>
+      <source>Song files</source>
+      <translation>Songdateien</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2395" />
@@ -4054,8 +4078,8 @@ Importieren?</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2158" />
-      <source>Overwrite Show?</source>
-      <translation>Show überschreiben?</translation>
+      <source>Overwrite Song?</source>
+      <translation>Song überschreiben?</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2159" />
@@ -4083,18 +4107,18 @@ Zum Behalten das Projekt speichern.</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2195" />
-      <source>No Show Selected</source>
-      <translation>Keine Show ausgewählt</translation>
+      <source>No Song Selected</source>
+      <translation>Kein Song ausgewählt</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2196" />
-      <source>Open a show in the Structure tab before exporting.</source>
-      <translation>Vor dem Export eine Show im Tab Struktur öffnen.</translation>
+      <source>Open a song in the Structure tab before exporting.</source>
+      <translation>Vor dem Export einen Song im Tab Struktur öffnen.</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2205" />
-      <source>Export Show Structure</source>
-      <translation>Showstruktur exportieren</translation>
+      <source>Export Song Structure</source>
+      <translation>Songstruktur exportieren</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2503" />
@@ -4148,23 +4172,23 @@ Zum Behalten das Projekt speichern.</translation>
     <message>
       <location filename="..\gui\gui.py" line="2637" />
       <location filename="..\gui\gui.py" line="2267" />
-      <source>No Shows</source>
-      <translation>Keine Shows</translation>
+      <source>No Songs</source>
+      <translation>Keine Songs</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2268" />
-      <source>{0} contains no shows.</source>
-      <translation>{0} enthält keine Shows.</translation>
+      <source>{0} contains no songs.</source>
+      <translation>{0} enthält keine Songs.</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2276" />
-      <source>Import Shows from {0}</source>
-      <translation>Shows aus {0} importieren</translation>
+      <source>Import Songs from {0}</source>
+      <translation>Songs aus {0} importieren</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2280" />
-      <source>Select the shows to import:</source>
-      <translation>Zu importierende Shows auswählen:</translation>
+      <source>Select the songs to import:</source>
+      <translation>Zu importierende Songs auswählen:</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2283" />
@@ -4188,23 +4212,23 @@ Zum Behalten das Projekt speichern.</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2299" />
-      <source>Rename the imported show</source>
-      <translation>Importierte Show umbenennen</translation>
+      <source>Rename the imported song</source>
+      <translation>Importierten Song umbenennen</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2300" />
-      <source>Overwrite the existing show</source>
-      <translation>Vorhandene Show überschreiben</translation>
+      <source>Overwrite the existing song</source>
+      <translation>Vorhandenen Song überschreiben</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2301" />
-      <source>Skip the imported show</source>
-      <translation>Importierte Show überspringen</translation>
+      <source>Skip the imported song</source>
+      <translation>Importierten Song überspringen</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2302" />
-      <source>If a show name exists:</source>
-      <translation>Wenn ein Showname existiert:</translation>
+      <source>If a song name exists:</source>
+      <translation>Wenn ein Songname existiert:</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2303" />
@@ -4239,10 +4263,10 @@ Zum Behalten das Projekt speichern.</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2356" />
-      <source>Imported {0} show(s) from {1}:
+      <source>Imported {0} song(s) from {1}:
 
 </source>
-      <translation>{0} Show(s) aus {1} importiert:
+      <translation>{0} Song(s) aus {1} importiert:
 
 </translation>
     </message>
@@ -4430,8 +4454,8 @@ Zum Behalten des importierten Rigs das Projekt speichern.</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2637" />
-      <source>No shows available to render.</source>
-      <translation>Keine Shows zum Rendern vorhanden.</translation>
+      <source>No songs available to render.</source>
+      <translation>Keine Songs zum Rendern vorhanden.</translation>
     </message>
     <message>
       <location filename="..\gui\gui.py" line="2652" />
@@ -4447,6 +4471,82 @@ Zum Behalten des importierten Rigs das Projekt speichern.</translation>
       <location filename="..\gui\gui.py" line="2722" />
       <source>Failed to open audio settings: {0}</source>
       <translation>Audioeinstellungen konnten nicht geöffnet werden: {0}</translation>
+    </message>
+    <message>
+      <source>Legacy CSV Shows Found</source>
+      <translation type="vanished">Alte CSV-Shows gefunden</translation>
+    </message>
+    <message>
+      <source>Shows Imported</source>
+      <translation type="vanished">Shows importiert</translation>
+    </message>
+    <message>
+      <source>Import Show Structure</source>
+      <translation type="vanished">Showstruktur importieren</translation>
+    </message>
+    <message>
+      <source>Show files</source>
+      <translation type="vanished">Show-Dateien</translation>
+    </message>
+    <message>
+      <source>Overwrite Show?</source>
+      <translation type="vanished">Show überschreiben?</translation>
+    </message>
+    <message>
+      <source>No Show Selected</source>
+      <translation type="vanished">Keine Show ausgewählt</translation>
+    </message>
+    <message>
+      <source>Open a show in the Structure tab before exporting.</source>
+      <translation type="vanished">Vor dem Export eine Show im Tab Struktur öffnen.</translation>
+    </message>
+    <message>
+      <source>Export Show Structure</source>
+      <translation type="vanished">Showstruktur exportieren</translation>
+    </message>
+    <message>
+      <source>No Shows</source>
+      <translation type="vanished">Keine Shows</translation>
+    </message>
+    <message>
+      <source>{0} contains no shows.</source>
+      <translation type="vanished">{0} enthält keine Shows.</translation>
+    </message>
+    <message>
+      <source>Import Shows from {0}</source>
+      <translation type="vanished">Shows aus {0} importieren</translation>
+    </message>
+    <message>
+      <source>Select the shows to import:</source>
+      <translation type="vanished">Zu importierende Shows auswählen:</translation>
+    </message>
+    <message>
+      <source>Rename the imported show</source>
+      <translation type="vanished">Importierte Show umbenennen</translation>
+    </message>
+    <message>
+      <source>Overwrite the existing show</source>
+      <translation type="vanished">Vorhandene Show überschreiben</translation>
+    </message>
+    <message>
+      <source>Skip the imported show</source>
+      <translation type="vanished">Importierte Show überspringen</translation>
+    </message>
+    <message>
+      <source>If a show name exists:</source>
+      <translation type="vanished">Wenn ein Showname existiert:</translation>
+    </message>
+    <message>
+      <source>Imported {0} show(s) from {1}:
+
+</source>
+      <translation type="vanished">{0} Show(s) aus {1} importiert:
+
+</translation>
+    </message>
+    <message>
+      <source>No shows available to render.</source>
+      <translation type="vanished">Keine Shows zum Rendern vorhanden.</translation>
     </message>
     <message>
       <source>Configuration saved to {0}</source>
@@ -6060,13 +6160,13 @@ Checkliste neu erzeugen (empfohlen) oder die alte trotzdem fortsetzen?</translat
     </message>
     <message>
       <location filename="..\gui\dialogs\render_dialog.py" line="79" />
-      <source>Render Show to Video</source>
-      <translation>Show als Video rendern</translation>
+      <source>Render Songs to Video</source>
+      <translation>Songs als Video rendern</translation>
     </message>
     <message>
       <location filename="..\gui\dialogs\render_dialog.py" line="89" />
-      <source>Shows to Render</source>
-      <translation>Zu rendernde Shows</translation>
+      <source>Songs to Render</source>
+      <translation>Zu rendernde Songs</translation>
     </message>
     <message>
       <location filename="..\gui\dialogs\render_dialog.py" line="95" />
@@ -6115,8 +6215,8 @@ Checkliste neu erzeugen (empfohlen) oder die alte trotzdem fortsetzen?</translat
     </message>
     <message>
       <location filename="..\gui\dialogs\render_dialog.py" line="277" />
-      <source>Rendering {0} show(s)...</source>
-      <translation>{0} Show(s) werden gerendert...</translation>
+      <source>Rendering {0} song(s)...</source>
+      <translation>{0} Song(s) werden gerendert...</translation>
     </message>
     <message>
       <location filename="..\gui\dialogs\render_dialog.py" line="286" />
@@ -6161,6 +6261,18 @@ Alle Renderings abgeschlossen!</translation>
       <location filename="..\gui\dialogs\render_dialog.py" line="355" />
       <source>Cancelling...</source>
       <translation>Wird abgebrochen...</translation>
+    </message>
+    <message>
+      <source>Render Show to Video</source>
+      <translation type="vanished">Show als Video rendern</translation>
+    </message>
+    <message>
+      <source>Shows to Render</source>
+      <translation type="vanished">Zu rendernde Shows</translation>
+    </message>
+    <message>
+      <source>Rendering {0} show(s)...</source>
+      <translation type="vanished">{0} Show(s) werden gerendert...</translation>
     </message>
   </context>
   <context>
@@ -6542,13 +6654,13 @@ Alle Renderings abgeschlossen!</translation>
     </message>
     <message>
       <location filename="..\gui\Ui_MainWindow.py" line="182" />
-      <source>Import Show Structure...</source>
-      <translation>Show-Struktur importieren...</translation>
+      <source>Import Song Structure...</source>
+      <translation>Songstruktur importieren...</translation>
     </message>
     <message>
       <location filename="..\gui\Ui_MainWindow.py" line="183" />
-      <source>Export Show Structure...</source>
-      <translation>Show-Struktur exportieren...</translation>
+      <source>Export Song Structure...</source>
+      <translation>Songstruktur exportieren...</translation>
     </message>
     <message>
       <location filename="..\gui\Ui_MainWindow.py" line="184" />
@@ -6642,8 +6754,8 @@ Alle Renderings abgeschlossen!</translation>
     </message>
     <message>
       <location filename="..\gui\Ui_MainWindow.py" line="276" />
-      <source>Render Show to Video...</source>
-      <translation>Show als Video rendern...</translation>
+      <source>Render Songs to Video...</source>
+      <translation>Songs als Video rendern...</translation>
     </message>
     <message>
       <location filename="..\gui\Ui_MainWindow.py" line="281" />
@@ -6866,6 +6978,18 @@ Alle Renderings abgeschlossen!</translation>
       <translation>erledigt</translation>
     </message>
     <message>
+      <source>Import Show Structure...</source>
+      <translation type="vanished">Show-Struktur importieren...</translation>
+    </message>
+    <message>
+      <source>Export Show Structure...</source>
+      <translation type="vanished">Show-Struktur exportieren...</translation>
+    </message>
+    <message>
+      <source>Render Show to Video...</source>
+      <translation type="vanished">Show als Video rendern...</translation>
+    </message>
+    <message>
       <source>Configuration</source>
       <translation type="vanished">Konfiguration</translation>
     </message>
@@ -6938,8 +7062,8 @@ Alle Renderings abgeschlossen!</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="479" />
-      <source>Show generation decision inspector (requires auto-generated show)</source>
-      <translation>Inspektor der Generierungsentscheidungen anzeigen (erfordert eine automatisch generierte Show)</translation>
+      <source>Show how the generator decided (requires an autogenerated song)</source>
+      <translation>Zeigen, wie der Generator entschieden hat (erfordert einen auto-generierten Song)</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="2203" />
@@ -7086,13 +7210,13 @@ Alle Renderings abgeschlossen!</translation>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="1696" />
       <location filename="..\gui\tabs\shows_tab.py" line="1636" />
-      <source>No Show Selected</source>
-      <translation>Keine Show ausgewählt</translation>
+      <source>No Song Selected</source>
+      <translation>Kein Song ausgewählt</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="1637" />
-      <source>Please select or create a show first before adding lanes.</source>
-      <translation>Bitte zuerst eine Show auswählen oder anlegen, bevor Lanes hinzugefügt werden.</translation>
+      <source>Select or add a song before adding lanes.</source>
+      <translation>Vor dem Hinzufügen von Lanes einen Song auswählen oder anlegen.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="1650" />
@@ -7101,8 +7225,8 @@ Alle Renderings abgeschlossen!</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="1697" />
-      <source>Please select a show first.</source>
-      <translation>Bitte zuerst eine Show auswählen.</translation>
+      <source>Select a song first.</source>
+      <translation>Zuerst einen Song auswählen.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="1705" />
@@ -7111,8 +7235,8 @@ Alle Renderings abgeschlossen!</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="1706" />
-      <source>The show has no song parts defined. Add parts in the Structure tab first.</source>
-      <translation>Die Show hat keine Songteile. Zuerst Teile im Tab Struktur hinzufügen.</translation>
+      <source>The song has no parts. Add parts in the Structure tab first.</source>
+      <translation>Der Song hat keine Teile. Zuerst Teile im Tab Struktur hinzufügen.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="1715" />
@@ -7228,38 +7352,62 @@ Alle Renderings abgeschlossen!</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\shows_tab.py" line="2275" />
-      <source>Auto mode holds the DMX output. Stop Auto mode to send this show to the rig - playback continues without DMX.</source>
-      <translation>Der Auto-Modus belegt den DMX-Output. Auto-Modus stoppen, um diese Show ans Rig zu senden - die Wiedergabe läuft ohne DMX weiter.</translation>
+      <source>Auto mode holds the DMX output. Stop Auto mode to send this song to the rig - playback continues without DMX.</source>
+      <translation>Der Auto-Modus belegt den DMX-Output. Auto-Modus stoppen, um diesen Song ans Rig zu senden - die Wiedergabe läuft ohne DMX weiter.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3143" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3142" />
       <source>No effects in selection</source>
       <translation>Keine Effekte in der Auswahl</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3149" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3148" />
       <source>Delete Effect</source>
       <translation>Effekt löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3151" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3150" />
       <source>Delete {0} Effects</source>
       <translation>{0} Effekte löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3155" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3154" />
       <source>Cancel</source>
       <translation>Abbrechen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3173" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3172" />
       <source>Delete Block</source>
       <translation>Block löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3174" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3173" />
       <source>Delete {0} Blocks</source>
       <translation>{0} Blöcke löschen</translation>
+    </message>
+    <message>
+      <source>Show generation decision inspector (requires auto-generated show)</source>
+      <translation type="vanished">Inspektor der Generierungsentscheidungen anzeigen (erfordert eine automatisch generierte Show)</translation>
+    </message>
+    <message>
+      <source>No Show Selected</source>
+      <translation type="vanished">Keine Show ausgewählt</translation>
+    </message>
+    <message>
+      <source>Please select or create a show first before adding lanes.</source>
+      <translation type="vanished">Bitte zuerst eine Show auswählen oder anlegen, bevor Lanes hinzugefügt werden.</translation>
+    </message>
+    <message>
+      <source>Please select a show first.</source>
+      <translation type="vanished">Bitte zuerst eine Show auswählen.</translation>
+    </message>
+    <message>
+      <source>The show has no song parts defined. Add parts in the Structure tab first.</source>
+      <translation type="vanished">Die Show hat keine Songteile. Zuerst Teile im Tab Struktur hinzufügen.</translation>
+    </message>
+    <message>
+      <source>Auto mode holds the DMX output. Stop Auto mode to send this show to the rig - playback continues without DMX.</source>
+      <translation type="vanished">Der Auto-Modus belegt den DMX-Output. Auto-Modus stoppen, um diese Show ans Rig zu senden - die Wiedergabe läuft ohne DMX weiter.</translation>
     </message>
   </context>
   <context>
@@ -9490,15 +9638,15 @@ anhand ihrer Fähigkeiten (Dimmer, Farbe, Bewegung, Spezial)</translation>
     </message>
     <message>
       <location filename="..\gui\dialogs\workspace_options_dialog.py" line="132" />
-      <source>Show trigger buttons (in SoloFrame)</source>
-      <translation>Show-Trigger-Buttons (in SoloFrame)</translation>
+      <source>Song trigger buttons (in SoloFrame)</source>
+      <translation>Song-Trigger-Buttons (in SoloFrame)</translation>
     </message>
     <message>
       <location filename="..\gui\dialogs\workspace_options_dialog.py" line="137" />
-      <source>Creates a SoloFrame with buttons to trigger each show.
-Only one show can play at a time (solo/exclusive mode).</source>
-      <translation>Erzeugt ein SoloFrame mit Buttons, die jede Show starten.
-Es kann immer nur eine Show gleichzeitig laufen (Solo-/Exklusivmodus).</translation>
+      <source>Creates a SoloFrame with buttons to trigger each song.
+Only one song can play at a time (solo/exclusive mode).</source>
+      <translation>Erzeugt ein SoloFrame mit Buttons, die jeden Song starten.
+Es kann immer nur ein Song gleichzeitig laufen (Solo-/Exklusivmodus).</translation>
     </message>
     <message>
       <location filename="..\gui\dialogs\workspace_options_dialog.py" line="145" />
@@ -9582,6 +9730,16 @@ Versionsbanner, das QLC+ beim Import zeigt.</translation>
 Recommended for live performance to reduce distraction.</source>
       <translation>Setzt den Hintergrund der Virtual Console auf Schwarz.
 Empfohlen für Live-Auftritte, um Ablenkung zu verringern.</translation>
+    </message>
+    <message>
+      <source>Show trigger buttons (in SoloFrame)</source>
+      <translation type="vanished">Show-Trigger-Buttons (in SoloFrame)</translation>
+    </message>
+    <message>
+      <source>Creates a SoloFrame with buttons to trigger each show.
+Only one show can play at a time (solo/exclusive mode).</source>
+      <translation type="vanished">Erzeugt ein SoloFrame mit Buttons, die jede Show starten.
+Es kann immer nur eine Show gleichzeitig laufen (Solo-/Exklusivmodus).</translation>
     </message>
   </context>
 </TS>

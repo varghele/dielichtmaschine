@@ -131,13 +131,13 @@ class WorkspaceOptionsDialog(QDialog):
         # Show buttons
         self.show_buttons_checkbox = QCheckBox(QCoreApplication.translate(
             "WorkspaceOptionsDialog",
-            "Show trigger buttons (in SoloFrame)"))
+            "Song trigger buttons (in SoloFrame)"))
         self.show_buttons_checkbox.setChecked(True)
         self.show_buttons_checkbox.setToolTip(
             QCoreApplication.translate(
                 "WorkspaceOptionsDialog",
-                "Creates a SoloFrame with buttons to trigger each show.\n"
-                "Only one show can play at a time (solo/exclusive mode).")
+                "Creates a SoloFrame with buttons to trigger each song.\n"
+                "Only one song can play at a time (solo/exclusive mode).")
         )
         sub_layout.addWidget(self.show_buttons_checkbox)
 
