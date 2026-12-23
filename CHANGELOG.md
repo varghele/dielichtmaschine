@@ -344,6 +344,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   column, or when that column says the same. Anything else with a fraction,
   such as "2.1", is listed as a row error instead of being rounded.
 
+- **Effect blocks without content keep their time and name.** In a project
+  where no effect had any dimmer, colour, movement or special content yet,
+  every effect came back at 0 to 4 seconds without a name. The files were
+  saved correctly, so a project that has not been saved again since opens
+  with the right times.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
