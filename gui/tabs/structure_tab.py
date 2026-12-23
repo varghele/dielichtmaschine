@@ -2223,7 +2223,7 @@ class StructureTab(BaseTab):
         self.lock_song_btn = QPushButton(QCoreApplication.translate("StructureTab", "LOCK"))
         self.lock_song_btn.setObjectName("LockSongChip")
         self.lock_song_btn.setCheckable(True)
-        self.lock_song_btn.setProperty("role", "output-select")
+        self.lock_song_btn.setProperty("role", "cta-outline")
         self.lock_song_btn.setToolTip(
             QCoreApplication.translate("StructureTab", "Lock this song against timeline and structure edits · "
             "playback, export and mute/solo stay live"))
@@ -2235,6 +2235,7 @@ class StructureTab(BaseTab):
         self.delete_show_btn = QPushButton(QCoreApplication.translate("StructureTab", "DELETE"))
         self.delete_show_btn.setObjectName("DeleteSongChip")
         self.delete_show_btn.setProperty("role", "destructive-outline")
+        self.delete_show_btn.setProperty("caps", "true")
         self.delete_show_btn.setToolTip(
             QCoreApplication.translate("StructureTab", "Delete this song and its setlist entries"))
         chip_font = display_font(10, QFont.Weight.DemiBold,

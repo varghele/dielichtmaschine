@@ -55,6 +55,19 @@ def _stage_tab_buttons(config):
     }
 
 
+def _structure_tab_buttons(config):
+    # Fixed to the width of their caps in the display font: DELETE and
+    # LOCK rendered in the wider UI font and lost their first letter's
+    # edge.
+    from gui.tabs.structure_tab import StructureTab
+    tab = StructureTab(config, parent=None)
+    return tab, {
+        "lock": tab.lock_song_btn,
+        "rename": tab.rename_show_btn,
+        "delete": tab.delete_show_btn,
+    }
+
+
 def _compact_audio_lane_buttons(config):
     # Timeline v3 (stage T4): the 44px audio header shrinks its chips.
     # M is a short-glyph fixed-size chip -> in sweep scope. LOAD is a
@@ -71,6 +84,7 @@ def _compact_audio_lane_buttons(config):
 _COLLECTORS = {
     "audio_compact": _compact_audio_lane_buttons,
     "fixtures": _fixtures_tab_buttons,
+    "structure": _structure_tab_buttons,
     "stage": _stage_tab_buttons,
 }
 

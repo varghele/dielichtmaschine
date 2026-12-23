@@ -431,7 +431,7 @@ class StageTab(BaseTab):
         # Mark placement toggle: while checked, a click on the plan drops
         # a mark there (_on_aim_clicked). Auto-sized display-caps toggle - NOT
         # fixed-width, so it stays outside the clipping sweep's scope
-        # (tests/visual/test_widget_clipping.py); the base :checked rule
+        # (tests/visual/test_widget_clipping.py); the role's :checked rule
         # tints it while the mode is armed, like the Shows INSPECTOR
         # toggle.
         self.aim_btn = QtWidgets.QPushButton(QCoreApplication.translate(
@@ -451,6 +451,7 @@ class StageTab(BaseTab):
         self.morph_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "StageTab", "MORPH..."))
         self.morph_btn.setIcon(line_icon("morph", tokens["text_secondary"]))
+        self.morph_btn.setProperty("role", "cta-outline")
         self.morph_btn.setFont(strip_font)
         self.morph_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.morph_btn.setToolTip(QCoreApplication.translate(
@@ -462,6 +463,7 @@ class StageTab(BaseTab):
             "StageTab", "EXPORT RIDER PDF"))
         self.export_rider_btn.setIcon(
             line_icon("export", tokens["text_secondary"]))
+        self.export_rider_btn.setProperty("role", "cta-outline")
         self.export_rider_btn.setFont(strip_font)
         self.export_rider_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_rider_btn.setToolTip(

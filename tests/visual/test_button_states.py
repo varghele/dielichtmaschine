@@ -44,6 +44,32 @@ def test_disabled_differs_from_enabled(qapp, role, theme, checked):
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
+@pytest.mark.parametrize("role", ["", "cta-outline", "output-select",
+                                  "segment", "destructive-outline"])
+def test_a_toggle_shows_that_it_is_on(qapp, role, theme):
+    """PLACE MARK, INSPECTOR and LOCK looked the same on and off."""
+    from gui.theme_manager import ThemeManager
+    ThemeManager().apply(qapp, theme)
+    assert (_pixels(role, True, True) != _pixels(role, True, False)).any()
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_rotate_buttons_look_disabled(qapp, theme):
+    """The +90 buttons keep their axis colour only while they work."""
+    from gui.dialogs.orientation_dialog import OrientationPanel
+    from gui.theme_manager import ThemeManager
+    ThemeManager().apply(qapp, theme)
+    panel = OrientationPanel([])
+    for button in (panel.yaw_90_btn, panel.pitch_90_btn, panel.roll_90_btn):
+        images = []
+        for enabled in (True, False):
+            button.setEnabled(enabled)
+            images.append(button.grab().toImage())
+        assert images[0].pixelColor(4, 4) != images[1].pixelColor(4, 4)
+    panel.deleteLater()
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
 def test_a_disabled_checked_button_still_shows_it(qapp, theme):
     from gui.theme_manager import ThemeManager
     ThemeManager().apply(qapp, theme)

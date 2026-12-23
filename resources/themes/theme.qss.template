@@ -672,6 +672,18 @@ QPushButton[role="cta-outline"]:hover {
     border-color: $accent$;
     color: $accent_line$;
 }
+/* Outlined toggles (PLACE MARK, INSPECTOR, a song's LOCK): the role rule
+   above beats the base :checked rule, so "on" is restated here. */
+QPushButton[role="cta-outline"]:checked {
+    background-color: $accent_tint$;
+    border-color: $accent_line$;
+    color: $accent_line$;
+}
+/* A delete button in a row of display-caps buttons takes their font. */
+QPushButton[role="destructive-outline"][caps="true"] {
+    font-family: $font_display$;
+    font-weight: 600;
+}
 
 /* Segmented chip groups (layer picker, mode selectors): the ACTIVE
    segment is accent-FILLED with on-accent text (output-select only

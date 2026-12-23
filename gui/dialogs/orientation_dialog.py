@@ -20,7 +20,7 @@ from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer, pyqtSi
 
 from utils.fixture_capabilities import Chassis, chassis_from_legacy_type
 from utils.geometry import GeometryBuilder
-from gui.theme_style import bind_style, unbind_style
+from gui.theme_style import bind_style
 from utils.orientation import MOUNTING_PRESET_ANGLES
 
 logger = logging.getLogger(__name__)
@@ -2131,23 +2131,20 @@ class OrientationPanel(QWidget):
             spin.setMinimumWidth(1)
             adjust_layout.addWidget(spin, row_index, 1)
             if rotate_btn is not None:
-                # Override the theme's default 6px/14px button padding so the
-                # +90° text fits inside the narrow button without clipping.
                 rotate_btn.setMinimumWidth(1)
                 rotate_btn.setMaximumWidth(46)
-                # The button's sheet is token-bound: extend the builder,
-                # or a theme switch would rebuild it without the padding.
-                build = unbind_style(rotate_btn)
-                bind_style(rotate_btn, lambda t, b=build: (
-                    (b(t) if b else "") + " padding: 4px 2px;"))
                 adjust_layout.addWidget(rotate_btn, row_index, 2)
 
         # Axis colours match the 3D gizmo rings (shared tokens). Bound,
         # not baked: the panel also lives in the Stage tab inspector.
+        # The tight padding makes the +90° text fit the narrow button.
         def axis_button_style(axis):
-            return lambda t: (f"background-color: {t['axis_' + axis]};"
-                              f" color: {t['on_function']}; font-weight: bold; "
-                              "padding: 4px 6px;")
+            return lambda t: (
+                f"QPushButton {{ background-color: {t['axis_' + axis]};"
+                f" color: {t['on_function']}; font-weight: bold;"
+                " padding: 4px 2px; }"
+                " QPushButton:disabled { background-color: transparent;"
+                f" color: {t['text_disabled']}; }}")
 
         # Yaw
         self.yaw_spin = QDoubleSpinBox()

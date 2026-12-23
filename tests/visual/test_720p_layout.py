@@ -258,6 +258,73 @@ def test_live_pool_controls_keep_their_size(small_window):
                        and other.parent() is cell.parent()), cell
 
 
+#: Compact chips and coloured transport buttons speak the UI font by
+#: design, also next to a display-caps button.
+CHIP_ROLES = {"output-select", "segment", "lane-chip", "lane-chip-accent",
+              "success", "destructive", "pane-icon"}
+
+
+def _rows(root):
+    """The buttons of every horizontal row below ``root``."""
+    from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+
+    def layouts(layout):
+        yield layout
+        for i in range(layout.count()):
+            child = layout.itemAt(i).layout()
+            if child is not None:
+                yield from layouts(child)
+    for widget in [root, *root.findChildren(QWidget)]:
+        for layout in layouts(widget.layout()) if widget.layout() else ():
+            if isinstance(layout, QHBoxLayout):
+                items = [layout.itemAt(i).widget()
+                         for i in range(layout.count())]
+                yield [w for w in items if isinstance(w, QPushButton)]
+
+
+@pytest.mark.parametrize(
+    "index, slug", [pytest.param(i, s, id=s) for i, s, _ in TABS])
+def test_caps_buttons_in_a_row_share_one_typeface(small_window, index, slug):
+    """PLACE MARK was condensed beside MORPH... and EXPORT RIDER PDF in
+    the text font; the same on the Structure and Auto tabs."""
+    from PyQt6.QtGui import QFontInfo
+    from gui.typography import FONT_DISPLAY
+    tab = _open_tab(small_window, index)
+    for row in _rows(tab):
+        if not any((b.property("role") or "").startswith("cta-")
+                   for b in row):
+            continue
+        for button in row:
+            text = button.text()
+            if (button.property("role") in CHIP_ROLES
+                    or text != text.upper() or not text.strip("+×✕▶■ ")):
+                continue
+            button.ensurePolished()
+            assert QFontInfo(button.font()).family() == FONT_DISPLAY, (
+                f"{slug}: {text!r} (role {button.property('role')!r})")
+
+
+def test_local_sheets_name_the_role_of_their_widget(small_window):
+    """A local stylesheet for role "primary" on a cta-accent button never
+    matches: FILL NOW lost its padding that way."""
+    import re
+    from PyQt6.QtWidgets import QWidget
+    for widget in small_window.findChildren(QWidget):
+        for role in re.findall(r'\[role="([\w-]+)"\]', widget.styleSheet()):
+            assert role == widget.property("role") or any(
+                child.property("role") == role
+                for child in widget.findChildren(QWidget)), (
+                f"{widget!r}: {widget.styleSheet()}")
+
+
+def test_the_song_buttons_have_room_for_their_text(small_window):
+    _open_tab(small_window, 3)
+    tab = small_window.structure_tab
+    for button in (tab.lock_song_btn, tab.rename_show_btn,
+                   tab.delete_show_btn):
+        assert button.width() >= button.sizeHint().width(), button.text()
+
+
 def test_window_minimum_fits_a_720p_screen(small_window):
     """The WM-enforced window minimum (minimumSizeHint with no
     explicit override) fits a 1280x720 display - THE small-screen

@@ -691,6 +691,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   part names, inspector titles, group names and the palette names on the
   LIVE tab came out in the normal text font.
 
+- **Capital-letter buttons that sit side by side share one typeface.**
+  MORPH... and EXPORT RIDER PDF on the Stage tab, START and STOP ENGINE on
+  the Auto tab, and LOCK and DELETE on the Structure tab match their
+  neighbours now. DELETE and LOCK no longer lose the edge of their first
+  letter, FILL NOW has its full width back, and PLACE MARK, INSPECTOR and
+  LOCK show when they are switched on. The +90 buttons on the Stage tab turn
+  grey when nothing is selected.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

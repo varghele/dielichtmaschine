@@ -801,7 +801,7 @@ class AutoTab(BaseTab):
         self._fill_btn.setFixedHeight(66)
         self._fill_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._fill_btn.setStyleSheet(
-            'QPushButton[role="primary"] { padding: 20px 44px; }')
+            'QPushButton[role="cta-accent"] { padding: 20px 44px; }')
         self._fill_btn.clicked.connect(self._on_fill_now)
         actions.addWidget(self._fill_btn)
 
@@ -811,6 +811,7 @@ class AutoTab(BaseTab):
         self._start_btn = QPushButton(QCoreApplication.translate("AutoTab", "START ENGINE"))
         self._stop_btn = QPushButton(QCoreApplication.translate("AutoTab", "STOP ENGINE"))
         for button in (self._start_btn, self._stop_btn):
+            button.setProperty("role", "cta-outline")
             button.setFont(display_font(15, QFont.Weight.Bold,
                                         tracking_em=0.08))
             button.setFixedHeight(66)
