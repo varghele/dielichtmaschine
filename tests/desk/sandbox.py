@@ -28,12 +28,16 @@ def missing(*tools):
     return None if probe.returncode == 0 else "bwrap may not cut off the network"
 
 
-def run(command, home, *, qlc=False, timeout=100, **environment):
-    """The finished process of ``command``, its output in ``stdout``."""
+def run(command, home, *, qlc=False, own_proc=False, timeout=100,
+        **environment):
+    """The finished process of ``command``, its output in ``stdout``.
+    ``own_proc``: /proc shows the processes inside, to measure them."""
     home = str(home)
     os.makedirs(home, exist_ok=True)
     box = ["bwrap", "--dev-bind", "/", "/", "--unshare-net", "--unshare-pid",
            "--die-with-parent", "--chdir", REPO_ROOT]
+    if own_proc:
+        box += ["--proc", "/proc"]
     if qlc:
         box += ["--overlay-src", TOOLS, "--overlay-src", "/usr",
                 "--ro-overlay", "/usr"]
