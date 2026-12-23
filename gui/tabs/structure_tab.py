@@ -81,7 +81,7 @@ PART_MIME_TYPE = "application/x-lichtmaschine-part"
 SETLIST_MIME_TYPE = "application/x-lichtmaschine-setlist-entry"
 from config.models import (Configuration, Song, ShowPart, TimelineData,
                            SetlistEntry)
-from gui.theme_style import active_tokens, bind_style, unbind_style
+from gui.theme_style import active_tokens, bind_style, ink_on, unbind_style
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.widgets.chip import Chip
 from timeline.song_structure import SongStructure
@@ -491,13 +491,7 @@ class ColorButton(QPushButton):
 
     def _update_style(self):
         """Update button background to show current color and display hex value."""
-        # Calculate contrasting text color (black or white)
-        # Use luminance formula to determine if color is light or dark
-        r = self.current_color.red()
-        g = self.current_color.green()
-        b = self.current_color.blue()
-        luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-        text_color = "#000000" if luminance > 0.5 else "#FFFFFF"
+        text_color = ink_on(self.current_color)
 
         self.setText(self.current_color.name().upper())
         fill = self.current_color.name()
@@ -508,7 +502,7 @@ class ColorButton(QPushButton):
                 background-color: {fill};
                 color: {text_color};
                 border: 1px solid {t['color_button_border']};
-                border-radius: 3px;
+                border-radius: 0;
                 font-weight: bold;
             }}
             QPushButton:hover {{

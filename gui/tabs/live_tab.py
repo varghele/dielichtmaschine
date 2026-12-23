@@ -72,7 +72,7 @@ from PyQt6.QtWidgets import (
 from auto.bpm_detector import TapBPM
 from config.models import Configuration
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
-from gui.theme_style import active_tokens
+from gui.theme_style import active_tokens, ink_on
 from utils.artnet.live_layer import level_local
 from utils.position_presets import (
     ELEMENT_PRESET_PREFIX, KIND_POINT, MARK_PREFIX, PRESET_PREFIX,
@@ -229,15 +229,6 @@ def _display_name(raw: Optional[str]) -> str:
     an unbreakable token past the cell edge. Keys stay raw everywhere;
     only what the operator reads goes through here."""
     return " ".join((raw or "").replace("_", " ").split())
-
-
-def _contrast_text(hex_color: str) -> str:
-    """Dark on light swatches, light on dark ones, by relative luminance."""
-    c = QColor(hex_color)
-    lum = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
-    from gui.theme_tokens import THEMES
-    ink = THEMES["dark"]  # the ink pair is shared by every theme
-    return ink["ink_on_light"] if lum > 128 else ink["ink_on_dark"]
 
 
 # _group_has_movers moved to utils/position_presets.py (group_has_movers)
@@ -1091,7 +1082,7 @@ class _ColourSwatch(QWidget):
         # Name (contrast text), bottom-left. Offscreen QPA has no font DB
         # so this is a fallback box in headless renders - fine for the
         # per-platform golden, real glyphs on a desktop session.
-        text_hex = _contrast_text(self._secondary or self._primary)
+        text_hex = ink_on(self._secondary or self._primary)
         painter.setPen(QColor(text_hex))
         painter.setFont(mono_font(7, QFont.Weight.Medium))
         suffix = QCoreApplication.translate(

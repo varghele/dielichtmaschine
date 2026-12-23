@@ -105,10 +105,8 @@ HEX_ALLOWLIST = {
         **_in("FixturesTab._ensure_group_color", "#808080")},
     "gui/tabs/structure_tab.py": {
         **_in("SONG_COLOR_PALETTE", *DATA_PALETTE),
-        # ColorButton: its default colour, and the black/white contrast
-        # ink picked from the user's part colour.
+        # ColorButton: its default colour.
         **_in("ColorButton.__init__", "#FFFFFF"),
-        **_in("ColorButton._update_style", "#000000", "#FFFFFF"),
         # The default part colour of a new part / song.
         **_in("StructureTab._build_part_section", "#4CAF50"),
         **_in("StructureTab._add_new_part", "#4CAF50"),
@@ -138,10 +136,8 @@ HEX_ALLOWLIST = {
     "gui/StageView.py": _in("StageView.update_from_config", "#808080"),
     "visualizer/tcp/client.py": _in(
         "VisualizerTCPClient._handle_groups", "#808080"),
-    # Contrast ink on a user-picked colour preset (black/white by
-    # lightness of the DATA fill), and the initial black preview.
+    # The initial black preview.
     "timeline_ui/colour_block_dialog.py": {
-        **_in("ColorPresetButton.__init__", "#000000", "#FFFFFF"),
         **_in("ColorPreviewWidget.__init__", "#000000"),
         **_in("ColourBlockDialog.setup_ui", "#000000")},
     # The autogen white swatch: the white light every generated palette
@@ -387,15 +383,15 @@ def _offenders_after(rel: str, old: str, new: str) -> list:
 
 @pytest.mark.parametrize("rel,old,new", [
     # The white time-signature "/" the sweep exists for. #FFFFFF is
-    # allowlisted in this file, but only as ColorButton's ink/default.
+    # allowlisted in this file, but only as ColorButton's default.
     ("gui/tabs/structure_tab.py",
      'separator.setObjectName("TimeSignatureSeparator")',
      'separator.setStyleSheet("color: #FFFFFF;")'),
     # A second #FFFFFF QSS declaration inside an allowlisted scope: the
     # count grows past what the allowlist grants.
     ("gui/tabs/structure_tab.py",
-     'text_color = "#000000" if luminance > 0.5 else "#FFFFFF"',
-     'text_color = "#000000" if luminance > 0.5 else "#FFFFFF"\n'
+     'self.setMinimumHeight(25)',
+     'self.setMinimumHeight(25)\n'
      '        self.setStyleSheet("border: 1px solid #FFFFFF;")'),
     # The dark-only patchbay neutral d824bcb fixed for light; #8D9299 is
     # allowlisted here only as the last LANE_COLOURS entry.

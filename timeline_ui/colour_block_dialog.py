@@ -11,7 +11,7 @@ from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 from PyQt6.QtGui import QColor
 from config.models import ColourBlock
 from gui.typography import mono_font
-from gui.theme_style import active_tokens
+from gui.theme_style import active_tokens, ink_on
 
 #: role combo sentinel labels (v1.5 palette roles). English sources,
 #: translated where shown; the combo's itemData is the key ("" literal,
@@ -19,6 +19,14 @@ from gui.theme_style import active_tokens
 LITERAL_LABEL = QT_TRANSLATE_NOOP("ColourBlockDialog",
                                   "Literal colour (no role)")
 NEW_ROLE_LABEL = QT_TRANSLATE_NOOP("ColourBlockDialog", "New role...")
+
+
+def rgbw_color(r: int, g: int, b: int, w: int) -> QColor:
+    """How an RGBW value looks: the white channel lifts the RGB mix
+    towards white."""
+    factor = w / 255.0
+    return QColor(*(min(255, int(c + (255 - c) * factor))
+                    for c in (r, g, b)))
 
 
 class ColorPreviewWidget(QFrame):
@@ -64,7 +72,7 @@ class ColorPresetButton(QPushButton):
         border = tokens["border"]
         accent = tokens["accent"]
         # Set button style with the color
-        text_color = "#000000" if color.lightness() > 128 else "#ffffff"
+        text_color = ink_on(color)
         self.setStyleSheet(f"""
             QPushButton {{
                 background-color: {color.name()};
@@ -358,7 +366,7 @@ class ColourBlockDialog(QDialog):
 
         self.preset_buttons = []
         for i, (name, r, g, b, w) in enumerate(self.PRESET_COLORS):
-            color = QColor(r, g, b)
+            color = rgbw_color(r, g, b, w)
             btn = ColorPresetButton(QCoreApplication.translate("ColourBlockDialog", name), color)
             btn.clicked.connect(lambda checked, r=r, g=g, b=b, w=w: self._apply_preset(r, g, b, w))
             self.preset_buttons.append(btn)
@@ -615,15 +623,7 @@ class ColourBlockDialog(QDialog):
         b = self.sliders["blue"][1].value()
         w = self.sliders["white"][1].value()
 
-        # Blend white into RGB for preview
-        # If white is set, brighten the RGB values towards white
-        if w > 0:
-            factor = w / 255.0
-            r = min(255, int(r + (255 - r) * factor))
-            g = min(255, int(g + (255 - g) * factor))
-            b = min(255, int(b + (255 - b) * factor))
-
-        color = QColor(r, g, b)
+        color = rgbw_color(r, g, b, w)
         self.color_preview.set_color(color)
         self.hex_label.setText(color.name().upper())
 

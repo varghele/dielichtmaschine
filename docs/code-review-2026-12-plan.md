@@ -104,6 +104,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: Group title loses its ampersand: done, same commit and test (no string may hold a single "&").
 - 2026-12-23: Live SIZE buttons S / M / L done, `style(live): the colour and position pools scroll instead of crushing their buttons`. The buttons gave way because the whole column could not scroll; the colour column had the same cause. Tests: `tests/visual/test_720p_layout.py::test_live_pool_controls_keep_their_size`.
 - 2026-12-23: Disabled buttons look enabled done, `style(theme): disabled buttons and check boxes look disabled in every role`. The theme only had a disabled style for five button roles, and none for check boxes. One rule after all role rules now covers every role. Tests: `tests/visual/test_button_states.py`.
+- 2026-12-23: Quick colour presets done, `style(timeline): colour presets show their colour with a readable label`. White was painted without its white channel, and the text colour followed HSL lightness. One helper, `gui/theme_style.ink_on`, now picks the text colour on the LIVE swatches, the part colour button and the presets. Tests: `tests/visual/test_swatch_ink.py`.
 
 ## high (20)
 

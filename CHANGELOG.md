@@ -682,6 +682,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   without songs, + LANE on a locked song, INSPECTOR before a generation.
   They all go flat and grey now, in both themes.
 
+- **The quick colour presets show what they set.** White was a black button,
+  and Yellow, Lime and Cyan had white text nobody could read. The colour
+  button of a song part uses the same readable text now, and has square
+  corners like everything else.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
