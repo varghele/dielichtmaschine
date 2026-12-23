@@ -186,7 +186,9 @@ def test_no_button_of_a_dialog_is_cut_off(language, qapp, name):
 
 
 def test_the_sweep_finds_a_cut_off_button(qapp):
-    """Planted: too narrow, too flat, sticking out of its parent."""
+    """Planted: too narrow, too flat, sticking out of its parent, out of
+    reach in a scroll area without a horizontal bar."""
+    from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QScrollArea, QWidget
     from gui.theme_manager import ThemeManager
     from tests.visual.harness import cut_off_buttons
@@ -200,10 +202,18 @@ def test_the_sweep_finds_a_cut_off_button(qapp):
     scroll = QScrollArea(root)
     scroll.setGeometry(200, 0, 200, 100)
     scroll.setWidget(content)
+    wide = QWidget()
+    wide.resize(300, 50)
+    no_bar = QScrollArea(root)
+    no_bar.setGeometry(200, 120, 200, 60)
+    no_bar.setHorizontalScrollBarPolicy(
+        Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    no_bar.setWidget(wide)
     for text, parent, rect in (("Whole", root, (0, 0, 120, 36)),
                                ("Narrow text", root, (0, 40, 50, 36)),
                                ("Flat", root, (0, 80, 120, 14)),
                                ("Outside", box, (0, 20, 100, 36)),
+                               ("Unreachable", wide, (150, 0, 120, 36)),
                                ("Scrolled", content, (0, 600, 120, 36))):
         button = QPushButton(text, parent)
         if text == "Flat":  # the theme keeps a plain button 36 px high
@@ -213,7 +223,7 @@ def test_the_sweep_finds_a_cut_off_button(qapp):
     qapp.processEvents()
     try:
         assert {line.split("'")[1] for line in cut_off_buttons(root)} == \
-            {"Narrow text", "Flat", "Outside"}
+            {"Narrow text", "Flat", "Outside", "Unreachable"}
     finally:
         root.close()
         root.deleteLater()

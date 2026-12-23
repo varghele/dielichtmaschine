@@ -767,7 +767,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   tempo, bars and duration are under its name on the Structure tab, where
   the duration used to be cut off, and RENAME SONG is RENAME. The 1/16 grid
   button on the Timeline tab stays whole when a swing is set. In German, and
-  with long audio device names, the window was wider than the screen.
+  with long audio device names, the window was wider than the screen. The
+  group rows of the Auto tab no longer run out of their panel in German.
 
 - **Dialogs do not squeeze their fields.** The options of the QLC+ workspace
   export scroll when the screen is too small for them (in German the number

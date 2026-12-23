@@ -450,8 +450,13 @@ class _GroupRow(QWidget):
         self.name_label = DisplayLabel(group_name, point_size=14,
                                        weight=QFont.Weight.Bold,
                                        tracking_em=0.05)
-        self.name_label.setFixedWidth(150)
-        top.addWidget(self.name_label)
+        # 150 px, or what longer mode buttons (German) leave of the panel.
+        # Never the width of the name: the buttons of all rows line up.
+        self.name_label.setMinimumWidth(1)
+        self.name_label.setMaximumWidth(150)
+        self.name_label.setSizePolicy(QSizePolicy.Policy.Ignored,
+                                      QSizePolicy.Policy.Preferred)
+        top.addWidget(self.name_label, 1)
 
         self.mode_buttons: Dict[str, QPushButton] = {}
         chip_row = QHBoxLayout()

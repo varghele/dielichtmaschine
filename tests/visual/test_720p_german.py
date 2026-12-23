@@ -60,6 +60,21 @@ def test_a_busy_live_tab_is_whole(german_window):
     assert_a_busy_live_tab_is_whole(german_window)
 
 
+def test_the_auto_group_rows_are_whole(german_window):
+    """The mode buttons are longer in German; the row ran out of its panel
+    and "100%" lost its edge."""
+    from PyQt6.QtCore import QPoint
+    _open_tab(german_window, 5)
+    rows = german_window.auto_tab._group_rows
+    assert rows
+    edges = set()
+    for row in rows.values():
+        viewport = row.parentWidget().parentWidget()
+        assert row.width() <= viewport.width()
+        edges.add(row.mode_buttons["AUTO"].mapTo(viewport, QPoint(0, 0)).x())
+    assert len(edges) == 1   # the names differ, the buttons line up
+
+
 def test_the_grid_buttons_are_whole(german_window):
     """1/16 lost its edge as soon as a swing was set."""
     from PyQt6.QtWidgets import QApplication

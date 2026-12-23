@@ -139,8 +139,9 @@ def cut_off_buttons(root) -> list:
     the button's own size hint (which knows the bold of a checked one), the
     height of the ink against the room inside border and padding. A button
     in a scroll area may be scrolled out of view, not cut by its parents
-    inside it. An icon-only button has no text to lose."""
-    from PyQt6.QtCore import QPoint, QRect
+    inside it, and only in a direction that has a scroll bar. An icon-only
+    button has no text to lose."""
+    from PyQt6.QtCore import QPoint, QRect, Qt
     from PyQt6.QtWidgets import (QAbstractScrollArea, QPushButton, QStyle,
                                  QStyleOptionButton)
     found = []
@@ -164,9 +165,12 @@ def cut_off_buttons(root) -> list:
         while parent is not None and parent is not root.parentWidget():
             area = QRect(button.mapTo(parent, QPoint(0, 0)), button.size())
             if isinstance(parent.parentWidget(), QAbstractScrollArea):
-                viewport = parent.parentWidget().viewport()
-                if parent is not viewport and (
-                        area.left() < 0 or area.right() > parent.width()):
+                # The viewport: rows above and below it can be scrolled to,
+                # columns only when there is a bar for them.
+                if (parent.parentWidget().horizontalScrollBarPolicy()
+                        == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+                        and (area.left() < 0
+                             or area.right() >= parent.width())):
                     problems.append("wider than its scroll area")
                 break
             if not parent.rect().contains(area):
