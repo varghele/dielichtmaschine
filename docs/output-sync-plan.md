@@ -118,6 +118,11 @@ Two floors, switched by context (user decision 2026-07-11):
 - **Live contexts** (LIVE surface, a running setlist): blackout, or
   the active pause look once the setlist runner exists (v1.7).
 
+While a song plays or is paused on the timeline there is no idle look in
+either context (user decision 2026-12-23): what no active lane drives is
+dark, as in LIVE. STOP brings it back. Auto mode and the pre-flight keep
+the floor of the context.
+
 The arbiter exposes `set_idle_policy(...)`; the shell wires it to the
 active surface. The floor is just the bottom layer, always
 full-mask.

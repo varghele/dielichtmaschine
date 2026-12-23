@@ -257,6 +257,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   current position with the first frame, also after OUTPUT off and on. A
   paused song gets its held look back the same way, and a song started while
   Auto held the output is sent as soon as Auto stops.
+- **Fixtures no lane drives are dark during a song.** In SETUP and SHOW they
+  showed the full-white idle look in the middle of a playing song, also after
+  a lane was muted, soloed away or removed. From PLAY to STOP the rig now gets
+  only what the song drives, pauses included, exactly as on the LIVE tabs: a
+  lamp with no dimmer block, or no colour, at that moment is not filled up
+  with white either. While nothing plays, the idle look that keeps the rig
+  visible stays as it was.
 - **Removed and muted lanes let go of the rig at once.** A lane removed or
   muted in the middle of a block kept its lights on until the show was
   stopped, and a song without a timeline played the lanes of the song opened

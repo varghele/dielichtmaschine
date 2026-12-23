@@ -47,6 +47,10 @@ class ShowsArtNetController(QObject):
     one arbiter between timeline and Auto via the ``arbiter`` kwarg.
     """
 
+    # It holds the playback slot from PLAY to STOP, pauses included: no
+    # idle look shows through a song, so it looks as it does in LIVE.
+    hides_idle_look = True
+
     def __init__(self, config: Configuration, fixture_definitions: dict,
                  song_structure=None, target_ip: str = "255.255.255.255",
                  local_dmx_callback: Optional[Callable[[int, bytes], None]] = None,
@@ -364,8 +368,7 @@ class ShowsArtNetController(QObject):
 
             frames: Frame = {}
             # The renderer's universes, not the config's: a universe
-            # removed in the Setup tab can still have fixtures, and
-            # without a frame they would show the idle look mid-song.
+            # removed in the Setup tab can still have fixtures.
             for universe_id in list(self.dmx_manager.dmx_state):
                 frames[universe_id] = self.dmx_manager.get_frame(universe_id)
             return frames

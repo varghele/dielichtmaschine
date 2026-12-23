@@ -43,7 +43,8 @@ Frame = Dict[int, Tuple[bytes, bytes]]
 
 # Idle floor policies (user decision 2026-07-11): the editor keeps the
 # rig visible for authoring, live contexts drop to blackout (the pause
-# look replaces blackout in v1.8).
+# look replaces blackout in v1.8). While a song plays or is paused there
+# is no floor in either (user decision 2026-12-23, see hides_idle_look).
 IDLE_VISIBLE = "visible"
 IDLE_BLACKOUT = "blackout"
 
@@ -309,7 +310,9 @@ class OutputArbiter:
     XOR auto - phase 2 enforces the swap), ``set_live_layer`` the busk
     surface (phase 3), ``set_pause_look_layer`` v1.8. A layer is any
     object with ``render(now) -> Frame``; returning {} means "nothing
-    running, let lower layers through".
+    running, let lower layers through". One with a true
+    ``hides_idle_look`` takes the idle floor away while it holds its
+    slot (a song: what no lane drives is dark).
 
     Thread-safety: slot/config mutators and the tick both take the
     arbiter lock; layer ``render`` is called under it, so layers may
@@ -673,7 +676,9 @@ class OutputArbiter:
                 except Exception:
                     logger.exception("output layer render failed: %r", layer)
                     frames.append({})
-            merged = compose(self._universes, self._floor, frames,
+            floor = {} if getattr(self._playback_layer, "hides_idle_look",
+                                  False) else self._floor
+            merged = compose(self._universes, floor, frames,
                              self._htp_masks, self._grandmaster, self._dbo,
                              self._gm_masks)
             callback = self._local_dmx_callback

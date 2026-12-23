@@ -376,7 +376,7 @@ class TestOutputOnMidSong:
         tab._remove_lane_widget(tab.lane_widgets[0])
         rig._toggle_artnet()
         assert settle(wire)
-        assert wire.value(1) != LEVEL
+        assert not wire.lit()
 
     @pytest.mark.parametrize("silence", ["remove", "mute"])
     def test_lane_silenced_mid_block_lets_go(self, rig, wire, silence):
@@ -387,7 +387,7 @@ class TestOutputOnMidSong:
             tab._remove_lane_widget(tab.lane_widgets[0])
         else:
             tab.lane_widgets[0].mute_button.click()
-        assert wait_for(lambda: wire.value(1) != LEVEL)
+        assert wait_for(lambda: wire.value(1) == 0)
 
     def test_song_without_a_timeline_plays_no_other_songs_lanes(
             self, rig, wire):
@@ -1006,3 +1006,73 @@ def test_solo_silences_the_other_lanes_while_playing(rig, wire):
     second.mute_button.click()
     second.solo_button.click()
     assert lit() == {1, 2}
+
+
+class TestUndrivenFixturesDuringASong:
+    """While a song plays or is paused, what no active lane drives is
+    dark in SETUP and SHOW; otherwise the full-white idle look stays."""
+
+    IDLE = set(range(11, 17))       # P2, in no lane
+
+    @pytest.fixture
+    def rig(self, rig, wire):
+        config = make_config([par("P1", 1), par("P2", 11, group="Other")])
+        second = LightBlock(start_time=0.0, end_time=16.0, effect_name="")
+        second.dimmer_blocks.append(DimmerBlock(0.0, 16.0, intensity=LEVEL))
+        config.songs["Song"].timeline_data.lanes[0].light_blocks[0
+            ].colour_blocks.clear()
+        config.songs["Song"].timeline_data.lanes.append(LightLane(
+            name="Second", fixture_targets=["Other"], light_blocks=[second]))
+        open_config(rig, config)
+        rig.artnet_toggle_btn.click()
+        assert wait_for(lambda: wire.value(1) == 255 == wire.value(11))
+        return rig
+
+    @staticmethod
+    def _lit(wire):
+        assert settle(wire)
+        return {a for _ip, _u, a in wire.lit()}
+
+    @pytest.mark.parametrize("silence", ["mute", "solo", "remove", "no lane"])
+    def test_dark_while_playing_and_paused_white_after_stop(
+            self, rig, wire, silence):
+        tab = rig.shows_tab
+        if silence == "no lane":
+            tab.lane_widgets[1].remove_button.click()
+        play(rig)
+        if silence != "no lane":
+            assert wait_for(lambda: wire.value(11) == LEVEL)
+        if silence == "mute":
+            tab.lane_widgets[1].mute_button.click()
+        elif silence == "solo":
+            tab.lane_widgets[0].solo_button.click()
+        elif silence == "remove":
+            tab.lane_widgets[1].remove_button.click()
+        assert self._lit(wire) == {1}
+        # A paused song holds its look, also on the SETUP tabs.
+        tab.play_btn.click()
+        assert self._lit(wire) == {1}
+        goto_tab(rig, TAB_FIXTURES)
+        assert self._lit(wire) == {1} and wire.value(1) == LEVEL
+        goto_tab(rig, TAB_SHOWS)
+        tab.stop_btn.click()
+        assert wait_for(lambda: wire.value(1) == 255 == wire.value(11))
+
+    def test_live_busking_still_lights_them(self, rig, wire):
+        tab = rig.shows_tab
+        tab.lane_widgets[1].mute_button.click()
+        play(rig)
+        assert self._lit(wire) == {1}
+        rig.live_tab.state.set_selection(["Other"])
+        rig.live_tab.state.stage_intensity(_dimmer_riff(rig))
+        assert wait_for(lambda: wire.value(11) > 0)
+        assert wire.value(1) == LEVEL
+
+    def test_the_preflight_keeps_the_rig_visible(self, rig, wire):
+        from gui.dialogs.preflight_dialog import PreflightDialog
+        dialog = PreflightDialog(rig.config, parent=rig,
+                                 arbiter_provider=rig.output_arbiter)
+        dialog.drive_btn.setChecked(True)
+        assert dialog.layer.attached
+        assert self._lit(wire) > self.IDLE - {15, 16}
+        dialog.done(0)
