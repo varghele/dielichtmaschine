@@ -1,7 +1,7 @@
 """Plays a function of a workspace in QLC+ and records the DMX it sends.
 
 Runs inside the sandbox: ``qlc_player.py <workspace> <function id> <seconds>
-<recording.json>``. QLC+ is driven through its web interface. Only the
+<recording.json> <program...>``. QLC+ is driven through its web interface. Only the
 standard library, because it runs under the system's Python.
 """
 
@@ -68,7 +68,7 @@ class Remote:
         return self.socket.recv(65536).decode("utf-8", "replace")
 
 
-def main(workspace, function, seconds, target):
+def main(workspace, function, seconds, target, *program):
     home = os.environ["HOME"]
     patched = os.path.join(home, "patched.qxw")
     patch_outputs(workspace, patched)
@@ -81,7 +81,7 @@ def main(workspace, function, seconds, target):
     frames = []
     with open(os.path.join(home, "qlcplus.log"), "w") as log:
         process = subprocess.Popen(
-            ["qlcplus", "--web", "--nowm", "--open", patched],
+            [*program, "--web", "--nowm", "--open", patched],
             stdout=log, stderr=subprocess.STDOUT)
         try:
             remote = Remote(process)

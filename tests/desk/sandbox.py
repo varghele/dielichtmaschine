@@ -11,6 +11,8 @@ import subprocess
 
 TOOLS = os.path.expanduser("~/.cache/lichtmaschine-desk-tools/root/usr")
 TOOL_LIBRARIES = os.path.join(TOOLS, "lib", "x86_64-linux-gnu")
+QLC5 = os.path.expanduser(
+    "~/.cache/lichtmaschine-desk-tools/qlcplus5/squashfs-root/AppRun")
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 

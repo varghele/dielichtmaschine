@@ -145,7 +145,7 @@ misreporting state, so a green suite does not mean a working surface.
 - Anything that destroys a MainWindow without closing it must call
   `MainWindow.wait_for_background_workers()` first (the autosave
   QThread abort of the 1.5.5 release run).
-- `tests/desk` plays the exports in the real QLC+ and drives the real
+- `tests/desk` plays the exports in the real QLC+ 4 and 5 and drives the real
   window on a virtual screen, sandboxed (tests/README.md "Desk tests").
   Run it with `-n 7` after changes to the export, the output or the 3D
   views; it finds what the offscreen tests stub out.

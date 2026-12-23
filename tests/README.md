@@ -76,16 +76,16 @@ Rules of thumb:
 
 ## Desk tests
 
-`tests/desk` runs on a Linux PC, takes about a minute and needs nobody to
+`tests/desk` runs on a Linux PC, takes about two minutes and needs nobody to
 watch. It skips where a tool is missing (CI skips it). Once per computer:
 
 ```bash
 sudo apt install bubblewrap xvfb
-python scripts/install_desk_tools.py    # QLC+, unpacked into ~/.cache
+python scripts/install_desk_tools.py    # QLC+ 4 and 5, into ~/.cache
 ```
 
 - `test_qlcplus_playback.py` exports the demo shows, plays them in the
-  real QLC+ and compares each ArtNet frame with what the app sends itself.
+  real QLC+ 4 and QLC+ 5 and compares each ArtNet frame with what the app sends itself.
   Its docstring lists what is left out of the comparison.
 - `test_real_window.py` opens the real window on a virtual screen, clicks
   through the tabs, plays a song, and checks the 3D view and the DMX. Use

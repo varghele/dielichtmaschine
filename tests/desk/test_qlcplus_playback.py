@@ -28,6 +28,9 @@ from config.models import (
 from tests.desk import sandbox
 
 NS = "{http://www.qlcplus.org/Workspace}"
+VERSIONS = pytest.mark.parametrize("version", [4, pytest.param(
+    5, marks=pytest.mark.skipif(not os.path.exists(sandbox.QLC5),
+                                reason="QLC+ 5 is not unpacked"))])
 SHOWS = ["band_midsize", "club_band", "dj_edm", "festival_mainstage",
          "theatre_static"]
 GRID_MS = 10            # how finely the app's own output is sampled
@@ -85,7 +88,7 @@ def native_output(config, song, length_ms):
         controller.cleanup()
 
 
-def play_in_qlcplus(config, song, tmp_path):
+def play_in_qlcplus(version, config, song, tmp_path):
     """[(ms, universe, frame)] as QLC+ sends the exported song."""
     from utils.create_workspace import create_qlc_workspace
     workspace = str(tmp_path / "show.qxw")
@@ -97,11 +100,17 @@ def play_in_qlcplus(config, song, tmp_path):
                     home / ".qlcplus" / "fixtures")
     recording = tmp_path / "recording.json"
     seconds = sum(p.duration for p in song.parts)
+    screen, program, platform = [], ["qlcplus"], "offscreen"
+    if version == 5:    # has no offscreen platform
+        screen = ["xvfb-run", "-a", "-s",
+                  "-screen 0 1600x1000x24 +extension GLX"]
+        program, platform = [sandbox.QLC5], "xcb"
     result = sandbox.run(
-        ["/usr/bin/python3", os.path.join(os.path.dirname(__file__),
+        [*screen, "/usr/bin/python3", os.path.join(os.path.dirname(__file__),
                                           "qlc_player.py"),
-         workspace, show.get("ID"), seconds, recording],
-        home, qlc=True, timeout=seconds + 45, QT_QPA_PLATFORM="offscreen",
+         workspace, show.get("ID"), seconds, recording, *program],
+        home, qlc=True, timeout=seconds + 60, QT_QPA_PLATFORM=platform,
+        LIBGL_ALWAYS_SOFTWARE="1",
         PYTHONPATH="", LD_LIBRARY_PATH="")
     assert result.returncode == 0, result.stdout[-3000:]
     with open(recording) as f:
@@ -193,13 +202,13 @@ def differences(lamps, native, played, length_ms, latency):
     return found, checked
 
 
-def compare(config, song, tmp_path):
+def compare(version, config, song, tmp_path):
     from timeline.song_structure import SongStructure
     SongStructure().load_from_show_parts(song.parts)
     length_ms = int(sum(p.duration for p in song.parts) * 1000)
     native, maps = native_output(config, song, length_ms)
     lamps = [Lamp(f, maps[f.name], song, config) for f in config.fixtures]
-    played = play_in_qlcplus(config, song, tmp_path)
+    played = play_in_qlcplus(version, config, song, tmp_path)
     # How long QLC+ took to start is unknown: the best fit counts.
     best = min((differences(lamps, native, played, length_ms, latency)
                 for latency in range(0, 201, 20)), key=lambda r: len(r[0]))
@@ -215,12 +224,13 @@ def report(found):
                      for (name, n), v in list(kinds.items())[:25])
 
 
+@VERSIONS
 @pytest.mark.parametrize("name", SHOWS)
-def test_a_demo_show_plays_the_same(qapp, tmp_path, name):
+def test_a_demo_show_plays_the_same(qapp, tmp_path, name, version):
     config = Configuration.load(
         os.path.join(sandbox.REPO_ROOT, "demos", "shows", name + ".lms"))
     song = next(iter(config.songs.values()))
-    (found, checked), _ = compare(config, song, tmp_path)
+    (found, checked), _ = compare(version, config, song, tmp_path)
     assert len(found) <= checked * 0.002, (
         f"{len(found)} of {checked}\n{report(found)}")
 
@@ -229,7 +239,8 @@ def _block(start, end, **sublanes):
     return LightBlock(start, end, "bars.static", **sublanes)
 
 
-def test_long_strobes_and_loops_play_to_the_end(qapp, tmp_path):
+@VERSIONS
+def test_long_strobes_and_loops_play_to_the_end(qapp, tmp_path, version):
     """45 s of strobe exported as steady light up to v1.5.5; blocks this
     long are one repeat that QLC+ loops."""
     config = Configuration.load(
@@ -252,7 +263,7 @@ def test_long_strobes_and_loops_play_to_the_end(qapp, tmp_path):
         ShowPart("Part", "#F0562E", "4/4", 96.0, 20, "instant")],
         timeline_data=TimelineData(lanes=lanes))
     config.songs, config.setlist = {song.name: song}, Setlist()
-    (found, checked), played = compare(config, song, tmp_path)
+    (found, checked), played = compare(version, config, song, tmp_path)
     assert len(found) <= checked * 0.002, (
         f"{len(found)} of {checked}\n{report(found)}")
 
