@@ -358,7 +358,7 @@ class RemoveLaneCommand(_LaneCommand):
     def __init__(self, shows_tab, lane_widget, description: str = None):
         super().__init__(shows_tab, lane_widget.lane,
                          description or QCoreApplication.translate(
-                             "UndoCommands", "Remove Lane"))
+                             "UndoCommands", "Delete lane"))
 
     def redo(self):
         self._remove()

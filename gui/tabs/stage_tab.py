@@ -760,7 +760,7 @@ class StageTab(BaseTab):
             QCoreApplication.translate(
                 "StageTab",
                 "Named reference points on the stage plan.\n"
-                "Select one and press Delete, or right-click, to remove "
+                "Select one and press Delete, or right-click, to delete "
                 "it.\nDouble-click (or Rename) to rename it.")
         )
         self.marks_list.setContextMenuPolicy(
@@ -830,7 +830,7 @@ class StageTab(BaseTab):
         self.remove_layer_btn.setFixedWidth(TOOLBAR_BTN_WIDTH)
         self.remove_layer_btn.setToolTip(
             QCoreApplication.translate(
-                "StageTab", "Remove Layer (fixtures keep their height)"))
+                "StageTab", "Delete layer (fixtures keep their height)"))
         self.edit_layer_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "StageTab", "Edit"))
         self.edit_layer_btn.setToolTip(
@@ -2280,7 +2280,7 @@ class StageTab(BaseTab):
         edit_action = menu.addAction(QCoreApplication.translate(
             "StageTab", "Edit..."))
         remove_action = menu.addAction(QCoreApplication.translate(
-            "StageTab", "Remove"))
+            "StageTab", "Delete"))
         action = menu.exec(chip.mapToGlobal(pos))
         if action is vis_action:
             self._set_layer_visible(name, not layer.visible)
@@ -2507,11 +2507,11 @@ class StageTab(BaseTab):
         assigned = sum(1 for f in self.config.fixtures if f.layer == layer.name)
         if assigned:
             reply = QtWidgets.QMessageBox.question(
-                self, QCoreApplication.translate("StageTab", "Remove Layer?"),
+                self, QCoreApplication.translate("StageTab", "Delete layer?"),
                 QCoreApplication.translate(
                     "StageTab",
                     "'{0}' has {1} fixture(s) assigned.\n"
-                    "\nRemove the layer? The fixtures keep their height but "
+                    "\nDelete the layer? The fixtures keep their height but "
                     "lose the layer assignment.").format(layer.name, assigned),
                 QtWidgets.QMessageBox.StandardButton.Yes |
                 QtWidgets.QMessageBox.StandardButton.No

@@ -7829,8 +7829,8 @@ Alle Renderings abgeschlossen!</translation>
     </message>
     <message>
       <location filename="..\gui\stage_items.py" line="834" />
-      <source>Remove Element</source>
-      <translation>Element entfernen</translation>
+      <source>Delete element</source>
+      <translation>Element löschen</translation>
     </message>
     <message>
       <location filename="..\gui\stage_items.py" line="851" />
@@ -7851,6 +7851,10 @@ Alle Renderings abgeschlossen!</translation>
       <location filename="..\gui\stage_items.py" line="864" />
       <source>Label:</source>
       <translation>Beschriftung:</translation>
+    </message>
+    <message>
+      <source>Remove Element</source>
+      <translation type="vanished">Element entfernen</translation>
     </message>
   </context>
   <context>
@@ -8035,10 +8039,10 @@ Auf den Plan ziehen oder klicken, um es in der Bühnenmitte zu platzieren</trans
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="760" />
       <source>Named reference points on the stage plan.
-Select one and press Delete, or right-click, to remove it.
+Select one and press Delete, or right-click, to delete it.
 Double-click (or Rename) to rename it.</source>
       <translation>Benannte Bezugspunkte auf dem Bühnenplan.
-Zum Entfernen eine Marke wählen und Entf drücken oder rechtsklicken.
+Zum Löschen eine Marke wählen und Entf drücken oder rechtsklicken.
 Doppelklick (oder Umbenennen) zum Umbenennen.</translation>
     </message>
     <message>
@@ -8104,8 +8108,8 @@ erneuter Doppelklick auf die aktive Ebene kehrt zu allen Ebenen zurück.</transl
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="832" />
-      <source>Remove Layer (fixtures keep their height)</source>
-      <translation>Ebene entfernen (Fixtures behalten ihre Höhe)</translation>
+      <source>Delete layer (fixtures keep their height)</source>
+      <translation>Ebene löschen (Fixtures behalten ihre Höhe)</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="834" />
@@ -8490,6 +8494,7 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
       <translation>Umbenennen...</translation>
     </message>
     <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2282" />
       <location filename="..\gui\tabs\stage_tab.py" line="2178" />
       <source>Delete</source>
       <translation>Löschen</translation>
@@ -8515,11 +8520,6 @@ Rechtsklick für Sichtbarkeit / Bearbeiten / Entfernen.</translation>
       <location filename="..\gui\tabs\stage_tab.py" line="2280" />
       <source>Edit...</source>
       <translation>Bearbeiten...</translation>
-    </message>
-    <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2282" />
-      <source>Remove</source>
-      <translation>Entfernen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2364" />
@@ -8560,17 +8560,17 @@ Rechtsklick für Sichtbarkeit / Bearbeiten / Entfernen.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2510" />
-      <source>Remove Layer?</source>
-      <translation>Ebene entfernen?</translation>
+      <source>Delete layer?</source>
+      <translation>Ebene löschen?</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2511" />
       <source>'{0}' has {1} fixture(s) assigned.
 
-Remove the layer? The fixtures keep their height but lose the layer assignment.</source>
+Delete the layer? The fixtures keep their height but lose the layer assignment.</source>
       <translation>'{0}' sind {1} Fixture(s) zugewiesen.
 
-Ebene entfernen? Die Fixtures behalten ihre Höhe, verlieren aber die Ebenenzuweisung.</translation>
+Ebene löschen? Die Fixtures behalten ihre Höhe, verlieren aber die Ebenenzuweisung.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2595" />
@@ -8581,6 +8581,34 @@ Ebene entfernen? Die Fixtures behalten ihre Höhe, verlieren aber die Ebenenzuwe
       <location filename="..\gui\tabs\stage_tab.py" line="2620" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
+    </message>
+    <message>
+      <source>Named reference points on the stage plan.
+Select one and press Delete, or right-click, to remove it.
+Double-click (or Rename) to rename it.</source>
+      <translation type="vanished">Benannte Bezugspunkte auf dem Bühnenplan.
+Zum Entfernen eine Marke wählen und Entf drücken oder rechtsklicken.
+Doppelklick (oder Umbenennen) zum Umbenennen.</translation>
+    </message>
+    <message>
+      <source>Remove Layer (fixtures keep their height)</source>
+      <translation type="vanished">Ebene entfernen (Fixtures behalten ihre Höhe)</translation>
+    </message>
+    <message>
+      <source>Remove</source>
+      <translation type="vanished">Entfernen</translation>
+    </message>
+    <message>
+      <source>Remove Layer?</source>
+      <translation type="vanished">Ebene entfernen?</translation>
+    </message>
+    <message>
+      <source>'{0}' has {1} fixture(s) assigned.
+
+Remove the layer? The fixtures keep their height but lose the layer assignment.</source>
+      <translation type="vanished">'{0}' sind {1} Fixture(s) zugewiesen.
+
+Ebene entfernen? Die Fixtures behalten ihre Höhe, verlieren aber die Ebenenzuweisung.</translation>
     </message>
     <message>
       <source>POP-OUT</source>
@@ -9629,13 +9657,17 @@ Dieser Vorgang kann nicht rückgängig gemacht werden.</translation>
     </message>
     <message>
       <location filename="..\timeline_ui\undo_commands.py" line="360" />
-      <source>Remove Lane</source>
-      <translation>Lane entfernen</translation>
+      <source>Delete lane</source>
+      <translation>Lane löschen</translation>
     </message>
     <message>
       <location filename="..\timeline_ui\undo_commands.py" line="382" />
       <source>Add Block</source>
       <translation>Block hinzufügen</translation>
+    </message>
+    <message>
+      <source>Remove Lane</source>
+      <translation type="vanished">Lane entfernen</translation>
     </message>
   </context>
   <context>

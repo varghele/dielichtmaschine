@@ -48,6 +48,9 @@ BANNED = {
     r"COPY TO CLIPBOARD": "Copy to clipboard",
     r"^(Refresh|REFRESH|Refresh Devices)$": "Refresh devices",
     r"^(Clear All|Select All|Select None)$": "Select all / Select none",
+    # Delete destroys the thing; Remove takes it out of a list or group.
+    r"(?i)\bremove (the )?(fixture|universe|group|layer|element|mark|song|part"
+    r"|lane|block|effect)\b|^Remove$|to remove it": "Delete",
     # Qt reads a single & in a title as a shortcut marker and hides it.
     r"(?<!&)&(?!&|\w+;)": "and",
 }

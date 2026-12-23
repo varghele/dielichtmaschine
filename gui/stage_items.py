@@ -831,7 +831,7 @@ class StageElementItem(QGraphicsItem):
         for layer in getattr(config, "stage_layers", []) or []:
             layer_actions[layer_menu.addAction(layer.name)] = layer.name
         menu.addSeparator()
-        remove = menu.addAction(QCoreApplication.translate("StageItems", "Remove Element"))
+        remove = menu.addAction(QCoreApplication.translate("StageItems", "Delete element"))
 
         chosen = menu.exec(event.screenPos())
         if chosen is rotate_left:

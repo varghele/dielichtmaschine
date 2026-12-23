@@ -745,6 +745,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   same plain header button on the Stage, Timeline and Auto tabs, and every
   delete button in a panel is outlined in red. Filled red is left for STOP.
 
+- **Delete and Remove mean different things.** What is destroyed is deleted
+  (a stage layer, a stage element, a lane); Remove is left for taking
+  something out of a list or a group.
+
 - **Button colours have one meaning.** On the main tabs, green is PLAY,
   filled red is STOP, and the filled orange button is the main action of the
   tab. + LANE is a normal outlined button now, the x that deletes a lane is
