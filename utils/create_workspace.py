@@ -9,6 +9,7 @@ from utils.export_memo import one_export
 from utils.to_xml.setup_to_xml import (create_universe_elements, create_fixture_elements,
                                        create_channels_groups)
 from utils.to_xml.compact import compact
+from utils.to_xml.effects_only import create_effects
 from utils.to_xml.pretty_xml import write_pretty
 from utils.to_xml.shows_to_xml import create_shows
 from utils.to_xml.preset_scenes_to_xml import generate_all_preset_functions, create_master_presets
@@ -37,6 +38,8 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
             - dark_mode: bool - Use dark/black background
             - compact: bool - The same show in a smaller file
               (utils/to_xml/compact.py). Default: off.
+            - effects_only: bool - The effects without the show
+              (utils/to_xml/effects_only.py). Default: off.
             - qlc_target_version: str - Version stamped into <Creator><Version>.
               Cosmetic only; the workspace XML schema is identical between
               QLC+ 4.x and 5.x. Default: "4.14.4".
@@ -117,8 +120,15 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
     compacted = bool((vc_options or {}).get('compact'))
     if compacted:
         export_overrides['written'] = {}
-    function_id_counter = create_shows(engine, config, fixture_id_map, fixture_definitions,
-                                       export_overrides=export_overrides)
+    without_shows = None
+    if (vc_options or {}).get('effects_only'):
+        function_id_counter, without_shows = create_effects(
+            engine, config, fixture_id_map, fixture_definitions,
+            export_overrides)
+    else:
+        function_id_counter = create_shows(
+            engine, config, fixture_id_map, fixture_definitions,
+            export_overrides=export_overrides)
 
     # Collect show function IDs for show buttons
     show_function_ids = {}
@@ -151,6 +161,9 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
                  for f in config.fixtures
                  if (f.universe, f.address) in fixture_id_map},
                 fixture_definitions)
+    if without_shows is not None:
+        without_shows()
+        show_function_ids = {}
 
     # Create VirtualConsole section
     if vc_options and vc_options.get('generate_vc'):

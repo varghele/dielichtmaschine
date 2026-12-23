@@ -1470,7 +1470,8 @@ def generate_unified_sequence_steps(
                         max(b.end_time for b in all_blocks) - start_time)
     loop = None
     # A loop repeats at one tempo, so not across a tempo change.
-    if count > LOOP_ABOVE_STEPS and not (tempo_at and any(
+    if count > (export_overrides or {}).get(
+            'loop_above', LOOP_ABOVE_STEPS) and not (tempo_at and any(
             tempo_at(at)[0] != bpm for at, _hold in timing)):
         loop = find_loop([dimmer_blocks, colour_blocks, movement_blocks,
                           special_blocks], bpm, all_lane_fixtures, total_ms,

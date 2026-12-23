@@ -68,6 +68,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--compact", action="store_true",
         help="the same show in a smaller file (trial)")
+    parser.add_argument(
+        "--effects-only", action="store_true",
+        help="the effects as functions, without the show (trial)")
     return parser
 
 
@@ -130,6 +133,7 @@ def run_export_cli(argv) -> int:
     if args.dark_mode:
         vc_options["dark_mode"] = True
     vc_options["compact"] = args.compact
+    vc_options["effects_only"] = args.effects_only
 
     from utils import user_warnings
     try:

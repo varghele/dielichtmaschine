@@ -115,7 +115,8 @@ def main(workspace, function, seconds, target, *program):
             start = time.monotonic()
             remote.send(f"QLC+API|setFunctionStatus|{function}|1")
             arrivals = {}
-            while time.monotonic() - start < float(seconds):
+            while (time.monotonic() - start < float(seconds)
+                   and process.poll() is None):
                 try:
                     data, _ = node.recvfrom(2048)
                 except socket.timeout:
@@ -123,6 +124,9 @@ def main(workspace, function, seconds, target, *program):
                 if data[8:10] == b"\x00\x50":
                     arrivals.setdefault(data[14] | data[15] << 8, []).append(
                         time.monotonic() - start)
+            if process.poll() is not None:
+                result["ended"] = process.returncode    # minus the signal
+                result["ended_after_s"] = round(time.monotonic() - start, 1)
             memory, after = usage(process.pid)
             gaps = sorted(b - a for times in arrivals.values()
                           for a, b in zip(times, times[1:]) if a > 1)
@@ -143,6 +147,9 @@ def main(workspace, function, seconds, target, *program):
             except OSError:
                 pass
         process.wait()
+    if "ended" in result or "error" in result:
+        with open(os.path.join(home, "qlcplus.log")) as f:
+            result["log"] = f.read()[-400:]
     with open(target, "w") as f:
         json.dump(result, f)
 
