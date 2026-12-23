@@ -350,6 +350,9 @@ class LightBlockWidget(QWidget):
     # Minimum duration for a sublane block created by drag — anything shorter
     # is treated as an accidental mouse slip and rejected.
     MIN_SUBLANE_BLOCK_DURATION = 0.05  # seconds
+    # Shift+drag copies the effect from this distance on (pixels); below it
+    # the press is a click with an unsteady hand.
+    DRAG_COPY_THRESHOLD = 4
     # Hit-test buffer (in pixels) so very narrow sublane blocks remain clickable.
     SUBLANE_HIT_BUFFER = 3
 
@@ -1909,8 +1912,13 @@ class LightBlockWidget(QWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             # Handle shift+drag copy completion
             if self.shift_drag_copying and self.dragging:
-                # Create a copy of the effect at the new position
+                # Create a copy of the effect at the new position. A click
+                # is no drag: the copy would hide the original.
                 new_start_time = self.block.start_time  # Current position after drag
+                travel = abs(event.globalPosition().toPoint().x()
+                             - self.drag_start_pos.x())
+                dragged = (travel >= self.DRAG_COPY_THRESHOLD
+                           and new_start_time != self.drag_start_time)
                 with TIMELINE_EDIT_LOCK:
                     # Reset original block to its starting position
                     self.block.start_time = self.drag_start_time
@@ -1920,7 +1928,7 @@ class LightBlockWidget(QWidget):
                 self.update_position()
 
                 # Create copy at new position via lane widget
-                if hasattr(self.lane_widget, 'paste_effect_at_time'):
+                if dragged and hasattr(self.lane_widget, 'paste_effect_at_time'):
                     from .effect_clipboard import copy_effect
                     copy_effect(self.block)
                     self.lane_widget.paste_effect_at_time(new_start_time)

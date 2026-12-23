@@ -571,6 +571,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Lanes, undo history and a running show stay as they are. A song that the
   timecode chase is playing keeps its old length until it is started again.
 
+- **Shift+click on an effect no longer hides a copy on top of it.** The copy
+  sat exactly over the original and kept playing after the original was moved
+  or deleted; the click also replaced what you had copied. Shift+drag copies
+  as before. If an effect still plays after you delete it, there is such a copy
+  underneath: delete it as well.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

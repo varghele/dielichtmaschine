@@ -207,3 +207,47 @@ class TestLaneTargets:
     def test_zoom_keeps_the_heights(self, two_lanes):
         two_lanes.zoom_slider.setValue(150)
         assert_rows_aligned(two_lanes)
+
+
+class TestShiftDragCopy:
+    """#51: Shift+drag copies an effect, Shift+click does nothing."""
+
+    @pytest.fixture(autouse=True)
+    def clipboard(self):
+        from timeline_ui import effect_clipboard
+        effect_clipboard.clear_clipboard()
+        yield effect_clipboard
+        effect_clipboard.clear_clipboard()
+
+    @pytest.mark.parametrize("snap", [True, False])
+    @pytest.mark.parametrize("dx", [0, 1, -2])
+    def test_click_changes_nothing(
+            self, songs, tab, effect, clipboard, snap, dx):  # noqa: F811
+        """Also off the beat with an unsteady hand, where SNAP alone would
+        move the effect."""
+        if not snap:
+            tab.snap_chip.click()
+        for part in (effect.block, sub_block(effect, "dimmer")):
+            part.start_time += 0.2
+            part.end_time += 0.2
+        effect.update_position()
+        before = effect.block.to_dict()
+        drag(effect, QPoint(effect.width() // 2, 4), dx, SHIFT)
+        assert in_sync(songs) == [1]
+        assert effect.block.to_dict() == before
+        assert songs.undo_stack.count() == 0
+        assert not clipboard.has_clipboard_data()
+
+    def test_drag_copies_and_can_be_undone(
+            self, songs, tab, effect):  # noqa: F811
+        before = effect.block.to_dict()
+        drag(effect, QPoint(effect.width() // 2, 4), 120, SHIFT)
+        assert in_sync(songs) == [2]
+        original, copy = tab.lane_widgets[0].lane.light_blocks
+        assert original.to_dict() == before
+        assert copy.start_time == pytest.approx(4.0)
+        assert copy.colour_blocks[0].start_time == pytest.approx(5.0)
+        songs.undo_action.trigger()
+        assert in_sync(songs) == [1]
+        songs.redo_action.trigger()
+        assert in_sync(songs) == [2]
