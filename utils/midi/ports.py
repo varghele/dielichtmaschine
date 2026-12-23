@@ -6,6 +6,7 @@ then None. Tests use a fake with the same methods.
 
 import logging
 import re
+import time
 from typing import Callable, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,17 @@ def base_name(port_name: str) -> str:
     return re.sub(r"\s+\d+(:\d+)?$", "", port_name)
 
 
+def _names(port) -> List[str]:
+    """The library asks for one name after the other and fails when a port
+    of another program goes away in between."""
+    for _attempt in range(4):
+        try:
+            return port.get_ports()
+        except Exception:
+            time.sleep(0.005)
+    return port.get_ports()
+
+
 class RtMidiPorts:
     def __init__(self, rtmidi):
         self._rtmidi = rtmidi
@@ -32,25 +44,37 @@ class RtMidiPorts:
         return [n for n in names if not n.lower().startswith(_IGNORED)]
 
     def inputs(self) -> List[str]:
-        return self._useful(self._in.get_ports())
+        return self._useful(_names(self._in))
 
     def outputs(self) -> List[str]:
-        return self._useful(self._out.get_ports())
+        return self._useful(_names(self._out))
 
     def open_input(self, name: str, received: Callable[[bytes], None]):
         """Open a port; ``received`` runs on the thread of the library.
         The result has ``close()``."""
-        port = self._rtmidi.MidiIn(name=CLIENT_NAME)
-        port.open_port(port.get_ports().index(name), "in")
+        port = self._open(self._rtmidi.MidiIn, name, "in")
         port.ignore_types(sysex=False)
         port.set_callback(lambda event, _data: received(bytes(event[0])))
         return _Port(port)
 
     def open_output(self, name: str):
         """Open a port; the result has ``send(bytes)`` and ``close()``."""
-        port = self._rtmidi.MidiOut(name=CLIENT_NAME)
-        port.open_port(port.get_ports().index(name), "out")
-        return _Port(port)
+        return _Port(self._open(self._rtmidi.MidiOut, name, "out"))
+
+    @staticmethod
+    def _open(kind, name: str, own_name: str):
+        """The library opens a port by its place in the list. Another
+        program can change that list meanwhile, and then this is some
+        other device: look again after opening."""
+        for _attempt in range(5):
+            port = kind(name=CLIENT_NAME)
+            before = _names(port)
+            place = before.index(name)
+            port.open_port(place, own_name)
+            if _names(port)[:place + 1] == before[:place + 1]:
+                return port
+            _Port(port).close()
+        raise OSError(f"the MIDI ports keep changing: {name}")
 
 
 class _Port:

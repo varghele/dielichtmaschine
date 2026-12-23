@@ -125,7 +125,8 @@ class MidiRuntime(QObject):
             logger.warning("MIDI ports cannot be listed: %s", error)
             return
         found = find_devices(names, self.chosen, self.wanted)
-        self._refused &= set(names)
+        if names != self.port_names:
+            self._refused.clear()       # its other program may be closed
         for key, device in list(self.devices.items()):
             if found.get(key) != device.name:
                 self._close(key)

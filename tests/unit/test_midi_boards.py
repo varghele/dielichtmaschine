@@ -298,12 +298,46 @@ def test_without_midi_the_app_runs(qapp):
     runtime.stop()
 
 
+def test_the_port_list_changes_while_a_port_is_opened():
+    """Another program closes its port between looking up and opening."""
+    lists = [None, ["Synth", "APC"], ["APC"], ["APC"], ["APC"]]
+    opened, closed = [], []
+
+    class Out:
+        def __init__(self, name):
+            pass
+
+        def get_ports(self):
+            names = lists.pop(0)
+            if names is None:
+                raise RuntimeError("error looking for port name!")
+            return names
+
+        def open_port(self, place, _name):
+            opened.append(place)
+
+        def close_port(self):
+            closed.append(self)
+
+        def delete(self):
+            pass
+
+    class Library:
+        MidiIn = MidiOut = Out
+
+    ports = midi_ports.RtMidiPorts(Library)
+    ports.open_output("APC")
+    assert opened == [1, 0] and len(closed) == 1
+
+
 def test_real_ports_of_the_system(qapp, monkeypatch):
     """A board made of virtual ports, over the real MIDI of the system."""
     rtmidi = pytest.importorskip("rtmidi")
     if midi_ports.real_system_ports() is None:
         pytest.skip("no MIDI on this computer")
-    name = "APC mini mk2 APC mini mk2 Contr"
+    # The ports are those of the whole computer: another run of this test
+    # must not find ours.
+    name = f"APC mini mk2 APC mini mk2 Contr {os.getpid()}"
     got = []
     try:
         board_out = rtmidi.MidiOut(name=name)
@@ -314,8 +348,13 @@ def test_real_ports_of_the_system(qapp, monkeypatch):
         pytest.skip(f"no virtual ports: {error}")
     board_in.ignore_types(sysex=False)
     board_in.set_callback(lambda event, _d: got.append(bytes(event[0])))
-    monkeypatch.setattr(midi_ports, "system_ports",
-                        midi_ports.real_system_ports)
+
+    class OurPorts(midi_ports.RtMidiPorts):
+        @staticmethod
+        def _useful(names):
+            return [n for n in names if str(os.getpid()) in n]
+
+    monkeypatch.setattr(midi_ports, "system_ports", lambda: OurPorts(rtmidi))
     runtime = MidiRuntime()
     heard = Heard(runtime)
 
@@ -324,11 +363,11 @@ def test_real_ports_of_the_system(qapp, monkeypatch):
         while not condition() and time.monotonic() < end:
             qapp.processEvents()
             time.sleep(0.005)
-        assert condition()
+        assert condition(), (got, heard.log, list(runtime.devices))
 
     try:
         runtime.start()
-        assert APC in runtime.devices
+        wait(lambda: APC in runtime.devices)
         board_out.send_message([0x90, 7, 127])
         wait(lambda: (APC, b"\x90\x07\x7f") in heard.log)
         sysex = bytes((0xF0, 0x47, 0x7F, 0x4F, 0x24, 0, 8, 0, 0, 1, 127, 0,
