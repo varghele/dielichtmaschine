@@ -537,6 +537,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   changes the export of songs with strobe blocks (2 of 5 demo shows, only
   their strobe sequences; the 5 demo rigs are identical).
 
+- **Exported blocks change when their parts do.** Inside one effect, a second
+  colour under a static dimmer was missing from the QLC+ export and came late
+  under slow dimmer effects, a short movement in a long effect moved in coarse
+  jumps, and an effect that starts between two milliseconds (common away from
+  120 BPM) began with one dark step. Steps now begin where a block begins or
+  ends, and a movement is as smooth as in an effect of its own length. The 5
+  demo rigs and 5 demo shows export as before: their effects have one block
+  per row, as long as the effect.
+
 - **Master effects and scenes in the QLC+ export handle fixtures in two
   groups.** A fixture that is also in a second group was written twice, with
   two different values: Ping Pong and Random Stroke skipped it and chased a

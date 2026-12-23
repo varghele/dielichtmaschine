@@ -1,6 +1,7 @@
 # unified_sequence.py
 # Functions for creating unified QLC+ sequences that combine all effect types
 
+import bisect
 import logging
 import math
 import xml.etree.ElementTree as ET
@@ -76,8 +77,9 @@ def _time_range(blocks: List) -> Tuple[float, int]:
 
 
 def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
-                total_duration_ms: int) -> int:
-    """How many steps the fastest effect needs over the whole time range."""
+                total_duration_ms: int, duration: float) -> int:
+    """How many steps the fastest effect needs over the whole time range
+    (``duration`` in seconds; the steps are equally long)."""
     # Determine the step resolution based on the fastest effect
     # Movement effects need ~24 steps/second for smooth motion
     # Dimmer effects typically need 1-8 steps per beat
@@ -87,10 +89,9 @@ def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
     # Calculate steps needed for movement effects (highest resolution)
     movement_steps_needed = 0
     for block in movement_blocks:
-        block_duration = block.end_time - block.start_time
         if block.effect_type != "static":
             # Dynamic movement needs many steps
-            movement_steps_needed = max(movement_steps_needed, int(block_duration * MAX_STEPS_PER_SECOND))
+            movement_steps_needed = max(movement_steps_needed, int(duration * MAX_STEPS_PER_SECOND))
         else:
             # Static movement only needs 1 step
             movement_steps_needed = max(movement_steps_needed, 1)
@@ -106,8 +107,8 @@ def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
 
         # Calculate the step interval needed for this effect type
         if block.effect_type == "static":
-            # Static effects only need steps at block boundaries
-            # We'll handle this with block boundary detection below
+            # Static effects only need steps where a block begins or
+            # ends (_cut_at_block_edges)
             pass
         elif block.effect_type == "strobe":
             # One step per on and off phase. The strobe counts in seconds
@@ -208,8 +209,9 @@ def calculate_unified_step_grid(
     if total_duration_ms <= 0:
         return [], 0
 
-    total_steps = _step_count(dimmer_blocks, movement_blocks, bpm,
-                              total_duration_ms)
+    total_steps = _step_count(
+        dimmer_blocks, movement_blocks, bpm, total_duration_ms,
+        max(b.end_time for b in all_blocks) - start_time)
 
     # Calculate step duration
     step_duration_ms = total_duration_ms // total_steps
@@ -987,6 +989,36 @@ def _exact_timing(start_time: float, time_ms: float, length_ms: int,
              edges[i + 1] - edges[i]) for i in range(count)]
 
 
+def _cut_at_block_edges(timing: List[Tuple[float, int]], start_time: float,
+                        blocks: List) -> List[Tuple[float, int]]:
+    """Let a step begin where a block begins or ends. Steps are only as
+    short as the effects need, so a second colour under a static dimmer
+    would come late or not at all. An edge that would leave a step under
+    the minimum moves the nearest step instead, or, between short steps,
+    waits for the next one."""
+    samples = [sample for sample, _hold in timing]
+    begins = [0]
+    for _sample, hold in timing:
+        begins.append(begins[-1] + hold)          # the last one is the end
+    for edge in sorted({t for b in blocks for t in (b.start_time, b.end_time)}):
+        at = round((edge - start_time) * 1000)
+        if not 0 < at < begins[-1]:
+            continue
+        i = bisect.bisect_right(begins, at) - 1
+        before, after = at - begins[i], begins[i + 1] - at
+        if before == 0:
+            samples[i] = max(samples[i], edge)
+        elif min(before, after) >= MIN_STEP_DURATION_MS:
+            begins.insert(i + 1, at)
+            samples.insert(i + 1, edge)
+        elif before < MIN_STEP_DURATION_MS <= after and i > 0:
+            begins[i], samples[i] = at, edge
+        elif after < MIN_STEP_DURATION_MS <= before and i + 1 < len(samples):
+            begins[i + 1], samples[i + 1] = at, edge
+    return [(sample, begins[i + 1] - begins[i])
+            for i, sample in enumerate(samples)]
+
+
 def generate_unified_sequence_steps(
     fixtures: List,
     fixture_id_map: Dict,
@@ -1041,11 +1073,15 @@ def generate_unified_sequence_steps(
         logger.debug(f"        [unified_sequence] Returning empty - no step times calculated")
         return [], False
 
-    # (time to sample at, length in ms) of every step
-    timing = [(t / 1000.0, step_duration_ms) for t in step_times_ms]
     all_blocks = dimmer_blocks + colour_blocks + movement_blocks + special_blocks
     start_time, total_ms = _time_range(all_blocks)
-    count = _step_count(dimmer_blocks, movement_blocks, bpm, total_ms)
+
+    # (time to sample at, length in ms) of every step
+    # (a start between two milliseconds is rounded down: still dark)
+    timing = [(max(t / 1000.0, start_time), step_duration_ms)
+              for t in step_times_ms]
+    count = _step_count(dimmer_blocks, movement_blocks, bpm, total_ms,
+                        max(b.end_time for b in all_blocks) - start_time)
     loop = None
     if count > LOOP_ABOVE_STEPS:
         loop = find_loop([dimmer_blocks, colour_blocks, movement_blocks,
@@ -1058,6 +1094,8 @@ def generate_unified_sequence_steps(
         # One step per phase leaves no room for rounding: steps of a
         # whole number of milliseconds slip against the strobe.
         timing = _exact_timing(start_time, total_ms, total_ms, count)
+    if loop is None:
+        timing = _cut_at_block_edges(timing, start_time, all_blocks)
 
     total_steps = len(timing)
     steps = []

@@ -198,6 +198,56 @@ def test_blocks_that_change_underway_are_written_out(tmp_path):
     assert levels == [255, 0] * 1024
 
 
+@pytest.mark.parametrize("effect, late_ms", [
+    ("static", 0), ("pulse", 0), ("stroke", 42), ("strobe", 0)])
+@pytest.mark.parametrize("start", [0.0, 1.0 / 3.0])
+def test_a_colour_begins_and_ends_on_time(tmp_path, effect, late_ms, start):
+    """Under any dimmer, also one that needs few steps or none, and at any
+    start: no step may span the change."""
+    colours = [ColourBlock(start_time=start, end_time=start + 3.01, red=255.0),
+               ColourBlock(start_time=start + 3.01, end_time=start + 7.09,
+                           blue=255.0)]
+    playback, config, movers, fixture = play(
+        tmp_path, 120.0, start, 10.0, colour_blocks=colours,
+        dimmer_blocks=[dimmer(effect, "1", start, 10.0)])
+    looks = [playback.at(ms)[1].get((fixture, 7), 0)
+             for ms in range(0, playback.length)]
+    first, second, off = looks[0], looks[5000], looks[8000]
+    assert len({first, second, off}) == 3
+    for edge, before, after in ((3010, first, second), (7090, second, off)):
+        assert looks[edge - 45] == before
+        assert looks[edge + late_ms + 1] == after
+    assert min(hold for _, hold in holds(playback)) >= 40
+
+
+def holds(playback):
+    ends = [begin for begin, _ in playback.steps[1:]] + [playback.pass_ms]
+    return [(begin, end - begin)
+            for (begin, _), end in zip(playback.steps, ends)]
+
+
+def test_a_short_movement_in_a_long_block_runs_smoothly(tmp_path):
+    moves = MovementBlock(start_time=0.0, end_time=2.0, effect_type="circle",
+                          effect_speed="4", pan_amplitude=40.0,
+                          tilt_amplitude=40.0)
+    playback, _, _, _ = play(
+        tmp_path, 120.0, 0.0, 20.0, movement_blocks=[moves],
+        dimmer_blocks=[dimmer("static", "1", 0.0, 20.0)])
+    moving = [hold for begin, hold in holds(playback) if begin < 1900]
+    assert max(moving) <= 42
+    # and nothing is spent on the time after it
+    assert len(playback.steps) <= 50
+
+
+@pytest.mark.parametrize("start", [1.0 / 3.0, 2.0006])
+def test_a_block_begins_lit(tmp_path, start):
+    """A start between two milliseconds gave one dark step."""
+    playback, _, _, fixture = play(
+        tmp_path, 90.0, start, 4.0, dimmer_blocks=[
+            dimmer("pulse", "1", start, 4.0)])
+    assert playback.steps[0][1].get((fixture, DIMMER), 0) > 0
+
+
 @pytest.mark.parametrize("bpm", [93.0, 120.0])
 def test_a_strobe_faster_than_the_steps_still_flickers(tmp_path, bpm):
     """Speed 16 is 32 Hz; QLC+ steps end at 25 per second."""

@@ -90,6 +90,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #55 done, `fix(timeline): the effect dialogs keep typed fractions`. One helper, `timeline_ui/slider_link.py::link_slider`, links every slider with a decimal field; the slider no longer writes its rounded step back. Tests: `tests/e2e/test_timeline_editing.py::TestFractionsInTheBlockDialogs`.
 - 2026-12-23: #39 review, `fix(autogen): a part without a name does not stop the generator`. The section type was the first word of the name. Tests: `tests/unit/test_autogen_sections.py::TestStructureTabFlow::test_a_part_without_a_name`.
 - 2026-12-23: #35 review, `fix(export): the pause show plays a fixture in two groups once`. One lane per group gave a shared mover two tracks with different movements; a lane now targets the fixtures whose primary group it is. Hashes: 5 of 5 demo rigs and 5 of 5 demo shows identical. Tests: `tests/e2e/test_workspace_export.py::TestPauseShow::test_a_fixture_in_two_groups_plays_once`.
+- 2026-12-23: #31 review, `fix(export): the steps of a sequence follow the blocks inside it`. Three more ways for a step to be too long for its effect: no step began at a block edge (`_cut_at_block_edges`), the movement resolution was spread over the whole effect, and the first sample could lie before the start. Hashes: 5 of 5 demo rigs and 5 of 5 demo shows identical. Tests: `tests/unit/test_long_effect_export.py::test_a_colour_begins_and_ends_on_time`, `::test_a_short_movement_in_a_long_block_runs_smoothly`, `::test_a_block_begins_lit`.
 
 ## high (20)
 
