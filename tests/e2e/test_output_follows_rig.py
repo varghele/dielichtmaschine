@@ -1241,3 +1241,50 @@ class TestDeletedUniverse:
         tab.insp_universe.setValue(2)
         assert set(rig.config.universes) == {1, 2}
         assert wait_for(lambda: wire.value(11, universe=1) == 255)
+
+    @pytest.mark.parametrize("emptied_by", ["delete", "import"])
+    def test_without_its_fixtures_it_is_a_number_like_any_other(
+            self, rig, wire, monkeypatch, tmp_path, emptied_by):
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+
+        from utils.fixture_io import write_fixture_list_json
+        rig.artnet_toggle_btn.click()
+        self._delete(rig)
+        goto_tab(rig, TAB_FIXTURES)
+        tab = rig.fixtures_tab
+        if emptied_by == "delete":
+            tab.table.selectRow(1)
+            tab.remove_btn.click()
+            tab.table.selectRow(0)
+            tab.insp_universe.setValue(2)
+            address = 1
+        else:
+            # Another rig that uses the number replaces this one.
+            path = str(tmp_path / "rig.json")
+            write_fixture_list_json(
+                path, make_config([par("New", 21, universe=2)]))
+            monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                                lambda *a, **k: (path, ""))
+            monkeypatch.setattr(QMessageBox, "information",
+                                lambda *a, **k: None)
+            monkeypatch.setattr(QMessageBox, "exec", lambda *a: 0)
+            monkeypatch.setattr(QMessageBox, "clickedButton", lambda box: next(
+                b for b in box.buttons() if b.text() == "Replace"))
+            rig.import_fixture_list_file()
+            address = 21
+        assert 2 in rig.config.universes
+        assert wait_for(lambda: wire.value(address, universe=1) == 255)
+
+    @pytest.mark.parametrize("row", [0, 85])
+    def test_a_duplicate_is_patched_past_it(self, rig, wire, row):
+        """Of a fixture on a full universe before it, or of one on it."""
+        open_config(rig, make_config(
+            [par(f"P{i}", 1 + 6 * i) for i in range(85)]
+            + [par("X", 11, universe=2)]))
+        self._delete(rig)
+        goto_tab(rig, TAB_FIXTURES)
+        rig.fixtures_tab.table.selectRow(row)
+        rig.fixtures_tab.duplicate_btn.click()
+        assert rig.config.fixtures[-1].universe == 3
+        goto_tab(rig, 0)
+        assert 2 not in rig.config.universes

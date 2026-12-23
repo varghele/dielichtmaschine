@@ -2168,6 +2168,7 @@ class FixturesTab(BaseTab):
             return
         self.config.fixtures.pop(row)
         self._update_groups()
+        self.config.ensure_universes_for_fixtures()
         self.update_from_config(force=True)
         self._notify_main_window()
 
@@ -2183,6 +2184,8 @@ class FixturesTab(BaseTab):
             Tuple of (universe, address) for the next free slot
         """
         max_address = 512
+        while universe in self.config.dark_universes():
+            universe += 1       # it would have no output
 
         # Collect all used address ranges in this universe
         used_ranges = []

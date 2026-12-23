@@ -463,6 +463,7 @@ def apply_fixture_list(config, fixtures: List[Fixture],
         config.fixtures = []
         config.groups = {}
         config.stage_layers = []
+        config.removed_universes = []   # nothing is left on them
 
     existing_names = {f.name for f in config.fixtures}
     for fixture in fixtures:
