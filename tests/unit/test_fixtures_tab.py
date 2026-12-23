@@ -467,6 +467,24 @@ def test_create_group_persists_while_empty(qapp, sample_configuration):
         tab.deleteLater()
 
 
+def test_an_imported_group_colour_wins_over_the_remembered_one(
+        qapp, sample_configuration):
+    """Import Fixture List > Replace with a rig whose group has the same
+    name: the tab used to paint and save its old colour."""
+    from config.models import FixtureGroup
+    from utils.fixture_io import apply_fixture_list
+    tab = _make_tab(qapp, sample_configuration)
+    try:
+        fixtures = list(sample_configuration.fixtures)
+        apply_fixture_list(sample_configuration, fixtures,
+                           {"TestGroup": {"color": "#123456"}}, replace=True)
+        tab.update_from_config(force=True)
+        group = sample_configuration.groups["TestGroup"]
+        assert isinstance(group, FixtureGroup) and group.color == "#123456"
+    finally:
+        tab.deleteLater()
+
+
 def test_group_add_button_exists(qapp, sample_configuration):
     from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
 

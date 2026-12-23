@@ -365,6 +365,11 @@ class TestApplyFixtureList:
         assert front.lighting_role == "key"
         assert len(front.fixtures) == 4
 
+    def test_append_keeps_groups_that_wait_for_fixtures(self, rig_config):
+        rig_config.groups["Later"] = FixtureGroup("Later", [])
+        apply_fixture_list(rig_config, [make_fixture("New 1", group="Rear")])
+        assert sorted(rig_config.groups) == ["Front", "Later", "Rear"]
+
     def test_append_to_empty_config(self):
         config = Configuration()
         apply_fixture_list(config, [make_fixture("A", group="G")], replace=False)

@@ -102,9 +102,7 @@ HEX_ALLOWLIST = {
     # The group palette, and the "no colour set" group default.
     "gui/tabs/fixtures_tab.py": {
         **_in("GROUP_PALETTE", *DATA_PALETTE),
-        **_in("FixturesTab._ensure_group_color", "#808080"),
-        **_in("FixturesTab._update_groups", "#808080"),
-        **_in("FixturesTab._update_groups.build_group", "#808080")},
+        **_in("FixturesTab._ensure_group_color", "#808080")},
     "gui/tabs/structure_tab.py": {
         **_in("SONG_COLOR_PALETTE", *DATA_PALETTE),
         # ColorButton: its default colour, and the black/white contrast

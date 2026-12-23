@@ -97,9 +97,11 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
                 ensure_midi_device_in_config(config, config.pause_show.trigger_device)
 
     # Create Shows using Configuration data and collect show function IDs
-    export_overrides = {}
-    if vc_options and 'group_intensities' in vc_options:
-        export_overrides['group_intensities'] = vc_options['group_intensities']
+    # Without values from the options dialog (CLI) the project's own count.
+    export_overrides = {'group_intensities': (vc_options or {}).get(
+        'group_intensities',
+        {name: group.export_intensity
+         for name, group in config.groups.items()})}
     function_id_counter = create_shows(engine, config, fixture_id_map, fixture_definitions,
                                        export_overrides=export_overrides)
 

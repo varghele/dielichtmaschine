@@ -410,9 +410,6 @@ class FixturesTab(BaseTab):
         self.color_index = 0
         self.predefined_colors = [QtGui.QColor(c) for c in GROUP_PALETTE]
         self.existing_groups = set()
-        # Groups created via the panel's "+" that no fixture references
-        # yet; _update_groups preserves them instead of dropping them.
-        self._manual_groups = set()
         # Groups-panel selection (independent of the table selection).
         self._selected_group = None
         # (manufacturer, model) -> legacy definition dict or None.
@@ -433,6 +430,20 @@ class FixturesTab(BaseTab):
         self._notify_timer.setSingleShot(True)
         self._notify_timer.setInterval(400)
         self._notify_timer.timeout.connect(self._notify_main_window)
+
+    @property
+    def config(self) -> Configuration:
+        return self._config
+
+    @config.setter
+    def config(self, config: Configuration):
+        """Another project: nothing remembered about the previous one's
+        groups may reach it."""
+        if config is not getattr(self, "_config", None):
+            self.group_colors = {}
+            self.color_index = 0
+            self._selected_group = None
+        self._config = config
 
     # ------------------------------------------------------------------
     # Tab lifecycle
@@ -1058,13 +1069,15 @@ class FixturesTab(BaseTab):
         groups take the next unused palette color. The chosen color is
         written back to the config group so every tab agrees.
         """
-        color = self.group_colors.get(group_name)
-        if color is None:
-            group = self.config.groups.get(group_name)
-            saved = getattr(group, "color", None) if group else None
-            if saved and saved != "#808080" and QtGui.QColor(saved).isValid():
-                color = QtGui.QColor(saved)
-            else:
+        group = self.config.groups.get(group_name)
+        saved = getattr(group, "color", None) if group else None
+        if saved and saved != "#808080" and QtGui.QColor(saved).isValid():
+            # Also over a remembered one: an import may bring its own.
+            color = QtGui.QColor(saved)
+            self.group_colors[group_name] = color
+        else:
+            color = self.group_colors.get(group_name)
+            if color is None:
                 used = {c.name() for c in self.group_colors.values()}
                 for _ in range(len(self.predefined_colors)):
                     candidate = self.predefined_colors[
@@ -1078,7 +1091,6 @@ class FixturesTab(BaseTab):
                         self.color_index % len(self.predefined_colors)]
                     self.color_index += 1
             self.group_colors[group_name] = color
-        group = self.config.groups.get(group_name)
         if group is not None:
             group.color = color.name()
         return color.name()
@@ -1254,7 +1266,6 @@ class FixturesTab(BaseTab):
             # topology decision); imported/derived groups stay manual.
             self.config.groups[name] = FixtureGroup(
                 name, [], lighting_role=role, order_mode="spatial")
-            self._manual_groups.add(name)
             self._ensure_group_color(name)
         elif role:
             self.config.groups[name].lighting_role = role
@@ -1266,61 +1277,34 @@ class FixturesTab(BaseTab):
         self._notify_main_window()
 
     def _update_groups(self):
-        """Rebuild groups from fixtures, preserving colors, orientation
-        defaults and lighting roles. Panel-created empty groups survive
-        until a fixture joins them."""
-        existing_props = {
-            name: {
-                'color': getattr(group, 'color', '#808080'),
-                'default_mounting': getattr(group, 'default_mounting', 'hanging'),
-                'default_yaw': getattr(group, 'default_yaw', 0.0),
-                'default_pitch': getattr(group, 'default_pitch', 0.0),
-                'default_roll': getattr(group, 'default_roll', 0.0),
-                'default_z_height': getattr(group, 'default_z_height', 3.0),
-                'lighting_role': getattr(group, 'lighting_role', ''),
-                # Topology survives the rebuild: the LIVE order (list
-                # as-is) is the truth, not the possibly-stale snapshot.
-                'fixture_order': [f.name for f in group.fixtures],
-                'order_mode': getattr(group, 'order_mode', 'manual'),
-            }
-            for name, group in self.config.groups.items()
-        }
-
-        def build_group(name):
-            props = existing_props.get(name, {})
-            return FixtureGroup(
-                name,
-                [],
-                color=props.get('color', '#808080'),
-                default_mounting=props.get('default_mounting', 'hanging'),
-                default_yaw=props.get('default_yaw', 0.0),
-                default_pitch=props.get('default_pitch', 0.0),
-                default_roll=props.get('default_roll', 0.0),
-                default_z_height=props.get('default_z_height', 3.0),
-                lighting_role=props.get('lighting_role', ''),
-                fixture_order=props.get('fixture_order', []),
-                order_mode=props.get('order_mode', 'manual'),
-            )
-
-        self.config.groups = {}
+        """Rebuild the groups' members from the fixtures. The group
+        objects stay, so none of their settings can be forgotten. A group
+        whose last fixture left is dropped; one that was empty before
+        (just created, or loaded that way) stays until it is deleted."""
+        members = {}
         for fixture in self.config.fixtures:
             # Full membership: a fixture appears in EVERY group it lists
             # (multi-group plan stage 1), not just its primary one.
             for group_name in fixture.groups:
-                if group_name not in self.config.groups:
-                    self.config.groups[group_name] = build_group(group_name)
-                self.config.groups[group_name].fixtures.append(fixture)
-        # Re-establish each group's canonical order (manual: preserved
-        # order with newcomers appended; spatial: re-sorted).
-        for group in self.config.groups.values():
-            group.apply_fixture_order()
+                members.setdefault(group_name, []).append(fixture)
 
-        for name in list(self._manual_groups):
-            if name in self.config.groups:
-                if self.config.groups[name].fixtures:
-                    self._manual_groups.discard(name)
-            else:
-                self.config.groups[name] = build_group(name)
+        groups = {}
+        for name, fixtures in members.items():
+            group = self.config.groups.get(name) or FixtureGroup(name, [])
+            # The LIVE order (list as-is) is the truth, not the
+            # possibly-stale snapshot; newcomers go to the end.
+            order = {id(f): i for i, f in enumerate(group.fixtures)}
+            fixtures.sort(key=lambda f: order.get(id(f), len(order)))
+            if set(order) != {id(f) for f in fixtures}:
+                group.capabilities = None   # detected for other members
+            group.fixtures = fixtures
+            group.fixture_order = [f.name for f in fixtures]
+            group.apply_fixture_order()     # spatial groups re-sort
+            groups[name] = group
+        for name, group in self.config.groups.items():
+            if not group.fixtures:
+                groups.setdefault(name, group)
+        self.config.groups = groups
 
         self.existing_groups = set(self.config.groups.keys())
 
@@ -1888,7 +1872,6 @@ class FixturesTab(BaseTab):
         for fixture in self.config.fixtures:
             if name in fixture.groups:
                 fixture.groups[:] = [g for g in fixture.groups if g != name]
-        self._manual_groups.discard(name)
         self.config.groups.pop(name, None)
         self.group_colors.pop(name, None)
         if self._selected_group == name:

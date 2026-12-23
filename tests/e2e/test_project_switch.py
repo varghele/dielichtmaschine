@@ -1,0 +1,136 @@
+"""What opening a project leaves behind: nothing of the previous one, and
+no unsaved changes (code review 2026-12: #11, #70, #72, #71), driven
+through the real MainWindow.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+
+import pytest
+import yaml
+
+from config.models import Configuration, Fixture, FixtureGroup, FixtureMode, \
+    Universe
+from tests.e2e.conftest import (PAR_MFR, PAR_MODE_6CH, PAR_MODEL,
+                                TAB_FIXTURES, goto_tab, project_path)
+from tests.e2e.test_project_file_safety import save
+
+
+def open_project(window, path):
+    """File > Open Project, after the file dialog."""
+    window._pending_config_path = str(path)
+    window._do_load_configuration()
+    assert window.config_path == str(path)
+
+
+def par(name, address, *groups, **kw):
+    return Fixture(universe=1, address=address, manufacturer=PAR_MFR,
+                   model=PAR_MODEL, name=name, groups=list(groups),
+                   current_mode=PAR_MODE_6CH,
+                   available_modes=[FixtureMode(name=PAR_MODE_6CH,
+                                                channels=6)], **kw)
+
+
+def write_rig(path, colour, *empty_groups, **group_kw):
+    pars = [par("P1", 1, "Front"), par("P2", 7, "Front", x=2.0)]
+    config = Configuration(
+        fixtures=pars,
+        groups={"Front": FixtureGroup("Front", list(pars), color=colour,
+                                      **group_kw),
+                **{name: FixtureGroup(name, [], color="#abcdef")
+                   for name in empty_groups}},
+        universes={1: Universe(id=1, name="U", output={})})
+    path.parent.mkdir(exist_ok=True)
+    config.save(str(path))
+    return path
+
+
+def raw(path):
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+class TestNothingLeaksIntoTheNextProject:
+    def test_group_colours_and_empty_groups(self, main_window, tmp_path,
+                                            message_boxes):
+        a = write_rig(tmp_path / "a" / "a.lms", "#4477cc")
+        b = write_rig(tmp_path / "b" / "b.lms", "#123456", "Later")
+        open_project(main_window, a)
+        goto_tab(main_window, TAB_FIXTURES)
+        main_window.fixtures_tab._create_group("OnlyInA", "accent")
+        open_project(main_window, b)
+        saved = save(main_window, message_boxes)
+        assert {name: g.color for name, g in saved.groups.items()} == {
+            "Front": "#123456", "Later": "#abcdef"}
+
+        # A group made here gets the first free colour, whatever A used.
+        main_window.fixtures_tab._create_group("New")
+        assert main_window.config.groups["New"].color == \
+            main_window.fixtures_tab.predefined_colors[0].name()
+
+    @pytest.mark.parametrize("name", ["theatre_static", "festival_mainstage"])
+    def test_saved_as_if_it_was_opened_first(self, main_window, tmp_path,
+                                             message_boxes, name):
+        for folder in ("first", "second"):
+            shutil.copytree(project_path("demos/shows"), tmp_path / folder)
+
+        def visit_and_save(folder):
+            open_project(main_window, tmp_path / folder / f"{name}.lms")
+            for index in range(7):
+                goto_tab(main_window, index)
+            save(main_window, message_boxes)
+            return raw(main_window.config_path)
+        first = visit_and_save("first")
+        open_project(main_window, tmp_path / "first" / "club_band.lms")
+        for index in range(7):
+            goto_tab(main_window, index)
+        main_window.fixtures_tab._create_group("Leak")
+        assert visit_and_save("second") == first
+
+
+class TestExportIntensity:
+    def test_it_survives_group_edits_save_and_reopen(
+            self, main_window, tmp_path, dialogs, message_boxes):
+        path = write_rig(tmp_path / "p" / "p.lms", "#4477cc")
+        open_project(main_window, path)
+
+        def set_120(dialog):
+            dialog._group_spinboxes["Front"].setValue(120)
+            return 1
+        dialogs.on("WorkspaceOptionsDialog", set_120)
+        import gui.gui
+        exported = []
+        with pytest.MonkeyPatch.context() as m:
+            m.setattr(gui.gui, "create_qlc_workspace",
+                      lambda config, options: exported.append(
+                          options["group_intensities"]))
+            message_boxes.expect("Success")
+            main_window.create_workspace()
+        assert exported == [{"Front": 120}]
+
+        goto_tab(main_window, TAB_FIXTURES)
+        tab = main_window.fixtures_tab
+        tab.table.selectRow(1)
+        tab._assign_selected_to_group("Side")
+        tab.duplicate_btn.click()
+        saved = save(main_window, message_boxes)
+        assert saved.groups["Front"].export_intensity == 120
+        open_project(main_window, path)
+        assert main_window.config.groups["Front"].export_intensity == 120
+
+    def test_the_command_line_export_uses_it(self, tmp_path):
+        """It only knows the project file, not the options dialog."""
+        from utils.export_cli import run_export_cli
+        source = Configuration.load(project_path(
+            "demos/shows/theatre_static.lms"))
+
+        def export(intensity):
+            for group in source.groups.values():
+                group.export_intensity = intensity
+            source.write_copy(str(tmp_path / "p.lms"))
+            out = tmp_path / f"{intensity}.qxw"
+            assert run_export_cli([str(tmp_path / "p.lms"),
+                                   "--out", str(out)]) == 0
+            return out.read_bytes()
+        assert export(255) != export(120)

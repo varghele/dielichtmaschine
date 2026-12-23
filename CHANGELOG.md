@@ -371,6 +371,19 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Import Shows from Config lists .lms projects.** The file dialog offered
   only .yaml and .yml.
 
+- **Max export intensity stays set.** The value per group from the QLC+ export
+  dialog was put back to 255 by every save, export and group edit. It is kept
+  now, and `lichtmaschine export` on the command line uses it too. If you set
+  such a value and it was lost, set it once more. Exports of projects that
+  never set it do not change (the demo rigs and shows are byte-identical).
+- **Opening another project no longer mixes in the previous one's groups.** A
+  group with the same name took over the colour of the project that was open
+  before, and empty groups made there appeared in the new project; saving
+  wrote both into its file. Empty groups that belong to the project now stay
+  when it is saved, until you delete them, and Import Fixture List keeps them
+  when adding to the rig. A group colour in an imported JSON rig is used, also
+  when the replaced rig had a group of that name.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
