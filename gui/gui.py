@@ -833,7 +833,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def _rebind_tabs_to_config(self):
         """Point every tab and 3D preview at the current self.config and
         refresh them. The one config-rebind ladder (used by file load and
-        by crash recovery) - add new tabs here, nowhere else."""
+        by crash recovery) - add new tabs here, nowhere else.
+
+        Whatever drove the old rig stops first and the rig goes dark;
+        an OUTPUT that was on comes back on with the new one."""
+        output_was_on = self._stop_output_for_rebind()
         self._preload_fixture_definitions()
 
         self.config_tab.config = self.config
@@ -864,6 +868,33 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         # Repaint all three embedded 3D previews with the new fixture set.
         self.on_visualizer_config_changed()
+
+        self._rebind_output(output_was_on)
+
+    def _stop_output_for_rebind(self) -> bool:
+        """Stop the chase, the show and Auto, and black the old rig out
+        at the addresses and node it was driven on. Returns whether the
+        OUTPUT switch was on."""
+        self.disarm_ltc_chase()
+        output_was_on = self.shows_tab.release_output()
+        self.auto_tab.stop_engine()
+        arbiter = getattr(self, "_output_arbiter", None)
+        if arbiter is not None and arbiter.running:
+            arbiter.stop(blackout=True)
+        return output_was_on
+
+    def _rebind_output(self, switch_on: bool) -> None:
+        arbiter = getattr(self, "_output_arbiter", None)
+        if arbiter is None:
+            return
+        # Same names or addresses, but other fixture objects.
+        self._output_rig = None
+        arbiter.forget_universes()
+        self.output_arbiter()       # node, universes and channel maps
+        self.sync_output_rig()
+        if switch_on:
+            self.shows_tab.toggle_artnet()
+        self._update_toolbar_status()
 
     def _clear_autosave(self):
         """Drop the crash-recovery backup (and the pointer to it) after a

@@ -371,6 +371,13 @@ class OutputArbiter:
         if retired and self.running:
             self._send_blackout(retired)
 
+    def forget_universes(self) -> None:
+        """Drop every universe learned so far (another project was
+        opened; the loop is stopped and the old rig dark)."""
+        with self._lock:
+            self._universes = set()
+            self._universe_mapping = {}
+
     def _wire_universes(self) -> set:
         """The ArtNet universes the loop sends to."""
         with self._lock:

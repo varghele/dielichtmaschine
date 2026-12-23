@@ -264,6 +264,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   paused, and channels that are no longer patched go dark. Typing an address
   takes effect shortly after the last key, so 4 and 40 are not lit on the
   way to 400.
+- **Opening another project hands the DMX output over to it.** After the first
+  PLAY the output stayed on the old project's patch until the app was
+  restarted, so the new show never reached the rig. Opening, recovering or
+  importing a project now stops the running show, Auto mode and an armed
+  timecode chase, and the old rig goes dark. If OUTPUT was on it stays on
+  and the new rig shows its idle look; if it was off it stays off.
 
 ### Removed
 

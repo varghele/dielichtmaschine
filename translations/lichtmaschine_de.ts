@@ -273,7 +273,7 @@
       <translation>Farb-Override: Farbton wählen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2237" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2250" />
       <location filename="..\gui\tabs\auto_tab.py" line="360" />
       <source>Colour override {0}</source>
       <translation>Farb-Override {0}</translation>
@@ -299,7 +299,7 @@
       <translation>Ebenen-Bias · vorne · mitte · hinten</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2101" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2114" />
       <location filename="..\gui\tabs\auto_tab.py" line="700" />
       <source>Engine stopped</source>
       <translation>Engine gestoppt</translation>
@@ -491,13 +491,13 @@
       <translation>Max. Geschwindigkeit:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2255" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2268" />
       <location filename="..\gui\tabs\auto_tab.py" line="1177" />
       <source>OFF</source>
       <translation>AUS</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2257" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2270" />
       <location filename="..\gui\tabs\auto_tab.py" line="1178" />
       <source>{0}°/s</source>
       <translation>{0}°/s</translation>
@@ -523,108 +523,108 @@
       <translation>{0}: gesperrt auf {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1779" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1788" />
       <source>No device</source>
       <translation>Kein Gerät</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1883" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1892" />
       <source>Invalid universe mapping</source>
       <translation>Ungültige Universum-Zuordnung</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1884" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1893" />
       <source>ArtNet universe must be an integer. The previous mapping has been kept until you fix the bad row.</source>
       <translation>Das ArtNet-Universum muss eine ganze Zahl sein. Die bisherige Zuordnung bleibt erhalten, bis die fehlerhafte Zeile korrigiert ist.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1905" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1914" />
       <source>No fixture groups</source>
       <translation>Keine Fixture-Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1906" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1915" />
       <source>Auto mode needs at least one fixture group. Add fixtures in the Fixtures tab and assign them to groups before starting.</source>
       <translation>Der Auto-Modus braucht mindestens eine Fixture-Gruppe. Vor dem Start Fixtures im Tab Fixtures anlegen und Gruppen zuweisen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1914" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1923" />
       <source>No universes configured</source>
       <translation>Keine Universen konfiguriert</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1915" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1924" />
       <source>Auto mode has nothing to send DMX to. Configure at least one universe in the Configuration tab before starting.</source>
       <translation>Der Auto-Modus hat kein Ziel für DMX. Vor dem Start mindestens ein Universum im Tab Konfiguration einrichten.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1923" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1932" />
       <source>No fixture definitions</source>
       <translation>Keine Fixture-Definitionen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1924" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1933" />
       <source>QLC+ fixture definitions could not be loaded for the configured fixtures. Check that the QXF files for each fixture's manufacturer/model are reachable.</source>
       <translation>Die QLC+-Fixture-Definitionen für die konfigurierten Fixtures konnten nicht geladen werden. Prüfen, ob die QXF-Dateien für Hersteller/Modell jedes Fixtures erreichbar sind.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1933" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1942" />
       <source>No audio input device</source>
       <translation>Kein Audioeingangsgerät</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1934" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1943" />
       <source>Select an input device in the SETUP panel before starting Auto mode.</source>
       <translation>Vor dem Start des Auto-Modus ein Eingangsgerät im SETUP-Bereich wählen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1955" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1964" />
       <source>Audio input failed</source>
       <translation>Audioeingang fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="1956" />
+      <location filename="..\gui\tabs\auto_tab.py" line="1965" />
       <source>Could not initialise the selected audio input device. Try a different device or check that no other process is holding the input exclusively.</source>
       <translation>Das gewählte Audioeingangsgerät konnte nicht initialisiert werden. Ein anderes Gerät versuchen oder prüfen, ob kein anderer Prozess den Eingang exklusiv belegt.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2037" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2046" />
       <source>Audio capture failed</source>
       <translation>Audioaufnahme fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2038" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2047" />
       <source>Initialised the audio input but the stream refused to start. Check that the device isn't in use by another application and try again.</source>
       <translation>Der Audioeingang wurde initialisiert, aber der Stream ließ sich nicht starten. Prüfen, ob das Gerät nicht von einer anderen Anwendung verwendet wird, und erneut versuchen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2050" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2059" />
       <source>DMX output refused</source>
       <translation>DMX-Output verweigert</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2051" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2060" />
       <source>The Show tab's timeline is playing and holds the DMX output. Stop timeline playback before starting Auto mode.</source>
       <translation>Die Timeline im Show-Tab läuft und belegt den DMX-Output. Vor dem Start des Auto-Modus die Timeline-Wiedergabe stoppen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2306" />
-      <location filename="..\gui\tabs\auto_tab.py" line="2069" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2319" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2078" />
       <source>Engine running</source>
       <translation>Engine läuft</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2071" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2080" />
       <source>Engine start</source>
       <translation>Engine-Start</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2084" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2093" />
       <source>Auto mode failed to start</source>
       <translation>Auto-Modus konnte nicht gestartet werden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2085" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2094" />
       <source>An unexpected error occurred while starting:
 
 {0}
@@ -637,72 +637,72 @@ See the console for full traceback.</source>
 Den vollständigen Traceback zeigt die Konsole.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2105" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2118" />
       <source>Engine stop</source>
       <translation>Engine-Stopp</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2189" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2202" />
       <source>Tap tempo {0} BPM</source>
       <translation>Tap-Tempo {0} BPM</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2195" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2208" />
       <source>Set BPM</source>
       <translation>BPM setzen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2195" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2208" />
       <source>BPM:</source>
       <translation>BPM:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2198" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2211" />
       <source>BPM set to {0}</source>
       <translation>BPM auf {0} gesetzt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2211" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2224" />
       <source>BPM auto on</source>
       <translation>BPM-Auto an</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2212" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2225" />
       <source>BPM auto off</source>
       <translation>BPM-Auto aus</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2224" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2237" />
       <source>Fill bar</source>
       <translation>Fill-Takt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2235" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2248" />
       <source>Colour override released</source>
       <translation>Farb-Override aufgehoben</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2306" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2319" />
       <source>Engine fill</source>
       <translation>Engine-Fill</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2310" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2323" />
       <source>bar {0}/{1}</source>
       <translation>Takt {0}/{1}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2335" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2348" />
       <source>BPM lock {0}</source>
       <translation>BPM-Lock {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2384" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2397" />
       <source>Auto gain skipped · no signal</source>
       <translation>Auto-Gain übersprungen · kein Signal</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\auto_tab.py" line="2392" />
+      <location filename="..\gui\tabs\auto_tab.py" line="2405" />
       <source>Auto gain {0}</source>
       <translation>Auto-Gain {0}</translation>
     </message>
@@ -1971,284 +1971,284 @@ was einen wellenartigen Atmen-Effekt über die Gruppe erzeugt</translation>
       <translation>{0} (primär)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="500" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="505" />
       <source>+ ADD FIXTURE</source>
       <translation>+ FIXTURE HINZUFÜGEN</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="504" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="509" />
       <source>Add Fixture</source>
       <translation>Fixture hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="566" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="571" />
       <source>Groups</source>
       <translation>Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="571" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="576" />
       <source>Add Group</source>
       <translation>Gruppe hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="587" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="592" />
       <source>Groups are the unit the timeline, Autogen and Live Controls address. Keep them role-based.</source>
       <translation>Gruppen sind die Einheit, die Timeline, Autogen und Live Controls ansprechen. Am besten nach Rolle gliedern.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1350" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="705" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1368" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="710" />
       <source>No fixture</source>
       <translation>Kein Fixture</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="718" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="723" />
       <source>Capabilities</source>
       <translation>Fähigkeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="723" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="728" />
       <source>No definition found</source>
       <translation>Keine Definition gefunden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1460" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="731" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1478" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="736" />
       <source>Channel map</source>
       <translation>Kanalbelegung</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="753" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="758" />
       <source>Name</source>
       <translation>Name</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="762" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="767" />
       <source>Universe</source>
       <translation>Universum</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="771" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="776" />
       <source>Address</source>
       <translation>Adresse</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="780" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="785" />
       <source>Mode</source>
       <translation>Modus</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="792" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="797" />
       <source>Primary group</source>
       <translation>Primäre Gruppe</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="800" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="805" />
       <source>Role</source>
       <translation>Rolle</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="810" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="815" />
       <source>Position</source>
       <translation>Position</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1691" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="820" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1711" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="825" />
       <source>Duplicate</source>
       <translation>Duplizieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="821" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="826" />
       <source>Duplicate Fixture</source>
       <translation>Fixture duplizieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1693" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="823" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1713" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="828" />
       <source>Remove</source>
       <translation>Entfernen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="825" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="830" />
       <source>Remove Fixture</source>
       <translation>Fixture entfernen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1075" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1093" />
       <source>Overlaps '{0}' on universe {1}, channels {2}-{3}</source>
       <translation>Überschneidet sich mit '{0}' in Universum {1}, Kanäle {2}-{3}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1078" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1096" />
       <source>Runs past the end of universe {0} (ends at channel {1}, max {2})</source>
       <translation>Reicht über das Ende von Universum {0} hinaus (endet bei Kanal {1}, max. {2})</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1116" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1134" />
       <source>1 DMX addressing issue</source>
       <translation>1 DMX-Adressierungsproblem</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1119" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1137" />
       <source>{0} DMX addressing issues</source>
       <translation>{0} DMX-Adressierungsprobleme</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1168" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1186" />
       <source>{0} FIX</source>
       <translation>{0} FIX</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1208" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1226" />
       <source>Add New Group</source>
       <translation>Neue Gruppe hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1211" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1229" />
       <source>Group Name:</source>
       <translation>Gruppenname:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1215" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1233" />
       <source>Lighting Role:</source>
       <translation>Lichtrolle:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1466" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1484" />
       <source>Channel map · mode {0} CH</source>
       <translation>Kanalbelegung · Modus {0} CH</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1626" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1646" />
       <source>1 fixture</source>
       <translation>1 Fixture</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1628" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1648" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1631" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1651" />
       <source>1 group</source>
       <translation>1 Gruppe</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1633" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1653" />
       <source>{0} groups</source>
       <translation>{0} Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1666" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1686" />
       <source>Add fixture...</source>
       <translation>Fixture hinzufügen...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1673" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1693" />
       <source>Untangle addresses</source>
       <translation>Adressen entwirren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1675" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1695" />
       <source>Move only the conflicting fixtures to the nearest free addresses; everything else stays put.</source>
       <translation>Nur die kollidierenden Fixtures auf die nächsten freien Adressen verschieben; alles andere bleibt, wo es ist.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1680" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1700" />
       <source>Compact addresses</source>
       <translation>Adressen verdichten</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1682" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1702" />
       <source>Repack each universe to consecutive addresses with no gaps, keeping the current order.</source>
       <translation>Jedes Universum lückenlos auf aufeinanderfolgende Adressen neu packen, die aktuelle Reihenfolge bleibt erhalten.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1704" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1724" />
       <source>Assign to group</source>
       <translation>Einer Gruppe zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1706" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1726" />
       <source>Assign {0} to group</source>
       <translation>{0} einer Gruppe zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1716" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1736" />
       <source>New group...</source>
       <translation>Neue Gruppe...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1720" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1740" />
       <source>Ungroup</source>
       <translation>Aus Gruppe lösen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1730" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1750" />
       <source>Make primary</source>
       <translation>Zur primären machen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1763" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1784" />
       <source>Addresses</source>
       <translation>Adressen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1764" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1785" />
       <source>No free address range fits these fixtures in their universe; they were left unchanged:
 {0}</source>
       <translation>Kein freier Adressbereich in ihrem Universum passt für diese Fixtures; sie wurden nicht verändert:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1815" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1836" />
       <source>New Group</source>
       <translation>Neue Gruppe</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1815" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1836" />
       <source>Group name:</source>
       <translation>Gruppenname:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1922" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1886" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1943" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1907" />
       <source>Add group...</source>
       <translation>Gruppe hinzufügen...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1888" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1909" />
       <source>Duplicate group</source>
       <translation>Gruppe duplizieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1891" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1912" />
       <source>Delete group</source>
       <translation>Gruppe löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1898" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1919" />
       <source>Order spatially (stage X, Y)</source>
       <translation>Räumlich ordnen (Bühne X, Y)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2076" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2097" />
       <source>Loading Fixture</source>
       <translation>Fixture wird geladen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2086" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2107" />
       <source>Loading {0} {1}...</source>
       <translation>Lade {0} {1}...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2214" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2235" />
       <source>No Selection</source>
       <translation>Keine Auswahl</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2215" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2236" />
       <source>Please select a fixture to duplicate.</source>
       <translation>Bitte ein Fixture zum Duplizieren auswählen.</translation>
     </message>
@@ -3663,38 +3663,38 @@ was einen wellenartigen Atmen-Effekt über die Gruppe erzeugt</translation>
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="492" />
+      <location filename="..\gui\gui.py" line="515" />
       <source>Set the setlist sync mode to SMPTE on the Structure tab before arming the chase</source>
       <translation>Vor dem Scharfschalten des Chase den Sync-Modus der Setlist im Tab Struktur auf SMPTE stellen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="514" />
+      <location filename="..\gui\gui.py" line="537" />
       <source>LTC input could not be opened - check the sync device in the Structure tab</source>
       <translation>LTC-Eingang konnte nicht geöffnet werden - Sync-Gerät im Tab Struktur prüfen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="776" />
+      <location filename="..\gui\gui.py" line="799" />
       <source>Edit</source>
       <translation>Bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="783" />
+      <location filename="..\gui\gui.py" line="806" />
       <source>Undo</source>
       <translation>Rückgängig</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="789" />
+      <location filename="..\gui\gui.py" line="812" />
       <source>Redo</source>
       <translation>Wiederholen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1576" />
-      <location filename="..\gui\gui.py" line="1005" />
+      <location filename="..\gui\gui.py" line="1631" />
+      <location filename="..\gui\gui.py" line="1059" />
       <source>Recover unsaved changes</source>
       <translation>Ungespeicherte Änderungen wiederherstellen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1006" />
+      <location filename="..\gui\gui.py" line="1060" />
       <source>Unsaved changes from your last session were found.
 
 Recover them?</source>
@@ -3703,138 +3703,138 @@ Recover them?</source>
 Wiederherstellen?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1107" />
+      <location filename="..\gui\gui.py" line="1161" />
       <source>Auto Mode</source>
       <translation>Auto-Modus</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1287" />
+      <location filename="..\gui\gui.py" line="1342" />
       <source>Save Project</source>
       <translation>Projekt speichern</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2451" />
-      <location filename="..\gui\gui.py" line="1945" />
-      <location filename="..\gui\gui.py" line="1415" />
-      <location filename="..\gui\gui.py" line="1302" />
+      <location filename="..\gui\gui.py" line="2506" />
+      <location filename="..\gui\gui.py" line="2000" />
+      <location filename="..\gui\gui.py" line="1470" />
+      <location filename="..\gui\gui.py" line="1357" />
       <source>Success</source>
       <translation>Erfolg</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1416" />
-      <location filename="..\gui\gui.py" line="1303" />
+      <location filename="..\gui\gui.py" line="1471" />
+      <location filename="..\gui\gui.py" line="1358" />
       <source>Configuration saved to {0}</source>
       <translation>Konfiguration gespeichert unter {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2554" />
-      <location filename="..\gui\gui.py" line="2485" />
-      <location filename="..\gui\gui.py" line="2461" />
-      <location filename="..\gui\gui.py" line="1954" />
-      <location filename="..\gui\gui.py" line="1629" />
-      <location filename="..\gui\gui.py" line="1423" />
-      <location filename="..\gui\gui.py" line="1310" />
+      <location filename="..\gui\gui.py" line="2609" />
+      <location filename="..\gui\gui.py" line="2540" />
+      <location filename="..\gui\gui.py" line="2516" />
+      <location filename="..\gui\gui.py" line="2009" />
+      <location filename="..\gui\gui.py" line="1684" />
+      <location filename="..\gui\gui.py" line="1478" />
+      <location filename="..\gui\gui.py" line="1365" />
       <source>Error</source>
       <translation>Fehler</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1424" />
-      <location filename="..\gui\gui.py" line="1311" />
+      <location filename="..\gui\gui.py" line="1479" />
+      <location filename="..\gui\gui.py" line="1366" />
       <source>Failed to save configuration: {0}</source>
       <translation>Konfiguration konnte nicht gespeichert werden: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1360" />
+      <location filename="..\gui\gui.py" line="1415" />
       <source>File missing</source>
       <translation>Datei fehlt</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1361" />
+      <location filename="..\gui\gui.py" line="1416" />
       <source>The file no longer exists:
 {0}</source>
       <translation>Die Datei existiert nicht mehr:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1542" />
-      <location filename="..\gui\gui.py" line="1511" />
-      <location filename="..\gui\gui.py" line="1368" />
+      <location filename="..\gui\gui.py" line="1597" />
+      <location filename="..\gui\gui.py" line="1566" />
+      <location filename="..\gui\gui.py" line="1423" />
       <source>Loading Configuration</source>
       <translation>Konfiguration wird geladen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1543" />
-      <location filename="..\gui\gui.py" line="1512" />
-      <location filename="..\gui\gui.py" line="1368" />
+      <location filename="..\gui\gui.py" line="1598" />
+      <location filename="..\gui\gui.py" line="1567" />
+      <location filename="..\gui\gui.py" line="1423" />
       <source>Opening file...</source>
       <translation>Datei wird geöffnet...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1398" />
+      <location filename="..\gui\gui.py" line="1453" />
       <source>Save Project As</source>
       <translation>Projekt speichern unter</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1441" />
+      <location filename="..\gui\gui.py" line="1496" />
       <source>No Templates</source>
       <translation>Keine Vorlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1442" />
+      <location filename="..\gui\gui.py" line="1497" />
       <source>No starter rigs found (demos/rigs/ is missing).</source>
       <translation>Keine Starter-Rigs gefunden (demos/rigs/ fehlt).</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1447" />
+      <location filename="..\gui\gui.py" line="1502" />
       <source>New Project from Template</source>
       <translation>Neues Projekt aus Vorlage</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1451" />
+      <location filename="..\gui\gui.py" line="1506" />
       <source>Choose a starter rig:</source>
       <translation>Starter-Rig wählen:</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1455" />
+      <location filename="..\gui\gui.py" line="1510" />
       <source>{0}  ({1} fixtures)
     {2}</source>
       <translation>{0}  ({1} Fixtures)
     {2}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1463" />
+      <location filename="..\gui\gui.py" line="1518" />
       <source>Include the ready-to-play demo show + audio clip</source>
       <translation>Spielfertige Demo-Show + Audioclip mitnehmen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1485" />
+      <location filename="..\gui\gui.py" line="1540" />
       <source>Create Project From Template</source>
       <translation>Projekt aus Vorlage anlegen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1501" />
+      <location filename="..\gui\gui.py" line="1556" />
       <source>Template Failed</source>
       <translation>Vorlage fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1502" />
+      <location filename="..\gui\gui.py" line="1557" />
       <source>Could not create the project:
 {0}</source>
       <translation>Das Projekt konnte nicht angelegt werden:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1526" />
+      <location filename="..\gui\gui.py" line="1581" />
       <source>Open Project</source>
       <translation>Projekt öffnen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1569" />
+      <location filename="..\gui\gui.py" line="1624" />
       <source>Parsing configuration...</source>
       <translation>Konfiguration wird gelesen...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1577" />
+      <location filename="..\gui\gui.py" line="1632" />
       <source>Autosaved changes newer than this project were found, from a session that did not save.
 
 Recover them?</source>
@@ -3843,69 +3843,69 @@ Recover them?</source>
 Wiederherstellen?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1937" />
-      <location filename="..\gui\gui.py" line="1596" />
+      <location filename="..\gui\gui.py" line="1992" />
+      <location filename="..\gui\gui.py" line="1651" />
       <source>Updating tabs...</source>
       <translation>Tabs werden aktualisiert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1940" />
-      <location filename="..\gui\gui.py" line="1599" />
+      <location filename="..\gui\gui.py" line="1995" />
+      <location filename="..\gui\gui.py" line="1654" />
       <source>Done</source>
       <translation>Fertig</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1630" />
+      <location filename="..\gui\gui.py" line="1685" />
       <source>Failed to load {0}:
 {1}</source>
       <translation>{0} konnte nicht geladen werden:
 {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1706" />
+      <location filename="..\gui\gui.py" line="1761" />
       <source>GDTF Share: fetched {0} fixture definition(s) ({1}) - the visualizer uses them on next open</source>
       <translation>GDTF Share: {0} Fixture-Definition(en) geholt ({1}) - der Visualizer verwendet sie beim nächsten Öffnen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1725" />
+      <location filename="..\gui\gui.py" line="1780" />
       <source>Morph to Venue</source>
       <translation>Auf Venue morphen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1726" />
+      <location filename="..\gui\gui.py" line="1781" />
       <source>The open project has no songs to morph. Open the show you want to take to another venue first.</source>
       <translation>Das geöffnete Projekt hat keine Songs zum Morphen. Zuerst die Show öffnen, die auf eine andere Venue übertragen werden soll.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1783" />
+      <location filename="..\gui\gui.py" line="1838" />
       <source>Import Legacy CSV Songs</source>
       <translation>Alte CSV-Songs importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1804" />
+      <location filename="..\gui\gui.py" line="1859" />
       <source>No Folder</source>
       <translation>Kein Ordner</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1805" />
+      <location filename="..\gui\gui.py" line="1860" />
       <source>The chosen folder does not exist.</source>
       <translation>Der gewählte Ordner existiert nicht.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1824" />
-      <location filename="..\gui\gui.py" line="1812" />
+      <location filename="..\gui\gui.py" line="1879" />
+      <location filename="..\gui\gui.py" line="1867" />
       <source>No Legacy Songs</source>
       <translation>Keine alten Songs</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1813" />
+      <location filename="..\gui\gui.py" line="1868" />
       <source>Could not read the folder:
 {0}</source>
       <translation>Der Ordner konnte nicht gelesen werden:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1825" />
+      <location filename="..\gui\gui.py" line="1880" />
       <source>No CSV songs found in:
 {0}
 
@@ -3916,17 +3916,17 @@ Wiederherstellen?</translation>
 (Songs, die bereits in der Konfiguration sind, werden übersprungen.)</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1829" />
+      <location filename="..\gui\gui.py" line="1884" />
       <source> (and {0} more)</source>
       <translation> (und {0} weitere)</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1832" />
+      <location filename="..\gui\gui.py" line="1887" />
       <source>Legacy CSV Shows Found</source>
       <translation>Alte CSV-Shows gefunden</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1833" />
+      <location filename="..\gui\gui.py" line="1888" />
       <source>Found {0} show CSV file(s) in:
 {1}
 
@@ -3941,19 +3941,19 @@ die nicht in der config.yaml sind: {2}{3}
 In die Konfiguration importieren? (Zum dauerhaften Übernehmen muss danach noch gespeichert werden.)</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1858" />
+      <location filename="..\gui\gui.py" line="1913" />
       <source>Shows Imported</source>
       <translation>Shows importiert</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1859" />
+      <location filename="..\gui\gui.py" line="1914" />
       <source>Imported {0} legacy CSV show(s) into the config.
 Save the config to persist them.</source>
       <translation>{0} alte CSV-Show(s) in die Konfiguration importiert.
 Zum Übernehmen die Konfiguration speichern.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1896" />
+      <location filename="..\gui\gui.py" line="1951" />
       <source>Importing '{0}' closes the open project and starts a new one with the imported fixtures.
 
 The open project has unsaved changes. They will be lost.
@@ -3966,7 +3966,7 @@ Das offene Projekt enthält ungespeicherte Änderungen. Sie gehen verloren.
 Trotzdem importieren?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1898" />
+      <location filename="..\gui\gui.py" line="1953" />
       <source>Importing '{0}' closes the open project and starts a new one with the imported fixtures. The open project's file is not changed.
 
 Import?</source>
@@ -3975,77 +3975,77 @@ Import?</source>
 Importieren?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1900" />
+      <location filename="..\gui\gui.py" line="1955" />
       <source>Replace Open Project?</source>
       <translation>Offenes Projekt ersetzen?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1911" />
+      <location filename="..\gui\gui.py" line="1966" />
       <source>Import QLC+ Workspace</source>
       <translation>QLC+-Workspace importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1914" />
+      <location filename="..\gui\gui.py" line="1969" />
       <source>All Files</source>
       <translation>Alle Dateien</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1925" />
+      <location filename="..\gui\gui.py" line="1980" />
       <source>Importing Workspace</source>
       <translation>Workspace wird importiert</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1926" />
+      <location filename="..\gui\gui.py" line="1981" />
       <source>Parsing QLC+ workspace file...</source>
       <translation>QLC+-Workspace-Datei wird gelesen...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1931" />
+      <location filename="..\gui\gui.py" line="1986" />
       <source>Importing fixtures and universes...</source>
       <translation>Fixtures und Universen werden importiert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1946" />
+      <location filename="..\gui\gui.py" line="2001" />
       <source>Workspace imported from {0}</source>
       <translation>Workspace importiert aus {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1955" />
+      <location filename="..\gui\gui.py" line="2010" />
       <source>Failed to import workspace: {0}</source>
       <translation>Workspace konnte nicht importiert werden: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1976" />
+      <location filename="..\gui\gui.py" line="2031" />
       <source>Import Show Structure</source>
       <translation>Showstruktur importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1978" />
+      <location filename="..\gui\gui.py" line="2033" />
       <source>Show files</source>
       <translation>Show-Dateien</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2228" />
-      <location filename="..\gui\gui.py" line="2097" />
-      <location filename="..\gui\gui.py" line="1987" />
+      <location filename="..\gui\gui.py" line="2283" />
+      <location filename="..\gui\gui.py" line="2152" />
+      <location filename="..\gui\gui.py" line="2042" />
       <source>Import Failed</source>
       <translation>Import fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2229" />
-      <location filename="..\gui\gui.py" line="1988" />
+      <location filename="..\gui\gui.py" line="2284" />
+      <location filename="..\gui\gui.py" line="2043" />
       <source>Could not import {0}:
 {1}</source>
       <translation>{0} konnte nicht importiert werden:
 {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1994" />
+      <location filename="..\gui\gui.py" line="2049" />
       <source>Overwrite Show?</source>
       <translation>Show überschreiben?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="1995" />
+      <location filename="..\gui\gui.py" line="2050" />
       <source>A show named '{0}' already exists in the config.
 
 Overwrite it with the imported one?</source>
@@ -4054,182 +4054,182 @@ Overwrite it with the imported one?</source>
 Mit der importierten überschreiben?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2304" />
-      <location filename="..\gui\gui.py" line="2269" />
-      <location filename="..\gui\gui.py" line="2198" />
-      <location filename="..\gui\gui.py" line="2015" />
+      <location filename="..\gui\gui.py" line="2359" />
+      <location filename="..\gui\gui.py" line="2324" />
+      <location filename="..\gui\gui.py" line="2253" />
+      <location filename="..\gui\gui.py" line="2070" />
       <source>Imported</source>
       <translation>Importiert</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2016" />
+      <location filename="..\gui\gui.py" line="2071" />
       <source>Imported show '{0}' from {1}.
 Save the config to persist it.</source>
       <translation>Show '{0}' aus {1} importiert.
 Zum Übernehmen die Konfiguration speichern.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2031" />
+      <location filename="..\gui\gui.py" line="2086" />
       <source>No Show Selected</source>
       <translation>Keine Show ausgewählt</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2032" />
+      <location filename="..\gui\gui.py" line="2087" />
       <source>Open a show in the Structure tab before exporting.</source>
       <translation>Vor dem Export eine Show im Tab Struktur öffnen.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2041" />
+      <location filename="..\gui\gui.py" line="2096" />
       <source>Export Show Structure</source>
       <translation>Showstruktur exportieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2336" />
-      <location filename="..\gui\gui.py" line="2055" />
+      <location filename="..\gui\gui.py" line="2391" />
+      <location filename="..\gui\gui.py" line="2110" />
       <source>Export Failed</source>
       <translation>Export fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2337" />
-      <location filename="..\gui\gui.py" line="2056" />
+      <location filename="..\gui\gui.py" line="2392" />
+      <location filename="..\gui\gui.py" line="2111" />
       <source>Could not export to {0}:
 {1}</source>
       <translation>Export nach {0} fehlgeschlagen:
 {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2341" />
-      <location filename="..\gui\gui.py" line="2061" />
+      <location filename="..\gui\gui.py" line="2396" />
+      <location filename="..\gui\gui.py" line="2116" />
       <source>Exported</source>
       <translation>Exportiert</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2062" />
+      <location filename="..\gui\gui.py" line="2117" />
       <source>Exported '{0}' to {1}:
 {2}</source>
       <translation>'{0}' als {1} exportiert:
 {2}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2080" />
+      <location filename="..\gui\gui.py" line="2135" />
       <source>Import Shows from Config</source>
       <translation>Shows aus Konfiguration importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2082" />
+      <location filename="..\gui\gui.py" line="2137" />
       <source>Config files</source>
       <translation>Konfigurationsdateien</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2088" />
+      <location filename="..\gui\gui.py" line="2143" />
       <source>Same Config</source>
       <translation>Gleiche Konfiguration</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2089" />
+      <location filename="..\gui\gui.py" line="2144" />
       <source>That is the currently open config: nothing to import.</source>
       <translation>Das ist die aktuell geöffnete Konfiguration: nichts zu importieren.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2098" />
+      <location filename="..\gui\gui.py" line="2153" />
       <source>Could not load {0}:
 {1}</source>
       <translation>{0} konnte nicht geladen werden:
 {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2470" />
-      <location filename="..\gui\gui.py" line="2103" />
+      <location filename="..\gui\gui.py" line="2525" />
+      <location filename="..\gui\gui.py" line="2158" />
       <source>No Shows</source>
       <translation>Keine Shows</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2104" />
+      <location filename="..\gui\gui.py" line="2159" />
       <source>{0} contains no shows.</source>
       <translation>{0} enthält keine Shows.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2112" />
+      <location filename="..\gui\gui.py" line="2167" />
       <source>Import Shows from {0}</source>
       <translation>Shows aus {0} importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2116" />
+      <location filename="..\gui\gui.py" line="2171" />
       <source>Select the shows to import:</source>
       <translation>Zu importierende Shows auswählen:</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2119" />
+      <location filename="..\gui\gui.py" line="2174" />
       <source>{0} · {1} part(s)</source>
       <translation>{0} · {1} Teil(e)</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2121" />
+      <location filename="..\gui\gui.py" line="2176" />
       <source>, audio: {0}</source>
       <translation>, Audio: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2123" />
+      <location filename="..\gui\gui.py" line="2178" />
       <source>   [name exists]</source>
       <translation>   [Name existiert]</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2125" />
+      <location filename="..\gui\gui.py" line="2180" />
       <source>   [missing groups: {0}]</source>
       <translation>   [fehlende Gruppen: {0}]</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2135" />
+      <location filename="..\gui\gui.py" line="2190" />
       <source>Rename the imported show</source>
       <translation>Importierte Show umbenennen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2136" />
+      <location filename="..\gui\gui.py" line="2191" />
       <source>Overwrite the existing show</source>
       <translation>Vorhandene Show überschreiben</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2137" />
+      <location filename="..\gui\gui.py" line="2192" />
       <source>Skip the imported show</source>
       <translation>Importierte Show überspringen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2138" />
+      <location filename="..\gui\gui.py" line="2193" />
       <source>If a show name exists:</source>
       <translation>Wenn ein Showname existiert:</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2139" />
+      <location filename="..\gui\gui.py" line="2194" />
       <source>Copy audio files into this config's bundle</source>
       <translation>Audiodateien in das Bundle dieser Konfiguration kopieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2177" />
+      <location filename="..\gui\gui.py" line="2232" />
       <source>- {0}: skipped (name exists)</source>
       <translation>- {0}: übersprungen (Name existiert)</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2181" />
+      <location filename="..\gui\gui.py" line="2236" />
       <source> as '{0}'</source>
       <translation> als '{0}'</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2183" />
+      <location filename="..\gui\gui.py" line="2238" />
       <source>, audio copied</source>
       <translation>, Audio kopiert</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2185" />
+      <location filename="..\gui\gui.py" line="2240" />
       <source>, AUDIO FILE NOT FOUND</source>
       <translation>, AUDIODATEI NICHT GEFUNDEN</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2187" />
+      <location filename="..\gui\gui.py" line="2242" />
       <source>, missing groups: {0}</source>
       <translation>, fehlende Gruppen: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2190" />
+      <location filename="..\gui\gui.py" line="2245" />
       <source>Imported {0} show(s) from {1}:
 
 </source>
@@ -4238,7 +4238,7 @@ Zum Übernehmen die Konfiguration speichern.</translation>
 </translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2194" />
+      <location filename="..\gui\gui.py" line="2249" />
       <source>
 
 Lanes targeting missing groups stay dormant until you re-point them at this config's groups.</source>
@@ -4247,7 +4247,7 @@ Lanes targeting missing groups stay dormant until you re-point them at this conf
 Lanes mit fehlenden Zielgruppen bleiben inaktiv, bis sie auf Gruppen dieser Konfiguration umgestellt werden.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2197" />
+      <location filename="..\gui\gui.py" line="2252" />
       <source>
 
 Save the config to persist the imported shows.</source>
@@ -4256,28 +4256,28 @@ Save the config to persist the imported shows.</source>
 Zum Übernehmen der importierten Shows die Konfiguration speichern.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2242" />
-      <location filename="..\gui\gui.py" line="2217" />
+      <location filename="..\gui\gui.py" line="2297" />
+      <location filename="..\gui\gui.py" line="2272" />
       <source>Import Fixture List</source>
       <translation>Fixture-Liste importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2219" />
+      <location filename="..\gui\gui.py" line="2274" />
       <source>Fixture lists</source>
       <translation>Fixture-Listen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2234" />
+      <location filename="..\gui\gui.py" line="2289" />
       <source>Nothing to Import</source>
       <translation>Nichts zu importieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2235" />
+      <location filename="..\gui\gui.py" line="2290" />
       <source>{0} contains no fixtures.</source>
       <translation>{0} enthält keine Fixtures.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2244" />
+      <location filename="..\gui\gui.py" line="2299" />
       <source>The config already has {0} fixture(s).
 
 Replace the current rig with the {1} imported fixture(s), or add them to it?</source>
@@ -4286,23 +4286,23 @@ Replace the current rig with the {1} imported fixture(s), or add them to it?</so
 Das aktuelle Rig durch die {1} importierten Fixture(s) ersetzen oder sie hinzufügen?</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2247" />
+      <location filename="..\gui\gui.py" line="2302" />
       <source>Replace</source>
       <translation>Ersetzen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2248" />
+      <location filename="..\gui\gui.py" line="2303" />
       <source>Add</source>
       <translation>Hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2265" />
+      <location filename="..\gui\gui.py" line="2320" />
       <source>Imported {0} fixture(s) from {1}.</source>
       <translation>{0} Fixture(s) aus {1} importiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2302" />
-      <location filename="..\gui\gui.py" line="2267" />
+      <location filename="..\gui\gui.py" line="2357" />
+      <location filename="..\gui\gui.py" line="2322" />
       <source>
 
 Warnings:
@@ -4313,8 +4313,8 @@ Warnungen:
 - </translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2303" />
-      <location filename="..\gui\gui.py" line="2268" />
+      <location filename="..\gui\gui.py" line="2358" />
+      <location filename="..\gui\gui.py" line="2323" />
       <source>
 
 Save the config to persist the imported rig.</source>
@@ -4323,80 +4323,80 @@ Save the config to persist the imported rig.</source>
 Zum Übernehmen des importierten Rigs die Konfiguration speichern.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2299" />
+      <location filename="..\gui\gui.py" line="2354" />
       <source>Imported {0} fixture(s) from the lighting table.</source>
       <translation>{0} Fixture(s) aus der Lichttabelle importiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2316" />
+      <location filename="..\gui\gui.py" line="2371" />
       <source>No Fixtures</source>
       <translation>Keine Fixtures</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2317" />
+      <location filename="..\gui\gui.py" line="2372" />
       <source>Add fixtures in the Fixtures tab before exporting a fixture list.</source>
       <translation>Vor dem Export einer Fixture-Liste Fixtures im Tab Fixtures hinzufügen.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2324" />
+      <location filename="..\gui\gui.py" line="2379" />
       <source>Export Fixture List</source>
       <translation>Fixture-Liste exportieren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2342" />
+      <location filename="..\gui\gui.py" line="2397" />
       <source>Exported {0} fixture(s) to {1}:
 {2}</source>
       <translation>{0} Fixture(s) als {1} exportiert:
 {2}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2369" />
+      <location filename="..\gui\gui.py" line="2424" />
       <source>Venue pre-flight incomplete</source>
       <translation>Venue-Pre-Flight unvollständig</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2372" />
+      <location filename="..\gui\gui.py" line="2427" />
       <source>Continue Anyway</source>
       <translation>Trotzdem fortfahren</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2398" />
+      <location filename="..\gui\gui.py" line="2453" />
       <source>Creating Workspace</source>
       <translation>Workspace wird erstellt</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2399" />
+      <location filename="..\gui\gui.py" line="2454" />
       <source>Saving configuration...</source>
       <translation>Konfiguration wird gespeichert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2404" />
+      <location filename="..\gui\gui.py" line="2459" />
       <source>Saving tab data...</source>
       <translation>Tab-Daten werden gespeichert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2413" />
+      <location filename="..\gui\gui.py" line="2468" />
       <source>Generating Virtual Console...</source>
       <translation>Virtual Console wird generiert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2416" />
-      <location filename="..\gui\gui.py" line="2414" />
+      <location filename="..\gui\gui.py" line="2471" />
+      <location filename="..\gui\gui.py" line="2469" />
       <source>Generating QLC+ workspace XML...</source>
       <translation>QLC+-Workspace-XML wird generiert...</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2428" />
+      <location filename="..\gui\gui.py" line="2483" />
       <source>Done!</source>
       <translation>Fertig!</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2439" />
+      <location filename="..\gui\gui.py" line="2494" />
       <source>Workspace created with warnings</source>
       <translation>Workspace mit Warnungen erstellt</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2441" />
+      <location filename="..\gui\gui.py" line="2496" />
       <source>Workspace created at {0}
 
 {1} warning(s) during export - parts of the show may be missing from the file.</source>
@@ -4405,37 +4405,37 @@ Zum Übernehmen des importierten Rigs die Konfiguration speichern.</translation>
 {1} Warnung(en) beim Export - Teile der Show fehlen möglicherweise in der Datei.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2443" />
+      <location filename="..\gui\gui.py" line="2498" />
       <source>View Warnings</source>
       <translation>Warnungen anzeigen</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2452" />
+      <location filename="..\gui\gui.py" line="2507" />
       <source>Workspace created at {0}</source>
       <translation>Workspace erstellt unter {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2462" />
+      <location filename="..\gui\gui.py" line="2517" />
       <source>Failed to create workspace: {0}</source>
       <translation>Workspace konnte nicht erstellt werden: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2470" />
+      <location filename="..\gui\gui.py" line="2525" />
       <source>No shows available to render.</source>
       <translation>Keine Shows zum Rendern vorhanden.</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2485" />
+      <location filename="..\gui\gui.py" line="2540" />
       <source>Failed to open render dialog: {0}</source>
       <translation>Render-Dialog konnte nicht geöffnet werden: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2525" />
+      <location filename="..\gui\gui.py" line="2580" />
       <source>Converted {0} movement block(s) to world targets (save the config to persist)</source>
       <translation>{0} Bewegungsblock/-blöcke in Weltziele umgewandelt (zum Übernehmen die Konfiguration speichern)</translation>
     </message>
     <message>
-      <location filename="..\gui\gui.py" line="2555" />
+      <location filename="..\gui\gui.py" line="2610" />
       <source>Failed to open audio settings: {0}</source>
       <translation>Audioeinstellungen konnten nicht geöffnet werden: {0}</translation>
     </message>
@@ -6752,7 +6752,7 @@ Alle Renderings abgeschlossen!</translation>
       <translation>Leere Licht-Lane hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1731" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1728" />
       <location filename="..\gui\tabs\shows_tab.py" line="440" />
       <source>AUTOGEN</source>
       <translation>AUTOGEN</translation>
@@ -6773,7 +6773,7 @@ Alle Renderings abgeschlossen!</translation>
       <translation>Inspektor der Generierungsentscheidungen anzeigen (erfordert eine automatisch generierte Show)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2140" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2137" />
       <location filename="..\gui\tabs\shows_tab.py" line="469" />
       <source>Play / Pause</source>
       <translation>Wiedergabe / Pause</translation>
@@ -6915,180 +6915,180 @@ Alle Renderings abgeschlossen!</translation>
       <translation>SNAP AUS</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1647" />
-      <location filename="..\gui\tabs\shows_tab.py" line="1590" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1644" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1587" />
       <source>No Show Selected</source>
       <translation>Keine Show ausgewählt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1591" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1588" />
       <source>Please select or create a show first before adding lanes.</source>
       <translation>Bitte zuerst eine Show auswählen oder anlegen, bevor Lanes hinzugefügt werden.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1604" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1601" />
       <source>Creating lane...</source>
       <translation>Lane wird erstellt...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1648" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1645" />
       <source>Please select a show first.</source>
       <translation>Bitte zuerst eine Show auswählen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1656" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1653" />
       <source>No Song Structure</source>
       <translation>Keine Songstruktur</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1657" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1654" />
       <source>The show has no song parts defined. Add parts in the Structure tab first.</source>
       <translation>Die Show hat keine Songteile. Zuerst Teile im Tab Struktur hinzufügen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1666" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1663" />
       <source>No Audio File</source>
       <translation>Keine Audiodatei</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1667" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1664" />
       <source>Load an audio file first for analysis.</source>
       <translation>Zuerst eine Audiodatei für die Analyse laden.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1678" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1675" />
       <source>Audio File Not Found</source>
       <translation>Audiodatei nicht gefunden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1681" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1678" />
       <source>Cannot find audio file:
 {0}</source>
       <translation>Audiodatei nicht gefunden:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1687" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1684" />
       <source>No Fixture Groups</source>
       <translation>Keine Fixture-Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1688" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1685" />
       <source>Define fixture groups in the Fixtures tab first.</source>
       <translation>Zuerst Fixture-Gruppen im Tab Fixtures definieren.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1711" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1708" />
       <source>GENERATING...</source>
       <translation>GENERIERE...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1833" />
-      <location filename="..\gui\tabs\shows_tab.py" line="1806" />
-      <location filename="..\gui\tabs\shows_tab.py" line="1764" />
-      <location filename="..\gui\tabs\shows_tab.py" line="1742" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1830" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1803" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1761" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1739" />
       <source>Auto-Generate</source>
       <translation>Auto-Generieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1743" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1740" />
       <source>The song this generation was started for is no longer in the project. The result was discarded.</source>
       <translation>Der Song, für den diese Generierung gestartet wurde, ist nicht mehr im Projekt. Das Ergebnis wurde verworfen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1765" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1762" />
       <source>No lanes were generated. Check fixture groups and song structure.</source>
       <translation>Es wurden keine Lanes generiert. Fixture-Gruppen und Songstruktur prüfen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1773" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1770" />
       <source>Generated {0} lanes with light blocks.</source>
       <translation>{0} Lanes mit Lichtblöcken generiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1776" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1773" />
       <source>Generated {0} lanes with light blocks for "{1}".</source>
       <translation>{0} Lanes mit Lichtblöcken für "{1}" generiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1780" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1777" />
       <source>Auto-Generate Complete</source>
       <translation>Auto-Generieren abgeschlossen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1782" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1779" />
       <source>Replace existing lanes or append to them?</source>
       <translation>Bestehende Lanes ersetzen oder anhängen?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1807" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1804" />
       <source>Successfully generated {0} lanes for "{1}".</source>
       <translation>{0} Lanes für "{1}" erfolgreich generiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1834" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1831" />
       <source>Successfully generated {0} lanes.</source>
       <translation>{0} Lanes erfolgreich generiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1841" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1838" />
       <source>Auto-Generate Error</source>
       <translation>Fehler beim Auto-Generieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1842" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1839" />
       <source>Generation failed:
 {0}</source>
       <translation>Generierung fehlgeschlagen:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2026" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2023" />
       <source>SWING {0}% ↓</source>
       <translation>SWING {0}% ↓</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2137" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2134" />
       <source>Transport follows the incoming timecode (chase armed)</source>
       <translation>Transport folgt dem eingehenden Timecode (Chase scharf)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2201" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2209" />
       <source>DMX output busy</source>
       <translation>DMX-Output belegt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2202" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2210" />
       <source>Auto mode holds the DMX output. Stop Auto mode to send this show to the rig - playback continues without DMX.</source>
       <translation>Der Auto-Modus belegt den DMX-Output. Auto-Modus stoppen, um diese Show ans Rig zu senden - die Wiedergabe läuft ohne DMX weiter.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3043" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3052" />
       <source>No effects in selection</source>
       <translation>Keine Effekte in der Auswahl</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3049" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3058" />
       <source>Delete Effect</source>
       <translation>Effekt löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3051" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3060" />
       <source>Delete {0} Effects</source>
       <translation>{0} Effekte löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3055" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3064" />
       <source>Cancel</source>
       <translation>Abbrechen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3073" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3082" />
       <source>Delete Block</source>
       <translation>Block löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3074" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3083" />
       <source>Delete {0} Blocks</source>
       <translation>{0} Blöcke löschen</translation>
     </message>

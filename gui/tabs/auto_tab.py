@@ -1610,9 +1610,10 @@ class AutoTab(BaseTab):
 
     def _resume_idle_monitoring(self) -> None:
         """Back to idle metering after the engine stopped or failed to
-        start (_cleanup stopped the UI timer and owns no capture)."""
-        self._start_idle_capture()
+        start (_cleanup stopped the UI timer and owns no capture). Not
+        while the tab is out of sight, like on_tab_deactivated."""
         if self.isVisible():
+            self._start_idle_capture()
             self._ui_timer.start()
 
     def _monitored_input(self):
@@ -2093,6 +2094,10 @@ class AutoTab(BaseTab):
                 QCoreApplication.translate("AutoTab", "An unexpected error occurred while starting:\n\n{0}\n\n"
                   "See the console for full traceback.").format(e),
             )
+
+    def stop_engine(self):
+        """Stop as the STOP button does (another project was opened)."""
+        self._on_stop()
 
     def _on_stop(self):
         if not self._is_running:

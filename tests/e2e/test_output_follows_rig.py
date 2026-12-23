@@ -444,3 +444,89 @@ def _dimmer_riff(window):
     library = window.live_tab._resolve_effect_library()
     return next(key for key, riff in sorted(library.riffs.items())
                 if key.startswith("intensity/") and riff.dimmer_blocks)
+
+
+class TestOpeningAnotherProject:
+    """#17: the show stops, the old rig goes dark, the output belongs to
+    the new project."""
+
+    NEW_IP = "10.1.1.1"
+
+    def _other(self):
+        return make_config([head("H1", 101, universe=2)], ip=self.NEW_IP)
+
+    def test_while_stopped_then_play(self, rig, wire):
+        play(rig)
+        rig.shows_tab.stop_btn.click()
+        open_config(rig, self._other())
+        play(rig)
+        assert wait_for(
+            lambda: wire.value(104, universe=1, ip=self.NEW_IP) == LEVEL)
+        assert settle(wire)
+        assert {(ip, u) for ip, u, _a in wire.lit()} == {(self.NEW_IP, 1)}
+
+    def test_while_playing(self, rig, wire):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        open_config(rig, self._other())
+        assert not rig.shows_tab.is_playing
+        assert rig._output_arbiter.playback_slot_owner() is None
+        # OUTPUT stays on: the new rig idles, the old node is dark.
+        assert output_readout(rig) == "ON"
+        assert wait_for(
+            lambda: wire.value(104, universe=1, ip=self.NEW_IP) == 255)
+        assert settle(wire)
+        assert {(ip, u) for ip, u, _a in wire.lit()} == {(self.NEW_IP, 1)}
+
+    def test_output_off_stays_off(self, rig, wire):
+        play(rig)
+        rig.shows_tab.stop_btn.click()
+        rig._toggle_artnet()
+        open_config(rig, self._other())
+        assert output_readout(rig) == "OFF"
+        assert not settle(wire)
+        assert not wire.lit()
+
+    def test_empty_project_leaves_nothing_lit(self, rig, wire):
+        rig._toggle_artnet()
+        assert wait_for(lambda: wire.lit())
+        open_config(rig, Configuration(fixtures=[], groups={}, universes={}))
+        settle(wire)
+        assert not wire.lit()
+
+    def test_running_auto_stops(self, rig, wire, audio_input):
+        assert start_auto(rig)
+        assert wait_for(lambda: wire.lit())
+        open_config(rig, self._other())
+        assert not rig.auto_tab._is_running
+        assert rig.auto_tab._start_btn.isEnabled()
+        assert output_readout(rig) == "OFF"
+        assert not settle(wire)
+        assert not wire.lit()
+
+    def test_live_pattern_moves_to_the_new_rig(self, rig, wire):
+        rig._toggle_artnet()
+        goto_tab(rig, TAB_LIVE)
+        state = rig.live_tab.state
+        state.set_selection(["Pars"])
+        state.stage_intensity(_dimmer_riff(rig))
+        assert wait_for(lambda: wire.lit())
+        open_config(rig, self._other())
+        assert wait_for(
+            lambda: wire.value(104, universe=1, ip=self.NEW_IP) > 0)
+        assert settle(wire)
+        assert {(ip, u) for ip, u, _a in wire.lit()} <= {(self.NEW_IP, 1)}
+
+    def test_armed_chase_is_disarmed(self, rig, wire, monkeypatch):
+        class Service:
+            device_hint = ""
+            def start(self): return True
+            def stop(self): pass
+            def detected_rate(self): return None
+            def position(self): return None
+            def state(self): return "no_signal"
+        monkeypatch.setattr(rig, "ltc_service", Service)
+        assert rig.arm_ltc_chase()
+        open_config(rig, self._other())
+        assert not rig.ltc_chase_armed()
+        assert rig.shows_tab.play_btn.isEnabled()

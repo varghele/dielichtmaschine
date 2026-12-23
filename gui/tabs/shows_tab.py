@@ -2404,6 +2404,18 @@ class ShowsTab(BaseTab):
         disease toggle_tcp was cured of."""
         self._on_artnet_toggle(not self.output_on())
 
+    def release_output(self) -> bool:
+        """Stop the show and drop the output controller, which is bound
+        to the open project; the next PLAY or OUTPUT builds a new one.
+        Returns whether OUTPUT was on."""
+        was_on = self.output_on()
+        if self.is_playing or self.artnet_controller is not None:
+            self._stop_playback()
+        if self.artnet_controller is not None:
+            self.artnet_controller.cleanup()
+            self.artnet_controller = None
+        return was_on
+
     def output_on(self) -> bool:
         """Whether the OUTPUT switch is on (not whether DMX streams: a
         running Auto mode streams without it)."""
