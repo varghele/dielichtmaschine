@@ -277,6 +277,17 @@ class TestPositionPastTheFile:
         player.advance(1.0)
         assert player.get_current_position() == pytest.approx(51.0)
 
+    def test_seek_counts_from_when_the_sound_starts(
+            self, player, fake_pygame, monkeypatch):
+        """Late in a long MP3 the mixer takes 0.1 s and more; the lights
+        must not lead the sound by that."""
+        player.play(0.0)
+        monkeypatch.setattr(fake_pygame.mixer.music, "play",
+                            lambda start=0.0: player.advance(0.2))
+        player.seek(50.0)
+        assert player.get_current_position() == pytest.approx(50.0)
+        assert player.start_latency == pytest.approx(0.2)
+
     def test_unknown_length_plays_from_anywhere(
             self, fake_pygame, song, monkeypatch):
         def unreadable(path):

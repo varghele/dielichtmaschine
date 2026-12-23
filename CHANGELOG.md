@@ -286,6 +286,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Playback now runs on in silence, without a jump, to the end of the song,
   on the Shows and the Structure tab; pausing, seeking and starting after
   the end of the audio work too.
+- **Timecode chase no longer stutters late in a long MP3.** Finding a late
+  position in an MP3 can take 0.1 s and more; the chase took that for drift
+  and jumped again on every check. It now aims ahead by that time.
 - **A show that follows timecode keeps running when you leave the Shows
   tab.** Switching to LIVE or any other tab paused the chased show, and it
   stayed paused until the next song. If the song stops for another reason

@@ -91,6 +91,11 @@ class TimelineChaseTransport:
             self._tab._start_playback()
 
     def seek(self, seconds: float) -> None:
+        # Timecode runs on while the mixer looks for the position: aim
+        # ahead by what that took last time, or every tick seeks again.
+        player = self._tab.simple_audio_player
+        if self._tab._owns_audio() and player.is_playing():
+            seconds += player.start_latency
         self._tab._seek_to(seconds)
 
     def stop(self) -> None:

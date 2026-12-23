@@ -10,12 +10,14 @@ import time
 import pytest
 
 from audio import simple_audio_player as sap
-from config.models import DimmerBlock, LightBlock, Setlist, SetlistEntry
+from config.models import (DimmerBlock, LightBlock, Setlist, SetlistEntry,
+                           SongTrigger)
 from tests.e2e.conftest import TAB_SHOWS, TAB_STRUCTURE, goto_tab
 from tests.e2e.test_output_follows_rig import (  # noqa: F401 (fixtures)
     LEVEL, make_config, open_config, par, rig, wait_for, wire)
 from tests.e2e.test_project_file_safety import (make_song, make_wav,
                                                 wait_audio)
+from utils.timecode import FPS_25, SetlistTimecodeRunner
 
 pytestmark = pytest.mark.skipif(not sap.PYGAME_AVAILABLE,
                                 reason="needs pygame")
@@ -143,3 +145,41 @@ class TestAudioShorterThanTheSong:
         tab.play_btn.click()
         assert wait_for(lambda: tab.playhead_position > 1.3)
         assert wait_for(lambda: not tab.is_playing, timeout=8)
+
+
+def test_chase_settles_when_the_mixer_starts_slowly(
+        main_window, tmp_path, monkeypatch):
+    """Starting late in a long MP3 takes the mixer 0.1 s and more. The
+    chase then has to seek once, ahead by that much, not on every tick."""
+    config = make_config([])
+    song = make_song("Song", make_wav(tmp_path / "a.wav", frames=8 * SR))
+    config.songs = {"Song": song}
+    config.setlist = Setlist(entries=[SetlistEntry(
+        song="Song", trigger=SongTrigger(mode="smpte",
+                                         timecode="01:00:00:00"))])
+    open_config(main_window, config)
+    goto_tab(main_window, TAB_SHOWS)
+    tab = main_window.shows_tab
+    wait_audio(tab.audio_lane)
+    starts, real_play = [], sap.pygame.mixer.music.play
+
+    def slow_play(*args, **kwargs):
+        time.sleep(0.15)
+        real_play(*args, **kwargs)
+        starts.append(time.time() - kwargs["start"])
+    monkeypatch.setattr(sap.pygame.mixer.music, "play", slow_play)
+
+    runner = SetlistTimecodeRunner(
+        config.setlist, tab.chase_transport(),
+        duration_of=main_window._chase_song_duration, rate=FPS_25)
+    begin = time.time()
+    for _ in range(8):
+        runner.update(3600.0 + time.time() - begin)
+        assert not wait_for(lambda: False, timeout=0.1)
+    assert tab.is_playing
+    assert len(starts) == 2                     # the start and one seek
+    position = tab._get_current_position()
+    assert position == pytest.approx(time.time() - begin, abs=0.08)
+    # and that is what is heard, too
+    assert position == pytest.approx(time.time() - starts[-1], abs=0.04)
+    tab.stop_btn.click()

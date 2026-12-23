@@ -77,6 +77,10 @@ class SimpleAudioPlayer:
         self._start_time: float = 0.0  # When playback started (wall clock)
         self._start_position: float = 0.0  # Position when playback started
         self._paused_position: float = 0.0
+        # Seconds the mixer took for the last start or seek: a compressed
+        # file is decoded up to the position (0.1 s and more late in a
+        # long MP3). The clock counts from when the sound starts.
+        self.start_latency: float = 0.0
         self._volume: float = 1.0  # Volume level (0.0 to 1.0)
         self._muted = False
 
@@ -275,10 +279,12 @@ class SimpleAudioPlayer:
         if not self._is_initialized or not self._current_file:
             return False
 
+        begun = time.time()
         try:
             self._start_mixer(start_position)
             self._is_playing = True
             self._start_time = time.time()
+            self.start_latency = self._start_time - begun
             self._start_position = start_position
 
             # Start position update thread
@@ -328,13 +334,7 @@ class SimpleAudioPlayer:
             return
 
         was_playing = self._is_playing
-
-        # The clock moves even if the mixer cannot follow.
-        if was_playing:
-            self._start_time = time.time()
-            self._start_position = position
-        else:
-            self._paused_position = position
+        begun = time.time()
 
         # pygame doesn't have a seek function, need to restart from position
         try:
@@ -343,6 +343,14 @@ class SimpleAudioPlayer:
                 self._start_mixer(position)
         except Exception as e:
             logger.warning(f"Seek failed: {e}", exc_info=True)
+
+        # The clock moves even if the mixer could not follow.
+        if was_playing:
+            self._start_time = time.time()
+            self._start_position = position
+            self.start_latency = self._start_time - begun
+        else:
+            self._paused_position = position
 
     def get_current_position(self) -> float:
         """Get current playback position in seconds."""
