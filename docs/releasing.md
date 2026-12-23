@@ -26,6 +26,8 @@ short and user-facing (what changed for someone using the app), not a commit log
 4. **Re-render the brand assets** (`python scripts/render_brand_assets.py`) -
    the README banner's rating plate stamps the version at render time -
    and commit the regenerated PNGs.
+   Then run the desk tests (`tests/README.md`): they play the exports in
+   QLC+ and drive the real window, which CI cannot do.
 5. **Commit** those together, e.g. `chore(release): vX.Y.Z`.
 6. *(Optional, first time / risky changes)* dry-run the build: GitHub -> **Actions**
    -> "Release Build" -> **Run workflow**. This runs the tests and builds

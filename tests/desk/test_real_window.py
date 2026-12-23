@@ -1,0 +1,74 @@
+"""The real window on a screen nobody sees: OpenGL, mouse clicks, playback
+and ArtNet together, which the offscreen tests have to stub.
+
+The pictures it takes stay in the pytest folder (``result/*.png``); set
+``DESK_PICTURES=<folder>`` to have them copied somewhere to look at.
+"""
+
+import json
+import os
+import shutil
+import sys
+
+import pytest
+
+from config.models import Configuration
+from tests.desk import sandbox
+
+_reason = sandbox.missing("xvfb-run")
+pytestmark = [pytest.mark.desk,
+              pytest.mark.skipif(_reason is not None, reason=str(_reason))]
+
+
+@pytest.fixture(scope="module")
+def result(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("window")
+    config = Configuration.load(os.path.join(
+        sandbox.REPO_ROOT, "demos", "shows", "club_band.lms"))
+    for universe in config.universes.values():
+        universe.output = {"plugin": "ArtNet", "parameters": {
+            "ip": "127.0.0.2", "universe": "0", "subnet": "0"}}
+    project = folder / "project.lms"
+    config.save(str(project))
+    shutil.copytree(os.path.join(sandbox.REPO_ROOT, "demos", "shows",
+                                 "audiofiles"), folder / "audiofiles")
+    pictures = folder / "result"
+    pictures.mkdir()
+    done = sandbox.run(
+        ["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24 +extension GLX",
+         sys.executable, os.path.join(os.path.dirname(__file__),
+                                      "window_driver.py"), project, pictures],
+        folder / "home", timeout=90, QT_QPA_PLATFORM="xcb",
+        LIBGL_ALWAYS_SOFTWARE="1", LD_LIBRARY_PATH=sandbox.TOOL_LIBRARIES)
+    if os.environ.get("DESK_PICTURES"):
+        shutil.copytree(pictures, os.environ["DESK_PICTURES"],
+                        dirs_exist_ok=True)
+    path = pictures / "result.json"
+    assert path.exists(), done.stdout[-4000:]
+    with open(path) as f:
+        return json.load(f)
+
+
+def test_it_ran_without_an_error(result):
+    assert result["errors"] == []
+    assert result["platform"] == "xcb"
+    assert result["loaded"] and result["closed"]
+
+
+def test_play_and_stop_with_the_mouse(result):
+    assert result["playing"] and result["stopped"]
+    assert result["position"] == pytest.approx(result["song time"], abs=0.7)
+
+
+def test_the_3d_view_draws_and_follows_the_song(result):
+    assert result["gl"]
+    assert result["3d quiet"] > 0, "the 3D view is black"
+    assert result["3d loud"] > 1.5 * result["3d quiet"]
+
+
+def test_dmx_arrives_only_while_output_is_on(result):
+    assert result["frames before output"] == 0
+    assert result["frames"] > 30 * 10
+    assert result["different frames"] > 20
+    assert result["last frame is dark"]
+    assert result["silent after output off"]

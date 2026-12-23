@@ -5,6 +5,7 @@ python -m pytest tests/unit -n auto -q  # the main suite, parallel
 python -m pytest tests/e2e -q           # end-to-end MainWindow workflows
 python -m pytest tests/visual -q        # visual/pixel regression tests (serial)
 python -m pytest tests/integration -q   # network/hardware-adjacent tests
+python -m pytest tests/desk -n 7 -q     # the real QLC+ and the real window
 ```
 
 Runtimes as of 2026-10 on a 16-core Linux box: unit about 10 s under
@@ -69,7 +70,31 @@ Rules of thumb:
   every modal is guarded so none can block.
 - `integration/` - tests that touch sockets/devices (marked
   `integration`; deselect with `-m "not integration"`).
+- `desk/` - the checks that used to need somebody at the desk (see
+  "Desk tests" below).
 - `fixtures/`, `test_fixtures/` - shared test data.
+
+## Desk tests
+
+`tests/desk` runs on a Linux PC, takes about a minute and needs nobody to
+watch. It skips where a tool is missing (CI skips it). Once per computer:
+
+```bash
+sudo apt install bubblewrap xvfb
+python scripts/install_desk_tools.py    # QLC+, unpacked into ~/.cache
+```
+
+- `test_qlcplus_playback.py` exports the demo shows, plays them in the
+  real QLC+ and compares each ArtNet frame with what the app sends itself.
+  Its docstring lists what is left out of the comparison.
+- `test_real_window.py` opens the real window on a virtual screen, clicks
+  through the tabs, plays a song, and checks the 3D view and the DMX. Use
+  `DESK_PICTURES=<folder>` to keep its screenshots.
+
+Everything runs in a sandbox (`sandbox.py`) with its own home folder and no
+network, so it cannot reach a rig or the settings of the user. Playback is
+in real time, hence `-n`. Run it before a release and after changes to the
+export, the output or the 3D views.
 
 ## Visual regression testing
 

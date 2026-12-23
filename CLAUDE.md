@@ -145,6 +145,10 @@ misreporting state, so a green suite does not mean a working surface.
 - Anything that destroys a MainWindow without closing it must call
   `MainWindow.wait_for_background_workers()` first (the autosave
   QThread abort of the 1.5.5 release run).
+- `tests/desk` plays the exports in the real QLC+ and drives the real
+  window on a virtual screen, sandboxed (tests/README.md "Desk tests").
+  Run it with `-n 7` after changes to the export, the output or the 3D
+  views; it finds what the offscreen tests stub out.
 - GL tests: the Windows OFFSCREEN platform never initialises a
   QOpenGLWidget (`isValid()` False), so skip on that, not on
   `context() is None`; the Windows desk has a real standalone moderngl
@@ -275,6 +279,9 @@ misreporting state, so a green suite does not mean a working surface.
 - Timeline edits during playback: one
   `utils/timeline_edit_lock.TIMELINE_EDIT_LOCK`; never take the
   controller's `_render_lock` inside it.
+- Shutters: 255 is NOT always open and 0 is often closed. Take the value
+  from `utils/shutter.py` (native: `FixtureChannelMap.shutter_open`,
+  export: `shutter_values_to_export`), never write 255 yourself.
 - LTC: `MainWindow.ltc_service()` / `arm_ltc_chase()` own policy; the
   STOP button goes through `_on_stop_clicked` (operator stop disarms),
   runner stops bypass it; NO_SIGNAL never stops the show.
