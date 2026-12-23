@@ -36,6 +36,9 @@ def drag(widget, start, dx, modifiers=PLAIN):
             Qt.MouseButton.NoButton, LEFT, modifiers))
     end = widget.mapFromGlobal(origin + QPoint(dx, 0))
     QTest.mouseRelease(widget, LEFT, modifiers, end)
+    # Qt keeps the modifiers of the last input event, for later tests too.
+    QTest.keyRelease(widget, Qt.Key.Key_Shift, PLAIN)
+    assert QApplication.keyboardModifiers() == PLAIN
 
 
 @pytest.fixture
@@ -209,15 +212,17 @@ class TestLaneTargets:
         assert_rows_aligned(two_lanes)
 
 
+@pytest.fixture
+def clipboard():
+    from timeline_ui import effect_clipboard
+    effect_clipboard.clear_clipboard()
+    yield effect_clipboard
+    effect_clipboard.clear_clipboard()
+
+
+@pytest.mark.usefixtures("clipboard")
 class TestShiftDragCopy:
     """#51: Shift+drag copies an effect, Shift+click does nothing."""
-
-    @pytest.fixture(autouse=True)
-    def clipboard(self):
-        from timeline_ui import effect_clipboard
-        effect_clipboard.clear_clipboard()
-        yield effect_clipboard
-        effect_clipboard.clear_clipboard()
 
     @pytest.mark.parametrize("snap", [True, False])
     @pytest.mark.parametrize("dx", [0, 1, -2])
@@ -251,3 +256,91 @@ class TestShiftDragCopy:
         assert in_sync(songs) == [1]
         songs.redo_action.trigger()
         assert in_sync(songs) == [2]
+
+
+@pytest.mark.usefixtures("clipboard")
+class TestPasteLane:
+    """#52: a copied effect goes back to its lane, whatever the lanes are
+    called."""
+
+    @pytest.fixture
+    def namesakes(self, songs, tab):  # noqa: F811
+        """Three lanes, the last two called "Twin", one effect on each."""
+        for _ in range(2):
+            tab.add_lane_btn.click()
+        for lane in tab.lane_widgets[1:]:
+            lane.name_edit.setText("Twin")
+            lane.timeline_widget.playhead_position = 0.0
+            lane.add_block_button.click()
+        assert in_sync(songs) == [1, 1, 1]
+        tab._on_playhead_moved(8.0)
+        return tab
+
+    def test_effects_of_all_lanes(self, songs, namesakes):  # noqa: F811
+        namesakes._select_all_blocks()
+        namesakes._copy_selected_blocks()                    # Ctrl+C
+        namesakes._paste_at_playhead()                       # Ctrl+V
+        assert in_sync(songs) == [2, 2, 2]
+        songs.undo_action.trigger()
+        assert in_sync(songs) == [1, 1, 1]
+        songs.redo_action.trigger()
+        assert in_sync(songs) == [2, 2, 2]
+
+    @pytest.mark.parametrize("index", [0, 1, 2])
+    @pytest.mark.parametrize("menu", [True, False],
+                             ids=["Copy Effect", "Ctrl+C"])
+    def test_one_effect(
+            self, songs, namesakes, index, menu):  # noqa: F811
+        (effect,) = namesakes.lane_widgets[index].light_block_widgets
+        if menu:
+            effect.copy_effect()
+        else:
+            namesakes.selection_manager.select(effect)
+            namesakes._copy_selected_blocks()
+        namesakes._paste_at_playhead()
+        expected = [1, 1, 1]
+        expected[index] = 2
+        assert in_sync(songs) == expected
+        songs.undo_action.trigger()
+        assert in_sync(songs) == [1, 1, 1]
+
+    @pytest.mark.parametrize("menu", [True, False],
+                             ids=["Copy Effect", "Ctrl+C"])
+    def test_paste_in_the_menu_of_another_lane(
+            self, songs, namesakes, menu):  # noqa: F811
+        (effect,) = namesakes.lane_widgets[1].light_block_widgets
+        if menu:
+            effect.copy_effect()
+        else:
+            namesakes.selection_manager.select(effect)
+            namesakes._copy_selected_blocks()
+        namesakes.lane_widgets[2].timeline_widget.paste_requested.emit(8.0)
+        assert in_sync(songs) == [1, 1, 2]
+
+    def test_after_the_song_was_opened_again(
+            self, songs, namesakes):  # noqa: F811
+        """The lanes are new objects then: name and place count."""
+        namesakes._select_all_blocks()
+        namesakes._copy_selected_blocks()
+        for name in ("B", "A"):
+            namesakes.show_combo.setCurrentIndex(
+                namesakes.show_combo.findData(name))
+        namesakes._paste_at_playhead()
+        assert in_sync(songs) == [2, 2, 2]
+
+    def test_locked_song_takes_no_paste(
+            self, songs, namesakes):  # noqa: F811
+        namesakes.lane_widgets[2].light_block_widgets[0].copy_effect()
+        namesakes.lock_chip.click()
+        namesakes._paste_at_playhead()
+        assert in_sync(songs) == [1, 1, 1]
+
+    def test_new_lanes_get_a_free_name(self, songs, tab):  # noqa: F811
+        tab.add_lane_btn.click()
+        tab.add_lane_btn.click()
+        first, second, third = tab.lane_widgets
+        assert (second.lane.name, third.lane.name) == ("Lane 2", "Lane 3")
+        second.remove_requested.emit(second)
+        tab.add_lane_btn.click()
+        assert [w.lane.name for w in tab.lane_widgets] == [
+            "A lane", "Lane 3", "Lane 4"]

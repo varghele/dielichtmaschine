@@ -18,6 +18,31 @@ from timeline.light_lane import LightLane
 logger = logging.getLogger(__name__)
 
 
+def add_pasted_effects(results, undo_stack) -> None:
+    """Put pasted effects, (lane widget, block) pairs, on their lanes. One
+    macro, so a single Ctrl+Z removes the whole paste."""
+    if not results:
+        return
+    if undo_stack is not None:
+        if len(results) == 1:
+            macro = QCoreApplication.translate(
+                "LightLaneWidget", "Paste 1 Effect")
+        else:
+            macro = QCoreApplication.translate(
+                "LightLaneWidget", "Paste {0} Effects").format(
+                    len(results))
+        undo_stack.beginMacro(macro)
+    for lane_widget, new_block in results:
+        lane_widget.lane.light_blocks.append(new_block)
+        lane_widget.create_light_block_widget(new_block)
+        if undo_stack is not None:
+            # Already applied, so the push-time redo is a guarded no-op.
+            undo_stack.push(AddBlockCommand(
+                lane_widget, new_block, QCoreApplication.translate("LightLaneWidget", "Paste Effect")))
+    if undo_stack is not None:
+        undo_stack.endMacro()
+
+
 class LightLaneWidget(QFrame):
     """Widget for displaying and editing a light lane.
 
@@ -784,37 +809,20 @@ class LightLaneWidget(QFrame):
         if self._locked():
             flash_locked(self)
             return
-        from timeline_ui.effect_clipboard import paste_effect, has_multi_clipboard_data, paste_multiple_effects
+        from timeline_ui.effect_clipboard import (
+            copied_from_one_lane, has_multi_clipboard_data, paste_effect,
+            paste_multiple_effects)
 
         # Check if we have multi-clipboard data
         if has_multi_clipboard_data():
-            # Need to paste to multiple lanes - delegate to ShowsTab
             shows_tab = self._get_shows_tab()
             if shows_tab:
-                # Get all lane widgets from shows_tab
-                lane_widgets = shows_tab.lane_widgets
-                results = paste_multiple_effects(target_time, lane_widgets)
-                undo_stack = self._get_undo_stack()
-                if undo_stack is not None and results:
-                    # One macro so a single Ctrl+Z removes the whole paste.
-                    if len(results) == 1:
-                        macro = QCoreApplication.translate(
-                            "LightLaneWidget", "Paste 1 Effect")
-                    else:
-                        macro = QCoreApplication.translate(
-                            "LightLaneWidget", "Paste {0} Effects").format(
-                                len(results))
-                    undo_stack.beginMacro(macro)
-                for lane_widget, new_block in results:
-                    # Add to lane data
-                    lane_widget.lane.light_blocks.append(new_block)
-                    # Create widget
-                    lane_widget.create_light_block_widget(new_block)
-                    if undo_stack is not None:
-                        undo_stack.push(AddBlockCommand(
-                            lane_widget, new_block, QCoreApplication.translate("LightLaneWidget", "Paste Effect")))
-                if undo_stack is not None and results:
-                    undo_stack.endMacro()
+                # Effects of one lane go where the user pastes them; those
+                # of several lanes keep their lanes.
+                targets = [self] if copied_from_one_lane() \
+                    else shows_tab.lane_widgets
+                results = paste_multiple_effects(target_time, targets)
+                add_pasted_effects(results, self._get_undo_stack())
                 if results:
                     shows_tab.save_to_config()
                 return

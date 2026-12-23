@@ -35,9 +35,10 @@ from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
 from timeline_ui.locking import flash_locked
 from timeline_ui.selection_manager import SelectionManager
 from timeline_ui.selection_overlay import SelectionOverlay
-from timeline_ui.effect_clipboard import (copy_multiple_effects, paste_multiple_effects,
-                                          has_multi_clipboard_data, has_clipboard_data,
-                                          paste_effect)
+from timeline_ui.effect_clipboard import (clipboard_lane_widget, copy_multiple_effects,
+                                          paste_multiple_effects, has_multi_clipboard_data,
+                                          has_clipboard_data)
+from timeline_ui.light_lane_widget import add_pasted_effects
 from gui.progress_manager import get_progress_manager
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from timeline_ui.riff_browser_widget import RiffBrowserPanel
@@ -1649,7 +1650,10 @@ class ShowsTab(BaseTab):
             progress.start_status(QCoreApplication.translate("ShowsTab", "Creating lane..."), 0)  # Indeterminate
 
         # Create new lane with default name (no default targets - user selects them)
+        names = {widget.lane.name for widget in self.lane_widgets}
         lane_num = len(self.lane_widgets) + 1
+        while f"Lane {lane_num}" in names:
+            lane_num += 1
 
         lane = LightLane(f"Lane {lane_num}")
         self._add_lane_widget(lane)
@@ -3111,11 +3115,7 @@ class ShowsTab(BaseTab):
         if has_multi_clipboard_data():
             # Paste multiple blocks
             results = paste_multiple_effects(self.playhead_position, self.lane_widgets)
-            for lane_widget, new_block in results:
-                # Add to lane data
-                lane_widget.lane.light_blocks.append(new_block)
-                # Create widget
-                lane_widget.create_light_block_widget(new_block)
+            add_pasted_effects(results, self._get_undo_stack())
 
             if results:
                 logger.debug(f"Pasted {len(results)} block(s)")
@@ -3123,15 +3123,10 @@ class ShowsTab(BaseTab):
                 self._update_status_line()
 
         elif has_clipboard_data():
-            # Paste single block - use first lane or currently focused lane
-            if self.lane_widgets:
-                target_lane = self.lane_widgets[0]
-                new_block = paste_effect(self.playhead_position)
-                if new_block:
-                    target_lane.lane.light_blocks.append(new_block)
-                    target_lane.create_light_block_widget(new_block)
-                    logger.debug("Pasted 1 block")
-                    self.save_to_config()
+            # Paste single block
+            target_lane = clipboard_lane_widget(self.lane_widgets)
+            if target_lane is not None:
+                target_lane.paste_effect_at_time(self.playhead_position)
 
     def _show_marquee_context_menu(self, global_pos: QPoint):
         """Show the bulk-action menu after a right-button marquee finalises.

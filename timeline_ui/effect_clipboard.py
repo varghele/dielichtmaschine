@@ -10,11 +10,41 @@ if TYPE_CHECKING:
 # Module-level clipboard storage
 _clipboard_data: Optional[Dict] = None
 
+# Where the single copied effect came from (see _lane_reference)
+_clipboard_lane: Optional[Dict] = None
+
 # Multi-block clipboard storage
 _multi_clipboard_data: List[Dict] = []
 
 
-def copy_effect(light_block) -> None:
+def _lane_reference(lane_widget) -> Dict:
+    """Which lane an effect was copied from. The lane itself, because names
+    repeat; its name and its place among the lanes of that name find the
+    counterpart once the song was reloaded or another one is open."""
+    lane = getattr(lane_widget, "lane", None)
+    name = lane.name if lane is not None else None
+    find_tab = getattr(lane_widget, "_get_shows_tab", None)
+    tab = find_tab() if find_tab is not None else None
+    namesakes = [w.lane for w in (tab.lane_widgets if tab else [])
+                 if w.lane.name == name]
+    place = next((i for i, other in enumerate(namesakes) if other is lane), 0)
+    return {"lane": lane, "name": name, "place": place}
+
+
+def _find_lane(reference: Optional[Dict], lane_widgets: List):
+    """The widget of the referenced lane; the first one if it is gone."""
+    if reference:
+        for widget in lane_widgets:
+            if widget.lane is reference["lane"]:
+                return widget
+        namesakes = [w for w in lane_widgets
+                     if w.lane.name and w.lane.name == reference["name"]]
+        if namesakes:
+            return namesakes[min(reference["place"], len(namesakes) - 1)]
+    return lane_widgets[0] if lane_widgets else None
+
+
+def copy_effect(light_block, lane_widget=None) -> None:
     """Copy a LightBlock to the clipboard.
 
     Creates a deep copy of the block data (as dictionary) so modifications
@@ -22,9 +52,11 @@ def copy_effect(light_block) -> None:
 
     Args:
         light_block: LightBlock instance to copy
+        lane_widget: The LightLaneWidget it is on
     """
-    global _clipboard_data, _multi_clipboard_data
+    global _clipboard_data, _clipboard_lane, _multi_clipboard_data
     _clipboard_data = light_block.to_dict()
+    _clipboard_lane = _lane_reference(lane_widget)
     _multi_clipboard_data = []  # Clear multi-clipboard when single copy
 
 
@@ -36,6 +68,17 @@ def has_clipboard_data() -> bool:
 def has_multi_clipboard_data() -> bool:
     """Check if there's multi-block data in the clipboard."""
     return len(_multi_clipboard_data) > 0
+
+
+def clipboard_lane_widget(lane_widgets: List):
+    """The lane a single copied effect goes back to: the one it came from."""
+    return _find_lane(_clipboard_lane, lane_widgets)
+
+
+def copied_from_one_lane() -> bool:
+    """Whether all effects of the multi-block clipboard shared a lane."""
+    return len({id(entry['lane']['lane'])
+                for entry in _multi_clipboard_data}) == 1
 
 
 def paste_effect(target_start_time: float):
@@ -105,8 +148,9 @@ def retarget_spot(old_name: str, new_name: str) -> None:
 
 def clear_clipboard() -> None:
     """Clear the clipboard."""
-    global _clipboard_data, _multi_clipboard_data
+    global _clipboard_data, _clipboard_lane, _multi_clipboard_data
     _clipboard_data = None
+    _clipboard_lane = None
     _multi_clipboard_data = []
 
 
@@ -119,35 +163,30 @@ def copy_multiple_effects(block_widgets: List['LightBlockWidget']) -> None:
     Args:
         block_widgets: List of LightBlockWidget instances to copy
     """
-    global _clipboard_data, _multi_clipboard_data
+    global _clipboard_data, _clipboard_lane, _multi_clipboard_data
 
     if not block_widgets:
         return
 
     # Clear single clipboard
     _clipboard_data = None
+    _clipboard_lane = None
     _multi_clipboard_data = []
 
     # Find the earliest start time to use as reference
     min_start_time = min(w.block.start_time for w in block_widgets)
 
-    # Store each block's data along with its lane identifier and relative offset
+    # Store each block's data along with its lane and relative offset
     for widget in block_widgets:
         block_data = widget.block.to_dict()
 
         # Store the relative offset from the earliest block
         relative_offset = widget.block.start_time - min_start_time
 
-        # Get lane name from parent if available
-        lane_name = None
-        lane_widget = widget.lane_widget
-        if lane_widget and hasattr(lane_widget, 'lane') and lane_widget.lane:
-            lane_name = lane_widget.lane.name
-
         entry = {
             'block_data': block_data,
             'relative_offset': relative_offset,
-            'lane_name': lane_name,
+            'lane': _lane_reference(widget.lane_widget),
             'original_start': widget.block.start_time
         }
         _multi_clipboard_data.append(entry)
@@ -156,7 +195,8 @@ def copy_multiple_effects(block_widgets: List['LightBlockWidget']) -> None:
 def paste_multiple_effects(target_time: float, lane_widgets: List) -> List:
     """Paste multiple effects at the target time.
 
-    Pastes all copied blocks, preserving their relative timing.
+    Pastes all copied blocks, preserving their relative timing, each on the
+    lane it was copied from.
 
     Args:
         target_time: Base time to paste at (earliest block will start here)
@@ -172,18 +212,11 @@ def paste_multiple_effects(target_time: float, lane_widgets: List) -> List:
 
     from config.models import LightBlock
 
-    # Build lane lookup by name
-    lane_lookup = {}
-    for lane_widget in lane_widgets:
-        if hasattr(lane_widget, 'lane') and lane_widget.lane.name:
-            lane_lookup[lane_widget.lane.name] = lane_widget
-
     results = []
 
     for entry in _multi_clipboard_data:
         block_data = copy.deepcopy(entry['block_data'])
         relative_offset = entry['relative_offset']
-        lane_name = entry.get('lane_name')
 
         # Calculate new start time
         new_start_time = target_time + relative_offset
@@ -196,14 +229,7 @@ def paste_multiple_effects(target_time: float, lane_widgets: List) -> List:
         # Create new LightBlock
         new_block = LightBlock.from_dict(adjusted_data)
 
-        # Find target lane
-        target_lane = None
-        if lane_name and lane_name in lane_lookup:
-            target_lane = lane_lookup[lane_name]
-        elif lane_widgets:
-            # Fall back to first lane if original lane not found
-            target_lane = lane_widgets[0]
-
+        target_lane = _find_lane(entry['lane'], lane_widgets)
         if target_lane:
             results.append((target_lane, new_block))
 

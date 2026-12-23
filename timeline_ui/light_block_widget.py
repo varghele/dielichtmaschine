@@ -1930,7 +1930,7 @@ class LightBlockWidget(QWidget):
                 # Create copy at new position via lane widget
                 if dragged and hasattr(self.lane_widget, 'paste_effect_at_time'):
                     from .effect_clipboard import copy_effect
-                    copy_effect(self.block)
+                    copy_effect(self.block, self.lane_widget)
                     self.lane_widget.paste_effect_at_time(new_start_time)
 
                 self.shift_drag_copying = False
@@ -2489,7 +2489,7 @@ class LightBlockWidget(QWidget):
                     return
 
         # Fall back to single block copy
-        copy_effect(self.block)
+        copy_effect(self.block, self.lane_widget)
 
     def _get_shows_tab(self):
         """Get the ShowsTab parent widget if available."""

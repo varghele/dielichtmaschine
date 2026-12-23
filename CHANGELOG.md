@@ -577,6 +577,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   as before. If an effect still plays after you delete it, there is such a copy
   underneath: delete it as well.
 
+- **Copied effects go back to the lane they came from.** With two lanes of the
+  same name, copy and paste put every effect on the last of them. Ctrl+V after
+  "Copy Effect" always pasted onto the first lane. Both now use the lane the
+  effects were copied from. Paste in the menu of a lane puts effects copied
+  from one lane there, also after Ctrl+C; effects copied from several lanes
+  keep their lanes. Ctrl+V can be undone now, and a new lane gets a number no
+  other lane has.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
