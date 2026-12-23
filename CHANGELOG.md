@@ -435,6 +435,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The time display of the Timeline is wide enough on Windows.** Its width is
+  measured from the text now; in German it cut off 8 px of a late position.
+
 - **Moving heads aim in the QLC+ export exactly where the app aims them.**
   A mover with a real yoke (every mover whose definition resolves: the
   Hero Spot 60, MAC Aura and MagicBlade R in the demos) is aimed in the

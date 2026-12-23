@@ -509,7 +509,14 @@ class ShowsTab(BaseTab):
         # existing rule is reused unchanged so nothing breaks.)
         self.time_label = QLabel(self._format_readout(0.0))
         self.time_label.setObjectName("TimeReadout")
-        self.time_label.setFixedWidth(220)
+        # Measured, because the digits of Windows are wider than Linux's.
+        shown = self.time_label.text()
+        self.time_label.setText(
+            shown.replace("--.-", "128.4").replace("00:00.0", "11:52.6"))
+        self.time_label.ensurePolished()
+        self.time_label.setFixedWidth(
+            max(220, self.time_label.sizeHint().width()))
+        self.time_label.setText(shown)
         toolbar.addWidget(self.time_label)
 
         # Grid subdivision segments (06b GRID switcher): ONE bordered
