@@ -54,6 +54,8 @@ class StageView(QtWidgets.QGraphicsView):
     # Emitted whenever the set of stage marks (spots) changes - added,
     # removed or renamed - so the Marks list in the tab can refresh.
     spots_changed = QtCore.pyqtSignal()
+    # Old name, new name: for those who hold a mark by name (the shell).
+    spot_renamed = QtCore.pyqtSignal(str, str)
 
     # Click-to-place (v1.5a focus geometry, repurposed 2026-08-09):
     # while the mode is on, a left click emits the clicked STAGE
@@ -754,6 +756,26 @@ class StageView(QtWidgets.QGraphicsView):
         self.spots_changed.emit()
         return spot
 
+    def delete_spots(self, names) -> None:
+        """The user deletes marks; asks first when a song aims at one."""
+        aiming = sum(map(self.config.blocks_aiming_at_spot, names)) \
+            if self.config else 0
+        if aiming:
+            yes = QtWidgets.QMessageBox.StandardButton.Yes
+            if QtWidgets.QMessageBox.question(
+                    self, QCoreApplication.translate(
+                        "StageView", "Delete Mark?"),
+                    QCoreApplication.translate(
+                        "StageView",
+                        "{0} movement block(s) in the songs aim at {1}.\n"
+                        "\nDelete anyway? They then use the position stored "
+                        "in the block instead.").format(
+                            aiming, ", ".join(names)),
+                    yes | QtWidgets.QMessageBox.StandardButton.No) != yes:
+                return
+        for name in names:
+            self.remove_spot(name)
+
     def remove_spot(self, name: str) -> bool:
         """Remove a single mark by name (scene, model and config)."""
         spot = self.spots.pop(name, None)
@@ -780,13 +802,8 @@ class StageView(QtWidgets.QGraphicsView):
         self.spots[new_name] = spot
         spot.update()
         if self.config and old_name in getattr(self.config, "spots", {}):
-            # Rebuild in place so the renamed mark keeps its position in the
-            # list instead of jumping to the bottom.
-            self.config.spots[old_name].name = new_name
-            self.config.spots = {
-                (new_name if key == old_name else key): value
-                for key, value in self.config.spots.items()
-            }
+            self.config.rename_spot(old_name, new_name)
+        self.spot_renamed.emit(old_name, new_name)
         self.spots_changed.emit()
         return True
 
@@ -1317,8 +1334,7 @@ class StageView(QtWidgets.QGraphicsView):
             names = [name for name, item in self.spots.items()
                      if item.isSelected()]
             if names:
-                for name in names:
-                    self.remove_spot(name)
+                self.delete_spots(names)
                 event.accept()
                 return
 

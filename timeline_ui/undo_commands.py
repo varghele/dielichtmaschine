@@ -11,6 +11,22 @@ if TYPE_CHECKING:
     from timeline_ui.light_lane_widget import LightLaneWidget
 
 
+def light_blocks_in_history(undo_stack):
+    """Every light block undo or redo could bring back."""
+    def walk(command):
+        yield from getattr(command, "removed_blocks", ())
+        for attribute in ("block", "new_block"):
+            block = getattr(command, attribute, None)
+            if block is not None:
+                yield block
+        yield from getattr(getattr(command, "lane", None),
+                           "light_blocks", ())
+        for i in range(command.childCount()):
+            yield from walk(command.child(i))
+    for i in range(undo_stack.count()):
+        yield from walk(undo_stack.command(i))
+
+
 class _BlockCommand(QUndoCommand):
     """Base of the commands that edit blocks on one lane.
 

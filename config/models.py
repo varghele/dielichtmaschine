@@ -14,6 +14,8 @@ import tempfile
 import time
 import uuid
 
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
+
 logger = logging.getLogger(__name__)
 
 # Prefer libyaml's C emitter/parser when the extension is present: the
@@ -1297,6 +1299,14 @@ class LightBlock:
         return block
 
 
+def retarget_spot(light_blocks, old_name: str, new_name: str) -> None:
+    """Movement blocks aiming at mark ``old_name`` aim at ``new_name``."""
+    for light_block in light_blocks:
+        for block in light_block.movement_blocks:
+            if block.target_spot_name == old_name:
+                block.target_spot_name = new_name
+
+
 @dataclass
 class LightLane:
     """Represents a lane controlling fixture targets on the timeline"""
@@ -1776,6 +1786,32 @@ class Configuration:
     grid_size: float = 0.5  # Grid spacing in meters
     stage_layers: List[StageLayer] = field(default_factory=list)
     stage_elements: List[StageElement] = field(default_factory=list)
+
+    def _all_light_blocks(self):
+        for song in self.songs.values():
+            for lane in (song.timeline_data.lanes if song.timeline_data
+                         else []):
+                yield from lane.light_blocks
+
+    def blocks_aiming_at_spot(self, name: str) -> int:
+        """How many movement blocks of all songs target the mark."""
+        return sum(1 for light_block in self._all_light_blocks()
+                   for block in light_block.movement_blocks
+                   if block.target_spot_name == name)
+
+    def rename_spot(self, old_name: str, new_name: str) -> None:
+        """Rename a mark (it keeps its place in the list) and every
+        movement that aims at it."""
+        # Playback reads both on its own thread: no frame in between.
+        with TIMELINE_EDIT_LOCK:
+            self.spots[old_name].name = new_name
+            self.spots = {(new_name if key == old_name else key): spot
+                          for key, spot in self.spots.items()}
+            retarget_spot(self._all_light_blocks(), old_name, new_name)
+        for song in self.songs.values():
+            for effect in song.effects:     # legacy, converted on demand
+                if effect.spot == old_name:
+                    effect.spot = new_name
 
     def get_stage_layer(self, name: str) -> Optional[StageLayer]:
         return next((l for l in self.stage_layers if l.name == name), None)

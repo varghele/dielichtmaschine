@@ -12,8 +12,10 @@ from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QComboBox, QPushButton,
                              QDialog, QButtonGroup, QMenu)
 from PyQt6.QtCore import QCoreApplication, Qt, QTimer, QEvent, QPoint, QRect
 from PyQt6.QtGui import QShortcut, QKeySequence, QActionGroup
-from config.models import Configuration, Song, TimelineData
+from config.models import (Configuration, Song, TimelineData,
+                           retarget_spot)
 from utils import user_warnings
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 from utils.audio_bundle import (bundle_audio_file, resolve_audio_file,
                                 same_audio)
 from timeline.song_structure import SongStructure
@@ -1961,6 +1963,13 @@ class ShowsTab(BaseTab):
         self.save_to_config()
         self._update_status_line()
         self._refresh_block_inspector()
+
+    def retarget_spot(self, old_name: str, new_name: str):
+        """Blocks that are not written to the song yet follow a renamed
+        mark too (the written ones are the config's own objects)."""
+        with TIMELINE_EDIT_LOCK:
+            for widget in self.lane_widgets:
+                retarget_spot(widget.lane.light_blocks, old_name, new_name)
 
     def save_to_config(self):
         """Write this tab's edits to the open song.

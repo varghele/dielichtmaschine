@@ -401,6 +401,17 @@ class LiveState(QObject):
                 pruned[group] = position_id
         self.positions = pruned
 
+    def rename_mark(self, old_name: str, new_name: str) -> None:
+        """Groups aimed at a mark stay on it under its new name."""
+        old_id, new_id = mark_id(old_name), mark_id(new_name)
+        if self.position_labels.pop(old_id, None) is not None:
+            self.position_labels[new_id] = new_name
+        aimed = [g for g, p in self.positions.items() if p == old_id]
+        if aimed:
+            self.positions = {**self.positions,
+                              **dict.fromkeys(aimed, new_id)}
+            self.state_changed.emit()
+
     # -- selection ------------------------------------------------------
     def toggle_group(self, name: str) -> None:
         if name in self.selected:

@@ -92,6 +92,17 @@ def _adjust_times(data: Dict, offset: float) -> Dict:
     return data
 
 
+def retarget_spot(old_name: str, new_name: str) -> None:
+    """Copied movements that aim at a renamed mark follow it."""
+    copied = [entry['block_data'] for entry in _multi_clipboard_data]
+    if _clipboard_data is not None:
+        copied.append(_clipboard_data)
+    for data in copied:
+        for block in data.get("movement_blocks") or []:
+            if block.get("target_spot_name") == old_name:
+                block["target_spot_name"] = new_name
+
+
 def clear_clipboard() -> None:
     """Clear the clipboard."""
     global _clipboard_data, _multi_clipboard_data

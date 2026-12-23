@@ -2147,7 +2147,7 @@ class StageTab(BaseTab):
     def _remove_selected_mark(self):
         name = self._selected_mark_name()
         if name:
-            self.stage_view.remove_spot(name)  # emits spots_changed
+            self.stage_view.delete_spots([name])  # emits spots_changed
 
     def _rename_selected_mark(self):
         name = self._selected_mark_name()
@@ -2489,6 +2489,9 @@ class StageTab(BaseTab):
                 if z_changed:
                     fixture.z = new_z
                     fixture.z_uses_group_default = False
+        for element in self.config.stage_elements:
+            if element.layer == old_name:
+                element.layer = new_name
         if self.stage_view.active_layer == old_name:
             self.stage_view.active_layer = new_name
 
@@ -2521,6 +2524,9 @@ class StageTab(BaseTab):
         for fixture in self.config.fixtures:
             if fixture.layer == layer.name:
                 fixture.layer = ""
+        for element in self.config.stage_elements:
+            if element.layer == layer.name:
+                element.layer = ""
         self.config.stage_layers.remove(layer)
         if self.stage_view.active_layer == layer.name:
             self.stage_view.set_active_layer(None)

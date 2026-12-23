@@ -8,7 +8,7 @@ from PyQt6 import QtWidgets
 from PyQt6.QtWidgets import QMainWindow, QFileDialog, QMessageBox
 from PyQt6.QtCore import QCoreApplication, QTimer, Qt
 from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
-from config.models import Configuration
+from config.models import Configuration, retarget_spot
 from utils import app_identity
 from utils.create_workspace import create_qlc_workspace
 from gui.Ui_MainWindow import Ui_MainWindow
@@ -661,6 +661,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.auto_tab = AutoTab(self.config, self)
         self.live_tab = LiveTab(self.config, self)
 
+        self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)
+
         # LTC chase: the Structure tab's ARM CHASE chip only requests;
         # the SHELL arms/disarms (docs/ltc-plan.md phase 3).
         self.structure_tab.chase_arm_requested.connect(
@@ -1256,6 +1258,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if self.riff_browser.isVisible():
             self._riff_browser_collapsed = self.riff_browser.is_collapsed()
         self.riff_browser.hide()
+
+    def _on_mark_renamed(self, old_name: str, new_name: str):
+        """The config follows a mark's new name by itself; these are the
+        holders outside it."""
+        from timeline_ui import effect_clipboard
+        from timeline_ui.undo_commands import light_blocks_in_history
+        self.shows_tab.retarget_spot(old_name, new_name)
+        retarget_spot(light_blocks_in_history(self.undo_stack),
+                      old_name, new_name)
+        effect_clipboard.retarget_spot(old_name, new_name)
+        self.live_tab.state.rename_mark(old_name, new_name)
 
     def on_groups_changed(self):
         """Coordinate updates when fixture groups change

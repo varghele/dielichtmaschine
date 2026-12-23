@@ -393,6 +393,16 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   right after the rename was lost on save. It also keeps its place in its
   groups' order.
 
+- **Renaming a mark takes the movements along.** Blocks in every song, copied
+  blocks, blocks that undo brings back and a position staged in the Live tab
+  now follow the new name; the movers used to fall back to the pan and tilt
+  stored in the block. Deleting a mark that songs still aim at asks first.
+  Scenes in the scene library are shared between projects and keep the name
+  they were saved with.
+- **Renaming a stage layer takes its truss along.** A fixture dropped on the
+  truss gets the layer and its height again. Removing a layer also clears it
+  from trusses and other stage elements.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
