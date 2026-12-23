@@ -640,6 +640,7 @@ def build_gdtf_data(fixture_type) -> 'GdtfData':
     driven_axes: Dict[str, str] = {}
     physical: List[GdtfChannelPhysical] = []
     mode_root: Dict[str, str] = {}
+    channel_geometry: Dict[str, Dict[int, str]] = {}
 
     for mode in getattr(fixture_type, 'dmx_modes', []) or []:
         mode_name = getattr(mode, 'name', None) or 'Default'
@@ -653,9 +654,11 @@ def build_gdtf_data(fixture_type) -> 'GdtfData':
             geometry = str(getattr(ch, 'geometry', '') or '')
             if attr in ('Pan', 'Tilt') and geometry:
                 driven_axes.setdefault(geometry, attr)
+            base = bases.get(getattr(ch, 'dmx_break', 1), 0)
+            channel_geometry.setdefault(mode_name, {})[
+                base + (offsets[0] - 1)] = geometry
             low, high = _physical_range(ch)
             if (low, high) != (0.0, 0.0):
-                base = bases.get(getattr(ch, 'dmx_break', 1), 0)
                 physical.append(GdtfChannelPhysical(
                     mode=mode_name,
                     attribute=attr,
@@ -697,6 +700,7 @@ def build_gdtf_data(fixture_type) -> 'GdtfData':
         models=models,
         geometry_trees=trees,
         channel_physical=physical,
+        channel_geometry=channel_geometry,
     )
 
 

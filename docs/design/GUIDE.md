@@ -143,6 +143,13 @@ few colours shows the one the board can show. Printed names are
 A fader handle is filled at the level, hollow where a fader waits. Check:
 `test_midi_tab_golden.py`, `test_midi_tab.py`.
 
+### The drawing of a matrix grid
+
+`gui/dialogs/matrix_grid_dialog.py`. The body is `panel`, a cell is filled
+with the colour of its group, a fixture has a 1 px `border` frame around its
+cells, 2 px `accent` when selected. Row numbers are mono 8 in
+`text_secondary`. Check: `test_matrix_grid.py` for the colour of a cell.
+
 ## Dialogs
 
 1. One sentence that says what the dialog does, if the title does not.

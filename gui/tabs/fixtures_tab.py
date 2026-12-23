@@ -176,6 +176,8 @@ def group_role_line(group) -> str:
         counts[token] = counts.get(token, 0) + 1
     if counts:
         parts.append(" · ".join(f"{t} x{n}" for t, n in counts.items()))
+    if getattr(group, "matrix", None) is not None:
+        parts.append(QCoreApplication.translate("FixturesTab", "Matrix"))
     return " · ".join(parts)
 
 
@@ -1501,10 +1503,10 @@ class FixturesTab(BaseTab):
         if row < 0 or self._is_rebuilding:
             return
         fixture = self.config.fixtures[row]
-        fixture.name = text
-        # The groups remember their order by name.
+        old, fixture.name = fixture.name, text
+        # The groups remember their order and rows by name.
         for group in self.config.groups.values():
-            group.fixture_order = [f.name for f in group.fixtures]
+            group.fixture_renamed(old, text)
         item = self.table.item(row, COL_FIXTURE)
         if item is not None:
             item.setText(text)
@@ -1916,7 +1918,23 @@ class FixturesTab(BaseTab):
             getattr(group, "order_mode", "manual") == "spatial")
         spatial_action.triggered.connect(
             lambda checked: self._set_group_order_mode(name, checked))
+        matrix_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Matrix grid..."))
+        matrix_action.setEnabled(bool(group and group.fixtures))
+        matrix_action.triggered.connect(lambda: self._edit_matrix(name))
         menu.exec(global_pos)
+
+    def _edit_matrix(self, name: str):
+        """Make the group a surface, or correct its rows."""
+        from gui.dialogs.matrix_grid_dialog import MatrixGridDialog
+        group = self.config.groups.get(name)
+        if group is None or not group.fixtures:
+            return
+        dialog = MatrixGridDialog(self.config, group, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            group.matrix = dialog.result_matrix()
+            self._refresh_groups_panel()
+            self._sync_fingerprint()
+            self._notify_main_window()
 
     def _set_group_order_mode(self, name: str, spatial: bool):
         """Toggle a group between spatial and manual (current-order) mode."""

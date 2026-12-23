@@ -112,7 +112,7 @@ dialogs); v1.5.6 is merged into it (notes at the end of
 hardware tests. **MIDI control of the Live tab is built** on branch
 `v1.9-midi-control` (from v1.7; `docs/midi-control-plan.md`), to be checked
 on the user's APC mini mk2. **In progress: matrix effects (v1.6b)** on
-branch `v1.6b-matrix-effects` (from the MIDI branch), decisions in
+branch `v1.6b-matrix-effects` (from the MIDI branch), stage 1 (grid) built, decisions in
 `docs/matrix-plan.md`. v1.6 stage
 refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
@@ -252,6 +252,9 @@ misreporting state, so a green suite does not mean a working surface.
   committed or bundled; the Share password lives only in keyring.
   GDTF auto-pull keeps its gates (exact identity + channel footprint +
   geometry), because a GDTF shadow swaps the whole definition.
+- Matrix grid: `FixtureGroup.matrix` (None = a line, as before) holds only
+  the row source and rows set by hand; cells, columns and pixels are derived
+  by `utils/matrix_grid.build_grid`. Build once per rig, not per frame.
 - Positions: ids are namespaced `preset:` / `preset:element:` /
   `mark:`. The Stage tab PLACES marks, the movement dialog PICKS one,
   the Live POSITION pool AIMS movers at one. Movement targets resolve

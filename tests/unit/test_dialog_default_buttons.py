@@ -64,9 +64,15 @@ def _crash():
     return CrashDialog(ValueError, ValueError("x"), None)
 
 
+def _matrix_grid():
+    from gui.dialogs.matrix_grid_dialog import MatrixGridDialog
+    config = _config()
+    return MatrixGridDialog(config, next(iter(config.groups.values())))
+
+
 CASES = [(_render, "Render"), (_warnings, "Close"), (_diagnostics, "Close"),
          (_preflight, "Close"), (_autogen, "GENERATE"), (_crash, "Close"),
-         (_orientation, "Apply")]
+         (_orientation, "Apply"), (_matrix_grid, "OK")]
 
 
 def _record_presses(dialog):

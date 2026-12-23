@@ -230,6 +230,28 @@ class StagePlane:
 
 
 @dataclass
+class MatrixGrid:
+    """The group is a surface (docs/matrix-plan.md): which row each
+    fixture is in. utils/matrix_grid.py works out the cells from it."""
+    #: What the rows follow: "auto", "height" or "depth".
+    rows_from: str = "auto"
+    #: Rows set by hand, 0 at the top, by fixture name. Empty: from the
+    #: stage plan. A row nobody is in is a gap.
+    rows: Dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        return {"rows_from": self.rows_from, "rows": dict(self.rows)}
+
+    @classmethod
+    def from_dict(cls, data: Optional[Dict]) -> Optional['MatrixGrid']:
+        if data is None:
+            return None
+        return cls(rows_from=data.get("rows_from", "auto"),
+                   rows={str(name): int(row) for name, row
+                         in (data.get("rows") or {}).items()})
+
+
+@dataclass
 class FixtureGroup:
     name: str
     fixtures: List[Fixture]
@@ -261,6 +283,9 @@ class FixtureGroup:
     fixture_order: List[str] = field(default_factory=list)
     order_mode: str = "manual"  # "manual" | "spatial"
 
+    # None: a line of fixtures, as every group was before v1.6b.
+    matrix: Optional[MatrixGrid] = None
+
     def apply_fixture_order(self) -> None:
         """Bring ``fixtures`` into the canonical order.
 
@@ -282,6 +307,15 @@ class FixtureGroup:
                 order[id(fixture)] = free.pop(0) if free else end
             self.fixtures.sort(key=lambda f: order[id(f)])
         self.fixture_order = [f.name for f in self.fixtures]
+
+    def fixture_renamed(self, old: str, new: str) -> None:
+        """A member has a new name: what is remembered by name follows."""
+        self.fixture_order = [f.name for f in self.fixtures]
+        if self.matrix is not None and old in self.matrix.rows \
+                and new in self.fixture_order:
+            self.matrix.rows[new] = self.matrix.rows[old]
+            if old not in self.fixture_order:
+                del self.matrix.rows[old]
 
     def sort_spatially(self) -> None:
         """Switch the group to spatial order (stage X, then Y)."""
@@ -2132,6 +2166,9 @@ class Configuration:
                     # target and chase consumes, pinned by name.
                     'fixture_order': [f.name for f in group.fixtures],
                     'order_mode': group.order_mode,
+                    # Only when set: other files stay as they were.
+                    **({'matrix': group.matrix.to_dict()}
+                       if group.matrix is not None else {}),
                     'fixtures': [asdict(f) for f in group.fixtures]
                 }
                 for name, group in self.groups.items()
@@ -2273,6 +2310,7 @@ class Configuration:
                 # order (identical to today's behavior, now pinned).
                 fixture_order=group_data.get('fixture_order', []),
                 order_mode=group_data.get('order_mode', 'manual'),
+                matrix=MatrixGrid.from_dict(group_data.get('matrix')),
             )
             groups[name].apply_fixture_order()
 

@@ -27,6 +27,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the mouse. Faders without a motor take over once they pass the level, so
   the light never jumps. Boards are found when plugged in, also in the middle
   of a show, and several work at once.
+- **A group can be a matrix.** Right-click a group on the Fixtures tab >
+  Matrix grid...: the group as one surface seen from the audience, with every
+  pixel of bars, strips and panels. Rows and columns come from the stage plan,
+  and rows can be corrected by hand. Put several trusses into one group to get
+  a surface. This is the base for matrix effects; no effect uses it yet.
 - **Blackout on the Live tab** (BO, next to DBO), and as a function for MIDI
   boards. Everything goes dark, also the running show, but a held FLASH still
   lights its group. DBO stays the harder one that nothing overrides.

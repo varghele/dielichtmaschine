@@ -1,6 +1,6 @@
 # Matrix effects and pixel mapping (v1.6b)
 
-Status: decided 2026-12-23 (see the end), stage 1 in progress on branch
+Status: decided 2026-12-23 (see the end), stage 1 built on branch
 `v1.6b-matrix-effects` (from `v1.9-midi-control`). Background and console survey: ROADMAP v1.6b.
 
 ## What we want
@@ -34,13 +34,16 @@ timeline, on the Live tab and on the MIDI board.
 
 **The grid belongs to a group.** Each cell has a row, a column and a place
 from 0 to 1 across and up. It is derived from the stage plan: columns from X,
-rows from the height, or from the depth where all hang at one height. Rows can
-be corrected by hand; gaps are allowed. A group without a grid behaves as
+rows from the height or the depth, whichever the fixtures spread over more
+(the festival trusses hang at 7.0, 7.5 and 7.0 m: by height, back and front
+would be one row). Rows can be corrected by hand; gaps are allowed. A group without a grid behaves as
 today, byte for byte.
 
 **Fixtures give their cells.** Bars, strips and panels count with every pixel,
-with the layout from the definition (GDTF geometry, QXF heads), and the type
-name only where the definition says nothing.
+with the layout from the definition (GDTF geometry, QXF heads, repeated colour
+channels). The type name is not needed. `<Layout>` often counts LEDs that DMX
+cannot reach (the flat PAR says 18x12 and is one cell), so it only counts when
+it has as many places as there are cells.
 
 **Existing effects get a direction.** Chase, wave, waterfall and the others
 stay as they are; they get another "3 of 8": by column, by row, diagonal, from
@@ -58,6 +61,9 @@ Each stage is usable alone and ships with its tests.
 
 1. **Grid and cells.** Model, automatic layout, pixels from the definition,
    and a drawing of the grid at the group, to check and correct it.
+   Done: `MatrixGrid` on `FixtureGroup.matrix`, `utils/matrix_grid.py`,
+   `gui/dialogs/matrix_grid_dialog.py` (Fixtures tab, right-click on a group).
+   No effect reads it yet. Tests: `tests/unit/test_matrix_grid.py`.
 2. **Direction, mirror, blocks** for the dimmer effects: timeline, riffs,
    native output, export.
 3. **Looks on the Live tab** and as MIDI functions, visible in the 3D view.
