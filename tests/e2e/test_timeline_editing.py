@@ -1,8 +1,8 @@
 """Editing effects on the Shows tab with the mouse and the keyboard, in the
-real MainWindow (code review 2026-12: #46, #47, #51, #52, #53)."""
+real MainWindow (code review 2026-12: #46, #47, #51 to #54)."""
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import asdict, fields, replace
 
 import pytest
 from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
@@ -11,7 +11,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from config.models import (ColourBlock, DimmerBlock, FixtureGroup,
-                           FixtureMode, MovementBlock, SpecialBlock)
+                           FixtureMode, MovementBlock, Riff, SpecialBlock)
 from tests.e2e.conftest import TAB_SHOWS, goto_tab
 from tests.e2e.test_output_follows_rig import head, par
 from tests.e2e.test_project_file_safety import project  # noqa: F401 (fixture)
@@ -444,3 +444,79 @@ class TestColourDialog:
         self._edit(lane, dialogs, colour,
                    lambda dialog: dialog.sliders["red"][1].setValue(255))
         assert (colour.color_mode, colour.red) == ("RGB", 255.0)
+
+
+def filled(cls, **values):
+    """A ``cls`` block in which no field has its default, new fields
+    included."""
+    for field in fields(cls):
+        if field.name in values or field.name == "modified":
+            continue
+        default = field.default
+        if isinstance(default, bool):
+            values[field.name] = not default
+        elif isinstance(default, (int, float)):
+            values[field.name] = default + 1
+        elif isinstance(default, str):
+            values[field.name] = default + "x"
+        else:
+            pytest.fail(f"give {cls.__name__}.{field.name} a value here")
+    return cls(**values)
+
+
+class TestSaveAsRiff:
+    """#54: an effect saved as a riff and dropped again is the same."""
+
+    @pytest.fixture
+    def library(self, songs, tmp_path):  # noqa: F811
+        from riffs.riff_library import RiffLibrary
+        folder = tmp_path / "riffs"
+        folder.mkdir()
+        songs.riff_library = RiffLibrary(str(folder))
+        songs.riff_library.save_riff(Riff(name="other"), "custom")
+        return songs.riff_library
+
+    @staticmethod
+    def _save(effect, dialogs, message_boxes):
+        def save(dialog):
+            dialog.name_edit.setText("saved")
+            dialog.save_button.click()
+            return dialog.result()
+        dialogs.on("SaveRiffDialog", save)
+        message_boxes.expect("Success")
+        effect.save_as_riff()
+
+    def test_every_field_comes_back(self, songs, tab, effect, library,  # noqa: F811
+                                    dialogs, message_boxes):
+        time = dict(start_time=3.0, end_time=5.0)
+        effect.block.dimmer_blocks = [filled(DimmerBlock, **time)]
+        effect.block.colour_blocks = [filled(ColourBlock, **time)]
+        effect.block.movement_blocks = [filled(
+            MovementBlock, **time, target_spot_name="Mark 1",
+            target_plane_name="Wall", target_point=[1.0, 2.0, 3.0])]
+        effect.block.special_blocks = [filled(SpecialBlock, **time)]
+        self._save(effect, dialogs, message_boxes)
+        library.refresh()                               # read from the file
+
+        lane = tab.lane_widgets[0]
+        lane.timeline_widget.riff_dropped.emit("custom/saved", 8.0)
+        copy = lane.light_block_widgets[-1].block
+        assert copy is not effect.block
+        for sublane in SUBLANES:
+            (old,) = getattr(effect.block, f"{sublane}_blocks")
+            (new,) = getattr(copy, f"{sublane}_blocks")
+            assert asdict(new) == {
+                **asdict(old), "start_time": 9.0, "end_time": 11.0}
+        assert copy.movement_blocks[0].target_point is not \
+            effect.block.movement_blocks[0].target_point
+
+    def test_defaults_are_not_written(self, effect, library, dialogs,
+                                      message_boxes):
+        """Files of riffs without the new settings stay as they were."""
+        self._save(effect, dialogs, message_boxes)
+        riff = library.get_riff("custom/saved").to_dict()
+        assert not {"direction", "chase_scope", "phase_offset_per_fixture",
+                    "build_fraction"} & set(riff["dimmer_blocks"][0])
+        assert "palette_role" not in riff["colour_blocks"][0]
+        assert not [key for key in riff["movement_blocks"][0]
+                    if key.startswith("target_")]

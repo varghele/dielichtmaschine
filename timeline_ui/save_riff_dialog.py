@@ -177,7 +177,11 @@ class SaveRiffDialog(QDialog):
                 strobe_speed=db.strobe_speed,
                 iris=db.iris,
                 effect_type=db.effect_type,
-                effect_speed=db.effect_speed
+                effect_speed=db.effect_speed,
+                direction=db.direction,
+                chase_scope=db.chase_scope,
+                phase_offset_per_fixture=db.phase_offset_per_fixture,
+                build_fraction=db.build_fraction
             ))
 
         # Convert colour blocks
@@ -200,7 +204,8 @@ class SaveRiffDialog(QDialog):
                 hue=cb.hue,
                 saturation=cb.saturation,
                 value=cb.value,
-                color_wheel_position=cb.color_wheel_position
+                color_wheel_position=cb.color_wheel_position,
+                palette_role=cb.palette_role
             ))
 
         # Convert movement blocks
@@ -225,7 +230,11 @@ class SaveRiffDialog(QDialog):
                 tilt_amplitude=mb.tilt_amplitude,
                 lissajous_ratio=mb.lissajous_ratio,
                 phase_offset_enabled=mb.phase_offset_enabled,
-                phase_offset_degrees=mb.phase_offset_degrees
+                phase_offset_degrees=mb.phase_offset_degrees,
+                target_spot_name=mb.target_spot_name,
+                target_plane_name=mb.target_plane_name,
+                target_point=(list(mb.target_point)
+                              if mb.target_point else None)
             ))
 
         # Convert special blocks

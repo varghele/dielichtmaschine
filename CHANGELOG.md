@@ -593,6 +593,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   list is empty then), and it no longer marks the effect as edited by hand,
   which a morph would have reported.
 
+- **Save as Riff keeps all settings of an effect.** A saved riff lost the
+  direction, the chase scope, the build portion and the per-fixture phase of
+  its dimmer blocks, the palette role of its colours, and the mark, plane or
+  point its movements aim at. Riffs saved before play as they did; save them
+  again to add what is missing. In a project without the mark or plane, a
+  movement uses its stored pan and tilt.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

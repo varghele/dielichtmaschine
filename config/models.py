@@ -632,9 +632,13 @@ class RiffDimmerBlock:
     iris: float = 255.0
     effect_type: str = "static"
     effect_speed: str = "1"
+    direction: str = "down"
+    chase_scope: str = "fixture"
+    phase_offset_per_fixture: bool = False
+    build_fraction: float = 0.7
 
     def to_dict(self) -> Dict:
-        return {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "intensity": self.intensity,
@@ -643,6 +647,16 @@ class RiffDimmerBlock:
             "effect_type": self.effect_type,
             "effect_speed": self.effect_speed
         }
+        # Only non-default values, as in DimmerBlock
+        if self.direction != "down":
+            data["direction"] = self.direction
+        if self.chase_scope != "fixture":
+            data["chase_scope"] = self.chase_scope
+        if self.phase_offset_per_fixture:
+            data["phase_offset_per_fixture"] = self.phase_offset_per_fixture
+        if self.build_fraction != 0.7:
+            data["build_fraction"] = self.build_fraction
+        return data
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffDimmerBlock':
@@ -653,7 +667,11 @@ class RiffDimmerBlock:
             strobe_speed=data.get("strobe_speed", 0.0),
             iris=data.get("iris", 255.0),
             effect_type=data.get("effect_type", "static"),
-            effect_speed=data.get("effect_speed", "1")
+            effect_speed=data.get("effect_speed", "1"),
+            direction=data.get("direction", "down"),
+            chase_scope=data.get("chase_scope", "fixture"),
+            phase_offset_per_fixture=data.get("phase_offset_per_fixture", False),
+            build_fraction=data.get("build_fraction", 0.7)
         )
 
 
@@ -679,9 +697,10 @@ class RiffColourBlock:
     saturation: float = 0.0
     value: float = 0.0
     color_wheel_position: int = 0
+    palette_role: str = ""
 
     def to_dict(self) -> Dict:
-        return {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "color_mode": self.color_mode,
@@ -700,6 +719,9 @@ class RiffColourBlock:
             "value": self.value,
             "color_wheel_position": self.color_wheel_position
         }
+        if self.palette_role:
+            data["palette_role"] = self.palette_role
+        return data
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffColourBlock':
@@ -720,7 +742,8 @@ class RiffColourBlock:
             hue=data.get("hue", 0.0),
             saturation=data.get("saturation", 0.0),
             value=data.get("value", 0.0),
-            color_wheel_position=data.get("color_wheel_position", 0)
+            color_wheel_position=data.get("color_wheel_position", 0),
+            palette_role=data.get("palette_role", "")
         )
 
 
@@ -748,9 +771,12 @@ class RiffMovementBlock:
     lissajous_ratio: str = "1:2"
     phase_offset_enabled: bool = False
     phase_offset_degrees: float = 0.0
+    target_spot_name: Optional[str] = None
+    target_plane_name: Optional[str] = None
+    target_point: Optional[List[float]] = None
 
     def to_dict(self) -> Dict:
-        return {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "pan": self.pan,
@@ -771,6 +797,13 @@ class RiffMovementBlock:
             "phase_offset_enabled": self.phase_offset_enabled,
             "phase_offset_degrees": self.phase_offset_degrees
         }
+        if self.target_spot_name:
+            data["target_spot_name"] = self.target_spot_name
+        if self.target_plane_name:
+            data["target_plane_name"] = self.target_plane_name
+        if self.target_point:
+            data["target_point"] = list(self.target_point)
+        return data
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffMovementBlock':
@@ -793,7 +826,11 @@ class RiffMovementBlock:
             tilt_amplitude=data.get("tilt_amplitude", 50.0),
             lissajous_ratio=data.get("lissajous_ratio", "1:2"),
             phase_offset_enabled=data.get("phase_offset_enabled", False),
-            phase_offset_degrees=data.get("phase_offset_degrees", 0.0)
+            phase_offset_degrees=data.get("phase_offset_degrees", 0.0),
+            target_spot_name=data.get("target_spot_name"),
+            target_plane_name=data.get("target_plane_name"),
+            target_point=(list(data["target_point"])
+                          if data.get("target_point") else None)
         )
 
 
@@ -1076,6 +1113,10 @@ class Riff:
                 iris=rb.iris,
                 effect_type=rb.effect_type,
                 effect_speed=rb.effect_speed,
+                direction=rb.direction,
+                chase_scope=rb.chase_scope,
+                phase_offset_per_fixture=rb.phase_offset_per_fixture,
+                build_fraction=rb.build_fraction,
                 modified=False
             ))
 
@@ -1100,6 +1141,7 @@ class Riff:
                 saturation=rb.saturation,
                 value=rb.value,
                 color_wheel_position=rb.color_wheel_position,
+                palette_role=rb.palette_role,
                 modified=False
             ))
 
@@ -1126,6 +1168,10 @@ class Riff:
                 lissajous_ratio=rb.lissajous_ratio,
                 phase_offset_enabled=rb.phase_offset_enabled,
                 phase_offset_degrees=rb.phase_offset_degrees,
+                target_spot_name=rb.target_spot_name,
+                target_plane_name=rb.target_plane_name,
+                target_point=(list(rb.target_point)
+                              if rb.target_point else None),
                 modified=False
             ))
 
