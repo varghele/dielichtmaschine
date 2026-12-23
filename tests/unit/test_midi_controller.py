@@ -207,6 +207,18 @@ def test_many_fader_messages_are_one_change(midi, apc, live):
     assert len(changes) <= 2
 
 
+def test_the_soft_blackout_from_the_board(midi, apc, live):
+    midi.map(APC).shared["scene.1"] = "blackout"
+    midi.show_all()
+    apc.note(0x70, 127)
+    settle(midi)
+    assert live.state.blackout and not live.state.dbo
+    apc.note(0x70, 0)
+    apc.note(0x70, 127)
+    settle(midi)
+    assert not live.state.blackout
+
+
 def test_assigning_does_not_work_the_rig(midi, apc, live):
     picked = []
     midi.picked.connect(lambda key, control: picked.append(control))

@@ -491,13 +491,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self._live_movement_binder.follow_stage()
 
     def _push_live_masters(self):
-        """Forward the Live tab's grandmaster/DBO into the arbiter."""
+        """Forward the Live tab's grandmaster and blackouts into the arbiter."""
         arbiter = getattr(self, "_output_arbiter", None)
         if arbiter is None:
             return
         state = self.live_tab.state
         arbiter.set_grandmaster(state.grandmaster)
         arbiter.set_dbo(state.dbo)
+        groups = self.config.groups
+        arbiter.set_blackout(state.blackout, [
+            fixture for name in state.flash if name in groups
+            for fixture in groups[name].fixtures])
 
     # -- LTC chase (docs/ltc-plan.md phase 3): the shell owns the
     # arm/disarm policy on the shared service, tabs only request and

@@ -26,7 +26,7 @@ KIND_COLOURS = {
     "shape": "#8050ff", "size": "#8050ff", "intensity": "#ffb000",
     "effect": "#00e070", "scene": "#ff40c0", "page": WHITE,
     "strobe": WHITE, "strobe_toggle": WHITE,
-    "strobe_kill": "#ff6000", "dbo": "#ff0000", "hold_look": "#ffb000",
+    "strobe_kill": "#ff6000", "dbo": "#ff0000", "blackout": "#ff0000", "hold_look": "#ffb000",
     "release_all": "#ff0000", "tap": "#00b0ff", "go": "#00e070",
     "select_all": WHITE, "clear_selection": WHITE,
 }
@@ -124,6 +124,7 @@ class Functions:
                 "flash", QCoreApplication.translate("MidiTab", "FLASH {0}"), HOLD)),
             Section("command", QCoreApplication.translate("MidiTab", "Commands"), (
                 one("dbo", QCoreApplication.translate("LiveTab", "DBO")),
+                one("blackout", QCoreApplication.translate("MidiTab", "BLACKOUT")),
                 one("strobe", QCoreApplication.translate("MidiTab", "STROBE (hold)"), HOLD),
                 one("strobe_toggle", QCoreApplication.translate("MidiTab", "STROBE (on / off)")),
                 one("strobe_kill", QCoreApplication.translate("LiveTab", "STROBE KILL")),
@@ -180,6 +181,7 @@ class Functions:
             "fade": lambda: key == state.fade_key,
             "flash": lambda: key in state.flash,
             "dbo": lambda: state.dbo,
+            "blackout": lambda: state.blackout,
             "strobe": lambda: state.strobe_on,
             "strobe_toggle": lambda: state.strobe_on,
             "hold_look": lambda: state.held_look,
@@ -223,6 +225,7 @@ class Functions:
                 "select_all": self._live.select_all,
                 "clear_selection": state.clear_selection,
                 "dbo": lambda: state.set_dbo(not state.dbo),
+                "blackout": lambda: state.set_blackout(not state.blackout),
                 "strobe": lambda: state.set_strobe_on(True),
                 "strobe_toggle": lambda: state.set_strobe_on(
                     not state.strobe_on),

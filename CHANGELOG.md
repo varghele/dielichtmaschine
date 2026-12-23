@@ -27,6 +27,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the mouse. Faders without a motor take over once they pass the level, so
   the light never jumps. Boards are found when plugged in, also in the middle
   of a show, and several work at once.
+- **Blackout on the Live tab** (BO, next to DBO), and as a function for MIDI
+  boards. Everything goes dark, also the running show, but a held FLASH still
+  lights its group. DBO stays the harder one that nothing overrides.
 - **Drawings for 40 MIDI boards**, among them every physical MIDI board QLC+
   5.3 has a profile for: AKAI APC mini (both), APC20, APC40 (both), APC64,
   LPD8 mk2, MIDImix; Novation Launchpads and Launch Controls; Behringer
@@ -308,6 +311,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The pinned row of the Live tab names the right song.** In SHOW mode it
+  always named the first song of the project, now the one PLAY starts.
 - **Moving heads aim in the QLC+ export exactly where the app aims them.**
   A mover with a real yoke (every mover whose definition resolves: the
   Hero Spot 60, MAC Aura and MagicBlade R in the demos) is aimed in the

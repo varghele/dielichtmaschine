@@ -52,7 +52,8 @@ def default_layout(board: Board, functions: Functions) -> MidiBoardMap:
     if pads:
         _pads(layout, pads, of, selects if select_on_pads else [])
     commands = ["dbo", "strobe", "strobe_kill", "hold_look", "release_all",
-                "tap", "go", "clear_selection"]
+                "tap", "go", "clear_selection",
+                "blackout"]
     rest = [s for s in strips if s not in wide]
     if sum(map(len, rest)) < 4 and len(wide) > 1:
         rest.append(wide.pop())

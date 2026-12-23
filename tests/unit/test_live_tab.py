@@ -486,6 +486,14 @@ class TestSubmastersAndMasters:
         live_tab._dbo_btn.setChecked(False)
         assert live_tab.state.dbo is False
 
+    def test_blackout_button_follows_the_state(self, live_tab):
+        button = live_tab._blackout_btn
+        assert button.parentWidget() is live_tab._grand_column
+        button.click()
+        assert live_tab.state.blackout and not live_tab.state.dbo
+        live_tab.state.set_blackout(False)      # from a MIDI board
+        assert not button.isChecked()
+
     def test_submaster_columns_have_bounded_width(self, live_tab):
         from gui.tabs.live_tab import SUBMASTER_COLUMN_WIDTH
         # Few groups must not stretch each fader column to a comical width.
@@ -652,6 +660,16 @@ class TestModeToggle:
                                  "Encore": object()}
         live_tab.state.set_mode("show")
         assert live_tab._pinned_show_label.text() == "OPENING NIGHT"
+
+    def test_show_mode_pinned_row_follows_the_show_strip(self, live_tab):
+        live_tab.config.songs = {"Alpha": object(), "Zebra": object()}
+        transport = FakeShowTransport()
+        live_tab.set_show_transport(transport)
+        live_tab.state.set_mode("show")
+        assert live_tab._pinned_show_label.text() == "ALPHA"
+        transport.select("Zebra")
+        live_tab._refresh_show_transport()
+        assert live_tab._pinned_show_label.text() == "ZEBRA"
 
     def test_mode_controls_use_output_select_role(self, live_tab):
         assert live_tab._show_mode_btn.property("role") == "output-select"

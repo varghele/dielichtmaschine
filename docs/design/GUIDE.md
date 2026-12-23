@@ -30,7 +30,7 @@ button and no error (`test_guide_lint.py` [role]).
 | `primary` | the accept button of a dialog, nothing else | Sentence case | 36 | OK, Render |
 | `success` | PLAY of the transport, nothing else | icon or word | 36 | play on Timeline |
 | `destructive` | STOP, and the last confirmation before a loss | icon or word | 36 | stop, KILL |
-| `destructive-outline` | delete in a panel; a kill switch that fills while on | as its row | 36, lane 20 | Delete Part, DBO |
+| `destructive-outline` | delete in a panel; a kill switch that fills while on | as its row | 36, lane 20 | Delete Part, BO, DBO |
 | `output-select` | chips: options, toggles, small console actions | CAPS, Barlow 8 | 28 | SNAP, LOCK, BPM AUTO |
 | `segment` | one choice out of a joined group | CAPS, Barlow 8 | 22 | grid, layer picker |
 | `mode-chip`, `bias-chip` | the mode of a group, the plane bias, in Auto | CAPS, mono 9 and 8 | 28, 24 | CURATED |
@@ -171,7 +171,7 @@ A fader handle is filled at the level, hollow where a fader waits. Check:
 | State | Look | Check |
 |---|---|---|
 | Disabled | grey text, no fill, for every role | `test_button_states.py` |
-| On (checked) | accent outline and tint; `segment` and the mode chips fill; DBO fills red | `test_button_states.py` |
+| On (checked) | accent outline and tint; `segment` and the mode chips fill; BO and DBO fill red | `test_button_states.py` |
 | Focus | accent border on fields; buttons show none | none |
 | Invalid input | `state="invalid"` on a `QLineEdit`: orange border, the old value stays | `test_structure_tab.py`, the start time |
 | On or off of the engine | `status` or `state` property on the label, never a colour in code | `test_theme_lint.py` |

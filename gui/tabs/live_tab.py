@@ -1394,6 +1394,7 @@ class LiveTab(BaseTab):
         self._queue_remove_buttons: List[QPushButton] = []
         self._pinned_show_label: Optional[QLabel] = None
         self._pinned_show_marker: Optional[QLabel] = None
+        self._pinned_show_name: Optional[str] = None
         self._submaster_faders: Dict[str, _VerticalFader] = {}
         self._flash_buttons: Dict[str, QPushButton] = {}
         self._group_colors: Dict[str, str] = {}
@@ -1674,6 +1675,10 @@ class LiveTab(BaseTab):
                 combo.blockSignals(True)
                 combo.setCurrentIndex(index)
                 combo.blockSignals(False)
+
+        if self._pinned_show_label is not None \
+                and self._pinned_song() != self._pinned_show_name:
+            self._refresh_playback_rows()
 
         playing = transport.is_playing()
         combo.setEnabled(bool(songs))
@@ -3050,8 +3055,8 @@ class LiveTab(BaseTab):
         return panel
 
     def _make_master_column(self) -> QWidget:
-        """The GRAND master column: an accent vertical fader with the DBO
-        dead-blackout button under it. Always the first column of the
+        """The GRAND master column: an accent vertical fader with the
+        BO (blackout) and DBO (dead blackout) buttons under it. Always the first column of the
         bank, set off from the per-group columns by a thin divider."""
         accent = active_tokens()["accent"]
         column = QWidget()
@@ -3074,6 +3079,21 @@ class LiveTab(BaseTab):
         col_layout.addWidget(fader, 1, Qt.AlignmentFlag.AlignHCenter)
         self._grand_fader = fader
 
+        # Side by side: at 1280x720 the bank has no height for two rows.
+        kill_row = QHBoxLayout()
+        kill_row.setSpacing(4)
+        col_layout.addLayout(kill_row)
+        blackout = QPushButton(QCoreApplication.translate("LiveTab", "BO"))
+        blackout.setCheckable(True)
+        blackout.setProperty("role", "destructive-outline")
+        blackout.setFont(mono_font(8, QFont.Weight.DemiBold))
+        blackout.setCursor(Qt.CursorShape.PointingHandCursor)
+        blackout.setToolTip(QCoreApplication.translate(
+            "LiveTab", "Blackout - everything dark, but FLASH still works"))
+        blackout.toggled.connect(self.state.set_blackout)
+        kill_row.addWidget(blackout)
+        self._blackout_btn = blackout
+
         # Quiet red outline until latched, full destructive fill while
         # armed (destructive-outline:checked) - a kill switch must show
         # its state, and the always-filled "destructive" role reads
@@ -3086,7 +3106,7 @@ class LiveTab(BaseTab):
         dbo.setToolTip(QCoreApplication.translate(
             "LiveTab", "Dead blackout - zero all output"))
         dbo.toggled.connect(self.state.set_dbo)
-        col_layout.addWidget(dbo)
+        kill_row.addWidget(dbo)
         self._dbo_btn = dbo
 
         self._restyle_master_column(column, accent)
@@ -3299,6 +3319,7 @@ class LiveTab(BaseTab):
 
         self._sync_toggle(self._strobe_btn, state.strobe_on)
         self._sync_toggle(self._hold_look_btn, state.held_look)
+        self._sync_toggle(self._blackout_btn, state.blackout)
         self._sync_toggle(self._dbo_btn, state.dbo)
 
         for btn, key, _seconds in self._fade_buttons:
@@ -3358,11 +3379,16 @@ class LiveTab(BaseTab):
         btn.setToolTip(tip)
         return btn
 
-    def _make_pinned_show_row(self) -> QWidget:
-        """SHOW mode's pinned, non-killable show row. Honest: no output
-        engine yet, so the show named here does not actually run."""
+    def _pinned_song(self) -> Optional[str]:
+        """The song of the show strip; without a strip the first one."""
         songs = getattr(self.config, "songs", {}) or {}
-        name = next(iter(songs), None)
+        return self._show_combo.currentData() or next(iter(songs), None)
+
+    def _make_pinned_show_row(self) -> QWidget:
+        """SHOW mode's pinned, non-killable show row: the song PLAY of
+        the show strip starts."""
+        name = self._pinned_song()
+        self._pinned_show_name = name
         row, hbox = self._row_shell()
         self._pinned_show_label, self._pinned_show_marker = self._row_text(
             hbox, name if name else QCoreApplication.translate(

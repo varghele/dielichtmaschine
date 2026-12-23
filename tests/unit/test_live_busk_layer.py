@@ -624,6 +624,38 @@ class TestBuskOverShow:
         arbiter.set_dbo(True)
         assert arbiter.tick_once(0.0)[1][DIMMER] == 0
 
+    def test_soft_blackout_darkens_the_show_but_not_a_flash(
+            self, qapp, mock_fixture_def):
+        """Also what Live holds no claim on, and DBO still beats FLASH."""
+        from types import SimpleNamespace
+        from gui.gui import MainWindow
+        state, arbiter = self._arbitered(mock_fixture_def,
+                                         self._show_frame(ch0=200))
+
+        window = SimpleNamespace(
+            _output_arbiter=arbiter, live_tab=SimpleNamespace(state=state),
+            config=arbiter._live_layer._config_provider())
+
+        def dimmer():
+            MainWindow._push_live_masters(window)
+            return arbiter.tick_once(0.0)[1][DIMMER]
+
+        assert dimmer() == 200
+        state.set_blackout(True)
+        assert dimmer() == 0
+        state.set_flash("Movers", True)
+        assert dimmer() == 255
+        state.set_grandmaster(50)
+        assert dimmer() == 127
+        state.set_dbo(True)
+        assert dimmer() == 0
+        state.set_dbo(False)
+        state.set_grandmaster(100)
+        state.set_flash("Movers", False)
+        assert dimmer() == 0
+        state.set_blackout(False)
+        assert dimmer() == 200
+
     def test_arbiter_forwards_maps_to_the_live_layer(self, qapp,
                                                      mock_fixture_def):
         state, layer, config, maps = _setup(mock_fixture_def)

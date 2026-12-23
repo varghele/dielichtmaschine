@@ -34,6 +34,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from utils import user_warnings
 
+from .dmx_manager import channel_map_of
 from .sender import ArtNetSender
 
 logger = logging.getLogger(__name__)
@@ -243,6 +244,8 @@ def compose(universes: Iterable[int], floor: Frame, layers: List[Frame],
             htp_masks: Dict[int, bytearray], grandmaster: int = 100,
             dbo: bool = False,
             gm_masks: Optional[Dict[int, bytearray]] = None,
+            blackout: bool = False,
+            lit_masks: Optional[Dict[int, bytearray]] = None,
             ) -> Dict[int, bytearray]:
     """Merge the floor and the layer frames (bottom-up order) into one
     output buffer per universe, then apply grandmaster/DBO.
@@ -251,7 +254,8 @@ def compose(universes: Iterable[int], floor: Frame, layers: List[Frame],
     layer channel claimed on top of ANOTHER LAYER's claim merges HTP
     if dimmer-class, else the upper layer wins (LTP). A claim to zero
     is a claim (it beats the floor and, on non-HTP channels, lower
-    layers).
+    layers). ``blackout`` is the soft one: like DBO, but the channels of
+    ``lit_masks`` (the groups whose FLASH is held) stay lit.
     """
     all_universes = set(int(u) for u in universes) | set(floor)
     for frame in layers:
@@ -298,10 +302,16 @@ def compose(universes: Iterable[int], floor: Frame, layers: List[Frame],
                 for channel in range(512):
                     if gm[channel]:
                         values[channel] = 0
-            elif gm_table is not None:
-                for channel in range(512):
-                    if gm[channel]:
-                        values[channel] = gm_table[values[channel]]
+            else:
+                if blackout:
+                    lit = (lit_masks or {}).get(universe)
+                    for channel in range(512):
+                        if gm[channel] and not (lit and lit[channel]):
+                            values[channel] = 0
+                if gm_table is not None:
+                    for channel in range(512):
+                        if gm[channel]:
+                            values[channel] = gm_table[values[channel]]
 
         out[universe] = values
     return out
@@ -412,6 +422,8 @@ class OutputArbiter:
 
         self._grandmaster = 100
         self._dbo = False
+        self._blackout = False
+        self._lit_fixtures: tuple = ()      # held by FLASH meanwhile
 
         self._local_dmx_callback: Optional[Callable[[int, bytes], None]] = \
             None
@@ -577,6 +589,23 @@ class OutputArbiter:
     def set_dbo(self, on: bool) -> None:
         with self._lock:
             self._dbo = bool(on)
+
+    def set_blackout(self, on: bool, lit_fixtures: Iterable = ()
+                     ) -> None:
+        """The soft blackout: everything dark but ``lit_fixtures``, the
+        fixtures of the groups whose FLASH is held."""
+        with self._lock:
+            self._blackout = bool(on)
+            self._lit_fixtures = tuple(lit_fixtures)
+
+    def _lit_masks(self) -> Dict[int, bytearray]:
+        """The intensity channels the soft blackout leaves alone."""
+        if not (self._blackout and self._lit_fixtures):
+            return {}
+        maps = (channel_map_of(self._fixture_maps, fixture)
+                for fixture in self._lit_fixtures)
+        return build_channel_class_masks(
+            {i: m for i, m in enumerate(maps) if m is not None})[1]
 
     def set_broadcast_mirror(self, enabled: bool,
                              sender: Optional[ArtNetSender] = None) -> None:
@@ -756,7 +785,8 @@ class OutputArbiter:
                                   False) else self._floor
             merged = compose(self._universes, floor, frames,
                              self._htp_masks, self._grandmaster, self._dbo,
-                             self._gm_masks)
+                             self._gm_masks, self._blackout,
+                             self._lit_masks())
             for universe in self._dark & merged.keys():
                 merged[universe] = bytearray(512)
             callback = self._local_dmx_callback
