@@ -38,7 +38,7 @@ class AudioSettingsDialog(QtWidgets.QDialog):
         self._list_devices = device_lister or song_audio.list_output_devices
         self.setWindowTitle(QCoreApplication.translate("AudioSettingsDialog", "Audio Settings"))
         self.setModal(True)
-        self.setMinimumWidth(500)
+        self.setMinimumWidth(580)  # room for the German labels
 
         stored = audio_output_settings()
 

@@ -116,6 +116,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #76 done, `fix(visualizer): the 3D views render in device pixels on a scaled display`. Same cause: the offscreen buffer, the viewport and the axis cross of the main view use device pixels now (`docs/gl-gotchas.md` #5). Tests: `tests/unit/test_gl_hidpi.py`.
 - 2026-12-23: Enter bound to the wrong button review, `fix(dialogs): Enter is Apply in Set Orientation and stays GENERATE in the generator`. Set Orientation was left out: Enter on opening or in an angle field pressed the first preset and set the mounting to Hanging. A default set before the button is in the dialog is forgotten by Qt; the generator had the same flaw once the focus had passed over GENERATE or CANCEL. Tests: `tests/unit/test_dialog_default_buttons.py::test_enter_on_opening_presses_the_main_button`, `::test_enter_in_a_number_field_presses_the_main_button`.
 - 2026-12-23: The project file has three names review, `fix(ui): morph and pre-flight messages say project`. Texts built in `utils/morph/` are not in the catalog, so the wording test never saw them. Also the menu names in `demos/README.md`. Tests: `tests/unit/test_morph_preflight.py`, `tests/unit/test_morph_compile.py`.
+- 2026-12-23: Spelling and capitalisation review, `fix(ui): the German audio settings show the whole device label`. The longer "Refresh devices" label took the room from "Ausgabegerät"; the dialog is wider now. Tests: `tests/visual/test_german_dialogs.py`.
 
 ## high (20)
 
