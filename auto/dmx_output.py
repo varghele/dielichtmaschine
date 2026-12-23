@@ -118,6 +118,11 @@ class AutoDMXController:
         arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
         arbiter.set_local_dmx_callback(self._local_dmx_callback)
 
+    def update_fixtures(self) -> None:
+        """Follow a rig edit: the engine keeps running, on new maps."""
+        self.dmx_manager.rebuild_fixture_maps()
+        self._apply_routing()
+
     # -- transport -----------------------------------------------------------
 
     def start(self) -> bool:
@@ -161,7 +166,7 @@ class AutoDMXController:
             self._engine.tick(now)
         self.dmx_manager.update_dmx(now)
         frames: Frame = {}
-        for universe_id in self.config.universes.keys():
+        for universe_id in list(self.config.universes):
             universe_int = int(universe_id)
             frames[universe_int] = self.dmx_manager.get_frame(universe_int)
         return frames

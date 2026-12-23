@@ -310,6 +310,7 @@ class LiveGroupEffectsBinder:
         self._state_attr = state_attr
         self._record_kind = record_kind
         self._staged: Dict[str, str] = {}   # group -> ATTEMPTED riff key
+        self._restaging = False
         self._dimmer: set = set()           # groups whose riff has dimmers
 
     def dimmer_groups(self) -> frozenset:
@@ -318,6 +319,16 @@ class LiveGroupEffectsBinder:
         yield wherever the pattern actually runs). Same contract as
         it always was for the busk layer."""
         return frozenset(self._dimmer)
+
+    def restage(self) -> None:
+        """The rig changed: stage everything again on the fixtures and
+        addresses it has now, each slot at its current beat."""
+        self._staged = dict.fromkeys(self._staged)
+        self._restaging = True
+        try:
+            self.sync()
+        finally:
+            self._restaging = False
 
     def _slot(self, group_name: str) -> str:
         return f"{self._category}:{group_name}"
@@ -341,10 +352,11 @@ class LiveGroupEffectsBinder:
             lane, loop_beats, has_dimmer = self._build_group_lane(
                 key, group_name, state.bpm)
             if lane is not None:
-                donor = next(
-                    (self._slot(g) for g in sorted(self._staged)
-                     if g != group_name and self._staged[g] == key
-                     and engine.is_active(self._slot(g))), None)
+                donor = self._slot(group_name) if self._restaging \
+                    else next(
+                        (self._slot(g) for g in sorted(self._staged)
+                         if g != group_name and self._staged[g] == key
+                         and engine.is_active(self._slot(g))), None)
                 engine.stage(self._slot(group_name), [lane], loop_beats,
                              state.bpm, phase_from=donor)
                 if has_dimmer:
@@ -447,11 +459,21 @@ class LiveMovementBinder:
         # group -> (key, anchor, radius, stagger) actually attempted.
         self._staged: Dict[str, tuple] = {}
         self._covered: set = set()
+        self._restaging = False
 
     def active_groups(self) -> frozenset:
         """Groups a shape currently covers (selected or not) - the
         busk layer suppresses its static position aim for these."""
         return frozenset(self._covered)
+
+    def restage(self) -> None:
+        """Same contract as LiveGroupEffectsBinder.restage."""
+        self._staged = dict.fromkeys(self._staged)
+        self._restaging = True
+        try:
+            self.sync()
+        finally:
+            self._restaging = False
 
     def sync(self) -> None:
         from utils.position_presets import group_has_movers
@@ -484,9 +506,11 @@ class LiveMovementBinder:
                     key, frozenset({group_name}), config, state.bpm,
                     radius, stagger)
             if lanes:
+                slot = f"movement:{group_name}"
                 engine.stage(
-                    f"movement:{group_name}", lanes, SHAPE_LOOP_BEATS,
-                    state.bpm, stage_planes=planes)
+                    slot, lanes, SHAPE_LOOP_BEATS, state.bpm,
+                    stage_planes=planes,
+                    phase_from=slot if self._restaging else None)
                 self._covered.add(group_name)
             else:
                 engine.kill(f"movement:{group_name}")

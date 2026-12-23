@@ -428,6 +428,11 @@ class FixturesTab(BaseTab):
 
         super().__init__(config, parent)
 
+        self._notify_timer = QtCore.QTimer(self)
+        self._notify_timer.setSingleShot(True)
+        self._notify_timer.setInterval(400)
+        self._notify_timer.timeout.connect(self._notify_main_window)
+
     # ------------------------------------------------------------------
     # Tab lifecycle
     # ------------------------------------------------------------------
@@ -863,7 +868,20 @@ class FixturesTab(BaseTab):
     def _sync_fingerprint(self):
         self._last_fixture_fingerprint = self._get_fixture_fingerprint()
 
+    def _notify_main_window_soon(self):
+        """For edits that arrive once per keystroke: the output and the
+        previews follow when the typing stops (or the tab is left), so an
+        address passing through 4 and 40 on its way to 400 does not light
+        whatever is patched there."""
+        self._notify_timer.start()
+
+    def on_tab_deactivated(self):
+        super().on_tab_deactivated()
+        if self._notify_timer.isActive():
+            self._notify_main_window()
+
     def _notify_main_window(self):
+        self._notify_timer.stop()
         main_window = self.window()
         if main_window and hasattr(main_window, 'on_groups_changed'):
             main_window.on_groups_changed()
@@ -1503,6 +1521,7 @@ class FixturesTab(BaseTab):
             item.setText(text)
         self.inspector_title.setText(text or fixture.model)
         self._sync_fingerprint()
+        self._notify_main_window_soon()
 
     def _on_inspector_universe(self, value: int):
         row = self._selected_fixture_row()
@@ -1519,7 +1538,7 @@ class FixturesTab(BaseTab):
         self._update_conflict_indicators()
         self._update_status_strip()
         self._sync_fingerprint()
-        self._notify_main_window()
+        self._notify_main_window_soon()
 
     def _on_inspector_address(self, value: int):
         row = self._selected_fixture_row()
@@ -1535,6 +1554,7 @@ class FixturesTab(BaseTab):
                 value, fixture_channel_count(fixture)))
         self._update_conflict_indicators()
         self._sync_fingerprint()
+        self._notify_main_window_soon()
 
     def _on_inspector_mode(self, index: int):
         row = self._selected_fixture_row()
@@ -1755,6 +1775,7 @@ class FixturesTab(BaseTab):
                 self.config.fixtures[index].address = address
         if moves:
             self.update_from_config(force=True)
+            self._notify_main_window()
         if unresolved:
             names = ", ".join(
                 self.config.fixtures[i].name for i in unresolved

@@ -259,7 +259,9 @@ misreporting state, so a green suite does not mean a working surface.
   time; a second producer is refused). The loop has OWNERS: a producer
   calls `start(OWNER)` / `release_loop(OWNER)`, never `stop()`. The SHELL owns policy on
   the shared arbiter (`MainWindow.output_arbiter()`), adapters only on
-  private ones. Pause layer sits below playback, the Live busk layer on
+  private ones. Every producer keeps channel maps from when it was
+  built: after a rig edit call `MainWindow.on_groups_changed()` (its
+  `sync_output_rig` refreshes them all). Pause layer sits below playback, the Live busk layer on
   top; Live composites write `state.intensities` + `state.shapes`
   (there is no effect engine slot in production). Native output is
   ArtNet only.

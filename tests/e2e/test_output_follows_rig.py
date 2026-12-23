@@ -9,6 +9,7 @@ from __future__ import annotations
 import time
 
 import pytest
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from config.models import (ColourBlock, Configuration, DimmerBlock, Fixture,
@@ -297,3 +298,149 @@ class TestOutputOnMidSong:
     def test_on_with_nothing_playing_shows_the_idle_look(self, rig, wire):
         rig._toggle_artnet()
         assert wait_for(lambda: wire.value(1) == 255)
+
+
+class TestRigEditsReachTheOutput:
+    """#23, #58: the output follows every rig edit; addresses that are
+    no longer patched go dark."""
+
+    @pytest.fixture
+    def playing(self, rig, wire):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        return rig
+
+    def _select(self, window, row=0):
+        goto_tab(window, TAB_FIXTURES)
+        window.fixtures_tab.update_from_config(force=True)
+        window.fixtures_tab.table.selectRow(row)
+        QApplication.processEvents()
+        return window.fixtures_tab
+
+    def _replay(self, window):
+        goto_tab(window, TAB_SHOWS)
+        play(window)
+
+    def test_address_typed_in_the_inspector(self, playing, wire):
+        # Leaving the Shows tab pauses: the held frame must move too.
+        tab = self._select(playing)
+        for typed in (4, 40, 400):
+            tab.insp_address.setValue(typed)
+        assert wait_for(lambda: wire.value(400) == LEVEL)
+        assert settle(wire)
+        assert all(400 <= a <= 405 for _i, _u, a in wire.lit())
+        self._replay(playing)
+        assert settle(wire)
+        assert wire.value(400) == LEVEL and wire.value(1) == 0
+
+    def test_idle_look_follows_the_address(self, rig, wire):
+        rig._toggle_artnet()
+        assert wait_for(lambda: wire.value(1) == 255)
+        self._select(rig).insp_address.setValue(100)
+        assert wait_for(
+            lambda: wire.value(100) == 255 and wire.value(1) == 0)
+
+    def test_address_then_straight_back_to_play(self, playing, wire):
+        self._select(playing).insp_address.setValue(50)
+        self._replay(playing)
+        assert wait_for(
+            lambda: wire.value(50) == LEVEL and wire.value(1) == 0)
+
+    def test_compact_addresses(self, main_window, wire):
+        open_config(main_window, make_config([par("P1", 31)]))
+        main_window.shows_tab.artnet_enabled = True
+        goto_tab(main_window, TAB_SHOWS)
+        play(main_window)
+        assert wait_for(lambda: wire.value(31) == LEVEL)
+        self._select(main_window)._compact_addresses()
+        assert wait_for(
+            lambda: wire.value(1) == LEVEL and wire.value(31) == 0)
+
+    def test_universe(self, playing, wire):
+        self._select(playing).insp_universe.setValue(3)
+        assert wait_for(lambda: wire.value(1, universe=2) == LEVEL)
+        assert settle(wire)
+        assert {u for _i, u, _a in wire.lit()} == {2}
+
+    def test_renamed_fixture_stays_lit(self, playing, wire):
+        editor = self._select(playing).insp_name
+        editor.selectAll()
+        QTest.keyClicks(editor, "Renamed")
+        assert wait_for(lambda: "Renamed" in
+                        playing._output_arbiter._fixture_maps)
+        self._replay(playing)
+        assert settle(wire)
+        assert wire.value(1) == LEVEL
+
+    def test_new_model_joins_the_running_lane(self, playing, wire):
+        """The head's model was not in the project when the output
+        controller was built (#23)."""
+        config = playing.config
+        spot = head("H1", 101)
+        config.fixtures.append(spot)
+        config.groups["Pars"].fixtures.append(spot)
+        playing.on_groups_changed()
+        assert wait_for(lambda: wire.value(104) == LEVEL)
+
+    def test_removed_fixture_goes_dark(self, main_window, wire):
+        open_config(main_window, make_config([par("P1", 1), par("P2", 11)]))
+        main_window.shows_tab.artnet_enabled = True
+        goto_tab(main_window, TAB_SHOWS)
+        play(main_window)
+        assert wait_for(lambda: wire.value(11) == LEVEL)
+        self._select(main_window, row=1)._remove_fixture()
+        assert wait_for(lambda: wire.value(11) == 0)
+        assert settle(wire)
+        assert wire.value(1) == LEVEL
+        assert all(a <= 6 for _i, _u, a in wire.lit())
+
+    def test_live_pattern_follows_the_address_in_phase(self, rig, wire):
+        rig._toggle_artnet()
+        goto_tab(rig, TAB_LIVE)
+        state = rig.live_tab.state
+        state.set_selection(["Pars"])
+        state.stage_intensity(_dimmer_riff(rig))
+        slot = "intensity:Pars"
+        assert wait_for(lambda: wire.lit())
+        assert wait_for(
+            lambda: rig._live_engine._slots[slot].beat_pos > 0.2)
+        before = rig._live_engine._slots[slot].beat_pos
+        rig.config.fixtures[0].address = 200
+        rig.on_groups_changed()
+        assert rig._live_engine._slots[slot].beat_pos >= before
+        assert settle(wire)
+        assert wait_for(lambda: wire.lit())
+        assert all(200 <= a <= 205 for _i, _u, a in wire.lit())
+
+    def test_auto_follows_the_address(self, rig, wire, audio_input):
+        open_config(rig, make_config([head("H1", 1)]))
+        goto_tab(rig, TAB_LIVE)      # no idle look: only Auto's channels
+        assert start_auto(rig)
+        ip = "10.0.0.9"
+        assert wait_for(lambda: wire.value(5, ip=ip) == 255)   # shutter
+        rig.config.fixtures[0].address = 200
+        rig.on_groups_changed()
+        assert wait_for(lambda: wire.value(204, ip=ip) == 255)
+        assert settle(wire)
+        assert all(a >= 200 for _i, _u, a in wire.lit())
+        rig.auto_tab._stop_btn.click()
+
+    def test_edits_that_leave_the_patch_alone_rebuild_nothing(
+            self, playing, monkeypatch):
+        from utils.artnet.dmx_manager import FixtureChannelMap
+        built = []
+        real = FixtureChannelMap.__init__
+        monkeypatch.setattr(
+            FixtureChannelMap, "__init__",
+            lambda self, *a: (built.append(1), real(self, *a))[1])
+        playing.on_groups_changed()
+        built.clear()
+        playing.on_groups_changed()
+        assert not built
+
+
+def _dimmer_riff(window):
+    """The key of an intensity riff of the bundled library."""
+    library = window.live_tab._resolve_effect_library()
+    return next(key for key, riff in sorted(library.riffs.items())
+                if key.startswith("intensity/") and riff.dimmer_blocks)

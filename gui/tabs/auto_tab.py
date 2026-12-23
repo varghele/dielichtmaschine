@@ -1645,6 +1645,14 @@ class AutoTab(BaseTab):
             except Exception as e:
                 logger.warning(f"AutoTab: engine refresh_from_config failed: {e}", exc_info=True)
 
+    def follow_rig_edit(self) -> None:
+        """The rig changed: a running engine drives it from now on."""
+        if self._dmx_controller is None:
+            return
+        self._load_fixture_definitions()
+        self._engine.refresh_from_config(self.config)
+        self._dmx_controller.update_fixtures()
+
     # -- Lazy fixture definitions -------------------------------------------
 
     def _load_fixture_definitions(self):

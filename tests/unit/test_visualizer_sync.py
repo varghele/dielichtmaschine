@@ -224,6 +224,7 @@ def test_on_groups_changed_pushes_to_visualizers():
             embedded_visualizer=MagicMock(),
         ),
         auto_tab=types.SimpleNamespace(embedded_visualizer=MagicMock()),
+        sync_output_rig=lambda: None,
     )
     # on_groups_changed delegates to self.on_visualizer_config_changed —
     # bind it to the fake so the lookup resolves.

@@ -1257,9 +1257,6 @@ class ShowsTab(BaseTab):
         for lane_widget in self.lane_widgets:
             lane_widget.update_fixture_groups(fixture_groups)
 
-        # Update ArtNet controller fixture mappings so new fixtures are tracked
-        if self.artnet_controller:
-            self.artnet_controller.update_fixtures()
         # Refresh the embedded visualizer's fixture set so newly-added /
         # removed fixtures appear (or vanish) in the 3D preview too.
         if hasattr(self, "embedded_visualizer") and self.embedded_visualizer:

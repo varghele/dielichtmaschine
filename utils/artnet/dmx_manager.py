@@ -176,6 +176,18 @@ class FixtureChannelMap:
         return (self.universe, absolute_channel)
 
 
+def rig_fingerprint(config: Configuration) -> int:
+    """Changes with everything the output keeps from the rig: the patch,
+    the models and the groups' members in their order. One walk over the
+    fixtures, cheap enough for every edit."""
+    return hash((
+        tuple((f.name, f.manufacturer, f.model, f.current_mode,
+               f.universe, f.address) for f in config.fixtures),
+        tuple((name, tuple(f.name for f in group.fixtures))
+              for name, group in config.groups.items()),
+        tuple(int(u) for u in config.universes)))
+
+
 class DMXManager:
     """
     Manages DMX state for all universes.
@@ -301,7 +313,7 @@ class DMXManager:
 
     def _build_fixture_maps(self):
         """Build channel maps for all fixtures."""
-        mapped_count = 0
+        fixture_maps = {}
         missing_defs = []
 
         for fixture in self.config.fixtures:
@@ -310,10 +322,11 @@ class DMXManager:
             fixture_def = self.fixture_definitions.get(fixture_key)
 
             if fixture_def:
-                self.fixture_maps[fixture.name] = FixtureChannelMap(fixture, fixture_def, self.config)
-                mapped_count += 1
+                fixture_maps[fixture.name] = FixtureChannelMap(fixture, fixture_def, self.config)
             else:
                 missing_defs.append(fixture.name)
+        # Swapped in whole: Auto renders on the arbiter thread meanwhile.
+        self.fixture_maps = fixture_maps
 
         # Summary logging instead of per-fixture
         if missing_defs:
@@ -324,17 +337,23 @@ class DMXManager:
                 once_key="missing-defs:" + ",".join(sorted(missing_defs)))
 
     def rebuild_fixture_maps(self):
-        """Rebuild fixture maps when fixtures are added, removed, or modified."""
-        self.fixture_maps.clear()
-        self._build_fixture_maps()
+        """Rebuild fixture maps when fixtures are added, removed, or
+        modified, with the definitions of the models patched now."""
+        from utils.fixture_utils import get_cached_fixture_definitions
+        models = {(f.manufacturer, f.model) for f in self.config.fixtures}
+        # Copied: the cache may be the shared, growing dict.
+        self.fixture_definitions = {
+            **self.fixture_definitions,
+            **get_cached_fixture_definitions(models)}
 
         # Ensure all fixture universes are initialized in dmx_state
         new_universes = []
         for fixture in self.config.fixtures:
             if fixture.universe not in self.dmx_state:
-                self.dmx_state[fixture.universe] = bytearray(512)
                 self.dmx_touched[fixture.universe] = bytearray(512)
+                self.dmx_state[fixture.universe] = bytearray(512)
                 new_universes.append(fixture.universe)
+        self._build_fixture_maps()
 
         if new_universes:
             logger.info(f"DMXManager: Added universe(s) {new_universes}")
@@ -346,7 +365,7 @@ class DMXManager:
         unclaimed until something writes it through set_dmx_value.
         """
         # PERFORMANCE: Use fill() instead of creating new bytearray objects
-        for universe_id in self.dmx_state.keys():
+        for universe_id in list(self.dmx_state):
             self.dmx_state[universe_id][:] = b'\x00' * 512
             self.dmx_touched[universe_id][:] = b'\x00' * 512
 

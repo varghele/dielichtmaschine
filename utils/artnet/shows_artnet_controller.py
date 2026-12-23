@@ -11,7 +11,7 @@ from typing import Optional, Dict, Tuple, List, Callable
 from config.models import Configuration
 from utils.target_resolver import resolve_targets_unique
 from .arbiter import Frame, IDLE_VISIBLE, OutputArbiter
-from .dmx_manager import DMXManager
+from .dmx_manager import DMXManager, rig_fingerprint
 from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 from .sender import ArtNetSender
 
@@ -121,7 +121,7 @@ class ShowsArtNetController(QObject):
         self._resolved_fixtures_cache: Dict[int, Tuple[tuple, List, List]] = {}
 
         # Track fixture fingerprint to avoid redundant rebuilds
-        self._last_fixture_fingerprint = self._get_fixture_fingerprint()
+        self._last_fixture_fingerprint = rig_fingerprint(config)
 
         logger.info("ShowsArtNet Controller initialized (arbiter layer)")
 
@@ -158,18 +158,13 @@ class ShowsArtNetController(QObject):
         self.arbiter.set_target_ip(ip)
         logger.info(f"ArtNet target IP set to: {ip}")
 
-    def _get_fixture_fingerprint(self) -> str:
-        """Fingerprint of current fixtures for change detection."""
-        parts = []
-        for f in self.config.fixtures:
-            parts.append(f"{f.name}:{f.universe}:{f.address}:{f.current_mode}")
-        return "|".join(sorted(parts))
-
     def update_fixtures(self, force: bool = False):
         """Rebuild fixture mappings when fixtures are added, removed,
-        or modified; the arbiter refreshes its floor and class masks
-        from the new maps."""
-        current_fingerprint = self._get_fixture_fingerprint()
+        or modified (or groups change members); the arbiter refreshes
+        its floor and class masks from the new maps. The running blocks
+        start over on the lanes' new fixtures, and a paused show holds
+        its frame at the new addresses."""
+        current_fingerprint = rig_fingerprint(self.config)
         if not force and current_fingerprint == self._last_fixture_fingerprint:
             return
 
@@ -178,6 +173,10 @@ class ShowsArtNetController(QObject):
             self.dmx_manager.rebuild_fixture_maps()
             self._resolved_fixtures_cache.clear()
             self._refresh_stage_planes()
+            self.active_block_ids.clear()
+            self.dmx_manager.clear_active_blocks()
+            if self._state == _PAUSED:
+                self._last_frames = self._render_frames()
         self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
         logger.debug(f"ShowsArtNet: Fixture mappings updated ({len(self.config.fixtures)} fixtures)")
 
@@ -326,6 +325,12 @@ class ShowsArtNetController(QObject):
                     logger.debug("Playback position callback failed", exc_info=True)
                     # keep last known position
 
+            self._last_frames = self._render_frames()
+            return self._last_frames
+
+    def _render_frames(self) -> Frame:
+        """The frames at ``current_time``."""
+        with self._render_lock:
             now_t = self.current_time
             # Block intervals are read here and again in update_dmx; the
             # timeline UI shifts them under the same lock, so a frame
@@ -340,7 +345,6 @@ class ShowsArtNetController(QObject):
             for universe_id in list(self.config.universes):
                 universe_int = int(universe_id)
                 frames[universe_int] = self.dmx_manager.get_frame(universe_int)
-            self._last_frames = frames
             return frames
 
     # -- lane block scheduling (unchanged behaviour) -------------------------

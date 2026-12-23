@@ -410,6 +410,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 default_universe_mapping(self.config))
             self._output_arbiter.set_broadcast_mirror(True)
 
+        self._register_output_maps()
+        return self._output_arbiter
+
+    def _register_output_maps(self):
+        """Hand the open project's channel maps to the arbiter."""
         # Register channel maps from the config directly, so the
         # "fixtures visible" idle floor lights the rig as soon as
         # OUTPUT is on - previously the maps only arrived when a
@@ -418,16 +423,34 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # 2026-07-13). Playback re-registers its own identical maps.
         try:
             from utils.artnet.dmx_manager import DMXManager
-            maps = DMXManager.build_fixture_maps(self.config)
-            if maps:
-                self._output_arbiter.set_fixture_maps(maps)
+            self._output_arbiter.set_fixture_maps(
+                DMXManager.build_fixture_maps(self.config))
         except Exception as e:
             from utils import user_warnings
             user_warnings.warn(
                 f"Live output fixture maps could not be built; busk "
                 f"output is degraded: {e}",
                 category="output", once_key="arbiter-maps")
-        return self._output_arbiter
+
+    def sync_output_rig(self):
+        """Every output producer follows a rig edit (patch, models, mode,
+        groups). They all keep channel maps from when they were built;
+        this is the one place that refreshes them. A no-op while there is
+        no output, and when nothing the output uses has changed."""
+        if getattr(self, "_output_arbiter", None) is None:
+            return
+        from utils.artnet.dmx_manager import rig_fingerprint
+        fingerprint = rig_fingerprint(self.config)
+        if fingerprint == getattr(self, "_output_rig", None):
+            return
+        self._output_rig = fingerprint
+        self.auto_tab.follow_rig_edit()
+        if self.shows_tab.artnet_controller is not None:
+            self.shows_tab.artnet_controller.update_fixtures()
+        else:
+            self._register_output_maps()
+        self._live_intensity_binder.restage()
+        self._live_movement_binder.restage()
 
     def _push_live_masters(self):
         """Forward the Live tab's grandmaster/DBO into the arbiter."""
@@ -1208,6 +1231,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # Use lightweight update for shows tab - only update lane group combos
         # instead of recreating all lanes (major performance improvement)
         self.shows_tab.update_fixture_groups_only()
+        self.sync_output_rig()
         # Auto tab's embedded visualizer otherwise wouldn't see new
         # fixtures until the user manually activates the tab — push the
         # current config now so its 3D preview stays in sync.

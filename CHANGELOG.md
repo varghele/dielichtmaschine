@@ -255,6 +255,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   full-white idle look (or stayed dark on the Live tab) until the song was
   paused or stopped and started again. It now shows the song from the
   current position with the first frame, also after OUTPUT off and on.
+- **Rig edits reach the running DMX output.** Once a show had played (or
+  OUTPUT was on), a changed address, Compact and Untangle addresses, a
+  renamed fixture or a newly added fixture model did not get through: old
+  channels stayed lit and new ones dark until the app was restarted. The
+  timeline, Auto mode, the live patterns and the idle look now follow every
+  change of the patch, the models and the groups, also while playing or
+  paused, and channels that are no longer patched go dark. Typing an address
+  takes effect shortly after the last key, so 4 and 40 are not lit on the
+  way to 400.
 
 ### Removed
 
