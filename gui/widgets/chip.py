@@ -12,13 +12,14 @@ tags, OVERLAP: XFADE, output status). Variants map to QSS rules on
 """
 
 from gui.typography import MicroLabel
+from gui.ui_metrics import TEXT_MICRO
 
 VARIANTS = ("neutral", "warning", "error", "accent")
 
 
 class Chip(MicroLabel):
     def __init__(self, text: str = "", variant: str = "neutral",
-                 point_size: int = 8, parent=None):
+                 point_size: int = TEXT_MICRO, parent=None):
         super().__init__(text, point_size=point_size, tracking_em=0.12,
                          parent=parent)
         self.setProperty("role", "chip-label")

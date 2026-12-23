@@ -32,6 +32,8 @@ import threading
 import time
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
+from utils import user_warnings
+
 from .sender import ArtNetSender
 
 logger = logging.getLogger(__name__)
@@ -41,7 +43,8 @@ Frame = Dict[int, Tuple[bytes, bytes]]
 
 # Idle floor policies (user decision 2026-07-11): the editor keeps the
 # rig visible for authoring, live contexts drop to blackout (the pause
-# look replaces blackout in v1.8).
+# look replaces blackout in v1.8). While a song plays or is paused there
+# is no floor in either (user decision 2026-12-23, see hides_idle_look).
 IDLE_VISIBLE = "visible"
 IDLE_BLACKOUT = "blackout"
 
@@ -53,6 +56,9 @@ TICK_HZ = 44  # ArtNet ceiling; the two legacy senders looped at 30.
 STOP_JOIN_TIMEOUT = 1.0
 
 BROADCAST_IP = "255.255.255.255"
+
+# ArtNet's 15-bit port address.
+MAX_ARTNET_UNIVERSE = 32767
 
 
 def artnet_target_from_config(config) -> str:
@@ -76,6 +82,69 @@ def artnet_target_from_config(config) -> str:
         if ip:
             return ip
     return BROADCAST_IP
+
+
+def _configured_wire_universe(universe) -> Optional[int]:
+    """The ArtNet universe number set for a universe in the Setup tab
+    (0-based; a subnet counts 16 universes), or None when it is not an
+    ArtNet output or the number is unusable."""
+    output = getattr(universe, "output", None) or {}
+    if output.get("plugin") != "ArtNet":
+        return None
+    params = output.get("parameters") or {}
+    try:
+        number = int(str(params.get("universe", "")).strip())
+        subnet = int(str(params.get("subnet") or "0").strip())
+    except ValueError:
+        return None
+    wire = subnet * 16 + number
+    if number < 0 or subnet < 0 or wire > MAX_ARTNET_UNIVERSE:
+        return None
+    return wire
+
+
+def dark_universes_from_config(config) -> set:
+    """The universes nothing is sent for, though fixtures are patched to
+    them (see Configuration.dark_universes)."""
+    dark = getattr(config, "dark_universes", None)
+    return dark() if dark is not None else set()
+
+
+def universe_mapping_from_config(config) -> Dict[int, int]:
+    """{config universe id: 0-based ArtNet universe} for every universe
+    the config declares or patches a fixture in, without the dark ones.
+
+    The number set in the Setup tab counts; without one it is the id
+    minus one. Two universes never share a number (their frames would
+    alternate on the wire): the lowest id keeps it, another one gets the
+    id minus one as well, or the next free number."""
+    declared = {int(u): universe for u, universe
+                in (getattr(config, "universes", None) or {}).items()}
+    ids = set(declared) | {int(f.universe) for f in
+                           getattr(config, "fixtures", None) or []}
+    ids -= dark_universes_from_config(config)
+    mapping: Dict[int, int] = {}
+    taken = set()
+    left_over = []
+    for uid in sorted(ids):
+        wire = _configured_wire_universe(declared.get(uid))
+        if wire is None or wire in taken:
+            left_over.append((uid, wire))
+            continue
+        mapping[uid] = wire
+        taken.add(wire)
+    for uid, clash in left_over:
+        wire = uid - 1
+        while wire in taken:
+            wire += 1
+        mapping[uid] = wire
+        taken.add(wire)
+        if clash is not None:
+            user_warnings.warn(
+                f"ArtNet universe {clash} is set for more than one "
+                f"universe; universe {uid} is sent as {wire} instead",
+                category="output", once_key=f"artnet-universe:{uid}:{clash}")
+    return mapping
 
 
 # set_fixtures_visible() equivalents for the visible floor (values by
@@ -241,7 +310,8 @@ def merge_pan_references(rendered,
                          fixture_maps) -> Dict[str, Tuple[float, float]]:
     """The yoke alias references for one merged frame
     (docs/yoke-export-parity-plan.md, Stage 3 and the tilt-flip alias):
-    fixture name -> the block's track (pan, tilt; degrees), from the
+    channel map key (the fixture's name, unless another has it too)
+    -> the block's track (pan, tilt; degrees), from the
     layer whose claim WINS the mover's pan channel.
 
     ``rendered`` is ``[(layer, frame)]`` bottom up. A layer offers
@@ -263,7 +333,7 @@ def merge_pan_references(rendered,
     if not any(refs for _, refs in offered):
         return {}
     out: Dict[str, Tuple[float, float]] = {}
-    for fmap in fixture_maps.values():
+    for key, fmap in fixture_maps.items():
         fx = getattr(fmap, "fixture", None)
         pans = getattr(fmap, "pan_channels", None)
         if fx is None or not pans:
@@ -276,9 +346,9 @@ def merge_pan_references(rendered,
             pair = frame.get(universe)
             if pair is None or not pair[1][channel]:
                 continue
-            reference = (refs or {}).get(fx.name)
+            reference = (refs or {}).get(key)
         if reference is not None:
-            out[fx.name] = reference
+            out[key] = reference
     return out
 
 
@@ -294,7 +364,9 @@ class OutputArbiter:
     XOR auto - phase 2 enforces the swap), ``set_live_layer`` the busk
     surface (phase 3), ``set_pause_look_layer`` v1.8. A layer is any
     object with ``render(now) -> Frame``; returning {} means "nothing
-    running, let lower layers through".
+    running, let lower layers through". One with a true
+    ``hides_idle_look`` takes the idle floor away while it holds its
+    slot (a song: what no lane drives is dark).
 
     Thread-safety: slot/config mutators and the tick both take the
     arbiter lock; layer ``render`` is called under it, so layers may
@@ -310,15 +382,15 @@ class OutputArbiter:
             else ArtNetSender(target_ip=target_ip)
         self._tick_interval = 1.0 / float(tick_hz)
 
-        self._universes: set = set()
         # config universe id -> ArtNet universe number (0-based wire).
-        self._universe_mapping: Dict[int, int] = {}
-        if config is not None:
-            for universe_id in getattr(config, "universes", {}).keys():
-                self._universes.add(int(universe_id))
-            for fixture in getattr(config, "fixtures", []) or []:
-                self._universes.add(int(fixture.universe))
-        self._universe_mapping = {u: u - 1 for u in self._universes}
+        self._universe_mapping: Dict[int, int] = \
+            universe_mapping_from_config(config)
+        self._universes: set = set(self._universe_mapping)
+        # Never sent, whatever a layer renders (see set_dark_universes).
+        self._dark: set = dark_universes_from_config(config)
+        # The same for the mirror; None = as the node (see
+        # set_viewer_mapping).
+        self._viewer_mapping: Optional[Dict[int, int]] = None
 
         self._playback_layer = None
         self._playback_owner: Optional[str] = None
@@ -344,6 +416,8 @@ class OutputArbiter:
             None
 
         self._thread: Optional[threading.Thread] = None
+        # Who needs the loop (see start/release_loop).
+        self._loop_owners: set = set()
         # One stop event PER RUN: a loop that outlives stop()'s join
         # keeps its own (set) event, so a restart cannot revive it.
         self._stop_event = threading.Event()
@@ -372,7 +446,10 @@ class OutputArbiter:
                 universe = int(fixture_map.universe)
                 if universe not in self._universes:
                     self._universes.add(universe)
-                    self._universe_mapping.setdefault(universe, universe - 1)
+                    if universe not in self._universe_mapping:
+                        wire = self._wire_universe(universe)
+                        if wire is not None:
+                            self._universe_mapping[universe] = wire
             self._rebuild_floor()
             self._forward_fixture_maps()
 
@@ -399,13 +476,91 @@ class OutputArbiter:
 
     def set_universe_mapping(self, mapping: Dict[int, int]) -> None:
         """{config universe id: ArtNet universe number} - Auto mode's
-        venue remapping, generalised to every producer."""
+        venue remapping, generalised to every producer. While frames
+        stream, an ArtNet universe that is no longer sent gets one
+        blackout: its node would hold the last frame forever."""
         with self._lock:
+            node, viewer = self._wire_universes(), self._viewer_universes()
             self._universe_mapping = dict(mapping)
-            self._universes |= set(int(u) for u in mapping)
+            self._universes = {int(u) for u in mapping} | {
+                int(m.universe) for m in self._fixture_maps.values()}
+            node -= self._wire_universes()
+            viewer -= self._viewer_universes()
+        if (node or viewer) and self.running:
+            self._send_blackout(node, viewer)
+
+    def set_viewer_mapping(self, mapping: Dict[int, int]) -> None:
+        """The numbers the standalone viewer was told with the open
+        project. The mirror keeps them while Auto mode or a venue
+        pre-flight sends other ones to the node."""
+        with self._lock:
+            viewer = self._viewer_universes()
+            self._viewer_mapping = dict(mapping)
+            viewer -= self._viewer_universes()
+        if viewer and self.running:
+            self._send_blackout((), viewer)
+
+    def set_dark_universes(self, universes: Iterable[int]) -> None:
+        """Universes deleted in the Setup tab with fixtures left on them.
+        Their node gets one blackout while frames stream and nothing
+        after it; the previews get them dark."""
+        with self._lock:
+            node, viewer = self._wire_universes(), self._viewer_universes()
+            self._dark = {int(u) for u in universes}
+            node -= self._wire_universes()
+            viewer -= self._viewer_universes()
+        if (node or viewer) and self.running:
+            self._send_blackout(node, viewer)
+
+    def forget_universes(self) -> None:
+        """Drop every universe learned so far (another project was
+        opened; the loop is stopped and the old rig dark)."""
+        with self._lock:
+            self._universes = set()
+            self._universe_mapping = {}
+            self._viewer_mapping = None
+            self._dark = set()
+
+    def _wire_universes(self) -> set:
+        """The ArtNet universes the loop sends to."""
+        with self._lock:
+            wires = {self._wire_universe(u) for u in self._universes}
+            return wires - {None}
+
+    def _viewer_universes(self) -> set:
+        """The ArtNet universes the mirror sends to."""
+        with self._lock:
+            wires = {self._wire_universe(u, self._viewer_mapping)
+                     for u in self._universes}
+            return wires - {None}
+
+    def _wire_universe(self, universe: int,
+                       mapping: Optional[Dict[int, int]] = None
+                       ) -> Optional[int]:
+        """The number ``universe`` is sent as. One without a mapping (a
+        layer still renders a removed universe) is the id minus one, but
+        never the number another universe is sent as (None). A dark one
+        is not sent."""
+        if universe in self._dark:
+            return None
+        if mapping is None:
+            mapping = self._universe_mapping
+        if universe in mapping:
+            return mapping[universe]
+        return None if universe - 1 in mapping.values() else universe - 1
 
     def set_target_ip(self, ip: str) -> None:
-        self._sender.target_ip = ip
+        """Send to another node. While frames stream, the old node gets
+        one blackout first (it would hold the last frame forever)."""
+        if ip == getattr(self._sender, "target_ip", None):
+            return
+        wire_universes = self._wire_universes()
+        with self._send_lock:
+            if self.running:
+                for wire_universe in wire_universes:
+                    self._sender.send_dmx(wire_universe, bytearray(512),
+                                          force=True)
+            self._sender.target_ip = ip
 
     def set_local_dmx_callback(
             self, callback: Optional[Callable[[int, bytes], None]]) -> None:
@@ -493,12 +648,16 @@ class OutputArbiter:
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
-    def start(self) -> None:
+    def start(self, owner: str = "") -> None:
         """Start the 44 Hz send loop (idempotent). While running, the
         merged frame streams continuously - the floor alone when
         nothing plays, which doubles as the periodic refresh ArtNet
-        receivers expect."""
+        receivers expect.
+
+        The loop is SHARED: each ``owner`` that starts it needs it until
+        its own release_loop(), whoever started it first."""
         with self._lock:
+            self._loop_owners.add(owner)
             if self.running:
                 return
             self._stop_event = threading.Event()
@@ -507,8 +666,21 @@ class OutputArbiter:
                 name="OutputArbiter", daemon=True)
             self._thread.start()
 
+    def release_loop(self, owner: str) -> None:
+        """``owner`` no longer needs the loop. It stops (with one
+        blackout) when nobody else does; releasing what was never
+        started is a no-op."""
+        with self._lock:
+            if owner not in self._loop_owners:
+                return
+            self._loop_owners.discard(owner)
+            if self._loop_owners:
+                return
+        self.stop(blackout=True)
+
     def stop(self, blackout: bool = True) -> None:
-        """Stop the loop; by default send one forced blackout so the
+        """Stop the loop for EVERY owner (teardown; a producer calls
+        release_loop); by default send one forced blackout so the
         rig (and any visualizer) does not hold the last frame.
 
         A loop that does not finish within STOP_JOIN_TIMEOUT is
@@ -518,6 +690,7 @@ class OutputArbiter:
         # No arbiter lock around the join: an overrunning render holds
         # it. (The blackout below still waits for that render to finish,
         # as before; the dropped late frame is what keeps it last.)
+        self._loop_owners = set()
         thread = self._thread
         stop_event = self._stop_event
         stop_event.set()
@@ -578,10 +751,13 @@ class OutputArbiter:
                     frame = {}
                 frames.append(frame)
                 rendered.append((layer, frame))
-            merged = compose(self._universes, self._floor, frames,
+            floor = {} if getattr(self._playback_layer, "hides_idle_look",
+                                  False) else self._floor
+            merged = compose(self._universes, floor, frames,
                              self._htp_masks, self._grandmaster, self._dbo,
                              self._gm_masks)
-            mapping = dict(self._universe_mapping)
+            for universe in self._dark & merged.keys():
+                merged[universe] = bytearray(512)
             callback = self._local_dmx_callback
             mirror = self._mirror_sender if self._mirror_enabled else None
             fixture_maps = dict(self._fixture_maps)
@@ -596,13 +772,18 @@ class OutputArbiter:
         with self._send_lock:
             if stop_event is not None and stop_event.is_set():
                 return merged   # stopped mid-render: never after blackout
+            # Read here, not above: a universe retired while this frame
+            # rendered must not be lit again after its blackout.
             for universe in sorted(merged):
-                wire_universe = mapping.get(universe, universe - 1)
-                self._sender.send_dmx(wire_universe, hw[universe],
-                                      force=True)
-                if mirror is not None:
+                wire_universe = self._wire_universe(universe)
+                if wire_universe is not None:
+                    self._sender.send_dmx(wire_universe, hw[universe],
+                                          force=True)
+                viewer_universe = self._wire_universe(
+                    universe, self._viewer_mapping)
+                if mirror is not None and viewer_universe is not None:
                     try:
-                        mirror.send_dmx(wire_universe, merged[universe],
+                        mirror.send_dmx(viewer_universe, merged[universe],
                                         force=True)
                     except Exception:
                         logger.exception("broadcast mirror send failed")
@@ -626,15 +807,15 @@ class OutputArbiter:
         pan/tilt converted from solver convention to the real yoke, for
         the physical node only. Returns ``merged`` itself when nothing
         needs converting (the common no-movers / no-GDTF case), so the
-        hot path allocates nothing extra. ``pan_references`` (fixture
-        name -> the block's track, pan and tilt in degrees,
+        hot path allocates nothing extra. ``pan_references`` (channel
+        map key -> the block's track, pan and tilt in degrees,
         :func:`merge_pan_references`) picks the yoke alias of the
         movers a movement block drives; the others keep the principal
         pose."""
         from utils.yoke import apply_yoke_to_universe, fixture_yoke
 
         converted: Dict[int, bytearray] = {}
-        for fmap in fixture_maps.values():
+        for key, fmap in fixture_maps.items():
             if not (getattr(fmap, "pan_channels", None)
                     and getattr(fmap, "tilt_channels", None)):
                 continue
@@ -658,7 +839,7 @@ class OutputArbiter:
             apply_yoke_to_universe(
                 converted[universe], fmap, flipped, convert=uses_chain,
                 invert_pan=invert_pan, invert_tilt=invert_tilt,
-                pan_reference=(pan_references or {}).get(fx.name))
+                pan_reference=(pan_references or {}).get(key))
         if not converted:
             return merged
         return {u: converted.get(u, merged[u]) for u in merged}
@@ -674,20 +855,26 @@ class OutputArbiter:
                 "universe_mapping": dict(self._universe_mapping),
             }
 
-    def _send_blackout(self) -> None:
+    def _send_blackout(self, node=None, viewer=None) -> None:
+        """One zero frame to these ArtNet universes of the node and of
+        the mirror (default: all)."""
         with self._lock:
-            mapping = dict(self._universe_mapping)
+            if node is None:
+                node = self._wire_universes()
+            if viewer is None:
+                viewer = self._viewer_universes()
             # The mirror gets the blackout even when currently disabled:
             # a viewer would otherwise hold the last mirrored frame if
             # mirroring was toggled off mid-show (kept from Auto mode).
             mirror = self._mirror_sender
         blackout = bytearray(512)
         with self._send_lock:
-            for wire_universe in mapping.values():
-                try:
-                    self._sender.send_dmx(wire_universe, blackout,
-                                          force=True)
-                    if mirror is not None:
-                        mirror.send_dmx(wire_universe, blackout, force=True)
-                except Exception:
-                    logger.exception("blackout send failed")
+            for sender, universes in ((self._sender, node),
+                                      (mirror, viewer)):
+                if sender is None:
+                    continue
+                for wire_universe in universes:
+                    try:
+                        sender.send_dmx(wire_universe, blackout, force=True)
+                    except Exception:
+                        logger.exception("blackout send failed")

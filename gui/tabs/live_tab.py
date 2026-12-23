@@ -63,16 +63,17 @@ from typing import Dict, List, Optional, Tuple
 from PyQt6.QtCore import (Qt, QObject, QTimer, pyqtSignal, QCoreApplication,
                           QT_TRANSLATE_NOOP)
 from PyQt6.QtGui import QColor, QFont, QPainter, QPolygon
-from PyQt6.QtCore import QPoint
+from PyQt6.QtCore import QEvent, QPoint, QSize
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QScrollArea,
-    QFrame, QPushButton, QLabel, QButtonGroup, QComboBox,
+    QFrame, QPushButton, QLabel, QButtonGroup, QComboBox, QSizePolicy,
 )
 
 from auto.bpm_detector import TapBPM
 from config.models import Configuration
+from gui.group_palette import NO_GROUP_COLOR, group_color
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
-from gui.theme_style import active_tokens
+from gui.theme_style import active_tokens, ink_on
 from utils.artnet.live_layer import level_local
 from utils.position_presets import (
     ELEMENT_PRESET_PREFIX, KIND_POINT, MARK_PREFIX, PRESET_PREFIX,
@@ -94,13 +95,8 @@ SUBMASTER_COLUMN_WIDTH = 120
 # Colour-pool swatches are square cells of this side length.
 SWATCH_SIZE = 92
 
-# Group fallback palette (mirrors the Auto / Stage screens) for groups
-# that carry the default gray or no color.
-GROUP_PALETTE = (
-    "#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-    "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299",
-)
-DEFAULT_GROUP_COLOR = "#808080"
+#: Least width of a pool cell with a text label.
+LIBRARY_CELL_WIDTH = 84
 
 # COLOUR PALETTES pool: (id, label, primary, secondary). ``secondary`` is
 # None for a solid swatch and an rgb for a two-colour diagonal split. The
@@ -226,15 +222,6 @@ def _display_name(raw: Optional[str]) -> str:
     an unbreakable token past the cell edge. Keys stay raw everywhere;
     only what the operator reads goes through here."""
     return " ".join((raw or "").replace("_", " ").split())
-
-
-def _contrast_text(hex_color: str) -> str:
-    """Dark on light swatches, light on dark ones, by relative luminance."""
-    c = QColor(hex_color)
-    lum = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
-    from gui.theme_tokens import THEMES
-    ink = THEMES["dark"]  # the ink pair is shared by every theme
-    return ink["ink_on_light"] if lum > 128 else ink["ink_on_dark"]
 
 
 # _group_has_movers moved to utils/position_presets.py (group_has_movers)
@@ -400,6 +387,17 @@ class LiveState(QObject):
             if keep:
                 pruned[group] = position_id
         self.positions = pruned
+
+    def rename_mark(self, old_name: str, new_name: str) -> None:
+        """Groups aimed at a mark stay on it under its new name."""
+        old_id, new_id = mark_id(old_name), mark_id(new_name)
+        if self.position_labels.pop(old_id, None) is not None:
+            self.position_labels[new_id] = new_name
+        aimed = [g for g, p in self.positions.items() if p == old_id]
+        if aimed:
+            self.positions = {**self.positions,
+                              **dict.fromkeys(aimed, new_id)}
+            self.state_changed.emit()
 
     # -- selection ------------------------------------------------------
     def toggle_group(self, name: str) -> None:
@@ -1077,13 +1075,114 @@ class _ColourSwatch(QWidget):
         # Name (contrast text), bottom-left. Offscreen QPA has no font DB
         # so this is a fallback box in headless renders - fine for the
         # per-platform golden, real glyphs on a desktop session.
-        text_hex = _contrast_text(self._secondary or self._primary)
+        text_hex = ink_on(self._secondary or self._primary)
         painter.setPen(QColor(text_hex))
         painter.setFont(mono_font(7, QFont.Weight.Medium))
         suffix = QCoreApplication.translate(
             "LiveTab", " OK") if self._active else ""
         painter.drawText(6, h - 6, (self.label + suffix).upper())
         painter.end()
+
+
+class _SideNote(MicroLabel):
+    """A note that is only there when it fits: half a word beside a pool's
+    title says nothing. It takes the room that is left in its row (add it
+    with a stretch) and never any from the controls beside it."""
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(text, point_size=7, tracking_em=0.08, parent=parent)
+        self.setMinimumWidth(1)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored,
+                           QSizePolicy.Policy.Preferred)
+
+    def paintEvent(self, event) -> None:
+        if self.width() >= self.sizeHint().width():
+            super().paintEvent(event)
+
+
+class _CellScroller(QScrollArea):
+    """The scroller of a pool with one grid of cells: two columns, or one
+    where two would be cut off."""
+
+    def __init__(self, grid: QGridLayout):
+        super().__init__()
+        self._grid = grid
+        self.columns = 2
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        margins = self._grid.contentsMargins()
+        # With the scroll bar counted in always, or showing it could flip
+        # the columns back and forth.
+        room = (self.width() - margins.left() - margins.right()
+                - self.verticalScrollBar().sizeHint().width())
+        columns = 2 if room >= (2 * LIBRARY_CELL_WIDTH
+                                + self._grid.spacing()) else 1
+        if columns != self.columns:
+            self.columns = columns
+            self.arrange()
+
+    def arrange(self) -> None:
+        """Put the cells into the columns, in their order; anything else
+        (a heading, an empty-state note) takes a row of its own."""
+        widgets = [self._grid.itemAt(i).widget()
+                   for i in range(self._grid.count())]
+        row = column = 0
+        for widget in widgets:
+            self._grid.removeWidget(widget)
+            is_cell = isinstance(widget, _LibraryCell)
+            if column and (not is_cell or column == self.columns):
+                row, column = row + 1, 0
+            self._grid.addWidget(widget, row, column, 1,
+                                 1 if is_cell else self.columns)
+            column += 1 if is_cell else self.columns
+        for index in range(2):
+            self._grid.setColumnStretch(index, int(index < self.columns))
+
+
+class _RowList(QScrollArea):
+    """A list of playback or queue rows: as tall as its rows while the
+    panel has the room, scrolling where it has not. The strobe and the
+    release buttons below it stay whole however much is running."""
+
+    def __init__(self, host: QWidget):
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred,
+                           QSizePolicy.Policy.Maximum)
+        self.setWidget(host)
+
+    def _rows_height(self, rows: Optional[int] = None) -> int:
+        """Height of the first ``rows`` rows, or of all of them."""
+        box = self.widget().layout()
+        heights = []
+        for index in range(box.count() if rows is None
+                           else min(rows, box.count())):
+            row = box.itemAt(index)
+            heights.append(row.heightForWidth(self.width())
+                           if row.hasHeightForWidth()
+                           else row.sizeHint().height())
+        return sum(heights) + box.spacing() * max(0, len(heights) - 1)
+
+    def sizeHint(self) -> QSize:
+        return QSize(super().sizeHint().width(), self._rows_height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(1, self._rows_height(1))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.updateGeometry()   # the texts wrap differently
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.widget() \
+                and event.type() == QEvent.Type.LayoutRequest:
+            self.updateGeometry()   # rows came, went or were shown
+        return super().eventFilter(watched, event)
 
 
 class _PlaceholderCell(QWidget):
@@ -1169,7 +1268,7 @@ class _LibraryCell(QWidget):
         self.setProperty("role", "card")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumSize(84, 46)
+        self.setMinimumSize(LIBRARY_CELL_WIDTH, 46)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(3)
@@ -1382,8 +1481,8 @@ class LiveTab(BaseTab):
             "LiveTab", "SHOW"), "show",
             QCoreApplication.translate(
                 "LiveTab",
-                "Run a predefined show underneath the live surface · the "
-                "busk rides on top (busk-on-top merge)"))
+                "Run a song from the timeline underneath the live surface · "
+                "the busk rides on top (busk-on-top merge)"))
         self._live_mode_btn = self._mode_chip(QCoreApplication.translate(
             "LiveTab", "LIVE"), "live",
             QCoreApplication.translate(
@@ -1468,7 +1567,7 @@ class LiveTab(BaseTab):
         hbox.setSpacing(6)
 
         hbox.addWidget(MicroLabel(QCoreApplication.translate(
-            "LiveTab", "Show"), point_size=8, tracking_em=0.12))
+            "LiveTab", "Song"), point_size=8, tracking_em=0.12))
         self._show_combo = QComboBox()
         self._show_combo.setMinimumWidth(180)
         self._show_combo.setProperty("role", "lane-chip")
@@ -1488,7 +1587,7 @@ class LiveTab(BaseTab):
         self._show_play_btn.setToolTip(
             QCoreApplication.translate(
                 "LiveTab",
-                "Start / stop the selected show under the busk surface"))
+                "Start / stop the selected song under the busk surface"))
         self._show_play_btn.clicked.connect(self._on_show_play_clicked)
         hbox.addWidget(self._show_play_btn)
 
@@ -1496,12 +1595,12 @@ class LiveTab(BaseTab):
         self._show_time = QLabel("--:-- / --:--")
         self._show_time.setObjectName("TimeReadout")
         self._show_time.setToolTip(QCoreApplication.translate(
-            "LiveTab", "Show position / total"))
+            "LiveTab", "Song position / total"))
         hbox.addWidget(self._show_time)
 
         self._show_hint = MicroLabel(
             QCoreApplication.translate(
-                "LiveTab", "No show transport - open a project with songs"),
+                "LiveTab", "No song to play - open a project with songs"),
             point_size=7, tracking_em=0.08)
         self._show_hint.setMinimumWidth(1)
         hbox.addSpacing(6)
@@ -1614,15 +1713,12 @@ class LiveTab(BaseTab):
                 self.state.set_fade(k, s))
             hbox.addWidget(btn)
             self._fade_buttons.append((btn, key, seconds))
-        hint = MicroLabel(
+        hint = _SideNote(
             QCoreApplication.translate(
                 "LiveTab",
-                "Touch a palette · selection fades to it over this time"),
-            point_size=7, tracking_em=0.08)
-        hint.setMinimumWidth(1)
+                "Touch a palette · selection fades to it over this time"))
         hbox.addSpacing(6)
-        hbox.addWidget(hint)
-        hbox.addStretch(1)
+        hbox.addWidget(hint, 1)
 
         # Engine-status chips (left of the tempo cluster, same glance
         # line as the BPM): OUT shows what is actually on the wire -
@@ -1663,6 +1759,9 @@ class LiveTab(BaseTab):
         self._sync_device_combo.setProperty("role", "lane-chip")
         self._sync_device_combo.setFont(mono_font(8))
         self._sync_device_combo.setMaximumWidth(180)
+        # Long device names must not make the window wider than a 1280 px
+        # screen; the open list shows them whole.
+        self._sync_device_combo.setMinimumWidth(100)
         self._sync_device_combo.setToolTip(
             QCoreApplication.translate(
                 "LiveTab", "Audio input carrying the LTC/SMPTE signal"))
@@ -1706,6 +1805,7 @@ class LiveTab(BaseTab):
         self._tap_btn = QPushButton(QCoreApplication.translate(
             "LiveTab", "TAP"))
         self._tap_btn.setProperty("role", "output-select")
+        self._tap_btn.setProperty("density", "performance")
         self._tap_btn.setFont(mono_font(8, QFont.Weight.DemiBold))
         self._tap_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tap_btn.setToolTip(QCoreApplication.translate(
@@ -2013,14 +2113,29 @@ class LiveTab(BaseTab):
         layout.setSpacing(0)
         return pool, layout
 
+    def _scrolled_pool_body(self, layout: QVBoxLayout,
+                            min_width: int) -> QVBoxLayout:
+        """The scrolling part of a pool that is more than one grid.
+        ``min_width`` keeps the columns whole: the scroller hides its
+        content's own minimum from the row of pools."""
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(0)
+        scroller = self._pool_scroller(body)
+        scroller.setMinimumWidth(min_width)
+        layout.addWidget(scroller, 1)
+        return body_layout
+
     @staticmethod
-    def _pool_scroller(grid_host: QWidget) -> QScrollArea:
+    def _pool_scroller(grid_host: QWidget,
+                       scroller: Optional[QScrollArea] = None) -> QScrollArea:
         """Wrap a pool grid in a vertical scroller (2026-07-22): a
         long library made the fixed grid overflow its column - cells
         painting over each other and the category headers. The scroll
         area's minimum is a few rows, so the pools keep squeezing at
         720p instead of demanding their content height."""
-        scroller = QScrollArea()
+        scroller = scroller or QScrollArea()
         scroller.setWidgetResizable(True)
         scroller.setFrameShape(QFrame.Shape.NoFrame)
         scroller.setHorizontalScrollBarPolicy(
@@ -2041,15 +2156,18 @@ class LiveTab(BaseTab):
         row.setContentsMargins(14, 8, 14, 4)
         row.setSpacing(8)
         row.addWidget(MicroLabel(title, point_size=8, tracking_em=0.12))
-        row.addStretch(1)
-        if tag:
-            tag_label = MicroLabel(tag, point_size=7, tracking_em=0.08)
-            tag_label.setMinimumWidth(1)
+        if not tag:
+            row.addStretch(1)
+        else:
+            tag_label = _SideNote(tag)
+            tag_label.setAlignment(Qt.AlignmentFlag.AlignRight
+                                   | Qt.AlignmentFlag.AlignVCenter)
+            header.setToolTip(tag)
             if tag_accent:
                 self._accent_labels.append(tag_label)
                 tag_label.setStyleSheet(
                     f"color: {active_tokens()['accent_line']};")
-            row.addWidget(tag_label)
+            row.addWidget(tag_label, 1)
         return header
 
     def _marker(self, text: str) -> QLabel:
@@ -2065,6 +2183,8 @@ class LiveTab(BaseTab):
         pool, layout = self._pool_shell()
         layout.addWidget(self._pool_header(QCoreApplication.translate(
             "LiveTab", "Colour palettes")))
+        layout = self._scrolled_pool_body(
+            layout, 3 * SWATCH_SIZE + 2 * 6 + 2 * 14)
 
         grid_host = QWidget()
         grid = QGridLayout(grid_host)
@@ -2133,6 +2253,8 @@ class LiveTab(BaseTab):
 
     def _build_position_pool(self) -> QWidget:
         pool, layout = self._pool_shell()
+        layout = self._scrolled_pool_body(
+            layout, 2 * LIBRARY_CELL_WIDTH + 6 + 2 * 14)
         # POSITION PALETTES: two subsections - PRESETS (targets computed
         # from the stage setup, utils/position_presets.py) on top, MARKS
         # (one cell per config.spots spike mark, authored on the Stage
@@ -2376,7 +2498,9 @@ class LiveTab(BaseTab):
         grid.setRowStretch(999, 1)      # content packs to the top
         self._intensity_grid = grid
         self._intensity_grid_host = grid_host
-        layout.addWidget(self._pool_scroller(grid_host), 1)
+        self._intensity_scroller = _CellScroller(grid)
+        layout.addWidget(self._pool_scroller(
+            grid_host, self._intensity_scroller), 1)
         self._populate_intensity_pool()
         return pool
 
@@ -2392,8 +2516,7 @@ class LiveTab(BaseTab):
                     "LiveTab", "No intensity FX · bundled riffs missing")),
                 0, 0, 1, 2)
             return
-        columns = 2
-        for i, riff in enumerate(riffs):
+        for riff in riffs:
             key = f"{riff.category}/{riff.name}"
             cell = _LibraryCell(key, _display_name(riff.name))
             cell.setToolTip(QCoreApplication.translate(
@@ -2403,10 +2526,8 @@ class LiveTab(BaseTab):
                     _display_name(riff.name), riff.description))
             cell.clicked.connect(self._on_intensity_touched)
             self._intensity_cells[key] = cell
-            self._intensity_grid.addWidget(cell, i // columns,
-                                           i % columns)
-        for col in range(columns):
-            self._intensity_grid.setColumnStretch(col, 1)
+            self._intensity_grid.addWidget(cell)
+        self._intensity_scroller.arrange()
 
     def _on_intensity_touched(self, key: str) -> None:
         """Apply/release an intensity FX on the selected groups
@@ -2437,7 +2558,9 @@ class LiveTab(BaseTab):
         grid.setSpacing(6)
         grid.setRowStretch(999, 1)      # content packs to the top
         self._effects_grid = grid
-        layout.addWidget(self._pool_scroller(grid_host), 1)
+        self._effects_scroller = _CellScroller(grid)
+        layout.addWidget(self._pool_scroller(
+            grid_host, self._effects_scroller), 1)
         self._populate_effects_pool()
         return pool
 
@@ -2455,7 +2578,9 @@ class LiveTab(BaseTab):
         grid.setSpacing(6)
         grid.setRowStretch(999, 1)      # content packs to the top
         self._scenes_grid = grid
-        layout.addWidget(self._pool_scroller(grid_host), 1)
+        self._scenes_scroller = _CellScroller(grid)
+        layout.addWidget(self._pool_scroller(
+            grid_host, self._scenes_scroller), 1)
         self._populate_scenes_pool()
         return pool
 
@@ -2512,17 +2637,14 @@ class LiveTab(BaseTab):
         touching one stages its intensity + shape pair."""
         self._clear_grid(self._effects_grid)
         self._effect_cells = {}
-        columns = 2
-        grid_row = 0
         for category, label in COMPOSITE_CATEGORIES:
             entries = [c for c in COMPOSITE_EFFECTS if c[2] == category]
             if not entries:
                 continue
             header = MicroLabel(QCoreApplication.translate("LiveTab", label),
                                 point_size=7, tracking_em=0.12)
-            self._effects_grid.addWidget(header, grid_row, 0, 1, columns)
-            grid_row += 1
-            for i, (cid, clabel, _cat, ikey, shape) in enumerate(entries):
+            self._effects_grid.addWidget(header)
+            for cid, clabel, _cat, ikey, shape in entries:
                 cell = _LibraryCell(cid, clabel)
                 shape_label = dict(MOVEMENT_SHAPES).get(shape, shape)
                 cell.setToolTip(
@@ -2534,12 +2656,8 @@ class LiveTab(BaseTab):
                             clabel, self._key_name(ikey), shape_label))
                 cell.clicked.connect(self._on_composite_touched)
                 self._effect_cells[cid] = cell
-                self._effects_grid.addWidget(cell,
-                                             grid_row + i // columns,
-                                             i % columns)
-            grid_row += (len(entries) + columns - 1) // columns
-        for col in range(columns):
-            self._effects_grid.setColumnStretch(col, 1)
+                self._effects_grid.addWidget(cell)
+        self._effects_scroller.arrange()
 
     def _populate_scenes_pool(self) -> None:
         self._clear_grid(self._scenes_grid)
@@ -2552,17 +2670,15 @@ class LiveTab(BaseTab):
                     "LiveTab", "No scenes yet · predefined looks arrive later")),
                 0, 0, 1, 2)
             return
-        columns = 2
-        for i, scene in enumerate(scenes):
+        for scene in scenes:
             key = f"{scene.category}/{scene.name}"
             chip = scene.color if scene.color else None
             cell = _LibraryCell(key, _display_name(scene.name),
                                 chip_color=chip)
             cell.clicked.connect(self._on_scene_touched)
             self._scene_cells[key] = cell
-            self._scenes_grid.addWidget(cell, i // columns, i % columns)
-        for col in range(columns):
-            self._scenes_grid.setColumnStretch(col, 1)
+            self._scenes_grid.addWidget(cell)
+        self._scenes_scroller.arrange()
 
     def scene_for_key(self, key: Optional[str]):
         """The Scene behind a "category/name" pool key, or None. The
@@ -2703,6 +2819,17 @@ class LiveTab(BaseTab):
 
     # -- RIGHT: playbacks, strobe, kills ---------------------------------
 
+    @staticmethod
+    def _fixed_row(row: QHBoxLayout) -> QWidget:
+        """``row`` in a widget that keeps its height. The theme gives a
+        chip no least height, so a full column pressed it to a line."""
+        host = QWidget()
+        host.setSizePolicy(QSizePolicy.Policy.Preferred,
+                           QSizePolicy.Policy.Fixed)
+        row.setContentsMargins(0, 0, 0, 0)
+        host.setLayout(row)
+        return host
+
     def _build_right_panel(self) -> QWidget:
         panel = QWidget()
         panel.setObjectName("LiveMasterPanel")
@@ -2724,7 +2851,8 @@ class LiveTab(BaseTab):
         self._playbacks_box = QVBoxLayout(self._playbacks_host)
         self._playbacks_box.setContentsMargins(0, 0, 0, 0)
         self._playbacks_box.setSpacing(6)
-        layout.addWidget(self._playbacks_host)
+        self._playbacks_list = _RowList(self._playbacks_host)
+        layout.addWidget(self._playbacks_list)
 
         self._active_playbacks_label = QLabel(QCoreApplication.translate(
             "LiveTab", "NOTHING ELSE RUNNING"))
@@ -2761,13 +2889,14 @@ class LiveTab(BaseTab):
                 "NEXT UP instead of firing it live · unlatch to fire live "
                 "again (colour swatches always fire live)"))
         next_caption.addWidget(self._queue_latch_btn)
-        layout.addLayout(next_caption)
+        layout.addWidget(self._fixed_row(next_caption))
 
         self._next_up_host = QWidget()
         self._next_up_box = QVBoxLayout(self._next_up_host)
         self._next_up_box.setContentsMargins(0, 0, 0, 0)
         self._next_up_box.setSpacing(6)
-        layout.addWidget(self._next_up_host)
+        self._next_up_list = _RowList(self._next_up_host)
+        layout.addWidget(self._next_up_list)
 
         self._queue_empty_hint = QLabel(
             QCoreApplication.translate(
@@ -2807,7 +2936,7 @@ class LiveTab(BaseTab):
             "LiveTab", "Toggle the strobe effect on the rig"))
         self._strobe_btn.toggled.connect(self.state.set_strobe_on)
         strobe_row.addWidget(self._strobe_btn)
-        layout.addLayout(strobe_row)
+        layout.addWidget(self._fixed_row(strobe_row))
 
         # STROBE KILL / HOLD LOOK / RELEASE ALL.
         kills_row = QHBoxLayout()
@@ -2830,7 +2959,7 @@ class LiveTab(BaseTab):
         self._hold_look_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._hold_look_btn.setToolTip(QCoreApplication.translate(
             "LiveTab",
-            "Latch the current look (block the show from taking it back)"))
+            "Latch the current look (keep the song from taking it back)"))
         self._hold_look_btn.toggled.connect(self.state.set_hold_look)
         kills_row.addWidget(self._hold_look_btn, 1)
 
@@ -3006,18 +3135,13 @@ class LiveTab(BaseTab):
 
     # -- group rebuild ---------------------------------------------------
 
-    def _group_color(self, index: int, group_name: str) -> str:
-        group = self.config.groups.get(group_name)
-        saved = getattr(group, "color", None) if group is not None else None
-        if saved and saved != DEFAULT_GROUP_COLOR and QColor(saved).isValid():
-            return QColor(saved).name()
-        return GROUP_PALETTE[index % len(GROUP_PALETTE)]
-
     def _rebuild_groups(self) -> None:
         """Rebuild the SELECT tiles + submaster bank from ``config.groups``
-        when the group set changes; skip if the group names are unchanged."""
+        when what they show of the groups changed."""
         group_names = list(self.config.groups.keys())
-        fingerprint = tuple(group_names)
+        fingerprint = tuple(
+            (name, group.color, len(group.fixtures))
+            for name, group in self.config.groups.items())
         if fingerprint == self._current_groups_fingerprint:
             return
         self._current_groups_fingerprint = fingerprint
@@ -3031,7 +3155,8 @@ class LiveTab(BaseTab):
 
         self._group_colors = {}
         for index, name in enumerate(group_names):
-            self._group_colors[name] = self._group_color(index, name)
+            self._group_colors[name] = group_color(
+                self.config, name, index)
 
         self._rebuild_select_tiles(group_names)
         self._rebuild_submaster_bank(group_names)
@@ -3418,7 +3543,7 @@ class LiveTab(BaseTab):
                 column = fader.parentWidget()
                 if column is not None:
                     self._restyle_submaster_column(
-                        column, self._group_colors.get(name, DEFAULT_GROUP_COLOR))
+                        column, self._group_colors.get(name, NO_GROUP_COLOR))
             # Re-tint the GRAND master column + divider in the new accent.
             accent = active_tokens()["accent"]
             if getattr(self, "_grand_column", None) is not None:

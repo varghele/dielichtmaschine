@@ -1091,7 +1091,7 @@ STATIC_ENVELOPE_CASES = {
 
 def _envelope_export(rig, env):
     """The envelope path for one envelope: (steps, start_ms)."""
-    steps = generate_unified_sequence_steps(
+    steps, _loops = generate_unified_sequence_steps(
         rig.fixtures, rig.id_map, rig.defs, env, 120.0,
         all_lane_fixtures=rig.fixtures)
     return steps, int(envelope_bounds(env)[0] * 1000)
@@ -1303,7 +1303,7 @@ def _tempo_export(rig, env, structure, tempo_at=True):
     return generate_unified_sequence_steps(
         rig.fixtures, rig.id_map, rig.defs, env, part.bpm,
         signature=part.signature, all_lane_fixtures=rig.fixtures,
-        tempo_at=_tempo_at(structure) if tempo_at else None)
+        tempo_at=_tempo_at(structure) if tempo_at else None)[0]
 
 
 def _tempo_mismatches(rig, env, structure, channels=None):
@@ -1675,6 +1675,7 @@ class TestIntensityGroupChannelParity:
 # match the WIRE exactly, coarse and fine, at every sample instant.
 
 from utils.artnet.arbiter import OutputArbiter  # noqa: E402
+from utils.to_xml import unified_sequence  # noqa: E402
 from utils.to_xml.unified_sequence import (  # noqa: E402
     generate_unified_sequence_steps as _envelope_steps,
 )
@@ -1779,7 +1780,7 @@ class _WireRig:
             collapse=collapse)
 
     def envelope_export(self, env):
-        steps = _envelope_steps(
+        steps, _loops = _envelope_steps(
             self.fixtures, self.id_map, self.defs, env, 120.0,
             all_lane_fixtures=self.fixtures, config=self.config)
         return steps, int(envelope_bounds(env)[0] * 1000)
@@ -2670,3 +2671,56 @@ class TestStaticAimWireParity:
         assert [n for n, c in names.items() if c > 1] == []
         for name in clashing:
             assert f"Movers - {name} (Mark)" in names
+
+
+class TestLoopedYokeParity:
+    """A long movement is exported as one period that QLC+ repeats: every
+    pass must aim the real yoke where native playback aims it, alias and
+    fine bytes included."""
+
+    @pytest.mark.parametrize("aim", [
+        (127.5, 127.5, 60, 60), (40.0, 200.0, 40, 40),
+        (127.5, 60.0, 100, 20), (200.0, 127.5, 30, 90)],
+        ids=["centre", "corner", "beyond_the_travel", "across_the_axis"])
+    @pytest.mark.parametrize("shape", YOKE_SHAPES)
+    def test_every_pass_matches_the_wire(self, monkeypatch, shape, aim):
+        pan, tilt, pan_amplitude, tilt_amplitude = aim
+        rig = _WireRig(monkeypatch)
+        real, built = unified_sequence.build_unified_step, []
+
+        def build(*args, **kwargs):
+            built.append((kwargs["time_s"], kwargs["step_duration_ms"]))
+            return real(*args, **kwargs)
+        monkeypatch.setattr(unified_sequence, "build_unified_step", build)
+        env = _env(_movement_block(
+            effect_type=shape, end_time=64.0, pan=pan, tilt=tilt,
+            pan_amplitude=pan_amplitude, tilt_amplitude=tilt_amplitude,
+            phase_offset_enabled=True, phase_offset_degrees=60.0))
+        steps, loops = _envelope_steps(
+            rig.fixtures, rig.id_map, rig.defs, env, 120.0,
+            all_lane_fixtures=rig.fixtures, config=rig.config)
+        if shape == "static":
+            assert not loops and len(steps) == 1
+            return
+        assert loops
+        period = sum(int(step.get("Hold")) for step in steps)
+        # Steps are sampled at exact fractions of a millisecond; those of
+        # equal values are merged, so look the times up as they were built.
+        grid, at = {}, 0
+        for time_s, hold in built:
+            grid[at] = time_s
+            at += hold
+        last = 64000 // period - 1
+        for turn in {0, 1, last}:
+            at = 0
+            for step in steps:
+                got = parse_step_values(step.text)
+                want = rig.wire(
+                    [env], grid[at] + turn * period / 1000.0)
+                for fid in rig.id_map.values():
+                    for coarse, fine in ((1, 3), (2, 4)):
+                        have = got.get((fid, coarse), 0) * 256 \
+                            + got.get((fid, fine), 0)
+                        wire = want[(fid, coarse)] * 256 + want[(fid, fine)]
+                        assert abs(have - wire) <= 1, (turn, at, coarse)
+                at += int(step.get("Hold"))

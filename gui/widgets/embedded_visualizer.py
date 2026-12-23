@@ -27,6 +27,7 @@ from PyQt6.QtWidgets import (
 # The build-look table and synthesizer live in visualizer/build_mode.py,
 # shared with the standalone viewer's BUILD chip so the two looks can
 # never drift apart.
+from gui.typography import mono_font
 from visualizer.build_mode import build_mode_buffers
 
 
@@ -63,12 +64,14 @@ class EmbeddedVisualizer(QWidget):
         toolbar.setContentsMargins(4, 2, 4, 2)
         toolbar.setSpacing(6)
 
-        self._reset_btn = QPushButton(QCoreApplication.translate("EmbeddedVisualizer", "Reset Camera"))
-        self._reset_btn.setToolTip(QCoreApplication.translate("EmbeddedVisualizer", "Recenter the orbit camera"))
+        self._reset_btn = QPushButton(QCoreApplication.translate("EmbeddedVisualizer", "RESET CAMERA"))
+        self._reset_btn.setToolTip(QCoreApplication.translate("EmbeddedVisualizer", "Recentre the orbit camera"))
         toolbar.addWidget(self._reset_btn)
 
-        self._popout_btn = QPushButton(QCoreApplication.translate("EmbeddedVisualizer", "Pop Out"))
+        self._popout_btn = QPushButton(QCoreApplication.translate("EmbeddedVisualizer", "POP OUT"))
         self._popout_btn.setToolTip(QCoreApplication.translate("EmbeddedVisualizer", "Launch the standalone visualizer subprocess"))
+        self._popout_btn.setProperty("role", "pane-icon")
+        self._popout_btn.setFont(mono_font(8))
         toolbar.addWidget(self._popout_btn)
 
         toolbar.addStretch()

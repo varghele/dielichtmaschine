@@ -31,6 +31,7 @@ import os
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 
+from gui.dialog_buttons import close_button
 from utils.morph.plan import config_hash
 from utils.morph.preflight import (PreflightChecklist, derive_plan_from_config,
                                    generate_checklist, plan_fingerprint)
@@ -64,13 +65,19 @@ GUIDANCE = {
         "re-test this item."),
     "scrub": QT_TRANSLATE_NOOP(
         "PreflightDialog",
-        "Fix the offending looks on the Shows timeline (or the "
-        "geometry in the Stage tab), then re-run the scrub."),
+        "Fix the offending looks in the Timeline tab (or the geometry in the "
+        "Stage tab), then re-run the scrub."),
 }
 
 
 def _now_iso() -> str:
     return datetime.datetime.now().isoformat(timespec="seconds")
+
+
+def _texts(item) -> tuple:
+    """(title, instruction) of a checklist item in the user's language."""
+    return item.texts(
+        lambda text: QCoreApplication.translate("Preflight", text))
 
 
 class _OrientationTarget:
@@ -90,6 +97,24 @@ class _OrientationTarget:
         self.pitch = pitch
         self.roll = roll
         self.z_height = fixture.get_effective_z(group)
+
+
+class _DriveButton(QtWidgets.QPushButton):
+    """DRIVE moves the rig: a click or Space, never Enter.
+
+    autoDefault off is not enough: some desktops (GNOME, KDE) list Enter
+    among the keys that press a focused button.
+    """
+
+    def __init__(self, text, parent=None):
+        super().__init__(text, parent)
+        self.setAutoDefault(False)
+
+    def keyPressEvent(self, event):  # noqa: N802 (Qt API)
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            event.ignore()  # on to the dialog's default button
+            return
+        super().keyPressEvent(event)
 
 
 class PreflightDialog(QtWidgets.QDialog):
@@ -181,9 +206,10 @@ class PreflightDialog(QtWidgets.QDialog):
             self, QCoreApplication.translate("PreflightDialog", "Venue Pre-Flight"),
             QCoreApplication.translate(
                 "PreflightDialog",
-                "A saved checklist exists for this config, but the plan or "
-                "the config changed since it was written.\n\nRegenerate the "
-                "checklist (recommended), or resume the old one anyway?"),
+                "A saved checklist exists for this project, but the plan or "
+                "the project changed since it was written.\n\n"
+                "Regenerate the checklist (recommended), or resume the old "
+                "one anyway?"),
             QtWidgets.QMessageBox.StandardButton.Yes
             | QtWidgets.QMessageBox.StandardButton.No)
         return answer == QtWidgets.QMessageBox.StandardButton.Yes
@@ -213,7 +239,7 @@ class PreflightDialog(QtWidgets.QDialog):
 
         # DRIVE row.
         drive_row = QtWidgets.QHBoxLayout()
-        self.drive_btn = QtWidgets.QPushButton(QCoreApplication.translate(
+        self.drive_btn = _DriveButton(QCoreApplication.translate(
             "PreflightDialog",
             "DRIVE"))
         self.drive_btn.setCheckable(True)
@@ -256,8 +282,8 @@ class PreflightDialog(QtWidgets.QDialog):
         self.capture_btn.setToolTip(
             QCoreApplication.translate(
                 "PreflightDialog",
-                "Store the trimmed focus/zoom into the fixtures' "
-                "calibration (the config, never the show)"))
+                "Store the trimmed focus/zoom in the fixtures' calibration "
+                "(the rig, never the show)"))
         self.capture_btn.clicked.connect(self.capture)
         capture_row.addWidget(self.capture_btn)
         self._capture_widgets = [
@@ -287,9 +313,10 @@ class PreflightDialog(QtWidgets.QDialog):
         bottom = QtWidgets.QHBoxLayout()
         self.status_label = QtWidgets.QLabel("")
         bottom.addWidget(self.status_label, 1)
-        close_btn = QtWidgets.QPushButton(QCoreApplication.translate("PreflightDialog", "Close"))
-        close_btn.clicked.connect(self.accept)
-        bottom.addWidget(close_btn)
+        for button in (self.step_btn, self.capture_btn, self.correct_btn,
+                       self.incorrect_btn):
+            button.setAutoDefault(False)
+        bottom.addWidget(close_button(self))
         layout.addLayout(bottom)
 
     # ── list/selection ────────────────────────────────────────────────────
@@ -302,7 +329,7 @@ class PreflightDialog(QtWidgets.QDialog):
             marker = (QCoreApplication.translate("PreflightDialog", "[DONE]")
                       if item.done else "[    ]")
             self.item_list.addItem(f"{marker} {index + 1:02d} · "
-                                   f"{item.title}")
+                                   f"{_texts(item)[0]}")
         if 0 <= current < self.item_list.count():
             # Same row, no state change: keep the drive state armed
             # (signals stay blocked; callers resync the detail pane).
@@ -355,8 +382,9 @@ class PreflightDialog(QtWidgets.QDialog):
             self.title_label.setText(QCoreApplication.translate("PreflightDialog", "No items."))
             self.instruction_label.setText("")
             return
-        self.title_label.setText(f"<b>{item.title}</b>")
-        self.instruction_label.setText(item.instruction)
+        title, instruction = _texts(item)
+        self.title_label.setText(f"<b>{title}</b>")
+        self.instruction_label.setText(instruction)
         drivable = item.kind != "scrub"
         self.drive_btn.setEnabled(drivable)
         self.step_btn.setVisible(item.kind in ("colour_sanity",
@@ -405,7 +433,9 @@ class PreflightDialog(QtWidgets.QDialog):
         if item is None or item.kind == "scrub":
             self.drive_btn.setChecked(False)
             return
-        if self._arbiter_provider is not None:
+        # Asked once: every call puts the project's own node and numbers
+        # back on the output, which a venue file must not lose.
+        if self._arbiter_provider is not None and not self.layer.attached:
             try:
                 arbiter = self._arbiter_provider()
             except Exception:
@@ -589,5 +619,7 @@ class PreflightDialog(QtWidgets.QDialog):
                 QCoreApplication.translate("PreflightDialog", "Could not save {0}").format(self.checklist_path))
 
     def done(self, result: int) -> None:
-        self.layer.detach()
+        if self.layer.attached:
+            self.layer.detach()
+            self._arbiter_provider()    # the project's own routing again
         super().done(result)

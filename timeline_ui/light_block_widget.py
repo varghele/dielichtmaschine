@@ -362,6 +362,9 @@ class LightBlockWidget(QWidget):
     # Minimum duration for a sublane block created by drag — anything shorter
     # is treated as an accidental mouse slip and rejected.
     MIN_SUBLANE_BLOCK_DURATION = 0.05  # seconds
+    # Shift+drag copies the effect from this distance on (pixels); below it
+    # the press is a click with an unsteady hand.
+    DRAG_COPY_THRESHOLD = 4
     # Hit-test buffer (in pixels) so very narrow sublane blocks remain clickable.
     SUBLANE_HIT_BUFFER = 3
     # v1.7 fade handles: a square on the top edge of a dimmer/colour
@@ -394,7 +397,6 @@ class LightBlockWidget(QWidget):
         self.drag_start_pos = None
         self.drag_start_time = None
         self.drag_start_duration = None
-        self.snap_to_grid = True
         self.shift_drag_copying = False  # True when shift+drag to copy
 
         # Sublane interaction state
@@ -506,15 +508,18 @@ class LightBlockWidget(QWidget):
         width = int(self.timeline_widget.time_to_pixel(duration))
         width = max(20, width)  # Minimum width
 
-        # Height: fill entire timeline height (spans all sublanes)
-        height = self.timeline_widget.height()
+        # Height: the strip zone and all sublane bands. The canvas may be
+        # taller, to fit the lane header.
+        strip, bands = self.band_geometry()
+        height = round(strip + sum(h for _y, h in bands))
 
         # Position at top of timeline (y=0)
         self.setGeometry(x, 0, width, height)
 
-    def set_snap_to_grid(self, snap: bool):
-        """Enable/disable snap to grid."""
-        self.snap_to_grid = snap
+    @property
+    def snap_to_grid(self) -> bool:
+        """The lane's snap state (the toolbar's SNAP chip)."""
+        return self.timeline_widget.snap_to_grid
 
     def pixel_to_time(self, pixel_x):
         """Convert pixel X position (relative to envelope) to absolute time."""
@@ -2220,8 +2225,13 @@ class LightBlockWidget(QWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             # Handle shift+drag copy completion
             if self.shift_drag_copying and self.dragging:
-                # Create a copy of the effect at the new position
+                # Create a copy of the effect at the new position. A click
+                # is no drag: the copy would hide the original.
                 new_start_time = self.block.start_time  # Current position after drag
+                travel = abs(event.globalPosition().toPoint().x()
+                             - self.drag_start_pos.x())
+                dragged = (travel >= self.DRAG_COPY_THRESHOLD
+                           and new_start_time != self.drag_start_time)
                 with TIMELINE_EDIT_LOCK:
                     # Reset original block to its starting position
                     self.block.start_time = self.drag_start_time
@@ -2231,9 +2241,9 @@ class LightBlockWidget(QWidget):
                 self.update_position()
 
                 # Create copy at new position via lane widget
-                if hasattr(self.lane_widget, 'paste_effect_at_time'):
+                if dragged and hasattr(self.lane_widget, 'paste_effect_at_time'):
                     from .effect_clipboard import copy_effect
-                    copy_effect(self.block)
+                    copy_effect(self.block, self.lane_widget)
                     self.lane_widget.paste_effect_at_time(new_start_time)
 
                 self.shift_drag_copying = False
@@ -2709,7 +2719,7 @@ class LightBlockWidget(QWidget):
                                        color_wheel_options=color_wheel_options,
                                        parent=self,
                                        song=self._find_owning_song(),
-                                       has_rgb=self._group_has_rgb(),
+                                       has_rgb=self._target_has_rgb(),
                                        bpm=bpm)
         elif sublane_type == "movement":
             from .movement_block_dialog import MovementBlockDialog
@@ -2796,46 +2806,29 @@ class LightBlockWidget(QWidget):
         song = self._find_owning_song()
         return bool(song is not None and getattr(song, "locked", False))
 
-    def _group_has_rgb(self) -> bool:
-        """Whether the lane's fixtures have RGB channels (True when the
-        group cannot be resolved, so the colour editor never locks)."""
-        try:
-            if not self.lane_widget or not self.lane_widget.config:
-                return True
-            group_name = self.lane_widget.lane.fixture_group
-            group = self.lane_widget.config.groups.get(group_name)
-            if group is None:
-                return True
-            from utils.fixture_utils import group_has_rgb
-            return group_has_rgb(group.fixtures)
-        except Exception:
-            return True
+    def _target_fixtures(self) -> list:
+        """The fixtures the lane drives (empty without a config)."""
+        config = self.lane_widget.config if self.lane_widget else None
+        if not config:
+            return []
+        from utils.target_resolver import resolve_targets_unique
+        return resolve_targets_unique(
+            self.lane_widget.lane.fixture_targets, config)
+
+    def _target_has_rgb(self) -> bool:
+        """Whether the lane's fixtures have RGB channels (True without
+        fixtures, so the colour editor never locks)."""
+        from utils.fixture_utils import group_has_rgb
+        return group_has_rgb(self._target_fixtures())
 
     def _get_color_wheel_options(self):
-        """Get color wheel options from fixture group if available.
+        """Colour wheel slots of the lane's fixtures.
 
         Returns:
             List of (name, dmx_value, hex_color) tuples, or empty list
         """
-        try:
-            # Check if we have access to config through lane_widget
-            if not self.lane_widget or not self.lane_widget.config:
-                return []
-
-            # Get fixture group
-            group_name = self.lane_widget.lane.fixture_group
-            if group_name not in self.lane_widget.config.groups:
-                return []
-
-            group = self.lane_widget.config.groups[group_name]
-
-            # Get color wheel options from fixtures
-            from utils.fixture_utils import get_color_wheel_options
-            return get_color_wheel_options(group.fixtures)
-
-        except Exception:
-            # If anything goes wrong, just return empty list
-            return []
+        from utils.fixture_utils import get_color_wheel_options
+        return get_color_wheel_options(self._target_fixtures())
 
     def _delete_sublane_block(self, sublane_type: str, sublane_block):
         """Delete a specific sublane block.
@@ -2992,7 +2985,7 @@ class LightBlockWidget(QWidget):
                     return
 
         # Fall back to single block copy
-        copy_effect(self.block)
+        copy_effect(self.block, self.lane_widget)
 
     def _get_shows_tab(self):
         """Get the ShowsTab parent widget if available."""

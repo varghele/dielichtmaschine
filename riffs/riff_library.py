@@ -280,6 +280,11 @@ class RiffLibrary:
         """Return number of riffs in library."""
         return len(self.riffs)
 
+    def __bool__(self) -> bool:
+        """A library without riffs is there all the same: riffs are saved
+        to it."""
+        return True
+
     def __contains__(self, riff_path: str) -> bool:
         """Check if riff exists in library."""
         return riff_path in self.riffs

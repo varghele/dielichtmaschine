@@ -6,6 +6,7 @@ from typing import Optional, Dict
 from config.models import (
     Configuration, Song, ShowPart, TimelineData, LightLane, LightBlock,
     DimmerBlock, ColourBlock, MovementBlock, FixtureGroupCapabilities,
+    primary_group_name,
 )
 
 # PAUSE show duration in seconds (7 minutes)
@@ -56,8 +57,15 @@ def generate_pause_show(
 
     lanes = []
     for group_name, group in config.groups.items():
-        if not group.fixtures:
+        # A fixture plays in the lane of its primary group only: two lanes
+        # would send it two different looks.
+        own = [i for i, fixture in enumerate(group.fixtures)
+               if primary_group_name(fixture) == group_name
+               or primary_group_name(fixture) not in config.groups]
+        if not own:
             continue
+        targets = [group_name] if len(own) == len(group.fixtures) \
+            else [f"{group_name}:{i}" for i in own]
 
         caps = capabilities_map.get(group_name, FixtureGroupCapabilities())
         has_movement = caps.has_movement
@@ -118,7 +126,7 @@ def generate_pause_show(
 
         lane = LightLane(
             name=group_name,
-            fixture_targets=[group_name],
+            fixture_targets=targets,
             light_blocks=[light_block],
         )
         lanes.append(lane)

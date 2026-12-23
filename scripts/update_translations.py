@@ -24,12 +24,14 @@ TRANSLATIONS = os.path.join(ROOT, "translations")
 
 # Every UI package is scanned whole (pylupdate6 reads a directory
 # recursively), so a newly wrapped module never needs listing here.
-# tests/unit/test_translations_catalog.py fails when a translate() call
+# tests/unit/test_i18n_coverage.py fails when a translate() call
 # has no German entry in the .ts, which is the reminder to re-run this.
 SOURCES = [
     os.path.join(ROOT, "gui"),
     os.path.join(ROOT, "timeline_ui"),
     os.path.join(ROOT, "visualizer"),
+    # Shown by the pre-flight dialog, used without Qt by the command line.
+    os.path.join(ROOT, "utils", "morph", "preflight.py"),
 ]
 
 

@@ -8,13 +8,14 @@ from PyQt6 import QtWidgets
 from PyQt6.QtWidgets import QMainWindow, QFileDialog, QMessageBox
 from PyQt6.QtCore import QCoreApplication, QTimer, Qt
 from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
-from config.models import Configuration
+from config.models import Configuration, retarget_spot
 from utils import app_identity
 from utils.create_workspace import create_qlc_workspace
 from gui.Ui_MainWindow import Ui_MainWindow
 from gui.tabs import (ConfigurationTab, FixturesTab, AutoTab, LiveTab,
                        ShowsTab, StageTab, StructureTab)
 from gui.audio_settings_dialog import AudioSettingsDialog
+from gui.dialog_buttons import dialog_buttons
 from gui.dialogs.workspace_options_dialog import WorkspaceOptionsDialog
 from gui.progress_manager import ProgressManager, set_progress_manager
 from timeline_ui.riff_browser_widget import RiffBrowserWidget
@@ -119,20 +120,20 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # Keep the Home checklist live while the user works.
             if hasattr(self, 'home_screen') and self.home_screen.isVisible():
                 self.home_screen.refresh_checklist(self.config)
-        # OUTPUT (master DMX switch; native ArtNet). ON reflects the
-        # truth on the wire: either the timeline-context enable or any
-        # other producer (Auto) streaming through the shared arbiter.
-        artnet_controller = getattr(self.shows_tab, 'artnet_controller', None)
-        artnet_enabled = getattr(self.shows_tab, 'artnet_enabled', False)
+        # OUTPUT (master DMX switch; native ArtNet). ON is the truth on
+        # the wire: every producer streams through the shared arbiter.
         arbiter = getattr(self, "_output_arbiter", None)
-        streaming = arbiter is not None and arbiter.running
-        if (artnet_controller and artnet_enabled) or streaming:
+        if arbiter is not None and arbiter.running:
+            if self.statusBar().currentMessage() == self._output_off_text():
+                self.statusBar().clearMessage()
             self.artnet_status_indicator.setText(QCoreApplication.translate("MainWindow", "ON"))
             self._set_status(self.artnet_status_indicator, "on")
             self._set_status(self.artnet_toggle_btn, "on")
             self.artnet_status_indicator.setToolTip(
                 QCoreApplication.translate("MainWindow", "DMX output is streaming (native ArtNet)"))
-            self.artnet_toggle_btn.setToolTip(QCoreApplication.translate("MainWindow", "Click to disable DMX output"))
+            self.artnet_toggle_btn.setToolTip(
+                self._auto_streams_text() if self._auto_holds_output()
+                else QCoreApplication.translate("MainWindow", "Click to disable DMX output"))
         else:
             self.artnet_status_indicator.setText(QCoreApplication.translate("MainWindow", "OFF"))
             self._set_status(self.artnet_status_indicator, "off")
@@ -216,10 +217,29 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.apply_shell_icons(name)
 
     def _toggle_artnet(self):
-        """Toggle ArtNet output via shows tab."""
+        """Toggle ArtNet output via shows tab. A running Auto mode
+        keeps the output on whatever OUTPUT says, so a press then only
+        switches OFF (the output ends with Auto) and says why."""
         if hasattr(self.shows_tab, 'toggle_artnet'):
-            self.shows_tab.toggle_artnet()
+            if self._auto_holds_output():
+                if self.shows_tab.output_on():
+                    self.shows_tab.toggle_artnet()
+                self.statusBar().showMessage(self._auto_streams_text(), 6000)
+            else:
+                self.shows_tab.toggle_artnet()
             self._update_toolbar_status()
+
+    def _auto_holds_output(self) -> bool:
+        from auto.dmx_output import SLOT_OWNER
+        arbiter = getattr(self, "_output_arbiter", None)
+        return arbiter is not None \
+            and arbiter.playback_slot_owner() == SLOT_OWNER
+
+    @staticmethod
+    def _auto_streams_text() -> str:
+        return QCoreApplication.translate(
+            "MainWindow", "Auto mode is sending DMX. Stop Auto mode to "
+            "switch the output off.")
 
     def _toggle_tcp(self):
         """The topbar VISUALIZER action. OPEN = start the TCP feed AND
@@ -281,6 +301,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         never enable output."""
         from utils.artnet.arbiter import (
             OutputArbiter, artnet_target_from_config,
+            universe_mapping_from_config,
         )
         if getattr(self, "_output_arbiter", None) is None:
             from utils.artnet.live_layer import LiveBuskLayer
@@ -383,11 +404,42 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # visualizer receives every frame regardless of the universe
         # IPs (a unicast primary would otherwise starve it, and a
         # broadcast primary is not reliably heard locally on a
-        # multi-homed machine).
-        target = artnet_target_from_config(self.config)
-        self._output_arbiter.set_target_ip(target)
-        self._output_arbiter.set_broadcast_mirror(True)
+        # multi-homed machine). A running Auto mode keeps its own node
+        # and mapping; stopping it calls here again.
+        self._output_arbiter.set_dark_universes(self.config.dark_universes())
+        if not self._auto_holds_output():
+            self._output_arbiter.set_target_ip(
+                artnet_target_from_config(self.config))
+            self._output_arbiter.set_universe_mapping(
+                universe_mapping_from_config(self.config))
+            self._output_arbiter.set_broadcast_mirror(True)
+        self._sync_viewer_numbers()
 
+        self._register_output_maps()
+        return self._output_arbiter
+
+    def _sync_viewer_numbers(self):
+        """The mirror sends on the project's ArtNet numbers, and the
+        standalone viewer is told them: the two change together, also
+        while Auto mode or a pre-flight sends other numbers."""
+        arbiter = getattr(self, "_output_arbiter", None)
+        if arbiter is None:
+            return
+        from utils.artnet.arbiter import universe_mapping_from_config
+        numbers = universe_mapping_from_config(self.config)
+        arbiter.set_viewer_mapping(numbers)
+        if numbers != getattr(self, "_viewer_numbers", None):
+            self._viewer_numbers = numbers
+            self.shows_tab.refresh_viewer_feed()
+
+    def take_output_back(self):
+        """Auto mode let go of the output: back to the project's node
+        and mapping, and to a song that runs without DMX meanwhile."""
+        self.output_arbiter()
+        self.shows_tab.rejoin_output()
+
+    def _register_output_maps(self):
+        """Hand the open project's channel maps to the arbiter."""
         # Register channel maps from the config directly, so the
         # "fixtures visible" idle floor lights the rig as soon as
         # OUTPUT is on - previously the maps only arrived when a
@@ -396,16 +448,47 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # 2026-07-13). Playback re-registers its own identical maps.
         try:
             from utils.artnet.dmx_manager import DMXManager
-            maps = DMXManager.build_fixture_maps(self.config)
-            if maps:
-                self._output_arbiter.set_fixture_maps(maps)
+            self._output_arbiter.set_fixture_maps(
+                DMXManager.build_fixture_maps(self.config))
         except Exception as e:
             from utils import user_warnings
             user_warnings.warn(
                 f"Live output fixture maps could not be built; busk "
                 f"output is degraded: {e}",
                 category="output", once_key="arbiter-maps")
-        return self._output_arbiter
+
+    def sync_output_rig(self):
+        """Every output producer follows a rig edit (patch, models, mode,
+        groups). They all keep channel maps from when they were built;
+        this is the one place that refreshes them. A no-op while there is
+        no output, and when nothing the output uses has changed."""
+        if getattr(self, "_output_arbiter", None) is None:
+            return
+        from utils.artnet.arbiter import universe_mapping_from_config
+        from utils.artnet.dmx_manager import rig_fingerprint
+        fingerprint = rig_fingerprint(self.config)
+        if fingerprint == getattr(self, "_output_rig", None):
+            return
+        self._output_rig = fingerprint
+        # First, while the arbiter still knows the numbers they went out on.
+        self._output_arbiter.set_dark_universes(self.config.dark_universes())
+        if not self._auto_holds_output():
+            # A universe that came with the edit has a number of its own.
+            self._output_arbiter.set_universe_mapping(
+                universe_mapping_from_config(self.config))
+        self._sync_viewer_numbers()
+        self.auto_tab.follow_rig_edit()
+        if self.shows_tab.artnet_controller is not None:
+            self.shows_tab.artnet_controller.update_fixtures()
+        else:
+            self._register_output_maps()
+        self._live_intensity_binder.restage()
+        self._live_movement_binder.restage()
+
+    def _sync_live_shapes(self):
+        """Running Live shapes follow what moved on the stage plan."""
+        if getattr(self, "_output_arbiter", None) is not None:
+            self._live_movement_binder.follow_stage()
 
     def _push_live_masters(self):
         """Forward the Live tab's grandmaster/DBO into the arbiter."""
@@ -548,7 +631,13 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     self.shows_tab.chase_transport(),
                     duration_of=self._chase_song_duration,
                     rate=rate)
+                self._ltc_setlist = self._setlist_signature()
         if self._ltc_runner is not None:
+            signature = self._setlist_signature()
+            if signature != self._ltc_setlist:
+                self._ltc_setlist = signature
+                self._ltc_runner.setlist = self.config.setlist
+                self._ltc_runner.rebuild()
             self._ltc_runner.update(service.position())
         # Pause look policy: armed + no song playing = the current
         # entry's pause_after shows; a playing song clears it (playback
@@ -565,6 +654,18 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     layer.activate(look)
                 else:
                     layer.clear()
+
+    def _setlist_signature(self) -> tuple:
+        """Changes with everything the chase takes from the setlist:
+        entries, triggers and the songs' lengths. Compared on every tick,
+        so nothing that edits them has to know about the chase."""
+        songs = self.config.songs
+        return tuple(
+            (id(entry), entry.song, entry.trigger.timecode,
+             tuple((part.signature, part.bpm, part.num_bars, part.transition)
+                   for part in getattr(songs.get(entry.song), "parts", ())))
+            for entry in self.config.setlist.entries
+            if entry.trigger.mode == "smpte")
 
     def _chase_song_duration(self, name: str) -> float:
         from timeline.song_structure import SongStructure
@@ -609,6 +710,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.shows_tab = ShowsTab(self.config, self)
         self.auto_tab = AutoTab(self.config, self)
         self.live_tab = LiveTab(self.config, self)
+
+        self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)
+        self.stage_tab.morph_requested.connect(self.open_morph_screen)
 
         # LTC chase: the Structure tab's ARM CHASE chip only requests;
         # the SHELL arms/disarms (docs/ltc-plan.md phase 3).
@@ -800,25 +904,22 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         action.setEnabled(can())
         can_changed.connect(action.setEnabled)
         text_changed.connect(set_text)
-        action.triggered.connect(lambda: self._guarded_undo_step(step))
+        action.triggered.connect(lambda: self._step_history(step))
         return action
 
-    def timeline_undo_locked(self) -> bool:
-        """True when the Shows tab's current song is locked: undo and
-        redo refuse then, like every other timeline edit."""
+    def _step_history(self, step) -> None:
+        """Undo or redo, unless the open song is locked. The stack only
+        ever holds commands of the song open on the Shows tab (opening
+        another one clears it), and it stays as it is until the unlock."""
         shows_tab = getattr(self, "shows_tab", None)
-        checker = getattr(shows_tab, "is_current_song_locked", None)
-        return bool(checker()) if callable(checker) else False
-
-    def _guarded_undo_step(self, step) -> bool:
-        """Run ``step`` (the stack's undo or redo) unless the current
-        song is locked; returns whether it ran."""
-        if self.timeline_undo_locked():
-            from timeline_ui.locking import flash_locked
-            flash_locked(self)
-            return False
+        if shows_tab is not None and shows_tab.is_current_song_locked():
+            self.statusBar().showMessage(
+                QCoreApplication.translate(
+                    "MainWindow", "The song \"{0}\" is locked: unlock it "
+                    "to undo or redo.").format(shows_tab.current_song_name),
+                6000)
+            return
         step()
-        return True
 
     def _on_undo_index_changed(self, _index: int) -> None:
         shows_tab = getattr(self, "shows_tab", None)
@@ -829,13 +930,20 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def _rebind_tabs_to_config(self):
         """Point every tab and 3D preview at the current self.config and
         refresh them. The one config-rebind ladder (used by file load and
-        by crash recovery) - add new tabs here, nowhere else."""
+        by crash recovery) - add new tabs here, nowhere else.
+
+        Whatever drove the old rig stops first and the rig goes dark.
+        OUTPUT stays off: only the operator lets another project drive
+        the rig."""
+        dmx_was_sent = self._stop_output_for_rebind()
         self._preload_fixture_definitions()
+
+        self.fixtures_tab.config = self.config
+        self.fixtures_tab.complete_config()
 
         self.config_tab.config = self.config
         self.config_tab.update_from_config()
 
-        self.fixtures_tab.config = self.config
         self.fixtures_tab.schedule_update()
 
         self.stage_tab.config = self.config
@@ -860,11 +968,53 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         # Repaint all three embedded 3D previews with the new fixture set.
         self.on_visualizer_config_changed()
+        self.shows_tab.refresh_viewer_feed()
+
+        self._rebind_output(dmx_was_sent)
+
+    def _stop_output_for_rebind(self) -> bool:
+        """Stop the chase, the show and Auto, and black the old rig out
+        at the addresses and node it was driven on. Returns whether DMX
+        was being sent (OUTPUT read ON)."""
+        arbiter = getattr(self, "_output_arbiter", None)
+        dmx_was_sent = arbiter is not None and arbiter.running
+        self.disarm_ltc_chase()
+        self.shows_tab.release_output()
+        self.auto_tab.stop_engine()
+        if arbiter is not None and arbiter.running:
+            arbiter.stop(blackout=True)
+        return dmx_was_sent
+
+    def _rebind_output(self, dmx_was_sent: bool) -> None:
+        arbiter = getattr(self, "_output_arbiter", None)
+        if arbiter is None:
+            return
+        # Same names or addresses, but other fixture objects.
+        self._output_rig = None
+        arbiter.forget_universes()
+        self.output_arbiter()       # node, universes and channel maps
+        self.sync_output_rig()
+        if dmx_was_sent:
+            # As if switched off by hand: PLAY does not send either.
+            self.shows_tab.artnet_enabled = False
+            # No timeout: a dialog may still cover the status bar.
+            self.statusBar().showMessage(self._output_off_text())
+        self._update_toolbar_status()
+
+    @staticmethod
+    def _output_off_text() -> str:
+        return QCoreApplication.translate(
+            "MainWindow", "OUTPUT is off: another project was opened. "
+            "Switch it on to send DMX to the rig.")
 
     def _clear_autosave(self):
         """Drop the crash-recovery backup (and the pointer to it) after a
         real save, so a later crash offers no stale recovery."""
         if hasattr(self, "_autosave"):
+            # A write under way would put an older state back afterwards.
+            worker = self._autosave_worker
+            if worker is not None:
+                worker.wait()
             self._autosave.clear()
         from utils.app_settings import app_settings
         app_settings().remove("autosave/last_project")
@@ -974,7 +1124,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             snapshot = self._config_snapshot_bytes()
         except Exception:
             logger.debug("Config snapshot failed; autosaving synchronously", exc_info=True)
-            self.config.save(path)
+            self.config.write_copy(path)
             return
         from PyQt6.QtCore import QThread
 
@@ -1028,6 +1178,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if resp != QMessageBox.StandardButton.Yes:
             return
         self.config = Configuration.load(backup)
+        if hasattr(self, "_autosave"):
+            self._autosave.adopt(backup)
         self.config_path = last or None  # None keeps it an untitled project
         self._rebind_tabs_to_config()
         # Leave it dirty (no prime) so the recovered work keeps autosaving
@@ -1193,6 +1345,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # (editor visible, LIVE blackout). No-op until output is
             # first enabled (no arbiter exists before that).
             self._sync_idle_policy(index)
+            self._sync_live_shapes()
+            # A number typed on the Setup tab.
+            self._sync_viewer_numbers()
 
         except Exception as e:
             logger.exception(f"_on_tab_changed failed: {e}")
@@ -1216,21 +1371,37 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self._riff_browser_collapsed = self.riff_browser.is_collapsed()
         self.riff_browser.hide()
 
+    def _on_mark_renamed(self, old_name: str, new_name: str):
+        """The config follows a mark's new name by itself; these are the
+        holders outside it."""
+        from timeline_ui import effect_clipboard
+        from timeline_ui.undo_commands import light_blocks_in_history
+        self.shows_tab.retarget_spot(old_name, new_name)
+        retarget_spot(light_blocks_in_history(self.undo_stack),
+                      old_name, new_name)
+        effect_clipboard.retarget_spot(old_name, new_name)
+        self.live_tab.state.rename_mark(old_name, new_name)
+
     def on_groups_changed(self):
         """Coordinate updates when fixture groups change
 
         Called by FixturesTab when groups are modified.
-        Propagates changes to dependent tabs (Stage, Structure, and Shows).
+        Propagates changes to dependent tabs (Stage, Structure, Shows and
+        Live).
         """
         self.stage_tab.update_from_config()
         self.structure_tab.update_from_config()
         # Use lightweight update for shows tab - only update lane group combos
         # instead of recreating all lanes (major performance improvement)
         self.shows_tab.update_fixture_groups_only()
+        # Before the output: what ran on a deleted group ends with it.
+        self.live_tab.update_from_config()
+        self.sync_output_rig()
         # Auto tab's embedded visualizer otherwise wouldn't see new
         # fixtures until the user manually activates the tab — push the
         # current config now so its 3D preview stays in sync.
         self.on_visualizer_config_changed()
+        self.shows_tab.refresh_viewer_feed()
 
     def on_visualizer_config_changed(self):
         """Refresh every embedded 3D preview with the current config.
@@ -1248,6 +1419,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         idempotent and cheap (RenderEngine batches GL state internally),
         so calling it on every tab on every change is fine.
         """
+        self._sync_live_shapes()
         for tab_attr in ("stage_tab", "shows_tab", "auto_tab"):
             tab = getattr(self, tab_attr, None)
             if tab is None:
@@ -1265,14 +1437,19 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def on_show_selected(self, show_name: str, source_tab: str):
         """Coordinate show selection across tabs.
 
-        Called when a show is selected in either Structure or Shows tab.
-        Syncs the selection to the other tab.
+        Called when a show is selected in either Structure or Shows tab,
+        and when the Structure tab created, renamed or deleted one.
+        Syncs the selection to the other tab. An armed LTC chase or a
+        running show keeps its song: the Shows tab then only catches up
+        with the change and does not follow the selection.
 
         Args:
             show_name: Name of the selected show
             source_tab: Which tab triggered the selection ('structure' or 'shows')
         """
         if source_tab == 'shows':
+            if self.ltc_chase_armed():
+                return   # song changes come from the desk, mid-show
             # Update structure tab to match
             if self.structure_tab.show_combo.currentText() != show_name:
                 self.structure_tab.show_combo.blockSignals(True)
@@ -1280,16 +1457,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 self.structure_tab.show_combo.blockSignals(False)
                 self.structure_tab._load_show(show_name)
         elif source_tab == 'structure':
-            # Update shows tab to match - refresh the combo first so new
-            # shows appear. The combo derives its "NN · Name" rows from
-            # config.setlist and carries the raw song name as itemData,
-            # so selection goes by data (findData inside the populate),
-            # never by display text.
-            self.shows_tab._populate_show_combo(select=show_name)
-            # Use _load_show directly, not _on_show_changed: the latter would
-            # call parent().on_show_selected('shows') and bounce right back
-            # to update the Structure tab again, infinite loop.
-            self.shows_tab._load_show(show_name)
+            # The sync never emits a selection, so nothing bounces back.
+            follow = not (self.shows_tab.is_playing or self.ltc_chase_armed())
+            self.shows_tab.sync_from_config(select=show_name if follow else "")
 
     def save_configuration(self):
         """Save configuration to YAML file"""
@@ -1314,13 +1484,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 self.config_path = app_identity.ensure_project_ext(file_path)
 
             # Save configuration
+            self._carry_audio_bundle(self.config_path)
             self.config.save(self.config_path)
             self._clear_autosave()
+            self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)
             QMessageBox.information(
                 self,
                 QCoreApplication.translate("MainWindow", "Success"),
-                QCoreApplication.translate("MainWindow", "Configuration saved to {0}").format(self.config_path)
+                QCoreApplication.translate("MainWindow", "Project saved to {0}").format(self.config_path)
             )
             logger.info(f"Configuration saved to {self.config_path}")
 
@@ -1328,9 +1500,49 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QMessageBox.critical(
                 self,
                 QCoreApplication.translate("MainWindow", "Error"),
-                QCoreApplication.translate("MainWindow", "Failed to save configuration: {0}").format(str(e))
+                QCoreApplication.translate("MainWindow", "The project could not be saved: {0}").format(str(e))
             )
             logger.exception(f"Error saving configuration: {e}")
+
+    def _name_bundled_audio(self) -> None:
+        """Old projects refer to files of their own bundle by full path;
+        everything newer uses the name."""
+        from utils.audio_bundle import bundled_audio_of
+        bundle_dir = self.config.audio_bundle_dir()
+        for song in self.config.songs.values():
+            path = bundled_audio_of(song, bundle_dir)
+            if path:
+                song.timeline_data.audio_file_path = os.path.basename(path)
+
+    def _carry_audio_bundle(self, new_path: str) -> None:
+        """Before a save into another folder: songs name their audio by
+        basename, looked up next to the project file, so the files have
+        to come along."""
+        from utils import user_warnings
+        from utils.audio_bundle import bundle_audio_file, resolve_audio_file
+        old_dir = self.config.audio_bundle_dir()
+        new_folder = os.path.dirname(os.path.abspath(new_path))
+        old_file = getattr(self.config, "_loaded_from", None)
+        if not old_dir or (old_file
+                           and os.path.dirname(old_file) == new_folder):
+            return
+        new_dir = os.path.join(new_folder, "audiofiles")
+        for song in self.config.songs.values():
+            reference = song.timeline_data.audio_file_path \
+                if song.timeline_data else None
+            source = resolve_audio_file(reference, old_dir) \
+                if reference else None
+            # A file outside the bundle keeps its absolute path.
+            if not source or os.path.dirname(source) != old_dir:
+                continue
+            try:
+                os.makedirs(new_dir, exist_ok=True)
+                song.timeline_data.audio_file_path = bundle_audio_file(
+                    source, new_dir)
+            except OSError as e:
+                user_warnings.warn(
+                    f"Audio file could not be copied along to the new "
+                    f"project folder: {source}: {e}", category="audio")
 
     def _record_recent_config(self, path: str) -> None:
         """Track a config for the Home screen recents and refresh it
@@ -1351,11 +1563,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                                 QCoreApplication.translate("MainWindow", "The file no longer exists:\n{0}").format(path))
             self._record_recent_config(self.config_path or "")
             return
-        # Same deferred load flow as File -> Load Configuration.
+        # Same deferred load flow as File > Open Project.
         self._pending_config_path = path
         from PyQt6.QtWidgets import QApplication
         dialog = self.progress_manager.start_modal(
-            QCoreApplication.translate("MainWindow", "Loading Configuration"), QCoreApplication.translate("MainWindow", "Opening file..."), maximum=8)
+            QCoreApplication.translate("MainWindow", "Opening Project"), QCoreApplication.translate("MainWindow", "Opening file..."), maximum=8)
         for _ in range(5):
             QApplication.processEvents()
         if dialog:
@@ -1396,13 +1608,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.config_path = app_identity.ensure_project_ext(file_path)
 
             # Save configuration
+            self._carry_audio_bundle(self.config_path)
             self.config.save(self.config_path)
             self._clear_autosave()
+            self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)
             QMessageBox.information(
                 self,
                 QCoreApplication.translate("MainWindow", "Success"),
-                QCoreApplication.translate("MainWindow", "Configuration saved to {0}").format(self.config_path)
+                QCoreApplication.translate("MainWindow", "Project saved to {0}").format(self.config_path)
             )
             logger.info(f"Configuration saved to {self.config_path}")
 
@@ -1410,7 +1624,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QMessageBox.critical(
                 self,
                 QCoreApplication.translate("MainWindow", "Error"),
-                QCoreApplication.translate("MainWindow", "Failed to save configuration: {0}").format(str(e))
+                QCoreApplication.translate("MainWindow", "The project could not be saved: {0}").format(str(e))
             )
             logger.exception(f"Error saving configuration: {e}")
 
@@ -1454,12 +1668,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         include_show_check.setChecked(True)
         layout.addWidget(include_show_check)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons = dialog_buttons(dialog)
         layout.addWidget(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
@@ -1493,11 +1702,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             return
 
         # Open the copy through the normal deferred load flow (progress
-        # modal + all-tab refresh), same as File -> Load Configuration.
+        # modal + all-tab refresh), same as File > Open Project.
         self._pending_config_path = new_path
         from PyQt6.QtWidgets import QApplication
         dialog = self.progress_manager.start_modal(
-            QCoreApplication.translate("MainWindow", "Loading Configuration"),
+            QCoreApplication.translate("MainWindow", "Opening Project"),
             QCoreApplication.translate("MainWindow", "Opening file..."),
             maximum=8
         )
@@ -1528,7 +1737,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         from PyQt6.QtCore import QTimer
 
         dialog = self.progress_manager.start_modal(
-            QCoreApplication.translate("MainWindow", "Loading Configuration"),
+            QCoreApplication.translate("MainWindow", "Opening Project"),
             QCoreApplication.translate("MainWindow", "Opening file..."),
             maximum=8  # Steps: open, parse, pre-cache, 5 tabs
         )
@@ -1555,7 +1764,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # Step 1: Parse YAML. If a crash left an autosave backup newer
             # than this project, offer to recover it; either way the project
             # path is what Ctrl+S writes to.
-            self.progress_manager.update_modal(1, QCoreApplication.translate("MainWindow", "Parsing configuration..."))
+            self.progress_manager.update_modal(1, QCoreApplication.translate("MainWindow", "Reading the project..."))
             load_from = file_path
             recovered = False
             from utils.autosave import autosave_dir, find_recoverable
@@ -1574,6 +1783,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             with user_warnings.operation("Load project"):
                 self.config = Configuration.load(load_from)
             self.config_path = file_path
+            if hasattr(self, "_autosave") and recovered:
+                self._autosave.adopt(backup)
             if hasattr(self, "_autosave") and not recovered:
                 # Freshly loaded, unchanged content is clean. When recovered
                 # we leave it dirty so it keeps backing up until the user
@@ -1583,7 +1794,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
             # Steps 2-7: rebind every tab and preview to the new config.
             self.progress_manager.update_modal(4, QCoreApplication.translate("MainWindow", "Updating tabs..."))
+            legacy_songs = [song for song in self.config.songs.values()
+                            if song.effects and song.timeline_data is None]
+            self._name_bundled_audio()
             self._rebind_tabs_to_config()
+            if hasattr(self, "_autosave") and not recovered and not any(
+                    song.timeline_data for song in legacy_songs):
+                # The tabs filled in what the file leaves out (part times,
+                # group colours): nothing to save. A legacy song that was
+                # converted is.
+                self._autosave.prime()
+                self._mark_config_clean()
 
             self.progress_manager.update_modal(8, QCoreApplication.translate("MainWindow", "Done"))
             self.progress_manager.finish_modal()
@@ -1753,6 +1974,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             arbiter_provider=self.output_arbiter,
             parent=self)
         dialog.exec()
+        # It writes orientation and height to the config. The Stage tab
+        # edits copies of them and would write the old ones back.
+        self.stage_tab.update_from_config()
+        self.on_visualizer_config_changed()
 
     def import_legacy_csv_songs(self):
         """File > Import Legacy CSV Songs: pick a folder of pre-v1.0
@@ -1811,15 +2036,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             if interactive:
                 QMessageBox.information(
                     self, QCoreApplication.translate("MainWindow", "No Legacy Songs"),
-                    QCoreApplication.translate("MainWindow", "No CSV songs found in:\n{0}\n\n(Songs already in the config are skipped.)").format(shows_dir))
+                    QCoreApplication.translate("MainWindow", "No CSV songs found in:\n{0}\n\n(Songs already in the project are skipped.)").format(shows_dir))
             return
 
         names_preview = ', '.join(stem for stem, _ in candidates[:5])
         more = QCoreApplication.translate("MainWindow", " (and {0} more)").format(len(candidates) - 5) if len(candidates) > 5 else ''
         reply = QMessageBox.question(
             self,
-            QCoreApplication.translate("MainWindow", "Legacy CSV Shows Found"),
-            QCoreApplication.translate("MainWindow", "Found {0} show CSV file(s) in:\n{1}\n\nthat aren't in your config.yaml: {2}{3}\n\nImport them into the config? (You will still need to Save to persist the result.)").format(len(candidates), shows_dir, names_preview, more),
+            QCoreApplication.translate("MainWindow", "Legacy CSV Songs Found"),
+            QCoreApplication.translate("MainWindow", "Found {0} song CSV file(s) in:\n{1}\n\nthat are not in the project: {2}{3}\n\nImport them into the project? (Save the project afterwards to keep them.)").format(len(candidates), shows_dir, names_preview, more),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply != QMessageBox.StandardButton.Yes:
@@ -1842,10 +2067,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     category="import")
         if imported:
             self.structure_tab.update_from_config()
-            self.shows_tab.update_from_config()
+            self.shows_tab.sync_from_config()
             QMessageBox.information(
-                self, QCoreApplication.translate("MainWindow", "Shows Imported"),
-                QCoreApplication.translate("MainWindow", "Imported {0} legacy CSV show(s) into the config.\nSave the config to persist them.").format(imported)
+                self, QCoreApplication.translate("MainWindow", "Songs Imported"),
+                QCoreApplication.translate("MainWindow", "Imported {0} legacy CSV song(s) into the project.\nSave the project to keep them.").format(imported)
             )
 
     def _preload_fixture_definitions(self):
@@ -1871,6 +2096,27 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 f"Could not pre-load fixture definitions: {e}",
                 category="fixture-library")
 
+    def _confirm_replace_project(self, file_path: str) -> bool:
+        """Ask before an import throws the open project away; an empty
+        untitled one goes without a question."""
+        self.shows_tab.save_to_config()   # timeline edits count too
+        config = self.config
+        dirty = self.is_config_dirty()
+        if not (dirty or self.config_path or config.fixtures
+                or config.groups or config.universes or config.songs):
+            return True
+        name = os.path.basename(file_path)
+        if dirty:
+            text = QCoreApplication.translate("MainWindow", "Importing '{0}' closes the open project and starts a new one with the imported fixtures.\n\nThe open project has unsaved changes. They will be lost.\n\nImport anyway?").format(name)
+        else:
+            text = QCoreApplication.translate("MainWindow", "Importing '{0}' closes the open project and starts a new one with the imported fixtures. The open project's file is not changed.\n\nImport?").format(name)
+        return QMessageBox.question(
+            self, QCoreApplication.translate("MainWindow", "Replace Open Project?"),
+            text,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        ) == QMessageBox.StandardButton.Yes
+
     def import_workspace(self):
         """Import configuration from QLC+ workspace file"""
         try:
@@ -1885,56 +2131,27 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             if not file_path:
                 return
 
+            if not self._confirm_replace_project(file_path):
+                return
+
             # Show progress dialog
             self.progress_manager.start_modal(
                 QCoreApplication.translate("MainWindow", "Importing Workspace"),
                 QCoreApplication.translate("MainWindow", "Parsing QLC+ workspace file..."),
-                maximum=7  # Steps: import, pre-cache, 5 tabs
+                maximum=3  # Steps: import, tabs, done
             )
 
             # Import from workspace
             self.progress_manager.update_modal(1, QCoreApplication.translate("MainWindow", "Importing fixtures and universes..."))
             self.config = Configuration.from_workspace(file_path)
+            # A new, untitled project: the first save asks where to put
+            # it. Keeping the old path would overwrite that project.
+            self.config_path = None
 
-            # Pre-load fixture definitions into cache
-            self.progress_manager.update_modal(2, QCoreApplication.translate("MainWindow", "Loading fixture definitions..."))
-            self._preload_fixture_definitions()
+            self.progress_manager.update_modal(2, QCoreApplication.translate("MainWindow", "Updating tabs..."))
+            self._rebind_tabs_to_config()
 
-            # Update all tabs — every tab's self.config was bound at
-            # construction time, so a fresh Configuration object needs
-            # to be propagated explicitly. Auto tab is on the same list
-            # as the others; a missing rebind here was the bug behind
-            # "Auto tab visualizer doesn't show fixtures after load".
-            self.config_tab.config = self.config
-            self.fixtures_tab.config = self.config
-            self.stage_tab.config = self.config
-            self.structure_tab.config = self.config
-            self.shows_tab.config = self.config
-            self.auto_tab.config = self.config
-            self.live_tab.config = self.config
-
-            # Refresh all tabs
-            self.progress_manager.update_modal(3, QCoreApplication.translate("MainWindow", "Updating Configuration tab..."))
-            self.config_tab.update_from_config()
-
-            self.progress_manager.update_modal(4, QCoreApplication.translate("MainWindow", "Updating Fixtures tab..."))
-            self.fixtures_tab.update_from_config()
-
-            self.progress_manager.update_modal(5, QCoreApplication.translate("MainWindow", "Updating Stage tab..."))
-            self.stage_tab.update_from_config()
-
-            self.progress_manager.update_modal(6, QCoreApplication.translate("MainWindow", "Updating Structure tab..."))
-            self.structure_tab.update_from_config()
-
-            self.progress_manager.update_modal(7, QCoreApplication.translate("MainWindow", "Updating Shows tab..."))
-            self.shows_tab.update_from_config()
-
-            # Auto tab refresh + central visualizer push so all 3D
-            # previews repaint with the imported fixture set.
-            self.auto_tab.update_from_config()
-            self.live_tab.update_from_config()
-            self.on_visualizer_config_changed()
-
+            self.progress_manager.update_modal(3, QCoreApplication.translate("MainWindow", "Done"))
             self.progress_manager.finish_modal()
 
             QMessageBox.information(
@@ -1970,9 +2187,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         )
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            QCoreApplication.translate("MainWindow", "Import Show Structure"),
+            QCoreApplication.translate("MainWindow", "Import Song Structure"),
             default_dir,
-            QCoreApplication.translate("MainWindow", "Show files")
+            QCoreApplication.translate("MainWindow", "Song files")
             + " (*.csv *.yaml *.yml);;CSV (*.csv);;YAML (*.yaml *.yml)"
         )
         if not file_path:
@@ -1988,8 +2205,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         if show.name in self.config.songs:
             reply = QMessageBox.question(
-                self, QCoreApplication.translate("MainWindow", "Overwrite Show?"),
-                QCoreApplication.translate("MainWindow", "A show named '{0}' already exists in the config.\n\nOverwrite it with the imported one?").format(show.name),
+                self, QCoreApplication.translate("MainWindow", "Overwrite Song?"),
+                QCoreApplication.translate("MainWindow", "A song named '{0}' already exists in the project.\n\nOverwrite it with the imported one?").format(show.name),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
             )
             if reply != QMessageBox.StandardButton.Yes:
@@ -2002,12 +2219,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             idx = self.structure_tab.show_combo.findText(show.name)
             if idx >= 0:
                 self.structure_tab.show_combo.setCurrentIndex(idx)
+        # Also when the song was already selected there: an overwritten
+        # one is a new object the Shows tab has to load.
+        self.on_show_selected(show.name, 'structure')
         # Remember this directory for the next import/export dialog.
         self.config.shows_directory = os.path.dirname(file_path)
 
         QMessageBox.information(
             self, QCoreApplication.translate("MainWindow", "Imported"),
-            QCoreApplication.translate("MainWindow", "Imported show '{0}' from {1}.\nSave the config to persist it.").format(show.name, fmt.upper())
+            QCoreApplication.translate("MainWindow", "Imported song '{0}' from {1}.\nSave the project to keep it.").format(show.name, fmt.upper())
         )
 
     def export_show_structure_file(self):
@@ -2022,8 +2242,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         show = self.config.songs.get(current_name) if current_name else None
         if not show:
             QMessageBox.warning(
-                self, QCoreApplication.translate("MainWindow", "No Show Selected"),
-                QCoreApplication.translate("MainWindow", "Open a show in the Structure tab before exporting.")
+                self, QCoreApplication.translate("MainWindow", "No Song Selected"),
+                QCoreApplication.translate("MainWindow", "Open a song in the Structure tab before exporting.")
             )
             return
         default_dir = self.config.shows_directory or (
@@ -2032,7 +2252,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         default_path = os.path.join(default_dir, f"{show.name}.csv") if default_dir else f"{show.name}.csv"
         file_path, _ = QFileDialog.getSaveFileName(
             self,
-            QCoreApplication.translate("MainWindow", "Export Show Structure"),
+            QCoreApplication.translate("MainWindow", "Export Song Structure"),
             default_path,
             "CSV (*.csv);;YAML (*.yaml)"
         )
@@ -2057,7 +2277,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         )
 
     def import_shows_from_config_file(self):
-        """File -> Import Shows from Config: pull selected shows from another
+        """File > Import Songs from Project: pull selected shows from another
         config.yaml into the current one without swapping the project.
 
         The picker lists every show in the source config with its part
@@ -2071,16 +2291,16 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         default_dir = os.path.dirname(self.config_path) if self.config_path else ""
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            QCoreApplication.translate("MainWindow", "Import Shows from Config"),
+            QCoreApplication.translate("MainWindow", "Import Songs from Project"),
             default_dir,
-            QCoreApplication.translate("MainWindow", "Config files") + " (*.yaml *.yml)"
+            app_identity.project_open_filter()
         )
         if not file_path:
             return
         if self.config_path and os.path.abspath(file_path) == os.path.abspath(self.config_path):
             QMessageBox.warning(
-                self, QCoreApplication.translate("MainWindow", "Same Config"),
-                QCoreApplication.translate("MainWindow", "That is the currently open config: nothing to import.")
+                self, QCoreApplication.translate("MainWindow", "Same Project"),
+                QCoreApplication.translate("MainWindow", "That is the open project: nothing to import.")
             )
             return
 
@@ -2094,8 +2314,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             return
         if not source.songs:
             QMessageBox.warning(
-                self, QCoreApplication.translate("MainWindow", "No Shows"),
-                QCoreApplication.translate("MainWindow", "{0} contains no shows.").format(os.path.basename(file_path))
+                self, QCoreApplication.translate("MainWindow", "No Songs"),
+                QCoreApplication.translate("MainWindow", "{0} contains no songs.").format(os.path.basename(file_path))
             )
             return
 
@@ -2103,11 +2323,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         # ── Picker dialog ────────────────────────────────────────────
         dialog = QtWidgets.QDialog(self)
-        dialog.setWindowTitle(QCoreApplication.translate("MainWindow", "Import Shows from {0}").format(os.path.basename(file_path)))
+        dialog.setWindowTitle(QCoreApplication.translate("MainWindow", "Import Songs from {0}").format(os.path.basename(file_path)))
         dialog.resize(520, 420)
         layout = QtWidgets.QVBoxLayout(dialog)
 
-        layout.addWidget(QtWidgets.QLabel(QCoreApplication.translate("MainWindow", "Select the shows to import:")))
+        layout.addWidget(QtWidgets.QLabel(QCoreApplication.translate("MainWindow", "Select the songs to import:")))
         show_list = QtWidgets.QListWidget()
         for candidate in candidates:
             text = QCoreApplication.translate("MainWindow", "{0} · {1} part(s)").format(candidate.name, candidate.num_parts)
@@ -2126,21 +2346,16 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         form = QtWidgets.QFormLayout()
         conflict_combo = QtWidgets.QComboBox()
-        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Rename the imported show"), "rename")
-        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Overwrite the existing show"), "overwrite")
-        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Skip the imported show"), "skip")
-        form.addRow(QCoreApplication.translate("MainWindow", "If a show name exists:"), conflict_combo)
-        copy_audio_check = QtWidgets.QCheckBox(QCoreApplication.translate("MainWindow", "Copy audio files into this config's bundle"))
+        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Rename the imported song"), "rename")
+        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Overwrite the existing song"), "overwrite")
+        conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Skip the imported song"), "skip")
+        form.addRow(QCoreApplication.translate("MainWindow", "If a song name exists:"), conflict_combo)
+        copy_audio_check = QtWidgets.QCheckBox(QCoreApplication.translate("MainWindow", "Copy audio files into this project's bundle"))
         copy_audio_check.setChecked(True)
         form.addRow(copy_audio_check)
         layout.addLayout(form)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons = dialog_buttons(dialog)
         layout.addWidget(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
@@ -2160,8 +2375,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             copy_audio=copy_audio_check.isChecked(),
         )
 
-        # Refresh the Structure tab so the imported shows appear.
+        # Refresh both song tabs so the imported shows appear and an
+        # overwritten open one is loaded anew.
         self.structure_tab.update_from_config()
+        self.shows_tab.sync_from_config()
 
         lines = []
         for r in results:
@@ -2173,20 +2390,23 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 line += QCoreApplication.translate("MainWindow", " as '{0}'").format(r.final_name)
             if r.audio_action == 'copied':
                 line += QCoreApplication.translate("MainWindow", ", audio copied")
+                if r.audio_renamed_to:
+                    line += QCoreApplication.translate("MainWindow", " as '{0}'").format(r.audio_renamed_to)
             elif r.audio_action == 'not-found':
                 line += QCoreApplication.translate("MainWindow", ", AUDIO FILE NOT FOUND")
             if r.missing_groups:
                 line += QCoreApplication.translate("MainWindow", ", missing groups: {0}").format(', '.join(r.missing_groups))
             lines.append(line)
         imported = sum(1 for r in results if r.action != 'skipped')
-        msg = QCoreApplication.translate("MainWindow", "Imported {0} show(s) from {1}:\n\n").format(imported, os.path.basename(file_path))
+        msg = QCoreApplication.translate("MainWindow", "Imported {0} song(s) from {1}:\n\n").format(imported, os.path.basename(file_path))
         msg += "\n".join(lines)
         if any(r.missing_groups for r in results):
             msg += (
-                QCoreApplication.translate("MainWindow", "\n\nLanes targeting missing groups stay dormant until you "
-                "re-point them at this config's groups.")
+                QCoreApplication.translate("MainWindow", "\n\n"
+                "Lanes targeting missing groups stay dormant until you "
+                "re-point them at this project's groups.")
             )
-        msg += QCoreApplication.translate("MainWindow", "\n\nSave the config to persist the imported shows.")
+        msg += QCoreApplication.translate("MainWindow", "\n\nSave the project to keep the imported songs.")
         QMessageBox.information(self, QCoreApplication.translate("MainWindow", "Imported"), msg)
 
     def import_fixture_list_file(self):
@@ -2233,7 +2453,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             box = QMessageBox(self)
             box.setWindowTitle(QCoreApplication.translate("MainWindow", "Import Fixture List"))
             box.setText(
-                QCoreApplication.translate("MainWindow", "The config already has {0} fixture(s).\n\nReplace the current rig with the {1} imported fixture(s), or add them to it?").format(len(self.config.fixtures), len(fixtures))
+                QCoreApplication.translate("MainWindow", "The project already has {0} fixture(s).\n\nReplace the current rig with the {1} imported fixture(s), or add them to it?").format(len(self.config.fixtures), len(fixtures))
             )
             replace_btn = box.addButton(
                 QCoreApplication.translate("MainWindow", "Replace"), QMessageBox.ButtonRole.DestructiveRole)
@@ -2257,7 +2477,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         msg = QCoreApplication.translate("MainWindow", "Imported {0} fixture(s) from {1}.").format(len(fixtures), fmt.upper())
         if warnings:
             msg += QCoreApplication.translate("MainWindow", "\n\nWarnings:\n- ") + "\n- ".join(warnings)
-        msg += QCoreApplication.translate("MainWindow", "\n\nSave the config to persist the imported rig.")
+        msg += QCoreApplication.translate("MainWindow", "\n\nSave the project to keep the imported rig.")
         QMessageBox.information(self, QCoreApplication.translate("MainWindow", "Imported"), msg)
 
     def import_csv_lighting_table(self):
@@ -2292,7 +2512,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         notes = wizard.row_errors() + wizard.resolution_warnings()
         if notes:
             msg += QCoreApplication.translate("MainWindow", "\n\nWarnings:\n- ") + "\n- ".join(notes)
-        msg += QCoreApplication.translate("MainWindow", "\n\nSave the config to persist the imported rig.")
+        msg += QCoreApplication.translate("MainWindow", "\n\nSave the project to keep the imported rig.")
         QMessageBox.information(self, QCoreApplication.translate("MainWindow", "Imported"), msg)
 
     def export_fixture_list_file(self):
@@ -2348,13 +2568,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                                                export_guard_message)
             return export_guard_message(
                 PreflightChecklist.default_path(config_path),
-                config_hash(self.config))
+                config_hash(self.config),
+                lambda text: QCoreApplication.translate("Preflight", text))
         except Exception:
             logger.warning("Pre-flight export guard check failed", exc_info=True)
             return None
 
     def _confirm_preflight_export(self, message) -> bool:
-        """Hard warning, not a footnote: Continue anyway / Cancel.
+        """Hard warning, not a footnote: Continue anyway / Cancel, and
+        Enter is Cancel.
         Split out so tests drive create_workspace without a modal."""
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
@@ -2362,7 +2584,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         box.setText(message)
         continue_btn = box.addButton(
             QCoreApplication.translate("MainWindow", "Continue Anyway"), QMessageBox.ButtonRole.AcceptRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(
+            box.addButton(QMessageBox.StandardButton.Cancel))
         box.exec()
         return box.clickedButton() is continue_btn
 
@@ -2388,7 +2611,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # Show progress dialog with log area
             self.progress_manager.start_modal_with_log(
                 QCoreApplication.translate("MainWindow", "Creating Workspace"),
-                QCoreApplication.translate("MainWindow", "Saving configuration..."),
+                QCoreApplication.translate("MainWindow", "Saving the project..."),
                 maximum=4 if vc_options.get('generate_vc') else 3
             )
 
@@ -2459,7 +2682,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         """Open the render-to-video dialog."""
         try:
             if not self.config.songs:
-                QMessageBox.warning(self, QCoreApplication.translate("MainWindow", "No Shows"), QCoreApplication.translate("MainWindow", "No shows available to render."))
+                QMessageBox.warning(self, QCoreApplication.translate("MainWindow", "No Songs"), QCoreApplication.translate("MainWindow", "No songs available to render."))
                 return
 
             # Load fixture definitions
@@ -2514,7 +2737,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.shows_tab.mark_config_dirty()
         self.shows_tab.update_from_config()
         self.statusbar.showMessage(
-            QCoreApplication.translate("MainWindow", "Converted {0} movement block(s) to world targets (save the config to persist)").format(applied), 6000)
+            QCoreApplication.translate("MainWindow", "Converted {0} movement block(s) to world targets (save the project to keep them)").format(applied), 6000)
 
     def open_diagnostics(self):
         """Help > Diagnostics: the copyable bug-report block."""
@@ -2581,6 +2804,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             worker = getattr(tab, "_autogen_worker", None)
             if worker is not None and worker.isRunning():
                 worker.wait(timeout_ms)
+            # Opening a song decodes its audio on both tabs.
+            audio_lane = getattr(tab, "audio_lane", None)
+            if audio_lane is not None:
+                audio_lane.cleanup()
         waveform_module = sys.modules.get(
             "timeline_ui.audio_waveform_widget")
         if waveform_module is not None:
@@ -2596,6 +2823,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             cancel.set()
         # Unbound on purpose: tests drive closeEvent on duck-typed shells.
         MainWindow.wait_for_background_workers(self)
+
+        # Before the show stops: an armed chase would start it again.
+        MainWindow.disarm_ltc_chase(self)
 
         # Clean up shows tab audio resources
         if hasattr(self.shows_tab, 'cleanup'):

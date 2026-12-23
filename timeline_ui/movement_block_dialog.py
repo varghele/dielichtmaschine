@@ -10,7 +10,8 @@ from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QPen, QBrush, QPainterPath
 from config.models import MovementBlock
 from utils import sublane_edit
-from .fade_fields import kept_value
+from timeline_ui.dialog_values import link_slider, changed_fields
+from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import active_tokens, token_color
 
 
@@ -401,6 +402,8 @@ class MovementBlockDialog(QDialog):
 
         self.setup_ui()
         self.load_current_values()
+        self._opened_with = self._shown_values()
+        self._opened_target = self._selected_target()
         self._connect_signals()
         self._update_ui_visibility()
 
@@ -458,7 +461,7 @@ class MovementBlockDialog(QDialog):
         layout.addWidget(effect_group)
 
         # Target group (v1.5a): MANUAL / ad-hoc world point (read-only
-        # display, written by the Stage tab's click-to-aim) / each named
+        # display, written by the movement migration) / each named
         # spot / each stage bounding plane. Item data carries a
         # (kind, name) tuple; resolution priority is plane > spot >
         # point > manual pan/tilt (utils/to_xml + dmx_manager).
@@ -472,7 +475,7 @@ class MovementBlockDialog(QDialog):
             QCoreApplication.translate("MovementBlockDialog", "MANUAL (pan/tilt below)"), ("manual", None))
 
         # Ad-hoc world point - only offered while the block carries one
-        # (click-to-aim writes it); selecting MANUAL clears it.
+        # (the movement migration writes it); selecting MANUAL clears it.
         if getattr(self.block, 'target_point', None):
             x, y, z = self.block.target_point
             self.target_combo.addItem(
@@ -501,12 +504,20 @@ class MovementBlockDialog(QDialog):
                 pass  # a partial config offers no planes
 
         self.target_combo.setToolTip(
-            QCoreApplication.translate("MovementBlockDialog", "Where the fixtures point.\n"
-                                                              "MANUAL: the pan/tilt sliders below.\n"
-                                                              "POINT: the world coordinate set by the Stage tab's AIM click.\n"
-                                                              "Spot: aim every fixture at the named stage mark.\n"
-                                                              "PLANE: run the movement shape on that stage face in world "
-                                                              "space.")
+            QCoreApplication.translate("MovementBlockDialog", "Where the fixtures "
+                                                              "point.\n"
+                                                              "MANUAL: the pan/tilt "
+                                                              "sliders below.\n"
+                                                              "POINT: the world "
+                                                              "coordinate stored in the "
+                                                              "block (Tools > Convert\n"
+                                                              "Movement to World "
+                                                              "Targets).\n"
+                                                              "Spot: aim every fixture "
+                                                              "at the named stage mark.\n"
+                                                              "PLANE: run the movement "
+                                                              "shape on that stage face "
+                                                              "in world space.")
         )
         target_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Target:"), self.target_combo)
 
@@ -526,7 +537,7 @@ class MovementBlockDialog(QDialog):
         # Position/Preview group with 2D widget
         position_group = QGroupBox(QCoreApplication.translate(
             "MovementBlockDialog",
-            "Position & Preview"))
+            "Position and Preview"))
         position_layout = QHBoxLayout()
 
         # 2D control widget
@@ -539,7 +550,7 @@ class MovementBlockDialog(QDialog):
         # Center position controls
         center_group = QGroupBox(QCoreApplication.translate(
             "MovementBlockDialog",
-            "Center Position"))
+            "Centre position"))
         center_layout = QFormLayout()
 
         # Pan center
@@ -570,7 +581,7 @@ class MovementBlockDialog(QDialog):
         # Center button
         center_btn = QPushButton(QCoreApplication.translate(
             "MovementBlockDialog",
-            "Center Position"))
+            "Centre position"))
         center_btn.clicked.connect(self._center_position)
         center_layout.addRow(center_btn)
 
@@ -618,7 +629,7 @@ class MovementBlockDialog(QDialog):
         # Reset bounds button
         reset_bounds_btn = QPushButton(QCoreApplication.translate(
             "MovementBlockDialog",
-            "Reset to Full Range"))
+            "Reset to full range"))
         reset_bounds_btn.clicked.connect(self._reset_bounds)
         bounds_layout.addRow(reset_bounds_btn)
 
@@ -707,39 +718,23 @@ class MovementBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     def _connect_signals(self):
         """Connect all widget signals."""
         # Pan/tilt slider/spinbox sync
-        # The slider holds whole bytes, the spin box the fraction too: a
-        # slider step only overwrites the spin box when the whole byte
-        # differs, so typing 150.75 keeps its fraction.
-        self.pan_slider.valueChanged.connect(
-            lambda v: self._sync_spin_from_slider(self.pan_spinbox, v))
-        self.pan_spinbox.valueChanged.connect(lambda v: self.pan_slider.setValue(int(v)))
+        link_slider(self.pan_slider, self.pan_spinbox)
         self.pan_spinbox.valueChanged.connect(self._on_position_changed)
-
-        self.tilt_slider.valueChanged.connect(
-            lambda v: self._sync_spin_from_slider(self.tilt_spinbox, v))
-        self.tilt_spinbox.valueChanged.connect(lambda v: self.tilt_slider.setValue(int(v)))
+        link_slider(self.tilt_slider, self.tilt_spinbox)
         self.tilt_spinbox.valueChanged.connect(self._on_position_changed)
 
         # Amplitude slider/spinbox sync
-        self.pan_amplitude_slider.valueChanged.connect(lambda v: self.pan_amplitude_spinbox.setValue(v / 10.0))
-        self.pan_amplitude_spinbox.valueChanged.connect(lambda v: self.pan_amplitude_slider.setValue(int(v * 10)))
-        self.pan_amplitude_slider.valueChanged.connect(self._on_effect_params_changed)
-
-        self.tilt_amplitude_slider.valueChanged.connect(lambda v: self.tilt_amplitude_spinbox.setValue(v / 10.0))
-        self.tilt_amplitude_spinbox.valueChanged.connect(lambda v: self.tilt_amplitude_slider.setValue(int(v * 10)))
-        self.tilt_amplitude_slider.valueChanged.connect(self._on_effect_params_changed)
+        link_slider(self.pan_amplitude_slider, self.pan_amplitude_spinbox, 10)
+        self.pan_amplitude_spinbox.valueChanged.connect(self._on_effect_params_changed)
+        link_slider(self.tilt_amplitude_slider, self.tilt_amplitude_spinbox, 10)
+        self.tilt_amplitude_spinbox.valueChanged.connect(self._on_effect_params_changed)
 
         # Bounds spinbox changes
         self.pan_min_spinbox.valueChanged.connect(self._on_effect_params_changed)
@@ -748,8 +743,7 @@ class MovementBlockDialog(QDialog):
         self.tilt_max_spinbox.valueChanged.connect(self._on_effect_params_changed)
 
         # Phase slider/spinbox sync
-        self.phase_slider.valueChanged.connect(lambda v: self.phase_spinbox.setValue(v))
-        self.phase_spinbox.valueChanged.connect(lambda v: self.phase_slider.setValue(int(v)))
+        link_slider(self.phase_slider, self.phase_spinbox)
         self.phase_enabled_checkbox.toggled.connect(self._on_phase_enabled_changed)
 
         # Speed slider/spinbox sync
@@ -793,8 +787,8 @@ class MovementBlockDialog(QDialog):
             self.target_info_label.setText(
                 QCoreApplication.translate(
                     "MovementBlockDialog",
-                    "Fixtures aim at the stored world point (set via the\n"
-                    "Stage tab's AIM click). Pan/tilt values stay as fallback.")
+                    "Fixtures aim at the world point stored in the block.\n"
+                    "Pan/tilt values stay as fallback.")
             )
         else:
             self.target_info_label.setText(
@@ -827,13 +821,6 @@ class MovementBlockDialog(QDialog):
         """Handle phase offset enable/disable."""
         self.phase_slider.setEnabled(enabled)
         self.phase_spinbox.setEnabled(enabled)
-
-    @staticmethod
-    def _sync_spin_from_slider(spin, value):
-        """Slider -> spin box, keeping the spin box's fraction when its
-        whole byte already matches the slider."""
-        if int(spin.value()) != value:
-            spin.setValue(value)
 
     def _on_position_widget_changed(self, pan, tilt):
         """Handle position change from 2D widget."""
@@ -941,57 +928,51 @@ class MovementBlockDialog(QDialog):
             wanted = ("point", None)
         else:
             wanted = ("manual", None)
-        self.target_combo.setCurrentIndex(0)  # MANUAL
-        for i in range(self.target_combo.count()):
-            if self.target_combo.itemData(i) == wanted:
-                self.target_combo.setCurrentIndex(i)
-                break
+        choices = [self.target_combo.itemData(i)
+                   for i in range(self.target_combo.count())]
+        if wanted not in choices:
+            # A mark or plane this project does not have (from a riff or
+            # another project) stays the block's until another is chosen.
+            self.target_combo.addItem(wanted[1], wanted)
+            choices.append(wanted)
+        self.target_combo.setCurrentIndex(choices.index(wanted))
 
         # Update preview
         self._on_effect_params_changed()
         self._on_target_changed(self.target_combo.currentIndex())
 
-    def pending_values(self) -> dict:
-        """Field name -> value the accept writes (every dialog field)."""
-        values = {
-            # Effect parameters
+    def _shown_values(self) -> dict:
+        """The block's fields as the dialog shows them now, but for the
+        target."""
+        return {
             "effect_type": self.effect_type_combo.currentText(),
             "effect_speed": self.effect_speed_combo.currentText(),
             "lissajous_ratio": self.lissajous_ratio_combo.currentText(),
-            # Position
-            "pan": kept_value(self.pan_spinbox, self.block.pan),
-            "tilt": kept_value(self.tilt_spinbox, self.block.tilt),
-            # Bounds
-            "pan_min": kept_value(self.pan_min_spinbox, self.block.pan_min),
-            "pan_max": kept_value(self.pan_max_spinbox, self.block.pan_max),
-            "tilt_min": kept_value(self.tilt_min_spinbox, self.block.tilt_min),
-            "tilt_max": kept_value(self.tilt_max_spinbox, self.block.tilt_max),
-            # Amplitude
-            "pan_amplitude": kept_value(self.pan_amplitude_spinbox, self.block.pan_amplitude),
-            "tilt_amplitude": kept_value(self.tilt_amplitude_spinbox, self.block.tilt_amplitude),
-            # Phase offset
+            "pan": self.pan_spinbox.value(),
+            "tilt": self.tilt_spinbox.value(),
+            "pan_min": self.pan_min_spinbox.value(),
+            "pan_max": self.pan_max_spinbox.value(),
+            "tilt_min": self.tilt_min_spinbox.value(),
+            "tilt_max": self.tilt_max_spinbox.value(),
+            "pan_amplitude": self.pan_amplitude_spinbox.value(),
+            "tilt_amplitude": self.tilt_amplitude_spinbox.value(),
             "phase_offset_enabled": self.phase_enabled_checkbox.isChecked(),
-            "phase_offset_degrees": kept_value(self.phase_spinbox,
-                                               self.block.phase_offset_degrees),
-            # Speed
-            "speed": float(kept_value(self.speed_spinbox, self.block.speed)),
+            "phase_offset_degrees": self.phase_spinbox.value(),
+            "speed": float(self.speed_spinbox.value()),
         }
+
+    def pending_values(self) -> dict:
+        """Field name -> value the accept writes: what was changed."""
+        values = changed_fields(self._opened_with, self._shown_values())
         # Target: selecting a spot or plane clears the other targets;
         # POINT keeps the stored world point; MANUAL clears everything
         # (back to the raw pan/tilt sliders).
-        kind, name = self._selected_target()
-        if kind == "spot":
-            values.update(target_spot_name=name, target_plane_name=None,
-                          target_point=None)
-        elif kind == "plane":
-            values.update(target_plane_name=name, target_spot_name=None,
-                          target_point=None)
-        elif kind == "point":
-            # target_point stays as stored (read-only display here)
-            values.update(target_spot_name=None, target_plane_name=None)
-        else:
-            values.update(target_spot_name=None, target_plane_name=None,
-                          target_point=None)
+        kind, name = target = self._selected_target()
+        if target != self._opened_target:
+            values["target_spot_name"] = name if kind == "spot" else None
+            values["target_plane_name"] = name if kind == "plane" else None
+            if kind != "point":
+                values["target_point"] = None
         return values
 
     def accept(self):

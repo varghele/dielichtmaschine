@@ -278,7 +278,7 @@ class TestBpmRow:
         assert auto_tab._tap_btn.isEnabled()
 
     def test_chip_roles(self, auto_tab):
-        assert auto_tab._tap_btn.property("role") == "primary"
+        assert auto_tab._tap_btn.property("role") == "output-select"
         assert auto_tab._auto_bpm_checkbox.property("role") == "output-select"
         assert auto_tab._bpm_set_btn.property("role") == "output-select"
 
@@ -412,7 +412,7 @@ class TestInputMeterAndGain:
                    for _, message, _ in auto_tab.engine_log_entries())
 
     def test_auto_button_role(self, auto_tab):
-        assert auto_tab._gain_auto_btn.property("role") == "primary"
+        assert auto_tab._gain_auto_btn.property("role") == "output-select"
         assert not auto_tab._gain_auto_btn.isCheckable()
 
     def test_persisted_gain_applies_and_clamps(self, qapp, monkeypatch):

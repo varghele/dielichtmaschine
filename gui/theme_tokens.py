@@ -1,7 +1,7 @@
 """Die Lichtmaschine design tokens and the QSS template renderer.
 
-The brand palette (docs/archive/rebranding-plan.md, section "Design tokens" -
-authoritative values in docs/design/README.md) is
+The brand palette (history: docs/archive/rebranding-plan.md, section "Design
+tokens"; how to use it: docs/design/GUIDE.md) is
 expressed as one token dict per theme. ``render_theme(name)`` reads
 ``resources/themes/theme.qss.template`` and substitutes every
 ``$token$`` placeholder, producing the stylesheet ThemeManager hands to
@@ -40,8 +40,8 @@ from utils.paths import get_project_root
 TEMPLATE_RELPATH = os.path.join("resources", "themes", "theme.qss.template")
 
 
-def _grid_tile(name: str) -> str:
-    """Absolute forward-slash path of an engineering-grid tile, for a
+def _theme_file(name: str) -> str:
+    """Absolute forward-slash path of a file in resources/themes, for a
     QSS url(). Computed at import so it follows the install location
     (source tree or PyInstaller _MEIPASS)."""
     return os.path.join(get_project_root(), "resources", "themes",
@@ -58,10 +58,6 @@ _FUNCTION = {
     "destructive_hover": "#E53935",
     "destructive_border": "#C62828",
     "on_function": "#ffffff",
-    # Brighter hover shades of success/destructive (the render dialog's
-    # filled Render/Cancel buttons).
-    "success_light": "#66BB6A",
-    "destructive_light": "#EF5350",
     # Inline error text (morph screen, patchbay gap marks, unpatch x).
     "error_text": "#e5484d",
     # Fixtures-table conflict cells: a fixed red so it reads as an
@@ -203,7 +199,9 @@ DARK = {
     **_FUNCTION,
     **PAINTED,
     # Engineering-grid background tile (scripts/generate_grid_tiles.py)
-    "grid_tile": _grid_tile("grid-dark.png"),
+    "grid_tile": _theme_file("grid-dark.png"),
+    # Control marks, "<marks>-<name>.svg" (scripts/generate_theme_marks.py)
+    "marks": _theme_file("marks/dark"),
     # Surfaces
     "window": "#141416",
     "panel": "#1E1E1E",
@@ -275,7 +273,9 @@ LIGHT = {
     **_FUNCTION,
     **PAINTED,
     # Engineering-grid background tile (scripts/generate_grid_tiles.py)
-    "grid_tile": _grid_tile("grid-light.png"),
+    "grid_tile": _theme_file("grid-light.png"),
+    # Control marks, "<marks>-<name>.svg" (scripts/generate_theme_marks.py)
+    "marks": _theme_file("marks/light"),
     # Surfaces
     "window": "#ECE9E2",
     "panel": "#F4F1EA",

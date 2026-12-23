@@ -63,3 +63,64 @@ class TestInstallTranslator:
         app_settings().setValue("ui/language", "xx")
         assert install_translator(qapp) is False
         assert not os.path.exists(catalog_path("xx"))
+
+    def test_the_standard_buttons_of_qt_follow(self, qapp, ini_settings,
+                                               tmp_path, monkeypatch):
+        """Yes, No and Save in a question stayed English in the German app:
+        Qt's texts are not in our catalog."""
+        import shutil
+
+        from PyQt6.QtCore import QLibraryInfo, QTranslator
+        from PyQt6.QtWidgets import QMessageBox
+
+        from utils import translations as mod
+        from utils.app_settings import app_settings
+        # Any valid catalog without these words stands in for ours, whose
+        # compiled form is a build product.
+        ours = tmp_path / "lichtmaschine_de.qm"
+        shutil.copy(os.path.join(QLibraryInfo.path(
+            QLibraryInfo.LibraryPath.TranslationsPath), "qt_help_de.qm"), ours)
+        monkeypatch.setattr(mod, "catalog_path", lambda language: str(ours))
+        app_settings().setValue("ui/language", "de")
+        assert install_translator(qapp) is True
+        button = QMessageBox.StandardButton
+        box = QMessageBox(QMessageBox.Icon.Question, "", "",
+                          button.Yes | button.No | button.Save
+                          | button.Cancel)
+        try:
+            texts = [box.button(b).text().replace("&", "")
+                     for b in (button.Yes, button.No, button.Save,
+                               button.Cancel)]
+            assert texts == ["Ja", "Nein", "Speichern", "Abbrechen"]
+        finally:
+            box.deleteLater()
+            for translator in qapp.findChildren(QTranslator):
+                qapp.removeTranslator(translator)
+                translator.deleteLater()
+
+
+def test_the_packaged_app_gets_the_catalogs():
+    """Runs the PyInstaller spec with the build steps stubbed out."""
+    from utils.paths import get_project_root
+    datas = []
+
+    class _Step:
+        pure = scripts = binaries = datas = ()
+
+        def __init__(self, *args, **kwargs):
+            datas.extend(kwargs.get("datas", ()))
+    root = get_project_root()
+    with open(os.path.join(root, "lichtmaschine.spec"),
+              encoding="utf-8") as f:
+        code = compile(f.read(), "lichtmaschine.spec", "exec")
+    exec(code, {"SPECPATH": root, "Analysis": _Step, "PYZ": _Step,
+                "EXE": _Step, "COLLECT": _Step})
+    qt = [source for source, target in datas
+          if target == "PyQt6/Qt6/translations"]
+    assert [os.path.basename(path) for path in qt] == ["qtbase_de.qm"]
+    assert all(os.path.isfile(path) for path in qt)
+    # Our own ones ship when they have been compiled.
+    compiled = [name for name in os.listdir(translations_dir())
+                if name.endswith(".qm")]
+    assert sorted(os.path.basename(source) for source, target in datas
+                  if target == "translations") == sorted(compiled)

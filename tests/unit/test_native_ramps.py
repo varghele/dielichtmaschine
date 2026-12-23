@@ -19,6 +19,8 @@ import copy
 
 import pytest
 
+from utils.artnet.dmx_manager import MAX_AIM_STEP_S
+
 from config.models import (
     ColourBlock, Configuration, DimmerBlock, Fixture, FixtureGroup,
     FixtureMode, LightBlock, LightLane, MovementBlock, Universe,
@@ -401,7 +403,10 @@ class TestMovementCrossfade:
         b = MovementBlock(start_time=4.0, end_time=10.0, pan=150.0,
                           crossfade=True)
         c = play(_envelope(movement=[a, b]))
-        c.dmx_manager.set_max_pan_tilt_speed(540.0 * 30.0 / 255.0)  # 1/frame
+        # The limit is in seconds; a late frame counts as MAX_AIM_STEP_S.
+        pan_range = next(iter(c.dmx_manager.fixture_maps.values())).pan_range
+        c.dmx_manager.set_max_pan_tilt_speed(
+            1.01 * pan_range / 255.0 / MAX_AIM_STEP_S)      # 1 DMX a frame
         assert _value(c, 3.0, PAN) == 50
         assert _value(c, 5.0, PAN) == 51      # one DMX step toward 100
 
@@ -438,3 +443,30 @@ def test_offline_renderer_uses_the_same_resolve(mock_fixture_def):
         renderer._update_dmx_at_time(t, None)
         seen[t] = renderer._dmx_manager.dmx_state[1][DIMMER]
     assert seen == {3.0: 100, 5.0: 150, 7.0: 200, 9.0: 100}
+
+
+class TestSpeedLimitOutsideACrossfade:
+    """The limit holds for every movement, not only for blended ones."""
+
+    def _limited(self, play, *blocks):
+        c = play(_envelope(movement=list(blocks)))
+        pan_range = next(iter(c.dmx_manager.fixture_maps.values())).pan_range
+        c.dmx_manager.set_max_pan_tilt_speed(
+            1.01 * pan_range / 255.0 / MAX_AIM_STEP_S)      # 1 DMX a frame
+        return c
+
+    def test_a_hard_cut_is_limited(self, play):
+        c = self._limited(
+            play, MovementBlock(start_time=0.0, end_time=4.0, pan=50.0),
+            MovementBlock(start_time=4.0, end_time=8.0, pan=150.0))
+        assert _value(c, 3.0, PAN) == 50
+        assert _value(c, 5.0, PAN) == 51
+        assert _value(c, 6.0, PAN) == 52
+
+
+def test_fixtures_sharing_a_name_both_play(play, defs):
+    """Channel maps are looked up by fixture, not by name."""
+    twins = [_fixture(address=1), _fixture(address=21)]
+    c = play(_envelope([D(0.0, 4.0)]), fixtures=twins)
+    values = _frame(c, 1.0)[0]
+    assert (values[DIMMER], values[20 + DIMMER]) == (200, 200)

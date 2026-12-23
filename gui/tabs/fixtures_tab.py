@@ -36,12 +36,13 @@ editors write straight into the config, then refresh the affected table
 row(s), the DMX lint, the groups panel and the status strip.
 """
 
+import copy
 import logging
 import math
 
 from PyQt6 import QtWidgets, QtCore, QtGui
 from PyQt6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLineEdit,
+    QComboBox, QDialog, QFormLayout, QLineEdit,
 )
 from PyQt6.QtGui import QFont
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
@@ -49,8 +50,13 @@ from config.models import (
     Configuration, Fixture, FixtureMode, FixtureGroup, primary_group,
     primary_group_name,
 )
+from gui.dialog_buttons import dialog_buttons
+from gui.group_palette import GROUP_PALETTE, saved_group_color
 from gui.theme_tokens import THEMES
 from gui.theme_style import active_tokens
+from gui.ui_metrics import (
+    ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT, TOOLBAR_BTN_WIDTH,
+)
 from utils.fixture_utils import get_cached_fixture_definitions
 from utils.dmx_conflicts import (
     AddressConflict,
@@ -108,15 +114,6 @@ TYPE_LABELS = {
     "PIXELBAR": "PIXEL BAR",
     "SUNSTRIP": "SUNSTRIP",
 }
-
-# Group data colors, reference-flavoured (amber / cyan / magenta /
-# green / blue / terracotta / violet / gray). Saturated mid-tones so
-# they read as foreground text on the dark theme and as a tint at
-# GROUP_TINT_ALPHA on both themes.
-GROUP_PALETTE = (
-    "#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-    "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299",
-)
 
 LIGHTING_ROLES = ("", "wash", "key", "texture", "accent")
 
@@ -409,9 +406,6 @@ class FixturesTab(BaseTab):
         self.color_index = 0
         self.predefined_colors = [QtGui.QColor(c) for c in GROUP_PALETTE]
         self.existing_groups = set()
-        # Groups created via the panel's "+" that no fixture references
-        # yet; _update_groups preserves them instead of dropping them.
-        self._manual_groups = set()
         # Groups-panel selection (independent of the table selection).
         self._selected_group = None
         # (manufacturer, model) -> legacy definition dict or None.
@@ -427,6 +421,25 @@ class FixturesTab(BaseTab):
         self._is_rebuilding = False
 
         super().__init__(config, parent)
+
+        self._notify_timer = QtCore.QTimer(self)
+        self._notify_timer.setSingleShot(True)
+        self._notify_timer.setInterval(400)
+        self._notify_timer.timeout.connect(self._notify_main_window)
+
+    @property
+    def config(self) -> Configuration:
+        return self._config
+
+    @config.setter
+    def config(self, config: Configuration):
+        """Another project: nothing remembered about the previous one's
+        groups may reach it."""
+        if config is not getattr(self, "_config", None):
+            self.group_colors = {}
+            self.color_index = 0
+            self._selected_group = None
+        self._config = config
 
     # ------------------------------------------------------------------
     # Tab lifecycle
@@ -484,7 +497,7 @@ class FixturesTab(BaseTab):
 
         # -- Action strip (38px): conflict chip left, accent CTA right --
         strip = QtWidgets.QWidget()
-        strip.setFixedHeight(38)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         strip_row = QtWidgets.QHBoxLayout(strip)
         strip_row.setContentsMargins(16, 0, 16, 0)
         strip_row.setSpacing(12)
@@ -526,7 +539,7 @@ class FixturesTab(BaseTab):
 
         # -- Status strip: counts + per-universe usage --------------------
         status = QtWidgets.QWidget()
-        status.setFixedHeight(26)
+        status.setFixedHeight(STATUS_STRIP_HEIGHT)
         status_row = QtWidgets.QHBoxLayout(status)
         status_row.setContentsMargins(16, 0, 16, 0)
         status_row.setSpacing(24)
@@ -544,7 +557,6 @@ class FixturesTab(BaseTab):
     def _build_groups_panel(self) -> QtWidgets.QWidget:
         """The 280px GROUPS panel (reference left column)."""
         from gui.typography import MicroLabel
-        from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
 
         panel = QtWidgets.QWidget()
         panel.setObjectName("GroupsPanel")
@@ -584,8 +596,9 @@ class FixturesTab(BaseTab):
         # role yet (see NEEDED-QSS in the report); colors come from the
         # active theme's tokens.
         self.groups_hint = QtWidgets.QLabel(
-            QCoreApplication.translate("FixturesTab", "Groups are the unit the timeline, Autogen and Live Controls "
-            "address. Keep them role-based."))
+            QCoreApplication.translate("FixturesTab", "Groups are what the "
+            "timeline, Autogenerate and the Live tab address. Keep them "
+            "role-based."))
         self.groups_hint.setObjectName("GroupsHint")
         self.groups_hint.setWordWrap(True)
         hint_font = self.groups_hint.font()
@@ -820,9 +833,9 @@ class FixturesTab(BaseTab):
         self.duplicate_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Duplicate"))
         self.duplicate_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Duplicate Fixture"))
         footer.addWidget(self.duplicate_btn, 1)
-        self.remove_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Remove"))
-        self.remove_btn.setProperty("role", "destructive")
-        self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Remove Fixture"))
+        self.remove_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Delete"))
+        self.remove_btn.setProperty("role", "destructive-outline")
+        self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Delete Fixture"))
         footer.addWidget(self.remove_btn, 1)
         layout.addLayout(footer)
 
@@ -863,7 +876,20 @@ class FixturesTab(BaseTab):
     def _sync_fingerprint(self):
         self._last_fixture_fingerprint = self._get_fixture_fingerprint()
 
+    def _notify_main_window_soon(self):
+        """For edits that arrive once per keystroke: the output and the
+        previews follow when the typing stops (or the tab is left), so an
+        address passing through 4 and 40 on its way to 400 does not light
+        whatever is patched there."""
+        self._notify_timer.start()
+
+    def on_tab_deactivated(self):
+        super().on_tab_deactivated()
+        if self._notify_timer.isActive():
+            self._notify_main_window()
+
     def _notify_main_window(self):
+        self._notify_timer.stop()
         main_window = self.window()
         if main_window and hasattr(main_window, 'on_groups_changed'):
             main_window.on_groups_changed()
@@ -891,6 +917,7 @@ class FixturesTab(BaseTab):
             return
         current_fingerprint = self._get_fixture_fingerprint()
         if not force and current_fingerprint == self._last_fixture_fingerprint:
+            self._update_status_strip()     # the universes may have changed
             return  # No changes, skip expensive rebuild
         self._is_rebuilding = True
         try:
@@ -924,6 +951,15 @@ class FixturesTab(BaseTab):
             self.table.selectRow(0)
         self._refresh_inspector()
         self._update_status_strip()
+
+    def complete_config(self):
+        """Fill in what a project just opened leaves to this tab: group
+        members and their order, universes and group colours. Visiting
+        the tab would do it too, and the project then looked edited."""
+        self._update_groups()
+        self.config.ensure_universes_for_fixtures()
+        for name in self.config.groups:
+            self._ensure_group_color(name)
 
     def save_to_config(self, item=None):
         """Sync derived config state (groups, universes).
@@ -1035,17 +1071,19 @@ class FixturesTab(BaseTab):
     def _ensure_group_color(self, group_name: str) -> str:
         """The group's data color as '#rrggbb', assigning one if new.
 
-        Saved config colors win (unless the '#808080' default); new
+        Saved config colors win (unless it is the grey default); new
         groups take the next unused palette color. The chosen color is
         written back to the config group so every tab agrees.
         """
-        color = self.group_colors.get(group_name)
-        if color is None:
-            group = self.config.groups.get(group_name)
-            saved = getattr(group, "color", None) if group else None
-            if saved and saved != "#808080" and QtGui.QColor(saved).isValid():
-                color = QtGui.QColor(saved)
-            else:
+        group = self.config.groups.get(group_name)
+        saved = saved_group_color(group)
+        if saved:
+            # Also over a remembered one: an import may bring its own.
+            color = QtGui.QColor(saved)
+            self.group_colors[group_name] = color
+        else:
+            color = self.group_colors.get(group_name)
+            if color is None:
                 used = {c.name() for c in self.group_colors.values()}
                 for _ in range(len(self.predefined_colors)):
                     candidate = self.predefined_colors[
@@ -1059,7 +1097,6 @@ class FixturesTab(BaseTab):
                         self.color_index % len(self.predefined_colors)]
                     self.color_index += 1
             self.group_colors[group_name] = color
-        group = self.config.groups.get(group_name)
         if group is not None:
             group.color = color.name()
         return color.name()
@@ -1214,12 +1251,7 @@ class FixturesTab(BaseTab):
         role_combo.addItems(list(LIGHTING_ROLES))
         layout.addRow(QCoreApplication.translate("FixturesTab", "Lighting Role:"), role_combo)
 
-        button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok |
-            QDialogButtonBox.StandardButton.Cancel
-        )
-        button_box.accepted.connect(dialog.accept)
-        button_box.rejected.connect(dialog.reject)
+        button_box = dialog_buttons(dialog)
         layout.addWidget(button_box)
         dialog.setLayout(layout)
 
@@ -1235,7 +1267,6 @@ class FixturesTab(BaseTab):
             # topology decision); imported/derived groups stay manual.
             self.config.groups[name] = FixtureGroup(
                 name, [], lighting_role=role, order_mode="spatial")
-            self._manual_groups.add(name)
             self._ensure_group_color(name)
         elif role:
             self.config.groups[name].lighting_role = role
@@ -1247,61 +1278,34 @@ class FixturesTab(BaseTab):
         self._notify_main_window()
 
     def _update_groups(self):
-        """Rebuild groups from fixtures, preserving colors, orientation
-        defaults and lighting roles. Panel-created empty groups survive
-        until a fixture joins them."""
-        existing_props = {
-            name: {
-                'color': getattr(group, 'color', '#808080'),
-                'default_mounting': getattr(group, 'default_mounting', 'hanging'),
-                'default_yaw': getattr(group, 'default_yaw', 0.0),
-                'default_pitch': getattr(group, 'default_pitch', 0.0),
-                'default_roll': getattr(group, 'default_roll', 0.0),
-                'default_z_height': getattr(group, 'default_z_height', 3.0),
-                'lighting_role': getattr(group, 'lighting_role', ''),
-                # Topology survives the rebuild: the LIVE order (list
-                # as-is) is the truth, not the possibly-stale snapshot.
-                'fixture_order': [f.name for f in group.fixtures],
-                'order_mode': getattr(group, 'order_mode', 'manual'),
-            }
-            for name, group in self.config.groups.items()
-        }
-
-        def build_group(name):
-            props = existing_props.get(name, {})
-            return FixtureGroup(
-                name,
-                [],
-                color=props.get('color', '#808080'),
-                default_mounting=props.get('default_mounting', 'hanging'),
-                default_yaw=props.get('default_yaw', 0.0),
-                default_pitch=props.get('default_pitch', 0.0),
-                default_roll=props.get('default_roll', 0.0),
-                default_z_height=props.get('default_z_height', 3.0),
-                lighting_role=props.get('lighting_role', ''),
-                fixture_order=props.get('fixture_order', []),
-                order_mode=props.get('order_mode', 'manual'),
-            )
-
-        self.config.groups = {}
+        """Rebuild the groups' members from the fixtures. The group
+        objects stay, so none of their settings can be forgotten. A group
+        whose last fixture left is dropped; one that was empty before
+        (just created, or loaded that way) stays until it is deleted."""
+        members = {}
         for fixture in self.config.fixtures:
             # Full membership: a fixture appears in EVERY group it lists
             # (multi-group plan stage 1), not just its primary one.
             for group_name in fixture.groups:
-                if group_name not in self.config.groups:
-                    self.config.groups[group_name] = build_group(group_name)
-                self.config.groups[group_name].fixtures.append(fixture)
-        # Re-establish each group's canonical order (manual: preserved
-        # order with newcomers appended; spatial: re-sorted).
-        for group in self.config.groups.values():
-            group.apply_fixture_order()
+                members.setdefault(group_name, []).append(fixture)
 
-        for name in list(self._manual_groups):
-            if name in self.config.groups:
-                if self.config.groups[name].fixtures:
-                    self._manual_groups.discard(name)
-            else:
-                self.config.groups[name] = build_group(name)
+        groups = {}
+        for name, fixtures in members.items():
+            group = self.config.groups.get(name) or FixtureGroup(name, [])
+            # The LIVE order (list as-is) is the truth, not the
+            # possibly-stale snapshot; newcomers go to the end.
+            order = {id(f): i for i, f in enumerate(group.fixtures)}
+            fixtures.sort(key=lambda f: order.get(id(f), len(order)))
+            if set(order) != {id(f) for f in fixtures}:
+                group.capabilities = None   # detected for other members
+            group.fixtures = fixtures
+            group.fixture_order = [f.name for f in fixtures]
+            group.apply_fixture_order()     # spatial groups re-sort
+            groups[name] = group
+        for name, group in self.config.groups.items():
+            if not group.fixtures:
+                groups.setdefault(name, group)
+        self.config.groups = groups
 
         self.existing_groups = set(self.config.groups.keys())
 
@@ -1498,11 +1502,15 @@ class FixturesTab(BaseTab):
             return
         fixture = self.config.fixtures[row]
         fixture.name = text
+        # The groups remember their order by name.
+        for group in self.config.groups.values():
+            group.fixture_order = [f.name for f in group.fixtures]
         item = self.table.item(row, COL_FIXTURE)
         if item is not None:
             item.setText(text)
         self.inspector_title.setText(text or fixture.model)
         self._sync_fingerprint()
+        self._notify_main_window_soon()
 
     def _on_inspector_universe(self, value: int):
         row = self._selected_fixture_row()
@@ -1519,7 +1527,7 @@ class FixturesTab(BaseTab):
         self._update_conflict_indicators()
         self._update_status_strip()
         self._sync_fingerprint()
-        self._notify_main_window()
+        self._notify_main_window_soon()
 
     def _on_inspector_address(self, value: int):
         row = self._selected_fixture_row()
@@ -1535,6 +1543,7 @@ class FixturesTab(BaseTab):
                 value, fixture_channel_count(fixture)))
         self._update_conflict_indicators()
         self._sync_fingerprint()
+        self._notify_main_window_soon()
 
     def _on_inspector_mode(self, index: int):
         row = self._selected_fixture_row()
@@ -1637,9 +1646,15 @@ class FixturesTab(BaseTab):
         universe_ids = sorted(
             {f.universe for f in self.config.fixtures}
             | set((self.config.universes or {}).keys()))
-        self.universe_usage_label.setText(" · ".join(
+        usage = " · ".join(
             f"U{uid} {channels_used(self.config, uid)}/512"
-            for uid in universe_ids))
+            for uid in universe_ids)
+        dark = sorted(self.config.dark_universes())
+        if dark:
+            usage += " · " + QCoreApplication.translate(
+                "FixturesTab", "NO OUTPUT: {0} (deleted in Setup)").format(
+                    ", ".join(f"U{uid}" for uid in dark))
+        self.universe_usage_label.setText(usage)
 
     # ------------------------------------------------------------------
     # Fixture CRUD
@@ -1690,7 +1705,7 @@ class FixturesTab(BaseTab):
 
         duplicate_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Duplicate"))
         duplicate_action.triggered.connect(self._duplicate_fixture)
-        remove_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Remove"))
+        remove_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Delete"))
         remove_action.triggered.connect(self._remove_fixture)
 
         # Assign to group: MEMBERSHIP editing over every selected row.
@@ -1755,6 +1770,7 @@ class FixturesTab(BaseTab):
                 self.config.fixtures[index].address = address
         if moves:
             self.update_from_config(force=True)
+            self._notify_main_window()
         if unresolved:
             names = ", ".join(
                 self.config.fixtures[i].name for i in unresolved
@@ -1866,7 +1882,6 @@ class FixturesTab(BaseTab):
         for fixture in self.config.fixtures:
             if name in fixture.groups:
                 fixture.groups[:] = [g for g in fixture.groups if g != name]
-        self._manual_groups.discard(name)
         self.config.groups.pop(name, None)
         self.group_colors.pop(name, None)
         if self._selected_group == name:
@@ -1983,7 +1998,10 @@ class FixturesTab(BaseTab):
             used_addresses[universe].append((start, end))
 
         # Try to find space in existing universes first
+        dark = self.config.dark_universes()
         for universe in range(1, 17):
+            if universe in dark:
+                continue        # it would have no output
             if universe not in used_addresses:
                 # Empty universe, use address 1
                 return (universe, 1)
@@ -2137,6 +2155,7 @@ class FixturesTab(BaseTab):
             return
         self.config.fixtures.pop(row)
         self._update_groups()
+        self.config.ensure_universes_for_fixtures()
         self.update_from_config(force=True)
         self._notify_main_window()
 
@@ -2152,6 +2171,8 @@ class FixturesTab(BaseTab):
             Tuple of (universe, address) for the next free slot
         """
         max_address = 512
+        while universe in self.config.dark_universes():
+            universe += 1       # it would have no output
 
         # Collect all used address ranges in this universe
         used_ranges = []
@@ -2231,36 +2252,11 @@ class FixturesTab(BaseTab):
         # Generate unique copy name
         new_name = self._generate_unique_copy_name(original_fixture.name)
 
-        # Create duplicate
-        new_fixture = Fixture(
-            universe=new_universe,
-            address=new_address,
-            manufacturer=original_fixture.manufacturer,
-            model=original_fixture.model,
-            name=new_name,
-            # Full membership, not the compat `group=` keyword (which
-            # would keep only the primary group). Copy the list so the
-            # twins don't share one mutable membership.
-            groups=list(original_fixture.groups),
-            current_mode=original_fixture.current_mode,
-            available_modes=[
-                FixtureMode(name=mode.name, channels=mode.channels)
-                for mode in original_fixture.available_modes
-            ],
-            type=original_fixture.type,
-            x=original_fixture.x,
-            y=original_fixture.y,
-            z=original_fixture.z,
-            # Copy orientation settings
-            mounting=original_fixture.mounting,
-            yaw=original_fixture.yaw,
-            pitch=original_fixture.pitch,
-            roll=original_fixture.roll,
-            orientation_uses_group_default=original_fixture.orientation_uses_group_default,
-            z_uses_group_default=original_fixture.z_uses_group_default,
-            definition_source=original_fixture.definition_source,
-            gdtf_fixture_type_id=original_fixture.gdtf_fixture_type_id,
-        )
+        # A full copy, so no property can be forgotten.
+        new_fixture = copy.deepcopy(original_fixture)
+        new_fixture.name = new_name
+        new_fixture.universe = new_universe
+        new_fixture.address = new_address
 
         # Add to configuration
         self.config.fixtures.append(new_fixture)

@@ -12,6 +12,7 @@ from config.models import (
     LightBlock, Riff, RiffDimmerBlock, RiffColourBlock,
     RiffMovementBlock, RiffSpecialBlock
 )
+from gui.dialog_buttons import dialog_buttons
 from riffs.riff_library import RiffLibrary
 
 
@@ -94,14 +95,11 @@ class SaveRiffDialog(QDialog):
         layout.addWidget(info_label)
 
         # Button box
-        button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save |
-            QDialogButtonBox.StandardButton.Cancel
-        )
-        self.save_button = button_box.button(QDialogButtonBox.StandardButton.Save)
-        self.save_button.setProperty("role", "primary")
-        button_box.accepted.connect(self.save_riff)
-        button_box.rejected.connect(self.reject)
+        button_box = dialog_buttons(
+            self, QCoreApplication.translate("SaveRiffDialog", "Save"),
+            on_accept=self.save_riff)
+        self.save_button = button_box.button(
+            QDialogButtonBox.StandardButton.Ok)
         layout.addWidget(button_box)
 
     def save_riff(self):
@@ -187,7 +185,11 @@ class SaveRiffDialog(QDialog):
                 iris=db.iris,
                 effect_type=db.effect_type,
                 effect_speed=db.effect_speed,
-                **ramp_beats(db),
+                direction=db.direction,
+                chase_scope=db.chase_scope,
+                phase_offset_per_fixture=db.phase_offset_per_fixture,
+                build_fraction=db.build_fraction,
+                **ramp_beats(db)
             ))
 
         # Convert colour blocks
@@ -211,7 +213,8 @@ class SaveRiffDialog(QDialog):
                 saturation=cb.saturation,
                 value=cb.value,
                 color_wheel_position=cb.color_wheel_position,
-                **ramp_beats(cb),
+                palette_role=cb.palette_role,
+                **ramp_beats(cb)
             ))
 
         # Convert movement blocks
@@ -236,7 +239,11 @@ class SaveRiffDialog(QDialog):
                 lissajous_ratio=mb.lissajous_ratio,
                 phase_offset_enabled=mb.phase_offset_enabled,
                 phase_offset_degrees=mb.phase_offset_degrees,
-                **ramp_beats(mb),
+                target_spot_name=mb.target_spot_name,
+                target_plane_name=mb.target_plane_name,
+                target_point=(list(mb.target_point)
+                              if mb.target_point else None),
+                **ramp_beats(mb)
             ))
 
         # Convert special blocks

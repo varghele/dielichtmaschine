@@ -326,7 +326,7 @@ class TestCompletion:
             checklist_path, config_hash(config)) is None
         # A calibration edit after completion makes it stale again.
         config.fixtures[0].calibration["focus"] = 7
-        assert "changed AFTER" in export_guard_message(
+        assert "The project changed AFTER" in export_guard_message(
             checklist_path, config_hash(config))
         dialog.done(0)
 

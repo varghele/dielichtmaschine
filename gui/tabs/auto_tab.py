@@ -72,8 +72,12 @@ from audio.realtime_spectral import RealtimeSpectralAnalyzer, LiveFeatureFrame
 from gui.live_feature_bridge import LiveFeatureBridge
 from gui.fonts import FONT_MONO
 from gui.theme_style import active_theme_name, active_tokens, bind_style
+from gui.group_palette import group_color
 from gui.icons import shell_icon
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
+from gui.ui_metrics import (
+    HERO_BTN_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
+)
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from auto.engine import AutoShowEngine
 from auto.dmx_output import AutoDMXController
@@ -86,6 +90,8 @@ from gui.widgets.auto.metrics_tracker import AutoMetricsTracker
 from auto import settings as auto_settings
 from autogen.spatial import compute_stage_planes
 
+from utils.artnet.arbiter import universe_mapping_from_config
+
 from .base_tab import BaseTab
 
 logger = logging.getLogger(__name__)
@@ -97,14 +103,8 @@ METER_BAR_SIZE = (110, 10)
 INTENSITY_BAR_SIZE = (120, 8)
 COLOR_WHEEL_BUTTON_SIZE = 34
 SWATCH_SIZE = 26
-PANE_HEADER_HEIGHT = 30
 
-# Data colors. Group fallbacks mirror the Fixtures screen palette; the
-# vocals meter takes the reference's cyan (a data color, not a token).
-GROUP_PALETTE = (
-    "#D9A441", "#4ECBD4", "#C95FD0", "#6F9E4C",
-    "#5F86C9", "#C96A5F", "#9A7FD0", "#8D9299",
-)
+# The vocals meter takes the reference's cyan (a data color, not a token).
 VOCAL_COLOR = "#4ECBD4"
 # The raw input level meter (what the mic delivers, post-gain): amber,
 # first in the meter row - signal-chain order, input feeds analysis.
@@ -450,8 +450,13 @@ class _GroupRow(QWidget):
         self.name_label = DisplayLabel(group_name, point_size=14,
                                        weight=QFont.Weight.Bold,
                                        tracking_em=0.05)
-        self.name_label.setFixedWidth(150)
-        top.addWidget(self.name_label)
+        # 150 px, or what longer mode buttons (German) leave of the panel.
+        # Never the width of the name: the buttons of all rows line up.
+        self.name_label.setMinimumWidth(1)
+        self.name_label.setMaximumWidth(150)
+        self.name_label.setSizePolicy(QSizePolicy.Policy.Ignored,
+                                      QSizePolicy.Policy.Preferred)
+        top.addWidget(self.name_label, 1)
 
         self.mode_buttons: Dict[str, QPushButton] = {}
         chip_row = QHBoxLayout()
@@ -522,6 +527,8 @@ class AutoTab(BaseTab):
         self._fixtures_loaded = False
 
         self._settings = auto_settings.load()
+        # ArtNet numbers typed in the table that differ from the Setup tab.
+        self._universe_overrides = dict(self._settings.universe_overrides)
 
         self._device_manager = DeviceManager()
         self._live_input = None
@@ -726,7 +733,10 @@ class AutoTab(BaseTab):
         chips.addWidget(self._auto_bpm_checkbox)
 
         self._tap_btn = QPushButton(QCoreApplication.translate("AutoTab", "TAP"))
-        self._tap_btn.setProperty("role", "primary")
+        # The colours of its neighbours, but a target to hit in time with
+        # the music (GUIDE.md, "Buttons"); the same on the Live tab.
+        self._tap_btn.setProperty("role", "output-select")
+        self._tap_btn.setProperty("density", "performance")
         self._tap_btn.setFont(mono_font(8, QFont.Weight.DemiBold))
         self._tap_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tap_btn.clicked.connect(self._on_tap_bpm)
@@ -794,10 +804,10 @@ class AutoTab(BaseTab):
         self._fill_btn.setProperty("role", "cta-accent")
         self._fill_btn.setFont(display_font(20, QFont.Weight.ExtraBold,
                                             tracking_em=0.1))
-        self._fill_btn.setFixedHeight(66)
+        self._fill_btn.setFixedHeight(HERO_BTN_HEIGHT)
         self._fill_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._fill_btn.setStyleSheet(
-            'QPushButton[role="primary"] { padding: 20px 44px; }')
+            'QPushButton[role="cta-accent"] { padding: 20px 44px; }')
         self._fill_btn.clicked.connect(self._on_fill_now)
         actions.addWidget(self._fill_btn)
 
@@ -807,9 +817,10 @@ class AutoTab(BaseTab):
         self._start_btn = QPushButton(QCoreApplication.translate("AutoTab", "START ENGINE"))
         self._stop_btn = QPushButton(QCoreApplication.translate("AutoTab", "STOP ENGINE"))
         for button in (self._start_btn, self._stop_btn):
+            button.setProperty("role", "cta-outline")
             button.setFont(display_font(15, QFont.Weight.Bold,
                                         tracking_em=0.08))
-            button.setFixedHeight(66)
+            button.setFixedHeight(HERO_BTN_HEIGHT)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setStyleSheet("QPushButton { padding: 20px 30px; }")
             actions.addWidget(button)
@@ -905,7 +916,7 @@ class AutoTab(BaseTab):
         row.addLayout(gain_column)
 
         self._gain_auto_btn = QPushButton(QCoreApplication.translate("AutoTab", "AUTO"))
-        self._gain_auto_btn.setProperty("role", "primary")
+        self._gain_auto_btn.setProperty("role", "output-select")
         self._gain_auto_btn.setFont(mono_font(8, QFont.Weight.DemiBold))
         self._gain_auto_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._gain_auto_btn.setToolTip(
@@ -934,7 +945,6 @@ class AutoTab(BaseTab):
     # -- Right panel: preview, log, readouts, setup -------------------------
 
     def _build_right_panel(self) -> QWidget:
-        from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
 
         panel = QWidget()
         panel.setObjectName("AutoPreviewPanel")
@@ -955,7 +965,7 @@ class AutoTab(BaseTab):
             "3D preview · live DMX"), point_size=8,
                                         tracking_em=0.12))
         header_row.addStretch()
-        self._pop_out_btn = QPushButton(QCoreApplication.translate("AutoTab", "POP-OUT"))
+        self._pop_out_btn = QPushButton(QCoreApplication.translate("AutoTab", "POP OUT"))
         self._pop_out_btn.setFlat(True)
         self._pop_out_btn.setFont(mono_font(8))
         self._pop_out_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1062,6 +1072,8 @@ class AutoTab(BaseTab):
         value_label = QLabel("-")
         value_label.setFont(mono_font(8))
         value_label.setStyleSheet(f"font-family: '{FONT_MONO}';")
+        # A long device name must not make the window wider.
+        value_label.setMinimumWidth(1)
         row_layout.addWidget(value_label)
         layout.addWidget(row)
         return value_label
@@ -1093,7 +1105,7 @@ class AutoTab(BaseTab):
         # stretch resize mode let the columns split the available width.
         self._universe_table.setHorizontalHeaderLabels([QCoreApplication.translate(
             "AutoTab",
-            "Config"), "ArtNet"])
+            "Project"), "ArtNet"])
         h_header = self._universe_table.horizontalHeader()
         h_header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self._universe_table.verticalHeader().setVisible(False)
@@ -1107,7 +1119,7 @@ class AutoTab(BaseTab):
 
         self._mirror_checkbox = QCheckBox(QCoreApplication.translate(
             "AutoTab",
-            "Mirror to visualiser broadcast"))
+            "Mirror to visualizer broadcast"))
         self._mirror_checkbox.setChecked(self._settings.mirror_to_visualizer)
         self._mirror_checkbox.toggled.connect(self._on_mirror_toggled)
         artnet_layout.addWidget(self._mirror_checkbox)
@@ -1275,13 +1287,6 @@ class AutoTab(BaseTab):
 
         self._rebuild_group_rows(group_names)
 
-    def _group_color(self, index: int, group_name: str) -> str:
-        group = self.config.groups.get(group_name)
-        saved = getattr(group, "color", None) if group is not None else None
-        if saved and saved != "#808080" and QColor(saved).isValid():
-            return QColor(saved).name()
-        return GROUP_PALETTE[index % len(GROUP_PALETTE)]
-
     def _rebuild_group_rows(self, group_names) -> None:
         while self._groups_layout.count() > 1:
             item = self._groups_layout.takeAt(0)
@@ -1293,7 +1298,7 @@ class AutoTab(BaseTab):
 
         submaster_values = self._submasters.get_values()
         for index, name in enumerate(group_names):
-            color = self._group_color(index, name)
+            color = group_color(self.config, name, index)
             self._group_colors[name] = color
             row = _GroupRow(name, color, self._riff_prefix)
             row.mode_clicked.connect(self._on_mode_chip)
@@ -1610,9 +1615,10 @@ class AutoTab(BaseTab):
 
     def _resume_idle_monitoring(self) -> None:
         """Back to idle metering after the engine stopped or failed to
-        start (_cleanup stopped the UI timer and owns no capture)."""
-        self._start_idle_capture()
+        start (_cleanup stopped the UI timer and owns no capture). Not
+        while the tab is out of sight, like on_tab_deactivated."""
         if self.isVisible():
+            self._start_idle_capture()
             self._ui_timer.start()
 
     def _monitored_input(self):
@@ -1633,6 +1639,7 @@ class AutoTab(BaseTab):
             self._sync_plane_chips()
         if hasattr(self, "_universe_table"):
             self._populate_universe_table()
+            self._send_universe_mapping()
         if hasattr(self, "_groups_layout"):
             self._rebuild_group_panels()
         if hasattr(self, "embedded_visualizer") and self.embedded_visualizer:
@@ -1644,6 +1651,16 @@ class AutoTab(BaseTab):
                 self._engine.refresh_from_config(self.config)
             except Exception as e:
                 logger.warning(f"AutoTab: engine refresh_from_config failed: {e}", exc_info=True)
+
+    def follow_rig_edit(self) -> None:
+        """The rig changed: a running engine drives it from now on."""
+        if self._dmx_controller is None:
+            return
+        self._load_fixture_definitions()
+        self._engine.refresh_from_config(self.config)
+        self._populate_universe_table()
+        self._send_universe_mapping()
+        self._dmx_controller.update_fixtures()
 
     # -- Lazy fixture definitions -------------------------------------------
 
@@ -1784,7 +1801,9 @@ class AutoTab(BaseTab):
 
     def _refresh_input_readout(self) -> None:
         channels = self._live_input.channels if self._live_input else 1
-        self._input_value.setText(f"{self._device_label()} · {channels} CH")
+        text = f"{self._device_label()} · {channels} CH"
+        self._input_value.setText(text)
+        self._input_value.setToolTip(text)
 
     def _refresh_static_readouts(self) -> None:
         # Engine analysis window (its sliding feature window).
@@ -1842,8 +1861,10 @@ class AutoTab(BaseTab):
             self._plane_combo.blockSignals(False)
 
     def _populate_universe_table(self):
+        """One row per universe: the number set in the Setup tab, or the
+        user's own for Auto mode."""
         universes = list(self.config.universes.keys())
-        saved = self._settings.universe_mapping
+        configured = universe_mapping_from_config(self.config)
         self._universe_table.blockSignals(True)
         try:
             self._universe_table.setRowCount(len(universes))
@@ -1851,7 +1872,8 @@ class AutoTab(BaseTab):
                 uid_int = int(uid)
                 config_item = QTableWidgetItem(str(uid_int))
                 config_item.setFlags(config_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                artnet_uid = saved.get(uid_int, uid_int - 1)
+                artnet_uid = self._universe_overrides.get(
+                    uid_int, configured[uid_int])
                 artnet_item = QTableWidgetItem(str(artnet_uid))
                 self._universe_table.setItem(row, 0, config_item)
                 self._universe_table.setItem(row, 1, artnet_item)
@@ -1874,10 +1896,26 @@ class AutoTab(BaseTab):
                 return None
         return mapping
 
+    def _send_universe_mapping(self) -> None:
+        """Hand the table to a running controller, with the numbers of
+        universes that only fixtures name."""
+        table = self._get_universe_mapping()
+        if self._dmx_controller is None or table is None:
+            return
+        self._dmx_controller.set_universe_mapping(
+            {**universe_mapping_from_config(self.config), **table})
+
     def _on_universe_mapping_edited(self, _item) -> None:
+        mapping = self._get_universe_mapping()
+        if mapping is not None:
+            configured = universe_mapping_from_config(self.config)
+            for uid, wire in mapping.items():
+                if wire == configured.get(uid):
+                    self._universe_overrides.pop(uid, None)
+                else:
+                    self._universe_overrides[uid] = wire
         if self._dmx_controller is None:
             return
-        mapping = self._get_universe_mapping()
         if mapping is None:
             self.show_error(
                 QCoreApplication.translate("AutoTab", "Invalid universe mapping"),
@@ -1887,7 +1925,7 @@ class AutoTab(BaseTab):
                     "has been kept until you fix the bad row."),
             )
             return
-        self._dmx_controller.set_universe_mapping(mapping)
+        self._send_universe_mapping()
 
     # -- Start / Stop -------------------------------------------------------
 
@@ -1914,8 +1952,8 @@ class AutoTab(BaseTab):
                 QCoreApplication.translate("AutoTab", "No universes configured"),
                 QCoreApplication.translate(
                     "AutoTab",
-                    "Auto mode has nothing to send DMX to. Configure at least "
-                    "one universe in the Configuration tab before starting."),
+                    "Auto mode has nothing to send DMX to. Add at least one "
+                    "universe in the Universes tab before starting."),
             )
             return
         if not self.fixture_definitions:
@@ -2018,12 +2056,8 @@ class AutoTab(BaseTab):
                 local_dmx_callback=_feed_embedded,
                 arbiter=shared_arbiter,
             )
-            # Only override the controller's default mapping if the universe
-            # table actually has rows - an empty user mapping used to wipe
-            # the controller's default and silence every universe.
-            user_mapping = self._get_universe_mapping()
-            if user_mapping:
-                self._dmx_controller.set_universe_mapping(user_mapping)
+            self._populate_universe_table()
+            self._send_universe_mapping()
             self._dmx_controller.set_mirror_to_visualizer(
                 self._mirror_checkbox.isChecked())
             self._dmx_controller.set_engine(self._engine)
@@ -2050,9 +2084,8 @@ class AutoTab(BaseTab):
                     QCoreApplication.translate("AutoTab", "DMX output refused"),
                     QCoreApplication.translate(
                         "AutoTab",
-                        "The Show tab's timeline is playing and holds the "
-                        "DMX output. Stop timeline playback before "
-                        "starting Auto mode."),
+                        "The Timeline tab is playing and holds the DMX "
+                        "output. Stop it before starting Auto mode."),
                 )
                 self._cleanup()
                 self._resume_idle_monitoring()
@@ -2085,6 +2118,10 @@ class AutoTab(BaseTab):
                 QCoreApplication.translate("AutoTab", "An unexpected error occurred while starting:\n\n{0}\n\n"
                   "See the console for full traceback.").format(e),
             )
+
+    def stop_engine(self):
+        """Stop as the STOP button does (another project was opened)."""
+        self._on_stop()
 
     def _on_stop(self):
         if not self._is_running:
@@ -2130,6 +2167,11 @@ class AutoTab(BaseTab):
         if self._dmx_controller:
             self._dmx_controller.stop()
             self._dmx_controller = None
+            # Auto sent to its own node: hand the shared output back to
+            # the project's (a no-op when it stopped with Auto).
+            window = self.window()
+            if hasattr(window, "take_output_back"):
+                window.take_output_back()
 
         if self._bridge:
             self._bridge.stop()
@@ -2443,13 +2485,6 @@ class AutoTab(BaseTab):
         # the user's choice round-trips cleanly.
         target_plane = self._plane_combo.currentText()
 
-        # A malformed universe row makes ``_get_universe_mapping`` return
-        # None; preserve the last known-good mapping instead of persisting
-        # an empty dict that would wipe the user's setup on next launch.
-        universe_mapping = self._get_universe_mapping()
-        if universe_mapping is None:
-            universe_mapping = self._settings.universe_mapping
-
         input_host_api = (self._input_api_combo.currentText()
                           if hasattr(self, "_input_api_combo")
                           and self._input_api_combo.count()
@@ -2457,7 +2492,7 @@ class AutoTab(BaseTab):
 
         self._settings = auto_settings.AutoModeSettings(
             target_ip=self._ip_input.text().strip() or "192.168.1.151",
-            universe_mapping=universe_mapping,
+            universe_overrides=dict(self._universe_overrides),
             mirror_to_visualizer=self._mirror_checkbox.isChecked(),
             input_device_name=device_name,
             input_host_api=input_host_api,

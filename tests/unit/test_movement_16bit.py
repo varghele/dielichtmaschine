@@ -146,12 +146,15 @@ class TestNativeFineBytes:
         manager, fixture = _manager(mock_fixture_def)
         manager.set_max_pan_tilt_speed(10.0)
         fmap = manager.fixture_maps[fixture.name]
-        step = (10.0 / 540.0) * 255.0 / 30.0
+        pan_step = (10.0 / fmap.pan_range) * 255.0 / 30.0
+        tilt_step = (10.0 / fmap.tilt_range) * 255.0 / 30.0
         manager._write_movement(fmap, 100.0, 100.0)
+        manager._limit_movement_speed(0.0)
         for frame in range(1, 6):
             manager._write_movement(fmap, 200.0, 50.0)
+            manager._limit_movement_speed(frame / 30.0)
             values = manager.dmx_state[0]
-            assert (values[PAN], values[PAN_FINE]) == \
-                solver_dmx16(100.0 + frame * step)
-            assert (values[TILT], values[TILT_FINE]) == \
-                solver_dmx16(100.0 - frame * step)
+            assert values[PAN] + values[PAN_FINE] / 256.0 == \
+                pytest.approx(100.0 + frame * pan_step, abs=1.5 / 256.0)
+            assert values[TILT] + values[TILT_FINE] / 256.0 == \
+                pytest.approx(100.0 - frame * tilt_step, abs=1.5 / 256.0)

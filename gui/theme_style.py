@@ -65,6 +65,16 @@ def token_color(key: str, alpha: int = 255) -> QColor:
     return color
 
 
+def ink_on(fill) -> str:
+    """The readable text colour on a filled swatch: dark ink on light
+    fills, light ink on dark ones, by luminance. ``fill`` is a data
+    colour (QColor or "#rrggbb"); every theme shares the ink pair."""
+    c = QColor(fill)
+    luminance = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
+    tokens = active_tokens()
+    return tokens["ink_on_light" if luminance > 128 else "ink_on_dark"]
+
+
 class _ThemeRestyler(QObject):
     """Re-applies a bound builder when its widget's style changes."""
 

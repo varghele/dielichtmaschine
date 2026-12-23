@@ -148,7 +148,7 @@ class TestExportGuard:
         path = self._saved(tmp_path, complete=True,
                            completed_hash="old-hash")
         message = export_guard_message(path, "new-hash")
-        assert message and "changed AFTER" in message
+        assert message and "The project changed AFTER" in message
 
     def test_complete_and_current_is_clear(self, tmp_path):
         path = self._saved(tmp_path, complete=True,

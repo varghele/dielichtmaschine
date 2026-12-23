@@ -24,7 +24,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 - **Project files carry a schema version.** Every save (`.lms`, YAML and the
   crash-recovery autosave) now writes one extra top-level line,
-  `schema_version: 2`; apart from the dropped movement key below (see
+  `schema_version`; apart from the dropped movement key below (see
   Removed), nothing else in the saved file changes. On load,
   `config/migrations.py` runs its ordered upgrade steps from the file's
   version up to the current one. Files without the line (everything written
@@ -739,6 +739,627 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the two tabs no longer open two audio outputs at once and never pause, seek
   or re-volume each other's song; it also picks up a song's new audio file
   instead of replaying the first one it loaded.
+- **Exporting no longer moves the project's audio folder.** After Create
+  Workspace (even when cancelled) or Tools > Venue Pre-Flight, the open
+  project believed it lived in the system's temporary folder: the next
+  audio file loaded was copied there instead of next to the project, so
+  the song was silent after a reboot or on another PC. Checking a project's
+  identity for these screens now leaves the project untouched. Saved morph
+  plans and pre-flight checklists stay valid.
+- **Stepping quickly through the song selector no longer empties songs.**
+  A second key press or wheel step while a song was still opening on the
+  Shows tab stored the half-built, empty timeline in that song.
+- **Two songs can use different audio files with the same name.** Loading a
+  second `mix.wav` from another folder replaced the first one inside the
+  project, so the earlier song played the wrong audio. The second file is
+  now stored as `mix-2.wav`, in the Shows and the Structure tab. A file
+  that is already in the project is reused instead of copied again.
+- **Changes made on the Structure tab are no longer reverted by the next
+  save.** The Shows tab keeps its own copy of the open song and wrote it
+  back on every save and tab change, which wiped audio loaded (or lanes
+  generated) on the Structure tab. It now writes only what was edited there
+  and picks up what changed elsewhere; edits, and where possible the undo
+  history, are kept.
+- **A missing audio file no longer costs the song its audio reference.**
+  Opening a project without its `audiofiles` folder (or with the drive
+  unplugged) and saving it erased the open song's audio for good. The
+  reference now stays, so the song plays again once the file is back.
+- **Save As takes the audio files along.** Songs refer to their audio by
+  name inside the project's `audiofiles` folder; saving into another folder
+  now copies the files there.
+- **Timeline edits after renaming a song are saved again.** Renaming a song
+  on the Structure tab cut the Shows tab off from it: later edits looked
+  fine but never reached the file.
+- **The Structure and Shows tabs open the same song.** Picking, creating,
+  renaming or deleting a song on one tab now carries over to the other, as
+  was always intended. A running show or an armed timecode chase keeps its
+  song. AUTOGENERATE SONG on the Structure tab always works on the song
+  shown there.
+- **Importing over the open song sticks.** Import Show Structure and Import
+  Shows from Config reported success, but when the overwritten song was open
+  on the Shows tab the next save put the old timeline back.
+- **Importing a QLC+ workspace no longer endangers the open project.** The
+  import replaced the project but kept its file name, so the next Ctrl+S
+  overwrote that file with the imported rig. The import now asks before it
+  replaces a project (and says so when there are unsaved changes), and the
+  first save afterwards asks for a location.
+- **Closing the app while a song is still loading its audio no longer
+  crashes.** The window waited only for the Shows tab's file; the Structure
+  tab reads the song's audio too.
+- **A newly picked audio file is not swapped back.** On a slow machine the
+  Structure tab could finish reading a song's old file after another one was
+  loaded on the Shows tab, and put the old one back. It also finds audio
+  that a project from another PC refers to by its full path.
+- **Loading a missing audio file again works on both tabs.** When the file
+  was picked on the Structure tab, the Shows tab stayed silent until the
+  song was reopened, because the file name had not changed.
+- **Rendered videos have sound again for every song.** The render looked for
+  bundled audio only in the last import or export folder and otherwise made
+  a silent video.
+- **Stopping Auto mode no longer kills the DMX output.** With OUTPUT on, the
+  next show (or live busking) sent nothing to the rig while the button still
+  read ON, and it took two clicks to recover. The output now runs until
+  nobody needs it, goes back to the project's own Art-Net node and universe
+  numbers after Auto, and the button always shows what is really sent. While
+  Auto runs, pressing OUTPUT says that Auto is sending; the output then ends
+  with Auto. A refused Auto start no longer redirects the running show, and
+  a node or universe the output moves away from goes dark instead of holding
+  its last look.
+- **Switching OUTPUT on during a song joins the song.** The rig showed the
+  full-white idle look (or stayed dark on the Live tab) until the song was
+  paused or stopped and started again. It now shows the song from the
+  current position with the first frame, also after OUTPUT off and on. A
+  paused song gets its held look back the same way, and a song started while
+  Auto held the output is sent as soon as Auto stops.
+- **Fixtures no lane drives are dark during a song.** In SETUP and SHOW they
+  showed the full-white idle look in the middle of a playing song, also after
+  a lane was muted, soloed away or removed. From PLAY to STOP the rig now gets
+  only what the song drives, pauses included, exactly as on the LIVE tabs: a
+  lamp with no dimmer block, or no colour, at that moment is not filled up
+  with white either. While nothing plays, the idle look that keeps the rig
+  visible stays as it was. OUTPUT switched on while the song is paused shows
+  its held look as well, not full white.
+- **Removed and muted lanes let go of the rig at once.** A lane removed or
+  muted in the middle of a block kept its lights on until the show was
+  stopped, and a song without a timeline played the lanes of the song opened
+  before it.
+- **Rig edits reach the running DMX output.** Once a show had played (or
+  OUTPUT was on), a changed address, Compact and Untangle addresses, a
+  renamed fixture or a newly added fixture model did not get through: old
+  channels stayed lit and new ones dark until the app was restarted. The
+  timeline, Auto mode, the live patterns and the idle look now follow every
+  change of the patch, the models and the groups, also while playing or
+  paused, and channels that are no longer patched go dark. Typing an address
+  takes effect shortly after the last key, so 4 and 40 are not lit on the
+  way to 400. A changed Target IP takes effect with the next PLAY or OUTPUT
+  on.
+- **Deleting a universe that still has fixtures really switches them off.** The
+  question before it promised fixtures without output, but they kept their
+  light, and visiting the Fixtures tab, PLAY, saving or reopening quietly made
+  the universe again. The fixtures now go dark at once and stay dark, also
+  after the project was saved and reopened; the project file notes it in one
+  extra line, `removed_universes`, only when there is such a universe. They
+  keep their universe number and address. Add Universe brings the deleted
+  universe back before it makes a new one; the status lines of the Setup and
+  Fixtures tabs say what is without output until then. New and duplicated
+  fixtures are patched past a deleted universe, and one moved onto it stays
+  dark too. Once its fixtures are gone or the rig is replaced by an import, the
+  number is free again and gets output with the next fixture. The QLC+ export
+  contains the universe without an output.
+- **Opening another project hands the DMX output over to it.** After the first
+  PLAY the output stayed on the old project's patch until the app was
+  restarted, so the new show never reached the rig. Opening, recovering or
+  importing a project now stops the running show, Auto mode and an armed
+  timecode chase, and the old rig goes straight to dark.
+- **Opening another project switches OUTPUT off.** If DMX was being sent, the
+  button, its readout and the output are off after a project was opened,
+  recovered or imported, so a newly opened project never lights a rig by
+  itself. The status bar says why. PLAY does not send either until you switch
+  OUTPUT on again.
+- **A song without audio drives the lights after a song with audio.** The
+  timeline ran, but the rig stayed on the song's first moment until STOP,
+  and an armed timecode chase kept jumping to correct it.
+- **A song longer than its audio file plays to its end.** When the audio was
+  over, the playhead and the lights stopped there and the song never ended.
+  Playback now runs on in silence, without a jump, to the end of the song,
+  on the Shows and the Structure tab; pausing, seeking and starting after
+  the end of the audio work too.
+- **The Structure tab does not play while a timecode chase is armed.** Its
+  Play button started a song against the timecode desk. It now stays quiet
+  and the status bar asks to disarm the chase first; a song playing there
+  pauses when the chase is armed. Moving the playhead still works.
+- **Timecode chase no longer stutters late in a long MP3.** Finding a late
+  position in an MP3 can take 0.1 s and more; the chase took that for drift
+  and jumped again on every check. It now aims ahead by that time.
+- **A show that follows timecode keeps running when you leave the Shows
+  tab.** Switching to LIVE or any other tab paused the chased show, and it
+  stayed paused until the next song. If the song stops for another reason
+  while timecode is coming in (another song was picked or started, or it ran
+  out during a signal loss and the desk rolls it again), the chase starts it
+  again at the right place. Parts added on the Structure tab are part of the
+  chased song, which used to end at its old length. STOP still disarms the
+  chase, and so does closing the window.
+
+- **A morph onto half a group still lights it after saving.** A wire with a
+  spatial subset (left half, right half, front half, back half) created its
+  group, for example "PAR (left half)", without telling the fixtures. After
+  saving and opening the project the group was empty and the lanes morphed onto
+  it lit nothing. The fixtures are now members of the half as well; their first
+  group, which decides colour, orientation and export intensity, stays the
+  same. Projects saved with an empty half are repaired by morphing again.
+
+- **The first effect deleted from its context menu comes back with Ctrl+Z.**
+  Right after opening a song, "Delete Entire Effect" removed the effect for
+  good: undo had nothing to restore. The deleted effect also stayed selected,
+  and the next click on the timeline reported an error.
+
+- **Undo and redo keep working after a lane was removed and brought back.**
+  Undoing or redoing an effect edit on such a lane reported an error and left
+  the timeline showing something else than what plays and is saved. Undoing a
+  paste also always removes the pasted copy now, never the original it was
+  pasted onto. When Autogen replaces the lanes of the open song, the undo
+  history ends there, because it belongs to the lanes that are gone; appending
+  keeps it.
+- **Enter cancels an export past an open venue pre-flight.** The warning
+  "Venue pre-flight incomplete" took Enter as Continue Anyway; now it is
+  Cancel, and exporting anyway takes a click.
+- **Undoing a lane removal puts the lane back in its old place.** It came back
+  at the bottom of the timeline, and because the lower of two lanes wins where
+  they drive the same lamp, the show could look different than before. The
+  same goes for redo, also in the middle of a playing song.
+- **Undo and redo no longer change a locked song.** Ctrl+Z, the redo shortcut
+  and the Edit menu went past the lock. They now do nothing while the open song is
+  locked, and the status bar says so. The history is kept: after unlocking it
+  continues where it was.
+
+- **The Stage tab's orientation panel changes only what you edit.** Any edit
+  there, for example the height, switched off Invert pan and Invert tilt, so
+  the head ran mirrored on the rig and in the QLC+ export; ticking one of the
+  boxes did nothing at first and then hit whichever fixture was edited next.
+  The boxes now show the selected fixture's own setting and a click takes
+  effect at once. With several fixtures selected, changing the height no longer
+  overwrites their orientation, turning them no longer overwrites their
+  heights, and the invert settings stay as they are unless you click them,
+  which sets them for the whole selection. The same goes for the invert
+  settings in the Set Orientation dialog and the pre-flight.
+
+- **Corrections from the venue pre-flight stay.** Orientation and height set
+  in Tools > Venue Pre-Flight were put back to the old values by the next edit
+  on the Stage tab, which kept showing the old ones.
+
+- **The invert boxes on the Stage tab redraw at once.** After taking fixtures
+  out of a selection with different invert settings, the box of an inverted
+  head could still look unticked.
+
+- **Lighting tables with addresses like 2.101 import correctly.** The CSV
+  wizard read universe 2, address 101 as universe 1, address 2, without a
+  word. "2.101" (or "2,101") now gives both when the sheet has no universe
+  column, or when that column says the same. Anything else with a fraction,
+  such as "2.1", is listed as a row error instead of being rounded.
+
+- **Effect blocks without content keep their time and name.** In a project
+  where no effect had any dimmer, colour, movement or special content yet,
+  every effect came back at 0 to 4 seconds without a name. The files were
+  saved correctly, so a project that has not been saved again since opens
+  with the right times.
+
+- **Duplicate and the JSON fixture list keep the invert settings.** A
+  duplicated moving head lost Invert pan and Invert tilt, its stage layer, its
+  truss and its calibration; it is a full copy now, with its own name and
+  address. The JSON fixture list carries the invert settings and the
+  calibration too; older lists import as before.
+
+- **Deleting a song no longer takes another song's audio.** When two songs
+  used the same file, deleting one left the other silent. The file now stays
+  as long as any song uses it, also a song of another project file in the
+  same folder (such as the original after Save As), and it goes when you save
+  instead of at once, so closing without saving leaves the project as it was.
+  Files outside the project's `audiofiles` folder are never deleted.
+
+- **Imported songs bring their own audio.** File > Import Shows from Config
+  attached the open project's file when it had the same name as the imported
+  song's (`track.wav` in both), so the song played the wrong track. The
+  imported file is now copied under a free name (`track-2.wav`) and the result
+  message says so. With "Copy audio files" switched off, or while the open
+  project has never been saved, the song refers to the original file in the
+  other project; importing into an unsaved project used to lose the audio.
+- **Import Shows from Config lists .lms projects.** The file dialog offered
+  only .yaml and .yml.
+
+- **Max export intensity stays set.** The value per group from the QLC+ export
+  dialog was put back to 255 by every save, export and group edit. It is kept
+  now, and `lichtmaschine export` on the command line uses it too. If you set
+  such a value and it was lost, set it once more. Exports of projects that
+  never set it do not change (the demo rigs and shows are byte-identical).
+- **Opening another project no longer mixes in the previous one's groups.** A
+  group with the same name took over the colour of the project that was open
+  before, and empty groups made there appeared in the new project; saving
+  wrote both into its file. Empty groups that belong to the project now stay
+  when it is saved, until you delete them, and Import Fixture List keeps them
+  when adding to the rig. A group colour in an imported JSON rig is used, also
+  when the replaced rig had a group of that name.
+
+- **Fixtures with the same name no longer overwrite each other.** Saving put
+  the first one at the last one's position, height, angles and layer, and on
+  the native output and in the 3D view only one of them got light. Each keeps
+  its own values now; names are not changed. Projects already saved with the
+  wrong positions need them set once more.
+- **A renamed fixture stays connected to the Stage plan.** Moving it there
+  right after the rename was lost on save. It also keeps its place in its
+  groups' order, and its light: during playback it went dark while the new
+  name was typed.
+
+- **Renaming a mark takes the movements along.** Blocks in every song, copied
+  blocks, blocks that undo brings back and a position staged in the Live tab
+  now follow the new name; the movers used to fall back to the pan and tilt
+  stored in the block. Deleting a mark that songs still aim at asks first.
+  Scenes in the scene library are shared between projects and keep the name
+  they were saved with.
+- **Renaming a stage layer takes its truss along.** A fixture dropped on the
+  truss gets the layer and its height again. Removing a layer also clears it
+  from trusses and other stage elements.
+
+- **No outdated recovery offer after a save.** Saving in the moment an
+  autosave was being written left the older state behind as "newer changes".
+  Recovered work of a project that was never saved is also not offered a
+  second time once it is saved. A save clears only its own project's
+  recovery file: unsaved work in one project used to lose its backup when
+  you opened another project and saved that one.
+
+- **Opening a project no longer marks it as changed.** The asterisk appeared
+  at once and an autosave file was written, so the next open offered to
+  recover changes nobody had made. What a file leaves out (group colours,
+  group order, missing universes) is filled in while opening instead of on
+  the first visit to the Fixtures tab. An old song whose effects are converted
+  to a timeline still counts as a change.
+
+- **DMX goes out on the ArtNet universe number you set.** On the Setup tab
+  only the Target IP had an effect: the "Universe (0-based)" and "Net"
+  fields were ignored and universe 1 was always sent as 0, universe 2 as 1
+  and so on. The number now counts for the timeline, Live, Auto mode, the
+  venue pre-flight and the visualizer. "Net" is the ArtNet subnet: each one
+  counts 16 universes. Projects with the numbers the app filled in send
+  exactly what they sent before (those numbers are corrected when the file
+  is opened); a number you typed yourself takes effect now. If two universes
+  have the same number, the second keeps the one it was sent as so far, and
+  Help > Warnings says so. Auto mode's universe table starts from the Setup
+  tab and remembers only the numbers you change there. A pre-flight of a
+  venue file sends to the Target IP and universe numbers of that file. The
+  standalone visualizer on this computer keeps showing the output while Auto
+  mode or a pre-flight sends other numbers to the node, and follows a number
+  you typed when you leave the Setup tab. The QLC+ export is unchanged.
+
+- **The Shows tab's 3D preview follows the output again after Auto mode.**
+  It stood still from Auto's start until the next PLAY.
+
+- **LED bars keep their colour when a dimmer block ends before the colour
+  block.** On bars without a master dimmer the colour stayed scaled by the
+  dimmer effect's last frame: black after a strobe, a frozen gradient after
+  a waterfall, and different after a seek.
+
+- **Auto mode's movement speed limit is the real maximum.** Heads panned
+  about 1.5 times faster than set, and tilted slower than set on heads with
+  a small tilt range. The limit now follows the clock and each head's own
+  pan and tilt range, and also holds when a head goes to its centre between
+  two movements. If you had set it by eye, pan now looks slower at the same
+  number.
+
+- **The timecode chase follows setlist edits while it is armed.** Start
+  times, song names, new parts and removed or added songs only counted after
+  arming again: a moved song still fired at its old time and a renamed one
+  did not start. Edits count at once now, except for the song that is
+  running: it plays on in the window it was started in, and its own new
+  start time counts the next time the timecode gets there.
+
+- **Running movement shapes follow the stage plan.** A shape started on the
+  Live tab kept circling the old spot when its mark, the stage element or
+  the fixture was moved on the Stage tab afterwards. It moves along now,
+  without starting over.
+
+- **SOLO works.** The S button of a lane was saved but nothing listened to
+  it. Now only the soloed lanes play, in playback, in the rendered video and
+  in the QLC+ export, where the other lanes arrive as muted tracks. A lane
+  with both M and S pressed stays silent. Check your songs for an S that was
+  left on: it takes effect now. Exports of projects without a soloed lane do
+  not change (5 of 5 demo rigs and 5 of 5 demo shows are identical).
+
+- **The 3D views follow the patch.** After a change of address, universe or
+  mode a fixture stayed dark in the 3D previews, or showed another fixture's
+  channels, until it was moved on the stage. It follows at once now, and the
+  standalone visualizer gets edits from the Fixtures tab without a detour
+  over the Stage tab.
+
+- **The standalone visualizer shows the open project.** After opening
+  another project the viewer could keep the old rig: always when the feed
+  had been stopped in between, and also for projects without songs.
+
+- **New groups can be busked at once.** A group made on the Fixtures tab had
+  no SELECT tile and no submaster on the Live tab until the project was
+  opened again, and fixture counts and colours stayed old. The other groups
+  keep their submaster levels.
+
+- **Autogenerate keeps every section inside its own time.** In 6/8 and 7/8
+  the generated blocks were twice as long as the section and ran over the
+  next one, in 2/2 they stopped halfway, and in a part with a gradual tempo
+  change they overran the next section or left a dark gap at the end. Phrases
+  now start and end on the song's real bar lines. Songs in 4/4 and 3/4 at a
+  fixed tempo generate exactly as before.
+
+- **Autogenerate treats a repeated section name as its own section.** In a
+  song structured Verse, Chorus, Verse, Chorus the later sections got the
+  energy, effects and movement of the first ones, so a loud second verse
+  stayed as dark as a quiet first one, and the generation report and the
+  Structure tab's audio analysis showed the first section's values. Songs
+  with unique section names generate exactly as before.
+
+- **Autogenerate says what is missing when the groups are empty.** With no
+  fixture in any group it showed "not enough values to unpack"; now it asks
+  you to check the fixture groups and the song structure. A part whose name
+  was cleared no longer stops it with "list index out of range".
+
+- **A second QLC+ export follows the changed stage.** Movements aimed at a
+  stage plane (for example Back) kept the pan and tilt values of the first
+  export until the project was opened again, even after the stage size or a
+  fixture height had changed. Every export now works from the current stage.
+  Single exports do not change (5 of 5 demo rigs and 5 of 5 demo shows are
+  identical).
+
+- **Exporting no longer marks the project as changed.** The asterisk and a
+  later recovery offer appeared after an export although nothing had been
+  edited.
+
+- **A song named PAUSE survives the export.** In older project files with the
+  automatic pause show switched on, exporting replaced a song of that name
+  and removed it from the project. The generated show now lives only in the
+  workspace, under a free name such as "PAUSE (2)", and its MIDI trigger is
+  patched in the first export already. Projects without the pause show export
+  as before (5 of 5 demo rigs and 5 of 5 demo shows are identical).
+
+- **Long strobes strobe in the QLC+ export.** A sequence had at most 512
+  steps, so a strobe or another fast effect in one long block exported as
+  steady light (strobe speed 4 from 32 s on), and long movements jumped twice
+  a second. Blocks that would need more steps now export one exact repeat
+  that QLC+ loops for the length of the block, which also keeps the file
+  small; blocks that never repeat (sparkle, random stroke, colour changes
+  along the way) get all the steps they need, so a workspace with minutes of
+  those in one block grows.
+
+- **Exported strobes flash evenly at every tempo.** The export timed their
+  steps by the song's tempo although a strobe runs at its own rate, so away
+  from 120 BPM flashes came out uneven and below it some were lost. This
+  changes the export of songs with strobe blocks (2 of 5 demo shows, only
+  their strobe sequences; the 5 demo rigs are identical).
+
+- **Exported blocks change when their parts do.** Inside one effect, a second
+  colour under a static dimmer was missing from the QLC+ export and came late
+  under slow dimmer effects, a short movement in a long effect moved in coarse
+  jumps, and an effect that starts between two milliseconds (common away from
+  120 BPM) began with one dark step. Steps now begin where a block begins or
+  ends, and a movement is as smooth as in an effect of its own length. The 5
+  demo rigs and 5 demo shows export as before: their effects have one block
+  per row, as long as the effect.
+
+- **Master effects and scenes in the QLC+ export handle fixtures in two
+  groups.** A fixture that is also in a second group was written twice, with
+  two different values: Ping Pong and Random Stroke skipped it and chased a
+  position that did not exist, and scenes such as Fire gave it the colour of
+  its last group. It now counts once, with its first group; the same goes for
+  the automatic pause show of older project files. Rigs without
+  shared fixtures export as before (5 of 5 demo rigs and 5 of 5 demo shows
+  are identical).
+
+- **The master buttons of the exported Virtual Console light every fixture.**
+  Master colours, scenes, Party, Pulse and Sparkle opened the dimmer only on
+  fixtures whose definition calls it a plain dimmer; heads and washes with a
+  "master dimmer" channel stayed dark. They now light like the colour buttons
+  of their group. Fixtures with a colour wheel show the closest colour of
+  their own wheel: Amber gave Yellow on the Hero Spot 60, and scenes left it
+  on white. This changes every export with master presets (5 of 5 demo rigs
+  and 5 of 5 demo shows, only in the master functions; 35 of them in each).
+
+- **SNAP off places effects freely.** With the SNAP chip switched off, moving,
+  trimming, resizing and drawing an effect or one of its blocks still jumped
+  to the beat grid. They now end where the mouse is.
+
+- **Lanes stay aligned when their targets change.** Giving a lane targets with
+  more or fewer kinds of blocks (dimmer, colour, movement, special) shifted the
+  timelines of all lanes below against their headers, and the lane's effects
+  kept their old height, so the new rows could not be seen or clicked until the
+  song was opened again. The same happened when fixtures of another kind joined
+  the lane's group.
+
+- **Part edits on the Structure tab reach the Shows tab at once.** Adding,
+  deleting or moving a part, or changing its bars, tempo or signature, left the
+  ruler, the length and the beat grid of the open song on the Shows tab as they
+  were, and playback stopped at the old end, until the song was opened again.
+  Lanes, undo history and a running show stay as they are. A song that the
+  timecode chase is playing keeps its old length until it is started again.
+
+- **Shift+click on an effect no longer hides a copy on top of it.** The copy
+  sat exactly over the original and kept playing after the original was moved
+  or deleted; the click also replaced what you had copied. Shift+drag copies
+  as before. If an effect still plays after you delete it, there is such a copy
+  underneath: delete it as well.
+
+- **Copied effects go back to the lane they came from.** With two lanes of the
+  same name, copy and paste put every effect on the last of them. Ctrl+V after
+  "Copy Effect" always pasted onto the first lane. Both now use the lane the
+  effects were copied from. Paste in the menu of a lane puts effects copied
+  from one lane there, also after Ctrl+C; effects copied from several lanes
+  keep their lanes. Ctrl+V can be undone now, and a new lane gets a number no
+  other lane has.
+
+- **OK in the colour dialog changes only what you changed.** On a lane that
+  targets single fixtures, or groups of which only a later one has a colour
+  wheel, the dialog did not offer the wheel, and pressing OK turned a wheel
+  colour into RGB. The wheel is offered there now. OK without a change leaves
+  the block as it is, also a slot the lane's fixtures do not have (the slot
+  list is empty then), and it no longer marks the effect as edited by hand,
+  which a morph would have reported.
+
+- **Save as Riff keeps all settings of an effect.** A saved riff lost the
+  direction, the chase scope, the build portion and the per-fixture phase of
+  its dimmer blocks, the palette role of its colours, and the mark, plane or
+  point its movements aim at. Riffs saved before play as they did; save them
+  again to add what is missing. In a project without the mark or plane, a
+  movement uses its stored point, or its pan and tilt. Saving also works when
+  the library has no riff yet.
+
+- **Fractions can be typed in the effect dialogs.** 22.5 degrees of phase
+  offset jumped back to 22 and a strobe of 2.25 Hz to 2.2 Hz. The same was
+  wrong for pan, tilt and the gobo and prism rotation; the rotations also lost
+  their fraction when the dialog was opened again. The movement preview follows
+  the typed value.
+
+- **OK in the other effect dialogs changes only what you changed, too.**
+  Opening the dimmer dialog on an upward waterfall or a fade out and pressing
+  OK turned the direction around, the movement dialog dropped a target mark or
+  plane the project does not have, showed the stored speed value as 0 and
+  saved that, and all of them rounded values they show without their fraction.
+  Such a target is listed in the movement dialog now.
+
+- **Enter presses the right button in every dialog.** On opening, Enter
+  pressed "Select All" in the render dialog, "Copy to clipboard" in Warnings
+  and Diagnostics, a palette mode in the generator, and DRIVE in the Venue
+  Pre-Flight, which moves the rig. It presses Render, Close, GENERATE and
+  Close now. DRIVE takes a click or the space bar, never Enter, even when it
+  has the focus. In Set Orientation Enter set the mounting to Hanging, also
+  after typing an angle; it is Apply now. In the generator Enter could be
+  CANCEL after Tab had passed over that button; it stays GENERATE.
+
+- **The INVERT boxes on the Stage tab are off while nothing is selected**,
+  like every other field of the orientation panel.
+
+- **MORPH... on the Stage tab works.** The button was greyed out and said
+  that morphing had not arrived yet; it opens the same screen as Tools >
+  Morph to Venue now.
+
+- **The PLACE MARK tooltip describes what the button does.** It still said
+  that a click points the selected movement block at the spot; a click drops
+  a mark, and Shift keeps placing.
+
+- **The project file is called "project" everywhere.** The File menu said
+  "Save Configuration" and opened a dialog titled "Save Project"; other
+  messages said "config" or "config.yaml". It is Save Project, Save Project
+  As... and Open Project... now, and all messages and their German texts
+  follow. So do the messages of the morph report and of the pre-flight check
+  before an export.
+
+- **A song is called a song.** Dialogs, menus and tooltips still said "show"
+  for one song of the setlist: "No Show Selected", "Import Show
+  Structure...", "Shows to Render", the song picker on the LIVE tab, the
+  song buttons in the QLC+ export options. "Show" is the whole setlist now.
+
+- **Messages name tabs and controls that exist.** They sent you to a
+  "Configuration tab" (it is Universes), a "Shows tab" and a "Show tab's
+  timeline" (Timeline), a "Visualizer Server" switch (OPEN next to
+  VISUALIZER in the top bar) and an "AIM click" on the Stage tab, which was
+  removed.
+
+- **One spelling and one label per action.** "Color", "center" and
+  "Analyzed" are "Colour", "centre" and "Analysed" like the text around
+  them. The buttons that generate a song, pop out the 3D view, copy to the
+  clipboard, refresh the devices or select all or none carry the same words
+  everywhere, and buttons in dialogs use sentence case. A fixture, a
+  universe, a part or a palette role is deleted, not "removed" in one place
+  and "deleted" in the next.
+
+- **The movement dialog's "Position and Preview" box shows its name.** The
+  "&" in it was read as a shortcut mark and drawn as an underline.
+
+- **The LIVE tab no longer crushes its controls on a small window.** Below
+  about 1000 pixels of height the SIZE buttons S, M and L were blank
+  slivers, and at 720 pixels the colour swatches, position palettes and
+  movement shapes covered each other. The colour and position columns scroll
+  now, like the intensity and effect columns.
+
+- **Every disabled button and check box looks disabled.** In most styles a
+  button that could not be used looked exactly like one that could: PLAY
+  without songs, + LANE on a locked song, INSPECTOR before a generation.
+  They all go flat and grey now, in both themes.
+
+- **The quick colour presets show what they set.** White was a black button,
+  and Yellow, Lime and Cyan had white text nobody could read. The colour
+  button of a song part uses the same readable text now, and has square
+  corners like everything else.
+
+- **Headlines use the condensed typeface they were designed with.** Song and
+  part names, inspector titles, group names and the palette names on the
+  LIVE tab came out in the normal text font.
+
+- **Capital-letter buttons that sit side by side share one typeface.**
+  MORPH... and EXPORT RIDER PDF on the Stage tab, START and STOP ENGINE on
+  the Auto tab, and LOCK and DELETE on the Structure tab match their
+  neighbours now. DELETE and LOCK no longer lose the edge of their first
+  letter, FILL NOW has its full width back, and PLACE MARK, INSPECTOR and
+  LOCK show when they are switched on. The +90 buttons on the Stage tab turn
+  grey when nothing is selected.
+
+- **The same action looks the same on every tab.** POP OUT is the
+  same plain header button on the Stage, Timeline and Auto tabs, and every
+  delete button in a panel is outlined in red. Filled red is left for STOP.
+
+- **LIVE shows whole buttons on a small screen.** At 1280x720 the second
+  column of the INTENSITY FX, EFFECTS and SCENES pools was cut off. They
+  show one column there now and two where there is room, and the small notes
+  beside the titles are only shown when they fit.
+
+- **LIVE stays usable while a lot is running on a small screen.** At
+  1280x720 a few playbacks or queued items covered each other and pressed
+  QUEUE and STROBE to a line. The two lists scroll now, and the buttons keep
+  their size.
+
+- **Yes, No, Save and Qt's other button texts are German in the German
+  app.** They come from Qt's own catalog, which is installed and packaged
+  now.
+
+- **The venue pre-flight is German in the German app.** The steps of the
+  checklist and the warning before an export with open steps were English.
+  The report of a morph stays English.
+
+- **Nothing is cut off at 1280x720, in English and German.** The song's
+  tempo, bars and duration are under its name on the Structure tab, where
+  the duration used to be cut off, and RENAME SONG is RENAME. The 1/16 grid
+  button on the Timeline tab stays whole when a swing is set. In German, and
+  with long audio device names, the window was wider than the screen. The
+  group rows of the Auto tab no longer run out of their panel in German.
+
+- **Dialogs do not squeeze their fields.** The options of the QLC+ workspace
+  export scroll when the screen is too small for them (in German the number
+  fields were cut in half), and OK and Cancel stay in view. The RGB / WHEEL
+  switch of the colour dialog shows its whole text.
+
+- **Delete and Remove mean different things.** What is destroyed is deleted
+  (a stage layer, a stage element, a lane); Remove is left for taking
+  something out of a list or a group.
+
+- **Button colours have one meaning.** On the main tabs, green is PLAY,
+  filled red is STOP, and the filled orange button is the main action of the
+  tab. + LANE is a normal outlined button now, the x that deletes a lane is
+  outlined in red like every other delete button and has a tooltip, and the
+  AUTO button of the input gain no longer competes with FILL NOW.
+
+- **TAP is big enough to hit in time.** The button that takes the tempo from
+  your taps is at least 64 x 36 pixels on AUTO and LIVE. It was about half as
+  wide.
+
+- **The button that confirms a dialog is always the accent-coloured one.**
+  It was plain in many dialogs and green in the render dialog. The buttons
+  of the orientation dialog are in the same order as everywhere else.
+  In German the second button now says "Abbrechen"; it said "Cancel" in
+  nearly every dialog.
+
+- **Drop-downs, number fields and check boxes show their usual marks.**
+  Drop-downs and number fields have arrows, a ticked box has a tick, and a
+  box that is only partly on (several fixtures that disagree, or a group
+  with some of its fixtures picked) shows a dash instead of looking empty.
+  Radio buttons are round. The same boxes appear in lists. The angle fields
+  of the orientation panel are wide enough for their value.
+
+- **The 3D views are right on a scaled display.** At 150 or 200 percent
+  display scaling the orientation preview was small in the lower left corner
+  and its rings could not be grabbed where they were drawn, and the main 3D
+  view was blurred with its axis cross in the middle of the stage.
 
 ### Removed
 
@@ -775,7 +1396,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   default) and shown in the movement dialog, but no playback or export code
   ever read it; overlapping movement blocks now crossfade (v1.7), which is
   what blending between positions means. Saves no longer write the key: schema
-  step 1 -> 2 (`config/migrations.py`) drops it from older project files on
+  step 2 -> 3 (`config/migrations.py`) drops it from older project files on
   load. A re-save loses those lines and bumps `schema_version`; where two
   movement templates differed only in this option, they now merge into
   one, so the block table can shrink too. Riff files that carry it still load, and a riff re-saved from the app

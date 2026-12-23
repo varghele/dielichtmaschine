@@ -138,8 +138,8 @@ the live engine).
 `SetlistTimecodeRunner(config, transport, clock)` - the policy layer.
 `transport` is a small adapter protocol implemented by the shell
 (`load_song(name)`, `play_at(seconds)`, `seek(seconds)`, `stop()`,
-`position() -> float`), so the runner is testable against a fake and
-never imports Qt.
+`position() -> float`, `playing_song() -> name or None`), so the runner is
+testable against a fake and never imports Qt.
 
 Resolution: entries with `trigger.mode == "smpte"` and a valid
 timecode, sorted by start. Song windows are `[start, start +
@@ -165,6 +165,10 @@ change:
   frames) does nothing, larger drift issues one `seek`. No varispeed
   in v1 - jump-resync is what most lighting consoles do and the 44 Hz
   DMX render never interpolates across more than one frame anyway.
+- **Resume** (2026-12-23): same entry, but the transport is not
+  playing that song -> `load_song`, `play_at(T - start)`, unless less than 0.25 s
+  of the song is left. Leaving the Shows tab does not pause a chased
+  show in the first place.
 - **Jump** (chase reports one): re-resolve from scratch - a desk
   locate lands wherever it lands.
 - **Signal loss**: FREEWHEEL keeps playing on the extrapolated clock;

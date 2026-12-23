@@ -45,6 +45,7 @@ def _ui_files():
             for name in filenames:
                 if name.endswith(".py"):
                     yield os.path.join(dirpath, name)
+    yield os.path.join(ROOT, "utils", "morph", "preflight.py")
 
 
 def _is_qt_translate(func) -> bool:
@@ -386,3 +387,33 @@ def test_remove_universe_confirmation_agrees_with_the_count_in_german(
     assert ConfigurationTab._confirm_remove_with_fixtures(None, 2, count) is False
     assert asked["text"].startswith(expected)
     assert "{" not in asked["text"]
+
+
+def test_the_preflight_checklist_is_german(german, qapp):
+    """Its texts are built in utils/morph, which the command line uses
+    without Qt; the dialog showed them in English."""
+    from tests.unit.test_preflight_dialog import _config
+    from gui.dialogs.preflight_dialog import PreflightDialog
+    dialog = PreflightDialog(_config())
+    try:
+        assert dialog.item_list.count() >= 5
+        for row, item in enumerate(dialog.checklist.items):
+            dialog.select_item(row)
+            title, instruction = item.texts()          # English
+            assert item.title == title                 # what is saved
+            assert title not in dialog.item_list.item(row).text()
+            assert title not in dialog.title_label.text()
+            shown = dialog.instruction_label.text()
+            assert shown and shown != instruction
+            assert (item.group or "") in dialog.title_label.text()
+            assert "{" not in shown + dialog.title_label.text()
+    finally:
+        dialog.done(0)
+        dialog.deleteLater()
+
+
+def test_an_item_this_version_does_not_know_keeps_its_saved_texts():
+    from utils.morph.preflight import PreflightItem
+    for kind in ("new_kind", "spot_verify"):   # the second lacks its spot
+        item = PreflightItem("x", kind, "G", "Saved title", "Saved text")
+        assert item.texts(str.upper) == ("Saved title", "Saved text")

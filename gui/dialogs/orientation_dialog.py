@@ -12,7 +12,7 @@ import numpy as np
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGridLayout,
     QGroupBox, QLabel, QDoubleSpinBox, QPushButton,
-    QCheckBox, QWidget, QSizePolicy
+    QCheckBox, QDialogButtonBox, QWidget, QSizePolicy
 )
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 from PyQt6.QtGui import QSurfaceFormat
@@ -20,7 +20,8 @@ from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer, pyqtSi
 
 from utils.fixture_capabilities import Chassis, chassis_from_legacy_type
 from utils.geometry import GeometryBuilder
-from gui.theme_style import bind_style, unbind_style
+from gui.dialog_buttons import dialog_buttons
+from gui.theme_style import bind_style
 from utils.orientation import MOUNTING_PRESET_ANGLES
 
 logger = logging.getLogger(__name__)
@@ -1384,7 +1385,9 @@ class OrientationPreviewWidget(QOpenGLWidget):
         qt_fbo_id = self.defaultFramebufferObject()
         self.ctx.fbo = self.ctx.detect_framebuffer(qt_fbo_id)
         self.ctx.fbo.use()
-        self.ctx.viewport = (0, 0, self.width(), self.height())
+        # Framebuffer pixels, not logical ones (docs/gl-gotchas.md #5).
+        size = self.size() * self.devicePixelRatioF()
+        self.ctx.viewport = (0, 0, size.width(), size.height())
 
         # Clear
         self.ctx.fbo.clear(0.15, 0.15, 0.18, 1.0)
@@ -2019,6 +2022,7 @@ class OrientationPanel(QWidget):
         super().__init__(parent)
         self.fixtures = fixtures
         self.config = config
+        self._changed_fields: set = set()
 
         self._setup_ui()
         self._connect_signals()
@@ -2125,28 +2129,25 @@ class OrientationPanel(QWidget):
             adjust_layout.addWidget(label, row_index, 0)
             # Cap width tightly: the spinbox min-size-hint (arrows + suffix)
             # otherwise drives this group past the two-column budget for the
-            # Stage tab's right inspector. 64px still shows "-180°".
-            spin.setMaximumWidth(64)
+            # Stage tab's right inspector. 86px still shows "-180.00°".
+            spin.setMaximumWidth(86)
             spin.setMinimumWidth(1)
             adjust_layout.addWidget(spin, row_index, 1)
             if rotate_btn is not None:
-                # Override the theme's default 6px/14px button padding so the
-                # +90° text fits inside the narrow button without clipping.
                 rotate_btn.setMinimumWidth(1)
                 rotate_btn.setMaximumWidth(46)
-                # The button's sheet is token-bound: extend the builder,
-                # or a theme switch would rebuild it without the padding.
-                build = unbind_style(rotate_btn)
-                bind_style(rotate_btn, lambda t, b=build: (
-                    (b(t) if b else "") + " padding: 4px 2px;"))
                 adjust_layout.addWidget(rotate_btn, row_index, 2)
 
         # Axis colours match the 3D gizmo rings (shared tokens). Bound,
         # not baked: the panel also lives in the Stage tab inspector.
+        # The tight padding makes the +90° text fit the narrow button.
         def axis_button_style(axis):
-            return lambda t: (f"background-color: {t['axis_' + axis]};"
-                              f" color: {t['on_function']}; font-weight: bold; "
-                              "padding: 4px 6px;")
+            return lambda t: (
+                f"QPushButton {{ background-color: {t['axis_' + axis]};"
+                f" color: {t['on_function']}; font-weight: bold;"
+                " padding: 4px 2px; }"
+                " QPushButton:disabled { background-color: transparent;"
+                f" color: {t['text_disabled']}; }}")
 
         # Yaw
         self.yaw_spin = QDoubleSpinBox()
@@ -2235,26 +2236,56 @@ class OrientationPanel(QWidget):
                 "opposite to every calculated aim. The 3D preview is "
                 "unaffected."))
             gd_layout.addWidget(box)
-        first = self._first_config_fixture()
-        if first is not None:
-            self.invert_pan_checkbox.setChecked(
-                getattr(first, "invert_pan", False))
-            self.invert_tilt_checkbox.setChecked(
-                getattr(first, "invert_tilt", False))
+        self._load_invert_flags()
 
         layout.addWidget(group_defaults_group)
 
-    def _first_config_fixture(self):
-        """The config Fixture behind the first selected item, for
-        initializing per-fixture flags."""
-        if not self.fixtures or self.config is None:
-            return None
-        name = getattr(self.fixtures[0], "fixture_name",
-                       getattr(self.fixtures[0], "name", None))
-        for fixture in getattr(self.config, "fixtures", []):
-            if fixture.name == name:
-                return fixture
-        return None
+    def _config_fixture(self, fx):
+        """The config's Fixture behind a selected item: the one it
+        carries, else (bare adapters) looked up by name."""
+        fixture = getattr(fx, "fixture", None)
+        if fixture is not None:
+            return fixture
+        name = getattr(fx, "fixture_name", None) or getattr(fx, "name", None)
+        return next((f for f in getattr(self.config, "fixtures", [])
+                     if name and f.name == name), None)
+
+    def _load_invert_flags(self) -> None:
+        """Show the selection's invert flags; fixtures that disagree
+        show as partially checked, and a click then ticks it for all."""
+        selected = [cf for cf in map(self._config_fixture, self.fixtures)
+                    if cf is not None]
+        for flag, box in (("invert_pan", self.invert_pan_checkbox),
+                          ("invert_tilt", self.invert_tilt_checkbox)):
+            states = {bool(getattr(f, flag, False)) for f in selected}
+            box.setTristate(False)
+            # Not setChecked: a partially checked box counts as checked,
+            # so setChecked(True) would not repaint it.
+            if len(states) > 1:
+                box.setCheckState(Qt.CheckState.PartiallyChecked)
+            elif states == {True}:
+                box.setCheckState(Qt.CheckState.Checked)
+            else:
+                box.setCheckState(Qt.CheckState.Unchecked)
+
+    def _on_invert_clicked(self, flag: str, box: QCheckBox) -> None:
+        if not self.fixtures:
+            self._load_invert_flags()      # nothing to write it to
+            return
+        box.setTristate(False)             # the next click unticks again
+        self._mark_changed(flag)
+
+    def _mark_changed(self, *fields: str) -> None:
+        """The user changed these fields: note them, tell the embedder."""
+        self._changed_fields.update(fields)
+        self.values_changed.emit()
+
+    def take_changed_fields(self) -> set:
+        """The fields the user changed since the selection was loaded or
+        this was last called: "orientation" (mounting, yaw, pitch and roll
+        are one pose), "z_height", "invert_pan", "invert_tilt"."""
+        fields, self._changed_fields = self._changed_fields, set()
+        return fields
 
     @staticmethod
     def _format_info_text(fixtures: list) -> str:
@@ -2277,14 +2308,9 @@ class OrientationPanel(QWidget):
         for fx in fixtures:
             group_name = getattr(fx, "group", None)
             if not group_name and self.config is not None:
-                fx_name = getattr(fx, "fixture_name", None) or getattr(fx, "name", None)
-                if fx_name:
-                    cf = next(
-                        (cf for cf in self.config.fixtures if cf.name == fx_name),
-                        None,
-                    )
-                    if cf is not None and cf.groups:
-                        group_name = cf.groups[0]
+                cf = self._config_fixture(fx)
+                if cf is not None and cf.groups:
+                    group_name = cf.groups[0]
             if group_name:
                 groups.add(group_name)
 
@@ -2312,6 +2338,8 @@ class OrientationPanel(QWidget):
         self.info_label.setText(self._format_info_text(fixtures))
         self._refresh_apply_to_group(fixtures)
         self._set_inputs_enabled(bool(fixtures))
+        self._changed_fields = set()
+        self._load_invert_flags()
         if fixtures:
             self._load_initial_values()
 
@@ -2329,6 +2357,8 @@ class OrientationPanel(QWidget):
             btn.setEnabled(enabled)
         for btn in self.preset_buttons.values():
             btn.setEnabled(enabled)
+        for box in (self.invert_pan_checkbox, self.invert_tilt_checkbox):
+            box.setEnabled(enabled)
         if hasattr(self, "preview_widget") and self.preview_widget is not None:
             # Disabling the QOpenGLWidget greys it out and stops mouse interaction.
             self.preview_widget.setEnabled(enabled)
@@ -2346,7 +2376,8 @@ class OrientationPanel(QWidget):
         self.roll_spin.valueChanged.connect(self._on_values_changed)
         # Z-height edits don't reshape the gimbal, but inline embedders need
         # to know when the value changed so they can write it back.
-        self.z_spin.valueChanged.connect(lambda _v: self.values_changed.emit())
+        self.z_spin.valueChanged.connect(
+            lambda _v: self._mark_changed("z_height"))
 
         # Ticking "apply to group default" must take effect immediately in
         # the inline (Stage tab) path, which acts on values_changed. Without
@@ -2355,8 +2386,16 @@ class OrientationPanel(QWidget):
         # `clicked` (not `toggled`): fire only on real user interaction, so
         # the programmatic setChecked(False) that runs while re-binding the
         # panel to a new selection does not spuriously re-apply values.
+        # Ticking it applies the shown pose and height as a whole.
         self.apply_to_group_checkbox.clicked.connect(
-            lambda _checked: self.values_changed.emit())
+            lambda checked: self._mark_changed(
+                *(("orientation", "z_height") if checked else ())))
+        self.invert_pan_checkbox.clicked.connect(
+            lambda _checked: self._on_invert_clicked(
+                "invert_pan", self.invert_pan_checkbox))
+        self.invert_tilt_checkbox.clicked.connect(
+            lambda _checked: self._on_invert_clicked(
+                "invert_tilt", self.invert_tilt_checkbox))
 
         # Connect preview widget's ring drag signal to update spin boxes
         self.preview_widget.orientation_changed.connect(self._on_preview_orientation_changed)
@@ -2380,7 +2419,7 @@ class OrientationPanel(QWidget):
         matched_preset = self._find_matching_preset(yaw, pitch, roll)
         self._update_preset_selection(matched_preset)
 
-        self.values_changed.emit()
+        self._mark_changed("orientation")
 
     def _load_initial_values(self):
         """Load initial values from the first fixture."""
@@ -2472,7 +2511,7 @@ class OrientationPanel(QWidget):
         # Update preview with absolute values
         self.preview_widget.set_orientation(preset_id, yaw, pitch, roll)
 
-        self.values_changed.emit()
+        self._mark_changed("orientation")
 
     def _update_preset_selection(self, preset_id: str):
         """Update preset button checked states."""
@@ -2492,7 +2531,7 @@ class OrientationPanel(QWidget):
         # Update preview with absolute values
         self.preview_widget.set_orientation(matched_preset, yaw, pitch, roll)
 
-        self.values_changed.emit()
+        self._mark_changed("orientation")
 
     def _find_matching_preset(self, yaw: float, pitch: float, roll: float) -> str:
         """Find which preset matches the given values, or 'custom' if none match."""
@@ -2538,17 +2577,22 @@ class OrientationPanel(QWidget):
         return 'hanging'
 
     def get_orientation_values(self) -> dict:
-        """Get all orientation values as a dictionary."""
-        return {
+        """The panel's values. The invert flags are in it only when the
+        user changed them: the fixtures may differ, and an untouched box
+        must not level them."""
+        values = {
             'mounting': self.get_selected_mounting(),
             'yaw': self.yaw_spin.value(),
             'pitch': self.pitch_spin.value(),
             'roll': self.roll_spin.value(),
             'z_height': self.z_spin.value(),
             'apply_to_group': self.apply_to_group_checkbox.isChecked(),
-            'invert_pan': self.invert_pan_checkbox.isChecked(),
-            'invert_tilt': self.invert_tilt_checkbox.isChecked(),
         }
+        for flag, box in (("invert_pan", self.invert_pan_checkbox),
+                          ("invert_tilt", self.invert_tilt_checkbox)):
+            if flag in self._changed_fields:
+                values[flag] = box.isChecked()
+        return values
 
     def cleanup(self) -> None:
         """Release GL resources owned by the preview widget. Called by the
@@ -2579,19 +2623,17 @@ class OrientationDialog(QDialog):
         self.panel = OrientationPanel(fixtures, config, self)
         layout.addWidget(self.panel, stretch=1)
 
-        button_layout = QHBoxLayout()
-        button_layout.addStretch()
+        buttons = dialog_buttons(self, QCoreApplication.translate(
+            "OrientationDialog", "Apply"))
+        self.apply_btn = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        self.cancel_btn = buttons.button(
+            QDialogButtonBox.StandardButton.Cancel)
+        layout.addWidget(buttons)
 
-        self.cancel_btn = QPushButton(QCoreApplication.translate("OrientationDialog", "Cancel"))
-        self.cancel_btn.clicked.connect(self.reject)
-        button_layout.addWidget(self.cancel_btn)
-
-        self.apply_btn = QPushButton(QCoreApplication.translate("OrientationDialog", "Apply"))
-        self.apply_btn.setDefault(True)
-        self.apply_btn.clicked.connect(self.accept)
-        button_layout.addWidget(self.apply_btn)
-
-        layout.addLayout(button_layout)
+        # Enter is Apply, on opening and from an angle field: it used to
+        # press the first preset and set the mounting to Hanging.
+        for button in self.panel.findChildren(QPushButton):
+            button.setAutoDefault(False)
 
     # ── Pass-throughs that preserve the dialog's existing public API ──
 

@@ -32,6 +32,7 @@ PPS = 100.0
 class _StubTimeline:
     pixels_per_second = PPS
     song_structure = None
+    snap_to_grid = True
     snap_step = None            # seconds; None = no snapping grid
 
     def time_to_pixel(self, t):
@@ -87,7 +88,6 @@ def rig(qapp):
         lane_widget.lane.light_blocks.append(block)
         widget = LightBlockWidget(block, timeline, lane_widget, parent=parent)
         lane_widget.light_block_widgets.append(widget)
-        widget.snap_to_grid = True
         return widget
 
     yield make, lane_widget, stack, timeline

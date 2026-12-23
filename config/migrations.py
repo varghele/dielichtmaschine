@@ -88,6 +88,25 @@ def _v0_legacy_keys(data: Dict) -> None:
     _drop_fixture_direction_rotation(data)
 
 
+def _artnet_universe_numbers(data: Dict) -> None:
+    """Version 1 -> 2: the native output sends the ArtNet universe number
+    set in the Setup tab; it always sent the id minus one before. Numbers
+    the app filled in itself get that value, so the project sends what it
+    always sent: the 1-based id of an auto-created universe (those carry
+    a ``port``), and the "0" that picking ArtNet gave every universe (no
+    ``port``). Any other number was typed by the user and stays."""
+    for uid_key, universe in (data.get('universes') or {}).items():
+        output = universe.get('output') if isinstance(universe, dict) else None
+        if not isinstance(output, dict) or output.get('plugin') != 'ArtNet':
+            continue
+        params = output.get('parameters')
+        if not isinstance(params, dict):
+            continue
+        filled_in = str(uid_key) if 'port' in params else '0'
+        if str(params.get('universe')) == filled_in:
+            params['universe'] = str(max(0, int(uid_key) - 1))
+
+
 _DEAD_MOVEMENT_KEYS = ('interpolate_from_previous',)
 
 
@@ -114,8 +133,8 @@ def _inline_movement_blocks(data: Dict):
                     yield lb['movement_block']
 
 
-def _v1_drop_interpolate_from_previous(data: Dict) -> None:
-    """Version 1 -> 2: ``MovementBlock.interpolate_from_previous`` was
+def _v2_drop_interpolate_from_previous(data: Dict) -> None:
+    """Version 2 -> 3: ``MovementBlock.interpolate_from_previous`` was
     stored (default True) but never read by playback or export; v1.7
     crossfades define movement blending, so the field is gone. Dropped
     from the compact ``block_defs['movement']`` templates and from
@@ -132,11 +151,12 @@ def _v1_drop_interpolate_from_previous(data: Dict) -> None:
 
 STEPS: List[MigrationStep] = [
     MigrationStep(0, "v0_legacy_keys", _v0_legacy_keys),
-    MigrationStep(1, "v1_drop_interpolate_from_previous",
-                  _v1_drop_interpolate_from_previous),
+    MigrationStep(1, "artnet_universe_numbers", _artnet_universe_numbers),
+    MigrationStep(2, "v2_drop_interpolate_from_previous",
+                  _v2_drop_interpolate_from_previous),
 ]
 
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
 
 
 def read_version(data: Dict) -> Tuple[int, Optional[str]]:

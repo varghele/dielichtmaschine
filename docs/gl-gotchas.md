@@ -178,6 +178,25 @@ Compounding it: the default orbit camera (azimuth 45) then sat
 
 ---
 
+## 5. `QOpenGLWidget.width()` is not the framebuffer width
+
+**Symptom:** on a display scaled to 150 or 200 percent the scene fills
+only the lower-left part of the widget, or is rendered small and scaled
+up, and overlays sit in the wrong place. Mouse picking misses, because
+it works on the whole widget.
+
+**Why:** Qt sizes widgets in logical pixels and the framebuffer in
+device pixels. `width()`, `height()` and mouse positions are logical;
+`ctx.viewport`, offscreen buffers and `glViewport` need device pixels.
+
+**How to apply:** in `paintGL` use
+`size = self.size() * self.devicePixelRatioF()` (it rounds like Qt does).
+Keep picking in logical pixels divided by `width()` / `height()`. Aspect
+ratios work with either. `QT_SCALE_FACTOR=2` reproduces it on any
+machine; `tests/unit/test_gl_hidpi.py` pins it without a GL context.
+
+---
+
 ## Adding new entries
 
 If you spend more than 20 minutes diagnosing a GL or moderngl issue

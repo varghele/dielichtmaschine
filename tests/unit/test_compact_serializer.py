@@ -148,6 +148,22 @@ class TestBackwardCompat:
         # Should be identical - no transformation
         assert result == data
 
+    def test_all_empty_blocks_keep_time_and_name(self, tmp_path):
+        """A file whose blocks have no sublanes has no block_defs table."""
+        from config.models import (Configuration, LightBlock, LightLane,
+                                   Song, TimelineData)
+        config = Configuration()
+        config.songs["S"] = Song(name="S", timeline_data=TimelineData(
+            lanes=[LightLane(name="L", light_blocks=[
+                LightBlock(start_time=10.0, end_time=20.0, effect_name="fx",
+                           name="Mine")])]))
+        path = str(tmp_path / "p.lms")
+        config.save(path)
+        (block,) = Configuration.load(path).songs[
+            "S"].timeline_data.lanes[0].light_blocks
+        assert (block.start_time, block.end_time, block.name,
+                block.effect_name) == (10.0, 20.0, "Mine", "fx")
+
     def test_old_format_load(self):
         """Old inline format loads correctly without block_defs."""
         lb = _make_lightblock(5.0, 15.0)

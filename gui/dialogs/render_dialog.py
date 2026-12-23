@@ -77,7 +77,7 @@ class RenderDialog(QDialog):
         self._current_render_idx = 0
 
         self.setWindowTitle(QCoreApplication.translate(
-            "RenderDialog", "Render Show to Video"))
+            "RenderDialog", "Render Songs to Video"))
         self.setMinimumWidth(550)
         self.setMinimumHeight(500)
         self._setup_ui()
@@ -87,17 +87,21 @@ class RenderDialog(QDialog):
 
         # Show selection
         show_group = QGroupBox(QCoreApplication.translate(
-            "RenderDialog", "Shows to Render"))
+            "RenderDialog", "Songs to Render"))
         show_layout = QVBoxLayout(show_group)
 
         # Select all / none buttons
         btn_row = QHBoxLayout()
         select_all_btn = QPushButton(QCoreApplication.translate(
-            "RenderDialog", "Select All"))
+            "RenderDialog", "Select all"))
         select_all_btn.clicked.connect(lambda: self._set_all_checked(True))
         select_none_btn = QPushButton(QCoreApplication.translate(
-            "RenderDialog", "Select None"))
+            "RenderDialog", "Select none"))
         select_none_btn.clicked.connect(lambda: self._set_all_checked(False))
+        # Enter belongs to Render; an auto-default button takes it as soon
+        # as it has the focus, and the first one has it on opening.
+        select_all_btn.setAutoDefault(False)
+        select_none_btn.setAutoDefault(False)
         btn_row.addWidget(select_all_btn)
         btn_row.addWidget(select_none_btn)
         btn_row.addStretch()
@@ -151,6 +155,7 @@ class RenderDialog(QDialog):
         dir_row.addWidget(self._output_dir_edit, stretch=1)
         browse_btn = QPushButton(QCoreApplication.translate(
             "RenderDialog", "Browse..."))
+        browse_btn.setAutoDefault(False)
         browse_btn.clicked.connect(self._browse_output)
         dir_row.addWidget(browse_btn)
         layout.addLayout(dir_row)
@@ -158,28 +163,14 @@ class RenderDialog(QDialog):
         # Render / Cancel buttons
         self._render_btn = QPushButton(QCoreApplication.translate(
             "RenderDialog", "Render"))
-        # Read once: only ever inside a modal dialog (exec'd), so no
-        # theme switch can happen while it is open.
-        tokens = active_tokens()
-        self._render_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {tokens['success']}; color: {tokens['on_function']}; font-weight: bold;
-                border: none; border-radius: 0; padding: 8px 20px; font-size: 14px;
-            }}
-            QPushButton:hover {{ background-color: {tokens['success_light']}; }}
-            QPushButton:disabled {{ background-color: {tokens['border']}; }}
-        """)
+        self._render_btn.setProperty("role", "primary")
+        self._render_btn.setDefault(True)
         self._render_btn.clicked.connect(self._start_render)
 
         self._cancel_btn = QPushButton(QCoreApplication.translate(
             "RenderDialog", "Cancel"))
-        self._cancel_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {tokens['destructive']}; color: {tokens['on_function']}; font-weight: bold;
-                border: none; border-radius: 0; padding: 8px 20px; font-size: 14px;
-            }}
-            QPushButton:hover {{ background-color: {tokens['destructive_light']}; }}
-        """)
+        # Stops the running render, so it wears the STOP colour.
+        self._cancel_btn.setProperty("role", "destructive")
         self._cancel_btn.clicked.connect(self._cancel_render)
         self._cancel_btn.setVisible(False)
 
@@ -209,6 +200,7 @@ class RenderDialog(QDialog):
         # The regular surfaces (window, raised fields, border, text) like
         # every other dialog; a modal: no theme switch can happen while
         # it is open, so read once.
+        tokens = active_tokens()
         bg, field = tokens['window'], tokens['raised']
         border, text = tokens['border'], tokens['text']
         self.setStyleSheet(f"""
@@ -269,7 +261,7 @@ class RenderDialog(QDialog):
         self._log.clear()
 
         self._log.append(QCoreApplication.translate(
-            "RenderDialog", "Rendering {0} show(s)...").format(
+            "RenderDialog", "Rendering {0} song(s)...").format(
                 len(self._render_queue)))
 
         # Start first render

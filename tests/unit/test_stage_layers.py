@@ -770,8 +770,10 @@ class TestActionStrip:
         tab.deleteLater()
 
     def test_strip_height(self, tab):
-        from gui.tabs.stage_tab import STRIP_HEIGHT
-        assert STRIP_HEIGHT == 38
+        from PyQt6.QtWidgets import QWidget
+        from gui.ui_metrics import ACTION_STRIP_HEIGHT
+        strip = tab.findChild(QWidget, "StageActionStrip")
+        assert strip.height() == ACTION_STRIP_HEIGHT == 38
 
     def test_active_chip_is_accent_filled_not_just_bordered(self, tab):
         """The chip wears role="segment"; the theme's rule fills the
@@ -785,9 +787,12 @@ class TestActionStrip:
         assert THEMES["dark"]["accent"] in rule
         assert THEMES["dark"]["on_accent"] in rule
 
-    def test_morph_is_disabled_with_a_tooltip(self, tab):
-        assert not tab.morph_btn.isEnabled()
-        assert "morph milestone" in tab.morph_btn.toolTip()
+    def test_place_mark_tooltip_says_what_a_click_does(self, tab):
+        # A click drops a mark; it stopped pointing a movement block
+        # 2026-08-09, and Shift keeps the mode armed.
+        tip = tab.aim_btn.toolTip()
+        assert "drop one mark" in tip
+        assert "Hold Shift to keep placing" in tip
 
     def test_export_rider_runs_the_stage_plot_export(self, tab, monkeypatch):
         calls = []

@@ -305,7 +305,7 @@ byte-identity argument for existing shows.
   conversion and before the optional native speed limiter.
   `interpolate_from_previous` was not repurposed (it defaulted True on
   every existing block, so honouring it would have changed every show);
-  it is removed (2026-11-22, schema step 1 -> 2, see the status log).
+  it is removed (2026-11-22, schema step 2 -> 3, see the status log).
 - **Special**: no ramps and no crossfade in v1.7 (gobo and prism are
   discrete; focus/zoom fades are rare). Overlaps follow the legacy rule;
   creation keeps refusing special overlaps.
@@ -1336,3 +1336,21 @@ directory shows ZERO pixel difference.
   1241 in the demos, 11577 in SBD). Export hashes: `dj_edm`
   `62698001...`, `festival_mainstage` `ba718cb5...`, SBD `5e9b07fa...`;
   the rest unchanged. Gates: unit 4277 passed, e2e 62.
+- 2026-12-23: **v1.5.6 (`f163728`) merged into this branch.** Notes for
+  later work:
+  - Schema: the ArtNet universe numbers are step 1 -> 2 (v1.5.6 ships
+    first), `v2_drop_interpolate_from_previous` is step 2 -> 3, CURRENT is
+    3. Older entries above say 1 -> 2 for the latter. A project saved by an
+    unreleased v1.7 build is stamped 2 and skips the ArtNet number step:
+    check its universe numbers in Setup once.
+  - Auto's movement speed limit runs once at the end of
+    `DMXManager.update_dmx`, on the 16-bit value, for blended and single
+    movements alike.
+  - Long repeating blocks export as one looped period, also for movers on
+    the real yoke; a loop is not used across a tempo change. Every pass
+    matches the wire (`test_export_live_parity.py::TestLoopedYokeParity`).
+  - Channel maps are looked up by fixture (`channel_map_of`), pan
+    references by the map's key: two fixtures may share a name.
+  - The yoke census uses the exporter's exact sample times and is exact on
+    every row. Each function that changed in the 5 demo rigs and 5 demo
+    shows traces to a change named for v1.5.6 or v1.7.

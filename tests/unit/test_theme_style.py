@@ -243,8 +243,9 @@ class TestProgressAndRenderDialogsUseTheRegularTokens:
             assert f"QDialog {{ background-color: {t['window']}; }}" in sheet
             assert f"background-color: {t['raised']}; color: {t['text']}" \
                 in sheet
-            assert f"background-color: {t['border']};" in \
-                dialog._render_btn.styleSheet()
+            # The buttons wear theme roles, no colours of their own.
+            assert dialog._render_btn.styleSheet() == ""
+            assert dialog._cancel_btn.styleSheet() == ""
             dialog.deleteLater()
         finally:
             ThemeManager().apply(qapp, "dark")

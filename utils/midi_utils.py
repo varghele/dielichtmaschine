@@ -114,7 +114,7 @@ def ensure_midi_device_in_config(config, profile_name, midi_profiles=None):
             break
 
     # Assign next available universe ID (after existing output universes)
-    used_ids = set()
+    used_ids = {u - 1 for u in config.dark_universes()}
     for u in config.universes.values():
         used_ids.add(u.id - 1)  # Convert to 0-based
     for d in config.midi_input_devices:

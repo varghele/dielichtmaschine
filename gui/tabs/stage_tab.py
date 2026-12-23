@@ -42,12 +42,17 @@ import sys
 import os
 
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import Qt, QTimer, QEvent, QCoreApplication
+from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication,
+                          pyqtSignal)
 
 from utils.app_settings import app_settings
 from config.models import Configuration, primary_group_name
 from .base_tab import BaseTab
+from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import active_tokens, bind_style, unbind_style
+from gui.ui_metrics import (
+    ACTION_STRIP_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
+)
 from gui.StageView import StageView
 from gui.stage_items import FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
@@ -58,12 +63,10 @@ logger = logging.getLogger(__name__)
 # Reference column widths.
 LIBRARY_WIDTH = 260
 RIGHT_COLUMN_WIDTH = 448
-STRIP_HEIGHT = 38
 
 #: clicking within this radius (metres) of an existing mark selects it
 #: instead of stacking a near-duplicate on top of it
 MARK_SNAP_M = 0.5
-PREVIEW_HEADER_HEIGHT = 30
 
 # The stage-element kinds the reference screen shows first, in its
 # order. Every other catalog kind follows so the palette keeps its full
@@ -280,6 +283,9 @@ class StageTab(BaseTab):
     left and the 3D preview + selection inspector on the right.
     """
 
+    #: MORPH...: the shell opens the morph screen (Tools > Morph to Venue).
+    morph_requested = pyqtSignal()
+
     def __init__(self, config: Configuration, parent=None):
         """Initialize stage tab
 
@@ -353,7 +359,7 @@ class StageTab(BaseTab):
         strip.setObjectName("StageActionStrip")
         strip.setProperty("role", "tab-page")
         strip.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        strip.setFixedHeight(STRIP_HEIGHT)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         strip_row = QtWidgets.QHBoxLayout(strip)
         strip_row.setContentsMargins(16, 0, 16, 0)
         strip_row.setSpacing(8)
@@ -424,12 +430,10 @@ class StageTab(BaseTab):
 
         strip_font = display_font(11, QFont.Weight.DemiBold, tracking_em=0.08)
 
-        # Click-to-aim toggle (v1.5a focus geometry): while checked,
-        # clicking the plan writes the clicked stage coordinate into the
-        # selected movement block's target_point (Shift keeps the
-        # current target height). Auto-sized display-caps toggle - NOT
+        # Mark placement toggle: while checked, a click on the plan drops
+        # a mark there (_on_aim_clicked). Auto-sized display-caps toggle - NOT
         # fixed-width, so it stays outside the clipping sweep's scope
-        # (tests/visual/test_widget_clipping.py); the base :checked rule
+        # (tests/visual/test_widget_clipping.py); the role's :checked rule
         # tints it while the mode is armed, like the Shows INSPECTOR
         # toggle.
         self.aim_btn = QtWidgets.QPushButton(QCoreApplication.translate(
@@ -441,24 +445,27 @@ class StageTab(BaseTab):
         self.aim_btn.setToolTip(
             QCoreApplication.translate(
                 "StageTab",
-                "Click-to-aim: click the stage plan to point the movement\n"
-                "block selected in the Show timeline at that spot (floor,\n"
-                "z=0). Hold Shift to keep the target's current height."))
+                "Click the stage plan to drop one mark there, on the floor.\n"
+                "Hold Shift to keep placing. Movement effects and the Live\n"
+                "tab aim at marks."))
         strip_row.addWidget(self.aim_btn)
 
         self.morph_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "StageTab", "MORPH..."))
-        self.morph_btn.setIcon(line_icon("morph", tokens["text_disabled"]))
+        self.morph_btn.setIcon(line_icon("morph", tokens["text_secondary"]))
+        self.morph_btn.setProperty("role", "cta-outline")
         self.morph_btn.setFont(strip_font)
-        self.morph_btn.setEnabled(False)
+        self.morph_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.morph_btn.setToolTip(QCoreApplication.translate(
-            "StageTab", "Arrives with the morph milestone"))
+            "StageTab", "Take this show to another venue's rig"))
+        self.morph_btn.clicked.connect(lambda: self.morph_requested.emit())
         strip_row.addWidget(self.morph_btn)
 
         self.export_rider_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "StageTab", "EXPORT RIDER PDF"))
         self.export_rider_btn.setIcon(
             line_icon("export", tokens["text_secondary"]))
+        self.export_rider_btn.setProperty("role", "cta-outline")
         self.export_rider_btn.setFont(strip_font)
         self.export_rider_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_rider_btn.setToolTip(
@@ -743,7 +750,6 @@ class StageTab(BaseTab):
         # -- MARKS: named reference points on the plan, managed like the
         # LAYERS list below - select and press Delete or right-click to
         # remove, double-click or Rename to rename.
-        from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
         # No inner card or repeated caption: the collapsible section header
         # already says MARKS, so the list and buttons sit straight in it.
         marks_section = subsection(QCoreApplication.translate(
@@ -754,7 +760,7 @@ class StageTab(BaseTab):
             QCoreApplication.translate(
                 "StageTab",
                 "Named reference points on the stage plan.\n"
-                "Select one and press Delete, or right-click, to remove "
+                "Select one and press Delete, or right-click, to delete "
                 "it.\nDouble-click (or Rename) to rename it.")
         )
         self.marks_list.setContextMenuPolicy(
@@ -824,7 +830,7 @@ class StageTab(BaseTab):
         self.remove_layer_btn.setFixedWidth(TOOLBAR_BTN_WIDTH)
         self.remove_layer_btn.setToolTip(
             QCoreApplication.translate(
-                "StageTab", "Remove Layer (fixtures keep their height)"))
+                "StageTab", "Delete layer (fixtures keep their height)"))
         self.edit_layer_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "StageTab", "Edit"))
         self.edit_layer_btn.setToolTip(
@@ -1122,7 +1128,7 @@ class StageTab(BaseTab):
         column_layout.setSpacing(0)
 
         header = QtWidgets.QWidget()
-        header.setFixedHeight(PREVIEW_HEADER_HEIGHT)
+        header.setFixedHeight(PANE_HEADER_HEIGHT)
         header_row = QtWidgets.QHBoxLayout(header)
         header_row.setContentsMargins(14, 0, 10, 0)
         header_row.setSpacing(10)
@@ -1132,9 +1138,9 @@ class StageTab(BaseTab):
         header_row.addStretch()
 
         self.popout_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "StageTab", "POP-OUT"))
-        self.popout_btn.setProperty("role", "nav")
-        self.popout_btn.setFont(mono_font(8, tracking_em=0.1))
+            "StageTab", "POP OUT"))
+        self.popout_btn.setProperty("role", "pane-icon")
+        self.popout_btn.setFont(mono_font(8))
         self.popout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.popout_btn.setToolTip(QCoreApplication.translate(
             "StageTab", "Pop the 3D preview out to a second screen"))
@@ -1549,7 +1555,7 @@ class StageTab(BaseTab):
     def _apply_token_icons(self) -> None:
         from gui.icons import line_icon
         tokens = self._tokens
-        self.morph_btn.setIcon(line_icon("morph", tokens["text_disabled"]))
+        self.morph_btn.setIcon(line_icon("morph", tokens["text_secondary"]))
         self.export_rider_btn.setIcon(
             line_icon("export", tokens["text_secondary"]))
         for section in self.sections.values():
@@ -1581,6 +1587,8 @@ class StageTab(BaseTab):
 
     def update_from_config(self):
         """Refresh stage view from configuration"""
+        # The panel looks fixtures up in it: another project may be open.
+        self.orientation_panel.config = self.config
         if self.stage_view:
             self.stage_view.set_config(self.config)
 
@@ -1751,9 +1759,10 @@ class StageTab(BaseTab):
                 QCoreApplication.translate("StageTab", "Start TCP Server?"),
                 QCoreApplication.translate(
                     "StageTab",
-                    "The TCP server is not running.\n"
-                    "\nThe Visualizer needs the TCP server to receive stage "
-                    "configuration.\n\nStart the TCP server now?"),
+                    "The TCP server is not running.\n\n"
+                    "The Visualizer needs the TCP server to receive the "
+                    "stage.\n\n"
+                    "Start the TCP server now?"),
                 QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.Yes
             )
@@ -1778,9 +1787,8 @@ class StageTab(BaseTab):
                                 "StageTab", "Cannot Start Server"),
                             QCoreApplication.translate(
                                 "StageTab",
-                                "TCP server initialization not available.\n"
-                                "Please enable 'Visualizer Server' in the "
-                                "Shows tab.")
+                                "The TCP server cannot be started from here.\n"
+                                "Use OPEN next to VISUALIZER in the top bar.")
                         )
                         return False
 
@@ -1798,7 +1806,8 @@ class StageTab(BaseTab):
                             QCoreApplication.translate(
                                 "StageTab",
                                 "Failed to start TCP server.\n"
-                                "Please check the Shows tab for errors.")
+                                "The log file has the details (Help > Open "
+                                "Log Folder).")
                         )
                         return False
 
@@ -1969,12 +1978,7 @@ class StageTab(BaseTab):
         layout.addRow(QCoreApplication.translate(
             "StageTab", "PNG resolution (dpi):"), dpi_combo)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons = dialog_buttons(dialog)
         layout.addRow(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
@@ -2145,7 +2149,7 @@ class StageTab(BaseTab):
     def _remove_selected_mark(self):
         name = self._selected_mark_name()
         if name:
-            self.stage_view.remove_spot(name)  # emits spots_changed
+            self.stage_view.delete_spots([name])  # emits spots_changed
 
     def _rename_selected_mark(self):
         name = self._selected_mark_name()
@@ -2276,7 +2280,7 @@ class StageTab(BaseTab):
         edit_action = menu.addAction(QCoreApplication.translate(
             "StageTab", "Edit..."))
         remove_action = menu.addAction(QCoreApplication.translate(
-            "StageTab", "Remove"))
+            "StageTab", "Delete"))
         action = menu.exec(chip.mapToGlobal(pos))
         if action is vis_action:
             self._set_layer_visible(name, not layer.visible)
@@ -2415,12 +2419,7 @@ class StageTab(BaseTab):
         layout.addRow(QCoreApplication.translate(
             "StageTab", "Height (m):"), z_spin)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons = dialog_buttons(dialog)
         layout.addRow(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
@@ -2487,6 +2486,9 @@ class StageTab(BaseTab):
                 if z_changed:
                     fixture.z = new_z
                     fixture.z_uses_group_default = False
+        for element in self.config.stage_elements:
+            if element.layer == old_name:
+                element.layer = new_name
         if self.stage_view.active_layer == old_name:
             self.stage_view.active_layer = new_name
 
@@ -2505,11 +2507,11 @@ class StageTab(BaseTab):
         assigned = sum(1 for f in self.config.fixtures if f.layer == layer.name)
         if assigned:
             reply = QtWidgets.QMessageBox.question(
-                self, QCoreApplication.translate("StageTab", "Remove Layer?"),
+                self, QCoreApplication.translate("StageTab", "Delete layer?"),
                 QCoreApplication.translate(
                     "StageTab",
                     "'{0}' has {1} fixture(s) assigned.\n"
-                    "\nRemove the layer? The fixtures keep their height but "
+                    "\nDelete the layer? The fixtures keep their height but "
                     "lose the layer assignment.").format(layer.name, assigned),
                 QtWidgets.QMessageBox.StandardButton.Yes |
                 QtWidgets.QMessageBox.StandardButton.No
@@ -2519,6 +2521,9 @@ class StageTab(BaseTab):
         for fixture in self.config.fixtures:
             if fixture.layer == layer.name:
                 fixture.layer = ""
+        for element in self.config.stage_elements:
+            if element.layer == layer.name:
+                element.layer = ""
         self.config.stage_layers.remove(layer)
         if self.stage_view.active_layer == layer.name:
             self.stage_view.set_active_layer(None)
@@ -2677,38 +2682,48 @@ class StageTab(BaseTab):
         if not fixture_items:
             return
         values = self.orientation_panel.get_orientation_values()
-        self._apply_orientation_to_fixtures(fixture_items, values)
+        self._apply_orientation_to_fixtures(
+            fixture_items, values, self.orientation_panel.take_changed_fields())
 
-    def _apply_orientation_to_fixtures(self, fixture_items: list, values: dict) -> None:
+    def _apply_orientation_to_fixtures(self, fixture_items: list, values: dict,
+                                       fields=("orientation", "z_height")) -> None:
         """Write a values dict (mounting, yaw, pitch, roll, z_height,
         apply_to_group) back to the fixture items, the config, and group
-        defaults if requested. Shared by the inline panel and the modal."""
+        defaults if requested. Shared by the inline panel and the modal.
+
+        ``fields`` says whether the pose, the height or both are written:
+        the inline panel passes what the user changed, so the rest of a
+        mixed selection stays; the modal's Apply writes both. The invert
+        flags are written when ``values`` has them."""
+        pose = "orientation" in fields
+        height = "z_height" in fields
         for fixture_item in fixture_items:
-            fixture_item.mounting = values['mounting']
-            fixture_item.rotation_angle = values['yaw']  # yaw maps to rotation_angle
-            fixture_item.pitch = values['pitch']
-            fixture_item.roll = values['roll']
-            fixture_item.z_height = values['z_height']
-            fixture_item.orientation_uses_group_default = False
-            fixture_item.z_uses_group_default = False
+            if pose:
+                fixture_item.mounting = values['mounting']
+                fixture_item.rotation_angle = values['yaw']  # yaw maps to rotation_angle
+                fixture_item.pitch = values['pitch']
+                fixture_item.roll = values['roll']
+                fixture_item.orientation_uses_group_default = False
+            if height:
+                fixture_item.z_height = values['z_height']
+                fixture_item.z_uses_group_default = False
             fixture_item.update()
 
             if self.config:
-                config_fixture = next(
-                    (f for f in self.config.fixtures if f.name == fixture_item.fixture_name),
-                    None
-                )
+                config_fixture = fixture_item.fixture
                 if config_fixture:
-                    config_fixture.mounting = values['mounting']
-                    config_fixture.yaw = values['yaw']
-                    config_fixture.pitch = values['pitch']
-                    config_fixture.roll = values['roll']
-                    config_fixture.z = values['z_height']
-                    config_fixture.orientation_uses_group_default = False
-                    config_fixture.z_uses_group_default = False
+                    if pose:
+                        config_fixture.mounting = values['mounting']
+                        config_fixture.yaw = values['yaw']
+                        config_fixture.pitch = values['pitch']
+                        config_fixture.roll = values['roll']
+                        config_fixture.orientation_uses_group_default = False
+                    if height:
+                        config_fixture.z = values['z_height']
+                        config_fixture.z_uses_group_default = False
                     # Per-fixture DMX inversion (v1.5a): only written
-                    # when the panel provided the keys, so older
-                    # values dicts stay valid.
+                    # when the panel provided the keys, which it does
+                    # for a box the user clicked.
                     if 'invert_pan' in values:
                         config_fixture.invert_pan = values['invert_pan']
                     if 'invert_tilt' in values:
@@ -2716,36 +2731,40 @@ class StageTab(BaseTab):
 
         if values.get('apply_to_group') and self.config:
             groups = set(f.group for f in fixture_items if hasattr(f, 'group') and f.group)
-            selected_fixture_names = {f.fixture_name for f in fixture_items}
+            selected_fixtures = {id(f.fixture) for f in fixture_items}
+            stage_items = {id(item.fixture): item
+                           for item in self.stage_view.fixtures.values()}
 
             for group_name in groups:
                 if group_name in self.config.groups:
                     group = self.config.groups[group_name]
-                    group.default_mounting = values['mounting']
-                    group.default_yaw = values['yaw']
-                    group.default_pitch = values['pitch']
-                    group.default_roll = values['roll']
-                    group.default_z_height = values['z_height']
+                    if pose:
+                        group.default_mounting = values['mounting']
+                        group.default_yaw = values['yaw']
+                        group.default_pitch = values['pitch']
+                        group.default_roll = values['roll']
+                    if height:
+                        group.default_z_height = values['z_height']
 
                     for config_fixture in self.config.fixtures:
                         if (primary_group_name(config_fixture) == group_name and
-                                config_fixture.name not in selected_fixture_names):
-                            if config_fixture.orientation_uses_group_default:
+                                id(config_fixture) not in selected_fixtures):
+                            if pose and config_fixture.orientation_uses_group_default:
                                 config_fixture.mounting = values['mounting']
                                 config_fixture.yaw = values['yaw']
                                 config_fixture.pitch = values['pitch']
                                 config_fixture.roll = values['roll']
-                            if config_fixture.z_uses_group_default:
+                            if height and config_fixture.z_uses_group_default:
                                 config_fixture.z = values['z_height']
 
-                            if config_fixture.name in self.stage_view.fixtures:
-                                stage_item = self.stage_view.fixtures[config_fixture.name]
-                                if config_fixture.orientation_uses_group_default:
+                            stage_item = stage_items.get(id(config_fixture))
+                            if stage_item is not None:
+                                if pose and config_fixture.orientation_uses_group_default:
                                     stage_item.mounting = values['mounting']
                                     stage_item.rotation_angle = values['yaw']
                                     stage_item.pitch = values['pitch']
                                     stage_item.roll = values['roll']
-                                if config_fixture.z_uses_group_default:
+                                if height and config_fixture.z_uses_group_default:
                                     stage_item.z_height = values['z_height']
                                 stage_item.update()
 

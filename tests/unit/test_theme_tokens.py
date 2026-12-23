@@ -224,3 +224,20 @@ def test_painted_chrome_is_in_both_themes_unchanged():
     from gui.theme_tokens import DARK, LIGHT, PAINTED
     for key, value in PAINTED.items():
         assert DARK[key] == LIGHT[key] == value, key
+
+
+def test_control_marks_are_written_from_the_tokens():
+    """resources/themes/marks/*.svg carry token colours; a changed token
+    needs scripts/generate_theme_marks.py to run again."""
+    from scripts.generate_theme_marks import MARKS, OUT_DIR, render
+    expected = {name: svg for theme in THEMES
+                for name, svg in render(theme).items()}
+    assert set(os.listdir(OUT_DIR)) == set(expected)
+    for name, svg in expected.items():
+        with open(os.path.join(OUT_DIR, name), encoding="utf-8") as f:
+            assert f.read() == svg, name
+    for theme in THEMES:
+        used = re.findall(r'url\("([^"]*/marks/[^"]*)"\)', render_theme(theme))
+        assert {os.path.basename(p) for p in used} == {
+            f"{theme}-{name}.svg" for name in MARKS}
+        assert all(os.path.exists(p) for p in used)

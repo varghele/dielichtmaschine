@@ -9,7 +9,7 @@ tag, the dashed "+ SONG" tile and the wrapping mono footer hint), the
 38px action strip (audio readout + AUTOGENERATE right; the SHOW
 DIRECTORY chip is gone - legacy CSV merging moved to File > Import
 Legacy CSV Songs), the song title row ("MONSTERS" in condensed caps,
-the mono meta line, the RENAME SONG / DELETE outline chips), the parts
+the mono meta line, the RENAME / DELETE outline chips), the parts
 strip of 190px cards with 3px top color bars + the selected card's
 accent check, clickable "INSTANT ." transition chips and the dashed
 add tile, the master grid behind its 150px MASTER / AUDIO header

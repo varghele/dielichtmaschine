@@ -68,6 +68,16 @@ class TestMorphScreenShell:
         # Stack screens carry no active shell section; the subnav hides.
         assert not main_window.subnav.isVisibleTo(main_window)
 
+    def test_the_stage_tabs_morph_button_opens_it(self, main_window):
+        _add_song(main_window)
+        button = main_window.stage_tab.morph_btn
+        assert button.isEnabled()
+        assert "milestone" not in button.toolTip()
+        button.click()
+        assert main_window._morph_screen is not None
+        assert main_window.page_stack.currentWidget() is \
+            main_window._morph_screen
+
     def test_navigate_away_keeps_reopen_resumes(self, main_window):
         lane = _add_song(main_window)
         main_window.open_morph_screen()
@@ -111,3 +121,33 @@ class TestMorphScreenShell:
         main_window.open_morph_screen()
         assert main_window._morph_screen is not stale
         assert main_window._morph_screen.plan.edges == []
+
+    def test_committed_subset_group_survives_the_venue_save(
+            self, main_window, tmp_path):
+        """Wire with a left-half subset, commit, save the target, open it
+        in the main window and save there: the lane keeps its fixtures."""
+        lane = _add_song(main_window)
+        main_window.config.groups["PARS"] = FixtureGroup("PARS", [])
+        target = _target_config()
+        right = _fixture("w2", group="WASH")
+        right.x = 2.0
+        target.fixtures.append(right)
+        target.groups["WASH"].fixtures.append(right)
+        main_window.open_morph_screen()
+        screen = main_window._morph_screen
+        screen.set_target_config(target, "venue.lms")
+        assert screen.patchbay.add_edge(
+            lane.fixture_targets[0], "dimmer", "WASH")
+        screen.patchbay.set_transform(
+            screen.plan.edges[0].edge_id, "spatial_subset",
+            selector="left-half")
+        assert screen.commit(), screen.commit_status.text()
+        path = str(tmp_path / "venue.lms")
+        screen.target_config.save(path)
+
+        main_window.config = Configuration.load(path)
+        main_window._rebind_tabs_to_config()
+        main_window.fixtures_tab._update_groups()
+        main_window.config.save(path)
+        group = Configuration.load(path).groups["WASH (left half)"]
+        assert [f.name for f in group.fixtures] == ["w1"]

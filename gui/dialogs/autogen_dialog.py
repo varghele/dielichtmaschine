@@ -92,7 +92,7 @@ class AutogenWorker(QThread):
     def run(self):
         try:
             from autogen.generator import generate_show
-            self.progress.emit(QCoreApplication.translate("AutogenDialog", "Analyzing audio..."))
+            self.progress.emit(QCoreApplication.translate("AutogenDialog", "Analysing audio..."))
             lanes, report = generate_show(
                 self.audio_path,
                 self.song_structure,
@@ -274,7 +274,7 @@ class _ColorButton(QPushButton):
 
     def _pick_color(self):
         r, g, b = self.color
-        color = QColorDialog.getColor(QColor(r, g, b), self, QCoreApplication.translate("AutogenDialog", "Pick Color"))
+        color = QColorDialog.getColor(QColor(r, g, b), self, QCoreApplication.translate("AutogenDialog", "Pick Colour"))
         if color.isValid():
             self.color = (color.red(), color.green(), color.blue())
             self._update_style()
@@ -447,6 +447,9 @@ class AutogenDialog(QDialog):
         body.addWidget(self._build_left_column())
         body.addWidget(self._build_right_pane(), 1)
         outer.addLayout(body, 1)
+        # Only once it is in the dialog; before that Qt forgets it, and
+        # CANCEL took Enter after the focus had passed over it.
+        self.generate_btn.setDefault(True)
 
     def _build_header(self) -> QWidget:
         header = QWidget()
@@ -510,7 +513,6 @@ class AutogenDialog(QDialog):
         self.generate_btn.setObjectName("AutogenGenerateButton")
         self.generate_btn.setProperty("role", "cta-accent")
         self.generate_btn.setFixedHeight(44)
-        self.generate_btn.setDefault(True)
         self.generate_btn.clicked.connect(self._on_accepted)
         layout.addWidget(self.generate_btn)
 
@@ -598,6 +600,7 @@ class AutogenDialog(QDialog):
             btn.setCheckable(True)
             btn.setProperty("role", "mode-chip")
             btn.setFont(mono_font(8, tracking_em=0.08))
+            btn.setAutoDefault(False)  # Enter belongs to GENERATE
             btn.clicked.connect(lambda _checked, m=mode:
                                 self._set_palette_mode(m))
             self.palette_mode_group.addButton(btn)
@@ -632,6 +635,7 @@ class AutogenDialog(QDialog):
         self.color_btn_2 = _ColorButton((0, 0, 255))
         self.color_btn_3 = _ColorButton((128, 128, 128))
         for btn in (self.color_btn_1, self.color_btn_2, self.color_btn_3):
+            btn.setAutoDefault(False)
             swatch_row.addWidget(btn)
         self.white_swatch = QLabel()
         self.white_swatch.setFixedSize(30, 30)
@@ -660,6 +664,7 @@ class AutogenDialog(QDialog):
             btn.setProperty("role", "segment")
             btn.setProperty("divider", "true" if count > 1 else "false")
             btn.setFont(mono_font(8))
+            btn.setAutoDefault(False)
             btn.clicked.connect(lambda _checked, c=count:
                                 self._on_num_colors_changed(c - 1))
             self.num_colors_group.addButton(btn)

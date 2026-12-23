@@ -29,6 +29,7 @@ from typing import Dict, List, Optional, Tuple
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import QCoreApplication
 
+from gui.dialog_buttons import dialog_buttons
 from utils.fixture_library import parse_fixture_file
 
 
@@ -113,15 +114,10 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
         bottom.addWidget(self.quantity_spin)
         bottom.addStretch()
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self._ok_button = buttons.button(
             QtWidgets.QDialogButtonBox.StandardButton.Ok)
         self._ok_button.setEnabled(False)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         bottom.addWidget(buttons)
         layout.addLayout(bottom)
 

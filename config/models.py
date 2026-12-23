@@ -14,6 +14,8 @@ import tempfile
 import time
 import uuid
 
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
+
 logger = logging.getLogger(__name__)
 
 # Prefer libyaml's C emitter/parser when the extension is present: the
@@ -269,9 +271,16 @@ class FixtureGroup:
         if self.order_mode == "spatial":
             self.fixtures.sort(key=lambda f: (f.x, f.y, f.name))
         elif self.fixture_order:
-            index = {name: i for i, name in enumerate(self.fixture_order)}
-            self.fixtures.sort(
-                key=lambda f: index.get(f.name, len(index)))
+            # Names may repeat: the nth fixture of a name takes its nth place.
+            places: Dict[str, List[int]] = {}
+            for place, name in enumerate(self.fixture_order):
+                places.setdefault(name, []).append(place)
+            end = len(self.fixture_order)
+            order = {}
+            for fixture in self.fixtures:
+                free = places.get(fixture.name)
+                order[id(fixture)] = free.pop(0) if free else end
+            self.fixtures.sort(key=lambda f: order[id(f)])
         self.fixture_order = [f.name for f in self.fixtures]
 
     def sort_spatially(self) -> None:
@@ -664,6 +673,10 @@ class RiffDimmerBlock:
     iris: float = 255.0
     effect_type: str = "static"
     effect_speed: str = "1"
+    direction: str = "down"
+    chase_scope: str = "fixture"
+    phase_offset_per_fixture: bool = False
+    build_fraction: float = 0.7
     # v1.7 edge ramps in BEATS (riffs are beat-native, plan D1);
     # Riff.to_light_block converts through the song's tempo map.
     ramp_in_beats: float = 0.0
@@ -671,7 +684,7 @@ class RiffDimmerBlock:
     crossfade: bool = False
 
     def to_dict(self) -> Dict:
-        return _write_ramp_keys(self, {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "intensity": self.intensity,
@@ -679,7 +692,17 @@ class RiffDimmerBlock:
             "iris": self.iris,
             "effect_type": self.effect_type,
             "effect_speed": self.effect_speed
-        }, beats=True)
+        }
+        # Only non-default values, as in DimmerBlock
+        if self.direction != "down":
+            data["direction"] = self.direction
+        if self.chase_scope != "fixture":
+            data["chase_scope"] = self.chase_scope
+        if self.phase_offset_per_fixture:
+            data["phase_offset_per_fixture"] = self.phase_offset_per_fixture
+        if self.build_fraction != 0.7:
+            data["build_fraction"] = self.build_fraction
+        return _write_ramp_keys(self, data, beats=True)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffDimmerBlock':
@@ -691,7 +714,11 @@ class RiffDimmerBlock:
             iris=data.get("iris", 255.0),
             effect_type=data.get("effect_type", "static"),
             effect_speed=data.get("effect_speed", "1"),
-            **_ramp_kwargs(data, beats=True),
+            direction=data.get("direction", "down"),
+            chase_scope=data.get("chase_scope", "fixture"),
+            phase_offset_per_fixture=data.get("phase_offset_per_fixture", False),
+            build_fraction=data.get("build_fraction", 0.7),
+            **_ramp_kwargs(data, beats=True)
         )
 
 
@@ -717,13 +744,14 @@ class RiffColourBlock:
     saturation: float = 0.0
     value: float = 0.0
     color_wheel_position: int = 0
+    palette_role: str = ""
     # v1.7 edge ramps in beats (see RiffDimmerBlock).
     ramp_in_beats: float = 0.0
     ramp_out_beats: float = 0.0
     crossfade: bool = False
 
     def to_dict(self) -> Dict:
-        return _write_ramp_keys(self, {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "color_mode": self.color_mode,
@@ -741,7 +769,10 @@ class RiffColourBlock:
             "saturation": self.saturation,
             "value": self.value,
             "color_wheel_position": self.color_wheel_position
-        }, beats=True)
+        }
+        if self.palette_role:
+            data["palette_role"] = self.palette_role
+        return _write_ramp_keys(self, data, beats=True)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffColourBlock':
@@ -763,7 +794,8 @@ class RiffColourBlock:
             saturation=data.get("saturation", 0.0),
             value=data.get("value", 0.0),
             color_wheel_position=data.get("color_wheel_position", 0),
-            **_ramp_kwargs(data, beats=True),
+            palette_role=data.get("palette_role", ""),
+            **_ramp_kwargs(data, beats=True)
         )
 
 
@@ -790,10 +822,13 @@ class RiffMovementBlock:
     lissajous_ratio: str = "1:2"
     phase_offset_enabled: bool = False
     phase_offset_degrees: float = 0.0
+    target_spot_name: Optional[str] = None
+    target_plane_name: Optional[str] = None
+    target_point: Optional[List[float]] = None
     crossfade: bool = False  # v1.7: crossfade only, no edge ramps
 
     def to_dict(self) -> Dict:
-        return _write_ramp_keys(self, {
+        data = {
             "start_beat": self.start_beat,
             "end_beat": self.end_beat,
             "pan": self.pan,
@@ -812,7 +847,14 @@ class RiffMovementBlock:
             "lissajous_ratio": self.lissajous_ratio,
             "phase_offset_enabled": self.phase_offset_enabled,
             "phase_offset_degrees": self.phase_offset_degrees
-        }, beats=True)
+        }
+        if self.target_spot_name:
+            data["target_spot_name"] = self.target_spot_name
+        if self.target_plane_name:
+            data["target_plane_name"] = self.target_plane_name
+        if self.target_point:
+            data["target_point"] = list(self.target_point)
+        return _write_ramp_keys(self, data, beats=True)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RiffMovementBlock':
@@ -835,7 +877,11 @@ class RiffMovementBlock:
             lissajous_ratio=data.get("lissajous_ratio", "1:2"),
             phase_offset_enabled=data.get("phase_offset_enabled", False),
             phase_offset_degrees=data.get("phase_offset_degrees", 0.0),
-            **_ramp_kwargs(data, ramps=False, beats=True),
+            target_spot_name=data.get("target_spot_name"),
+            target_plane_name=data.get("target_plane_name"),
+            target_point=(list(data["target_point"])
+                          if data.get("target_point") else None),
+            **_ramp_kwargs(data, ramps=False, beats=True)
         )
 
 
@@ -1136,6 +1182,10 @@ class Riff:
                 iris=rb.iris,
                 effect_type=rb.effect_type,
                 effect_speed=rb.effect_speed,
+                direction=rb.direction,
+                chase_scope=rb.chase_scope,
+                phase_offset_per_fixture=rb.phase_offset_per_fixture,
+                build_fraction=rb.build_fraction,
                 modified=False,
                 **ramp_seconds(rb),
             ))
@@ -1161,6 +1211,7 @@ class Riff:
                 saturation=rb.saturation,
                 value=rb.value,
                 color_wheel_position=rb.color_wheel_position,
+                palette_role=rb.palette_role,
                 modified=False,
                 **ramp_seconds(rb),
             ))
@@ -1187,6 +1238,10 @@ class Riff:
                 lissajous_ratio=rb.lissajous_ratio,
                 phase_offset_enabled=rb.phase_offset_enabled,
                 phase_offset_degrees=rb.phase_offset_degrees,
+                target_spot_name=rb.target_spot_name,
+                target_plane_name=rb.target_plane_name,
+                target_point=(list(rb.target_point)
+                              if rb.target_point else None),
                 modified=False,
                 **ramp_seconds(rb),
             ))
@@ -1359,6 +1414,23 @@ class LightBlock:
             block.special_blocks = [SpecialBlock.from_dict(data["special_block"])]
 
         return block
+
+
+def retarget_spot(light_blocks, old_name: str, new_name: str) -> None:
+    """Movement blocks aiming at mark ``old_name`` aim at ``new_name``."""
+    for light_block in light_blocks:
+        for block in light_block.movement_blocks:
+            if block.target_spot_name == old_name:
+                block.target_spot_name = new_name
+
+
+def audible_lanes(lanes) -> list:
+    """The lanes that drive fixtures: every lane that is not muted, or
+    only the soloed ones once a lane is soloed. MUTE wins over SOLO."""
+    lanes = list(lanes)
+    solo = any(lane.solo for lane in lanes)
+    return [lane for lane in lanes
+            if not lane.muted and (lane.solo or not solo)]
 
 
 @dataclass
@@ -1840,6 +1912,51 @@ class Configuration:
     grid_size: float = 0.5  # Grid spacing in meters
     stage_layers: List[StageLayer] = field(default_factory=list)
     stage_elements: List[StageElement] = field(default_factory=list)
+    # Universes deleted in the Setup tab with fixtures still patched to
+    # them; read them through dark_universes().
+    removed_universes: List[int] = field(default_factory=list)
+
+    def remove_universe(self, universe_id: int) -> None:
+        """Delete a universe. Fixtures patched to it keep their address
+        and have no output until Add Universe brings it back."""
+        self.universes.pop(universe_id, None)
+        if any(f.universe == universe_id for f in self.fixtures):
+            self.removed_universes = sorted(
+                {*self.removed_universes, universe_id})
+
+    def dark_universes(self) -> set:
+        """The deleted universes that fixtures are still patched to. An
+        id without fixtures is forgotten: the next one patched there
+        makes a new universe, as everywhere."""
+        return {f.universe for f in self.fixtures
+                if f.universe in self.removed_universes
+                and f.universe not in self.universes}
+
+    def _all_light_blocks(self):
+        for song in self.songs.values():
+            for lane in (song.timeline_data.lanes if song.timeline_data
+                         else []):
+                yield from lane.light_blocks
+
+    def blocks_aiming_at_spot(self, name: str) -> int:
+        """How many movement blocks of all songs target the mark."""
+        return sum(1 for light_block in self._all_light_blocks()
+                   for block in light_block.movement_blocks
+                   if block.target_spot_name == name)
+
+    def rename_spot(self, old_name: str, new_name: str) -> None:
+        """Rename a mark (it keeps its place in the list) and every
+        movement that aims at it."""
+        # Playback reads both on its own thread: no frame in between.
+        with TIMELINE_EDIT_LOCK:
+            self.spots[old_name].name = new_name
+            self.spots = {(new_name if key == old_name else key): spot
+                          for key, spot in self.spots.items()}
+            retarget_spot(self._all_light_blocks(), old_name, new_name)
+        for song in self.songs.values():
+            for effect in song.effects:     # legacy, converted on demand
+                if effect.spot == old_name:
+                    effect.spot = new_name
 
     def get_stage_layer(self, name: str) -> Optional[StageLayer]:
         return next((l for l in self.stage_layers if l.name == name), None)
@@ -1946,7 +2063,18 @@ class Configuration:
         return None
 
     def save(self, filename: str):
-        """Save configuration to YAML file"""
+        """Save the project to its YAML file and make that file the
+        project's location."""
+        self.write_copy(filename)
+
+        # Track save location so audio_bundle_dir resolves correctly after
+        # Save As (file moved relative to where audio was last written).
+        self._loaded_from = os.path.abspath(filename)
+
+    def write_copy(self, filename: str):
+        """Write the bytes ``save`` would write, without moving the
+        project there: backups and content hashes go to files that are
+        not the project, and must not redirect its audio bundle."""
         from config.migrations import (CURRENT_SCHEMA_VERSION,
                                        SCHEMA_VERSION_KEY)
         data = {
@@ -2004,15 +2132,14 @@ class Configuration:
             'stage_layers': [asdict(layer) for layer in self.stage_layers],
             'stage_elements': [asdict(e) for e in self.stage_elements],
         }
+        dark = self.dark_universes()
+        if dark:
+            data['removed_universes'] = sorted(dark)
 
         from config.compact_serializer import compact_serialize
         data = compact_serialize(data)
 
         _atomic_write_yaml(filename, data)
-
-        # Track save location so audio_bundle_dir resolves correctly after
-        # Save As (file moved relative to where audio was last written).
-        self._loaded_from = os.path.abspath(filename)
 
     @classmethod
     def load(cls, filename: str) -> 'Configuration':
@@ -2209,6 +2336,8 @@ class Configuration:
                                  'Stage elements', unknown_keys)
                 for element_data in data.get('stage_elements', [])
             ],
+            removed_universes=[
+                int(u) for u in data.get('removed_universes') or []],
         )
 
         # Transient attribute (not persisted): the path the config was loaded
@@ -2360,12 +2489,14 @@ class Configuration:
         """
         Ensure universes exist for all fixtures.
 
-        Creates universes automatically based on fixture assignments.
+        Creates universes automatically based on fixture assignments,
+        never one that was deleted with fixtures on it (dark_universes).
         Uses ArtNet broadcast output for visualizer compatibility.
 
         Returns:
             bool: True if any universes were created, False if all already existed
         """
+        self.removed_universes = sorted(self.dark_universes())
         if not self.fixtures:
             # No fixtures, nothing to do
             return False
@@ -2377,7 +2508,8 @@ class Configuration:
 
         # Find missing universes
         existing_ids = set(self.universes.keys())
-        missing_ids = universe_ids_needed - existing_ids
+        missing_ids = universe_ids_needed - existing_ids \
+            - set(self.removed_universes)
 
         if not missing_ids:
             # All needed universes already exist
@@ -2395,7 +2527,7 @@ class Configuration:
                         'ip': '255.255.255.255',  # Broadcast for visualizer
                         'port': '6454',
                         'subnet': '0',
-                        'universe': str(universe_id)
+                        'universe': str(max(0, universe_id - 1))  # 0-based
                     }
                 }
             )

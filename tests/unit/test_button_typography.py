@@ -137,11 +137,11 @@ class TestCallSitesMigrated:
             home.deleteLater()
 
     def test_timeline_toolbar_shares_one_family(self, qapp):
-        """AUTOGEN / INSPECTOR / + LANE / POP OUT / LOCK.
+        """AUTOGEN / INSPECTOR / + LANE / LOCK, and the pane's POP OUT.
 
         Autogen is the sole accent-filled CTA (cta-accent); the other
         text actions read uniform as bordered display caps (cta-outline);
-        the Add action stays the success color; LOCK is a checkable
+        green is for PLAY only; LOCK is a checkable
         output-select chip (it took the removed SAVE button's slot
         2026-07-22 - save_to_config runs on every edit, so manual SAVE
         was a relic).
@@ -152,9 +152,9 @@ class TestCallSitesMigrated:
         try:
             assert tab.autogen_btn.property("role") == "cta-accent"
             assert tab.inspector_btn.property("role") == "cta-outline"
-            assert tab.add_lane_btn.property("role") == "success"
+            assert tab.add_lane_btn.property("role") == "cta-outline"
             assert tab.pane_popout_btn.text() == "POP OUT"
-            assert tab.pane_popout_btn.property("role") == "cta-outline"
+            assert tab.pane_popout_btn.property("role") == "pane-icon"
             assert tab.lock_chip.property("role") == "output-select"
             # Display-caps CTAs carry uppercase text.
             assert tab.autogen_btn.text() == "AUTOGEN"
@@ -162,3 +162,42 @@ class TestCallSitesMigrated:
             assert tab.lock_chip.text() == "LOCK"
         finally:
             tab.deleteLater()
+
+
+class TestSameActionSameStyle:
+    """One action wears one role, whichever tab it is on: TAP was a
+    filled button on Auto and a chip on Live, POP OUT had four looks and
+    deleting was filled red, outlined red or plain grey."""
+
+    @pytest.fixture(scope="class")
+    def tabs(self, qapp):
+        from config.models import Configuration, FixtureGroup, Song
+        from gui.tabs.auto_tab import AutoTab
+        from gui.tabs.configuration_tab import ConfigurationTab
+        from gui.tabs.fixtures_tab import FixturesTab
+        from gui.tabs.live_tab import LiveTab
+        from gui.tabs.shows_tab import ShowsTab
+        from gui.tabs.stage_tab import StageTab
+        from gui.tabs.structure_tab import StructureTab
+        from timeline_ui.colour_block_dialog import PaletteEditorDialog
+
+        config = Configuration(groups={"Front": FixtureGroup("Front", [])})
+        built = [cls(config, parent=None) for cls in (
+            ConfigurationTab, FixturesTab, StageTab, StructureTab, ShowsTab,
+            LiveTab, AutoTab)]
+        built.append(PaletteEditorDialog(
+            Song(name="S", palette={"primary": [255, 0, 0]})))
+        yield built
+        for tab in built:
+            tab.deleteLater()
+
+    @pytest.mark.parametrize("pattern,role,least", [
+        (r"TAP", "output-select", 2),
+        (r"POP OUT", "pane-icon", 3),
+        (r"(?i)delete.*", "destructive-outline", 5),
+    ])
+    def test_one_role_per_action(self, tabs, pattern, role, least):
+        found = [(b.text(), b.property("role")) for tab in tabs
+                 for b in _buttons(tab) if re.fullmatch(pattern, b.text())]
+        assert len(found) >= least, found
+        assert {r for _, r in found} == {role}, found

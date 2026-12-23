@@ -194,7 +194,7 @@ class MoverReport:
 #: start (ms), the envelopes it was built from, the generator's keyword
 #: arguments and which export path built it ("envelope" or "lane").
 Record = namedtuple("Record",
-                    "structure steps start_ms envelopes kwargs path")
+                    "structure steps start_ms envelopes kwargs path times")
 
 
 class _NoSender:
@@ -214,6 +214,13 @@ def _record_exports(config):
     records = []
     real_env = unified_sequence.generate_unified_sequence_steps
     real_lane = unified_sequence.generate_lane_segment_steps
+    real_build = unified_sequence.build_unified_step
+    built = []          # (exact sample time, ms) of the steps built
+
+    def build(*args, **kwargs):
+        if "time_s" in kwargs:      # the envelope path
+            built.append((kwargs["time_s"], kwargs["step_duration_ms"]))
+        return real_build(*args, **kwargs)
 
     def caller_structure():
         local = sys._getframe(2).f_locals
@@ -224,21 +231,29 @@ def _record_exports(config):
         return local["song_structure"]
 
     def envelope_path(*args, **kwargs):
-        steps = real_env(*args, **kwargs)
+        built.clear()
+        steps, loops = real_env(*args, **kwargs)
         env = kwargs["light_block"]
         start_ms = int(unified_sequence.envelope_bounds(env)[0] * 1000)
+        # Steps are sampled at exact fractions of a millisecond.
+        times, at = {}, start_ms
+        for time_s, hold in built:
+            times[at] = time_s
+            at += hold
         records.append(Record(caller_structure(), steps, start_ms, [env],
-                              kwargs, "envelope"))
-        return steps
+                              kwargs, "envelope", times))
+        return steps, loops
 
     def lane_path(*args, **kwargs):
         steps, start_ms = real_lane(*args, **kwargs)
         records.append(Record(caller_structure(), steps, start_ms,
-                              list(kwargs["envelopes"]), kwargs, "lane"))
+                              list(kwargs["envelopes"]), kwargs, "lane",
+                              {}))
         return steps, start_ms
 
     unified_sequence.generate_unified_sequence_steps = envelope_path
     unified_sequence.generate_lane_segment_steps = lane_path
+    unified_sequence.build_unified_step = build
     handle, out = tempfile.mkstemp(suffix=".qxw")
     os.close(handle)
     try:
@@ -248,6 +263,7 @@ def _record_exports(config):
     finally:
         unified_sequence.generate_unified_sequence_steps = real_env
         unified_sequence.generate_lane_segment_steps = real_lane
+        unified_sequence.build_unified_step = real_build
         os.remove(out)
     return records
 
@@ -291,7 +307,7 @@ def census_config(config):
     arbiter = OutputArbiter(sender=_NoSender())
     managers = {}
     report = defaultdict(MoverReport)
-    for structure, steps, start_ms, envelopes, kw, _ in _record_exports(
+    for structure, steps, start_ms, envelopes, kw, _, times in _record_exports(
             config):
         if not any(env.movement_blocks for env in envelopes):
             continue
@@ -323,7 +339,9 @@ def census_config(config):
         at = start_ms
         for step in steps:
             fade = int(step.get("FadeIn", "0"))
-            t = max((at + fade) / 1000.0, seg_start)
+            t = times.get(at) if not fade else None
+            if t is None:
+                t = max((at + fade) / 1000.0, seg_start)
             at += fade + int(step.get("Hold", "0"))
             manager.clear_active_blocks()
             manager.schedule_lane("L", kw["all_lane_fixtures"], envelopes, t)

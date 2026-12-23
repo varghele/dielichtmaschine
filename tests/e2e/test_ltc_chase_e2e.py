@@ -17,9 +17,11 @@ import wave
 
 import numpy as np
 import pytest
+from PyQt6.QtTest import QTest
 
 from config.models import (Setlist, SetlistEntry, ShowPart, Song,
                            SongTrigger, TimelineData)
+from tests.e2e.conftest import TAB_SHOWS, TAB_STRUCTURE, goto_tab
 from utils.timecode import FPS_25, Timecode, write_ltc_wav
 
 SR = 44100
@@ -230,3 +232,224 @@ class TestLtcChaseEndToEnd:
         assert not layer.active
         arbiter = getattr(window, "_output_arbiter", None)
         assert arbiter is not None and arbiter._pause_look_layer is None
+
+
+TAB_LIVE = 6
+
+
+class TestChasedShowKeepsRunning:
+    """#20, review 2026-12: only the operator's STOP or the end of the
+    song's window ends a chased show."""
+
+    @pytest.fixture
+    def chased(self, chase_window):
+        """Song "Eins" running from timecode, on the Shows tab."""
+        window, service, clock, samples = chase_window
+        goto_tab(window, TAB_SHOWS)
+        assert window.arm_ltc_chase()
+        _feed(window, service, clock, samples, 0.0, 1.0)
+        assert window.shows_tab.is_playing
+        yield window, lambda start, end: _feed(
+            window, service, clock, samples, start, end)
+        window.disarm_ltc_chase()
+        window.shows_tab._stop_playback()
+
+    @staticmethod
+    def _follows(window):
+        """Playing, and where the timecode says."""
+        song_start = Timecode.parse("01:00:00:05", FPS_25).to_seconds()
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Eins"
+        assert window.shows_tab._get_current_position() == pytest.approx(
+            window.ltc_service().position() - song_start, abs=0.13)
+
+    @pytest.mark.parametrize("target", [TAB_LIVE, TAB_STRUCTURE])
+    def test_leaving_the_shows_tab(self, chased, target):
+        window, feed = chased
+        shows = window.shows_tab
+        starts = []
+        start = shows._start_playback
+        shows._start_playback = lambda: (starts.append(1), start())
+        shows.lock_chip.click()      # marks the tab for a reload
+        goto_tab(window, target)
+        assert shows.is_playing
+        feed(1.0, 2.0)
+        self._follows(window)
+        goto_tab(window, TAB_SHOWS)
+        assert shows.is_playing
+        feed(2.0, 3.0)
+        self._follows(window)
+        assert starts == []          # never interrupted
+
+    def test_leaving_without_a_signal(self, chased):
+        window, _feed_ltc = chased
+        window.ltc_service()._clock.t += 9.0
+        window.ltc_service().drain_once()
+        window._ltc_tick()
+        assert window.ltc_service().position() is None
+        goto_tab(window, TAB_LIVE)
+        assert window.shows_tab.is_playing
+
+    def test_picking_another_song_goes_back_to_the_chased_one(self, chased):
+        window, feed = chased
+        combo = window.shows_tab.show_combo
+        combo.setCurrentIndex(combo.findData("Zwei"))
+        assert not window.shows_tab.is_playing
+        feed(1.0, 2.0)
+        self._follows(window)
+
+    def test_song_started_from_live_during_a_signal_loss(self, chased):
+        """The returning timecode brings the desk's song back; it does not
+        drive the other song to the desk's position."""
+        window, feed = chased
+        window.ltc_service()._clock.t += 9.0
+        window.ltc_service().drain_once()
+        window._ltc_tick()
+        assert window.ltc_service().position() is None
+        goto_tab(window, TAB_LIVE)
+        live = window.live_tab
+        live._refresh_show_transport()
+        index = live._show_combo.findData("Zwei")
+        live._show_combo.setCurrentIndex(index)
+        live._show_combo.activated.emit(index)
+        live._show_play_btn.click()
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Zwei"
+        feed(1.0, 3.0)
+        self._follows(window)
+
+    def test_part_added_on_the_structure_tab_is_played(self, chase_window):
+        """The Shows tab still held the shorter song (#48): it ran out
+        early and was started and stopped again on every tick."""
+        window, service, clock, samples = chase_window
+        shows = window.shows_tab
+        parts = window.config.songs["Eins"].parts
+        parts[0].num_bars = 1
+        goto_tab(window, TAB_SHOWS)
+        shows.update_from_config()
+        assert shows.current_song_name == "Eins"
+        goto_tab(window, TAB_STRUCTURE)
+        structure = window.structure_tab
+        assert structure.show_combo.currentText() == "Eins"
+        structure._add_new_part()
+        assert window.arm_ltc_chase()
+        starts = []
+        start = shows._start_playback
+        shows._start_playback = lambda: (starts.append(1), start())
+        for i in range(8):           # past the old end at 2.0
+            _feed(window, service, clock, samples, i / 2, (i + 1) / 2)
+            shows._update_playback()
+        self._follows(window)
+        assert starts == [1]
+        window.disarm_ltc_chase()
+        shows._stop_playback()
+
+    def test_shortening_the_running_song_does_not_cut_it(self, chased):
+        """It plays on in the window it was started in; ending early, it
+        would be started and stopped again on every tick."""
+        window, feed = chased
+        shows = window.shows_tab
+        goto_tab(window, TAB_STRUCTURE)
+        assert window.structure_tab.show_combo.currentText() == "Eins"
+        window.structure_tab.bars_spin.setValue(1)           # 2 s
+        goto_tab(window, TAB_SHOWS)
+        feed(1.0, 3.5)
+        shows._update_playback()
+        self._follows(window)
+
+    def test_closing_the_window_ends_it(self, chased):
+        window, _feed_ltc = chased
+        window.close()
+        QTest.qWait(250)             # another window may keep the app up
+        assert not window.shows_tab.is_playing
+        assert not window.ltc_chase_armed()
+
+    def test_operator_stop_still_ends_it(self, chased):
+        window, _feed_ltc = chased
+        window.shows_tab.stop_btn.click()
+        assert not window.ltc_chase_armed()
+        for _ in range(3):
+            window._ltc_tick()
+        assert not window.shows_tab.is_playing
+
+    def test_window_end_still_ends_it(self, chased):
+        window, feed = chased
+        feed(7.8, 8.7)               # Eins ends at 8.2, Zwei starts at 9.0
+        assert not window.shows_tab.is_playing
+        assert window.ltc_chase_armed()
+
+    def test_leaving_the_tab_without_a_chase_still_pauses(self, main_window):
+        main_window.config.songs["Eins"] = _song("Eins")
+        main_window.shows_tab.update_from_config()
+        goto_tab(main_window, TAB_SHOWS)
+        main_window.shows_tab.play_btn.click()
+        assert main_window.shows_tab.is_playing
+        goto_tab(main_window, TAB_LIVE)
+        assert not main_window.shows_tab.is_playing
+
+
+class TestSetlistEditsWhileArmed:
+    """#27, review 2026-12, through the Structure tab's own editors."""
+
+    @pytest.fixture
+    def chased(self, chase_window):
+        window, service, clock, samples = chase_window
+        goto_tab(window, TAB_STRUCTURE)
+        window.structure_tab.update_from_config()
+        assert window.arm_ltc_chase()
+        _feed(window, service, clock, samples, 0.0, 1.0)
+        assert window.shows_tab.is_playing
+        calls = []
+        for name in ("_start_playback", "_stop_playback"):
+            real = getattr(window.shows_tab, name)
+            setattr(window.shows_tab, name,
+                    lambda n=name, r=real: (calls.append(n), r())[1])
+        yield window, calls, lambda start, end: _feed(
+            window, service, clock, samples, start, end)
+        window.disarm_ltc_chase()
+        window.shows_tab._stop_playback()
+
+    @staticmethod
+    def _type_start(window, song, timecode):
+        structure = window.structure_tab
+        structure.show_combo.setCurrentText(song)
+        structure.trigger_timecode_edit.setText(timecode)
+        structure.trigger_timecode_edit.editingFinished.emit()
+
+    def test_a_later_start_of_the_next_song(self, chased):
+        window, calls, feed = chased
+        self._type_start(window, "Zwei", "01:00:10:12")
+        feed(1.0, 2.0)
+        assert calls == []                        # Eins just runs on
+        feed(7.9, 10.0)
+        assert not window.shows_tab.is_playing    # it fired at 9.0
+        feed(10.0, 11.5)
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Zwei"
+
+    def test_renaming_the_running_and_the_next_song(self, chased, modals):
+        window, calls, feed = chased
+        structure = window.structure_tab
+        for old, new in (("Zwei", "Due"), ("Eins", "Uno")):
+            structure.show_combo.setCurrentText(old)
+            modals.inputs.answer("Rename Song", new)
+            modals.messages.expect("Success")
+            structure._rename_show()
+        feed(1.0, 2.5)
+        assert calls == []
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Uno"
+        feed(7.9, 10.0)
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Due"
+
+    def test_a_part_added_to_the_next_song_plays(self, chased):
+        window, _calls, feed = chased
+        window.config.songs["Zwei"].parts[0].num_bars = 1    # 2 s
+        feed(1.0, 1.5)
+        feed(9.0, 11.5)
+        assert not window.shows_tab.is_playing
+        window.structure_tab.show_combo.setCurrentText("Zwei")
+        window.structure_tab._add_new_part()
+        feed(11.5, 12.0)
+        assert window.shows_tab.is_playing

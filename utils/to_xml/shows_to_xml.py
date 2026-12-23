@@ -1,6 +1,6 @@
 import logging
 import xml.etree.ElementTree as ET
-from config.models import Configuration, primary_group_name
+from config.models import Configuration, audible_lanes, primary_group_name
 from utils import user_warnings
 from effects.timing import get_bpm
 
@@ -12,7 +12,8 @@ def add_steps_to_sequence(sequence, steps):
     for step in steps:
         sequence.append(step)
 
-def create_sequence(root, sequence_id, sequence_name, bound_scene_id, bpm=120):
+def create_sequence(root, sequence_id, sequence_name, bound_scene_id, bpm=120,
+                    loops=False):
     """
     Creates a Sequence function element
     Parameters:
@@ -21,6 +22,7 @@ def create_sequence(root, sequence_id, sequence_name, bound_scene_id, bpm=120):
         sequence_name: Name of the sequence
         bound_scene_id: ID of the bound scene
         bpm: Beats per minute for timing
+        loops: Whether the steps repeat until the sequence is stopped
     Returns:
         Element: The created sequence element
     """
@@ -42,7 +44,7 @@ def create_sequence(root, sequence_id, sequence_name, bound_scene_id, bpm=120):
     direction.text = "Forward"
 
     run_order = ET.SubElement(sequence, "RunOrder")
-    run_order.text = "SingleShot"
+    run_order.text = "Loop" if loops else "SingleShot"
 
     speed_modes = ET.SubElement(sequence, "SpeedModes")
     speed_modes.set("FadeIn", "PerStep")
@@ -88,6 +90,7 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
     track_id = 0
     fixture_start_id = 0
 
+    audible = {id(lane) for lane in audible_lanes(show.timeline_data.lanes)}
     for lane_idx, lane in enumerate(show.timeline_data.lanes):
         # Debug: Lane info
         logger.debug(f"  Lane {lane_idx}: '{lane.name}'")
@@ -155,7 +158,7 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
             track.set("ID", str(track_id))
             track.set("Name", lane_display_name.upper())
             track.set("SceneID", str(function_id_counter))
-            track.set("isMute", "1" if lane.muted else "0")
+            track.set("isMute", "0" if id(lane) in audible else "1")
 
             # Create Scene
             scene = ET.SubElement(engine, "Function")
@@ -239,6 +242,7 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
 
                 block_start_time = min(b.start_time for b in all_sublane_blocks)
                 block_start_time_ms = int(block_start_time * 1000)
+                block_end_time = max(b.end_time for b in all_sublane_blocks)
 
                 # Find BPM and song part at block start
                 part_at_block = song_structure.get_part_at_time(block_start_time)
@@ -249,6 +253,7 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
                 # Pass all_lane_fixtures (sorted by position) for cross-group effects like ping-pong
                 logger.debug(f"      Generating unified steps: bpm={block_bpm}, signature={block_signature}, lane_sampled={lane_sampled}")
                 try:
+                    loops = False
                     if lane_sampled:
                         if sampler is None:
                             sampler = LaneSampler(lane.light_blocks)
@@ -275,7 +280,7 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
                             on_cap=_cap_warning,
                             tempo_at=tempo_at)
                     else:
-                        steps = generate_unified_sequence_steps(
+                        steps, loops = generate_unified_sequence_steps(
                             fixtures=group_fixtures,
                             fixture_id_map=fixture_id_map,
                             fixture_definitions=fixture_definitions,
@@ -309,13 +314,17 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
                 # Create sequence for this unified block
                 sequence_name = f"{show.name}_{lane_display_name}_unified_{block_start_time_ms}"
                 sequence = create_sequence(engine, function_id_counter, sequence_name,
-                                          scene.get("ID"), block_bpm)
+                                          scene.get("ID"), block_bpm, loops=loops)
                 add_steps_to_sequence(sequence, steps)
 
                 # Create ShowFunction for this block
                 show_func = ET.SubElement(track, "ShowFunction")
                 show_func.set("ID", str(function_id_counter))
                 show_func.set("StartTime", str(block_start_time_ms))
+                if loops:
+                    # Without it QLC+ takes the length of one pass.
+                    show_func.set("Duration", str(
+                        int((block_end_time - block_start_time) * 1000)))
 
                 # Use color based on which effects are present
                 if any(env.movement_blocks for env in segment):

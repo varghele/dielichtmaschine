@@ -227,10 +227,9 @@ class MorphScreen(QtWidgets.QWidget):
         intro = QtWidgets.QLabel(
             QCoreApplication.translate(
                 "MorphScreen",
-                "Morph the open show onto another rig. Pick the venue "
-                "config; the patchbay wires each source lane stream onto "
-                "the target groups. Nothing is written until you commit and "
-                "save."))
+                "Morph the open show onto another rig. Pick the venue's "
+                "project; the patchbay wires each source lane stream onto the "
+                "target groups. Nothing is written until you commit and save."))
         intro.setWordWrap(True)
         layout.addWidget(intro)
 
@@ -902,7 +901,7 @@ class MorphScreen(QtWidgets.QWidget):
 
     def _enter_commit(self) -> None:
         target = os.path.basename(self.target_path) or QCoreApplication.translate(
-            "MorphScreen", "the target config")
+            "MorphScreen", "the target project")
         count = len(self._dry_result.songs) if self._dry_result else 0
         self.commit_summary.setText(
             QCoreApplication.translate(

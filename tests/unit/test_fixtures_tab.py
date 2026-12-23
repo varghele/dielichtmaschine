@@ -69,8 +69,8 @@ def test_duplicate_remove_live_in_inspector_footer(qapp,
         panel = tab.findChild(QWidget, "FixtureInspector")
         assert panel is not None
         assert tab.duplicate_btn.text() == "Duplicate"
-        assert tab.remove_btn.text() == "Remove"
-        assert tab.remove_btn.property("role") == "destructive"
+        assert tab.remove_btn.text() == "Delete"
+        assert tab.remove_btn.property("role") == "destructive-outline"
         assert panel.isAncestorOf(tab.duplicate_btn)
         assert panel.isAncestorOf(tab.remove_btn)
     finally:
@@ -467,8 +467,26 @@ def test_create_group_persists_while_empty(qapp, sample_configuration):
         tab.deleteLater()
 
 
+def test_an_imported_group_colour_wins_over_the_remembered_one(
+        qapp, sample_configuration):
+    """Import Fixture List > Replace with a rig whose group has the same
+    name: the tab used to paint and save its old colour."""
+    from config.models import FixtureGroup
+    from utils.fixture_io import apply_fixture_list
+    tab = _make_tab(qapp, sample_configuration)
+    try:
+        fixtures = list(sample_configuration.fixtures)
+        apply_fixture_list(sample_configuration, fixtures,
+                           {"TestGroup": {"color": "#123456"}}, replace=True)
+        tab.update_from_config(force=True)
+        group = sample_configuration.groups["TestGroup"]
+        assert isinstance(group, FixtureGroup) and group.color == "#123456"
+    finally:
+        tab.deleteLater()
+
+
 def test_group_add_button_exists(qapp, sample_configuration):
-    from gui.tabs.configuration_tab import TOOLBAR_BTN_WIDTH
+    from gui.ui_metrics import TOOLBAR_BTN_WIDTH
 
     tab = _make_tab(qapp, sample_configuration)
     try:
@@ -517,6 +535,28 @@ def test_duplicate_creates_conflict_free_copy(qapp, sample_configuration):
         assert fixtures[1].groups[0] == "TestGroup"
         assert lint_dmx_addresses(fixtures).is_clean
         assert tab.table.rowCount() == 2
+    finally:
+        tab.deleteLater()
+
+
+def test_duplicate_copies_every_property(qapp, sample_configuration):
+    """Everything but name and patch: the copy used to lose the invert
+    flags, the stage layer, the truss and the calibration."""
+    from dataclasses import asdict
+
+    original = sample_configuration.fixtures[0]
+    original.invert_pan = original.invert_tilt = True
+    original.layer, original.docked_to = "Front truss", "t1"
+    original.calibration = {"focus": 132}
+    tab = _make_tab(qapp, sample_configuration)
+    try:
+        tab.duplicate_btn.click()
+        before, after = (asdict(f) for f in sample_configuration.fixtures)
+        assert {k for k in before if before[k] != after[k]} == {
+            "name", "address"}
+        after = sample_configuration.fixtures[1]
+        assert after.groups is not original.groups
+        assert after.calibration is not original.calibration
     finally:
         tab.deleteLater()
 
@@ -587,10 +627,10 @@ def test_context_menu_actions_dispatch_to_crud(qapp, sample_configuration,
         actions = {a.text(): a for a in menu.actions() if a.text()}
         # Duplicate and Remove are the top-level CRUD items (an "Assign to
         # group" submenu also lives here now).
-        assert {"Duplicate", "Remove"} <= set(actions)
+        assert {"Duplicate", "Delete"} <= set(actions)
 
         actions["Duplicate"].trigger()
-        actions["Remove"].trigger()
+        actions["Delete"].trigger()
         assert called == ["duplicate", "remove"]
     finally:
         tab.deleteLater()
@@ -647,7 +687,7 @@ def test_row_menu_offers_add_fixture(qapp, sample_configuration):
         menu = tab._build_table_context_menu(has_row=True)
         labels = [a.text() for a in menu.actions() if a.text()]
         assert "Add fixture..." in labels
-        assert {"Duplicate", "Remove"} <= set(labels)
+        assert {"Duplicate", "Delete"} <= set(labels)
     finally:
         tab.deleteLater()
 

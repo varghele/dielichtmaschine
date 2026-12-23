@@ -12,6 +12,7 @@ from PyQt6 import QtWidgets
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
 
 from audio import simple_audio_player as song_audio
+from gui.dialog_buttons import dialog_buttons
 from utils.app_settings import (
     AUDIO_SAMPLE_RATES,
     audio_output_settings,
@@ -38,7 +39,7 @@ class AudioSettingsDialog(QtWidgets.QDialog):
         self._list_devices = device_lister or song_audio.list_output_devices
         self.setWindowTitle(QCoreApplication.translate("AudioSettingsDialog", "Audio Settings"))
         self.setModal(True)
-        self.setMinimumWidth(500)
+        self.setMinimumWidth(580)  # room for the German labels
 
         stored = audio_output_settings()
 
@@ -46,9 +47,9 @@ class AudioSettingsDialog(QtWidgets.QDialog):
         layout.setSpacing(12)
 
         intro = QtWidgets.QLabel(QCoreApplication.translate("AudioSettingsDialog", 
-            "Where song audio plays in the Shows and Structure tabs. "
-            "Changes apply immediately, also during playback. Live "
-            "audio input is chosen on the Auto tab."))
+            "Where song audio plays in the Structure and Timeline tabs. "
+            "Changes apply immediately, also during playback. Live audio "
+            "input is chosen on the Auto tab."))
         intro.setWordWrap(True)
         layout.addWidget(intro)
 
@@ -59,7 +60,7 @@ class AudioSettingsDialog(QtWidgets.QDialog):
         device_row.setSpacing(6)
         self.device_combo = QtWidgets.QComboBox()
         self.device_combo.setMinimumWidth(300)
-        refresh = QtWidgets.QPushButton(QCoreApplication.translate("AudioSettingsDialog", "Refresh"))
+        refresh = QtWidgets.QPushButton(QCoreApplication.translate("AudioSettingsDialog", "Refresh devices"))
         refresh.clicked.connect(self.refresh_devices)
         device_row.addWidget(self.device_combo, 1)
         device_row.addWidget(refresh)
@@ -90,11 +91,7 @@ class AudioSettingsDialog(QtWidgets.QDialog):
             self._update_latency)
         self.buffer_combo.currentIndexChanged.connect(self._update_latency)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok
-            | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons = dialog_buttons(self)
         layout.addWidget(buttons)
 
         self._populate_devices(stored["output_device"])

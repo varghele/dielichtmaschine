@@ -6,9 +6,11 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QLabel, QDialogButtonBox, QCheckBox, QComboBox,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
-from .fade_fields import FadeFields, beat_seconds, kept_value
+from .fade_fields import FadeFields, beat_seconds
 from config.models import DimmerBlock
 from utils import sublane_edit
+from gui.dialog_buttons import dialog_buttons
+from timeline_ui.dialog_values import link_slider, changed_fields
 
 
 class DimmerBlockDialog(QDialog):
@@ -34,6 +36,7 @@ class DimmerBlockDialog(QDialog):
 
         self.setup_ui()
         self.load_current_values()
+        self._opened_with = self._shown_values()
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
@@ -186,12 +189,7 @@ class DimmerBlockDialog(QDialog):
         self.strobe_spinbox.setRange(0.0, 20.0)
         self.strobe_spinbox.setSingleStep(0.5)
         self.strobe_spinbox.setSuffix(" Hz")
-        self.strobe_slider.valueChanged.connect(
-            lambda v: self.strobe_spinbox.setValue(v / 10.0)
-        )
-        self.strobe_spinbox.valueChanged.connect(
-            lambda v: self.strobe_slider.setValue(int(v * 10))
-        )
+        link_slider(self.strobe_slider, self.strobe_spinbox, 10)
         strobe_widget.addWidget(self.strobe_slider, 1)
         strobe_widget.addWidget(self.strobe_spinbox)
         strobe_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Speed:"), strobe_widget)
@@ -232,13 +230,8 @@ class DimmerBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons (outside scroll area)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     def _on_effect_type_changed(self, effect_type):
@@ -282,7 +275,7 @@ class DimmerBlockDialog(QDialog):
         self.strobe_slider.setEnabled(enabled)
         self.strobe_spinbox.setEnabled(enabled)
         if not enabled:
-            self.strobe_slider.setValue(0)
+            self.strobe_spinbox.setValue(0)
 
     def load_current_values(self):
         """Load current block values into the dialog."""
@@ -297,7 +290,9 @@ class DimmerBlockDialog(QDialog):
         self.effect_type_combo.setCurrentText(self.block.effect_type)
         self.effect_speed_combo.setCurrentText(self.block.effect_speed)
 
-        # Rudiment-specific parameters
+        # Rudiment-specific parameters. First their controls: the effect
+        # decides which directions there are to choose from.
+        self._on_effect_type_changed(self.block.effect_type)
         direction = getattr(self.block, 'direction', 'down')
         self.direction_combo.setCurrentText(direction)
         chase_scope = getattr(self.block, 'chase_scope', 'fixture')
@@ -306,12 +301,6 @@ class DimmerBlockDialog(QDialog):
         self.phase_offset_check.setChecked(phase_offset)
         build_fraction = getattr(self.block, 'build_fraction', 0.7)
         self.build_fraction_spin.setValue(build_fraction)
-
-        # Trigger visibility update, then re-apply the stored direction
-        # (the effect-type signal above may have repopulated the combo
-        # before the direction was set).
-        self._on_effect_type_changed(self.block.effect_type)
-        self.direction_combo.setCurrentText(direction)
 
         # Intensity
         self.intensity_slider.setValue(int(self.block.intensity))
@@ -327,27 +316,26 @@ class DimmerBlockDialog(QDialog):
         # Iris
         self.iris_slider.setValue(int(self.block.iris))
 
-    def pending_values(self) -> dict:
-        """Field name -> value the accept writes (every dialog field)."""
+    def _shown_values(self) -> dict:
+        """The block's fields as the dialog shows them now."""
         return {
-            # Effect parameters
             "effect_type": self.effect_type_combo.currentText(),
             "effect_speed": self.effect_speed_combo.currentText(),
-            # Rudiment-specific parameters
             "direction": self.direction_combo.currentText(),
             "chase_scope": self.chase_scope_combo.currentText(),
             "phase_offset_per_fixture": self.phase_offset_check.isChecked(),
-            "build_fraction": kept_value(self.build_fraction_spin,
-                                         self.block.build_fraction),
-            "intensity": float(kept_value(self.intensity_spinbox,
-                                          self.block.intensity)),
-            "strobe_speed": (kept_value(self.strobe_spinbox,
-                                        self.block.strobe_speed)
+            "build_fraction": self.build_fraction_spin.value(),
+            "intensity": float(self.intensity_spinbox.value()),
+            "strobe_speed": (self.strobe_spinbox.value()
                              if self.strobe_enabled.isChecked() else 0.0),
-            "iris": float(kept_value(self.iris_spinbox, self.block.iris)),
-            # Edge fades (v1.7)
-            **self.fade_fields.values(),
+            "iris": float(self.iris_spinbox.value()),
         }
+
+    def pending_values(self) -> dict:
+        """Field name -> value the accept writes: what was changed, and
+        the edge fades (which clamp to the block together, v1.7)."""
+        return {**changed_fields(self._opened_with, self._shown_values()),
+                **self.fade_fields.values()}
 
     def accept(self):
         """Write every field to the block in one change and close.

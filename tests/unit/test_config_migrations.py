@@ -217,7 +217,7 @@ def _movement(**extra):
                  "effect_type": "static"}, **extra)
 
 
-class TestV1DropInterpolateFromPrevious:
+class TestV2DropInterpolateFromPrevious:
 
     def test_compact_movement_templates_lose_the_key(self):
         data = {SCHEMA_VERSION_KEY: 1, "block_defs": {
@@ -257,7 +257,7 @@ class TestV1DropInterpolateFromPrevious:
                      {"songs": {"A": {"timeline_data": {"lanes": None}}}},
                      {"songs": {"A": {"timeline_data": {"lanes": [
                          {"light_blocks": [{"movement_blocks": None}]}]}}}}):
-            step = STEPS[1]
+            step = STEPS[2]
             step.apply(data)
             step.apply(data)
 
@@ -272,7 +272,7 @@ class TestV1DropInterpolateFromPrevious:
         resaved = tmp_path / V1_FIXTURE.name
         config.save(str(resaved))
         expected = [line.replace(f"{SCHEMA_VERSION_KEY}: 1",
-                                 f"{SCHEMA_VERSION_KEY}: 2")
+                                 f"{SCHEMA_VERSION_KEY}: 3")
                     for line in original.splitlines()
                     if DEAD_KEY not in line]
         assert resaved.read_text().splitlines() == expected
@@ -314,6 +314,42 @@ class TestV1DropInterpolateFromPrevious:
 # ---------------------------------------------------------------------------
 # Save stamps CURRENT; load honours the stamp
 # ---------------------------------------------------------------------------
+
+class TestV1ArtnetUniverseNumbers:
+    """Projects keep sending what they sent while the number was ignored:
+    the id minus one, unless the user typed a number."""
+
+    @staticmethod
+    def _step(uid, plugin="ArtNet", **params):
+        data = {SCHEMA_VERSION_KEY: 1, "universes": {
+            uid: {"output": {"plugin": plugin, "parameters": params}}}}
+        migrations.migrate(data)
+        return params["universe"]
+
+    def test_auto_created_universe(self):
+        assert self._step("2", port="6454", universe="2") == "1"
+
+    def test_the_default_of_picking_artnet(self):
+        assert self._step("3", ip="10.0.0.5", universe="0") == "2"
+
+    def test_typed_numbers_stay(self):
+        assert self._step("1", ip="10.0.0.5", universe="4") == "4"
+        assert self._step("1", ip="10.0.0.5", universe="1") == "1"
+        assert self._step("2", port="6454", universe="0") == "0"
+
+    def test_other_protocols_stay(self):
+        assert self._step("2", "E1.31", port="6454", universe="2") == "2"
+
+    def test_runs_once(self, tmp_path):
+        config = Configuration()
+        config.universes[2] = Universe(2, "U2", {
+            "plugin": "ArtNet",
+            "parameters": {"ip": "", "universe": "0"}})
+        path = str(tmp_path / "p.lms")
+        config.save(path)
+        assert Configuration.load(path).universes[2].output[
+            "parameters"]["universe"] == "0"
+
 
 class TestStampOnSave:
 

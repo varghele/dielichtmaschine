@@ -39,6 +39,10 @@ ArtNet playback, PyQt6 + ModernGL, developed primarily on Windows.
   touching stage->3D mapping, mounting presets, or pan/tilt: the three
   frames, the bugs fixed 2026-07-12/13, and the yoke findings with the
   hardware protocol that verified them.
+- `docs/design/GUIDE.md` - the authority for buttons, sizes, type,
+  dialogs, states, tables, icons and wording. REQUIRED READING before
+  any UI work; a change of the look changes the guide in the same commit
+  (`docs/design/README.md` is history).
 - `tests/README.md` - suite layout + visual-regression workflow.
 - `demos/README.md` - the reproducible demo rigs/shows that double as
   project templates and test data.
@@ -62,7 +66,7 @@ ArtNet playback, PyQt6 + ModernGL, developed primarily on Windows.
   theme puts 14px horizontal padding on QPushButton, and Qt clips the
   label to the content rect (the glyph truncates *inside* the widget,
   no overflow). Use `TOOLBAR_BTN_WIDTH` from
-  `gui/tabs/configuration_tab.py`; the sweep in
+  `gui/ui_metrics.py`; the sweep in
   `tests/visual/test_widget_clipping.py` enforces this - add new
   fixed-width icon buttons to its collectors.
 - **Coordinate frames:** stage/config space is X centered left-right,
@@ -98,21 +102,18 @@ ArtNet playback, PyQt6 + ModernGL, developed primarily on Windows.
 
 ## Current state (update when it changes)
 
-As of 2026-11-22: **v1.5.5 is the latest release** (tag `v1.5.5` at
+As of 2026-12-23: **v1.5.5 is the latest release** (tag `v1.5.5` at
 `aa18bbe`, 2026-10-13, published as Latest). v1.5.0 was skipped: its
 alpha shipped 2026-07-27, the final never did, and 1.5.5 carries the
 1.5 work plus the hardening. **In progress: v1.5.6 housekeeping** on
-branch `v1.5.6-housekeeping` (ROADMAP v1.5.6): the cleanup commits
-are done (dead code, unused imports, pandas, docs hygiene, multi-group
-stage 5); the "needs a decision" list is being worked one item at a
-time. **Also in progress: v1.7 timeline ramps** on branch
-`v1.7-timeline-ergonomics` (edge fades, crossfade on overlap, native
-playback, `.qxw` export and Shows-tab editing; all four stages of
-`docs/timeline-ramps-plan.md` landed 2026-11-22, the follow-ups
-(undo gaps, static-envelope export, schema step 1 -> 2) too; what is
-left is in its Open items section). It was cut from
-`v1.5.6-housekeeping` at `60cab6f`, which is NOT merged to `main` yet: merge v1.5.6 first, then rebase or merge
-v1.7 after it. Next feature milestone otherwise: **v1.6 stage
+branch `v1.5.6-housekeeping` (ROADMAP v1.5.6): cleanup, the 63 bugs of
+`docs/code-review-2026-12-plan.md` and the design guide are done; what is
+left are user decisions, desk checks and the win32 goldens. **Also in
+progress: v1.7 timeline ramps** on branch `v1.7-timeline-ergonomics`
+(edge fades, crossfade on overlap, native playback, `.qxw` export and
+Shows-tab editing, yoke export parity). v1.5.6 (`f163728`) is merged into
+it since 2026-12-23 (notes at the end of `docs/timeline-ramps-plan.md`).
+Neither is merged to `main`: merge v1.5.6 first, then v1.7. Next feature milestone otherwise: **v1.6 stage
 refinement**, a new branch off `main`. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
@@ -263,10 +264,12 @@ misreporting state, so a green suite does not mean a working surface.
 - ONE `OutputArbiter` (`utils/artnet/arbiter.py`) owns the one
   ArtNetSender and a 44 Hz pull loop; layers carry channel CLAIM masks.
   The playback slot is EXCLUSIVE (timeline XOR Auto, contended at PLAY
-  time; a second producer is refused, and a producer that never held
-  the slot must never stop the shared loop). The SHELL owns policy on
+  time; a second producer is refused). The loop has OWNERS: a producer
+  calls `start(OWNER)` / `release_loop(OWNER)`, never `stop()`. The SHELL owns policy on
   the shared arbiter (`MainWindow.output_arbiter()`), adapters only on
-  private ones. Pause layer sits below playback, the Live busk layer on
+  private ones. Every producer keeps channel maps from when it was
+  built: after a rig edit call `MainWindow.on_groups_changed()` (its
+  `sync_output_rig` refreshes them all). Pause layer sits below playback, the Live busk layer on
   top; Live composites write `state.intensities` + `state.shapes`
   (there is no effect engine slot in production). Native output is
   ArtNet only.

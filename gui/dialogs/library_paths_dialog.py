@@ -17,6 +17,7 @@ import os
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import QCoreApplication
 
+from gui.dialog_buttons import dialog_buttons
 from utils.app_settings import (
     app_settings, default_user_gdtf_dir, default_user_qxf_dir,
     set_user_gdtf_dir, set_user_qxf_dir, user_gdtf_dir, user_qxf_dir,
@@ -59,11 +60,7 @@ class LibraryPathsDialog(QtWidgets.QDialog):
             default_user_qxf_dir())
         layout.addLayout(form)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok
-            | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons = dialog_buttons(self)
         layout.addWidget(buttons)
 
     def _path_row(self, form, label: str, current: str,

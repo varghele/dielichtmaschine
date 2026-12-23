@@ -43,6 +43,9 @@ class FakeTransport:
     def position(self):
         return self._position
 
+    def playing_song(self):
+        return self.loaded if self.playing else None
+
 
 def smpte_entry(song, timecode):
     return SetlistEntry(song=song,
@@ -172,6 +175,142 @@ class TestTransportPolicy:
         runner.setlist.entries.append(smpte_entry("Ballad", "01:10:00:00"))
         runner.rebuild()
         assert len(runner.windows) == 2
+
+
+class TestResume:
+    """A chased song that something else stopped (#20, review 2026-12)."""
+
+    def test_stopped_song_is_loaded_and_started_again(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3660.0)
+        transport.stop()
+        transport.calls.clear()
+        runner.update(3661.0)
+        assert transport.calls == [("load", "Opener"), ("play", 61.0)]
+        runner.update(3661.05)                      # once is enough
+        assert len(transport.calls) == 2
+
+    def test_another_song_playing_is_replaced_not_seeked(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3660.0)
+        transport.load_song("Closer")
+        transport.play_at(0.0)
+        transport.calls.clear()
+        runner.update(3661.0)
+        assert transport.calls == [("load", "Opener"), ("play", 61.0)]
+
+    def test_stays_stopped_without_signal(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3660.0)
+        transport.stop()
+        transport.calls.clear()
+        runner.update(None)
+        assert transport.calls == []
+
+    def test_desk_rolls_the_song_again_after_it_ran_out(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3660.0)
+        runner.update(None)                         # signal loss
+        transport.stop()                            # ran out on its own
+        runner.update(3605.0)
+        assert transport.playing
+        assert transport.position() == pytest.approx(5.0)
+
+    def test_finishing_a_little_early_is_no_reason_to_start_again(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3779.0)
+        transport.stop()                            # 0.1 s ahead: done
+        transport.calls.clear()
+        runner.update(3779.9)
+        runner.update(3779.99)
+        assert transport.calls == []
+
+
+class TestEditsWhileASongRuns:
+    """#27, review 2026-12: edits reach the runner, the running song is
+    not touched by them."""
+
+    @pytest.fixture
+    def running(self):
+        """Opener, one minute in; only calls made after that count."""
+        entries = [smpte_entry("Opener", "01:00:00:00"),
+                   smpte_entry("Ballad", "01:10:00:00")]
+        durations = dict(DURATIONS)
+        runner, transport = make_runner(entries, durations=durations)
+        runner.update(3660.0)
+        transport.calls.clear()
+
+        def tick(t):
+            transport._position = t - 3600.0
+            runner.update(t)
+        return runner, transport, durations, tick
+
+    @pytest.mark.parametrize("edit", [
+        lambda e: setattr(e[0].trigger, "timecode", "01:00:30:00"),
+        lambda e: setattr(e[0].trigger, "timecode", "02:00:00:00"),
+        lambda e: setattr(e[0].trigger, "timecode", ""),
+        lambda e: setattr(e[0].trigger, "mode", "manual"),
+        lambda e: e.pop(0),
+        lambda e: e.reverse(),
+    ], ids=["nudged", "moved", "cleared", "manual", "removed", "reordered"])
+    def test_edits_of_its_own_entry(self, running, edit):
+        runner, transport, _durations, tick = running
+        edit(runner.setlist.entries)
+        runner.rebuild()
+        tick(3661.0)
+        tick(3779.9)
+        assert transport.calls == []
+        # Its old window ends; a nudged one does not play its end again.
+        tick(3780.0)
+        tick(3805.0)
+        assert transport.calls == [("stop",)]
+
+    def test_the_new_start_counts_next_time(self, running):
+        runner, transport, _durations, tick = running
+        runner.setlist.entries[0].trigger.timecode = "01:00:30:00"
+        runner.rebuild()
+        tick(3900.0)
+        transport.calls.clear()
+        tick(3610.0)
+        assert transport.calls == []
+        tick(3640.0)
+        assert transport.calls == [("load", "Opener"), ("play", 10.0)]
+
+    def test_rename(self, running):
+        runner, transport, durations, tick = running
+        durations["Intro"] = durations.pop("Opener")
+        runner.setlist.entries[0].song = "Intro"
+        transport.loaded = "Intro"
+        runner.rebuild()
+        tick(3661.0)
+        assert transport.calls == []
+        assert runner.current_song == "Intro"
+
+    def test_longer_and_shorter(self, running):
+        runner, transport, durations, tick = running
+        durations["Opener"] = 200.0
+        runner.rebuild()
+        tick(3790.0)
+        assert transport.calls == []
+        durations["Opener"] = 30.0
+        runner.rebuild()
+        tick(3795.0)
+        assert transport.calls == []
+
+    def test_another_song_moved_to_now_still_fires(self, running):
+        runner, transport, _durations, tick = running
+        runner.setlist.entries[1].trigger.timecode = "01:01:00:00"
+        runner.rebuild()
+        tick(3661.0)
+        assert transport.calls == [("load", "Ballad"), ("play", 1.0)]
+
+    def test_deleted_song_stops(self, running):
+        runner, transport, durations, tick = running
+        durations["Opener"] = 0.0
+        runner.setlist.entries.pop(0)
+        runner.rebuild()
+        tick(3661.0)
+        assert transport.calls == [("stop",)]
 
 
 class TestEndToEndWithRealChase:

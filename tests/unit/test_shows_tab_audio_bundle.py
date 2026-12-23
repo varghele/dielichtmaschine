@@ -53,6 +53,9 @@ class _TabStub:
         self.audio_lane = _AudioLaneStub()
         self.simple_audio_player = None
 
+    def _remember_audio(self, song):
+        pass
+
 
 def _make_config(tmp_path, shows_directory):
     cfg = Configuration(fixtures=[], groups={}, universes={})

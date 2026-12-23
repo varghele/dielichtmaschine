@@ -2,12 +2,13 @@
 # Dialog for configuring QLC+ workspace export options
 
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QCheckBox, QGroupBox,
-    QDialogButtonBox, QLabel, QSpinBox, QGridLayout, QComboBox
+    QDialog, QVBoxLayout, QCheckBox, QFrame, QGroupBox,
+    QLabel, QScrollArea, QSpinBox, QGridLayout, QComboBox, QWidget
 )
 
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
 
+from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import active_tokens
 
 # QLC+ target versions for the cosmetic <Creator><Version> stamp.
@@ -41,8 +42,19 @@ class WorkspaceOptionsDialog(QDialog):
 
     def _setup_ui(self):
         """Set up the dialog UI."""
-        layout = QVBoxLayout(self)
-        layout.setSpacing(15)
+        # The options scroll and the buttons stay below them: with many
+        # groups the whole is taller than a small screen, and Qt would
+        # press the number fields flat instead.
+        outer = QVBoxLayout(self)
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        self._scroll.setWidget(content)
+        outer.addWidget(self._scroll)
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(16)
 
         # Description
         desc_label = QLabel(
@@ -71,7 +83,8 @@ class WorkspaceOptionsDialog(QDialog):
             QCoreApplication.translate(
                 "WorkspaceOptionsDialog",
                 "Creates sliders, XY pads, and buttons for each fixture group\n"
-                "based on their capabilities (dimmer, color, movement, special)")
+                "based on their capabilities (dimmer, colour, movement, "
+                "special)")
         )
         self.generate_vc_checkbox.toggled.connect(self._on_vc_toggled)
         vc_layout.addWidget(self.generate_vc_checkbox)
@@ -93,7 +106,7 @@ class WorkspaceOptionsDialog(QDialog):
                 "WorkspaceOptionsDialog",
                 "Creates control widgets for each fixture group:\n"
                 "- Master dimmer slider\n"
-                "- RGB/Color sliders (if group has color capability)\n"
+                "- RGB/Colour sliders (if group has colour capability)\n"
                 "- XY Pad for pan/tilt (if group has movement capability)\n"
                 "- Focus/Zoom sliders (if group has special capability)")
         )
@@ -102,13 +115,13 @@ class WorkspaceOptionsDialog(QDialog):
         # Scene presets
         self.scene_presets_checkbox = QCheckBox(QCoreApplication.translate(
             "WorkspaceOptionsDialog",
-            "Color and intensity preset scenes"))
+            "Colour and intensity preset scenes"))
         self.scene_presets_checkbox.setChecked(True)
         self.scene_presets_checkbox.setToolTip(
             QCoreApplication.translate(
                 "WorkspaceOptionsDialog",
                 "Creates preset scenes for each fixture group:\n"
-                "- Colors: Red, Green, Blue, White, Amber, Blackout\n"
+                "- Colours: Red, Green, Blue, White, Amber, Blackout\n"
                 "- Intensities: 25%, 50%, 75%, 100%")
         )
         sub_layout.addWidget(self.scene_presets_checkbox)
@@ -122,7 +135,7 @@ class WorkspaceOptionsDialog(QDialog):
             QCoreApplication.translate(
                 "WorkspaceOptionsDialog",
                 "Creates movement EFX functions for moving head groups:\n"
-                "- Center position\n"
+                "- Centre position\n"
                 "- Circle pattern\n"
                 "- Sweep pattern")
         )
@@ -131,13 +144,13 @@ class WorkspaceOptionsDialog(QDialog):
         # Show buttons
         self.show_buttons_checkbox = QCheckBox(QCoreApplication.translate(
             "WorkspaceOptionsDialog",
-            "Show trigger buttons (in SoloFrame)"))
+            "Song trigger buttons (in SoloFrame)"))
         self.show_buttons_checkbox.setChecked(True)
         self.show_buttons_checkbox.setToolTip(
             QCoreApplication.translate(
                 "WorkspaceOptionsDialog",
-                "Creates a SoloFrame with buttons to trigger each show.\n"
-                "Only one show can play at a time (solo/exclusive mode).")
+                "Creates a SoloFrame with buttons to trigger each song.\n"
+                "Only one song can play at a time (solo/exclusive mode).")
         )
         sub_layout.addWidget(self.show_buttons_checkbox)
 
@@ -269,12 +282,23 @@ class WorkspaceOptionsDialog(QDialog):
         layout.addStretch()
 
         # Dialog buttons
-        button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        button_box.accepted.connect(self.accept)
-        button_box.rejected.connect(self.reject)
-        layout.addWidget(button_box)
+        outer.addWidget(dialog_buttons(self))
+        self._open_at_full_height()
+
+    def _open_at_full_height(self):
+        """Open as tall as the options are, as far as the screen allows."""
+        self.ensurePolished()
+        content = self._scroll.widget()
+        margins = self.layout().contentsMargins()
+        bar = self._scroll.verticalScrollBar().sizeHint().width()
+        width = max(self.minimumWidth(), content.sizeHint().width()
+                    + margins.left() + margins.right() + bar)
+        wanted = (content.heightForWidth(
+                      width - margins.left() - margins.right())
+                  + self.layout().sizeHint().height()
+                  - self._scroll.sizeHint().height())
+        screen = self.screen().availableGeometry().height()
+        self.resize(width, min(wanted, screen - 60))   # 60: the title bar
 
     def _on_vc_toggled(self, checked: bool):
         """Enable/disable sub-options when main VC checkbox is toggled."""

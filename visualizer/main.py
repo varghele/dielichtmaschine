@@ -65,6 +65,8 @@ class VisualizerWindow(QMainWindow):
         self.stage_width: float = 10.0  # meters
         self.stage_height: float = 8.0  # meters
         self.fixtures: list = []
+        # ArtNet universe -> the rig's universe, sent with the fixtures.
+        self._universe_of_artnet: dict = {}
         self.groups: dict = {}
 
         # Connection state
@@ -117,8 +119,11 @@ class VisualizerWindow(QMainWindow):
         """Handle DMX data received from ArtNet."""
         if self.build_mode:
             return  # BUILD look owns the frame; live DMX is ignored
-        # Convert 0-based ArtNet universe to 1-based internal universe
-        internal_universe = universe + 1
+        internal_universe = self._universe_of_artnet.get(universe)
+        if internal_universe is None:
+            if self._universe_of_artnet:
+                return      # nothing of this rig listens there
+            internal_universe = universe + 1
         # Update render engine with DMX data
         if hasattr(self, 'render_engine') and self.render_engine:
             self.render_engine.update_dmx(internal_universe, dmx_data)
@@ -455,6 +460,10 @@ class VisualizerWindow(QMainWindow):
             fixtures_data: List of fixture dictionaries from protocol
         """
         self.fixtures = fixtures_data
+        self._universe_of_artnet = {
+            fx["artnet_universe"]: fx.get("universe", 1)
+            for fx in fixtures_data
+            if fx.get("artnet_universe") is not None}
         self._update_fixture_count()
 
         # Update render engine with fixtures

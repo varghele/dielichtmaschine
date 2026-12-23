@@ -21,6 +21,7 @@ from PyQt6.QtCore import Qt, pyqtSignal, QCoreApplication
 from config.models import Configuration, Universe
 from gui.theme_style import active_tokens
 from gui.theme_tokens import PAINTED
+from gui.ui_metrics import ACTION_STRIP_HEIGHT
 from utils.dmx_device_detection import (
     get_device_display_names, get_device_port_by_display_name,
 )
@@ -28,11 +29,8 @@ from .base_tab import BaseTab
 
 logger = logging.getLogger(__name__)
 
-# Kept for import compatibility (FixturesTab and tests import these).
+# Kept for import compatibility.
 _DISABLED_FG = QBrush(QColor(PAINTED["disabled_cell_text"]))
-TOOLBAR_BTN_WIDTH = 40
-TOOLBAR_BTN_SIZE = TOOLBAR_BTN_WIDTH
-_TOOLBAR_BTN_WIDTH = TOOLBAR_BTN_WIDTH
 
 PROTOCOLS = ("ArtNet", "E1.31", "DMX USB")
 
@@ -296,7 +294,7 @@ class ConfigurationTab(BaseTab):
         # between the two tabs. No tab title: the shell subnav names the
         # screen (reference 03).
         strip = QtWidgets.QWidget()
-        strip.setFixedHeight(38)
+        strip.setFixedHeight(ACTION_STRIP_HEIGHT)
         strip_row = QtWidgets.QHBoxLayout(strip)
         strip_row.setContentsMargins(16, 0, 16, 0)
         strip_row.setSpacing(12)
@@ -467,6 +465,12 @@ class ConfigurationTab(BaseTab):
                 "receives the universe."))
         self.artnet_broadcast.toggled.connect(self._on_broadcast_toggled)
         artnet_form.addRow("", self.artnet_broadcast)
+        self.artnet_subnet.setToolTip(
+            QCoreApplication.translate(
+                "ConfigurationTab",
+                "ArtNet subnet, 0 if you are unsure. Each subnet counts "
+                "16 universes: subnet 1 with universe 0 is sent as "
+                "universe 16."))
         for edit, key in ((self.artnet_ip, "ip"),
                           (self.artnet_subnet, "subnet"),
                           (self.artnet_universe, "universe")):
@@ -515,7 +519,7 @@ class ConfigurationTab(BaseTab):
         self.device_combo.currentTextChanged.connect(self._on_device_changed)
         usb_form.addWidget(self.device_combo)
         self.refresh_devices_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "ConfigurationTab", "Refresh Devices"))
+            "ConfigurationTab", "Refresh devices"))
         self.refresh_devices_btn.setToolTip(QCoreApplication.translate(
             "ConfigurationTab", "Refresh USB DMX device list"))
         usb_form.addWidget(self.refresh_devices_btn)
@@ -541,8 +545,9 @@ class ConfigurationTab(BaseTab):
         layout.addStretch(1)
 
         self.remove_universe_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "ConfigurationTab", "Remove Universe"))
-        self.remove_universe_btn.setProperty("role", "destructive")
+            "ConfigurationTab", "Delete Universe"))
+        self.remove_universe_btn.setProperty(
+            "role", "destructive-outline")
         layout.addWidget(self.remove_universe_btn)
 
         self._page_for = {"ArtNet": 0, "E1.31": 1, "DMX USB": 2}
@@ -567,9 +572,16 @@ class ConfigurationTab(BaseTab):
         noun = QCoreApplication.translate(
             "ConfigurationTab", "UNIVERSE") if total == 1 else QCoreApplication.translate(
                 "ConfigurationTab", "UNIVERSES")
-        self.status_line.setText(QCoreApplication.translate(
+        text = QCoreApplication.translate(
             "ConfigurationTab", "{0} {1} · {2} CONFIGURED").format(
-                total, noun, ready))
+                total, noun, ready)
+        dark = sorted(self.config.dark_universes())
+        if dark:
+            text += " · " + QCoreApplication.translate(
+                "ConfigurationTab",
+                "{0} DELETED, ITS FIXTURES HAVE NO OUTPUT UNTIL YOU ADD IT "
+                "AGAIN").format(f"U{dark[0]}")
+        self.status_line.setText(text)
 
     def connect_signals(self):
         self.add_universe_btn.clicked.connect(self._add_universe)
@@ -714,6 +726,8 @@ class ConfigurationTab(BaseTab):
             params = universe.output.setdefault("parameters", {})
             params.clear()
             params.update(_PROTOCOL_DEFAULTS[protocol])
+            if protocol == "ArtNet":
+                params["universe"] = str(max(0, universe.id - 1))
         self._load_inspector()
         self._refresh_cards()
 
@@ -795,8 +809,11 @@ class ConfigurationTab(BaseTab):
         logger.info("Universe configuration updated")
 
     def _add_universe(self):
+        """A new universe, or the lowest deleted one that still has
+        fixtures: they get their output back."""
+        dark = self.config.dark_universes()
         existing = list(self.config.universes.keys()) or [0]
-        universe_id = max(existing) + 1
+        universe_id = min(dark) if dark else max(existing) + 1
         self.config.universes[universe_id] = Universe(
             id=universe_id,
             name=f"Universe {universe_id}",
@@ -813,6 +830,13 @@ class ConfigurationTab(BaseTab):
         )
         self._selected_id = universe_id
         self.update_from_config()
+        self._sync_output()
+
+    def _sync_output(self):
+        """The running output follows an added or deleted universe."""
+        sync = getattr(self.window(), "sync_output_rig", None)
+        if sync is not None:
+            sync()
 
     def _remove_universe(self):
         """The inspector's Remove button: drops the selected universe."""
@@ -831,10 +855,11 @@ class ConfigurationTab(BaseTab):
         if patched and not self._confirm_remove_with_fixtures(
                 universe_id, len(patched)):
             return
-        self.config.universes.pop(universe_id, None)
+        self.config.remove_universe(universe_id)
         if self._selected_id == universe_id:
             self._selected_id = None
         self.update_from_config()
+        self._sync_output()
 
     def _confirm_remove_with_fixtures(self, universe_id: int,
                                       count: int) -> bool:
@@ -846,18 +871,18 @@ class ConfigurationTab(BaseTab):
         if count == 1:
             text = QCoreApplication.translate(
                 "ConfigurationTab",
-                "Universe {0} still has 1 fixture patched to it. Removing "
-                "the universe leaves that fixture with no output.\n"
-                "\nRemove it anyway?").format(universe_id)
+                "Universe {0} still has 1 fixture patched to it. Deleting the "
+                "universe leaves that fixture with no output.\n\n"
+                "Delete it anyway?").format(universe_id)
         else:
             text = QCoreApplication.translate(
                 "ConfigurationTab",
-                "Universe {0} still has {1} fixtures patched to it. Removing "
-                "the universe leaves them with no output.\n"
-                "\nRemove it anyway?").format(universe_id, count)
+                "Universe {0} still has {1} fixtures patched to it. Deleting "
+                "the universe leaves them with no output.\n\n"
+                "Delete it anyway?").format(universe_id, count)
         resp = QtWidgets.QMessageBox.question(
             self, QCoreApplication.translate(
-                "ConfigurationTab", "Remove universe"),
+                "ConfigurationTab", "Delete universe"),
             text,
             QtWidgets.QMessageBox.StandardButton.Yes
             | QtWidgets.QMessageBox.StandardButton.No,
@@ -886,7 +911,7 @@ class ConfigurationTab(BaseTab):
         if universe_id is not None:
             menu.addAction(
                 QCoreApplication.translate(
-                    "ConfigurationTab", "Remove Universe"),
+                    "ConfigurationTab", "Delete Universe"),
                 lambda: self._remove_universe_by_id(universe_id))
         menu.exec(global_pos)
 

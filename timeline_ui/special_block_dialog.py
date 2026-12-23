@@ -8,7 +8,8 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
 from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import SpecialBlock
 from utils import sublane_edit
-from .fade_fields import kept_value
+from gui.dialog_buttons import dialog_buttons
+from timeline_ui.dialog_values import link_slider, changed_fields
 
 
 class SpecialBlockDialog(QDialog):
@@ -32,6 +33,7 @@ class SpecialBlockDialog(QDialog):
 
         self.setup_ui()
         self.load_current_values()
+        self._opened_with = self._shown_values()
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
@@ -75,12 +77,7 @@ class SpecialBlockDialog(QDialog):
         self.gobo_rotation_spinbox = QDoubleSpinBox()
         self.gobo_rotation_spinbox.setRange(-255, 255)
         self.gobo_rotation_spinbox.setDecimals(1)
-        self.gobo_rotation_slider.valueChanged.connect(
-            lambda v: self.gobo_rotation_spinbox.setValue(v)
-        )
-        self.gobo_rotation_spinbox.valueChanged.connect(
-            lambda v: self.gobo_rotation_slider.setValue(int(v))
-        )
+        link_slider(self.gobo_rotation_slider, self.gobo_rotation_spinbox)
         rotation_row.addWidget(self.gobo_rotation_slider, 1)
         rotation_row.addWidget(self.gobo_rotation_spinbox)
         gobo_layout.addRow(QCoreApplication.translate("SpecialBlockDialog", "Rotation:"), rotation_row)
@@ -154,12 +151,7 @@ class SpecialBlockDialog(QDialog):
         self.prism_rotation_spinbox = QDoubleSpinBox()
         self.prism_rotation_spinbox.setRange(-255, 255)
         self.prism_rotation_spinbox.setDecimals(1)
-        self.prism_rotation_slider.valueChanged.connect(
-            lambda v: self.prism_rotation_spinbox.setValue(v)
-        )
-        self.prism_rotation_spinbox.valueChanged.connect(
-            lambda v: self.prism_rotation_slider.setValue(int(v))
-        )
+        link_slider(self.prism_rotation_slider, self.prism_rotation_spinbox)
         prism_rotation_row.addWidget(self.prism_rotation_slider, 1)
         prism_rotation_row.addWidget(self.prism_rotation_spinbox)
         prism_layout.addRow(QCoreApplication.translate("SpecialBlockDialog", "Rotation:"), prism_rotation_row)
@@ -180,13 +172,8 @@ class SpecialBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons (outside scroll area)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     def _update_rotation_label(self, value):
@@ -212,7 +199,7 @@ class SpecialBlockDialog(QDialog):
         self.prism_rotation_slider.setEnabled(enabled)
         self.prism_rotation_spinbox.setEnabled(enabled)
         if not enabled:
-            self.prism_rotation_slider.setValue(0)
+            self.prism_rotation_spinbox.setValue(0)
 
     def load_current_values(self):
         """Load current block values into the dialog."""
@@ -226,9 +213,6 @@ class SpecialBlockDialog(QDialog):
         gobo_idx = self.gobo_combo.findData(self.block.gobo_index)
         if gobo_idx >= 0:
             self.gobo_combo.setCurrentIndex(gobo_idx)
-        self.gobo_rotation_slider.setValue(int(self.block.gobo_rotation))
-        # The slider is integer; the spin box shows the exact value, so
-        # an untouched OK keeps a fractional rotation (kept_value).
         self.gobo_rotation_spinbox.setValue(self.block.gobo_rotation)
 
         # Beam
@@ -237,25 +221,23 @@ class SpecialBlockDialog(QDialog):
 
         # Prism
         self.prism_enabled.setChecked(self.block.prism_enabled)
-        self.prism_rotation_slider.setValue(int(self.block.prism_rotation))
         self.prism_rotation_spinbox.setValue(self.block.prism_rotation)
         self._on_prism_toggled(self.block.prism_enabled)
 
-    def pending_values(self) -> dict:
-        """Field name -> value the accept writes (every dialog field)."""
+    def _shown_values(self) -> dict:
+        """The block's fields as the dialog shows them now."""
         return {
-            # Gobo
             "gobo_index": self.gobo_combo.currentData(),
-            "gobo_rotation": kept_value(self.gobo_rotation_spinbox,
-                                        self.block.gobo_rotation),
-            # Beam
-            "focus": float(kept_value(self.focus_spinbox, self.block.focus)),
-            "zoom": float(kept_value(self.zoom_spinbox, self.block.zoom)),
-            # Prism
+            "gobo_rotation": self.gobo_rotation_spinbox.value(),
+            "focus": float(self.focus_spinbox.value()),
+            "zoom": float(self.zoom_spinbox.value()),
             "prism_enabled": self.prism_enabled.isChecked(),
-            "prism_rotation": kept_value(self.prism_rotation_spinbox,
-                                         self.block.prism_rotation),
+            "prism_rotation": self.prism_rotation_spinbox.value(),
         }
+
+    def pending_values(self) -> dict:
+        """Field name -> value the accept writes: what was changed."""
+        return changed_fields(self._opened_with, self._shown_values())
 
     def accept(self):
         """Write every field to the block in one change and close.

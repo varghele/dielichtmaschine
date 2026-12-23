@@ -19,16 +19,19 @@ Semantics:
   until the user re-points them.
 - Audio: the show's audio file (basename, resolved against the source
   config's audiofiles/ bundle, or a legacy absolute path) is copied into
-  the target's bundle and the show keeps referencing the basename.
+  the target's bundle and the show keeps referencing it by basename. A
+  different file that already has the name there stays; the copy gets a
+  free name (utils/audio_bundle.py).
 """
 from __future__ import annotations
 
 import os
-import shutil
 from dataclasses import dataclass, field
 from typing import List, Optional
 
 from config.models import Configuration, Song
+from utils.audio_bundle import (bundle_audio_file, resolve_audio_file,
+                                same_audio)
 
 
 def referenced_groups(show: Song) -> List[str]:
@@ -81,6 +84,7 @@ class ShowMergeResult:
     action: str                    # 'added' | 'renamed' | 'overwritten' | 'skipped'
     missing_groups: List[str] = field(default_factory=list)
     audio_action: str = 'none'     # 'copied' | 'already-present' | 'not-found' | 'none'
+    audio_renamed_to: str = ''     # the copy's name when its own was taken
 
 
 def _unique_show_name(name: str, existing) -> str:
@@ -91,15 +95,7 @@ def _unique_show_name(name: str, existing) -> str:
 
 
 def _locate_source_audio(source: Configuration, audio_path: str) -> Optional[str]:
-    basename = os.path.basename(audio_path)
-    bundle = source.audio_bundle_dir()
-    if bundle:
-        candidate = os.path.join(bundle, basename)
-        if os.path.exists(candidate):
-            return candidate
-    if os.path.isabs(audio_path) and os.path.exists(audio_path):
-        return audio_path
-    return None
+    return resolve_audio_file(audio_path, source.audio_bundle_dir())
 
 
 def _copy_show_audio(source: Configuration, target: Configuration,
@@ -110,21 +106,34 @@ def _copy_show_audio(source: Configuration, target: Configuration,
     if not (show.timeline_data and show.timeline_data.audio_file_path):
         return 'none'
     audio_path = show.timeline_data.audio_file_path
-    basename = os.path.basename(audio_path)
-    show.timeline_data.audio_file_path = basename
+    show.timeline_data.audio_file_path = os.path.basename(audio_path)
 
     src = _locate_source_audio(source, audio_path)
     if src is None:
         return 'not-found'
     target_dir = target.audio_bundle_dir(create=True)
     if target_dir is None:
-        # Target config has never been saved — nowhere to bundle to.
-        return 'not-found'
-    dst = os.path.join(target_dir, basename)
-    if os.path.exists(dst):
-        return 'already-present'
-    shutil.copy2(src, dst)
-    return 'copied'
+        # Never saved: nowhere to bundle to yet, so it refers to the
+        # original, like audio loaded into an unsaved project.
+        show.timeline_data.audio_file_path = os.path.abspath(src)
+        return 'none'
+    before = set(os.listdir(target_dir))
+    stored = bundle_audio_file(src, target_dir)
+    show.timeline_data.audio_file_path = stored
+    return 'already-present' if stored in before else 'copied'
+
+
+def _keep_audio_apart(source: Configuration, target: Configuration,
+                      show: Song) -> None:
+    """Without copying: a show whose audio the target bundle does not have
+    (or has another file of that name) refers to the original."""
+    reference = show.timeline_data.audio_file_path \
+        if show.timeline_data else None
+    src = _locate_source_audio(source, reference) if reference else None
+    found = resolve_audio_file(reference, target.audio_bundle_dir()) \
+        if src else None
+    if src and not (found and same_audio(src, found)):
+        show.timeline_data.audio_file_path = os.path.abspath(src)
 
 
 def merge_shows(target: Configuration, source: Configuration,
@@ -159,7 +168,16 @@ def merge_shows(target: Configuration, source: Configuration,
         # write back into the source config's objects.
         show = Song.from_dict(final_name, source.songs[name].to_dict())
 
-        audio_action = _copy_show_audio(source, target, show) if copy_audio else 'none'
+        audio_action, renamed_to = 'none', ''
+        if copy_audio:
+            audio_action = _copy_show_audio(source, target, show)
+            original = source.songs[name].timeline_data
+            if audio_action == 'copied' \
+                    and show.timeline_data.audio_file_path \
+                    != os.path.basename(original.audio_file_path):
+                renamed_to = show.timeline_data.audio_file_path
+        else:
+            _keep_audio_apart(source, target, show)
 
         results.append(ShowMergeResult(
             source_name=name,
@@ -168,6 +186,7 @@ def merge_shows(target: Configuration, source: Configuration,
             missing_groups=[g for g in referenced_groups(show)
                             if g not in target.groups],
             audio_action=audio_action,
+            audio_renamed_to=renamed_to,
         ))
         target.songs[final_name] = show
 

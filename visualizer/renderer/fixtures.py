@@ -3539,6 +3539,7 @@ class FixtureManager:
         """
         self.ctx = ctx
         self.fixtures: Dict[str, FixtureRenderer] = {}
+        self._built_from: Dict[str, Dict[str, Any]] = {}
 
     def update_fixtures(self, fixtures_data: List[Dict[str, Any]]):
         """
@@ -3547,40 +3548,41 @@ class FixtureManager:
         Args:
             fixtures_data: List of fixture dictionaries from TCP
         """
-        # Track which fixtures we've seen
-        seen_fixtures = set()
-
+        # Fixtures may share a name: the second one gets a key of its own.
+        counts: Dict[str, int] = {}
+        keyed = []
         for fixture_data in fixtures_data:
             name = fixture_data.get('name', '')
             if not name:
                 continue
+            counts[name] = counts.get(name, 0) + 1
+            keyed.append((name + "\0" * (counts[name] - 1), fixture_data))
 
+        # Track which fixtures we've seen
+        seen_fixtures = set()
+
+        for name, fixture_data in keyed:
             seen_fixtures.add(name)
 
-            # Check if fixture already exists
+            # A renderer keeps the patch, model and pose it was built
+            # with: rebuild it when any of that changed, and only then.
+            # The capabilities follow from the model and mode, and the
+            # wire number is the receiver's business.
+            built_from = {k: v for k, v in fixture_data.items()
+                          if k not in ('capabilities', 'artnet_universe')}
             if name in self.fixtures:
-                existing = self.fixtures[name]
-                # Check if fixture has changed significantly
-                new_orientation = fixture_data.get('orientation', {})
-                orientation_changed = (
-                    existing.mounting != new_orientation.get('mounting', 'hanging') or
-                    existing.yaw != new_orientation.get('yaw', 0.0) or
-                    existing.pitch != new_orientation.get('pitch', 0.0) or
-                    existing.roll != new_orientation.get('roll', 0.0)
-                )
-                if existing.position != fixture_data.get('position') or orientation_changed:
-                    # Recreate fixture
-                    existing.release()
-                    self.fixtures[name] = self._create_fixture(fixture_data)
-            else:
-                # Create new fixture
-                self.fixtures[name] = self._create_fixture(fixture_data)
+                if self._built_from.get(name) == built_from:
+                    continue
+                self.fixtures[name].release()
+            self.fixtures[name] = self._create_fixture(fixture_data)
+            self._built_from[name] = built_from
 
         # Remove fixtures that no longer exist
         for name in list(self.fixtures.keys()):
             if name not in seen_fixtures:
                 self.fixtures[name].release()
                 del self.fixtures[name]
+                self._built_from.pop(name, None)
 
         # Normalize brightness based on estimated lumens
         max_lumens = 0.0
@@ -3590,8 +3592,7 @@ class FixtureManager:
                 max_lumens = lumens
 
         if max_lumens > 0:
-            for fixture_data in fixtures_data:
-                name = fixture_data.get('name', '')
+            for name, fixture_data in keyed:
                 if name in self.fixtures:
                     lumens = fixture_data.get('lumens', 10000.0)
                     # Use sqrt compression to prevent extreme dimming of low-wattage fixtures

@@ -163,7 +163,19 @@ class TestAudioCopy:
         assert os.path.exists(str(tmp_path / "dst" / "audiofiles" / "opener.ogg"))
         assert target.songs["Opener"].timeline_data.audio_file_path == "opener.ogg"
 
-    def test_audio_already_present_is_not_overwritten(self, tmp_path):
+    def test_same_audio_already_present_is_reused(self, tmp_path):
+        source = make_config(tmp_path, "src",
+                             songs=[make_show("Opener", audio="opener.ogg")],
+                             audio_files=("opener.ogg",))
+        target = make_config(tmp_path, "dst", audio_files=("opener.ogg",))
+        (result,) = merge_shows(target, source, ["Opener"])
+        assert result.audio_action == "already-present"
+        assert os.listdir(tmp_path / "dst" / "audiofiles") == ["opener.ogg"]
+        assert target.songs["Opener"].timeline_data.audio_file_path == "opener.ogg"
+
+    @pytest.mark.parametrize("copy_audio", [True, False])
+    def test_other_file_of_that_name_is_not_attached(self, tmp_path,
+                                                     copy_audio):
         source = make_config(tmp_path, "src",
                              songs=[make_show("Opener", audio="opener.ogg")],
                              audio_files=("opener.ogg",))
@@ -171,9 +183,21 @@ class TestAudioCopy:
         existing = tmp_path / "dst" / "audiofiles" / "opener.ogg"
         existing.write_bytes(b"target-version")
 
-        (result,) = merge_shows(target, source, ["Opener"])
-        assert result.audio_action == "already-present"
+        (result,) = merge_shows(target, source, ["Opener"],
+                                copy_audio=copy_audio)
         assert existing.read_bytes() == b"target-version"
+        reference = target.songs["Opener"].timeline_data.audio_file_path
+        if copy_audio:
+            assert (result.audio_action, result.audio_renamed_to) == (
+                "copied", "opener-2.ogg")
+            assert reference == "opener-2.ogg"
+        else:
+            assert reference == str(
+                tmp_path / "src" / "audiofiles" / "opener.ogg")
+        from utils.audio_bundle import resolve_audio_file
+        with open(resolve_audio_file(reference, str(existing.parent)),
+                  "rb") as f:
+            assert f.read() == b"RIFF-fake-audio"
 
     def test_missing_audio_reported(self, tmp_path):
         source = make_config(tmp_path, "src",
