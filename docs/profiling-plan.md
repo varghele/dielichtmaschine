@@ -120,13 +120,15 @@ corrected effects.
 | 20 | 13 (52) | 32 (38) | 32 (69) |
 | 40 | 26 (96) | 127 (136) | 175 (373) |
 | 80 | 114 (220) | 448 (495) | 499 (1154) |
-| 160 | 240 (580) | out of memory (6 GB) | out of memory |
-| 400 | **686 (3148)** measured | 6600 to 8400, a guess | 5700 to 6100, a guess |
+| 160 | 240 (580) | 1725 (1803) | 1409 (1759) |
+| 400 | **686 (3148)** measured | about 9400, a guess | about 5300, a guess |
 
 - Timeline: grows with n^1.2, with a jump between 40 and 80 universes (cause
   not examined; the grids of finding 5 are likely).
 - Effects: n^1.7, close to n^2 at the end. Finding 4 is the cause: every group
   goes through the whole rig.
+- The effects at 160 ran with a limit of 64 GB (6 GB were too little); 400
+  universes do not fit into 64 GB either.
 - Memory: each running effect has a `DMXManager` of its own with the whole rig
   in it (`LiveEngine`, `utils/artnet/live_engine.py:127`), so it grows with
   groups times lamps too.
