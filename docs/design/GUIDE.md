@@ -223,7 +223,7 @@ speaks to the reader, and it says du.
 |---|---|
 | Lighting and music jargon stays English: Fixture, Dimmer, Strobe, Flash, Beam, Truss, Release, Hold, Clear, Play, Stop, Speed, Beat, Yaw, Pitch, Roll, DMX-Output | `test_ui_wording.py::test_german_keeps_the_jargon` |
 | A stage layer is a Layer. Ebene is only the plane a movement runs on | same |
-| A mark is a Markierung (theatre: Bühnenmarkierung); the intensity FX are Dimmer-FX | same |
+| A mark is a Marker, as on a grandMA; the intensity FX are Dimmer-FX | same |
 | Autogenerate is "Autogen", with or without caps | same |
 | Tabs: "im Tab Bühne", not "im Bühnen-Tab" | same |
 

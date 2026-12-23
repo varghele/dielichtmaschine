@@ -3447,7 +3447,7 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2281" />
       <source>Marks</source>
-      <translation>Markierungen</translation>
+      <translation>Marker</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2302" />
@@ -3502,7 +3502,7 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2434" />
       <source>No marks yet · add spike marks on the Stage tab</source>
-      <translation>Noch keine Markierungen · im Tab Bühne anlegen</translation>
+      <translation>Noch keine Marker · im Tab Bühne anlegen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\live_tab.py" line="2443" />
@@ -5891,7 +5891,7 @@ PLANE: run the movement shape on that stage face in world space.</source>
 MANUELL: Pan/Tilt-Regler unten.
 PUNKT: im Block gespeicherte Weltkoordinate (Werkzeuge &gt;
 Bewegungen in Weltziele umwandeln).
-Markierung: alle Fixtures zielen auf diese Markierung.
+Marker: alle Fixtures zielen auf diesen Marker.
 EBENE: die Bewegungsform läuft auf dieser Bühnenfläche.</translation>
     </message>
     <message>
@@ -8169,16 +8169,16 @@ Alles gerendert!</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="439" />
       <source>PLACE MARK</source>
-      <translation>MARKIERUNG SETZEN</translation>
+      <translation>MARKER SETZEN</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="446" />
       <source>Click the stage plan to drop one mark there, on the floor.
 Hold Shift to keep placing. Movement effects and the Live
 tab aim at marks.</source>
-      <translation>Auf den Bühnenplan klicken, um eine Markierung auf den Boden zu setzen.
+      <translation>Auf den Bühnenplan klicken, um einen Marker auf den Boden zu setzen.
 Shift halten für mehrere. Bewegungen und der Tab Live
-zielen auf Markierungen.</translation>
+zielen auf Marker.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="453" />
@@ -8291,7 +8291,7 @@ Auf den Plan ziehen; ein Klick setzt es in die Bühnenmitte</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="755" />
       <source>Marks</source>
-      <translation>Markierungen</translation>
+      <translation>Marker</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="760" />
@@ -8299,18 +8299,18 @@ Auf den Plan ziehen; ein Klick setzt es in die Bühnenmitte</translation>
 Select one and press Delete, or right-click, to delete it.
 Double-click (or Rename) to rename it.</source>
       <translation>Bezugspunkte auf dem Bühnenplan.
-Löschen: Markierung wählen und Entf, oder Rechtsklick.
+Löschen: Marker wählen und Entf, oder Rechtsklick.
 Umbenennen: Doppelklick.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="773" />
       <source>Add a mark at stage centre</source>
-      <translation>Markierung in der Bühnenmitte hinzufügen</translation>
+      <translation>Marker in der Bühnenmitte hinzufügen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="777" />
       <source>Delete the selected mark</source>
-      <translation>Gewählte Markierung löschen</translation>
+      <translation>Gewählten Marker löschen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="779" />
@@ -8320,7 +8320,7 @@ Umbenennen: Doppelklick.</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="781" />
       <source>Rename the selected mark</source>
-      <translation>Gewählte Markierung umbenennen</translation>
+      <translation>Gewählten Marker umbenennen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1327" />
@@ -8542,17 +8542,17 @@ Sie übernehmen dessen Höhe (Z)
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1476" />
       <source>PLACE MARK: click the stage plan to drop ONE mark there · Shift-click to keep placing</source>
-      <translation>MARKIERUNG SETZEN: auf den Bühnenplan klicken · Shift-Klick setzt mehrere</translation>
+      <translation>MARKER SETZEN: auf den Bühnenplan klicken · Shift-Klick setzt mehrere</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1521" />
       <source>PLACE MARK: '{0}' is already here - selected it</source>
-      <translation>MARKIERUNG SETZEN: '{0}' ist schon hier und jetzt ausgewählt</translation>
+      <translation>MARKER SETZEN: '{0}' ist schon hier und jetzt ausgewählt</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1535" />
       <source>PLACE MARK: '{0}' at ({1:.2f}, {2:.2f}) m - rename it in the MARKS list</source>
-      <translation>MARKIERUNG SETZEN: '{0}' bei ({1:.2f}, {2:.2f}) m - umbenennen in der Liste MARKIERUNGEN</translation>
+      <translation>MARKER SETZEN: '{0}' bei ({1:.2f}, {2:.2f}) m - umbenennen in der Liste MARKER</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="1539" />
@@ -8734,7 +8734,7 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2159" />
       <source>Rename Mark</source>
-      <translation>Markierung umbenennen</translation>
+      <translation>Marker umbenennen</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2412" />
@@ -8910,7 +8910,7 @@ Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
     <message>
       <location filename="..\gui\StageView.py" line="771" />
       <source>Delete Mark?</source>
-      <translation>Markierung löschen?</translation>
+      <translation>Marker löschen?</translation>
     </message>
     <message>
       <location filename="..\gui\StageView.py" line="773" />
