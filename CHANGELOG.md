@@ -195,6 +195,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Stepping quickly through the song selector no longer empties songs.**
   A second key press or wheel step while a song was still opening on the
   Shows tab stored the half-built, empty timeline in that song.
+- **Two songs can use different audio files with the same name.** Loading a
+  second `mix.wav` from another folder replaced the first one inside the
+  project, so the earlier song played the wrong audio. The second file is
+  now stored as `mix-2.wav`, in the Shows and the Structure tab. A file
+  that is already in the project is reused instead of copied again.
 
 ### Removed
 

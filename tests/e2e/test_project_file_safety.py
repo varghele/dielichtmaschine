@@ -100,3 +100,78 @@ class TestConfigHashLeavesTheProjectAlone:
         monkeypatch.setattr(project, "_config_snapshot_bytes", unpicklable)
         project._autosave_write_async(str(tmp_path / "backup.yaml"))
         assert project.config._loaded_from == project.config_path
+
+
+class TestSameNamedAudioFiles:
+    """Two different mix.wav files both survive in the bundle (#49)."""
+
+    def _bundle(self, tmp_path):
+        folder = tmp_path / "project" / "audiofiles"
+        return {p.name: p.read_bytes() for p in folder.iterdir()}
+
+    def _load(self, tab, song, path):
+        tab.show_combo.setCurrentIndex(
+            max(tab.show_combo.findData(song), tab.show_combo.findText(song)))
+        assert tab.current_song_name == song
+        tab.audio_lane.load_audio_file(path, force=True)
+        wait_audio(tab.audio_lane)
+
+    @pytest.mark.parametrize("index, attr", [(TAB_SHOWS, "shows_tab"),
+                                             (TAB_STRUCTURE, "structure_tab")])
+    def test_both_files_survive(self, project, tmp_path, index, attr):
+        goto_tab(project, index)
+        tab = getattr(project, attr)
+        x = make_wav(tmp_path / "x" / "mix.wav", 100)
+        y = make_wav(tmp_path / "y" / "mix.wav", 200)
+        self._load(tab, "A", x)
+        self._load(tab, "B", y)
+
+        def stored(song):
+            return os.path.basename(
+                project.config.songs[song].timeline_data.audio_file_path)
+        assert (stored("A"), stored("B")) == ("mix.wav", "mix-2.wav")
+        expected = {"mix.wav": (tmp_path / "x/mix.wav").read_bytes(),
+                    "mix-2.wav": (tmp_path / "y/mix.wav").read_bytes()}
+        assert self._bundle(tmp_path) == expected
+
+        # The same files again: no further copies, same references.
+        self._load(tab, "A", x)
+        self._load(tab, "B", y)
+        assert self._bundle(tmp_path) == expected
+        assert (stored("A"), stored("B")) == ("mix.wav", "mix-2.wav")
+
+    def test_paths_stored_before_the_first_save_do_not_collide(
+            self, project, tmp_path):
+        """An unsaved project keeps absolute paths; once it is saved,
+        opening the second song must not pick up the first one's file."""
+        songs = project.config.songs
+        for song, value in (("A", 100), ("B", 200)):
+            songs[song].timeline_data.audio_file_path = make_wav(
+                tmp_path / song / "mix.wav", value)
+        tab = project.shows_tab
+        for song in ("A", "B", "A", "B"):
+            tab._load_show(song)
+            wait_audio(tab.audio_lane)
+        for song in ("A", "B"):
+            stored = os.path.basename(
+                songs[song].timeline_data.audio_file_path)
+            assert self._bundle(tmp_path)[stored] == \
+                (tmp_path / song / "mix.wav").read_bytes()
+
+    def test_failed_copy_leaves_nothing_behind(self, tmp_path, monkeypatch):
+        import shutil
+        from utils.audio_bundle import bundle_audio_file
+        source = make_wav(tmp_path / "src" / "mix.wav")
+        bundle = tmp_path / "bundle"
+        bundle.mkdir()
+
+        def half(src, dst):
+            with open(dst, "wb") as f:
+                f.write(b"RIFF")
+            raise OSError("disk full")
+        with monkeypatch.context() as m:
+            m.setattr(shutil, "copy2", half)
+            with pytest.raises(OSError):
+                bundle_audio_file(source, str(bundle))
+        assert list(bundle.iterdir()) == []
+        assert bundle_audio_file(source, str(bundle)) == "mix.wav"

@@ -72,7 +72,6 @@ from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QWidget, QLabel,
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer, pyqtSignal, QMimeData
 from PyQt6.QtGui import (QPainter, QColor, QFont, QAction,
                          QFontMetrics, QDrag, QCursor)
-import shutil
 
 
 # Drag-and-drop contract for reordering song parts: the payload is the
@@ -87,6 +86,7 @@ from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.widgets.chip import Chip
 from timeline.song_structure import SongStructure
 from utils import user_warnings
+from utils.audio_bundle import bundle_audio_file
 from timeline_ui import AudioLaneWidget, MasterTimelineContainer, TimelineGrid
 from .base_tab import BaseTab
 
@@ -3592,13 +3592,11 @@ class StructureTab(BaseTab):
             return
 
         try:
-            filename = os.path.basename(file_path)
+            filename = bundle_audio_file(file_path, audiofiles_dir)
             dest_path = os.path.join(audiofiles_dir, filename)
-
-            # Copy file if it's not already in audiofiles directory
-            if os.path.abspath(file_path) != os.path.abspath(dest_path):
-                shutil.copy2(file_path, dest_path)
-                logger.info(f"Copied audio file to: {dest_path}")
+            self.audio_lane.audio_file_path = dest_path
+            self.audio_lane.file_path_edit.setText(filename)
+            self.audio_lane.file_path_edit.setToolTip(dest_path)
 
             # Store just the filename in timeline_data
             if self.current_show.timeline_data is None:

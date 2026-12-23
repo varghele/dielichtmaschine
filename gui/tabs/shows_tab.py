@@ -13,6 +13,7 @@ from PyQt6.QtCore import QCoreApplication, Qt, QTimer, QEvent, QPoint, QRect
 from PyQt6.QtGui import QShortcut, QKeySequence, QActionGroup
 from config.models import Configuration, Song, TimelineData
 from utils import user_warnings
+from utils.audio_bundle import bundle_audio_file, resolve_audio_file
 from timeline.song_structure import SongStructure
 from timeline.light_lane import LightLane
 from utils.fixture_utils import load_fixture_definitions_from_qlc
@@ -1209,10 +1210,9 @@ class ShowsTab(BaseTab):
         Any bundle failure falls back to referencing the original
         location with a user warning instead of crashing.
         """
-        import shutil
-
-        local_path = file_path
-        basename = os.path.basename(file_path)
+        # What the song stores: the bundled basename, or the original
+        # location when the file could not be bundled.
+        local_path = stored = file_path
 
         audiofiles_dir = None
         try:
@@ -1223,32 +1223,17 @@ class ShowsTab(BaseTab):
                 f"keeps referencing the original location: {e}",
                 category="audio")
 
-        if audiofiles_dir:
-            bundled = os.path.join(audiofiles_dir, basename)
-            if os.path.normpath(file_path) != os.path.normpath(bundled):
-                try:
-                    if os.path.exists(file_path):
-                        shutil.copy2(file_path, bundled)
-                        _audio_logger.info(f"Copied audio file to: {bundled}")
-                        local_path = bundled
+        if audiofiles_dir and os.path.exists(file_path):
+            try:
+                stored = bundle_audio_file(file_path, audiofiles_dir)
+                local_path = os.path.join(audiofiles_dir, stored)
+                # Update the audio lane to use the local copy
+                self.audio_lane.audio_file_path = local_path
+                self.audio_lane.file_path_edit.setText(stored)
+                self.audio_lane.file_path_edit.setToolTip(local_path)
+            except Exception as e:
+                user_warnings.warn(f"Audio file could not be copied into the project; the project keeps referencing the original location: {e}", category="audio")
 
-                        # Update the audio lane to use the local copy
-                        self.audio_lane.audio_file_path = bundled
-                        self.audio_lane.file_path_edit.setText(basename)
-                        self.audio_lane.file_path_edit.setToolTip(bundled)
-                except Exception as e:
-                    user_warnings.warn(f"Audio file could not be copied into the project; the project keeps referencing the original location: {e}", category="audio")
-                    local_path = file_path  # Fall back to original
-            else:
-                local_path = bundled
-
-        # Store the basename when the file sits in the bundle (loading
-        # resolves it via audio_bundle_dir); keep the full path when the
-        # bundle copy failed so the reference still resolves.
-        stored = basename if local_path != file_path or (
-            audiofiles_dir
-            and os.path.normpath(file_path) == os.path.normpath(
-                os.path.join(audiofiles_dir, basename))) else file_path
         if self.current_song_name and self.current_song_name in self.config.songs:
             show = self.config.songs[self.current_song_name]
             if show.timeline_data:
@@ -1328,7 +1313,6 @@ class ShowsTab(BaseTab):
             # Load audio file if available, or clear if not
             if show.timeline_data.audio_file_path:
                 audio_filename = show.timeline_data.audio_file_path
-                basename = os.path.basename(audio_filename)
 
                 # Resolve via Configuration.audio_bundle_dir which tries
                 # <config_dir>/audiofiles/ first, then falls back to
@@ -1336,29 +1320,18 @@ class ShowsTab(BaseTab):
                 # helper the Structure tab uses, so audio resolution is
                 # consistent across tabs.
                 bundle_dir = self.config.audio_bundle_dir()
-                local_audio_path = (
-                    os.path.join(bundle_dir, basename)
-                    if bundle_dir and basename else None
-                )
-
-                # Priority 1: bundle dir lookup. (Success paths log at
-                # debug; only the not-found case below is user-facing,
-                # via user_warnings - the v1.4 audit taxonomy.)
-                if local_audio_path and os.path.exists(local_audio_path):
-                    _audio_logger.debug("using local audio file: %s",
-                                        local_audio_path)
-                    self.audio_lane.load_audio_file(local_audio_path)
+                audio_path = resolve_audio_file(audio_filename, bundle_dir)
+                # (Success logs at debug; only the not-found case is
+                # user-facing, via user_warnings - the v1.4 audit taxonomy.)
+                if audio_path:
+                    _audio_logger.debug("using audio file: %s", audio_path)
+                    self.audio_lane.load_audio_file(audio_path)
                     # Migrate old absolute paths to filename-only on first read.
-                    if os.path.isabs(audio_filename):
+                    basename = os.path.basename(audio_filename)
+                    if os.path.isabs(audio_filename) and \
+                            audio_path == os.path.join(bundle_dir or "",
+                                                       basename):
                         show.timeline_data.audio_file_path = basename
-                        _audio_logger.debug(
-                            "stored audio filename in show: %s", basename)
-                # Priority 2: legacy absolute path stored directly in YAML
-                elif os.path.isabs(audio_filename) and os.path.exists(audio_filename):
-                    _audio_logger.debug("using audio file from original "
-                                        "path: %s", audio_filename)
-                    self.audio_lane.load_audio_file(audio_filename)
-                # Priority 3: not found anywhere
                 else:
                     user_warnings.warn(f"Audio file not found for '{audio_filename}' (looked in {bundle_dir}); the song plays without audio", category="audio")
                     self.audio_lane.clear_audio()
