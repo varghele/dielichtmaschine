@@ -1841,6 +1841,25 @@ class Configuration:
     grid_size: float = 0.5  # Grid spacing in meters
     stage_layers: List[StageLayer] = field(default_factory=list)
     stage_elements: List[StageElement] = field(default_factory=list)
+    # Universes deleted in the Setup tab with fixtures still patched to
+    # them; read them through dark_universes().
+    removed_universes: List[int] = field(default_factory=list)
+
+    def remove_universe(self, universe_id: int) -> None:
+        """Delete a universe. Fixtures patched to it keep their address
+        and have no output until Add Universe brings it back."""
+        self.universes.pop(universe_id, None)
+        if any(f.universe == universe_id for f in self.fixtures):
+            self.removed_universes = sorted(
+                {*self.removed_universes, universe_id})
+
+    def dark_universes(self) -> set:
+        """The deleted universes that fixtures are still patched to. An
+        id without fixtures is forgotten: the next one patched there
+        makes a new universe, as everywhere."""
+        return {f.universe for f in self.fixtures
+                if f.universe in self.removed_universes
+                and f.universe not in self.universes}
 
     def _all_light_blocks(self):
         for song in self.songs.values():
@@ -2042,6 +2061,9 @@ class Configuration:
             'stage_layers': [asdict(layer) for layer in self.stage_layers],
             'stage_elements': [asdict(e) for e in self.stage_elements],
         }
+        dark = self.dark_universes()
+        if dark:
+            data['removed_universes'] = sorted(dark)
 
         from config.compact_serializer import compact_serialize
         data = compact_serialize(data)
@@ -2229,6 +2251,8 @@ class Configuration:
                                  'Stage elements', unknown_keys)
                 for element_data in data.get('stage_elements', [])
             ],
+            removed_universes=[
+                int(u) for u in data.get('removed_universes') or []],
         )
 
         # Transient attribute (not persisted): the path the config was loaded
@@ -2380,12 +2404,14 @@ class Configuration:
         """
         Ensure universes exist for all fixtures.
 
-        Creates universes automatically based on fixture assignments.
+        Creates universes automatically based on fixture assignments,
+        never one that was deleted with fixtures on it (dark_universes).
         Uses ArtNet broadcast output for visualizer compatibility.
 
         Returns:
             bool: True if any universes were created, False if all already existed
         """
+        self.removed_universes = sorted(self.dark_universes())
         if not self.fixtures:
             # No fixtures, nothing to do
             return False
@@ -2397,7 +2423,8 @@ class Configuration:
 
         # Find missing universes
         existing_ids = set(self.universes.keys())
-        missing_ids = universe_ids_needed - existing_ids
+        missing_ids = universe_ids_needed - existing_ids \
+            - set(self.removed_universes)
 
         if not missing_ids:
             # All needed universes already exist

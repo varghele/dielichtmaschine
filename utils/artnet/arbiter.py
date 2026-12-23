@@ -103,9 +103,16 @@ def _configured_wire_universe(universe) -> Optional[int]:
     return wire
 
 
+def dark_universes_from_config(config) -> set:
+    """The universes nothing is sent for, though fixtures are patched to
+    them (see Configuration.dark_universes)."""
+    dark = getattr(config, "dark_universes", None)
+    return dark() if dark is not None else set()
+
+
 def universe_mapping_from_config(config) -> Dict[int, int]:
     """{config universe id: 0-based ArtNet universe} for every universe
-    the config declares or patches a fixture in.
+    the config declares or patches a fixture in, without the dark ones.
 
     The number set in the Setup tab counts; without one it is the id
     minus one. Two universes never share a number (their frames would
@@ -115,6 +122,7 @@ def universe_mapping_from_config(config) -> Dict[int, int]:
                 in (getattr(config, "universes", None) or {}).items()}
     ids = set(declared) | {int(f.universe) for f in
                            getattr(config, "fixtures", None) or []}
+    ids -= dark_universes_from_config(config)
     mapping: Dict[int, int] = {}
     taken = set()
     left_over = []
@@ -332,6 +340,8 @@ class OutputArbiter:
         self._universe_mapping: Dict[int, int] = \
             universe_mapping_from_config(config)
         self._universes: set = set(self._universe_mapping)
+        # Never sent, whatever a layer renders (see set_dark_universes).
+        self._dark: set = dark_universes_from_config(config)
         # The same for the mirror; None = as the node (see
         # set_viewer_mapping).
         self._viewer_mapping: Optional[Dict[int, int]] = None
@@ -444,6 +454,18 @@ class OutputArbiter:
         if viewer and self.running:
             self._send_blackout((), viewer)
 
+    def set_dark_universes(self, universes: Iterable[int]) -> None:
+        """Universes deleted in the Setup tab with fixtures left on them.
+        Their node gets one blackout while frames stream and nothing
+        after it; the previews get them dark."""
+        with self._lock:
+            node, viewer = self._wire_universes(), self._viewer_universes()
+            self._dark = {int(u) for u in universes}
+            node -= self._wire_universes()
+            viewer -= self._viewer_universes()
+        if (node or viewer) and self.running:
+            self._send_blackout(node, viewer)
+
     def forget_universes(self) -> None:
         """Drop every universe learned so far (another project was
         opened; the loop is stopped and the old rig dark)."""
@@ -451,6 +473,7 @@ class OutputArbiter:
             self._universes = set()
             self._universe_mapping = {}
             self._viewer_mapping = None
+            self._dark = set()
 
     def _wire_universes(self) -> set:
         """The ArtNet universes the loop sends to."""
@@ -470,7 +493,10 @@ class OutputArbiter:
                        ) -> Optional[int]:
         """The number ``universe`` is sent as. One without a mapping (a
         layer still renders a removed universe) is the id minus one, but
-        never the number another universe is sent as (None)."""
+        never the number another universe is sent as (None). A dark one
+        is not sent."""
+        if universe in self._dark:
+            return None
         if mapping is None:
             mapping = self._universe_mapping
         if universe in mapping:
@@ -681,6 +707,8 @@ class OutputArbiter:
             merged = compose(self._universes, floor, frames,
                              self._htp_masks, self._grandmaster, self._dbo,
                              self._gm_masks)
+            for universe in self._dark & merged.keys():
+                merged[universe] = bytearray(512)
             callback = self._local_dmx_callback
             mirror = self._mirror_sender if self._mirror_enabled else None
             fixture_maps = dict(self._fixture_maps)

@@ -277,8 +277,18 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   paused, and channels that are no longer patched go dark. Typing an address
   takes effect shortly after the last key, so 4 and 40 are not lit on the
   way to 400. A changed Target IP takes effect with the next PLAY or OUTPUT
-  on, and removing a universe that still has fixtures no longer turns them
-  full white during a song.
+  on.
+- **Deleting a universe that still has fixtures really switches them off.** The
+  question before it promised fixtures without output, but they kept their
+  light, and visiting the Fixtures tab, PLAY, saving or reopening quietly made
+  the universe again. The fixtures now go dark at once and stay dark, also
+  after the project was saved and reopened; the project file notes it in one
+  extra line, `removed_universes`, only when there is such a universe. They
+  keep their universe number and address. Add Universe brings the deleted
+  universe back before it makes a new one; the status lines of the Setup and
+  Fixtures tabs say what is without output until then. New fixtures are
+  patched past a deleted universe, and one moved onto it stays dark too. The
+  QLC+ export contains the universe without an output.
 - **Opening another project hands the DMX output over to it.** After the first
   PLAY the output stayed on the old project's patch until the app was
   restarted, so the new show never reached the rig. Opening, recovering or

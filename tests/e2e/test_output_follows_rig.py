@@ -485,18 +485,6 @@ class TestRigEditsReachTheOutput:
         assert settle(wire)
         assert {ip for ip, _u, _a in wire.lit()} == {"10.2.2.2"}
 
-    def test_song_plays_on_when_its_universe_is_removed(
-            self, playing, wire, monkeypatch):
-        goto_tab(playing, 0)
-        monkeypatch.setattr(playing.config_tab,
-                            "_confirm_remove_with_fixtures", lambda *a: True)
-        playing.config_tab._remove_universe_by_id(1)
-        self._replay(playing)
-        wire.seen.clear()
-        assert settle(wire)
-        # Never the full-white idle look in the middle of the song.
-        assert {f[2][0] for f in wire.seen} == {LEVEL}
-
     def test_renamed_fixture_stays_lit(self, playing, wire):
         editor = self._select(playing).insp_name
         editor.selectAll()
@@ -1103,3 +1091,127 @@ def test_a_restored_lane_loses_to_the_lower_one_again(
     wire.seen.clear()
     assert settle(wire, 20)
     assert {data[0] for _ip, _u, data in wire.seen} == {90}
+
+
+class TestDeletedUniverse:
+    """A universe deleted with fixtures on it goes dark at once and stays
+    so until it is added again; the fixtures keep their addresses."""
+
+    @pytest.fixture
+    def rig(self, rig, monkeypatch):
+        """P1 on universe 1, P2 on universe 2, sent as ArtNet 6."""
+        config = make_config([par("P1", 1), par("P2", 11, universe=2)])
+        config.universes[2].output["parameters"]["universe"] = "6"
+        open_config(rig, config)
+        monkeypatch.setattr(rig.config_tab, "_confirm_remove_with_fixtures",
+                            lambda *a: True)
+        return rig
+
+    @staticmethod
+    def _delete(window):
+        goto_tab(window, 0)
+        window.config_tab._on_card_clicked(2)
+        window.config_tab.remove_universe_btn.click()
+
+    @staticmethod
+    def _only_the_first_is_sent(window, wire):
+        """Nothing for P2 reaches any ArtNet universe or the preview."""
+        assert not any(wire.held[key].strip(b"\0") for key in wire.held
+                       if key[1] == 6)
+        wire.seen.clear()
+        assert settle(wire)
+        assert {u for _ip, u, _data in wire.seen} == {0}
+        assert 2 not in window.config.universes
+        assert [(f.universe, f.address) for f in window.config.fixtures] \
+            == [(1, 1), (2, 11)]
+        return True
+
+    @pytest.mark.parametrize("sending", ["idle look", "song", "live", "auto"])
+    def test_dark_at_once_whoever_sends(
+            self, rig, wire, audio_input, sending):
+        if sending == "song":
+            goto_tab(rig, TAB_SHOWS)
+            play(rig)
+        elif sending == "auto":
+            assert start_auto(rig)
+        else:
+            rig.artnet_toggle_btn.click()
+        if sending == "live":
+            rig.live_tab.state.set_selection(["Pars"])
+            rig.live_tab.state.stage_intensity(_dimmer_riff(rig))
+        ip = "10.0.0.9" if sending == "auto" else "255.255.255.255"
+        assert wait_for(lambda: wire.value(11, universe=6, ip=ip) > 0)
+        frames = {}
+        previewing = rig.auto_tab._dmx_controller if sending == "auto" \
+            else rig._output_arbiter
+        previewing.set_local_dmx_callback(frames.__setitem__)
+        assert settle(wire) and frames[2].strip(b"\0")
+        self._delete(rig)
+        assert not wire.value(11, universe=6, ip=ip)
+        assert self._only_the_first_is_sent(rig, wire)
+        assert frames[1].strip(b"\0") and not frames[2].strip(b"\0")
+
+    def test_no_way_through_the_app_brings_it_back(
+            self, rig, wire, tmp_path, monkeypatch):
+        from PyQt6.QtWidgets import QMessageBox
+        monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+        rig.artnet_toggle_btn.click()
+        assert wait_for(lambda: wire.value(11, universe=6) == 255)
+        self._delete(rig)
+        for tab in range(7):
+            goto_tab(rig, tab)
+            assert self._only_the_first_is_sent(rig, wire)
+        for _ in range(2):
+            rig.artnet_toggle_btn.click()
+        goto_tab(rig, TAB_SHOWS)
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        assert self._only_the_first_is_sent(rig, wire)
+
+        # Saved and opened again.
+        rig.config_path = str(tmp_path / "p.lms")
+        rig.save_configuration()
+        wire.held.clear()
+        rig._pending_config_path = rig.config_path
+        rig._do_load_configuration()
+        assert not rig.is_config_dirty()
+        rig.artnet_toggle_btn.click()
+        assert wait_for(lambda: wire.value(1) == 255)
+        assert self._only_the_first_is_sent(rig, wire)
+
+    def test_add_universe_brings_it_back(self, rig, wire):
+        rig.artnet_toggle_btn.click()
+        assert wait_for(lambda: wire.value(11, universe=6) == 255)
+        self._delete(rig)
+        assert "U2 DELETED" in rig.config_tab.status_line.text()
+        goto_tab(rig, TAB_FIXTURES)
+        assert "U2 (DELETED" in \
+            rig.fixtures_tab.universe_usage_label.text()
+        goto_tab(rig, 0)
+        rig.config_tab.add_universe_btn.click()
+        assert set(rig.config.universes) == {1, 2}
+        # A new universe with the numbers new ones get.
+        assert wait_for(lambda: wire.value(11, universe=1) == 255)
+        assert "DELETED" not in rig.config_tab.status_line.text()
+        goto_tab(rig, TAB_FIXTURES)
+        assert "DELETED" not in rig.fixtures_tab.universe_usage_label.text()
+
+    def test_patching_onto_it_does_not_bring_it_back(self, rig, wire):
+        rig.artnet_toggle_btn.click()
+        self._delete(rig)
+        goto_tab(rig, TAB_FIXTURES)
+        tab = rig.fixtures_tab
+        # New fixtures are patched where there is output.
+        assert tab._find_next_available_address(512)[0] == 3
+        tab.table.selectRow(0)
+        tab.insp_universe.setValue(2)
+        assert wait_for(lambda: not wire.lit())
+        assert set(rig.config.universes) == {1}
+        assert not rig._output_arbiter._wire_universes() - {0}
+        # Everything moved off it: a universe like any other again.
+        for row in (0, 1):
+            tab.table.selectRow(row)
+            tab.insp_universe.setValue(1)
+        tab.insp_universe.setValue(2)
+        assert set(rig.config.universes) == {1, 2}
+        assert wait_for(lambda: wire.value(11, universe=1) == 255)

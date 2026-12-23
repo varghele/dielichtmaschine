@@ -312,6 +312,44 @@ class TestConfiguration:
         config = Configuration(fixtures=[], universes={})
         assert config.ensure_universes_for_fixtures() is False
 
+    def test_a_deleted_universe_with_fixtures_stays_deleted(
+            self, sample_fixture, tmp_path):
+        config = Configuration(fixtures=[sample_fixture], groups={})
+        config.ensure_universes_for_fixtures()
+        uid = sample_fixture.universe
+        path = str(tmp_path / "p.yaml")
+        config.save(path)
+        assert "removed_universes" not in open(path).read()
+        config.remove_universe(uid)
+        for _ in range(2):
+            assert config.ensure_universes_for_fixtures() is False
+            assert config.dark_universes() == {uid}
+            assert config.universes == {}
+            config.save(path)
+            config = Configuration.load(path)
+        assert [(f.universe, f.address) for f in config.fixtures] == [
+            (uid, sample_fixture.address)]
+        # Without fixtures there is nothing to keep dark.
+        fixture = config.fixtures.pop()
+        config.ensure_universes_for_fixtures()
+        config.fixtures.append(fixture)
+        assert config.ensure_universes_for_fixtures() is True
+        assert set(config.universes) == {uid}
+
+    def test_a_deleted_universe_in_the_qlc_workspace(self, sample_fixture):
+        """It is there without an output, and MIDI input keeps off it."""
+        import xml.etree.ElementTree as ET
+        from utils.midi_utils import ensure_midi_device_in_config
+        from utils.to_xml.setup_to_xml import create_universe_elements
+        config = Configuration(fixtures=[sample_fixture], groups={})
+        config.ensure_universes_for_fixtures()
+        uid = sample_fixture.universe
+        config.remove_universe(uid)
+        ensure_midi_device_in_config(config, "Pad", [])
+        element = create_universe_elements(ET.Element("Engine"), config)
+        ids = {u.get("ID"): u.find("Output") for u in element}
+        assert len(ids) == 2 and ids[str(uid - 1)] is None
+
     def test_stage_defaults(self):
         config = Configuration()
         assert config.stage_width == 10.0

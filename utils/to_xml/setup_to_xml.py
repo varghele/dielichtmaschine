@@ -61,6 +61,12 @@ def create_universe_elements(input_output_map, config: Configuration):
             if line_number in LINE_TO_UID:
                 output.set("UID", LINE_TO_UID[line_number])
 
+    # Deleted with fixtures left on them: there, without an output.
+    for universe_id in sorted(config.dark_universes()):
+        universe_elem = ET.SubElement(input_output_map, "Universe")
+        universe_elem.set("Name", f"Universe {universe_id}")
+        universe_elem.set("ID", str(universe_id - 1))
+
     # Add MIDI input universes for trigger devices
     for midi_device in getattr(config, 'midi_input_devices', []):
         universe_elem = ET.SubElement(input_output_map, "Universe")

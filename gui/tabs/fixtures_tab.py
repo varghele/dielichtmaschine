@@ -922,6 +922,7 @@ class FixturesTab(BaseTab):
             return
         current_fingerprint = self._get_fixture_fingerprint()
         if not force and current_fingerprint == self._last_fixture_fingerprint:
+            self._update_status_strip()     # the universes may have changed
             return  # No changes, skip expensive rebuild
         self._is_rebuilding = True
         try:
@@ -1658,9 +1659,15 @@ class FixturesTab(BaseTab):
         universe_ids = sorted(
             {f.universe for f in self.config.fixtures}
             | set((self.config.universes or {}).keys()))
-        self.universe_usage_label.setText(" · ".join(
+        usage = " · ".join(
             f"U{uid} {channels_used(self.config, uid)}/512"
-            for uid in universe_ids))
+            for uid in universe_ids)
+        dark = sorted(self.config.dark_universes())
+        if dark:
+            usage += " · " + QCoreApplication.translate(
+                "FixturesTab", "NO OUTPUT: {0} (deleted in Setup)").format(
+                    ", ".join(f"U{uid}" for uid in dark))
+        self.universe_usage_label.setText(usage)
 
     # ------------------------------------------------------------------
     # Fixture CRUD
@@ -2004,7 +2011,10 @@ class FixturesTab(BaseTab):
             used_addresses[universe].append((start, end))
 
         # Try to find space in existing universes first
+        dark = self.config.dark_universes()
         for universe in range(1, 17):
+            if universe in dark:
+                continue        # it would have no output
             if universe not in used_addresses:
                 # Empty universe, use address 1
                 return (universe, 1)

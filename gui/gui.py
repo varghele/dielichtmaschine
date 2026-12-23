@@ -405,6 +405,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # broadcast primary is not reliably heard locally on a
         # multi-homed machine). A running Auto mode keeps its own node
         # and mapping; stopping it calls here again.
+        self._output_arbiter.set_dark_universes(self.config.dark_universes())
         if not self._auto_holds_output():
             self._output_arbiter.set_target_ip(
                 artnet_target_from_config(self.config))
@@ -468,6 +469,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if fingerprint == getattr(self, "_output_rig", None):
             return
         self._output_rig = fingerprint
+        # First, while the arbiter still knows the numbers they went out on.
+        self._output_arbiter.set_dark_universes(self.config.dark_universes())
         if not self._auto_holds_output():
             # A universe that came with the edit has a number of its own.
             self._output_arbiter.set_universe_mapping(
