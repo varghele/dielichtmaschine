@@ -83,6 +83,21 @@ jobs:
       - name: Build with PyInstaller
         run: pyinstaller --clean --noconfirm lichtmaschine.spec
 
+      - name: Start the built app
+        # The app has to run on a computer that lacks the libraries the
+        # build machine has, so PortAudio goes first. A crash of the
+        # windowed Windows build waits in a message box: hence the timeout.
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get remove -y libportaudio2 portaudio19-dev
+          fi
+          app=dist/Lichtmaschine/Lichtmaschine
+          timeout 120 "$app" --version
+          timeout 120 "$app" --smoke-test
+
       - name: Determine version label
         id: version
         shell: bash

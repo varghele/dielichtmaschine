@@ -97,6 +97,12 @@ hand. Please report anything odd.
 
 ### Fixed
 
+**Starting the app**
+
+- The Linux download crashed at start on computers without PortAudio. It uses
+  the copy it carries now, and every build is started once before it is
+  released.
+
 **Projects and saving**
 
 - Audio or lanes added on the Structure tab, edits after renaming a song, and

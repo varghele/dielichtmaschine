@@ -36,7 +36,8 @@ short and user-facing (what changed for someone using the app), not a commit log
    git tag vX.Y.Z
    git push origin vX.Y.Z
    ```
-8. The workflow runs the test suite, builds Windows + Linux, then drafts a
+8. The workflow runs the test suite, builds Windows + Linux, starts each build
+   once (`--smoke-test` opens the window and closes it), then drafts a
    GitHub Release whose notes are the `## [X.Y.Z]` changelog section (via
    [`scripts/changelog_release_notes.py`](../scripts/changelog_release_notes.py)).
 9. **Publish:** GitHub -> **Releases** -> open the `vX.Y.Z` draft -> review -> **Publish**.

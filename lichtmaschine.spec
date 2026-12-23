@@ -101,7 +101,8 @@ a = Analysis(
     ],
     hookspath=[],
     hooksconfig={},
-    runtime_hooks=[],
+    # The app finds its own libportaudio on Linux.
+    runtime_hooks=['scripts/pyinstaller/rth_bundled_libs.py'],
     # Test deps the runtime doesn't need. requirements.txt installs pytest
     # for the CI test step; PyInstaller picks it up via static analysis
     # otherwise. Excluding keeps the bundle ~5-10 MB smaller.
