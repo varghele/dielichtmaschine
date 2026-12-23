@@ -537,5 +537,7 @@ class AudioLaneWidget(QFrame):
         # interrupted; quit() is a no-op without an event loop)
         if self.audio_loader_thread and self.audio_loader_thread.isRunning():
             self.audio_loader_thread.wait()
+        # Its queued result must not start an analysis now.
+        self.audio_loader_thread = None
 
         self.timeline_widget.cleanup()

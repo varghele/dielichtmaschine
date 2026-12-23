@@ -7,6 +7,7 @@ timeline edits must survive every reload (code review 2026-12: #1, #2,
 from __future__ import annotations
 
 import os
+import threading
 
 import pytest
 from PyQt6.QtCore import QEvent, Qt
@@ -258,6 +259,34 @@ class TestSongSelectionSync:
         songs.shows_tab.show_combo.setCurrentIndex(
             songs.shows_tab.show_combo.findData("C"))
         assert songs.structure_tab.current_song_name == "C"
+
+    def test_closing_waits_for_the_decodes_of_both_tabs(
+            self, songs, tmp_path, monkeypatch):
+        """A QThread destroyed while running aborts the process."""
+        from timeline_ui.audio_waveform_widget import AudioLoaderThread
+        make_wav(tmp_path / "project" / "audiofiles" / "b.wav")
+        songs.config.songs["B"].timeline_data.audio_file_path = "b.wav"
+        goto_tab(songs, TAB_SHOWS)
+        release = threading.Event()
+        decode = AudioLoaderThread.run
+
+        def run(thread):
+            release.wait(10)
+            decode(thread)
+        monkeypatch.setattr(AudioLoaderThread, "run", run)
+        tab = songs.shows_tab
+        tab.show_combo.setCurrentIndex(tab.show_combo.findData("B"))
+        threads = [t.audio_lane.audio_loader_thread
+                   for t in (tab, songs.structure_tab)]
+        assert all(thread.isRunning() for thread in threads)
+        threading.Timer(0.2, release.set).start()
+        try:
+            songs.close()
+            assert not any(thread.isRunning() for thread in threads)
+        finally:
+            release.set()
+            for thread in threads:
+                thread.wait(10000)
 
     def test_deleting_the_open_song_opens_the_next_one(
             self, songs, message_boxes, monkeypatch):

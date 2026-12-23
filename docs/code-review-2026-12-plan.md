@@ -20,6 +20,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #3 done, `fix(structure): the Structure and Shows tabs follow each other's song, also after rename and delete`. The hook goes through `window()`; `MainWindow.on_show_selected` uses `sync_from_config` and does not follow while a show runs or a chase is armed. Tests: `tests/e2e/test_shows_tab_sync.py::TestSongSelectionSync`.
 - 2026-12-23: #43 done, `fix(import): a song imported over the open one is loaded on the Shows tab and saved`. Tests: `tests/e2e/test_shows_tab_sync.py::TestImportOverTheOpenSong`.
 - 2026-12-23: #4 done, `fix(import): a QLC+ workspace import starts an untitled project and asks before replacing one`. It also goes through `_rebind_tabs_to_config` now. Tests: `tests/e2e/test_project_file_safety.py::TestWorkspaceImport`.
+- 2026-12-23: #3 review follow-up, `fix(app): closing the window waits for the audio decodes of both song tabs`: opening a song now decodes its audio on both tabs, and closing (or tearing down) the window destroyed the Structure tab's running QThread, which aborts the process; it was also behind sporadic e2e worker deaths. Tests: `tests/e2e/test_shows_tab_sync.py::TestSongSelectionSync::test_closing_waits_for_the_decodes_of_both_tabs`.
 
 ## high (20)
 

@@ -2567,6 +2567,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             worker = getattr(tab, "_autogen_worker", None)
             if worker is not None and worker.isRunning():
                 worker.wait(timeout_ms)
+            # Opening a song decodes its audio on both tabs.
+            audio_lane = getattr(tab, "audio_lane", None)
+            if audio_lane is not None:
+                audio_lane.cleanup()
         waveform_module = sys.modules.get(
             "timeline_ui.audio_waveform_widget")
         if waveform_module is not None:

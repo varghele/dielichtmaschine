@@ -229,6 +229,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   overwrote that file with the imported rig. The import now asks before it
   replaces a project (and says so when there are unsaved changes), and the
   first save afterwards asks for a location.
+- **Closing the app while a song is still loading its audio no longer
+  crashes.** The window waited only for the Shows tab's file; the Structure
+  tab reads the song's audio too.
 
 ### Removed
 
