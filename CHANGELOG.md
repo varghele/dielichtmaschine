@@ -281,6 +281,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **A song without audio drives the lights after a song with audio.** The
   timeline ran, but the rig stayed on the song's first moment until STOP,
   and an armed timecode chase kept jumping to correct it.
+- **A song longer than its audio file plays to its end.** When the audio was
+  over, the playhead and the lights stopped there and the song never ended.
+  Playback now runs on in silence, without a jump, to the end of the song,
+  on the Shows and the Structure tab; pausing, seeking and starting after
+  the end of the audio work too.
 
 ### Removed
 

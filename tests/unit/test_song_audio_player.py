@@ -236,6 +236,60 @@ class TestSharedOwnership:
         assert player.owner is None
 
 
+class TestPositionPastTheFile:
+    """The clock runs on after the file (#22, review 2026-12)."""
+
+    @pytest.fixture
+    def player(self, fake_pygame, song, monkeypatch):
+        now = [1000.0]
+        monkeypatch.setattr(sap.time, "time", lambda: now[0])
+        player = sap.SimpleAudioPlayer()
+        player.initialize()
+        player.load(song)              # 120 s
+        # No position thread: it would sleep against the frozen clock.
+        monkeypatch.setattr(player, "_position_update_loop", lambda: None)
+        player.advance = lambda s: now.__setitem__(0, now[0] + s)
+        return player
+
+    def test_position_is_not_held_at_the_end(self, player, fake_pygame):
+        player.play(110.0)
+        player.advance(15.0)
+        assert player.is_playing()
+        assert player.get_current_position() == pytest.approx(125.0)
+        player.pause()
+        assert player.get_current_position() == pytest.approx(125.0)
+        fake_pygame.log.clear()
+        assert player.play(125.0)      # silent: nothing left to play
+        assert fake_pygame.log == [("stop",)]
+        player.advance(1.0)
+        assert player.get_current_position() == pytest.approx(126.0)
+        player.seek(30.0)
+        assert fake_pygame.log[-1] == ("play", 30.0)
+
+    def test_seek_moves_the_clock_when_the_mixer_refuses(
+            self, player, fake_pygame, monkeypatch):
+        player.play(0.0)
+
+        def refuse(start=0.0):
+            raise RuntimeError("Position not implemented for music type")
+        monkeypatch.setattr(fake_pygame.mixer.music, "play", refuse)
+        player.seek(50.0)
+        player.advance(1.0)
+        assert player.get_current_position() == pytest.approx(51.0)
+
+    def test_unknown_length_plays_from_anywhere(
+            self, fake_pygame, song, monkeypatch):
+        def unreadable(path):
+            raise RuntimeError("no decoder")
+        monkeypatch.setattr(fake_pygame.mixer, "Sound", unreadable)
+        player = sap.SimpleAudioPlayer()
+        player.initialize()
+        player.load(song)
+        player.play(400.0)
+        assert ("play", 400.0) in fake_pygame.log
+        player.stop()
+
+
 class _Slider:
     def __init__(self, value):
         self._v = value

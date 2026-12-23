@@ -12,6 +12,7 @@ Live audio INPUT (Auto mode, LTC) is separate and stays on sounddevice
 """
 
 import logging
+import math
 import os
 import threading
 import time
@@ -63,7 +64,9 @@ class SimpleAudioPlayer:
     """Plays one audio file through pygame.mixer.music.
 
     Position is tracked from the wall clock since the last play / seek;
-    pygame handles decoding and the audio thread itself.
+    pygame handles decoding and the audio thread itself. The clock runs
+    on in silence past the end of the file (a song's parts can be longer
+    than its audio): whoever drives the player decides when to stop.
     """
 
     def __init__(self):
@@ -233,9 +236,9 @@ class SimpleAudioPlayer:
                 self._duration = sound.get_length()
                 del sound  # Free memory
             except Exception:
-                # Fallback: estimate from file size (rough)
-                logger.debug("Could not read the song length; estimating", exc_info=True)
-                self._duration = 300.0  # Default 5 minutes
+                # Unknown: no position counts as past the end.
+                logger.debug("Could not read the song length", exc_info=True)
+                self._duration = math.inf
 
             self._paused_position = 0.0
             return True
@@ -259,14 +262,21 @@ class SimpleAudioPlayer:
                     logger.debug("Position callback failed", exc_info=True)
             time.sleep(0.1)  # Update 10 times per second
 
+    def _start_mixer(self, position: float) -> None:
+        """Sound from ``position``; silence when the file is over there."""
+        if position < self._duration:
+            # pygame.mixer.music.play() takes start position in seconds
+            pygame.mixer.music.play(start=position)
+        else:
+            pygame.mixer.music.stop()
+
     def play(self, start_position: float = 0.0) -> bool:
         """Start playback from position."""
         if not self._is_initialized or not self._current_file:
             return False
 
         try:
-            # pygame.mixer.music.play() takes start position in seconds
-            pygame.mixer.music.play(start=start_position)
+            self._start_mixer(start_position)
             self._is_playing = True
             self._start_time = time.time()
             self._start_position = start_position
@@ -319,15 +329,18 @@ class SimpleAudioPlayer:
 
         was_playing = self._is_playing
 
+        # The clock moves even if the mixer cannot follow.
+        if was_playing:
+            self._start_time = time.time()
+            self._start_position = position
+        else:
+            self._paused_position = position
+
         # pygame doesn't have a seek function, need to restart from position
         try:
             pygame.mixer.music.stop()
             if was_playing:
-                pygame.mixer.music.play(start=position)
-                self._start_time = time.time()
-                self._start_position = position
-            else:
-                self._paused_position = position
+                self._start_mixer(position)
         except Exception as e:
             logger.warning(f"Seek failed: {e}", exc_info=True)
 
@@ -338,13 +351,10 @@ class SimpleAudioPlayer:
 
         # Calculate position from wall clock
         elapsed = time.time() - self._start_time
-        position = self._start_position + elapsed
-
-        # Clamp to duration
-        return min(position, self._duration)
+        return self._start_position + elapsed
 
     def get_duration(self) -> float:
-        """Get audio duration in seconds."""
+        """Get audio duration in seconds (infinite when unknown)."""
         return self._duration
 
     def is_playing(self) -> bool:

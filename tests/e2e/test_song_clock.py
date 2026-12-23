@@ -1,13 +1,17 @@
-"""What clock a playing song runs on (code review 2026-12: #19).
+"""What clock a playing song runs on: its audio while there is some, the
+wall clock without it or after it (code review 2026-12: #19, #22).
 Driven through the real MainWindow and the real pygame player on SDL's
 dummy audio device.
 """
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from audio import simple_audio_player as sap
-from config.models import DimmerBlock, LightBlock, SetlistEntry
+from config.models import DimmerBlock, LightBlock, Setlist, SetlistEntry
+from tests.e2e.conftest import TAB_SHOWS, TAB_STRUCTURE, goto_tab
 from tests.e2e.test_output_follows_rig import (  # noqa: F401 (fixtures)
     LEVEL, make_config, open_config, par, rig, wait_for, wire)
 from tests.e2e.test_project_file_safety import (make_song, make_wav,
@@ -57,3 +61,85 @@ def test_song_without_audio_after_one_with_audio(rig, wire, tmp_path):
         pytest.approx(tab.playhead_position)
     assert wait_for(lambda: wire.value(1) == LEVEL)
     tab.stop_btn.click()
+
+
+@pytest.fixture(params=["shows", "structure"])
+def short_audio(request, main_window, tmp_path):
+    """The tab with a 2 s song open whose audio is over after 0.4 s."""
+    config = make_config([])
+    song = make_song("Song", make_wav(tmp_path / "a.wav",
+                                      frames=int(0.4 * SR)))
+    song.parts[0].num_bars = 1
+    config.songs = {"Song": song}
+    config.setlist = Setlist(entries=[SetlistEntry(song="Song")])
+    open_config(main_window, config)
+    if request.param == "shows":
+        goto_tab(main_window, TAB_SHOWS)
+        tab = main_window.shows_tab
+    else:
+        goto_tab(main_window, TAB_STRUCTURE)
+        tab = main_window.structure_tab
+    wait_audio(tab.audio_lane)
+    assert tab.song_structure.get_total_duration() == pytest.approx(2.0)
+    return tab
+
+
+def seek(tab, seconds):
+    """Drag the position slider there."""
+    tab.position_slider.sliderPressed.emit()
+    tab.position_slider.setValue(int(seconds / 2.0 * 1000))
+    tab.position_slider.sliderReleased.emit()
+
+
+class TestAudioShorterThanTheSong:
+    """#22: the show runs on to the end of the song."""
+
+    def test_runs_on_without_a_jump_and_finishes(self, short_audio):
+        tab, trace = short_audio, []
+
+        def finished():
+            if tab.is_playing:
+                trace.append((time.time(), tab.playhead_position))
+            return not tab.is_playing
+        tab.play_btn.click()
+        assert tab.simple_audio_player.is_playing()
+        start = tab.simple_audio_player._start_time
+        assert wait_for(finished, timeout=8)
+        assert trace[-1][0] - start >= 1.7
+        assert trace[-1][1] > 1.7
+        positions = [position for _t, position in trace]
+        assert positions == sorted(positions)
+        # Never ahead of the clock it was on while the audio ran.
+        assert all(p <= t - start + 0.01 for t, p in trace)
+        assert tab.playhead_position == 0.0
+
+    def test_pause_and_resume_after_the_audio_ended(self, short_audio):
+        tab = short_audio
+        tab.play_btn.click()
+        assert wait_for(lambda: tab.playhead_position > 0.7)
+        tab.play_btn.click()
+        paused = tab.playhead_position
+        assert not wait_for(lambda: tab.playhead_position != paused,
+                            timeout=0.2)
+        resumed = time.time()
+        tab.play_btn.click()
+        assert wait_for(lambda: tab.playhead_position > paused)
+        assert tab.playhead_position <= paused + time.time() - resumed + 0.01
+        assert wait_for(lambda: not tab.is_playing, timeout=8)
+
+    def test_seek_after_the_audio_ended(self, short_audio):
+        tab = short_audio
+        tab.play_btn.click()
+        assert wait_for(lambda: tab.playhead_position > 0.6)
+        seek(tab, 0.1)          # back into the audio
+        assert wait_for(lambda: tab.playhead_position < 0.4)
+        seek(tab, 1.5)          # and past its end
+        assert wait_for(lambda: tab.playhead_position >= 1.5)
+        assert wait_for(lambda: not tab.is_playing, timeout=8)
+
+    def test_starting_past_the_end_of_the_audio(self, short_audio):
+        tab = short_audio
+        seek(tab, 1.2)
+        tab.play_btn.click()
+        assert wait_for(lambda: tab.playhead_position > 1.3)
+        assert wait_for(lambda: not tab.is_playing, timeout=8)
