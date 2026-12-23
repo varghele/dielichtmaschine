@@ -111,6 +111,8 @@ class RenderEngine(QOpenGLWidget):
         try:
             # Create ModernGL context from existing OpenGL context
             # standalone=False tells ModernGL to use the existing Qt context
+            from visualizer.renderer.gl_loader import prepare_moderngl
+            prepare_moderngl()
             self.ctx = moderngl.create_context(standalone=False)
 
             # Get Qt's framebuffer object ID for rendering
@@ -188,7 +190,7 @@ class RenderEngine(QOpenGLWidget):
             # Check for OpenGL errors
             try:
                 error = self.ctx.error
-                if error:
+                if error != "GL_NO_ERROR":
                     logger.warning(f"  OpenGL error: {error}")
             except Exception:
                 pass

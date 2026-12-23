@@ -137,6 +137,8 @@ class OrientationPreviewWidget(QOpenGLWidget):
         if context is not None:
             context.aboutToBeDestroyed.connect(self._release_gl)
         try:
+            from visualizer.renderer.gl_loader import prepare_moderngl
+            prepare_moderngl()
             self.ctx = moderngl.create_context(standalone=False)
             self.ctx.enable(moderngl.DEPTH_TEST)
             self.ctx.enable(moderngl.BLEND)
