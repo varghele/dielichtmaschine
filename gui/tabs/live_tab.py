@@ -1735,9 +1735,8 @@ class LiveTab(BaseTab):
         self._sync_chip.setToolTip(
             QCoreApplication.translate(
                 "LiveTab",
-                "Tempo reference: internal (TAP). External sync - MIDI "
-                "clock, MTC, LTC - arrives with the sync engine and will "
-                "slave the clock shown here"))
+                "Internal tempo (TAP). ARM follows incoming SMPTE "
+                "timecode; MIDI clock and MTC come in a later version"))
         hbox.addWidget(self._sync_chip)
         # Incoming SMPTE readout (2026-07-22): the received timecode,
         # inline instead of tooltip-only - the operator glance line.
@@ -1952,9 +1951,8 @@ class LiveTab(BaseTab):
             chip.setToolTip(
                 QCoreApplication.translate(
                     "LiveTab",
-                    "Tempo reference: internal (TAP). External sync - MIDI "
-                    "clock, MTC, LTC - arrives with the sync engine and "
-                    "will slave the clock shown here"))
+                    "Internal tempo (TAP). ARM follows incoming SMPTE "
+                    "timecode; MIDI clock and MTC come in a later version"))
             self._set_chip_state(chip, True)
             self._sync_tc_label.clear()
             self._sync_tc_label.hide()
@@ -2205,15 +2203,15 @@ class LiveTab(BaseTab):
         song = _PlaceholderCell(QCoreApplication.translate(
             "LiveTab", "Song Palette"))
         song.setToolTip(QCoreApplication.translate(
-            "LiveTab", "Song palettes arrive with the show-link pass"))
+            "LiveTab", "Song palettes come in a later version"))
         picker = _PlaceholderCell(QCoreApplication.translate(
             "LiveTab", "Picker"))
         picker.setToolTip(QCoreApplication.translate(
-            "LiveTab", "Colour picker wheel arrives with the picker pass"))
+            "LiveTab", "The colour picker comes in a later version"))
         rec = _PlaceholderCell(QCoreApplication.translate(
             "LiveTab", "+ REC"), dashed=True)
         rec.setToolTip(QCoreApplication.translate(
-            "LiveTab", "Capture the current look as a palette (stage 7)"))
+            "LiveTab", "Capture the current look as a palette (comes in a later version)"))
         self._colour_placeholders = {
             "song_palette": song, "picker": picker, "rec": rec}
         cells.extend((song, picker, rec))
@@ -2863,8 +2861,7 @@ class LiveTab(BaseTab):
         self._active_playbacks_label.setToolTip(
             QCoreApplication.translate(
                 "LiveTab",
-                "Fired effects and scenes stack here; actual output arrives "
-                "with the engine pass"))
+                "Running effects and scenes, the newest on top"))
         layout.addWidget(self._active_playbacks_label)
 
         # NEXT UP: the preloaded queue + the QUEUE arm latch beside the
@@ -3342,7 +3339,7 @@ class LiveTab(BaseTab):
             hbox, name if name else QCoreApplication.translate(
                 "LiveTab", "SHOW"),
             QCoreApplication.translate(
-                "LiveTab", "Show mode · pinned · no engine yet"))
+                "LiveTab", "Show mode · pinned"))
         return row
 
     #: Running/queued row kind -> tag caption.
@@ -3368,8 +3365,7 @@ class LiveTab(BaseTab):
                     "LiveTab", "PAUSE"), "output-select",
             QCoreApplication.translate(
                 "LiveTab",
-                "Pause flag only - actual output pause arrives with the "
-                "engine pass"))
+                "Freeze this playback at its current look"))
         pause.clicked.connect(
             lambda _checked=False, i=index: self.state.toggle_pause(i))
         hbox.addWidget(pause)

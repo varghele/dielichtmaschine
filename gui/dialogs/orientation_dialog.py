@@ -1990,8 +1990,8 @@ class OrientationPanel(QWidget):
     PRESETS = {
         'hanging': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Hanging"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "Fixture hanging from truss, beam pointing down")},
         'standing': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Standing"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "Fixture on floor, beam pointing up")},
-        'wall_left': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Wall-L"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "Mounted on stage-left wall")},
-        'wall_right': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Wall-R"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "Mounted on stage-right wall")},
+        'wall_left': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Wall-L"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "On the left wall, seen from the audience")},
+        'wall_right': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Wall-R"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "On the right wall, seen from the audience")},
         'wall_back': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Wall-Back"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "Mounted on back wall, beam toward audience")},
         'wall_front': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Wall-Front"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "Mounted facing audience, beam toward back")},
         'custom': {'label': QT_TRANSLATE_NOOP("OrientationDialog", "Custom"), 'tooltip': QT_TRANSLATE_NOOP("OrientationDialog", "Custom orientation (manually adjusted)")},

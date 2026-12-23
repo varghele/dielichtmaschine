@@ -321,10 +321,26 @@ def test_autogen_key_survives_german_labels(german):
         dlg.deleteLater()
 
 
-def test_structure_play_button_widens_for_german_instead_of_clipping(
-        qapp, sample_configuration, german):
+def test_structure_play_button_widens_for_a_long_label_instead_of_clipping(
+        qapp, sample_configuration):
+    from PyQt6.QtCore import QTranslator
     from gui.tabs.structure_tab import StructureTab
-    tab = StructureTab(sample_configuration)
+
+    class LongPlay(QTranslator):
+        """German says Play too, so a longer word stands in for it."""
+        def isEmpty(self):
+            return False
+
+        def translate(self, context, source, *args):
+            return ("Abspielen" if (context, source) ==
+                    ("StructureTab", "Play") else "")
+
+    translator = LongPlay()
+    qapp.installTranslator(translator)
+    try:
+        tab = StructureTab(sample_configuration)
+    finally:
+        qapp.removeTranslator(translator)
     try:
         btn = tab.play_btn
         assert btn.text() == "Abspielen"
