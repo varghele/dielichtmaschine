@@ -224,6 +224,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Importing over the open song sticks.** Import Show Structure and Import
   Shows from Config reported success, but when the overwritten song was open
   on the Shows tab the next save put the old timeline back.
+- **Importing a QLC+ workspace no longer endangers the open project.** The
+  import replaced the project but kept its file name, so the next Ctrl+S
+  overwrote that file with the imported rig. The import now asks before it
+  replaces a project (and says so when there are unsaved changes), and the
+  first save afterwards asks for a location.
 
 ### Removed
 

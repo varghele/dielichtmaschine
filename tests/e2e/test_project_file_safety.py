@@ -10,7 +10,7 @@ import time
 import wave
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QFileDialog
+from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from config.models import (Configuration, Setlist, SetlistEntry, ShowPart,
                            Song, TimelineData)
@@ -175,3 +175,94 @@ class TestSameNamedAudioFiles:
                 bundle_audio_file(source, str(bundle))
         assert list(bundle.iterdir()) == []
         assert bundle_audio_file(source, str(bundle)) == "mix.wav"
+
+
+QXW = """<?xml version="1.0" encoding="UTF-8"?>
+<Workspace xmlns="http://www.qlcplus.org/Workspace">
+ <Engine>
+  <Fixture>
+   <Manufacturer>Varytec</Manufacturer>
+   <Model>Hero Spot 60</Model>
+   <Mode>8 Channel</Mode>
+   <ID>0</ID>
+   <Name>Imported Head</Name>
+   <Universe>0</Universe>
+   <Address>0</Address>
+   <Channels>8</Channels>
+  </Fixture>
+  <ChannelsGroup ID="0" Name="Heads" Value="0">0,0</ChannelsGroup>
+ </Engine>
+</Workspace>
+"""
+
+
+class TestWorkspaceImport:
+    """#4: importing a rig never writes into the project that was open."""
+
+    @pytest.fixture
+    def qxw(self, tmp_path, monkeypatch):
+        path = tmp_path / "rig.qxw"
+        path.write_text(QXW, encoding="utf-8")
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(
+            lambda *a, **k: (str(path), "")))
+        return path
+
+    def _answer(self, monkeypatch, button):
+        asked = []
+
+        def question(parent, title, text, *a):
+            asked.append(text)
+            return button
+        monkeypatch.setattr(QMessageBox, "question", staticmethod(question))
+        return asked
+
+    def test_first_save_after_the_import_asks_for_a_location(
+            self, project, qxw, tmp_path, monkeypatch, message_boxes):
+        asked = self._answer(monkeypatch, QMessageBox.StandardButton.Yes)
+        old_path = project.config_path
+        with open(old_path, "rb") as f:
+            old_bytes = f.read()
+        message_boxes.expect("Success")
+        project.actionImportWorkspace.trigger()
+
+        assert len(asked) == 1 and "unsaved changes" not in asked[0]
+        assert [f.name for f in project.config.fixtures] == ["Imported Head"]
+        assert project.is_config_dirty()
+        for tab in ("config_tab", "fixtures_tab", "stage_tab",
+                    "structure_tab", "shows_tab", "auto_tab", "live_tab"):
+            assert getattr(project, tab).config is project.config
+
+        # Cancelling the dialog writes nothing anywhere.
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(
+            lambda *a, **k: ("", "")))
+        project.actionSaveConfig.trigger()
+        new_path = tmp_path / "imported.lms"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(
+            lambda *a, **k: (str(new_path), "")))
+        saved = save(project, message_boxes)
+        assert project.config_path == str(new_path)
+        assert [f.name for f in saved.fixtures] == ["Imported Head"]
+        with open(old_path, "rb") as f:
+            assert f.read() == old_bytes
+
+    def test_unsaved_changes_are_named_and_no_keeps_them(
+            self, project, qxw, monkeypatch):
+        asked = self._answer(monkeypatch, QMessageBox.StandardButton.No)
+        config, path = project.config, project.config_path
+        # A timeline edit only the Shows tab knows about so far.
+        project.shows_tab._add_new_lane()
+        project.shows_tab.lane_widgets[0].lane.name = "Mine"
+        project.actionImportWorkspace.trigger()
+        assert len(asked) == 1 and "unsaved changes" in asked[0]
+        assert project.config is config and project.config_path == path
+        assert config.songs["A"].timeline_data.lanes[0].name == "Mine"
+
+    def test_an_untouched_empty_project_is_replaced_without_asking(
+            self, main_window, qxw, monkeypatch, message_boxes):
+        asked = self._answer(monkeypatch, QMessageBox.StandardButton.No)
+        for index in range(7):
+            goto_tab(main_window, index)
+        message_boxes.expect("Success")
+        main_window.actionImportWorkspace.trigger()
+        assert asked == []
+        assert len(main_window.config.fixtures) == 1

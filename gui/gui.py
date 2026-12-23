@@ -1860,6 +1860,27 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 f"Could not pre-load fixture definitions: {e}",
                 category="fixture-library")
 
+    def _confirm_replace_project(self, file_path: str) -> bool:
+        """Ask before an import throws the open project away; an empty
+        untitled one goes without a question."""
+        self.shows_tab.save_to_config()   # timeline edits count too
+        config = self.config
+        dirty = self.is_config_dirty()
+        if not (dirty or self.config_path or config.fixtures
+                or config.groups or config.universes or config.songs):
+            return True
+        name = os.path.basename(file_path)
+        if dirty:
+            text = QCoreApplication.translate("MainWindow", "Importing '{0}' closes the open project and starts a new one with the imported fixtures.\n\nThe open project has unsaved changes. They will be lost.\n\nImport anyway?").format(name)
+        else:
+            text = QCoreApplication.translate("MainWindow", "Importing '{0}' closes the open project and starts a new one with the imported fixtures. The open project's file is not changed.\n\nImport?").format(name)
+        return QMessageBox.question(
+            self, QCoreApplication.translate("MainWindow", "Replace Open Project?"),
+            text,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        ) == QMessageBox.StandardButton.Yes
+
     def import_workspace(self):
         """Import configuration from QLC+ workspace file"""
         try:
@@ -1874,56 +1895,27 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             if not file_path:
                 return
 
+            if not self._confirm_replace_project(file_path):
+                return
+
             # Show progress dialog
             self.progress_manager.start_modal(
                 QCoreApplication.translate("MainWindow", "Importing Workspace"),
                 QCoreApplication.translate("MainWindow", "Parsing QLC+ workspace file..."),
-                maximum=7  # Steps: import, pre-cache, 5 tabs
+                maximum=3  # Steps: import, tabs, done
             )
 
             # Import from workspace
             self.progress_manager.update_modal(1, QCoreApplication.translate("MainWindow", "Importing fixtures and universes..."))
             self.config = Configuration.from_workspace(file_path)
+            # A new, untitled project: the first save asks where to put
+            # it. Keeping the old path would overwrite that project.
+            self.config_path = None
 
-            # Pre-load fixture definitions into cache
-            self.progress_manager.update_modal(2, QCoreApplication.translate("MainWindow", "Loading fixture definitions..."))
-            self._preload_fixture_definitions()
+            self.progress_manager.update_modal(2, QCoreApplication.translate("MainWindow", "Updating tabs..."))
+            self._rebind_tabs_to_config()
 
-            # Update all tabs — every tab's self.config was bound at
-            # construction time, so a fresh Configuration object needs
-            # to be propagated explicitly. Auto tab is on the same list
-            # as the others; a missing rebind here was the bug behind
-            # "Auto tab visualizer doesn't show fixtures after load".
-            self.config_tab.config = self.config
-            self.fixtures_tab.config = self.config
-            self.stage_tab.config = self.config
-            self.structure_tab.config = self.config
-            self.shows_tab.config = self.config
-            self.auto_tab.config = self.config
-            self.live_tab.config = self.config
-
-            # Refresh all tabs
-            self.progress_manager.update_modal(3, QCoreApplication.translate("MainWindow", "Updating Configuration tab..."))
-            self.config_tab.update_from_config()
-
-            self.progress_manager.update_modal(4, QCoreApplication.translate("MainWindow", "Updating Fixtures tab..."))
-            self.fixtures_tab.update_from_config()
-
-            self.progress_manager.update_modal(5, QCoreApplication.translate("MainWindow", "Updating Stage tab..."))
-            self.stage_tab.update_from_config()
-
-            self.progress_manager.update_modal(6, QCoreApplication.translate("MainWindow", "Updating Structure tab..."))
-            self.structure_tab.update_from_config()
-
-            self.progress_manager.update_modal(7, QCoreApplication.translate("MainWindow", "Updating Shows tab..."))
-            self.shows_tab.update_from_config()
-
-            # Auto tab refresh + central visualizer push so all 3D
-            # previews repaint with the imported fixture set.
-            self.auto_tab.update_from_config()
-            self.live_tab.update_from_config()
-            self.on_visualizer_config_changed()
-
+            self.progress_manager.update_modal(3, QCoreApplication.translate("MainWindow", "Done"))
             self.progress_manager.finish_modal()
 
             QMessageBox.information(
