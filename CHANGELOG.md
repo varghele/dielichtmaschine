@@ -432,7 +432,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Help > Warnings says so. Auto mode's universe table starts from the Setup
   tab and remembers only the numbers you change there. A pre-flight of a
   venue file sends to the Target IP and universe numbers of that file. The
-  QLC+ export is unchanged.
+  standalone visualizer on this computer keeps showing the output while Auto
+  mode or a pre-flight sends other numbers to the node, and follows a number
+  you typed when you leave the Setup tab. The QLC+ export is unchanged.
 
 - **The Shows tab's 3D preview follows the output again after Auto mode.**
   It stood still from Auto's start until the next PLAY.

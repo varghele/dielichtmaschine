@@ -329,6 +329,9 @@ class OutputArbiter:
         self._universe_mapping: Dict[int, int] = \
             universe_mapping_from_config(config)
         self._universes: set = set(self._universe_mapping)
+        # The same for the mirror; None = as the node (see
+        # set_viewer_mapping).
+        self._viewer_mapping: Optional[Dict[int, int]] = None
 
         self._playback_layer = None
         self._playback_owner: Optional[str] = None
@@ -418,13 +421,25 @@ class OutputArbiter:
         stream, an ArtNet universe that is no longer sent gets one
         blackout: its node would hold the last frame forever."""
         with self._lock:
-            before = self._wire_universes()
+            node, viewer = self._wire_universes(), self._viewer_universes()
             self._universe_mapping = dict(mapping)
             self._universes = {int(u) for u in mapping} | {
                 int(m.universe) for m in self._fixture_maps.values()}
-            retired = before - self._wire_universes()
-        if retired and self.running:
-            self._send_blackout(retired)
+            node -= self._wire_universes()
+            viewer -= self._viewer_universes()
+        if (node or viewer) and self.running:
+            self._send_blackout(node, viewer)
+
+    def set_viewer_mapping(self, mapping: Dict[int, int]) -> None:
+        """The numbers the standalone viewer was told with the open
+        project. The mirror keeps them while Auto mode or a venue
+        pre-flight sends other ones to the node."""
+        with self._lock:
+            viewer = self._viewer_universes()
+            self._viewer_mapping = dict(mapping)
+            viewer -= self._viewer_universes()
+        if viewer and self.running:
+            self._send_blackout((), viewer)
 
     def forget_universes(self) -> None:
         """Drop every universe learned so far (another project was
@@ -432,6 +447,7 @@ class OutputArbiter:
         with self._lock:
             self._universes = set()
             self._universe_mapping = {}
+            self._viewer_mapping = None
 
     def _wire_universes(self) -> set:
         """The ArtNet universes the loop sends to."""
@@ -439,11 +455,21 @@ class OutputArbiter:
             wires = {self._wire_universe(u) for u in self._universes}
             return wires - {None}
 
-    def _wire_universe(self, universe: int) -> Optional[int]:
+    def _viewer_universes(self) -> set:
+        """The ArtNet universes the mirror sends to."""
+        with self._lock:
+            wires = {self._wire_universe(u, self._viewer_mapping)
+                     for u in self._universes}
+            return wires - {None}
+
+    def _wire_universe(self, universe: int,
+                       mapping: Optional[Dict[int, int]] = None
+                       ) -> Optional[int]:
         """The number ``universe`` is sent as. One without a mapping (a
         layer still renders a removed universe) is the id minus one, but
         never the number another universe is sent as (None)."""
-        mapping = self._universe_mapping
+        if mapping is None:
+            mapping = self._universe_mapping
         if universe in mapping:
             return mapping[universe]
         return None if universe - 1 in mapping.values() else universe - 1
@@ -667,13 +693,14 @@ class OutputArbiter:
             # rendered must not be lit again after its blackout.
             for universe in sorted(merged):
                 wire_universe = self._wire_universe(universe)
-                if wire_universe is None:
-                    continue
-                self._sender.send_dmx(wire_universe, hw[universe],
-                                      force=True)
-                if mirror is not None:
+                if wire_universe is not None:
+                    self._sender.send_dmx(wire_universe, hw[universe],
+                                          force=True)
+                viewer_universe = self._wire_universe(
+                    universe, self._viewer_mapping)
+                if mirror is not None and viewer_universe is not None:
                     try:
-                        mirror.send_dmx(wire_universe, merged[universe],
+                        mirror.send_dmx(viewer_universe, merged[universe],
                                         force=True)
                     except Exception:
                         logger.exception("broadcast mirror send failed")
@@ -739,22 +766,26 @@ class OutputArbiter:
                 "universe_mapping": dict(self._universe_mapping),
             }
 
-    def _send_blackout(self, wire_universes=None) -> None:
-        """One zero frame to ``wire_universes`` (default: all)."""
+    def _send_blackout(self, node=None, viewer=None) -> None:
+        """One zero frame to these ArtNet universes of the node and of
+        the mirror (default: all)."""
         with self._lock:
-            if wire_universes is None:
-                wire_universes = self._wire_universes()
+            if node is None:
+                node = self._wire_universes()
+            if viewer is None:
+                viewer = self._viewer_universes()
             # The mirror gets the blackout even when currently disabled:
             # a viewer would otherwise hold the last mirrored frame if
             # mirroring was toggled off mid-show (kept from Auto mode).
             mirror = self._mirror_sender
         blackout = bytearray(512)
         with self._send_lock:
-            for wire_universe in wire_universes:
-                try:
-                    self._sender.send_dmx(wire_universe, blackout,
-                                          force=True)
-                    if mirror is not None:
-                        mirror.send_dmx(wire_universe, blackout, force=True)
-                except Exception:
-                    logger.exception("blackout send failed")
+            for sender, universes in ((self._sender, node),
+                                      (mirror, viewer)):
+                if sender is None:
+                    continue
+                for wire_universe in universes:
+                    try:
+                        sender.send_dmx(wire_universe, blackout, force=True)
+                    except Exception:
+                        logger.exception("blackout send failed")

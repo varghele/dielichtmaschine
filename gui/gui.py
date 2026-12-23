@@ -406,15 +406,27 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if not self._auto_holds_output():
             self._output_arbiter.set_target_ip(
                 artnet_target_from_config(self.config))
-            numbers = universe_mapping_from_config(self.config)
-            self._output_arbiter.set_universe_mapping(numbers)
-            if numbers != getattr(self, "_viewer_numbers", None):
-                self._viewer_numbers = numbers
-                self.shows_tab.refresh_viewer_feed()
+            self._output_arbiter.set_universe_mapping(
+                universe_mapping_from_config(self.config))
             self._output_arbiter.set_broadcast_mirror(True)
+        self._sync_viewer_numbers()
 
         self._register_output_maps()
         return self._output_arbiter
+
+    def _sync_viewer_numbers(self):
+        """The mirror sends on the project's ArtNet numbers, and the
+        standalone viewer is told them: the two change together, also
+        while Auto mode or a pre-flight sends other numbers."""
+        arbiter = getattr(self, "_output_arbiter", None)
+        if arbiter is None:
+            return
+        from utils.artnet.arbiter import universe_mapping_from_config
+        numbers = universe_mapping_from_config(self.config)
+        arbiter.set_viewer_mapping(numbers)
+        if numbers != getattr(self, "_viewer_numbers", None):
+            self._viewer_numbers = numbers
+            self.shows_tab.refresh_viewer_feed()
 
     def take_output_back(self):
         """Auto mode let go of the output: back to the project's node
@@ -458,6 +470,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # A universe that came with the edit has a number of its own.
             self._output_arbiter.set_universe_mapping(
                 universe_mapping_from_config(self.config))
+        self._sync_viewer_numbers()
         self.auto_tab.follow_rig_edit()
         if self.shows_tab.artnet_controller is not None:
             self.shows_tab.artnet_controller.update_fixtures()
@@ -1277,6 +1290,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # first enabled (no arbiter exists before that).
             self._sync_idle_policy(index)
             self._sync_live_shapes()
+            # A number typed on the Setup tab.
+            self._sync_viewer_numbers()
 
         except Exception as e:
             logger.exception(f"_on_tab_changed failed: {e}")

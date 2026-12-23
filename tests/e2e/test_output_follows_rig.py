@@ -737,7 +737,8 @@ class TestConfiguredUniverseNumber:
         rig.auto_tab._universe_table.item(0, 1).setText("7")
         rig.auto_tab.update_from_config()
         assert start_auto(rig)
-        assert self._sent(wire) == {("10.0.0.9", 7), (MIRROR, 7)}
+        # The viewer still listens on the project's number.
+        assert self._sent(wire) == {("10.0.0.9", 7), (MIRROR, 4)}
         rig.auto_tab._stop_btn.click()
 
     def test_preflight_of_the_open_project(self, rig, wire):
@@ -751,9 +752,18 @@ class TestConfiguredUniverseNumber:
         venue = make_config([par("V1", 1)], ip="10.5.5.5")
         venue.universes[1].output["parameters"]["universe"] = "9"
         dialog = self._drive(rig, venue)
-        assert self._sent(wire) == {("10.5.5.5", 9), (MIRROR, 9)}
+        assert self._sent(wire) == {("10.5.5.5", 9), (MIRROR, 0)}
         dialog.done(0)
         assert self._sent(wire) == {(self.BROADCAST, 0), (MIRROR, 0)}
+
+    def test_a_number_typed_while_output_streams(self, rig, wire):
+        """The viewer is told it on leaving the tab, and the mirror
+        changes with it; the node follows with the next PLAY."""
+        rig._toggle_artnet()
+        self._set_number(rig, "4")
+        assert self._sent(wire) == {(self.BROADCAST, 0), (MIRROR, 0)}
+        goto_tab(rig, TAB_SHOWS)
+        assert self._sent(wire) == {(self.BROADCAST, 0), (MIRROR, 4)}
 
     def _drive(self, window, config):
         from gui.dialogs.preflight_dialog import PreflightDialog
