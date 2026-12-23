@@ -319,6 +319,15 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     live.touch("look", "wave")
     phase("play and look, live tab")
     live.state.release_all()
+    if only and any("output off" in name for name in only):
+        # How long the window hangs when nothing calculates light.
+        window._toggle_artnet()
+        to("timeline")
+        phase("play, timeline and 3D, output off")
+        shows.embedded_visualizer.hide()
+        phase("play, timeline without 3D, output off")
+        shows.embedded_visualizer.show()
+        window._toggle_artnet()
     phase("play, changing tabs",
           lambda step: step % 20 or window.tabWidget.setCurrentIndex(
               step // 20 % len(TABS)))
@@ -332,6 +341,17 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     if stacks:
         sampler.write(stacks)
     os._exit(0)             # nothing here is worth a question on closing
+
+
+def _spent():
+    """Seconds since the start: all cores, busy ones, our own processes."""
+    with open("/proc/stat") as file:
+        numbers = [int(n) for n in file.readline().split()[1:9]]
+    ours = os.times()
+    ticks = os.sysconf("SC_CLK_TCK")
+    return (sum(numbers) / ticks,
+            (sum(numbers) - numbers[3] - numbers[4]) / ticks,
+            ours.children_user + ours.children_system)
 
 
 def measure(universes: int, mix: str, seconds: float, only=(),
@@ -351,6 +371,7 @@ def measure(universes: int, mix: str, seconds: float, only=(),
         project = os.path.join(folder, "large.lms")
         config.save(project)
         out = os.path.join(folder, "result.json")
+        before = _spent()
         done = sandbox.run(
             ["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24 +extension GLX",
              sys.executable, "-W", "ignore",
@@ -362,18 +383,21 @@ def measure(universes: int, mix: str, seconds: float, only=(),
             LD_LIBRARY_PATH=sandbox.TOOL_LIBRARIES)
         if not os.path.exists(out):
             raise SystemExit(done.stdout[-4000:])
+        total, busy, ours = (b - a for a, b in zip(before, _spent()))
         with open(out) as file:
-            return json.load(file)
+            return {**json.load(file),
+                    "others": round(100 * max(0, busy - ours) / total)}
 
 
 def show(universes: int, result: dict) -> None:
-    print(f"\n{universes} universes, load {result['load']} percent")
+    print(f"\n{universes} universes, load {result['load']} percent, "
+          f"by others meanwhile {result['others']}")
     print("  " + "  ".join(f"{k} {v}" for k, v in result["times"].items()))
     print("  memory mb  " + "  ".join(
         f"{k} {v}" for k, v in result["memory mb"].items()))
     head = ("phase", "rate", "gap med", "p95", "p99", "worst", "tick med",
             "p95", "worst", "stall p95", "worst", "fps", "picture", "song")
-    widths = (27, 5, 7, 6, 6, 6, 8, 6, 6, 9, 6, 5, 7, 5)
+    widths = (38, 5, 7, 6, 6, 6, 8, 6, 6, 9, 6, 5, 7, 5)
 
     def row(cells):
         print("  ".join(str(c).rjust(w) for c, w in zip(cells, widths)))
