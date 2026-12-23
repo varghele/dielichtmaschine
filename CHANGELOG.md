@@ -499,6 +499,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Structure tab's audio analysis showed the first section's values. Songs
   with unique section names generate exactly as before.
 
+- **Autogenerate says what is missing when the groups are empty.** With no
+  fixture in any group it showed "not enough values to unpack"; now it asks
+  you to check the fixture groups and the song structure.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

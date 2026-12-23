@@ -84,7 +84,7 @@ def generate_show(
     spot_names = ensure_default_spots(config)
     group_classifications = classify_fixture_groups(config)
     if not group_classifications:
-        return []
+        return [], GenerationReport()
 
     # Step 3-7: Per-section rudiment selection and block generation
     section_rudiments: Dict[str, Dict[str, str]] = {}

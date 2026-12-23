@@ -194,3 +194,13 @@ class TestStructureTabFlow:
         for index, level in enumerate(stub_audio):
             tab._selected_index = index
             assert tab._section_report(parts[index]).rms_energy == level
+
+    def test_groups_without_fixtures_say_so(self, tab):
+        for group in tab.config.groups.values():
+            group.fixtures.clear()
+        tab.config.fixtures.clear()
+        tab._on_autogenerate()
+        assert len(self.messages) == 1
+        assert self.messages[0].startswith("No lanes were generated.")
+        assert tab.autogen_btn.isEnabled()
+        assert tab.config.songs["Alpha"].timeline_data.lanes == []
