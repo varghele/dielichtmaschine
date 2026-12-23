@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 from effects.movement_effects import MOVEMENT_REGISTRY
+from utils.yoke import solver_wire_pose
 from utils.pan_track import (
     FREE_JUMP_DEGREES, TRACK_DEPTH, TRACK_SAMPLES, TRACK_STEP_DEGREES,
     build_pan_track)
@@ -278,7 +279,8 @@ def build_tracks(rig, c, shapes, cycles):
         part["on_plane"] = np.flatnonzero(part["flat"])
         dmx = movement_at(rig, part, xs,
                           shape_groups(shapes[rows], part))
-        return wire_pose(rig, part["lamp"], dmx)
+        return np.concatenate([wire_pose(rig, part["lamp"], dmx), dmx],
+                              axis=1)
 
     # The same places as _refined_samples, one depth after the other.
     owner = np.concatenate([np.repeat(np.flatnonzero(~single), len(base)),
@@ -313,13 +315,17 @@ def build_tracks(rig, c, shapes, cycles):
     for row in range(count):
         a, b = ends[row], ends[row + 1]
         known = xs[a:b].tolist()
-        tracks.append(_place(known, poses[a:b], float(cycles[row]),
-                             float(half[row])))
+        lamp = c["lamp"][row]
+        tracks.append(_place(
+            known, poses[a:b], float(cycles[row]), float(half[row]),
+            (tuple(rig.fine[lamp].tolist()), *rig.ranges[lamp].tolist(),
+             bool(rig.flipped[lamp]))))
     return tracks
 
 
-def _place(xs, poses, cycles, half):
-    """(xs, poses among the aliases, cyclic)."""
+def _place(xs, poses, cycles, half, yoke):
+    """(xs, poses among the aliases, cyclic). ``poses``: pan and tilt of the
+    yoke, then in solver DMX units."""
     pans = poses[:, 0]
     if len(xs) > 1:
         steps = _wrap(np.diff(pans))
@@ -336,7 +342,10 @@ def _place(xs, poses, cycles, half):
                            for s in shifts[fits].tolist())
                 return (np.array(xs), np.stack(
                     [curve + best[1], poses[:, 1]], axis=1), cycles >= 1.0)
-    known = dict(zip(xs, poses.tolist()))
+    # A jump of exactly 180 degrees goes one way or the other by the last
+    # bit, and NumPy rounds its sines a little differently: ask the original.
+    known = {x: solver_wire_pose(pan, tilt, *yoke)
+             for x, (_, _, pan, tilt) in zip(xs, poses.tolist())}
     track = build_pan_track(known.__getitem__, cycles, half,
                             samples=1 if len(xs) == 1 else TRACK_SAMPLES)
     return (np.array(track.xs), np.stack([track.us, track.vs], axis=1),
