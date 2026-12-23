@@ -80,6 +80,20 @@ jobs:
           pip install -r requirements.txt -c constraints/qt-gl.txt
           pip install pyinstaller
 
+      - name: Compile the translations
+        # lrelease comes with PySide6. It gets an environment of its own:
+        # PyInstaller refuses to build with two Qt bindings around.
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/lrelease"
+          bin="$RUNNER_TEMP/lrelease/bin"
+          [ -d "$bin" ] || bin="$RUNNER_TEMP/lrelease/Scripts"
+          "$bin/python" -m pip install PySide6-Essentials
+          for ts in translations/*.ts; do
+            "$bin/pyside6-lrelease" "$ts" -qm "${ts%.ts}.qm"
+            test -s "${ts%.ts}.qm"
+          done
+
       - name: Build with PyInstaller
         run: pyinstaller --clean --noconfirm lichtmaschine.spec
 

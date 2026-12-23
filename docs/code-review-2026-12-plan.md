@@ -133,6 +133,15 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: German done. `fix(i18n): the standard buttons of Qt are German in the German app` (Qt's own catalog, bundled by the spec), `fix(i18n): the venue pre-flight is German in the German app` (marked in `utils/morph/preflight.py`, translated where shown). Left: the morph report in `utils/morph/compile.py` and `plan.py` builds its sentences with f-strings and also writes them to a file, so it needs structured messages, not marking. The packaged app needs a compiled `lichtmaschine_de.qm`, which the release workflow does not build. Tests: `tests/unit/test_i18n.py`, `tests/e2e/test_workspace_export.py`.
 - 2026-12-23: guide enforced, `refactor(dialogs): the Close buttons come from the helper too` and `test(ui): the rules of the UI guide are linted`. Lints 1, 3, 4, 7, 8 (default button) and 9 are in `tests/unit/test_guide_lint.py`, each proven on planted code, with an exact allowlist; 2, 5, 6, the first half of 8 and 10 existed and name the guide now; 11 measures every visible text button of the window and of the dialogs, in both languages. The allowlist holds 1 rounded corner, 29 glyphs, 6 tables and 74 sizes.
 - 2026-12-23: review of the guide and its lints. Fixed: `fix(live): the playback and queue lists scroll instead of crushing QUEUE and STROBE` (the sweep had only seen an idle Live tab), `fix(auto): the group rows stay inside their panel in German` (the sweep did not look at scroll areas without a horizontal bar), `test(ui): the guide lints follow a role through a helper and tell names of two functions apart` (a typo in the role of KILL went unseen, a label was listed as a button; 73 sizes left) and `docs(design): the button heights are those with the fonts of the app` (they had been measured with a fallback font). Tests: `tests/visual/test_720p_layout.py`, `test_720p_german.py`, `test_german_dialogs.py`, `tests/unit/test_guide_lint.py`. Left: the 3D viewer in its own window never installs a translator, so it stays English in the German app although its texts are translated.
+- 2026-12-23: seven more user decisions built. Save / Don't Save / Cancel
+  before unsaved work goes away (`MainWindow._may_leave_project`,
+  `test_unsaved_work.py`); dark between songs under an armed chase
+  (`_sync_idle_policy`, `test_ltc_chase_e2e.py`); German in releases with a
+  picker (`release.yml`, `utils/translations.py`, `test_language_choice.py`);
+  No as the default of every question about a loss (`test_guide_lint.py`);
+  FLASH as large as TAP (`test_720p_layout.py`); the viewer follows the
+  language; the newest playback on top (`test_live_tab.py`). The Live goldens
+  (dark, 720p) change with FLASH and need Windows.
 
 ## high (20)
 

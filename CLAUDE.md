@@ -111,7 +111,7 @@ branch `v1.5.6-housekeeping` (ROADMAP v1.5.6): cleanup, the 63 bugs of
 left are user decisions, desk checks and the win32 goldens. **Also in
 progress: v1.7 timeline ramps** on branch `v1.7-timeline-ergonomics`
 (edge fades, crossfade on overlap, native playback, `.qxw` export and
-Shows-tab editing, yoke export parity). v1.5.6 (`f163728`) is merged into
+Shows-tab editing, yoke export parity). v1.5.6 (`0d675a4`) is merged into
 it since 2026-12-23 (notes at the end of `docs/timeline-ramps-plan.md`).
 Neither is merged to `main`: merge v1.5.6 first, then v1.7. Next feature milestone otherwise: **v1.6 stage
 refinement**, a new branch off `main`. The rig-blocked checks (bench pre-flight, INVERT DMX, the

@@ -549,6 +549,10 @@ def main():
         if os.path.exists(icon_path):
             app.setWindowIcon(QIcon(icon_path))
 
+        # The language of the app, as in main.py: before any widget
+        from utils.translations import install_translator
+        install_translator(app)
+
         from gui.theme_manager import ThemeManager
         theme_manager = ThemeManager()
         theme_manager.apply(app, theme_manager.current() or "dark")

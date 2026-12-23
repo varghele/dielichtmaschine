@@ -211,7 +211,8 @@ class PreflightDialog(QtWidgets.QDialog):
                 "Regenerate the checklist (recommended), or resume the old "
                 "one anyway?"),
             QtWidgets.QMessageBox.StandardButton.Yes
-            | QtWidgets.QMessageBox.StandardButton.No)
+            | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.Yes)
         return answer == QtWidgets.QMessageBox.StandardButton.Yes
 
     # ── UI ────────────────────────────────────────────────────────────────

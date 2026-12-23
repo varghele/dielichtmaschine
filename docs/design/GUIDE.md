@@ -55,9 +55,10 @@ button and no error (`test_guide_lint.py` [role]).
 
 **Performance controls.** What is hit in time with the music needs a target
 nobody has to aim at: at least 64 x 36 px (`PERFORMANCE_BTN_MIN`), on every
-tab, however compact its row is. Today that is TAP on Auto and Live. It keeps
-the role of its neighbours and gets `density="performance"`. Check:
-`test_720p_layout.py::test_tap_is_a_comfortable_target`.
+tab, however compact its row is. Today that is TAP on Auto and Live and FLASH on Live. They
+keep the role of their neighbours and get `density="performance"`. Check:
+`test_720p_layout.py::test_tap_is_a_comfortable_target` and
+`test_flash_is_a_comfortable_target`.
 
 ### One label per action
 
@@ -150,7 +151,8 @@ The accent never carries one of these meanings.
 | Enter never moves the rig and never skips a warning | same, `test_workspace_export.py` |
 | Labels fit in German | `test_german_dialogs.py`: buttons in every dialog it can open, labels in the audio settings |
 | The buttons Qt names itself (Yes, No, Save in a question) follow the language of the app | `test_i18n.py` |
-| A question names what is lost, and its default button is the harmless one | none |
+| A question names what is lost, and its default button is the harmless one: No for delete, replace and overwrite | `test_guide_lint.py::test_every_question_names_its_default` |
+| Unsaved work: Save, Don't Save, Cancel, with Save as the default | `test_unsaved_work.py` |
 
 ## States
 
@@ -226,12 +228,10 @@ Leave these or fix them; do not copy them.
 - **Button rows not from the helper:** the render dialog (Cancel shows only
   while it renders), the CSV wizard (Back and Next), the generator, the
   morph screen and the movement conversion.
-- **Questions:** most delete questions have Yes as the default button.
 - **English in the German app:** the report of a morph (`utils/morph`), whose
   sentences are also written to a file.
 - **Title Case** in menus and some buttons: "Add Layer", "Delete Fixture",
   "Continue Anyway".
-- **FLASH** on Live is played in time as well and is a 28 px chip.
 - **Tooltips:** M and S of a lane have none.
 - **Rounded corners:** a legend mark on the Stage tab, which stands for a
   round symbol.

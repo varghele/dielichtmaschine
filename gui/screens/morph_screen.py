@@ -923,7 +923,8 @@ class MorphScreen(QtWidgets.QWidget):
             self, QCoreApplication.translate(
                 "MorphScreen", "Destroy hand edits?"), text,
             QtWidgets.QMessageBox.StandardButton.Yes
-            | QtWidgets.QMessageBox.StandardButton.No)
+            | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No)
         return answer == QtWidgets.QMessageBox.StandardButton.Yes
 
     def commit(self) -> bool:

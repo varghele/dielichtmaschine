@@ -776,7 +776,8 @@ class StageView(QtWidgets.QGraphicsView):
                         "\nDelete anyway? They then use the position stored "
                         "in the block instead.").format(
                             aiming, ", ".join(names)),
-                    yes | QtWidgets.QMessageBox.StandardButton.No) != yes:
+                    yes | QtWidgets.QMessageBox.StandardButton.No,
+                    QtWidgets.QMessageBox.StandardButton.No) != yes:
                 return
         for name in names:
             self.remove_spot(name)

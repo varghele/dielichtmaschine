@@ -358,6 +358,19 @@ def test_tap_is_a_comfortable_target(small_window, index, name):
     assert_text_not_clipped(button)
 
 
+def test_flash_is_a_comfortable_target(small_window):
+    """FLASH is hit in time with the music, like TAP."""
+    from gui.ui_metrics import PERFORMANCE_BTN_MIN
+    from tests.visual.harness import assert_text_not_clipped
+    _open_tab(small_window, 6)
+    buttons = small_window.live_tab._flash_buttons
+    assert buttons
+    for button in buttons.values():
+        assert button.width() >= PERFORMANCE_BTN_MIN[0]
+        assert button.height() >= PERFORMANCE_BTN_MIN[1]
+        assert_text_not_clipped(button)
+
+
 @pytest.mark.skipif(not sys.platform.startswith("linux"),
                     reason="a pixel more or less per font engine")
 def test_the_button_heights_of_the_guide(small_window):

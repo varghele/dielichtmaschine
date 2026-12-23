@@ -495,3 +495,43 @@ def test_a_planted_violation_is_found(rule, code, expected):
     tree = ast.parse(code)
     assert [what for _, _, what in RULES[rule](tree, _scopes(tree))] \
         == expected
+
+
+#: Questions whose Yes loses nothing: recover a backup, add songs, start a
+#: server, write a checklist anew. All others default to No.
+HARMLESS_YES = {"Recover unsaved changes", "Legacy CSV Songs Found",
+                "Start TCP Server?", "Venue Pre-Flight"}
+
+
+def test_every_question_names_its_default():
+    """Without a default Qt takes Yes: one Enter too many deleted a song
+    (user decision 2026-12-23)."""
+    import os
+    from utils.paths import get_project_root
+    root, seen, wrong = get_project_root(), 0, []
+    for package in ("gui", "timeline_ui", "visualizer"):
+        for folder, _dirs, files in os.walk(os.path.join(root, package)):
+            for name in files:
+                if not name.endswith(".py"):
+                    continue
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    tree = ast.parse(f.read())
+                for node in ast.walk(tree):
+                    if not (isinstance(node, ast.Call)
+                            and isinstance(node.func, ast.Attribute)
+                            and node.func.attr == "question"
+                            and "QMessageBox" in ast.unparse(node.func)):
+                        continue
+                    seen += 1
+                    title = next(
+                        (n.value for n in reversed(list(ast.walk(
+                            node.args[1]))) if isinstance(n, ast.Constant)
+                         and isinstance(n.value, str)), "")
+                    default = ast.unparse(node.args[4]) \
+                        if len(node.args) > 4 else "none"
+                    want = "Yes" if title in HARMLESS_YES else "No"
+                    if not default.endswith("." + want):
+                        wrong.append(f"{name}:{node.lineno} {title!r}: "
+                                     f"{default}, not {want}")
+    assert seen >= 10
+    assert not wrong, "\n".join(wrong)

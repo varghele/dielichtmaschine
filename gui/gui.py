@@ -591,6 +591,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         timer.timeout.connect(self._ltc_tick)
         timer.start()
         self._ltc_timer = timer
+        self._sync_idle_policy(self.tabWidget.currentIndex())
         return True
 
     def disarm_ltc_chase(self):
@@ -615,6 +616,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             arbiter = getattr(self, "_output_arbiter", None)
             if arbiter is not None:
                 arbiter.set_pause_look_layer(None)
+                self._sync_idle_policy(self.tabWidget.currentIndex())
 
     def _ltc_tick(self):
         service = getattr(self, "_ltc_service", None)
@@ -690,7 +692,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def _sync_idle_policy(self, tab_index: int):
         """The shell owns the idle-floor policy: SETUP/SHOW keep the
         rig visible for authoring, the LIVE section idles to blackout
-        (the pause look replaces blackout in v1.8)."""
+        (the pause look replaces blackout in v1.8). An armed chase is a
+        show, whatever tab is open: dark between the songs, or the rig
+        flashes white while the next one loads."""
         arbiter = getattr(self, "_output_arbiter", None)
         if arbiter is None:
             return
@@ -698,7 +702,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         section = self.shell_nav.section_for_tab(tab_index) \
             if hasattr(self, "shell_nav") else None
         arbiter.set_idle_policy(
-            IDLE_BLACKOUT if section == "live" else IDLE_VISIBLE)
+            IDLE_BLACKOUT if section == "live" or self.ltc_chase_armed()
+            else IDLE_VISIBLE)
 
     def _create_tabs(self):
         """Create and integrate tab components"""
@@ -1174,7 +1179,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self, QCoreApplication.translate("MainWindow", "Recover unsaved changes"),
             QCoreApplication.translate("MainWindow", "Unsaved changes from your last session were found.\n\n"
             "Recover them?"),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes)
         if resp != QMessageBox.StandardButton.Yes:
             return
         self.config = Configuration.load(backup)
@@ -1268,6 +1274,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.actionThemeLight.setChecked(True)
         else:
             self.actionThemeDark.setChecked(True)
+        self._init_language_menu()
 
         # Ctrl+L focuses the embedded Auto tab (index 5) — the auto-DJ
         # audio-reactive lighting mode. Was originally a separate "Live
@@ -1461,15 +1468,97 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             follow = not (self.shows_tab.is_playing or self.ltc_chase_armed())
             self.shows_tab.sync_from_config(select=show_name if follow else "")
 
-    def save_configuration(self):
-        """Save configuration to YAML file"""
+    def _init_language_menu(self) -> None:
+        """View > Language: the languages this copy has a catalog for. A
+        source checkout without compiled catalogs has only English, and
+        then there is nothing to pick."""
+        from PyQt6.QtGui import QAction, QActionGroup
+        from utils.translations import available_languages, chosen_language
+        languages = available_languages()
+        if len(languages) < 2:
+            return
+        self.menuLanguage = QtWidgets.QMenu(QCoreApplication.translate(
+            "MainWindow", "Language"), parent=self.menuView)
+        self.languageActionGroup = QActionGroup(self)
+        self.languageActionGroup.setExclusive(True)
+        chosen = chosen_language()
+        for code, name in languages.items():
+            action = QAction(name, self)      # each in its own language
+            action.setCheckable(True)
+            action.setChecked(code == chosen)
+            action.setData(code)
+            self.languageActionGroup.addAction(action)
+            self.menuLanguage.addAction(action)
+        self.languageActionGroup.triggered.connect(
+            lambda action: self._set_language(action.data()))
+        self.menuView.insertMenu(self.menuTheme.menuAction(),
+                                 self.menuLanguage)
+
+    def _set_language(self, language: str) -> None:
+        """Keep the choice. Texts are translated when they are built, so
+        it shows from the next start on."""
+        from utils.app_settings import app_settings
+        app_settings().setValue("ui/language", language)
+        self.statusBar().showMessage(QCoreApplication.translate(
+            "MainWindow", "The language changes at the next start."), 8000)
+
+    def _write_tabs_to_config(self) -> None:
+        """Let every tab write what it still holds to the config."""
+        self.config_tab.save_to_config()
+        self.fixtures_tab.save_to_config()
+        self.stage_tab.save_to_config()
+        self.structure_tab.save_to_config()
+        self.shows_tab.save_to_config()
+
+    def _may_leave_project(self, lead: str = "") -> bool:
+        """Ask Save / Don't Save / Cancel before unsaved work goes away
+        (another project, or the app closes). False: stay here.
+
+        Args:
+            lead: a sentence that says why the project closes
+        """
+        try:
+            self._write_tabs_to_config()
+        except Exception:
+            # Ask with what the config has; the app must stay closable.
+            logger.exception("Could not collect the edits of the tabs")
+        if not self.is_config_dirty():
+            return True
+        name = os.path.basename(self.config_path) if self.config_path \
+            else QCoreApplication.translate("MainWindow", "Untitled project")
+        text = QCoreApplication.translate(
+            "MainWindow", "\"{0}\" has changes that are not saved.\n\n"
+            "Save them?").format(name)
+        buttons = QMessageBox.StandardButton
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(QCoreApplication.translate(
+            "MainWindow", "Unsaved Changes"))
+        box.setText(f"{lead}\n\n{text}" if lead else text)
+        box.setStandardButtons(
+            buttons.Save | buttons.Discard | buttons.Cancel)
+        box.button(buttons.Discard).setText(QCoreApplication.translate(
+            "MainWindow", "Don't Save"))
+        box.setDefaultButton(buttons.Save)
+        box.setEscapeButton(buttons.Cancel)
+        answer = box.exec()
+        if answer == buttons.Save:
+            return self.save_configuration(quiet=True)
+        if answer == buttons.Discard:
+            # Nor offer it as recovered work next time.
+            self._clear_autosave()
+            return True
+        return False
+
+    def save_configuration(self, *, quiet: bool = False) -> bool:
+        """Save the project; True when it was written.
+
+        Args:
+            quiet: no message on success (another step follows)
+        """
         try:
             # Save all tabs to configuration
-            self.config_tab.save_to_config()
-            self.fixtures_tab.save_to_config()
-            self.stage_tab.save_to_config()
-            self.structure_tab.save_to_config()
-            self.shows_tab.save_to_config()
+            self._write_tabs_to_config()
 
             # Prompt for file path if not set
             if not self.config_path:
@@ -1480,7 +1569,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     app_identity.project_save_filter()
                 )
                 if not file_path:
-                    return
+                    return False
                 self.config_path = app_identity.ensure_project_ext(file_path)
 
             # Save configuration
@@ -1489,12 +1578,14 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self._clear_autosave()
             self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)
-            QMessageBox.information(
-                self,
-                QCoreApplication.translate("MainWindow", "Success"),
-                QCoreApplication.translate("MainWindow", "Project saved to {0}").format(self.config_path)
-            )
+            if not quiet:
+                QMessageBox.information(
+                    self,
+                    QCoreApplication.translate("MainWindow", "Success"),
+                    QCoreApplication.translate("MainWindow", "Project saved to {0}").format(self.config_path)
+                )
             logger.info(f"Configuration saved to {self.config_path}")
+            return True
 
         except Exception as e:
             QMessageBox.critical(
@@ -1503,6 +1594,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 QCoreApplication.translate("MainWindow", "The project could not be saved: {0}").format(str(e))
             )
             logger.exception(f"Error saving configuration: {e}")
+            return False
 
     def _name_bundled_audio(self) -> None:
         """Old projects refer to files of their own bundle by full path;
@@ -1563,6 +1655,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                                 QCoreApplication.translate("MainWindow", "The file no longer exists:\n{0}").format(path))
             self._record_recent_config(self.config_path or "")
             return
+        if not self._may_leave_project():
+            return
         # Same deferred load flow as File > Open Project.
         self._pending_config_path = path
         from PyQt6.QtWidgets import QApplication
@@ -1587,11 +1681,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         """Save configuration to a new YAML file (always prompts for location)"""
         try:
             # Save all tabs to configuration
-            self.config_tab.save_to_config()
-            self.fixtures_tab.save_to_config()
-            self.stage_tab.save_to_config()
-            self.structure_tab.save_to_config()
-            self.shows_tab.save_to_config()
+            self._write_tabs_to_config()
 
             # Always prompt for file path
             default_dir = os.path.dirname(self.config_path) if self.config_path else ""
@@ -1685,7 +1775,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                          f"{template.key}{app_identity.PROJECT_EXT}"),
             app_identity.project_save_filter()
         )
-        if not dest_path:
+        if not dest_path or not self._may_leave_project():
             return
         dest_path = app_identity.ensure_project_ext(dest_path)
 
@@ -1726,7 +1816,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             app_identity.project_open_filter()
         )
 
-        if not file_path:
+        if not file_path or not self._may_leave_project():
             return
 
         # Store path for the delayed loader
@@ -1775,7 +1865,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     QCoreApplication.translate("MainWindow", "Autosaved changes newer than this project were found, "
                     "from a session that did not save.\n\nRecover them?"),
                     QMessageBox.StandardButton.Yes
-                    | QMessageBox.StandardButton.No)
+                    | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.Yes)
                 if resp == QMessageBox.StandardButton.Yes:
                     load_from = backup
                     recovered = True
@@ -2045,7 +2136,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self,
             QCoreApplication.translate("MainWindow", "Legacy CSV Songs Found"),
             QCoreApplication.translate("MainWindow", "Found {0} song CSV file(s) in:\n{1}\n\nthat are not in the project: {2}{3}\n\nImport them into the project? (Save the project afterwards to keep them.)").format(len(candidates), shows_dir, names_preview, more),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
@@ -2099,17 +2191,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def _confirm_replace_project(self, file_path: str) -> bool:
         """Ask before an import throws the open project away; an empty
         untitled one goes without a question."""
-        self.shows_tab.save_to_config()   # timeline edits count too
         config = self.config
-        dirty = self.is_config_dirty()
-        if not (dirty or self.config_path or config.fixtures
+        name = os.path.basename(file_path)
+        self._write_tabs_to_config()
+        if self.is_config_dirty():
+            return self._may_leave_project(QCoreApplication.translate(
+                "MainWindow", "Importing '{0}' closes the open project and "
+                "starts a new one with the imported fixtures.").format(name))
+        if not (self.config_path or config.fixtures
                 or config.groups or config.universes or config.songs):
             return True
-        name = os.path.basename(file_path)
-        if dirty:
-            text = QCoreApplication.translate("MainWindow", "Importing '{0}' closes the open project and starts a new one with the imported fixtures.\n\nThe open project has unsaved changes. They will be lost.\n\nImport anyway?").format(name)
-        else:
-            text = QCoreApplication.translate("MainWindow", "Importing '{0}' closes the open project and starts a new one with the imported fixtures. The open project's file is not changed.\n\nImport?").format(name)
+        text = QCoreApplication.translate("MainWindow", "Importing '{0}' closes the open project and starts a new one with the imported fixtures. The open project's file is not changed.\n\nImport?").format(name)
         return QMessageBox.question(
             self, QCoreApplication.translate("MainWindow", "Replace Open Project?"),
             text,
@@ -2207,7 +2299,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             reply = QMessageBox.question(
                 self, QCoreApplication.translate("MainWindow", "Overwrite Song?"),
                 QCoreApplication.translate("MainWindow", "A song named '{0}' already exists in the project.\n\nOverwrite it with the imported one?").format(show.name),
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No
             )
             if reply != QMessageBox.StandardButton.Yes:
                 return
@@ -2617,11 +2710,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
             # Save all tabs to configuration first
             self.progress_manager.update_modal(1, QCoreApplication.translate("MainWindow", "Saving tab data..."))
-            self.config_tab.save_to_config()
-            self.fixtures_tab.save_to_config()
-            self.stage_tab.save_to_config()
-            self.structure_tab.save_to_config()
-            self.shows_tab.save_to_config()
+            self._write_tabs_to_config()
 
             # Create workspace with log capture
             if vc_options.get('generate_vc'):
@@ -2815,6 +2904,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
     def closeEvent(self, event):
         """Handle application close"""
+        # Tests drive this on duck-typed shells without a project.
+        may_leave = getattr(self, "_may_leave_project", None)
+        if may_leave is not None and not may_leave():
+            event.ignore()
+            return
         # A GDTF auto-pull is never waited on (its requests block for up
         # to 180 s): cancel it so it moves nothing into the library, and
         # let the daemon thread die with the process.

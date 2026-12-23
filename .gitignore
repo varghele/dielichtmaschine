@@ -109,3 +109,7 @@ archive/shows/audiofiles/backingtrack_*
 # (gdtf-share.com terms of use). Self-authored test GDTFs live in tests/, not here.
 /gdtf_fixtures/
 tests/visual/failures/
+
+# Compiled translations (scripts/update_translations.py, release.yml)
+translations/*.qm
+translations/*.csv
