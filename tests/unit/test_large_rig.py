@@ -138,3 +138,14 @@ def test_the_window_benchmark_samples_the_call_stack(tmp_path):
     assert line.startswith("MainThread;")
     assert "test_the_window_benchmark_samples_the_call_stack (tests/" in line
     assert int(line.rsplit(" ", 1)[1]) >= 1
+
+
+def test_a_name_the_live_tab_does_not_know_is_refused(rig):
+    """It would stay dark, and the measurement would look too good."""
+    rig.set_scene("effects")
+    slots = rig.engine.active_slots()
+    assert any(slot.startswith("intensity:") for slot in slots)
+    assert any(slot.startswith("movement:") for slot in slots)
+    rig.state.intensities = {next(iter(rig.config.groups)): "intensity/none"}
+    with pytest.raises(ValueError, match="intensity/none"):
+        rig.sync_live()

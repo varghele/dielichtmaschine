@@ -96,7 +96,7 @@ class Rig:
     """The output of the app without its window: arbiter, song playback and
     Live layer, wired as gui/gui.py and the Shows tab do."""
 
-    def __init__(self, config, port=ArtNetSender.ARTNET_PORT):
+    def __init__(self, config, port=ArtNetSender.ARTNET_PORT, song=SONG):
         from gui.tabs.live_tab import COLOUR_SWATCHES, LiveState
         from riffs.riff_library import RiffLibrary
         from timeline.song_structure import SongStructure
@@ -108,7 +108,7 @@ class Rig:
         from utils.fixture_utils import load_fixture_definitions_from_qlc
 
         self.config = config
-        song = config.songs[SONG]
+        song = config.songs[song]
         structure = SongStructure()
         structure.load_from_show_parts(song.parts)
         definitions = load_fixture_definitions_from_qlc(
@@ -125,7 +125,8 @@ class Rig:
         self.state = LiveState()
         self.state.update_from_config(config.groups)    # the submasters
         self.engine = LiveEngine(manager)
-        riffs = RiffLibrary().riffs
+        riffs = self.riffs = RiffLibrary().riffs
+        self.swatches = [swatch[0] for swatch in COLOUR_SWATCHES]
         self.binders = (
             LiveGroupEffectsBinder(
                 self.state, self.engine, lambda: config, riffs.get,
@@ -148,6 +149,22 @@ class Rig:
     def _hook(self, _universe, _values):
         self.frames_3d += 1
 
+    def sync_live(self) -> None:
+        """What the Live tab does after a change. A name nobody knows would
+        only stay dark there; here it would falsify a measurement."""
+        from effects.looks import LOOK_REGISTRY
+        from effects.movement_effects import MOVEMENT_REGISTRY
+        for names, known in (
+                (self.state.colours, self.swatches),
+                (self.state.looks, LOOK_REGISTRY),
+                (self.state.intensities, self.riffs),
+                (self.state.shapes, MOVEMENT_REGISTRY)):
+            unknown = set(names.values()) - set(known)
+            if unknown:
+                raise ValueError(f"unknown on the Live tab: {sorted(unknown)}")
+        for binder in self.binders:
+            binder.sync()
+
     def set_scene(self, name: str) -> None:
         timeline, light, effects, stagger, grand = SCENES[name]
         state, groups = self.state, list(self.config.groups)
@@ -158,11 +175,10 @@ class Rig:
             state.looks.update(dict.fromkeys(groups, "wave"))
         if effects:
             state.intensities.update(
-                dict.fromkeys(groups, "intensity/pulse"))
+                dict.fromkeys(groups, "intensity/Pulse"))
             state.shapes.update(dict.fromkeys(groups, "circle"))
         state.shape_stagger = stagger
-        for binder in self.binders:
-            binder.sync()
+        self.sync_live()
         self.arbiter.set_grandmaster(grand)
         self.player.stop_playback()
         if timeline:
