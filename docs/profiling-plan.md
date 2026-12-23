@@ -63,7 +63,8 @@ Both write JSON with `--json FILE`.
 > for "Tried" in finding 4 and for the figures derived from it. On a busy
 > computer (load 80 to 100, so too high) the repeat gave 27.7 ms for effects,
 > 41.4 ms with stagger and 54.0 ms for everything at 20 universes. A clean
-> repeat follows. Timeline, looks, wire, window, export and 3D are not affected.
+> repeat on the cluster is under "How the time grows": 32 ms with stagger and
+> 32 ms for everything. Timeline, looks, wire, window, export and 3D are not affected.
 > Unknown names are now refused.
 
 ### One output frame, without a window
@@ -104,6 +105,34 @@ The kind of lamp matters more than the number of universes (20 universes):
 | Pixel bars | 220 | 8.8 / 15.1 | 1 % | 2.5 | 11.3 |
 | Moving heads | 360 | 13.9 / 24.0 | 10 % | 3.9 | 17.1 |
 | Washes | 1020 | 14.2 / 22.3 | 2 % | 19.6 | 47.3 |
+
+### How the time grows
+
+`scripts/frame_referee.py scale`, median (99th percentile) in ms of one frame,
+one run each on the cluster (Ryzen 9 9900X, otherwise nearly idle). These are the
+corrected effects.
+
+| Universes | Timeline | Effects with stagger | Everything |
+|---|---|---|---|
+| 1 | 0.6 (3.2) | 0.7 (0.7) | 1.2 (3.3) |
+| 5 | 3.7 (12) | 3.8 (3.9) | 6.6 (14) |
+| 10 | 7.2 (26) | 12 (12) | 15 (31) |
+| 20 | 13 (52) | 32 (38) | 32 (69) |
+| 40 | 26 (96) | 127 (136) | 175 (373) |
+| 80 | 114 (220) | 448 (495) | 499 (1154) |
+| 160 | 240 (580) | out of memory (6 GB) | out of memory |
+| 400 | **686 (3148)** measured | 6600 to 8400, a guess | 5700 to 6100, a guess |
+
+- Timeline: grows with n^1.2, with a jump between 40 and 80 universes (cause
+  not examined; the grids of finding 5 are likely).
+- Effects: n^1.7, close to n^2 at the end. Finding 4 is the cause: every group
+  goes through the whole rig.
+- Memory: each running effect has a `DMXManager` of its own with the whole rig
+  in it (`LiveEngine`, `utils/artnet/live_engine.py:127`), so it grows with
+  groups times lamps too.
+
+A faster language for the same method would only move the limit. For 400
+universes the time has to grow with n^1.
 
 ### On the wire
 
