@@ -213,3 +213,104 @@ class TestAudioReference:
         stored = copy.songs["A"].timeline_data.audio_file_path
         assert (elsewhere.parent / "audiofiles" / stored).read_bytes() == \
             (tmp_path / "x" / "my.wav").read_bytes()
+
+
+class TestSongSelectionSync:
+    """#3: the two tabs follow each other's song, and a rename, delete or
+    create on the Structure tab never detaches the Shows tab."""
+
+    def _select(self, window, name):
+        window.structure_tab.show_combo.setCurrentText(name)
+
+    @pytest.mark.parametrize("visit_shows_first", [False, True])
+    def test_edits_after_a_rename_are_saved(
+            self, songs, inputs, message_boxes, visit_shows_first):
+        if visit_shows_first:
+            goto_tab(songs, TAB_SHOWS)
+            songs.shows_tab.lane_widgets[0].lane.name = "Pending"
+        goto_tab(songs, TAB_STRUCTURE)
+        inputs.answer("Rename Song", "NEW")
+        message_boxes.expect("Success")
+        songs.structure_tab.rename_show_btn.click()
+        assert songs.shows_tab.current_song_name == "NEW"
+
+        goto_tab(songs, TAB_SHOWS)
+        assert songs.shows_tab.show_combo.currentData() == "NEW"
+        add_block(songs)
+        saved = save(songs, message_boxes)
+        assert "A" not in saved.songs
+        assert len(saved.songs["NEW"].timeline_data.lanes[0]
+                   .light_blocks) == 2
+        assert lanes(saved, "NEW") == [
+            "Pending" if visit_shows_first else "A lane"]
+
+    def test_selecting_a_song_keeps_the_other_songs_edits(self, songs):
+        goto_tab(songs, TAB_SHOWS)
+        songs.shows_tab.lane_widgets[0].lane.name = "Pending"
+        goto_tab(songs, TAB_STRUCTURE)
+        self._select(songs, "B")
+        assert songs.shows_tab.current_song_name == "B"
+        assert [w.lane.name for w in songs.shows_tab.lane_widgets] == [
+            "B lane"]
+        assert lanes(songs.config, "A") == ["Pending"]
+
+        goto_tab(songs, TAB_SHOWS)
+        songs.shows_tab.show_combo.setCurrentIndex(
+            songs.shows_tab.show_combo.findData("C"))
+        assert songs.structure_tab.current_song_name == "C"
+
+    def test_deleting_the_open_song_opens_the_next_one(
+            self, songs, message_boxes, monkeypatch):
+        monkeypatch.setattr(QMessageBox, "question", staticmethod(
+            lambda *a, **k: QMessageBox.StandardButton.Yes))
+        goto_tab(songs, TAB_STRUCTURE)
+        for left in ("B", "C", ""):
+            message_boxes.expect("Success")
+            songs.structure_tab.delete_show_btn.click()
+            assert songs.shows_tab.current_song_name == left
+        assert songs.shows_tab.lane_widgets == []
+
+    def test_a_new_song_opens_on_both_tabs(self, songs, inputs):
+        goto_tab(songs, TAB_STRUCTURE)
+        inputs.answer("Create New Song", "Fresh")
+        songs.structure_tab._create_new_show()
+        assert songs.shows_tab.current_song_name == "Fresh"
+        assert songs.shows_tab.show_combo.currentData() == "Fresh"
+
+    def test_a_running_show_keeps_its_song(self, songs, inputs,
+                                           message_boxes):
+        """Started from the LIVE tab, the show runs on while the user
+        looks at other songs or renames the running one."""
+        tab = songs.shows_tab
+        goto_tab(songs, TAB_STRUCTURE)
+        tab.live_transport().play()
+        assert tab.is_playing
+        inputs.answer("Rename Song", "NEW")
+        message_boxes.expect("Success")
+        songs.structure_tab.rename_show_btn.click()
+        self._select(songs, "B")
+        assert tab.is_playing
+        assert tab.current_song_name == "NEW"
+        tab._stop_playback()
+
+    def test_an_armed_chase_keeps_its_song(self, songs, monkeypatch):
+        monkeypatch.setattr(songs, "ltc_chase_armed", lambda: True)
+        goto_tab(songs, TAB_STRUCTURE)
+        self._select(songs, "B")
+        assert songs.shows_tab.current_song_name == "A"
+        songs.shows_tab.chase_transport().load_song("C")
+        assert songs.structure_tab.current_song_name == "B"
+
+    def test_an_unsaved_project_warns_about_bundling_only_once(
+            self, songs, tmp_path, message_boxes):
+        songs.config._loaded_from = None
+        songs.config_path = None
+        goto_tab(songs, TAB_STRUCTURE)
+        audio = songs.structure_tab.audio_lane
+        message_boxes.expect("Audio Not Bundled")
+        audio.load_audio_file(make_wav(tmp_path / "x" / "my.wav"), force=True)
+        wait_audio(audio)
+        for name in ("B", "A"):   # reopening the song is no new load
+            songs.shows_tab.show_combo.setCurrentIndex(
+                songs.shows_tab.show_combo.findData(name))
+            wait_audio(audio)

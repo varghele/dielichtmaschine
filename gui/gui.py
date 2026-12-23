@@ -1224,14 +1224,19 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def on_show_selected(self, show_name: str, source_tab: str):
         """Coordinate show selection across tabs.
 
-        Called when a show is selected in either Structure or Shows tab.
-        Syncs the selection to the other tab.
+        Called when a show is selected in either Structure or Shows tab,
+        and when the Structure tab created, renamed or deleted one.
+        Syncs the selection to the other tab. An armed LTC chase or a
+        running show keeps its song: the Shows tab then only catches up
+        with the change and does not follow the selection.
 
         Args:
             show_name: Name of the selected show
             source_tab: Which tab triggered the selection ('structure' or 'shows')
         """
         if source_tab == 'shows':
+            if self.ltc_chase_armed():
+                return   # song changes come from the desk, mid-show
             # Update structure tab to match
             if self.structure_tab.show_combo.currentText() != show_name:
                 self.structure_tab.show_combo.blockSignals(True)
@@ -1239,16 +1244,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 self.structure_tab.show_combo.blockSignals(False)
                 self.structure_tab._load_show(show_name)
         elif source_tab == 'structure':
-            # Update shows tab to match - refresh the combo first so new
-            # shows appear. The combo derives its "NN · Name" rows from
-            # config.setlist and carries the raw song name as itemData,
-            # so selection goes by data (findData inside the populate),
-            # never by display text.
-            self.shows_tab._populate_show_combo(select=show_name)
-            # Use _load_show directly, not _on_show_changed: the latter would
-            # call parent().on_show_selected('shows') and bounce right back
-            # to update the Structure tab again, infinite loop.
-            self.shows_tab._load_show(show_name)
+            # The sync never emits a selection, so nothing bounces back.
+            follow = not (self.shows_tab.is_playing or self.ltc_chase_armed())
+            self.shows_tab.sync_from_config(select=show_name if follow else "")
 
     def save_configuration(self):
         """Save configuration to YAML file"""

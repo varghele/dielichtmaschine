@@ -1268,8 +1268,9 @@ class ShowsTab(BaseTab):
     def _on_show_changed(self, show_name: str):
         """Handle show selection change."""
         self._load_show(show_name)
-        if self.parent() and hasattr(self.parent(), 'on_show_selected'):
-            self.parent().on_show_selected(show_name, 'shows')
+        # window(), not parent(): the tab widget owns the tabs.
+        if hasattr(self.window(), 'on_show_selected'):
+            self.window().on_show_selected(self.current_song_name, 'shows')
 
     def _on_audio_file_loaded(self, file_path: str):
         """Handle audio file loaded.

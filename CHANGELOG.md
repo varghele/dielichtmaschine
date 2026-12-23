@@ -213,6 +213,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Save As takes the audio files along.** Songs refer to their audio by
   name inside the project's `audiofiles` folder; saving into another folder
   now copies the files there.
+- **Timeline edits after renaming a song are saved again.** Renaming a song
+  on the Structure tab cut the Shows tab off from it: later edits looked
+  fine but never reached the file.
+- **The Structure and Shows tabs open the same song.** Picking, creating,
+  renaming or deleting a song on one tab now carries over to the other, as
+  was always intended. A running show or an armed timecode chase keeps its
+  song. AUTOGENERATE SONG on the Structure tab always works on the song
+  shown there.
 
 ### Removed
 

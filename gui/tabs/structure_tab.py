@@ -2757,7 +2757,10 @@ class StructureTab(BaseTab):
             return
 
         delegate = self._shows_tab_delegate()
-        if delegate is not None:
+        # The Shows tab generates for ITS open song, which is another one
+        # while a running show or an armed chase keeps it from following.
+        if delegate is not None and self.current_song_name == getattr(
+                delegate, "current_song_name", self.current_song_name):
             delegate._on_autogenerate()
             self._update_audio_readout()
             return
@@ -3261,8 +3264,14 @@ class StructureTab(BaseTab):
         self._load_show(show_name)
 
         # Notify parent to sync with other tabs
-        if self.parent() and hasattr(self.parent(), 'on_show_selected'):
-            self.parent().on_show_selected(show_name, 'structure')
+        self._notify_show_selected(show_name)
+
+    def _notify_show_selected(self, show_name: str):
+        """Tell the shell which song is open here, after opening,
+        creating, renaming or deleting one. window(), not parent(): the
+        tab widget owns the tabs."""
+        if hasattr(self.window(), 'on_show_selected'):
+            self.window().on_show_selected(show_name, 'structure')
 
     def _create_new_show(self):
         """Create a new show with a dialog.
@@ -3325,8 +3334,7 @@ class StructureTab(BaseTab):
             self._load_show(name)
 
             # Notify parent to sync with other tabs
-            if self.parent() and hasattr(self.parent(), 'on_show_selected'):
-                self.parent().on_show_selected(name, 'structure')
+            self._notify_show_selected(name)
 
     def _rename_show(self):
         """Rename the current song."""
@@ -3395,8 +3403,7 @@ class StructureTab(BaseTab):
             self._update_title_row()
 
             # Notify parent to sync
-            if self.parent() and hasattr(self.parent(), 'on_show_selected'):
-                self.parent().on_show_selected(new_name, 'structure')
+            self._notify_show_selected(new_name)
 
             QMessageBox.information(self, QCoreApplication.translate("StructureTab", "Success"), QCoreApplication.translate("StructureTab", "Song renamed from '{0}' to '{1}'.").format(old_name, new_name))
 
@@ -3462,6 +3469,7 @@ class StructureTab(BaseTab):
             self._load_show(self.show_combo.currentText())
         else:
             self._clear_timeline()
+        self._notify_show_selected(self.current_song_name)
 
         QMessageBox.information(self, QCoreApplication.translate("StructureTab", "Success"), QCoreApplication.translate("StructureTab", "Song deleted successfully."))
 
@@ -3599,6 +3607,11 @@ class StructureTab(BaseTab):
         # bundle - warn and keep the absolute path so playback still works.
         audiofiles_dir = self.config.audio_bundle_dir(create=True)
         if not audiofiles_dir:
+            timeline = self.current_show.timeline_data
+            if timeline and timeline.audio_file_path == \
+                    os.path.abspath(file_path):
+                self._update_audio_readout()
+                return   # merely opened: the user was told when loading it
             QMessageBox.warning(
                 self,
                 QCoreApplication.translate("StructureTab", "Audio Not Bundled"),
