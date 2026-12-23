@@ -6,6 +6,8 @@ corresponding compiled catalog ``translations/lichtmaschine_<lang>.qm``
 is then installed on the QApplication. The editable catalogs are the
 ``.ts`` files next to it (source of truth, committed); compile them
 with Qt Linguist's lrelease - see scripts/update_translations.py.
+Qt's own texts (Save, Yes, No, the file and colour dialogs) come from the
+catalog that PyQt6 ships, ``qtbase_<lang>.qm``; it goes in with ours.
 
 There is deliberately no language-switcher UI yet; set the value by
 hand or leave it unset for English.
@@ -14,7 +16,7 @@ hand or leave it unset for English.
 import logging
 import os
 
-from PyQt6.QtCore import QTranslator
+from PyQt6.QtCore import QLibraryInfo, QTranslator
 
 from utils.paths import get_project_root
 
@@ -29,6 +31,16 @@ def translations_dir() -> str:
 
 def catalog_path(language: str) -> str:
     return os.path.join(translations_dir(), f"{CATALOG_PREFIX}{language}.qm")
+
+
+def install_qt_translator(app, language: str) -> bool:
+    """Install Qt's own catalog, for the texts Qt itself puts on buttons."""
+    translator = QTranslator(app)
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if not translator.load(f"qtbase_{language}", folder):
+        logger.warning(f"i18n: Qt has no catalog for '{language}' in {folder}")
+        return False
+    return app.installTranslator(translator)
 
 
 def install_translator(app) -> bool:
@@ -50,5 +62,7 @@ def install_translator(app) -> bool:
         logger.warning(f"i18n: no compiled catalog for '{language}' at {path}; "
               f"falling back to English")
         return False
+    # Ours last: the one installed last is asked first.
+    install_qt_translator(app, language)
     app.installTranslator(translator)
     return True

@@ -750,6 +750,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   show one column there now and two where there is room, and the small notes
   beside the titles are only shown when they fit.
 
+- **Yes, No, Save and Qt's other button texts are German in the German
+  app.** They come from Qt's own catalog, which is installed and packaged
+  now.
+
 - **Nothing is cut off at 1280x720, in English and German.** The song's
   tempo, bars and duration are under its name on the Structure tab, where
   the duration used to be cut off, and RENAME SONG is RENAME. The 1/16 grid

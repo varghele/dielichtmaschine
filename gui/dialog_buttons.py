@@ -28,7 +28,8 @@ def dialog_buttons(dialog: QDialog, accept_text: str = None,
     accept.setProperty("role", "primary")
     box.setParent(dialog)
     accept.setDefault(True)
-    # Qt's own label would stay English: its catalogs are not shipped.
+    # Ours, not Qt's: the word is the same whether or not Qt's own catalog
+    # was found (utils/translations.py).
     box.button(QDialogButtonBox.StandardButton.Cancel).setText(
         QCoreApplication.translate("DialogButtons", "Cancel"))
     box.accepted.connect(on_accept or dialog.accept)

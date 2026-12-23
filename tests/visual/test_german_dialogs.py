@@ -55,7 +55,7 @@ def test_the_audio_settings_labels_are_whole(german, qapp):
 
 
 def test_cancel_is_german(german, qapp):
-    """Qt's own label stayed English: its catalogs are not shipped."""
+    """Without Qt's own catalog too: the helper brings the word."""
     from gui.audio_settings_dialog import AudioSettingsDialog
     dialog = AudioSettingsDialog(device_lister=lambda: [])
     texts = {button.text() for button in dialog.findChildren(QPushButton)}
