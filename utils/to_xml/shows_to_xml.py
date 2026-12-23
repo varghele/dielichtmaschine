@@ -11,7 +11,8 @@ def add_steps_to_sequence(sequence, steps):
     for step in steps:
         sequence.append(step)
 
-def create_sequence(root, sequence_id, sequence_name, bound_scene_id, bpm=120):
+def create_sequence(root, sequence_id, sequence_name, bound_scene_id, bpm=120,
+                    loops=False):
     """
     Creates a Sequence function element
     Parameters:
@@ -20,6 +21,7 @@ def create_sequence(root, sequence_id, sequence_name, bound_scene_id, bpm=120):
         sequence_name: Name of the sequence
         bound_scene_id: ID of the bound scene
         bpm: Beats per minute for timing
+        loops: Whether the steps repeat until the sequence is stopped
     Returns:
         Element: The created sequence element
     """
@@ -41,7 +43,7 @@ def create_sequence(root, sequence_id, sequence_name, bound_scene_id, bpm=120):
     direction.text = "Forward"
 
     run_order = ET.SubElement(sequence, "RunOrder")
-    run_order.text = "SingleShot"
+    run_order.text = "Loop" if loops else "SingleShot"
 
     speed_modes = ET.SubElement(sequence, "SpeedModes")
     speed_modes.set("FadeIn", "PerStep")
@@ -246,7 +248,7 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
                 logger.debug(f"        fixtures count: {len(group_fixtures)}, fixture_id_map has {len(fixture_id_map)} entries")
                 logger.debug(f"        fixture_definitions has {len(fixture_definitions)} entries")
                 try:
-                    steps = generate_unified_sequence_steps(
+                    steps, loops = generate_unified_sequence_steps(
                         fixtures=group_fixtures,
                         fixture_id_map=fixture_id_map,
                         fixture_definitions=fixture_definitions,
@@ -280,13 +282,17 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
                 # Create sequence for this unified block
                 sequence_name = f"{show.name}_{lane_display_name}_unified_{block_start_time_ms}"
                 sequence = create_sequence(engine, function_id_counter, sequence_name,
-                                          scene.get("ID"), block_bpm)
+                                          scene.get("ID"), block_bpm, loops=loops)
                 add_steps_to_sequence(sequence, steps)
 
                 # Create ShowFunction for this block
                 show_func = ET.SubElement(track, "ShowFunction")
                 show_func.set("ID", str(function_id_counter))
                 show_func.set("StartTime", str(block_start_time_ms))
+                if loops:
+                    # Without it QLC+ takes the length of one pass.
+                    show_func.set("Duration", str(
+                        int((block_end_time - block_start_time) * 1000)))
 
                 # Use color based on which effects are present
                 if block.movement_blocks:

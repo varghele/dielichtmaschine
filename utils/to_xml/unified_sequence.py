@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
+from utils.to_xml.sequence_loop import MIN_STEP_DURATION_MS, find_loop
 from utils.to_xml.step_compaction import compact_step_values
 from effects import (
     DIMMER_REGISTRY, MOVEMENT_REGISTRY, DimmerContext, DimmerResult,
@@ -59,51 +60,29 @@ def _map_rgb_to_color_wheel(r: int, g: int, b: int) -> int:
     return closest_value
 
 
-def calculate_unified_step_grid(
-    dimmer_blocks: List,
-    colour_blocks: List,
-    movement_blocks: List,
-    special_blocks: List,
-    bpm: float,
-    signature: str = "4/4"
-) -> Tuple[List[float], int]:
-    """
-    Calculate a unified step timing grid that covers all effect blocks.
+# A sequence with more steps than this becomes a loop of one period when
+# the block repeats (sequence_loop.find_loop). Not a limit: other blocks
+# get every step their effects need, however long they are. With fewer
+# steps the steps beat with the effect, and a strobe exports as steady
+# light.
+LOOP_ABOVE_STEPS = 512
 
-    Uses the highest resolution needed (movement effects typically need more steps).
 
-    Args:
-        dimmer_blocks: List of DimmerBlock objects
-        colour_blocks: List of ColourBlock objects
-        movement_blocks: List of MovementBlock objects
-        special_blocks: List of SpecialBlock objects
-        bpm: Beats per minute
-        signature: Time signature (e.g., "4/4")
+def _time_range(blocks: List) -> Tuple[float, int]:
+    """(start in seconds, length in milliseconds) of the blocks."""
+    start_time = min(b.start_time for b in blocks)
+    end_time = max(b.end_time for b in blocks)
+    return start_time, int((end_time - start_time) * 1000)
 
-    Returns:
-        Tuple of (step_times_ms, step_duration_ms):
-            step_times_ms: List of step start times in milliseconds
-            step_duration_ms: Duration of each step in milliseconds
-    """
-    # Find the overall time range
-    all_blocks = dimmer_blocks + colour_blocks + movement_blocks + special_blocks
-    if not all_blocks:
-        return [], 0
 
-    start_time = min(b.start_time for b in all_blocks)
-    end_time = max(b.end_time for b in all_blocks)
-    total_duration_s = end_time - start_time
-    total_duration_ms = int(total_duration_s * 1000)
-
-    if total_duration_ms <= 0:
-        return [], 0
-
+def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
+                total_duration_ms: int) -> int:
+    """How many steps the fastest effect needs over the whole time range."""
     # Determine the step resolution based on the fastest effect
     # Movement effects need ~24 steps/second for smooth motion
     # Dimmer effects typically need 1-8 steps per beat
 
     MAX_STEPS_PER_SECOND = 24
-    MIN_STEP_DURATION_MS = 40  # Don't go faster than 25 steps/second
 
     # Calculate steps needed for movement effects (highest resolution)
     movement_steps_needed = 0
@@ -120,8 +99,6 @@ def calculate_unified_step_grid(
     # We need to calculate the minimum step interval required across all effects
     # then apply that to the total duration
     min_step_interval_ms = total_duration_ms  # Start with max (will be reduced)
-    numerator, denominator = map(int, signature.split('/'))
-    beats_per_bar = (numerator * 4) / denominator
     ms_per_beat = 60000 / bpm
 
     for block in dimmer_blocks:
@@ -133,8 +110,9 @@ def calculate_unified_step_grid(
             # We'll handle this with block boundary detection below
             pass
         elif block.effect_type == "strobe":
-            # Strobe needs fast steps - half beat per toggle
-            step_interval = (ms_per_beat / speed_mult) / 2
+            # One step per on and off phase. The strobe counts in seconds
+            # (2 Hz at speed 1), not in beats.
+            step_interval = 250.0 / speed_mult
             min_step_interval_ms = min(min_step_interval_ms, step_interval)
         elif block.effect_type in ("stroke", "throb"):
             # Stroke and throb need fine steps to show the per-beat decay
@@ -187,10 +165,51 @@ def calculate_unified_step_grid(
     # Use the maximum steps needed
     total_steps = max(movement_steps_needed, dimmer_steps_needed, 1)
 
-    # Cap at reasonable limits
+    # No step shorter than the minimum
     max_steps = int(total_duration_ms / MIN_STEP_DURATION_MS)
-    total_steps = min(total_steps, max_steps, 512)  # Hard cap at 512 steps
+    total_steps = min(total_steps, max_steps)
     total_steps = max(total_steps, 1)
+    return total_steps
+
+
+def calculate_unified_step_grid(
+    dimmer_blocks: List,
+    colour_blocks: List,
+    movement_blocks: List,
+    special_blocks: List,
+    bpm: float,
+    signature: str = "4/4"
+) -> Tuple[List[float], int]:
+    """
+    Calculate a unified step timing grid that covers all effect blocks.
+
+    Uses the highest resolution needed (movement effects typically need more steps).
+
+    Args:
+        dimmer_blocks: List of DimmerBlock objects
+        colour_blocks: List of ColourBlock objects
+        movement_blocks: List of MovementBlock objects
+        special_blocks: List of SpecialBlock objects
+        bpm: Beats per minute
+        signature: Time signature (e.g., "4/4")
+
+    Returns:
+        Tuple of (step_times_ms, step_duration_ms):
+            step_times_ms: List of step start times in milliseconds
+            step_duration_ms: Duration of each step in milliseconds
+    """
+    # Find the overall time range
+    all_blocks = dimmer_blocks + colour_blocks + movement_blocks + special_blocks
+    if not all_blocks:
+        return [], 0
+
+    start_time, total_duration_ms = _time_range(all_blocks)
+
+    if total_duration_ms <= 0:
+        return [], 0
+
+    total_steps = _step_count(dimmer_blocks, movement_blocks, bpm,
+                              total_duration_ms)
 
     # Calculate step duration
     step_duration_ms = total_duration_ms // total_steps
@@ -957,6 +976,17 @@ def build_unified_step(
     return step
 
 
+def _exact_timing(start_time: float, time_ms: float, length_ms: int,
+                  count: int) -> List[Tuple[float, int]]:
+    """``count`` equal steps over ``time_ms`` of effect time, as (time to
+    sample at, whole milliseconds to hold). The holds add up to
+    ``length_ms``; a step begins just inside its stretch, so float noise
+    cannot put it on the wrong side of a strobe edge."""
+    edges = [round(i * length_ms / count) for i in range(count + 1)]
+    return [(start_time + i * time_ms / count / 1000.0 + 1e-6,
+             edges[i + 1] - edges[i]) for i in range(count)]
+
+
 def generate_unified_sequence_steps(
     fixtures: List,
     fixture_id_map: Dict,
@@ -967,7 +997,7 @@ def generate_unified_sequence_steps(
     all_lane_fixtures: List = None,  # All fixtures in the lane for cross-group effects
     config: Any = None,  # Configuration object for spot targeting
     export_overrides: dict = None
-) -> List[ET.Element]:
+) -> Tuple[List[ET.Element], bool]:
     """
     Generate unified sequence steps for a light block.
 
@@ -986,7 +1016,8 @@ def generate_unified_sequence_steps(
         config: Configuration object for spot targeting
 
     Returns:
-        List of Step ET.Elements
+        (steps, loops): List of Step ET.Elements, and whether they are one
+        period of the block that has to be looped for its length
     """
     # For cross-group effects, use the full lane fixture list
     if all_lane_fixtures is None:
@@ -1008,18 +1039,34 @@ def generate_unified_sequence_steps(
 
     if not step_times_ms:
         logger.debug(f"        [unified_sequence] Returning empty - no step times calculated")
-        return []
+        return [], False
 
-    total_steps = len(step_times_ms)
+    # (time to sample at, length in ms) of every step
+    timing = [(t / 1000.0, step_duration_ms) for t in step_times_ms]
+    all_blocks = dimmer_blocks + colour_blocks + movement_blocks + special_blocks
+    start_time, total_ms = _time_range(all_blocks)
+    count = _step_count(dimmer_blocks, movement_blocks, bpm, total_ms)
+    loop = None
+    if count > LOOP_ABOVE_STEPS:
+        loop = find_loop([dimmer_blocks, colour_blocks, movement_blocks,
+                          special_blocks], bpm, all_lane_fixtures, total_ms)
+    if loop is not None:
+        timing = _exact_timing(
+            start_time, loop.period_ms, loop.length_ms,
+            math.ceil(count * loop.period_ms / total_ms - 1e-6))
+    elif any(b.effect_type == "strobe" for b in dimmer_blocks):
+        # One step per phase leaves no room for rounding: steps of a
+        # whole number of milliseconds slip against the strobe.
+        timing = _exact_timing(start_time, total_ms, total_ms, count)
+
+    total_steps = len(timing)
     steps = []
     stage_planes = None
     if config and any(getattr(b, 'target_plane_name', None)
                       for b in movement_blocks):
         stage_planes = _stage_planes_for(config)
 
-    for step_idx, step_time_ms in enumerate(step_times_ms):
-        time_s = step_time_ms / 1000.0
-
+    for step_idx, (time_s, step_duration_ms) in enumerate(timing):
         step = build_unified_step(
             step_idx=step_idx,
             time_s=time_s,
@@ -1045,7 +1092,12 @@ def generate_unified_sequence_steps(
     # Merge consecutive steps with identical values to reduce file size
     merged_steps = merge_identical_steps(steps)
 
-    return merged_steps
+    if loop is not None and len(merged_steps) == 1:
+        # Nothing these fixtures show changes: one step for all of it.
+        merged_steps[0].set("Hold", str(total_ms))
+        loop = None
+
+    return merged_steps, loop is not None
 
 
 def merge_identical_steps(steps: List[ET.Element]) -> List[ET.Element]:

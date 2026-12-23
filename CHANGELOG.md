@@ -521,6 +521,21 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   patched in the first export already. Projects without the pause show export
   as before (5 of 5 demo rigs and 5 of 5 demo shows are identical).
 
+- **Long strobes strobe in the QLC+ export.** A sequence had at most 512
+  steps, so a strobe or another fast effect in one long block exported as
+  steady light (strobe speed 4 from 32 s on), and long movements jumped twice
+  a second. Blocks that would need more steps now export one exact repeat
+  that QLC+ loops for the length of the block, which also keeps the file
+  small; blocks that never repeat (sparkle, random stroke, colour changes
+  along the way) get all the steps they need, so a workspace with minutes of
+  those in one block grows.
+
+- **Exported strobes flash evenly at every tempo.** The export timed their
+  steps by the song's tempo although a strobe runs at its own rate, so away
+  from 120 BPM flashes came out uneven and below it some were lost. This
+  changes the export of songs with strobe blocks (2 of 5 demo shows, only
+  their strobe sequences; the 5 demo rigs are identical).
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
