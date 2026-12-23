@@ -2,6 +2,7 @@
 table has to be the light of today, also for shows nobody wrote by hand."""
 
 import random
+import sys
 
 import numpy as np
 import pytest
@@ -219,3 +220,17 @@ def test_a_rig_it_cannot_do_runs_as_today():
         assert engine.frame(4.0, 1.0)[0]
     finally:
         engine.close()
+
+
+def test_the_turns_of_the_other_threads_are_put_back(monkeypatch):
+    engine = TableEngine(random_show(0), SONG)
+    before = sys.getswitchinterval()
+    seen = []
+    monkeypatch.setattr(engine.busk, "render",
+                        lambda now: seen.append(sys.getswitchinterval()))
+    engine.frame(4.0, 1.0)
+    monkeypatch.setattr(engine.busk, "render", lambda now: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        engine.frame(4.0, 1.0)
+    assert seen[0] < before / 10
+    assert sys.getswitchinterval() == before

@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 from typing import Dict, Optional, Tuple
 
@@ -21,6 +22,13 @@ from .program import Clock, Lane, Program
 from .rig import RigTable
 
 Universes = Dict[int, bytes]
+
+
+#: How long another thread may keep Python while a frame is calculated, in
+#: seconds. NumPy lets go of Python for every step with more than 500 numbers,
+#: some 20 to 80 times a frame, and then waits as long as this to get it back.
+#: With Python's own 5 ms a frame beside a busy window took 80 to 350 ms.
+TURN_S = 20e-6
 
 
 class TableEngine:
@@ -163,6 +171,14 @@ class TableEngine:
               ) -> Tuple[Universes, Universes]:
         if self.today:
             return self.today.frame(position, now)
+        before = sys.getswitchinterval()
+        sys.setswitchinterval(TURN_S)
+        try:
+            return self._frame(position, now)
+        finally:
+            sys.setswitchinterval(before)
+
+    def _frame(self, position, now) -> Tuple[Universes, Universes]:
         touched = self.busk.render(now)
         count = self.rig.movers.count
         if position is None:

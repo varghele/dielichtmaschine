@@ -1,6 +1,9 @@
 """What trial A costs beside the plain frame (docs/trials/a.md): taking over
 an edit, a new rig, the Live tab, and a show where something starts or ends
-in every single frame. Times are of the thread itself, in milliseconds.
+in every single frame. Times are of the thread itself, in milliseconds. Only
+"beside a busy thread" is by the clock: there another thread calculates in
+Python without a pause, the worst case for a busy window. That needs two free
+cores.
 
     python scripts/benchmark_group_table.py [universes]
 """
@@ -8,6 +11,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 import time
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -29,6 +33,31 @@ def spent(work) -> float:
 def tell(what: str, times) -> None:
     print(f"{what:<44} median {np.median(times):7.2f}  "
           f"worst {max(times):7.2f}")
+
+
+def beside_a_busy_thread(kind, config, scene: str) -> list:
+    """Milliseconds by the clock of 110 frames, with pauses between them."""
+    engine = kind(config, SONG)
+    playing, live = SCENES[scene]
+    engine.live(**_live(**live)(config))
+    done = threading.Event()
+
+    def work():
+        number = 0
+        while not done.is_set():
+            for _ in range(1000):
+                number += 1
+    threading.Thread(target=work, daemon=True).start()
+    times = []
+    for number in range(112):
+        start = time.perf_counter()
+        engine.frame(3.5 + number / 22 if playing else None,
+                     1000.0 + number / 22)
+        times.append(1000 * (time.perf_counter() - start))
+        time.sleep(0.01)
+    done.set()
+    engine.close()
+    return times[2:]
 
 
 def main() -> None:
@@ -114,6 +143,11 @@ def main() -> None:
                                               groups[0]: s}}))
             for shape in ("square", "fan", "bounce")])
         engine.close()
+
+    for scene in ("timeline", "all"):
+        for name, kind in (("table", TableEngine), ("today", Today)):
+            tell(f"{name}: {scene}, beside a busy thread",
+                 beside_a_busy_thread(kind, config, scene))
 
 
 if __name__ == "__main__":
