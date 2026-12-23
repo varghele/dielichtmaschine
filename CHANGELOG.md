@@ -677,6 +677,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   movement shapes covered each other. The colour and position columns scroll
   now, like the intensity and effect columns.
 
+- **Every disabled button and check box looks disabled.** In most styles a
+  button that could not be used looked exactly like one that could: PLAY
+  without songs, + LANE on a locked song, INSPECTOR before a generation.
+  They all go flat and grey now, in both themes.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

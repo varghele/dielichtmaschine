@@ -144,13 +144,6 @@ QPushButton[role="primary"] {
 }
 QPushButton[role="primary"]:hover { background-color: $accent_hover$; }
 QPushButton[role="primary"]:pressed { background-color: $accent_pressed$; }
-QPushButton[role="primary"]:disabled,
-QPushButton[role="cta-accent"]:disabled,
-QPushButton[role="destructive"]:disabled {
-    background-color: transparent;
-    color: $text_disabled$;
-    border: 1px solid $border$;
-}
 
 /* The screen's loudest action: accent fill, display caps (the mockup's
    "+ ADD FIXTURE", "PLOT STAGE", "GENERATE", "FILL NOW"). Only the
@@ -190,10 +183,6 @@ QPushButton[role="destructive-outline"]:hover {
     border-color: $destructive_hover$;
     color: $destructive_hover$;
 }
-QPushButton[role="destructive-outline"]:disabled {
-    border-color: $border$;
-    color: $text_disabled$;
-}
 /* Checkable kill switches (the Live tab's DBO): quiet outline until
    latched, full destructive fill while armed - checked must read
    unmistakably different from idle. */
@@ -227,7 +216,8 @@ QTextEdit:focus {
 }
 QLineEdit:disabled,
 QComboBox:disabled,
-QSpinBox:disabled {
+QSpinBox:disabled,
+QDoubleSpinBox:disabled {
     background-color: $panel$;
     color: $text_disabled$;
 }
@@ -363,6 +353,7 @@ QScrollBar::sub-line:horizontal { width: 0; }
 
 /* -- Checkbox / radio -------------------------------------------------- */
 QCheckBox, QRadioButton { spacing: 6px; }
+QCheckBox:disabled, QRadioButton:disabled { color: $text_disabled$; }
 QCheckBox::indicator,
 QRadioButton::indicator {
     width: 16px; height: 16px;
@@ -928,6 +919,27 @@ AudioLaneWidget {
 LightLaneWidget {
     background-color: $timeline_lane_bg$;
     border: 1px solid $border$;
+}
+
+/* -- Disabled buttons, every role --------------------------------------- */
+/* One rule for all of them, after the role rules: a disabled button of
+   any role goes flat and grey (it used to look enabled in most roles).
+   [role] matches as strongly as [role]:checked, so this has to stay
+   below them. A disabled button that is checked keeps a visible fill.
+   Roles without a border of their own keep none. */
+QPushButton[role]:disabled {
+    background-color: transparent;
+    color: $text_disabled$;
+    border-color: $border$;
+}
+QPushButton[role]:checked:disabled {
+    background-color: $raised$;
+    color: $text_disabled$;
+    border-color: $text_disabled$;
+}
+QPushButton[role="nav"]:disabled,
+QPushButton[role="subnav"]:disabled {
+    border-color: transparent;
 }
 
 /* Compact buttons - used for tight icon-style buttons (M / S / x / etc.)
