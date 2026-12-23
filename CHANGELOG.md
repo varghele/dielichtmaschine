@@ -408,6 +408,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Recovered work of a project that was never saved is also not offered a
   second time once it is saved.
 
+- **Opening a project no longer marks it as changed.** The asterisk appeared
+  at once and an autosave file was written, so the next open offered to
+  recover changes nobody had made. What a file leaves out (group colours,
+  group order, missing universes) is filled in while opening instead of on
+  the first visit to the Fixtures tab. An old song whose effects are converted
+  to a timeline still counts as a change.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

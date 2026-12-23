@@ -848,10 +848,12 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         output_was_on = self._stop_output_for_rebind()
         self._preload_fixture_definitions()
 
+        self.fixtures_tab.config = self.config
+        self.fixtures_tab.complete_config()
+
         self.config_tab.config = self.config
         self.config_tab.update_from_config()
 
-        self.fixtures_tab.config = self.config
         self.fixtures_tab.schedule_update()
 
         self.stage_tab.config = self.config
@@ -1393,6 +1395,16 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             )
             logger.exception(f"Error saving configuration: {e}")
 
+    def _name_bundled_audio(self) -> None:
+        """Old projects refer to files of their own bundle by full path;
+        everything newer uses the name."""
+        from utils.audio_bundle import bundled_audio_of
+        bundle_dir = self.config.audio_bundle_dir()
+        for song in self.config.songs.values():
+            path = bundled_audio_of(song, bundle_dir)
+            if path:
+                song.timeline_data.audio_file_path = os.path.basename(path)
+
     def _carry_audio_bundle(self, new_path: str) -> None:
         """Before a save into another folder: songs name their audio by
         basename, looked up next to the project file, so the files have
@@ -1678,7 +1690,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
             # Steps 2-7: rebind every tab and preview to the new config.
             self.progress_manager.update_modal(4, QCoreApplication.translate("MainWindow", "Updating tabs..."))
+            legacy_songs = [song for song in self.config.songs.values()
+                            if song.effects and song.timeline_data is None]
+            self._name_bundled_audio()
             self._rebind_tabs_to_config()
+            if hasattr(self, "_autosave") and not recovered and not any(
+                    song.timeline_data for song in legacy_songs):
+                # The tabs filled in what the file leaves out (part times,
+                # group colours): nothing to save. A legacy song that was
+                # converted is.
+                self._autosave.prime()
+                self._mark_config_clean()
 
             self.progress_manager.update_modal(8, QCoreApplication.translate("MainWindow", "Done"))
             self.progress_manager.finish_modal()

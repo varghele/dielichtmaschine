@@ -13,10 +13,11 @@ import pytest
 import yaml
 
 from config.models import Configuration, Fixture, FixtureGroup, FixtureMode, \
-    Universe
+    ShowEffect, Universe
 from tests.e2e.conftest import (PAR_MFR, PAR_MODE_6CH, PAR_MODEL,
                                 TAB_FIXTURES, goto_tab, project_path)
-from tests.e2e.test_project_file_safety import save
+from tests.e2e.test_project_file_safety import (make_song, make_wav,
+                                                save, wait_audio)
 
 
 def open_project(window, path):
@@ -136,6 +137,71 @@ class TestExportIntensity:
                                    "--out", str(out)]) == 0
             return out.read_bytes()
         assert export(255) != export(120)
+
+
+class TestOpeningIsNotAnEdit:
+    """#72: the marker, and with it the autosave, reacts to edits only."""
+
+    def _visit_everything(self, window):
+        for index in range(7):
+            goto_tab(window, index)
+        for name in window.config.songs:
+            window.shows_tab._load_show(name)
+
+    @pytest.mark.parametrize("name", [
+        "demos/shows/theatre_static.lms", "demos/rigs/club_band.lms",
+        "tests/fixtures/legacy_band_midsize.yaml"])
+    def test_shipped_projects(self, main_window, tmp_path, name):
+        path = tmp_path / os.path.basename(name)
+        shutil.copy(project_path(name), path)
+        open_project(main_window, path)
+        assert not main_window.is_config_dirty()
+        assert not main_window.windowTitle().endswith(" *")
+        self._visit_everything(main_window)
+        assert not main_window.is_config_dirty()
+        main_window._autosave_tick()
+        main_window.wait_for_background_workers()
+        assert [p.name for p in tmp_path.glob("*.autosave")] == []
+
+    def test_a_project_the_tabs_complete(self, main_window, tmp_path):
+        """No group colours, no universe for the fixtures, groups not in
+        the fixtures' order, and audio named by its full path."""
+        audio = tmp_path / "audiofiles" / "a.wav"
+        audio.parent.mkdir()
+        make_wav(audio)
+        pars = [par("P1", 1, "Z", "A"), par("P2", 7, "A")]
+        for fixture in pars:
+            fixture.universe = 3
+        songs = {name: make_song(name, str(audio)) for name in ("X", "Y")}
+        path = tmp_path / "p.lms"
+        Configuration(
+            fixtures=pars, songs=songs,
+            groups={"A": FixtureGroup("A", list(pars)),
+                    "Z": FixtureGroup("Z", pars[:1])}).save(str(path))
+        open_project(main_window, path)
+        assert not main_window.is_config_dirty()
+        self._visit_everything(main_window)
+        wait_audio(main_window.shows_tab.audio_lane)
+        assert not main_window.is_config_dirty()
+        assert [s.timeline_data.audio_file_path
+                for s in main_window.config.songs.values()] == ["a.wav"] * 2
+
+        main_window.config.fixtures[0].x += 1.0
+        assert main_window.is_config_dirty()
+
+    def test_a_converted_legacy_song_is_unsaved(self, main_window, tmp_path):
+        song = make_song("Old")
+        song.timeline_data = None
+        song.effects = [ShowEffect(show_part=song.parts[0].name,
+                                   fixture_group="Front", effect="static",
+                                   speed="1", color="#ff0000")]
+        path = write_rig(tmp_path / "p" / "p.lms", "#4477cc")
+        config = Configuration.load(str(path))
+        config.songs = {"Old": song}
+        config.save(str(path))
+        open_project(main_window, path)
+        assert main_window.config.songs["Old"].timeline_data is not None
+        assert main_window.is_config_dirty()
 
 
 class TestNoRecoveryFileOutlivesASave:

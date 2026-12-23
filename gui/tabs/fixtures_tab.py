@@ -955,6 +955,15 @@ class FixturesTab(BaseTab):
         self._refresh_inspector()
         self._update_status_strip()
 
+    def complete_config(self):
+        """Fill in what a project just opened leaves to this tab: group
+        members and their order, universes and group colours. Visiting
+        the tab would do it too, and the project then looked edited."""
+        self._update_groups()
+        self.config.ensure_universes_for_fixtures()
+        for name in self.config.groups:
+            self._ensure_group_color(name)
+
     def save_to_config(self, item=None):
         """Sync derived config state (groups, universes).
 
