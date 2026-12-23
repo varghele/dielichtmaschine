@@ -27,6 +27,9 @@ DEBUG_PRINTS = False
 DEFAULT_PAN_RANGE = 540.0
 DEFAULT_TILT_RANGE = 270.0
 
+# The longest gap between two frames the pan/tilt speed limit counts.
+MAX_AIM_STEP_S = 0.1
+
 
 def rgb_to_color_wheel(r: float, g: float, b: float) -> int:
     """
@@ -312,8 +315,9 @@ class DMXManager:
 
         # Movement speed limiting
         self._max_pan_tilt_speed: float = 0.0  # degrees/sec, 0 = unlimited
-        self._prev_pan: Dict[str, float] = {}  # fixture_key -> last pan DMX
-        self._prev_tilt: Dict[str, float] = {}  # fixture_key -> last tilt DMX
+        # (fixture map key, axis) -> last DMX value, and when it was sent
+        self._prev_aim: Dict[Tuple[str, str], float] = {}
+        self._prev_aim_time: Optional[float] = None
 
         # Stage planes for world-space movement (set by live mode)
         self._stage_planes: Dict[str, 'StagePlane'] = {}
@@ -716,6 +720,44 @@ class DMXManager:
                         continue
                     self._apply_special_block(fixture_map, special_block, current_time)
 
+        self._limit_movement_speed(current_time)
+
+    def _limit_movement_speed(self, current_time: float):
+        """Hold every head's final pan and tilt of this frame to the set
+        degrees per second, whatever moves it (a block, or the idle
+        centre between two)."""
+        if self._max_pan_tilt_speed <= 0:
+            self._prev_aim.clear()
+            self._prev_aim_time = None
+            return
+        elapsed = 0.0 if self._prev_aim_time is None \
+            else current_time - self._prev_aim_time
+        self._prev_aim_time = current_time
+        # A late frame moves on, but never makes up for a stall.
+        elapsed = max(0.0, min(MAX_AIM_STEP_S, elapsed))
+        degrees = self._max_pan_tilt_speed * elapsed
+
+        aim: Dict[Tuple[str, str], float] = {}
+        for key, fixture_map in self.fixture_maps.items():
+            universe = fixture_map.universe
+            for axis, offsets, axis_range in (
+                    ("pan", fixture_map.pan_channels, fixture_map.pan_range),
+                    ("tilt", fixture_map.tilt_channels,
+                     fixture_map.tilt_range)):
+                channels = [fixture_map.get_absolute_address(o)[1]
+                            for o in offsets]
+                if not channels or not 0 <= channels[0] < 512 \
+                        or not self.dmx_touched[universe][channels[0]]:
+                    continue
+                target = self.dmx_state[universe][channels[0]]
+                previous = self._prev_aim.get((key, axis), target)
+                step = degrees * 255.0 / axis_range
+                value = max(previous - step, min(previous + step, target))
+                aim[(key, axis)] = value
+                for channel in channels:
+                    self.set_dmx_value(universe, channel, int(value))
+        self._prev_aim = aim
+
     def _drop_ended_segment_intensities(self):
         """Forget the per-segment factors of a dimmer block that ended:
         a colour block that still runs would be scaled by its last frame.
@@ -1112,24 +1154,6 @@ class DMXManager:
 
             pan = max(pan_min, min(pan_max, result.pan))
             tilt = max(tilt_min, min(tilt_max, result.tilt))
-
-        # Apply speed limiting (max degrees/sec)
-        if self._max_pan_tilt_speed > 0:
-            fixture_key = f"{fixture_map.fixture.universe}_{fixture_map.fixture.address}"
-            prev_pan = self._prev_pan.get(fixture_key, pan)
-            prev_tilt = self._prev_tilt.get(fixture_key, tilt)
-
-            # Convert degrees/sec to max DMX change per frame (30Hz, 540 degree pan range)
-            max_dmx_per_frame = (self._max_pan_tilt_speed / 540.0) * 255.0 / 30.0
-
-            delta_pan = max(-max_dmx_per_frame, min(max_dmx_per_frame, pan - prev_pan))
-            delta_tilt = max(-max_dmx_per_frame, min(max_dmx_per_frame, tilt - prev_tilt))
-
-            pan = prev_pan + delta_pan
-            tilt = prev_tilt + delta_tilt
-
-            self._prev_pan[fixture_key] = pan
-            self._prev_tilt[fixture_key] = tilt
 
         # Set pan/tilt channels
         for ch_offset in fixture_map.pan_channels:

@@ -442,6 +442,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   dimmer effect's last frame: black after a strobe, a frozen gradient after
   a waterfall, and different after a seek.
 
+- **Auto mode's movement speed limit is the real maximum.** Heads panned
+  about 1.5 times faster than set, and tilted slower than set on heads with
+  a small tilt range. The limit now follows the clock and each head's own
+  pan and tilt range, and also holds when a head goes to its centre between
+  two movements. If you had set it by eye, pan now looks slower at the same
+  number.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
