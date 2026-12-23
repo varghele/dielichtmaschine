@@ -338,6 +338,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   out of a selection with different invert settings, the box of an inverted
   head could still look unticked.
 
+- **Lighting tables with addresses like 2.101 import correctly.** The CSV
+  wizard read universe 2, address 101 as universe 1, address 2, without a
+  word. "2.101" (or "2,101") now gives both when the sheet has no universe
+  column, or when that column says the same. Anything else with a fraction,
+  such as "2.1", is listed as a row error instead of being rounded.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

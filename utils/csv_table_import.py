@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
@@ -257,9 +258,36 @@ def _parse_int(value: str, default: int, field_name: str) -> int:
         return int(value)
     except ValueError:
         try:
-            return int(float(value.replace(",", ".")))
+            number = float(value.replace(",", "."))
         except ValueError:
             raise ValueError(f"{field_name} {value!r} is not a number") from None
+        # Spreadsheets write 101 as "101.0"; any other fraction means
+        # something else than a rounded number.
+        if not number.is_integer():
+            raise ValueError(
+                f"{field_name} {value!r} is not a whole number") from None
+        return int(number)
+
+
+# "2.101" (or "2,101" from a comma-decimal sheet): universe 2, address
+# 101. Three digits only: a sheet that stored 2.100 as a number shows
+# "2.1", which is not address 1.
+_UNIVERSE_DOT_ADDRESS = re.compile(r"(\d+)[.,](\d{3})")
+
+
+def _parse_patch(universe: str, address: str) -> Tuple[int, int]:
+    """(universe, address) of a row; both default to 1."""
+    dotted = _UNIVERSE_DOT_ADDRESS.fullmatch(address.strip())
+    if dotted and int(dotted[2]):
+        in_address = int(dotted[1])
+        if _parse_int(universe, in_address, "universe") != in_address:
+            raise ValueError(f"address {address.strip()!r} and universe "
+                             f"{universe.strip()!r} disagree")
+        if int(dotted[2]) > 512:
+            raise ValueError(f"address {address.strip()!r} is above 512")
+        return in_address, int(dotted[2])
+    return (_parse_int(universe, 1, "universe"),
+            _parse_int(address, 1, "address"))
 
 
 def build_fixtures(records: List[Dict[str, str]]) -> Tuple[List[Fixture], List[str]]:
@@ -268,7 +296,7 @@ def build_fixtures(records: List[Dict[str, str]]) -> Tuple[List[Fixture], List[s
     resolve_fixtures where the library knows the model), PAR default
     type, name defaulting to the model. Universe/address default to 1
     when the sheet has no such column (the Fixtures tab flags the
-    resulting overlaps). Returns (fixtures, errors); a bad row becomes
+    resulting overlaps); an address like "2.101" names both. Returns (fixtures, errors); a bad row becomes
     an error string, never a silent drop. All-empty rows are skipped.
     """
     fixtures: List[Fixture] = []
@@ -282,8 +310,8 @@ def build_fixtures(records: List[Dict[str, str]]) -> Tuple[List[Fixture], List[s
             errors.append(f"Row {i}: manufacturer and model are required")
             continue
         try:
-            universe = _parse_int(record.get("universe", ""), 1, "universe")
-            address = _parse_int(record.get("address", ""), 1, "address")
+            universe, address = _parse_patch(record.get("universe", ""),
+                                             record.get("address", ""))
         except ValueError as e:
             errors.append(f"Row {i}: {e}")
             continue
