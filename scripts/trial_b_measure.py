@@ -20,6 +20,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np  # noqa: E402
 
 from demos.generate_large_rig import SONG, build_large_show  # noqa: E402
+from utils.frame_table.dimmers import SPARKLES  # noqa: E402
 from utils.frame_table.engine import PreparedEngine  # noqa: E402
 
 RUNS = 5
@@ -79,6 +80,26 @@ def edits(config) -> None:
               f"{middle(after)}  then {middle(usual)}  as if new: {same}")
 
 
+def touches(config) -> None:
+    """The Live tab, every group at once: the worst case."""
+    everywhere = lambda value: dict.fromkeys(config.groups, value)  # noqa
+    for name, state in (
+            ("colour", {"colours": everywhere("red_cyan")}),
+            ("look", {"looks": everywhere("wave")}),
+            ("Pulse", {"intensities": everywhere("intensity/Pulse")}),
+            ("shape", {"shapes": everywhere("circle")}),
+            ("Sparkle", {"intensities": everywhere("intensity/Sparkle")})):
+        SPARKLES.__init__()
+        engine = PreparedEngine(config, SONG)
+        engine.live(grandmaster=100)
+        engine.frame(9.0, 1000)
+        taken = took(lambda: engine.live(**state))
+        frames = [took(lambda: engine.frame(9 + n / 44, 1000 + n / 44))
+                  for n in range(1, 60)]
+        print(f"  Live tab, {name:<8} on all groups {taken:6.1f}  next frame "
+              f"{frames[0]:.1f}  worst after that {max(frames[1:]):.1f}")
+
+
 def new_rig(config) -> None:
     whole, first = [], []
     for _run in range(3):
@@ -116,6 +137,7 @@ def main() -> None:
                   f"{middle([r[0] for r in runs])}  usual "
                   f"{middle([r[1] for r in runs])}")
         edits(config)
+        touches(config)
         new_rig(config)
 
 
