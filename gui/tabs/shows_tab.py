@@ -446,7 +446,9 @@ class ShowsTab(BaseTab):
         toolbar.addWidget(MicroLabel(QCoreApplication.translate("ShowsTab", "Song"), point_size=8))
 
         self.show_combo = QComboBox()
-        self.show_combo.setMinimumWidth(120)
+        # The one item of the row that can give way: at 720p in German the
+        # row is full to the pixel with the fonts of Windows.
+        self.show_combo.setMinimumWidth(108)
         self.show_combo.setProperty("role", "lane-chip")
         toolbar.addWidget(self.show_combo)
 
