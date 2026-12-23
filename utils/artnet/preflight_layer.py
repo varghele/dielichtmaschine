@@ -42,7 +42,10 @@ from typing import Callable, Dict, Optional, Tuple
 from config.models import primary_group
 from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx16
 
-from .arbiter import Frame
+from .arbiter import (
+    BROADCAST_IP, Frame, artnet_target_from_config,
+    universe_mapping_from_config,
+)
 from .dmx_manager import channel_map_of, rgb_to_color_wheel
 
 #: the exclusive playback-slot owner tag (timeline = "timeline",
@@ -101,6 +104,13 @@ class PreflightRigLayer:
         if not arbiter.acquire_playback_slot(self, SLOT_OWNER):
             return False
         self._arbiter = arbiter
+        # A venue file that is not the open project names its own node
+        # and universe numbers; the caller hands the output back.
+        config = self._config_provider()
+        target_ip = artnet_target_from_config(config)
+        if target_ip != BROADCAST_IP:
+            arbiter.set_target_ip(target_ip)
+        arbiter.set_universe_mapping(universe_mapping_from_config(config))
         arbiter.start(SLOT_OWNER)
         return True
 
@@ -114,6 +124,10 @@ class PreflightRigLayer:
         self.disarm()
         arbiter.release_playback_slot(SLOT_OWNER)
         arbiter.release_loop(SLOT_OWNER)
+
+    @property
+    def attached(self) -> bool:
+        return self._arbiter is not None
 
     # -- item state ----------------------------------------------------------
 

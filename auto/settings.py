@@ -30,7 +30,8 @@ class AutoModeSettings:
 
     # ArtNet output
     target_ip: str = "192.168.1.151"
-    universe_mapping: Dict[int, int] = field(default_factory=dict)  # config uid -> artnet uid
+    # config uid -> artnet uid, only where it differs from the Setup tab
+    universe_overrides: Dict[int, int] = field(default_factory=dict)
     mirror_to_visualizer: bool = True
 
     # Audio input — store device name (indices are unstable across reboots)
@@ -92,14 +93,19 @@ def load() -> AutoModeSettings:
     valid_keys = set(asdict(defaults).keys())
     filtered = {k: v for k, v in data.items() if k in valid_keys}
 
-    # JSON turns int keys into strings — restore for universe_mapping.
-    if "universe_mapping" in filtered:
-        try:
-            filtered["universe_mapping"] = {
-                int(k): int(v) for k, v in filtered["universe_mapping"].items()
-            }
-        except (ValueError, AttributeError):
-            filtered["universe_mapping"] = {}
+    # JSON turns int keys into strings. Up to v1.5.5 the whole table was
+    # stored as ``universe_mapping``; its default was the id minus one.
+    try:
+        if "universe_overrides" in filtered:
+            overrides = {int(k): int(v) for k, v
+                         in filtered["universe_overrides"].items()}
+        else:
+            overrides = {int(k): int(v) for k, v
+                         in data.get("universe_mapping", {}).items()
+                         if int(v) != int(k) - 1}
+    except (ValueError, TypeError, AttributeError):
+        overrides = {}
+    filtered["universe_overrides"] = overrides
 
     return AutoModeSettings(**{**asdict(defaults), **filtered})
 
@@ -110,7 +116,8 @@ def save(settings: AutoModeSettings) -> None:
         os.makedirs(_SETTINGS_DIR, exist_ok=True)
         data = asdict(settings)
         # Stringify int keys for JSON.
-        data["universe_mapping"] = {str(k): v for k, v in data["universe_mapping"].items()}
+        data["universe_overrides"] = {
+            str(k): v for k, v in data["universe_overrides"].items()}
         with open(_SETTINGS_PATH, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
     except OSError as e:

@@ -32,6 +32,8 @@ import threading
 import time
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
+from utils import user_warnings
+
 from .sender import ArtNetSender
 
 logger = logging.getLogger(__name__)
@@ -53,6 +55,9 @@ TICK_HZ = 44  # ArtNet ceiling; the two legacy senders looped at 30.
 STOP_JOIN_TIMEOUT = 1.0
 
 BROADCAST_IP = "255.255.255.255"
+
+# ArtNet's 15-bit port address.
+MAX_ARTNET_UNIVERSE = 32767
 
 
 def artnet_target_from_config(config) -> str:
@@ -78,13 +83,59 @@ def artnet_target_from_config(config) -> str:
     return BROADCAST_IP
 
 
-def default_universe_mapping(config) -> Dict[int, int]:
+def _configured_wire_universe(universe) -> Optional[int]:
+    """The ArtNet universe number set for a universe in the Setup tab
+    (0-based; a subnet counts 16 universes), or None when it is not an
+    ArtNet output or the number is unusable."""
+    output = getattr(universe, "output", None) or {}
+    if output.get("plugin") != "ArtNet":
+        return None
+    params = output.get("parameters") or {}
+    try:
+        number = int(str(params.get("universe", "")).strip())
+        subnet = int(str(params.get("subnet") or "0").strip())
+    except ValueError:
+        return None
+    wire = subnet * 16 + number
+    if number < 0 or subnet < 0 or wire > MAX_ARTNET_UNIVERSE:
+        return None
+    return wire
+
+
+def universe_mapping_from_config(config) -> Dict[int, int]:
     """{config universe id: 0-based ArtNet universe} for every universe
-    the config declares or patches a fixture in."""
-    universes = {int(u) for u in getattr(config, "universes", None) or {}}
-    universes |= {int(f.universe)
-                  for f in getattr(config, "fixtures", None) or []}
-    return {u: u - 1 for u in universes}
+    the config declares or patches a fixture in.
+
+    The number set in the Setup tab counts; without one it is the id
+    minus one. Two universes never share a number (their frames would
+    alternate on the wire): the lowest id keeps it, another one gets the
+    id minus one as well, or the next free number."""
+    declared = {int(u): universe for u, universe
+                in (getattr(config, "universes", None) or {}).items()}
+    ids = set(declared) | {int(f.universe) for f in
+                           getattr(config, "fixtures", None) or []}
+    mapping: Dict[int, int] = {}
+    taken = set()
+    left_over = []
+    for uid in sorted(ids):
+        wire = _configured_wire_universe(declared.get(uid))
+        if wire is None or wire in taken:
+            left_over.append((uid, wire))
+            continue
+        mapping[uid] = wire
+        taken.add(wire)
+    for uid, clash in left_over:
+        wire = uid - 1
+        while wire in taken:
+            wire += 1
+        mapping[uid] = wire
+        taken.add(wire)
+        if clash is not None:
+            user_warnings.warn(
+                f"ArtNet universe {clash} is set for more than one "
+                f"universe; universe {uid} is sent as {wire} instead",
+                category="output", once_key=f"artnet-universe:{uid}:{clash}")
+    return mapping
 
 
 # set_fixtures_visible() equivalents for the visible floor (values by
@@ -276,7 +327,7 @@ class OutputArbiter:
 
         # config universe id -> ArtNet universe number (0-based wire).
         self._universe_mapping: Dict[int, int] = \
-            default_universe_mapping(config)
+            universe_mapping_from_config(config)
         self._universes: set = set(self._universe_mapping)
 
         self._playback_layer = None
@@ -333,7 +384,10 @@ class OutputArbiter:
                 universe = int(fixture_map.universe)
                 if universe not in self._universes:
                     self._universes.add(universe)
-                    self._universe_mapping.setdefault(universe, universe - 1)
+                    if universe not in self._universe_mapping:
+                        wire = self._wire_universe(universe)
+                        if wire is not None:
+                            self._universe_mapping[universe] = wire
             self._rebuild_floor()
             self._forward_fixture_maps()
 
@@ -366,7 +420,8 @@ class OutputArbiter:
         with self._lock:
             before = self._wire_universes()
             self._universe_mapping = dict(mapping)
-            self._universes |= set(int(u) for u in mapping)
+            self._universes = {int(u) for u in mapping} | {
+                int(m.universe) for m in self._fixture_maps.values()}
             retired = before - self._wire_universes()
         if retired and self.running:
             self._send_blackout(retired)
@@ -381,8 +436,17 @@ class OutputArbiter:
     def _wire_universes(self) -> set:
         """The ArtNet universes the loop sends to."""
         with self._lock:
-            return {self._universe_mapping.get(u, u - 1)
-                    for u in self._universes}
+            wires = {self._wire_universe(u) for u in self._universes}
+            return wires - {None}
+
+    def _wire_universe(self, universe: int) -> Optional[int]:
+        """The number ``universe`` is sent as. One without a mapping (a
+        layer still renders a removed universe) is the id minus one, but
+        never the number another universe is sent as (None)."""
+        mapping = self._universe_mapping
+        if universe in mapping:
+            return mapping[universe]
+        return None if universe - 1 in mapping.values() else universe - 1
 
     def set_target_ip(self, ip: str) -> None:
         """Send to another node. While frames stream, the old node gets
@@ -601,9 +665,10 @@ class OutputArbiter:
                 return merged   # stopped mid-render: never after blackout
             # Read here, not above: a universe retired while this frame
             # rendered must not be lit again after its blackout.
-            mapping = self._universe_mapping
             for universe in sorted(merged):
-                wire_universe = mapping.get(universe, universe - 1)
+                wire_universe = self._wire_universe(universe)
+                if wire_universe is None:
+                    continue
                 self._sender.send_dmx(wire_universe, hw[universe],
                                       force=True)
                 if mirror is not None:

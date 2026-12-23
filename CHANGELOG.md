@@ -15,7 +15,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 - **Project files carry a schema version.** Every save (`.lms`, YAML and the
   crash-recovery autosave) now writes one extra top-level line,
-  `schema_version: 1`; nothing else in the saved file changes. On load,
+  `schema_version`; nothing else in the saved file changes. On load,
   `config/migrations.py` runs its ordered upgrade steps from the file's
   version up to the current one. Files without the line (everything written
   before this release) are version 0 and get the same legacy upgrades as
@@ -419,6 +419,20 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   group order, missing universes) is filled in while opening instead of on
   the first visit to the Fixtures tab. An old song whose effects are converted
   to a timeline still counts as a change.
+
+- **DMX goes out on the ArtNet universe number you set.** On the Setup tab
+  only the Target IP had an effect: the "Universe (0-based)" and "Net"
+  fields were ignored and universe 1 was always sent as 0, universe 2 as 1
+  and so on. The number now counts for the timeline, Live, Auto mode, the
+  venue pre-flight and the visualizer. "Net" is the ArtNet subnet: each one
+  counts 16 universes. Projects with the numbers the app filled in send
+  exactly what they sent before (those numbers are corrected when the file
+  is opened); a number you typed yourself takes effect now. If two universes
+  have the same number, the second keeps the one it was sent as so far, and
+  Help > Warnings says so. Auto mode's universe table starts from the Setup
+  tab and remembers only the numbers you change there. A pre-flight of a
+  venue file sends to the Target IP and universe numbers of that file. The
+  QLC+ export is unchanged.
 
 ### Removed
 

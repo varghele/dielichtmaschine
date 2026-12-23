@@ -2360,7 +2360,7 @@ class Configuration:
                         'ip': '255.255.255.255',  # Broadcast for visualizer
                         'port': '6454',
                         'subnet': '0',
-                        'universe': str(universe_id)
+                        'universe': str(max(0, universe_id - 1))  # 0-based
                     }
                 }
             )

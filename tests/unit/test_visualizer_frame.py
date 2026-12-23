@@ -207,3 +207,23 @@ class TestBuildLookToggle:
         window.set_fixtures(list(_RIG))          # re-sent rig
         pushed = dict(window.render_engine.dmx_calls)
         assert pushed and pushed[1][9] == 255
+
+
+class TestArtnetUniverseNumbers:
+    """The feed names the number each fixture's DMX arrives on."""
+
+    def test_dmx_reaches_the_fixtures_of_that_number(self, window):
+        import json
+        from config.models import Configuration, Fixture, FixtureMode, Universe
+        from utils.tcp.protocol import VisualizerProtocol
+        config = Configuration(fixtures=[Fixture(
+            universe=1, address=1, manufacturer="M", model="X", name="P",
+            current_mode="m", available_modes=[FixtureMode("m", 4)])])
+        config.universes[1] = Universe(1, "U1", {
+            "plugin": "ArtNet", "parameters": {"universe": "4"}})
+        message = VisualizerProtocol.create_fixtures_message(config)
+        window.set_fixtures(json.loads(message)["fixtures"])
+        window.render_engine.dmx_calls.clear()
+        window._on_dmx_received(4, bytes([7] * 512))
+        window._on_dmx_received(0, bytes(512))      # another rig's
+        assert window.render_engine.dmx_calls == [(1, bytes([7] * 512))]

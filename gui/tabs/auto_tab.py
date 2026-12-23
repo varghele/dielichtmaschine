@@ -86,6 +86,8 @@ from gui.widgets.auto.metrics_tracker import AutoMetricsTracker
 from auto import settings as auto_settings
 from autogen.spatial import compute_stage_planes
 
+from utils.artnet.arbiter import universe_mapping_from_config
+
 from .base_tab import BaseTab
 
 logger = logging.getLogger(__name__)
@@ -522,6 +524,8 @@ class AutoTab(BaseTab):
         self._fixtures_loaded = False
 
         self._settings = auto_settings.load()
+        # ArtNet numbers typed in the table that differ from the Setup tab.
+        self._universe_overrides = dict(self._settings.universe_overrides)
 
         self._device_manager = DeviceManager()
         self._live_input = None
@@ -1634,6 +1638,7 @@ class AutoTab(BaseTab):
             self._sync_plane_chips()
         if hasattr(self, "_universe_table"):
             self._populate_universe_table()
+            self._send_universe_mapping()
         if hasattr(self, "_groups_layout"):
             self._rebuild_group_panels()
         if hasattr(self, "embedded_visualizer") and self.embedded_visualizer:
@@ -1652,6 +1657,8 @@ class AutoTab(BaseTab):
             return
         self._load_fixture_definitions()
         self._engine.refresh_from_config(self.config)
+        self._populate_universe_table()
+        self._send_universe_mapping()
         self._dmx_controller.update_fixtures()
 
     # -- Lazy fixture definitions -------------------------------------------
@@ -1851,8 +1858,10 @@ class AutoTab(BaseTab):
             self._plane_combo.blockSignals(False)
 
     def _populate_universe_table(self):
+        """One row per universe: the number set in the Setup tab, or the
+        user's own for Auto mode."""
         universes = list(self.config.universes.keys())
-        saved = self._settings.universe_mapping
+        configured = universe_mapping_from_config(self.config)
         self._universe_table.blockSignals(True)
         try:
             self._universe_table.setRowCount(len(universes))
@@ -1860,7 +1869,8 @@ class AutoTab(BaseTab):
                 uid_int = int(uid)
                 config_item = QTableWidgetItem(str(uid_int))
                 config_item.setFlags(config_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                artnet_uid = saved.get(uid_int, uid_int - 1)
+                artnet_uid = self._universe_overrides.get(
+                    uid_int, configured[uid_int])
                 artnet_item = QTableWidgetItem(str(artnet_uid))
                 self._universe_table.setItem(row, 0, config_item)
                 self._universe_table.setItem(row, 1, artnet_item)
@@ -1883,10 +1893,26 @@ class AutoTab(BaseTab):
                 return None
         return mapping
 
+    def _send_universe_mapping(self) -> None:
+        """Hand the table to a running controller, with the numbers of
+        universes that only fixtures name."""
+        table = self._get_universe_mapping()
+        if self._dmx_controller is None or table is None:
+            return
+        self._dmx_controller.set_universe_mapping(
+            {**universe_mapping_from_config(self.config), **table})
+
     def _on_universe_mapping_edited(self, _item) -> None:
+        mapping = self._get_universe_mapping()
+        if mapping is not None:
+            configured = universe_mapping_from_config(self.config)
+            for uid, wire in mapping.items():
+                if wire == configured.get(uid):
+                    self._universe_overrides.pop(uid, None)
+                else:
+                    self._universe_overrides[uid] = wire
         if self._dmx_controller is None:
             return
-        mapping = self._get_universe_mapping()
         if mapping is None:
             self.show_error(
                 QCoreApplication.translate("AutoTab", "Invalid universe mapping"),
@@ -1896,7 +1922,7 @@ class AutoTab(BaseTab):
                     "has been kept until you fix the bad row."),
             )
             return
-        self._dmx_controller.set_universe_mapping(mapping)
+        self._send_universe_mapping()
 
     # -- Start / Stop -------------------------------------------------------
 
@@ -2027,12 +2053,8 @@ class AutoTab(BaseTab):
                 local_dmx_callback=_feed_embedded,
                 arbiter=shared_arbiter,
             )
-            # Only override the controller's default mapping if the universe
-            # table actually has rows - an empty user mapping used to wipe
-            # the controller's default and silence every universe.
-            user_mapping = self._get_universe_mapping()
-            if user_mapping:
-                self._dmx_controller.set_universe_mapping(user_mapping)
+            self._populate_universe_table()
+            self._send_universe_mapping()
             self._dmx_controller.set_mirror_to_visualizer(
                 self._mirror_checkbox.isChecked())
             self._dmx_controller.set_engine(self._engine)
@@ -2461,13 +2483,6 @@ class AutoTab(BaseTab):
         # the user's choice round-trips cleanly.
         target_plane = self._plane_combo.currentText()
 
-        # A malformed universe row makes ``_get_universe_mapping`` return
-        # None; preserve the last known-good mapping instead of persisting
-        # an empty dict that would wipe the user's setup on next launch.
-        universe_mapping = self._get_universe_mapping()
-        if universe_mapping is None:
-            universe_mapping = self._settings.universe_mapping
-
         input_host_api = (self._input_api_combo.currentText()
                           if hasattr(self, "_input_api_combo")
                           and self._input_api_combo.count()
@@ -2475,7 +2490,7 @@ class AutoTab(BaseTab):
 
         self._settings = auto_settings.AutoModeSettings(
             target_ip=self._ip_input.text().strip() or "192.168.1.151",
-            universe_mapping=universe_mapping,
+            universe_overrides=dict(self._universe_overrides),
             mirror_to_visualizer=self._mirror_checkbox.isChecked(),
             input_device_name=device_name,
             input_host_api=input_host_api,

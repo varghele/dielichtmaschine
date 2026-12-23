@@ -540,6 +540,54 @@ class TestArtnetTargetFromConfig:
         assert artnet_target_from_config(Configuration()) == BROADCAST_IP
 
 
+class TestUniverseMappingFromConfig:
+    """The numbers of the Setup tab (review 2026-12 #24)."""
+
+    @staticmethod
+    def _mapping(*numbers, fixtures=()):
+        """Universes 1, 2, ... with these ArtNet numbers (None: E1.31)."""
+        from utils.artnet.arbiter import universe_mapping_from_config
+        config = Configuration(fixtures=list(fixtures))
+        config.universes = {
+            uid: Universe(id=uid, name="", output={
+                "plugin": "E1.31" if number is None else "ArtNet",
+                "parameters": {"ip": "", "subnet": "0",
+                               "universe": "1" if number is None
+                               else number}})
+            for uid, number in enumerate(numbers, start=1)}
+        return universe_mapping_from_config(config)
+
+    def test_configured_numbers(self):
+        assert self._mapping("4", "0") == {1: 4, 2: 0}
+
+    @pytest.mark.parametrize("number", ["", "abc", "-3", "40000"])
+    def test_unusable_number_is_the_id_minus_one(self, number):
+        assert self._mapping("0", number) == {1: 0, 2: 1}
+
+    def test_other_protocols_are_the_id_minus_one(self):
+        assert self._mapping(None, None) == {1: 0, 2: 1}
+
+    def test_two_nodes_with_the_same_number_never_share_it(self):
+        """Their frames would alternate on the wire."""
+        from utils import user_warnings
+        user_warnings.get_log().clear()
+        assert self._mapping("0", "0") == {1: 0, 2: 1}
+        assert len(user_warnings.get_log().entries()) == 1
+        assert self._mapping("1", None) == {1: 1, 2: 2}
+        assert self._mapping(None, "0") == {1: 1, 2: 0}
+
+    def test_unmapped_universe_never_takes_anothers_number(
+            self, arbiter_config):
+        """A layer still renders universe 5, which was removed."""
+        sender = StubSender()
+        arbiter = OutputArbiter(config=arbiter_config, sender=sender)
+        arbiter.set_universe_mapping({1: 4})
+        arbiter.set_playback_layer(StaticLayer(
+            {**frame(1, ch0=42), **frame(5, ch0=0)}))
+        arbiter.tick_once(0.0)
+        assert [(u, d[0]) for u, d, _ in sender.sent if u == 4] == [(4, 42)]
+
+
 class TestBuildFixtureMapsStandalone:
     """DMXManager.build_fixture_maps: the arbiter gets channel maps from
     the config directly, so the visible idle floor lights the rig when

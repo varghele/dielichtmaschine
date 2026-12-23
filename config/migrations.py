@@ -88,11 +88,31 @@ def _v0_legacy_keys(data: Dict) -> None:
     _drop_fixture_direction_rotation(data)
 
 
+def _artnet_universe_numbers(data: Dict) -> None:
+    """Version 1 -> 2: the native output sends the ArtNet universe number
+    set in the Setup tab; it always sent the id minus one before. Numbers
+    the app filled in itself get that value, so the project sends what it
+    always sent: the 1-based id of an auto-created universe (those carry
+    a ``port``), and the "0" that picking ArtNet gave every universe (no
+    ``port``). Any other number was typed by the user and stays."""
+    for uid_key, universe in (data.get('universes') or {}).items():
+        output = universe.get('output') if isinstance(universe, dict) else None
+        if not isinstance(output, dict) or output.get('plugin') != 'ArtNet':
+            continue
+        params = output.get('parameters')
+        if not isinstance(params, dict):
+            continue
+        filled_in = str(uid_key) if 'port' in params else '0'
+        if str(params.get('universe')) == filled_in:
+            params['universe'] = str(max(0, int(uid_key) - 1))
+
+
 STEPS: List[MigrationStep] = [
     MigrationStep(0, "v0_legacy_keys", _v0_legacy_keys),
+    MigrationStep(1, "artnet_universe_numbers", _artnet_universe_numbers),
 ]
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 2
 
 
 def read_version(data: Dict) -> Tuple[int, Optional[str]]:

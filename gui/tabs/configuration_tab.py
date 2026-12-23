@@ -467,6 +467,12 @@ class ConfigurationTab(BaseTab):
                 "receives the universe."))
         self.artnet_broadcast.toggled.connect(self._on_broadcast_toggled)
         artnet_form.addRow("", self.artnet_broadcast)
+        self.artnet_subnet.setToolTip(
+            QCoreApplication.translate(
+                "ConfigurationTab",
+                "ArtNet subnet, 0 if you are unsure. Each subnet counts "
+                "16 universes: subnet 1 with universe 0 is sent as "
+                "universe 16."))
         for edit, key in ((self.artnet_ip, "ip"),
                           (self.artnet_subnet, "subnet"),
                           (self.artnet_universe, "universe")):
@@ -714,6 +720,8 @@ class ConfigurationTab(BaseTab):
             params = universe.output.setdefault("parameters", {})
             params.clear()
             params.update(_PROTOCOL_DEFAULTS[protocol])
+            if protocol == "ArtNet":
+                params["universe"] = str(max(0, universe.id - 1))
         self._load_inspector()
         self._refresh_cards()
 

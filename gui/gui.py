@@ -298,7 +298,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         never enable output."""
         from utils.artnet.arbiter import (
             OutputArbiter, artnet_target_from_config,
-            default_universe_mapping,
+            universe_mapping_from_config,
         )
         if getattr(self, "_output_arbiter", None) is None:
             from utils.artnet.live_layer import LiveBuskLayer
@@ -407,7 +407,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self._output_arbiter.set_target_ip(
                 artnet_target_from_config(self.config))
             self._output_arbiter.set_universe_mapping(
-                default_universe_mapping(self.config))
+                universe_mapping_from_config(self.config))
             self._output_arbiter.set_broadcast_mirror(True)
 
         self._register_output_maps()
@@ -445,11 +445,16 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         no output, and when nothing the output uses has changed."""
         if getattr(self, "_output_arbiter", None) is None:
             return
+        from utils.artnet.arbiter import universe_mapping_from_config
         from utils.artnet.dmx_manager import rig_fingerprint
         fingerprint = rig_fingerprint(self.config)
         if fingerprint == getattr(self, "_output_rig", None):
             return
         self._output_rig = fingerprint
+        if not self._auto_holds_output():
+            # A universe that came with the edit has a number of its own.
+            self._output_arbiter.set_universe_mapping(
+                universe_mapping_from_config(self.config))
         self.auto_tab.follow_rig_edit()
         if self.shows_tab.artnet_controller is not None:
             self.shows_tab.artnet_controller.update_fixtures()

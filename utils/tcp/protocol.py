@@ -685,9 +685,13 @@ class VisualizerProtocol:
         # Strip the live ``capabilities`` field â€” it's a Python dataclass
         # (not JSON-serializable) used by the in-process composable renderer.
         # The standalone TCP visualizer consumes only the legacy fields.
+        # ``artnet_universe`` is the number the fixture's DMX arrives on.
+        from utils.artnet.arbiter import universe_mapping_from_config
+        wires = universe_mapping_from_config(config)
         payload = VisualizerProtocol.build_fixtures_payload(config)
         json_payload = [
-            {k: v for k, v in fx.items() if k != 'capabilities'} for fx in payload
+            {**{k: v for k, v in fx.items() if k != 'capabilities'},
+             "artnet_universe": wires.get(fx["universe"])} for fx in payload
         ]
         message = {
             "type": MessageType.FIXTURES.value,

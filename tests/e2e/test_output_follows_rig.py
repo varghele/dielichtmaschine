@@ -645,3 +645,102 @@ class TestOpeningAnotherProject:
         open_config(rig, self._other())
         assert not rig.ltc_chase_armed()
         assert rig.shows_tab.play_btn.isEnabled()
+
+
+class TestConfiguredUniverseNumber:
+    """#24: every producer sends the ArtNet universe number set in the
+    Setup tab, to the node and to the loopback mirror."""
+
+    BROADCAST = "255.255.255.255"
+
+    def _set_number(self, window, text, universe=1):
+        goto_tab(window, 0)
+        tab = window.config_tab
+        tab._on_card_clicked(universe)
+        tab.artnet_universe.selectAll()
+        QTest.keyClicks(tab.artnet_universe, text)
+
+    @staticmethod
+    def _sent(wire):
+        """(ip, universe) of everything sent from here on."""
+        wire.seen.clear()
+        assert settle(wire)
+        return {(ip, u) for ip, u, _data in wire.seen}
+
+    def test_timeline_and_mirror(self, rig, wire):
+        self._set_number(rig, "4")
+        goto_tab(rig, TAB_SHOWS)
+        play(rig)
+        assert wait_for(lambda: wire.value(1, universe=4) == LEVEL)
+        assert self._sent(wire) == {(self.BROADCAST, 4), (MIRROR, 4)}
+
+    def test_subnet_counts_16(self, rig, wire):
+        self._set_number(rig, "2")
+        rig.config_tab.artnet_subnet.selectAll()
+        QTest.keyClicks(rig.config_tab.artnet_subnet, "1")
+        rig._toggle_artnet()
+        assert self._sent(wire) == {(self.BROADCAST, 18), (MIRROR, 18)}
+
+    def test_the_old_number_goes_dark(self, rig, wire):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        self._set_number(rig, "4")
+        goto_tab(rig, TAB_SHOWS)
+        play(rig)
+        assert wait_for(lambda: wire.value(1, universe=4) == LEVEL)
+        assert wire.value(1, universe=0) == 0
+
+    def test_auto(self, rig, wire, audio_input):
+        self._set_number(rig, "4")
+        goto_tab(rig, 5)
+        assert start_auto(rig)
+        assert self._sent(wire) == {("10.0.0.9", 4), (MIRROR, 4)}
+        rig.auto_tab._stop_btn.click()
+
+    def test_auto_keeps_a_number_of_its_own(self, rig, wire, audio_input):
+        self._set_number(rig, "4")
+        goto_tab(rig, 5)
+        rig.auto_tab._universe_table.item(0, 1).setText("7")
+        rig.auto_tab.update_from_config()
+        assert start_auto(rig)
+        assert self._sent(wire) == {("10.0.0.9", 7), (MIRROR, 7)}
+        rig.auto_tab._stop_btn.click()
+
+    def test_preflight_of_the_open_project(self, rig, wire):
+        self._set_number(rig, "4")
+        self._drive(rig, rig.config)
+        assert self._sent(wire) == {(self.BROADCAST, 4), (MIRROR, 4)}
+
+    def test_preflight_of_a_venue_file(self, rig, wire):
+        """It drives the venue's node and numbers, then hands back."""
+        rig._toggle_artnet()
+        venue = make_config([par("V1", 1)], ip="10.5.5.5")
+        venue.universes[1].output["parameters"]["universe"] = "9"
+        dialog = self._drive(rig, venue)
+        assert self._sent(wire) == {("10.5.5.5", 9), (MIRROR, 9)}
+        dialog.done(0)
+        assert self._sent(wire) == {(self.BROADCAST, 0), (MIRROR, 0)}
+
+    def _drive(self, window, config):
+        from gui.dialogs.preflight_dialog import PreflightDialog
+        dialog = PreflightDialog(config, parent=window,
+                                 arbiter_provider=window.output_arbiter)
+        dialog.drive_btn.setChecked(True)
+        assert dialog.layer.attached
+        return dialog
+
+    def test_a_fixture_moved_to_another_universe(self, rig, wire):
+        rig.config.universes[3] = Universe(id=3, name="U3", output={
+            "plugin": "ArtNet", "line": "0", "parameters": {
+                "ip": "", "subnet": "0", "universe": "11"}})
+        play(rig)
+        rig.config.fixtures[0].universe = 3
+        rig.on_groups_changed()
+        assert wait_for(lambda: wire.value(1, universe=11) == LEVEL)
+
+    def test_picking_artnet_numbers_each_universe(self, rig, wire):
+        rig.config_tab._add_universe()
+        rig.config_tab._on_protocol_selected("ArtNet")
+        assert rig.config_tab.artnet_universe.text() == "1"
+        rig._toggle_artnet()
+        assert {u for _ip, u in self._sent(wire)} == {0, 1}

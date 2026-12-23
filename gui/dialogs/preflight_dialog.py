@@ -589,5 +589,7 @@ class PreflightDialog(QtWidgets.QDialog):
                 QCoreApplication.translate("PreflightDialog", "Could not save {0}").format(self.checklist_path))
 
     def done(self, result: int) -> None:
-        self.layer.detach()
+        if self.layer.attached:
+            self.layer.detach()
+            self._arbiter_provider()    # the project's own routing again
         super().done(result)

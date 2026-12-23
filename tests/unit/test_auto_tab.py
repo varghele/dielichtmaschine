@@ -473,18 +473,10 @@ def test_on_start_keeps_default_mapping_when_user_mapping_empty(qapp, monkeypatc
         tab._universe_table.setRowCount(0)
         assert tab._get_universe_mapping() == {}
 
-        # Capture the mapping the controller actually ends up with by
-        # spying on set_universe_mapping. We don't run the full
-        # _on_start (it would touch real audio devices); just exercise
-        # the mapping-decision branch directly.
-        controller = MagicMock()
-        # Simulate the relevant lines of _on_start verbatim:
-        user_mapping = tab._get_universe_mapping()
-        if user_mapping:
-            controller.set_universe_mapping(user_mapping)
-
-        # set_universe_mapping must NOT have been called with empty.
-        controller.set_universe_mapping.assert_not_called()
+        controller = tab._dmx_controller = MagicMock()
+        tab._send_universe_mapping()
+        controller.set_universe_mapping.assert_called_once_with({1: 0})
+        tab._dmx_controller = None
     finally:
         tab.cleanup()
         tab.deleteLater()
