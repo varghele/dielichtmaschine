@@ -625,6 +625,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   saved that, and all of them rounded values they show without their fraction.
   Such a target is listed in the movement dialog now.
 
+- **Enter presses the right button in every dialog.** On opening, Enter
+  pressed "Select All" in the render dialog, "Copy to clipboard" in Warnings
+  and Diagnostics, a palette mode in the generator, and DRIVE in the Venue
+  Pre-Flight, which moves the rig. It presses Render, Close, GENERATE and
+  Close now. DRIVE takes a click or the space bar, never Enter, even when it
+  has the focus.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

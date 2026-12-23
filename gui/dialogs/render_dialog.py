@@ -98,6 +98,10 @@ class RenderDialog(QDialog):
         select_none_btn = QPushButton(QCoreApplication.translate(
             "RenderDialog", "Select None"))
         select_none_btn.clicked.connect(lambda: self._set_all_checked(False))
+        # Enter belongs to Render; an auto-default button takes it as soon
+        # as it has the focus, and the first one has it on opening.
+        select_all_btn.setAutoDefault(False)
+        select_none_btn.setAutoDefault(False)
         btn_row.addWidget(select_all_btn)
         btn_row.addWidget(select_none_btn)
         btn_row.addStretch()
@@ -151,6 +155,7 @@ class RenderDialog(QDialog):
         dir_row.addWidget(self._output_dir_edit, stretch=1)
         browse_btn = QPushButton(QCoreApplication.translate(
             "RenderDialog", "Browse..."))
+        browse_btn.setAutoDefault(False)
         browse_btn.clicked.connect(self._browse_output)
         dir_row.addWidget(browse_btn)
         layout.addLayout(dir_row)
@@ -169,6 +174,7 @@ class RenderDialog(QDialog):
             QPushButton:hover {{ background-color: {tokens['success_light']}; }}
             QPushButton:disabled {{ background-color: {tokens['border']}; }}
         """)
+        self._render_btn.setDefault(True)
         self._render_btn.clicked.connect(self._start_render)
 
         self._cancel_btn = QPushButton(QCoreApplication.translate(

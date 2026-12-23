@@ -92,6 +92,24 @@ class _OrientationTarget:
         self.z_height = fixture.get_effective_z(group)
 
 
+class _DriveButton(QtWidgets.QPushButton):
+    """DRIVE moves the rig: a click or Space, never Enter.
+
+    autoDefault off is not enough: some desktops (GNOME, KDE) list Enter
+    among the keys that press a focused button.
+    """
+
+    def __init__(self, text, parent=None):
+        super().__init__(text, parent)
+        self.setAutoDefault(False)
+
+    def keyPressEvent(self, event):  # noqa: N802 (Qt API)
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            event.ignore()  # on to the dialog's default button
+            return
+        super().keyPressEvent(event)
+
+
 class PreflightDialog(QtWidgets.QDialog):
     """Modal checklist runner over the tested model in
     utils/morph/preflight.py.
@@ -213,7 +231,7 @@ class PreflightDialog(QtWidgets.QDialog):
 
         # DRIVE row.
         drive_row = QtWidgets.QHBoxLayout()
-        self.drive_btn = QtWidgets.QPushButton(QCoreApplication.translate(
+        self.drive_btn = _DriveButton(QCoreApplication.translate(
             "PreflightDialog",
             "DRIVE"))
         self.drive_btn.setCheckable(True)
@@ -288,6 +306,10 @@ class PreflightDialog(QtWidgets.QDialog):
         self.status_label = QtWidgets.QLabel("")
         bottom.addWidget(self.status_label, 1)
         close_btn = QtWidgets.QPushButton(QCoreApplication.translate("PreflightDialog", "Close"))
+        for button in (self.step_btn, self.capture_btn, self.correct_btn,
+                       self.incorrect_btn):
+            button.setAutoDefault(False)
+        close_btn.setDefault(True)
         close_btn.clicked.connect(self.accept)
         bottom.addWidget(close_btn)
         layout.addLayout(bottom)
