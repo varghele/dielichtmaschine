@@ -86,7 +86,8 @@ from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.widgets.chip import Chip
 from timeline.song_structure import SongStructure
 from utils import user_warnings
-from utils.audio_bundle import bundle_audio_file, resolve_audio_file
+from utils.audio_bundle import (bundle_audio_file, bundled_audio_of,
+                                delete_unused_audio, resolve_audio_file)
 from timeline_ui import AudioLaneWidget, MasterTimelineContainer, TimelineGrid
 from .base_tab import BaseTab
 
@@ -946,6 +947,8 @@ class StructureTab(BaseTab):
         # (file, reference) of the load that opening the song started,
         # until it is decoded.
         self._opened_audio = None
+        # (config, bundled file) of the songs deleted since the last save.
+        self._deleted_songs_audio = []
 
         # Parts strip / inspector state (set before setup_ui runs)
         self._selected_index = -1
@@ -3412,7 +3415,8 @@ class StructureTab(BaseTab):
             QMessageBox.information(self, QCoreApplication.translate("StructureTab", "Success"), QCoreApplication.translate("StructureTab", "Song renamed from '{0}' to '{1}'.").format(old_name, new_name))
 
     def _delete_show(self):
-        """Delete the current song (from config and disk)."""
+        """Delete the current song; its audio file goes with the next save
+        (delete_unused_audio)."""
         if self._locked():
             self._flash_locked()
             return
@@ -3423,7 +3427,7 @@ class StructureTab(BaseTab):
         reply = QMessageBox.question(
             self,
             QCoreApplication.translate("StructureTab", "Confirm Delete"),
-            QCoreApplication.translate("StructureTab", "Are you sure you want to delete song '{0}'?\n\nThis will delete:\n- The song and its setlist entries\n- Associated audio files\n\nThis action cannot be undone.").format(self.current_song_name),
+            QCoreApplication.translate("StructureTab", "Are you sure you want to delete song '{0}'?\n\nThis will delete:\n- The song and its setlist entries\n- Its audio file, when you save, unless another song uses it\n\nThis action cannot be undone.").format(self.current_song_name),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
 
@@ -3432,19 +3436,13 @@ class StructureTab(BaseTab):
 
         show = self.config.songs.get(self.current_song_name)
 
-        # Delete bundled audio file if it exists. CSVs on disk are now
-        # user-managed (exported via File -> Export Show Structure), so
-        # delete-show only touches the in-memory config and the audio bundle.
-        if show and show.timeline_data and show.timeline_data.audio_file_path:
-            audio_filename = os.path.basename(show.timeline_data.audio_file_path)
-            bundle_dir = self.config.audio_bundle_dir()
-            if bundle_dir:
-                audio_path = os.path.join(bundle_dir, audio_filename)
-                if os.path.exists(audio_path):
-                    try:
-                        os.remove(audio_path)
-                    except Exception as e:
-                        logger.warning(f"Failed to delete audio file: {e}", exc_info=True)
+        # The bundled audio file goes with the next save: until then the
+        # project file on disk still has the song. CSVs on disk are
+        # user-managed (File -> Export Show Structure) and stay.
+        audio_path = bundled_audio_of(show, self.config.audio_bundle_dir()) \
+            if show else None
+        if audio_path:
+            self._deleted_songs_audio.append((self.config, audio_path))
 
         # Delete from config, including the song's setlist entries
         # (a stale entry would render a ghost card in the rail).
@@ -3476,6 +3474,19 @@ class StructureTab(BaseTab):
         self._notify_show_selected(self.current_song_name)
 
         QMessageBox.information(self, QCoreApplication.translate("StructureTab", "Success"), QCoreApplication.translate("StructureTab", "Song deleted successfully."))
+
+    def delete_unused_audio(self):
+        """After a real save: remove the audio of the songs deleted since
+        the last one, if nothing in the project uses it."""
+        pending, self._deleted_songs_audio = self._deleted_songs_audio, []
+        for config, path in pending:
+            if config is not self.config:
+                continue        # deleted in a project that was not saved
+            try:
+                delete_unused_audio(path, config.songs.values(),
+                                    config.audio_bundle_dir())
+            except OSError as e:
+                logger.warning(f"Failed to delete audio file: {e}", exc_info=True)
 
     def _clear_timeline(self):
         """Clear the timeline and the parts strip."""

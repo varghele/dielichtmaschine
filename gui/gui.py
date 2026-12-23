@@ -1357,6 +1357,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self._carry_audio_bundle(self.config_path)
             self.config.save(self.config_path)
             self._clear_autosave()
+            self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)
             QMessageBox.information(
                 self,
@@ -1470,6 +1471,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self._carry_audio_bundle(self.config_path)
             self.config.save(self.config_path)
             self._clear_autosave()
+            self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)
             QMessageBox.information(
                 self,

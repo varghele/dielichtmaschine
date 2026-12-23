@@ -356,6 +356,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   address. The JSON fixture list carries the invert settings and the
   calibration too; older lists import as before.
 
+- **Deleting a song no longer takes another song's audio.** When two songs
+  used the same file, deleting one left the other silent. The file now stays
+  as long as any song uses it, and it goes when you save instead of at once,
+  so closing without saving leaves the project as it was. Files outside the
+  project's `audiofiles` folder are never deleted.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

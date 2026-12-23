@@ -69,3 +69,28 @@ def resolve_audio_file(reference: str,
             bundled and same_audio(reference, bundled)):
         return reference
     return bundled
+
+
+def bundled_audio_of(song, bundle_dir: Optional[str]) -> Optional[str]:
+    """The song's audio file when it is one of the bundle's, else None."""
+    reference = song.timeline_data.audio_file_path \
+        if song.timeline_data else None
+    path = resolve_audio_file(reference, bundle_dir) \
+        if reference and bundle_dir else None
+    if path and os.path.realpath(os.path.dirname(path)) \
+            == os.path.realpath(bundle_dir):
+        return path
+    return None
+
+
+def delete_unused_audio(path: str, songs, bundle_dir: Optional[str]) -> bool:
+    """Delete a file of the bundle that none of ``songs`` uses."""
+    used = [bundled_audio_of(song, bundle_dir) for song in songs]
+    if not (bundle_dir and os.path.isfile(path)
+            and os.path.realpath(os.path.dirname(path))
+            == os.path.realpath(bundle_dir)) \
+            or any(other and os.path.samefile(path, other)
+                   for other in used):
+        return False
+    os.remove(path)
+    return True

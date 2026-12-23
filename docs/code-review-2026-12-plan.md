@@ -47,6 +47,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #16 done, `fix(import): the lighting-table wizard reads 2.101 as universe 2 address 101`. Three digits after the separator are required: a sheet that stored 2.100 as a number shows "2.1", which is a row error now, like every other fraction. Tests: `tests/unit/test_csv_table_import.py::TestBuildFixtures::test_universe_dot_address`, `::test_unclear_patch_is_a_row_error`.
 - 2026-12-23: #15 done, `fix(config): a project with only empty effect blocks keeps their times and names`. Load only: `expand_compact` skipped a file that has `light_block_defs` but no `block_defs`; the file format is unchanged, so no schema step. Tests: `tests/unit/test_compact_serializer.py::TestBackwardCompat::test_all_empty_blocks_keep_time_and_name`.
 - 2026-12-23: #14 done, `fix(fixtures): duplicate and the JSON rig export keep the pan/tilt invert flags`. Duplicate is a deep copy with a new name and patch. The CSV rig sheet has fixed columns and still carries no invert flags. Tests: `tests/unit/test_fixtures_tab.py::test_duplicate_copies_every_property`, `tests/unit/test_fixture_io.py::TestJsonRoundTrip::test_invert_flags_and_calibration`.
+- 2026-12-23: #8 done, `fix(structure): deleting a song keeps audio other songs still use`. The bundled file is remembered at delete and removed after the next real save if no song of the project resolves to it (`utils/audio_bundle.py::delete_unused_audio`). Tests: `tests/e2e/test_song_audio_files.py::TestDeletingASong`.
 
 ## high (20)
 
