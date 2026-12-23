@@ -590,6 +590,7 @@ class DMXManager:
         """
         # Clear all DMX values first - only fixtures with active blocks should be lit
         self.clear_all_dmx()
+        self._drop_ended_segment_intensities()
 
         # Set safe default values for ALL fixtures to prevent strobe/weird modes
         # This ensures shutters are open, dimmers at 0, etc. for non-targeted fixtures
@@ -714,6 +715,22 @@ class DMXManager:
                     if fixture_map is None:
                         continue
                     self._apply_special_block(fixture_map, special_block, current_time)
+
+    def _drop_ended_segment_intensities(self):
+        """Forget the per-segment factors of a dimmer block that ended:
+        a colour block that still runs would be scaled by its last frame.
+        Those of a running one stay, for a colour lane above its lane."""
+        stale = [m for m in self.fixture_maps.values()
+                 if hasattr(m, '_segment_intensities')]
+        if not stale:
+            return
+        dimmed = {id(channel_map_of(self.fixture_maps, fixture))
+                  for active in list(self.active_blocks.values())
+                  if active.get('dimmer')
+                  for fixture in active['dimmer'][0]}
+        for fixture_map in stale:
+            if id(fixture_map) not in dimmed:
+                del fixture_map._segment_intensities
 
     def _apply_dimmer_block(self, fixture_map: FixtureChannelMap, block: DimmerBlock, current_time: float,
                             fixture_index: int = 0, total_fixtures: int = 1):

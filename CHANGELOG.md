@@ -437,6 +437,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **The Shows tab's 3D preview follows the output again after Auto mode.**
   It stood still from Auto's start until the next PLAY.
 
+- **LED bars keep their colour when a dimmer block ends before the colour
+  block.** On bars without a master dimmer the colour stayed scaled by the
+  dimmer effect's last frame: black after a strobe, a frozen gradient after
+  a waterfall, and different after a seek.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
