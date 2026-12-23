@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import DimmerBlock
+from timeline_ui.slider_link import link_slider
 
 
 class DimmerBlockDialog(QDialog):
@@ -165,12 +166,7 @@ class DimmerBlockDialog(QDialog):
         self.strobe_spinbox.setRange(0.0, 20.0)
         self.strobe_spinbox.setSingleStep(0.5)
         self.strobe_spinbox.setSuffix(" Hz")
-        self.strobe_slider.valueChanged.connect(
-            lambda v: self.strobe_spinbox.setValue(v / 10.0)
-        )
-        self.strobe_spinbox.valueChanged.connect(
-            lambda v: self.strobe_slider.setValue(int(v * 10))
-        )
+        link_slider(self.strobe_slider, self.strobe_spinbox, 10)
         strobe_widget.addWidget(self.strobe_slider, 1)
         strobe_widget.addWidget(self.strobe_spinbox)
         strobe_layout.addRow(QCoreApplication.translate("DimmerBlockDialog", "Speed:"), strobe_widget)
@@ -256,7 +252,7 @@ class DimmerBlockDialog(QDialog):
         self.strobe_slider.setEnabled(enabled)
         self.strobe_spinbox.setEnabled(enabled)
         if not enabled:
-            self.strobe_slider.setValue(0)
+            self.strobe_spinbox.setValue(0)
 
     def load_current_values(self):
         """Load current block values into the dialog."""

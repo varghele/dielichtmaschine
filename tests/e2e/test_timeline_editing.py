@@ -1,5 +1,5 @@
 """Editing effects on the Shows tab with the mouse and the keyboard, in the
-real MainWindow (code review 2026-12: #46, #47, #51 to #54)."""
+real MainWindow (code review 2026-12: #46, #47, #51 to #55)."""
 from __future__ import annotations
 
 from dataclasses import asdict, fields, replace
@@ -520,3 +520,88 @@ class TestSaveAsRiff:
         assert "palette_role" not in riff["colour_blocks"][0]
         assert not [key for key in riff["movement_blocks"][0]
                     if key.startswith("target_")]
+
+
+class TestFractionsInTheBlockDialogs:
+    """#55: a value between two steps of the slider can be typed and is
+    kept."""
+
+    DIALOGS = {"dimmer": "DimmerBlockDialog",
+               "movement": "MovementBlockDialog",
+               "special": "SpecialBlockDialog"}
+
+    # sublane, block field, widget name, typed value, step of the slider
+    # beside it, slider position to drag to, value there; what to switch on
+    FIELDS = [
+        ("movement", "phase_offset_degrees", "phase", 22.5, 22, 90, 90.0,
+         "phase_enabled_checkbox"),
+        ("movement", "pan", "pan", 100.5, 100, 90, 90.0, None),
+        ("movement", "tilt", "tilt", 100.5, 100, 90, 90.0, None),
+        ("movement", "pan_amplitude", "pan_amplitude", 2.3, 23, 90, 9.0,
+         None),
+        ("movement", "tilt_amplitude", "tilt_amplitude", 2.3, 23, 90, 9.0,
+         None),
+        ("dimmer", "strobe_speed", "strobe", 2.25, 22, 90, 9.0,
+         "strobe_enabled"),
+        ("special", "gobo_rotation", "gobo_rotation", -22.5, -22, 90, 90.0,
+         None),
+        ("special", "prism_rotation", "prism_rotation", 22.5, 22, 90, 90.0,
+         "prism_enabled"),
+    ]
+
+    @pytest.fixture(params=FIELDS, ids=lambda field: field[1])
+    def field(self, request):
+        return request.param
+
+    def _edit(self, effect, dialogs, sublane, change):
+        def ok(dialog):
+            change(dialog)
+            dialog.ok_button.click()
+            return dialog.result()
+        dialogs.on(self.DIALOGS[sublane], ok)
+        effect.open_sublane_dialog(sublane, sub_block(effect, sublane))
+
+    def test_typed_reopened_and_dragged(self, effect, dialogs, field):
+        sublane, attribute, name, typed, step, position, dragged, switch = \
+            field
+
+        def stored():
+            return getattr(sub_block(effect, sublane), attribute)
+
+        def type_it(dialog):
+            if switch:
+                getattr(dialog, switch).setChecked(True)
+            spinbox = getattr(dialog, f"{name}_spinbox")
+            spinbox.setValue(typed)
+            assert spinbox.value() == typed
+            assert getattr(dialog, f"{name}_slider").value() == step
+        self._edit(effect, dialogs, sublane, type_it)
+        assert stored() == typed
+
+        self._edit(effect, dialogs, sublane, lambda dialog: None)
+        assert stored() == typed
+
+        self._edit(effect, dialogs, sublane, lambda dialog: getattr(
+            dialog, f"{name}_slider").setValue(position))
+        assert stored() == dragged
+
+    @pytest.mark.parametrize("sublane, switch, name, value", [
+        ("dimmer", "strobe_enabled", "strobe", 0.05),
+        ("special", "prism_enabled", "prism_rotation", 0.5)])
+    def test_switching_off_clears_a_value_below_one_step(
+            self, effect, dialogs, sublane, switch, name, value):
+        def change(dialog):
+            getattr(dialog, switch).setChecked(True)
+            getattr(dialog, f"{name}_spinbox").setValue(value)
+            getattr(dialog, switch).setChecked(False)
+            assert getattr(dialog, f"{name}_spinbox").value() == 0
+        self._edit(effect, dialogs, sublane, change)
+
+    def test_the_preview_shows_the_typed_position(self, effect, dialogs):
+        def change(dialog):
+            dialog.pan_spinbox.setValue(100.0)
+            dialog.pan_spinbox.setValue(100.5)
+            dialog.pan_amplitude_spinbox.setValue(20.5)
+            preview = dialog.pan_tilt_widget
+            assert (preview._pan, preview._pan_amplitude) == (100.5, 20.5)
+        self._edit(effect, dialogs, "movement", change)

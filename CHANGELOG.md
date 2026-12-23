@@ -598,7 +598,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   its dimmer blocks, the palette role of its colours, and the mark, plane or
   point its movements aim at. Riffs saved before play as they did; save them
   again to add what is missing. In a project without the mark or plane, a
-  movement uses its stored pan and tilt.
+  movement uses its stored point, or its pan and tilt.
+
+- **Fractions can be typed in the effect dialogs.** 22.5 degrees of phase
+  offset jumped back to 22 and a strobe of 2.25 Hz to 2.2 Hz. The same was
+  wrong for pan, tilt and the gobo and prism rotation; the rotations also lost
+  their fraction when the dialog was opened again. The movement preview follows
+  the typed value.
 
 ### Removed
 

@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import SpecialBlock
+from timeline_ui.slider_link import link_slider
 
 
 class SpecialBlockDialog(QDialog):
@@ -71,12 +72,7 @@ class SpecialBlockDialog(QDialog):
         self.gobo_rotation_spinbox = QDoubleSpinBox()
         self.gobo_rotation_spinbox.setRange(-255, 255)
         self.gobo_rotation_spinbox.setDecimals(1)
-        self.gobo_rotation_slider.valueChanged.connect(
-            lambda v: self.gobo_rotation_spinbox.setValue(v)
-        )
-        self.gobo_rotation_spinbox.valueChanged.connect(
-            lambda v: self.gobo_rotation_slider.setValue(int(v))
-        )
+        link_slider(self.gobo_rotation_slider, self.gobo_rotation_spinbox)
         rotation_row.addWidget(self.gobo_rotation_slider, 1)
         rotation_row.addWidget(self.gobo_rotation_spinbox)
         gobo_layout.addRow(QCoreApplication.translate("SpecialBlockDialog", "Rotation:"), rotation_row)
@@ -150,12 +146,7 @@ class SpecialBlockDialog(QDialog):
         self.prism_rotation_spinbox = QDoubleSpinBox()
         self.prism_rotation_spinbox.setRange(-255, 255)
         self.prism_rotation_spinbox.setDecimals(1)
-        self.prism_rotation_slider.valueChanged.connect(
-            lambda v: self.prism_rotation_spinbox.setValue(v)
-        )
-        self.prism_rotation_spinbox.valueChanged.connect(
-            lambda v: self.prism_rotation_slider.setValue(int(v))
-        )
+        link_slider(self.prism_rotation_slider, self.prism_rotation_spinbox)
         prism_rotation_row.addWidget(self.prism_rotation_slider, 1)
         prism_rotation_row.addWidget(self.prism_rotation_spinbox)
         prism_layout.addRow(QCoreApplication.translate("SpecialBlockDialog", "Rotation:"), prism_rotation_row)
@@ -208,7 +199,7 @@ class SpecialBlockDialog(QDialog):
         self.prism_rotation_slider.setEnabled(enabled)
         self.prism_rotation_spinbox.setEnabled(enabled)
         if not enabled:
-            self.prism_rotation_slider.setValue(0)
+            self.prism_rotation_spinbox.setValue(0)
 
     def load_current_values(self):
         """Load current block values into the dialog."""
@@ -222,7 +213,7 @@ class SpecialBlockDialog(QDialog):
         gobo_idx = self.gobo_combo.findData(self.block.gobo_index)
         if gobo_idx >= 0:
             self.gobo_combo.setCurrentIndex(gobo_idx)
-        self.gobo_rotation_slider.setValue(int(self.block.gobo_rotation))
+        self.gobo_rotation_spinbox.setValue(self.block.gobo_rotation)
 
         # Beam
         self.focus_slider.setValue(int(self.block.focus))
@@ -230,7 +221,7 @@ class SpecialBlockDialog(QDialog):
 
         # Prism
         self.prism_enabled.setChecked(self.block.prism_enabled)
-        self.prism_rotation_slider.setValue(int(self.block.prism_rotation))
+        self.prism_rotation_spinbox.setValue(self.block.prism_rotation)
         self._on_prism_toggled(self.block.prism_enabled)
 
     def accept(self):

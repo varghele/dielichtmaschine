@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
 from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QPen, QBrush, QPainterPath
 from config.models import MovementBlock
+from timeline_ui.slider_link import link_slider
 from gui.theme_style import active_tokens, token_color
 
 
@@ -741,22 +742,16 @@ class MovementBlockDialog(QDialog):
     def _connect_signals(self):
         """Connect all widget signals."""
         # Pan/tilt slider/spinbox sync
-        self.pan_slider.valueChanged.connect(lambda v: self.pan_spinbox.setValue(v))
-        self.pan_spinbox.valueChanged.connect(lambda v: self.pan_slider.setValue(int(v)))
-        self.pan_slider.valueChanged.connect(self._on_position_changed)
-
-        self.tilt_slider.valueChanged.connect(lambda v: self.tilt_spinbox.setValue(v))
-        self.tilt_spinbox.valueChanged.connect(lambda v: self.tilt_slider.setValue(int(v)))
-        self.tilt_slider.valueChanged.connect(self._on_position_changed)
+        link_slider(self.pan_slider, self.pan_spinbox)
+        self.pan_spinbox.valueChanged.connect(self._on_position_changed)
+        link_slider(self.tilt_slider, self.tilt_spinbox)
+        self.tilt_spinbox.valueChanged.connect(self._on_position_changed)
 
         # Amplitude slider/spinbox sync
-        self.pan_amplitude_slider.valueChanged.connect(lambda v: self.pan_amplitude_spinbox.setValue(v / 10.0))
-        self.pan_amplitude_spinbox.valueChanged.connect(lambda v: self.pan_amplitude_slider.setValue(int(v * 10)))
-        self.pan_amplitude_slider.valueChanged.connect(self._on_effect_params_changed)
-
-        self.tilt_amplitude_slider.valueChanged.connect(lambda v: self.tilt_amplitude_spinbox.setValue(v / 10.0))
-        self.tilt_amplitude_spinbox.valueChanged.connect(lambda v: self.tilt_amplitude_slider.setValue(int(v * 10)))
-        self.tilt_amplitude_slider.valueChanged.connect(self._on_effect_params_changed)
+        link_slider(self.pan_amplitude_slider, self.pan_amplitude_spinbox, 10)
+        self.pan_amplitude_spinbox.valueChanged.connect(self._on_effect_params_changed)
+        link_slider(self.tilt_amplitude_slider, self.tilt_amplitude_spinbox, 10)
+        self.tilt_amplitude_spinbox.valueChanged.connect(self._on_effect_params_changed)
 
         # Bounds spinbox changes
         self.pan_min_spinbox.valueChanged.connect(self._on_effect_params_changed)
@@ -765,8 +760,7 @@ class MovementBlockDialog(QDialog):
         self.tilt_max_spinbox.valueChanged.connect(self._on_effect_params_changed)
 
         # Phase slider/spinbox sync
-        self.phase_slider.valueChanged.connect(lambda v: self.phase_spinbox.setValue(v))
-        self.phase_spinbox.valueChanged.connect(lambda v: self.phase_slider.setValue(int(v)))
+        link_slider(self.phase_slider, self.phase_spinbox)
         self.phase_enabled_checkbox.toggled.connect(self._on_phase_enabled_changed)
 
         # Speed slider/spinbox sync

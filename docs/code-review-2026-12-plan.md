@@ -87,6 +87,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #52 done, `fix(timeline): copied effects are pasted into the lane they came from`. The clipboard holds the lane itself; its name and place among lanes of that name count after a reload or in another song. Ctrl+V bypassed the undo stack; both paste paths share one helper now. Tests: `tests/e2e/test_timeline_editing.py::TestPasteLane`.
 - 2026-12-23: #53 done, `fix(timeline): OK in the colour dialog keeps what was not changed`. The dialog's fixtures come from all targets of the lane (`resolve_targets_unique`), and `accept` writes only the differences to what it showed on opening. The four block dialogs flip the morph provenance only when the block changed. Tests: `tests/e2e/test_timeline_editing.py::TestColourDialog`.
 - 2026-12-23: #54 done, `fix(riffs): Save as Riff keeps every setting of the blocks`. Beyond the four dimmer fields: `palette_role` and the three movement targets; special blocks were complete. New keys are written only when set, so existing riff files stay the same. Tests: `tests/e2e/test_timeline_editing.py::TestSaveAsRiff`, which compares all dataclass fields, so a new field that riffs drop fails there.
+- 2026-12-23: #55 done, `fix(timeline): the effect dialogs keep typed fractions`. One helper, `timeline_ui/slider_link.py::link_slider`, links every slider with a decimal field; the slider no longer writes its rounded step back. Tests: `tests/e2e/test_timeline_editing.py::TestFractionsInTheBlockDialogs`.
 
 ## high (20)
 
