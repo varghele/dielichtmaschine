@@ -1840,6 +1840,12 @@ class ShowsTab(BaseTab):
             lane.light_blocks = lane_data.light_blocks
             self._add_lane_widget(lane)
 
+        if replace:
+            # The undo history belongs to the lanes that are gone.
+            undo_stack = self._get_undo_stack()
+            if undo_stack is not None:
+                undo_stack.clear()
+
         # Update ArtNet controller
         if self.artnet_controller:
             self.artnet_controller.set_light_lanes(

@@ -311,6 +311,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   good: undo had nothing to restore. The deleted effect also stayed selected,
   and the next click on the timeline reported an error.
 
+- **Undo and redo keep working after a lane was removed and brought back.**
+  Undoing or redoing an effect edit on such a lane reported an error and left
+  the timeline showing something else than what plays and is saved. Undoing a
+  paste also always removes the pasted copy now, never the original it was
+  pasted onto. When Autogen replaces the lanes of the open song, the undo
+  history ends there, because it belongs to the lanes that are gone; appending
+  keeps it.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
