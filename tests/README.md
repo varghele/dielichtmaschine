@@ -97,6 +97,16 @@ QLC_REGEN_GOLDENS=1 python -m pytest tests/visual/test_golden_screenshots.py
 # review the changed PNGs, then commit them
 ```
 
+There is no Windows desk any more, so the win32 goldens come from the
+Windows CI runner: when a comparison fails there, the Tests workflow
+renders the whole set anew and uploads it as `win32-goldens` (kept 14
+days), with the differences next to it. Fetch it, look at every changed
+picture, copy the intended ones over and commit them:
+
+```bash
+gh run download <run id> -n win32-goldens -D <empty directory>
+```
+
 Caveat: the offscreen platform on Windows has no font database - text
 renders as fallback boxes. Goldens therefore pin layout, geometry, and
 colors, not glyph shapes, and are per-platform. For a true-font look at
@@ -119,7 +129,7 @@ The Windows CI runner has no GL 3.3 driver, so the real-GL tests (and
 the GDTF mesh golden among them) skip there and stay a desk check; the
 Qt-raster goldens all compare. Install the same way on the desk before
 regenerating goldens. Bumping a
-pin is a pixel change: regenerate the win32 goldens on Windows with the
+pin is a pixel change: take the win32 goldens from the Windows CI run with the
 new versions and commit both together. `tests/unit/test_repo_infra.py`
 (`TestQtGlConstraints`) checks the file pins with `==`, covers exactly
 that stack, and is used by every workflow install.

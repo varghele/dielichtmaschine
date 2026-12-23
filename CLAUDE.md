@@ -3,7 +3,8 @@
 Working notes for Claude Code sessions on this repo. The user is
 varghele; Die Lichtmaschine (formerly QLC+ Show Creator) is their
 hobby project - standalone visual light-show authoring with native
-ArtNet playback, PyQt6 + ModernGL, developed primarily on Windows.
+ArtNet playback, PyQt6 + ModernGL, developed on Linux (no Windows PC since
+December 2026; Windows is covered by CI).
 
 ## Working agreements
 
@@ -115,8 +116,8 @@ LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
 Ground rules for fix and cleanup work (from v1.5.5, still in force):
-no rendered-pixel changes from Linux (win32 goldens only regenerate on
-Windows), and every export hash change is named in the CHANGELOG.
+no unintended rendered-pixel changes; win32 goldens come from the Windows
+CI run (`win32-goldens` artifact, tests/README.md), never from Linux; and every export hash change is named in the CHANGELOG.
 
 History: the dated session notes (July to November 2026) were
 condensed into the facts below on 2026-11-21; the full log is
