@@ -238,21 +238,3 @@ mod tests {
     }
     include!("expected.in");
 }
-#[cfg(test)]
-mod speed {
-    use super::*;
-    #[test]
-    #[ignore]
-    fn speed() {
-        let t = std::time::Instant::now();
-        let mut x = 0.0;
-        for i in 0..2000u32 { x += first_random(&[i; 8])[3]; }
-        println!("eight {:?}", t.elapsed() / 2000);
-        let t = std::time::Instant::now();
-        for i in 0..2000 { x += Twister::new(i).next() as f64; }
-        println!("one {:?}", t.elapsed() / 2000);
-        let t = std::time::Instant::now();
-        for i in 0..2000 { x += md5_head(format!("abc_seg{i}_4").as_bytes()) as f64; }
-        println!("md5 {:?} {x}", t.elapsed() / 2000);
-    }
-}
