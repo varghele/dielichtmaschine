@@ -67,7 +67,7 @@ SWING_PERCENT_STEPS = (0, 25, 50, 75, 100)
 
 class TimelineChaseTransport:
     """The SetlistTimecodeRunner's view of the timeline transport
-    (docs/ltc-plan.md phase 3): load/play/seek/stop/position over a
+    (docs/ltc-plan.md phase 3): load/play/seek/stop/state over a
     ShowsTab. All calls run on the UI thread (the shell's tick timer).
     Stops go straight to _stop_playback so the runner's own stops can
     never trigger the operator-STOP disarm hook."""
@@ -92,6 +92,9 @@ class TimelineChaseTransport:
     def stop(self) -> None:
         if self._tab.is_playing:
             self._tab._stop_playback()
+
+    def is_playing(self) -> bool:
+        return bool(self._tab.is_playing)
 
     def position(self) -> float:
         return self._tab._get_current_position()
@@ -206,6 +209,7 @@ class ShowsTab(BaseTab):
         # (_owns_audio); the Structure tab plays through the same one.
         self.simple_audio_player = None
         self._audio_controls_wired = False
+        self._chase_armed = False   # the LTC desk drives the transport
 
         # ArtNet controller (lazy init)
         self.artnet_controller = None
@@ -1172,7 +1176,9 @@ class ShowsTab(BaseTab):
             return
         try:
             self._is_activating = True
-            if self._config_dirty:
+            # A full reload stops the show; one that runs (chased, or
+            # started from the LIVE tab) only catches up.
+            if self._config_dirty and not self.is_playing:
                 self._config_dirty = False
                 self.update_from_config()
             else:
@@ -2129,6 +2135,7 @@ class ShowsTab(BaseTab):
         """While the LTC chase is armed the desk is the master: Play is
         disabled and the STOP button becomes the one escape hatch - it
         DISARMS (via the shell's ``disarm`` callback) before stopping."""
+        self._chase_armed = armed
         self._chase_disarm = disarm if armed else None
         self.play_btn.setEnabled(not armed)
         self.play_btn.setToolTip(
@@ -2658,8 +2665,10 @@ class ShowsTab(BaseTab):
         self.audio_lane.cleanup()
 
     def on_tab_deactivated(self):
-        """Called when leaving the tab."""
-        self._pause_playback()
+        """Called when leaving the tab. A chased show plays on: the desk
+        is its transport, not this tab."""
+        if not self._chase_armed:
+            self._pause_playback()
         self.save_to_config()
 
     # === Selection/Rubber-Band Methods ===

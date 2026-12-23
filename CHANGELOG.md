@@ -286,6 +286,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Playback now runs on in silence, without a jump, to the end of the song,
   on the Shows and the Structure tab; pausing, seeking and starting after
   the end of the audio work too.
+- **A show that follows timecode keeps running when you leave the Shows
+  tab.** Switching to LIVE or any other tab paused the chased show, and it
+  stayed paused until the next song. If the song stops for another reason
+  while timecode is coming in (another song was picked, or it ran out during a
+  signal loss and the desk rolls it again), the chase starts it again at the
+  right place. STOP still disarms the chase.
 
 ### Removed
 

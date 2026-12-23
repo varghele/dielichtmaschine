@@ -43,6 +43,9 @@ class FakeTransport:
     def position(self):
         return self._position
 
+    def is_playing(self):
+        return self.playing
+
 
 def smpte_entry(song, timecode):
     return SetlistEntry(song=song,
@@ -172,6 +175,46 @@ class TestTransportPolicy:
         runner.setlist.entries.append(smpte_entry("Ballad", "01:10:00:00"))
         runner.rebuild()
         assert len(runner.windows) == 2
+
+
+class TestResume:
+    """A chased song that something else stopped (#20, review 2026-12)."""
+
+    def test_stopped_song_is_loaded_and_started_again(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3660.0)
+        transport.stop()
+        transport.calls.clear()
+        runner.update(3661.0)
+        assert transport.calls == [("load", "Opener"), ("play", 61.0)]
+        runner.update(3661.05)                      # once is enough
+        assert len(transport.calls) == 2
+
+    def test_stays_stopped_without_signal(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3660.0)
+        transport.stop()
+        transport.calls.clear()
+        runner.update(None)
+        assert transport.calls == []
+
+    def test_desk_rolls_the_song_again_after_it_ran_out(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3660.0)
+        runner.update(None)                         # signal loss
+        transport.stop()                            # ran out on its own
+        runner.update(3605.0)
+        assert transport.playing
+        assert transport.position() == pytest.approx(5.0)
+
+    def test_finishing_a_little_early_is_no_reason_to_start_again(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3779.0)
+        transport.stop()                            # 0.1 s ahead: done
+        transport.calls.clear()
+        runner.update(3779.9)
+        runner.update(3779.99)
+        assert transport.calls == []
 
 
 class TestEndToEndWithRealChase:
