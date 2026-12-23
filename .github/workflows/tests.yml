@@ -125,7 +125,28 @@ jobs:
         # shift pixels. GL tests skip when the runner has no GL 3.3.
         # -rs lists every skip reason, so a golden that silently skipped
         # instead of comparing shows in the log.
+        id: visual
         run: python -m pytest tests/visual -q -rs
+
+      # This runner is where the win32 goldens come from (there is no
+      # Windows desk any more): when a comparison fails, it renders the
+      # whole set anew. Download it, look at every changed picture and
+      # commit the intended ones (tests/README.md).
+      - name: Render the goldens anew
+        if: failure() && steps.visual.outcome == 'failure'
+        env:
+          QLC_REGEN_GOLDENS: "1"
+        run: python -m pytest tests/visual -q
+
+      - name: Upload the new goldens and the differences
+        if: failure() && steps.visual.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: win32-goldens
+          path: |
+            tests/visual/goldens/win32/
+            tests/visual/failures/
+          retention-days: 14
 
   # tests/integration (sockets/devices) stays out of CI on purpose -
   # it is written for machines with the real test rig attached.
