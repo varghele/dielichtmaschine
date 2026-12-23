@@ -1,0 +1,270 @@
+"""What reaches the wire when the rig, the project or the other producer
+changes while DMX output exists (code review 2026-12: #17, #18, #21,
+#23, #58). Driven through the real MainWindow and its real 44 Hz loop;
+only the socket is replaced, by one that remembers the last frame each
+node holds, as a real node does.
+"""
+from __future__ import annotations
+
+import time
+
+import pytest
+from PyQt6.QtWidgets import QApplication
+
+from config.models import (ColourBlock, Configuration, DimmerBlock, Fixture,
+                           FixtureGroup, FixtureMode, LightBlock, LightLane,
+                           Setlist, SetlistEntry, Universe)
+from tests.e2e.conftest import (MH_MFR, MH_MODE_8CH, MH_MODEL, PAR_MFR,
+                                PAR_MODE_6CH, PAR_MODEL, TAB_FIXTURES,
+                                TAB_SHOWS, goto_tab)
+from tests.e2e.test_project_file_safety import make_song
+
+TAB_LIVE = 6
+MIRROR = "127.0.0.1"
+LEVEL = 200      # the songs' dimmer level: neither off nor the idle floor
+
+
+class Wire:
+    """Every node's last frame, by (ip, ArtNet universe)."""
+
+    def __init__(self):
+        self.held = {}
+        self.frames = 0
+        self.seen = []
+
+    def sender(self, target_ip="255.255.255.255", target_port=6454):
+        return _Sender(self, target_ip)
+
+    def lit(self):
+        """(ip, universe, 1-based address) of every channel above 0."""
+        return {(ip, u, ch + 1)
+                for (ip, u), data in list(self.held.items())
+                for ch, value in enumerate(data) if value and ip != MIRROR}
+
+    def value(self, address, universe=0, ip="255.255.255.255"):
+        return self.held.get((ip, universe), bytes(512))[address - 1]
+
+
+class _Sender:
+    def __init__(self, wire, target_ip):
+        self.wire, self.target_ip = wire, target_ip
+
+    def send_dmx(self, universe, data, force=False):
+        self.wire.held[(self.target_ip, universe)] = bytes(data)
+        self.wire.seen.append((self.target_ip, universe, bytes(data)))
+        if self.target_ip != MIRROR:
+            self.wire.frames += 1
+        return True
+
+    def close(self):
+        pass
+
+
+def wait_for(condition, timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while not condition() and time.monotonic() < deadline:
+        QApplication.processEvents()
+        time.sleep(0.005)
+    return condition()
+
+
+def settle(wire, frames=6):
+    """Let ``frames`` more packets go out (False: nothing is sent)."""
+    target = wire.frames + frames
+    return wait_for(lambda: wire.frames >= target, timeout=0.6)
+
+
+def par(name, address, universe=1, group="Pars"):
+    return Fixture(universe=universe, address=address, manufacturer=PAR_MFR,
+                   model=PAR_MODEL, name=name, groups=[group],
+                   current_mode=PAR_MODE_6CH, type="PAR",
+                   available_modes=[FixtureMode(PAR_MODE_6CH, 6)])
+
+
+def head(name, address, universe=1, group="Pars"):
+    return Fixture(universe=universe, address=address, manufacturer=MH_MFR,
+                   model=MH_MODEL, name=name, groups=[group],
+                   current_mode=MH_MODE_8CH, type="MH",
+                   available_modes=[FixtureMode(MH_MODE_8CH, 8)])
+
+
+def make_config(fixtures, ip=""):
+    """One song whose lane holds "Pars" at LEVEL red for 16 s."""
+    config = Configuration(fixtures=list(fixtures), groups={}, universes={})
+    for fixture in fixtures:
+        for name in fixture.groups:
+            config.groups.setdefault(
+                name, FixtureGroup(name, [])).fixtures.append(fixture)
+        config.universes[fixture.universe] = Universe(
+            id=fixture.universe, name=f"U{fixture.universe}", output={
+                "plugin": "ArtNet", "line": "0", "parameters": {
+                    "ip": ip, "subnet": "0",
+                    "universe": str(fixture.universe - 1)}})
+    song = make_song("Song")
+    block = LightBlock(start_time=0.0, end_time=16.0, effect_name="")
+    block.dimmer_blocks.append(DimmerBlock(0.0, 16.0, intensity=LEVEL))
+    block.colour_blocks.append(ColourBlock(0.0, 16.0, red=255.0))
+    song.timeline_data.lanes = [LightLane(
+        name="Lane", fixture_targets=["Pars"], light_blocks=[block])]
+    config.songs = {"Song": song}
+    config.setlist = Setlist(entries=[SetlistEntry(song="Song")])
+    return config
+
+
+def open_config(window, config):
+    window.config = config
+    window._rebind_tabs_to_config()
+    QApplication.processEvents()
+
+
+@pytest.fixture
+def wire(monkeypatch):
+    wire = Wire()
+    monkeypatch.setattr("utils.artnet.arbiter.ArtNetSender", wire.sender)
+    return wire
+
+
+@pytest.fixture
+def rig(main_window, wire):
+    """One PAR on 1.1, on the Shows tab, OUTPUT at its default (on with
+    the first PLAY)."""
+    open_config(main_window, make_config([par("P1", 1)]))
+    main_window.shows_tab.artnet_enabled = True
+    goto_tab(main_window, TAB_SHOWS)
+    yield main_window
+    if getattr(main_window, "_output_arbiter", None) is not None:
+        main_window._output_arbiter.shutdown()
+
+
+def play(window):
+    window.shows_tab.play_btn.click()
+    assert window.shows_tab.is_playing
+
+
+def output_readout(window):
+    window._update_toolbar_status()
+    return window.artnet_status_indicator.text()
+
+
+@pytest.fixture
+def audio_input(monkeypatch):
+    """An input device that opens, so START runs the real Auto engine."""
+    from audio.ring_buffer import AudioRingBuffer
+
+    class Input:
+        sample_rate, channels = 44100, 1
+
+        def __init__(self, *a, **k):
+            self.ring_buffer = AudioRingBuffer()
+
+        def initialize(self, device_index=None): return True
+        def start(self): return True
+        def stop(self): pass
+        def cleanup(self): pass
+        def is_active(self): return True
+        def raw_peak(self): return 0.0
+        def gain(self): return 1.0
+        def set_gain(self, gain): pass
+    monkeypatch.setattr("gui.tabs.auto_tab.LiveAudioInput", Input)
+
+
+def start_auto(window, ip="10.0.0.9"):
+    tab = window.auto_tab
+    tab.update_from_config()
+    if tab._input_device_combo.count() == 0:
+        tab._input_device_combo.addItem("Input", 0)
+    tab._input_device_combo.setCurrentIndex(0)
+    tab._ip_input.setText(ip)
+    tab._start_btn.click()
+    return tab._is_running
+
+
+class TestAutoAndOutputShareTheLoop:
+    """#18: a producer never stops a loop somebody else still needs."""
+
+    def test_show_plays_after_auto_was_stopped(self, rig, wire, audio_input):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        rig.shows_tab.stop_btn.click()
+        assert start_auto(rig)
+        # The project's own node must not hold the last frame meanwhile.
+        assert wait_for(lambda: wire.value(1) == 0)
+        rig.auto_tab._stop_btn.click()
+
+        assert output_readout(rig) == "ON"
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        assert settle(wire)
+        assert {ip for ip, _u, _a in wire.lit()} == {"255.255.255.255"}
+
+    def test_live_busk_survives_auto_stop(self, rig, wire, audio_input):
+        rig._toggle_artnet()
+        goto_tab(rig, TAB_LIVE)
+        assert start_auto(rig)
+        rig.auto_tab._stop_btn.click()
+        wire.held.clear()
+        rig.live_tab.state.set_selection(["Pars"])
+        rig.live_tab.state.stage_colour("red")
+        assert wait_for(lambda: wire.value(2) == 255)
+
+    def test_auto_alone_stops_the_output_it_started(
+            self, rig, wire, audio_input):
+        assert start_auto(rig)
+        assert output_readout(rig) == "ON"
+        rig.auto_tab._stop_btn.click()
+        assert output_readout(rig) == "OFF"
+        assert not settle(wire)
+        assert not wire.lit()
+
+    def test_output_switched_on_during_a_show_outlives_auto_start_order(
+            self, rig, wire, audio_input):
+        """Auto started the loop, PLAY then switched OUTPUT on."""
+        assert start_auto(rig)
+        rig.shows_tab.show_error = lambda *a: None   # "DMX output busy"
+        play(rig)
+        rig.shows_tab.stop_btn.click()
+        rig.auto_tab._stop_btn.click()
+        assert output_readout(rig) == "ON"
+        assert settle(wire)
+
+    def test_output_button_while_auto_streams(self, rig, wire, audio_input):
+        """OUTPUT off leaves Auto running, says so, and is off once Auto
+        stops; one press then switches it on again."""
+        rig._toggle_artnet()
+        assert start_auto(rig)
+        rig._toggle_artnet()
+        assert output_readout(rig) == "ON"           # Auto still sends
+        assert settle(wire)
+        assert "Auto" in rig.artnet_toggle_btn.toolTip()
+        assert "Auto" in rig.statusBar().currentMessage()
+        rig.auto_tab._stop_btn.click()
+        assert output_readout(rig) == "OFF"
+        assert not settle(wire)
+        rig._toggle_artnet()
+        assert output_readout(rig) == "ON"
+        assert settle(wire)
+
+    def test_refused_auto_start_leaves_the_show_alone(
+            self, rig, wire, audio_input):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        rig.auto_tab.show_error = lambda *a: None
+        wire.seen.clear()
+        previews = len(rig.shows_tab.embedded_visualizer.fed)
+        assert not start_auto(rig)
+        assert settle(wire)
+        sent = [f for f in wire.seen if f[0] != MIRROR]
+        assert {(ip, data[0]) for ip, _u, data in sent} == {
+            ("255.255.255.255", LEVEL)}
+        assert len(rig.shows_tab.embedded_visualizer.fed) > previews
+
+    def test_timeline_preview_is_fed_again_after_auto(
+            self, rig, wire, audio_input):
+        play(rig)
+        rig.shows_tab.stop_btn.click()
+        start_auto(rig)
+        rig.auto_tab._stop_btn.click()
+        play(rig)
+        rig.shows_tab.embedded_visualizer.fed.clear()
+        assert settle(wire)
+        assert rig.shows_tab.embedded_visualizer.fed

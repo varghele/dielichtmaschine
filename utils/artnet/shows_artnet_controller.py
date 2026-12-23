@@ -90,7 +90,9 @@ class ShowsArtNetController(QObject):
         self.artnet_sender = arbiter._sender
 
         self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
-        self.arbiter.set_local_dmx_callback(local_dmx_callback)
+        self._local_dmx_callback = local_dmx_callback
+        if self.arbiter.playback_slot_owner() in (None, SLOT_OWNER):
+            self.arbiter.set_local_dmx_callback(local_dmx_callback)
 
         # Output enabled flag (mirrors arbiter.running).
         self.output_enabled = False
@@ -148,6 +150,7 @@ class ShowsArtNetController(QObject):
         self, callback: Optional[Callable[[int, bytes], None]]
     ) -> None:
         """Update or clear the embedded-visualizer DMX callback."""
+        self._local_dmx_callback = callback
         self.arbiter.set_local_dmx_callback(callback)
 
     def set_target_ip(self, ip: str):
@@ -202,23 +205,20 @@ class ShowsArtNetController(QObject):
         if self._owns_arbiter:
             self.arbiter.set_idle_policy(IDLE_VISIBLE)
         self.output_enabled = True
-        self.arbiter.start()
+        self.arbiter.start(SLOT_OWNER)
         logger.info("ArtNet output enabled")
         return True
 
     def disable_output(self):
-        """Disable output: release the slot (if playing) and stop the
-        loop with one blackout. On a SHARED arbiter the loop is only
-        stopped when no OTHER producer holds the playback slot - never
-        out from under a running Auto mode."""
+        """Disable output: release the slot (if playing) and the loop,
+        which stops with one blackout unless another producer (a
+        running Auto mode) still needs it."""
         self.output_enabled = False
         with self._render_lock:
             self._state = _STOPPED
             self._last_frames = {}
         self.arbiter.release_playback_slot(SLOT_OWNER)
-        if self._owns_arbiter \
-                or self.arbiter.playback_slot_owner() is None:
-            self.arbiter.stop(blackout=True)
+        self.arbiter.release_loop(SLOT_OWNER)
         logger.info("ArtNet output disabled")
 
     def start_playback(self) -> bool:
@@ -232,6 +232,9 @@ class ShowsArtNetController(QObject):
         if not self.arbiter.acquire_playback_slot(self, SLOT_OWNER):
             logger.warning("ArtNet playback refused: Auto mode holds the playback slot")
             return False
+        # The preview of whoever plays gets the frames (Auto feeds its
+        # own while it runs).
+        self.arbiter.set_local_dmx_callback(self._local_dmx_callback)
         with self._render_lock:
             self._state = _PLAYING
         logger.info("ArtNet output started")
@@ -271,18 +274,16 @@ class ShowsArtNetController(QObject):
 
     def cleanup(self):
         """Cleanup resources. A private arbiter is shut down (socket
-        closed); a shared one is released, and stopped only when no
-        OTHER producer still holds the playback slot."""
+        closed); a shared one is released."""
         with self._render_lock:
             self._state = _STOPPED
             self._last_frames = {}
-        was_enabled = self.output_enabled
         self.output_enabled = False
         self.arbiter.release_playback_slot(SLOT_OWNER)
         if self._owns_arbiter:
             self.arbiter.shutdown()
-        elif was_enabled and self.arbiter.playback_slot_owner() is None:
-            self.arbiter.stop(blackout=True)
+        else:
+            self.arbiter.release_loop(SLOT_OWNER)
         logger.info("ShowsArtNet Controller cleaned up")
 
     # -- the arbiter layer contract -----------------------------------------

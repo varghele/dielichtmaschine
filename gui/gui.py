@@ -119,20 +119,18 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # Keep the Home checklist live while the user works.
             if hasattr(self, 'home_screen') and self.home_screen.isVisible():
                 self.home_screen.refresh_checklist(self.config)
-        # OUTPUT (master DMX switch; native ArtNet). ON reflects the
-        # truth on the wire: either the timeline-context enable or any
-        # other producer (Auto) streaming through the shared arbiter.
-        artnet_controller = getattr(self.shows_tab, 'artnet_controller', None)
-        artnet_enabled = getattr(self.shows_tab, 'artnet_enabled', False)
+        # OUTPUT (master DMX switch; native ArtNet). ON is the truth on
+        # the wire: every producer streams through the shared arbiter.
         arbiter = getattr(self, "_output_arbiter", None)
-        streaming = arbiter is not None and arbiter.running
-        if (artnet_controller and artnet_enabled) or streaming:
+        if arbiter is not None and arbiter.running:
             self.artnet_status_indicator.setText(QCoreApplication.translate("MainWindow", "ON"))
             self._set_status(self.artnet_status_indicator, "on")
             self._set_status(self.artnet_toggle_btn, "on")
             self.artnet_status_indicator.setToolTip(
                 QCoreApplication.translate("MainWindow", "DMX output is streaming (native ArtNet)"))
-            self.artnet_toggle_btn.setToolTip(QCoreApplication.translate("MainWindow", "Click to disable DMX output"))
+            self.artnet_toggle_btn.setToolTip(
+                self._auto_streams_text() if self._auto_holds_output()
+                else QCoreApplication.translate("MainWindow", "Click to disable DMX output"))
         else:
             self.artnet_status_indicator.setText(QCoreApplication.translate("MainWindow", "OFF"))
             self._set_status(self.artnet_status_indicator, "off")
@@ -216,10 +214,29 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.apply_shell_icons(name)
 
     def _toggle_artnet(self):
-        """Toggle ArtNet output via shows tab."""
+        """Toggle ArtNet output via shows tab. A running Auto mode
+        keeps the output on whatever OUTPUT says, so a press then only
+        switches OFF (the output ends with Auto) and says why."""
         if hasattr(self.shows_tab, 'toggle_artnet'):
-            self.shows_tab.toggle_artnet()
+            if self._auto_holds_output():
+                if self.shows_tab.output_on():
+                    self.shows_tab.toggle_artnet()
+                self.statusBar().showMessage(self._auto_streams_text(), 6000)
+            else:
+                self.shows_tab.toggle_artnet()
             self._update_toolbar_status()
+
+    def _auto_holds_output(self) -> bool:
+        from auto.dmx_output import SLOT_OWNER
+        arbiter = getattr(self, "_output_arbiter", None)
+        return arbiter is not None \
+            and arbiter.playback_slot_owner() == SLOT_OWNER
+
+    @staticmethod
+    def _auto_streams_text() -> str:
+        return QCoreApplication.translate(
+            "MainWindow", "Auto mode is sending DMX. Stop Auto mode to "
+            "switch the output off.")
 
     def _toggle_tcp(self):
         """The topbar VISUALIZER action. OPEN = start the TCP feed AND
@@ -281,6 +298,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         never enable output."""
         from utils.artnet.arbiter import (
             OutputArbiter, artnet_target_from_config,
+            default_universe_mapping,
         )
         if getattr(self, "_output_arbiter", None) is None:
             from utils.artnet.live_layer import LiveBuskLayer
@@ -383,10 +401,14 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # visualizer receives every frame regardless of the universe
         # IPs (a unicast primary would otherwise starve it, and a
         # broadcast primary is not reliably heard locally on a
-        # multi-homed machine).
-        target = artnet_target_from_config(self.config)
-        self._output_arbiter.set_target_ip(target)
-        self._output_arbiter.set_broadcast_mirror(True)
+        # multi-homed machine). A running Auto mode keeps its own node
+        # and mapping; stopping it calls here again.
+        if not self._auto_holds_output():
+            self._output_arbiter.set_target_ip(
+                artnet_target_from_config(self.config))
+            self._output_arbiter.set_universe_mapping(
+                default_universe_mapping(self.config))
+            self._output_arbiter.set_broadcast_mirror(True)
 
         # Register channel maps from the config directly, so the
         # "fixtures visible" idle floor lights the rig as soon as

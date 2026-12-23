@@ -414,6 +414,52 @@ class TestPlaybackSlot:
         assert arbiter.playback_slot_owner() == "timeline"
 
 
+class TestSharedLoop:
+    """The loop runs while anybody needs it, whoever started it."""
+
+    def _arbiter(self, config):
+        return OutputArbiter(config=config, sender=StubSender())
+
+    @pytest.mark.parametrize("first, second",
+                             [("timeline", "auto"), ("auto", "timeline")])
+    def test_the_last_owner_stops_it(self, arbiter_config, first, second):
+        arbiter = self._arbiter(arbiter_config)
+        arbiter.start(first)
+        arbiter.start(second)
+        arbiter.release_loop(first)
+        assert arbiter.running
+        arbiter.release_loop(second)
+        assert not arbiter.running
+        assert arbiter._sender.sent[-1][1] == bytes(512)
+
+    def test_releasing_what_was_never_started_does_nothing(
+            self, arbiter_config):
+        arbiter = self._arbiter(arbiter_config)
+        arbiter.release_loop("auto")
+        assert arbiter._sender.sent == []
+        arbiter.start("timeline")
+        arbiter.release_loop("auto")
+        assert arbiter.running
+        arbiter.stop(blackout=False)
+
+    def test_a_universe_no_longer_sent_goes_dark(self, arbiter_config):
+        """The node behind the old wire universe holds its last frame."""
+        arbiter = self._arbiter(arbiter_config)
+        arbiter.set_playback_layer(StaticLayer(frame(1, ch0=42)))
+        arbiter.start()
+        try:
+            deadline = time.time() + 2.0
+            while not arbiter._sender.sent and time.time() < deadline:
+                time.sleep(0.005)
+            arbiter.set_universe_mapping({1: 7, 2: 1})
+            time.sleep(0.1)
+        finally:
+            arbiter.stop(blackout=False)
+        last = {u: data for u, data, _ in arbiter._sender.sent}
+        assert last[0] == bytes(512)
+        assert last[7][0] == 42
+
+
 class TestBroadcastMirror:
     def test_mirror_repeats_frames_when_enabled(self, arbiter_config):
         sender = StubSender()

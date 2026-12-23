@@ -78,6 +78,15 @@ def artnet_target_from_config(config) -> str:
     return BROADCAST_IP
 
 
+def default_universe_mapping(config) -> Dict[int, int]:
+    """{config universe id: 0-based ArtNet universe} for every universe
+    the config declares or patches a fixture in."""
+    universes = {int(u) for u in getattr(config, "universes", None) or {}}
+    universes |= {int(f.universe)
+                  for f in getattr(config, "fixtures", None) or []}
+    return {u: u - 1 for u in universes}
+
+
 # set_fixtures_visible() equivalents for the visible floor (values by
 # channel class; colour wheel 0 = open/white, pan/tilt 127 = centered).
 _VISIBLE_FULL = 255
@@ -265,15 +274,10 @@ class OutputArbiter:
             else ArtNetSender(target_ip=target_ip)
         self._tick_interval = 1.0 / float(tick_hz)
 
-        self._universes: set = set()
         # config universe id -> ArtNet universe number (0-based wire).
-        self._universe_mapping: Dict[int, int] = {}
-        if config is not None:
-            for universe_id in getattr(config, "universes", {}).keys():
-                self._universes.add(int(universe_id))
-            for fixture in getattr(config, "fixtures", []) or []:
-                self._universes.add(int(fixture.universe))
-        self._universe_mapping = {u: u - 1 for u in self._universes}
+        self._universe_mapping: Dict[int, int] = \
+            default_universe_mapping(config)
+        self._universes: set = set(self._universe_mapping)
 
         self._playback_layer = None
         self._playback_owner: Optional[str] = None
@@ -299,6 +303,8 @@ class OutputArbiter:
             None
 
         self._thread: Optional[threading.Thread] = None
+        # Who needs the loop (see start/release_loop).
+        self._loop_owners: set = set()
         # One stop event PER RUN: a loop that outlives stop()'s join
         # keeps its own (set) event, so a restart cannot revive it.
         self._stop_event = threading.Event()
@@ -354,13 +360,35 @@ class OutputArbiter:
 
     def set_universe_mapping(self, mapping: Dict[int, int]) -> None:
         """{config universe id: ArtNet universe number} - Auto mode's
-        venue remapping, generalised to every producer."""
+        venue remapping, generalised to every producer. While frames
+        stream, an ArtNet universe that is no longer sent gets one
+        blackout: its node would hold the last frame forever."""
         with self._lock:
+            before = self._wire_universes()
             self._universe_mapping = dict(mapping)
             self._universes |= set(int(u) for u in mapping)
+            retired = before - self._wire_universes()
+        if retired and self.running:
+            self._send_blackout(retired)
+
+    def _wire_universes(self) -> set:
+        """The ArtNet universes the loop sends to."""
+        with self._lock:
+            return {self._universe_mapping.get(u, u - 1)
+                    for u in self._universes}
 
     def set_target_ip(self, ip: str) -> None:
-        self._sender.target_ip = ip
+        """Send to another node. While frames stream, the old node gets
+        one blackout first (it would hold the last frame forever)."""
+        if ip == getattr(self._sender, "target_ip", None):
+            return
+        wire_universes = self._wire_universes()
+        with self._send_lock:
+            if self.running:
+                for wire_universe in wire_universes:
+                    self._sender.send_dmx(wire_universe, bytearray(512),
+                                          force=True)
+            self._sender.target_ip = ip
 
     def set_local_dmx_callback(
             self, callback: Optional[Callable[[int, bytes], None]]) -> None:
@@ -448,12 +476,16 @@ class OutputArbiter:
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
-    def start(self) -> None:
+    def start(self, owner: str = "") -> None:
         """Start the 44 Hz send loop (idempotent). While running, the
         merged frame streams continuously - the floor alone when
         nothing plays, which doubles as the periodic refresh ArtNet
-        receivers expect."""
+        receivers expect.
+
+        The loop is SHARED: each ``owner`` that starts it needs it until
+        its own release_loop(), whoever started it first."""
         with self._lock:
+            self._loop_owners.add(owner)
             if self.running:
                 return
             self._stop_event = threading.Event()
@@ -462,8 +494,21 @@ class OutputArbiter:
                 name="OutputArbiter", daemon=True)
             self._thread.start()
 
+    def release_loop(self, owner: str) -> None:
+        """``owner`` no longer needs the loop. It stops (with one
+        blackout) when nobody else does; releasing what was never
+        started is a no-op."""
+        with self._lock:
+            if owner not in self._loop_owners:
+                return
+            self._loop_owners.discard(owner)
+            if self._loop_owners:
+                return
+        self.stop(blackout=True)
+
     def stop(self, blackout: bool = True) -> None:
-        """Stop the loop; by default send one forced blackout so the
+        """Stop the loop for EVERY owner (teardown; a producer calls
+        release_loop); by default send one forced blackout so the
         rig (and any visualizer) does not hold the last frame.
 
         A loop that does not finish within STOP_JOIN_TIMEOUT is
@@ -473,6 +518,7 @@ class OutputArbiter:
         # No arbiter lock around the join: an overrunning render holds
         # it. (The blackout below still waits for that render to finish,
         # as before; the dropped late frame is what keeps it last.)
+        self._loop_owners = set()
         thread = self._thread
         stop_event = self._stop_event
         stop_event.set()
@@ -533,7 +579,6 @@ class OutputArbiter:
             merged = compose(self._universes, self._floor, frames,
                              self._htp_masks, self._grandmaster, self._dbo,
                              self._gm_masks)
-            mapping = dict(self._universe_mapping)
             callback = self._local_dmx_callback
             mirror = self._mirror_sender if self._mirror_enabled else None
             fixture_maps = dict(self._fixture_maps)
@@ -547,6 +592,9 @@ class OutputArbiter:
         with self._send_lock:
             if stop_event is not None and stop_event.is_set():
                 return merged   # stopped mid-render: never after blackout
+            # Read here, not above: a universe retired while this frame
+            # rendered must not be lit again after its blackout.
+            mapping = self._universe_mapping
             for universe in sorted(merged):
                 wire_universe = mapping.get(universe, universe - 1)
                 self._sender.send_dmx(wire_universe, hw[universe],
@@ -619,16 +667,18 @@ class OutputArbiter:
                 "universe_mapping": dict(self._universe_mapping),
             }
 
-    def _send_blackout(self) -> None:
+    def _send_blackout(self, wire_universes=None) -> None:
+        """One zero frame to ``wire_universes`` (default: all)."""
         with self._lock:
-            mapping = dict(self._universe_mapping)
+            if wire_universes is None:
+                wire_universes = self._wire_universes()
             # The mirror gets the blackout even when currently disabled:
             # a viewer would otherwise hold the last mirrored frame if
             # mirroring was toggled off mid-show (kept from Auto mode).
             mirror = self._mirror_sender
         blackout = bytearray(512)
         with self._send_lock:
-            for wire_universe in mapping.values():
+            for wire_universe in wire_universes:
                 try:
                     self._sender.send_dmx(wire_universe, blackout,
                                           force=True)

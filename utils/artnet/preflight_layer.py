@@ -86,7 +86,6 @@ class PreflightRigLayer:
         self._focus: Optional[int] = None
         self._zoom: Optional[int] = None
         self._arbiter = None
-        self._started_loop = False
 
     def set_fixture_maps(self, fixture_maps) -> None:
         self._fixture_maps = dict(fixture_maps)
@@ -102,24 +101,19 @@ class PreflightRigLayer:
         if not arbiter.acquire_playback_slot(self, SLOT_OWNER):
             return False
         self._arbiter = arbiter
-        # Remember whether WE started the loop: detach must never stop
-        # a loop another producer (OUTPUT switch, busk) streams through.
-        self._started_loop = not arbiter.running
-        arbiter.start()
+        arbiter.start(SLOT_OWNER)
         return True
 
     def detach(self) -> None:
-        """Release the slot; stop the loop only if this layer started
-        it (idempotent)."""
+        """Release the slot and the loop, which keeps streaming while
+        another producer (OUTPUT switch, busk) needs it (idempotent)."""
         arbiter = self._arbiter
         if arbiter is None:
             return
         self._arbiter = None
         self.disarm()
         arbiter.release_playback_slot(SLOT_OWNER)
-        if self._started_loop and arbiter.playback_slot_owner() is None:
-            arbiter.stop(blackout=True)
-        self._started_loop = False
+        arbiter.release_loop(SLOT_OWNER)
 
     # -- item state ----------------------------------------------------------
 

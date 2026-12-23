@@ -2408,10 +2408,12 @@ class ShowsTab(BaseTab):
         runs, so flipping the flag made the first OUTPUT press a no-op
         "disable" and demanded a double press - the same stale-flag
         disease toggle_tcp was cured of."""
-        active = (self.artnet_controller is not None
-                  and getattr(self.artnet_controller, "output_enabled",
-                              False))
-        self._on_artnet_toggle(not active)
+        self._on_artnet_toggle(not self.output_on())
+
+    def output_on(self) -> bool:
+        """Whether the OUTPUT switch is on (not whether DMX streams: a
+        running Auto mode streams without it)."""
+        return bool(getattr(self.artnet_controller, "output_enabled", False))
 
     def toggle_tcp(self):
         """Toggle TCP server on/off. Called from MainWindow toolbar.

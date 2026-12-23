@@ -256,8 +256,8 @@ misreporting state, so a green suite does not mean a working surface.
 - ONE `OutputArbiter` (`utils/artnet/arbiter.py`) owns the one
   ArtNetSender and a 44 Hz pull loop; layers carry channel CLAIM masks.
   The playback slot is EXCLUSIVE (timeline XOR Auto, contended at PLAY
-  time; a second producer is refused, and a producer that never held
-  the slot must never stop the shared loop). The SHELL owns policy on
+  time; a second producer is refused). The loop has OWNERS: a producer
+  calls `start(OWNER)` / `release_loop(OWNER)`, never `stop()`. The SHELL owns policy on
   the shared arbiter (`MainWindow.output_arbiter()`), adapters only on
   private ones. Pause layer sits below playback, the Live busk layer on
   top; Live composites write `state.intensities` + `state.shapes`

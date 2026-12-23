@@ -2130,6 +2130,11 @@ class AutoTab(BaseTab):
         if self._dmx_controller:
             self._dmx_controller.stop()
             self._dmx_controller = None
+            # Auto sent to its own node: hand the shared output back to
+            # the project's (a no-op when it stopped with Auto).
+            window = self.window()
+            if hasattr(window, "output_arbiter"):
+                window.output_arbiter()
 
         if self._bridge:
             self._bridge.stop()

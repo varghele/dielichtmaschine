@@ -242,6 +242,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Rendered videos have sound again for every song.** The render looked for
   bundled audio only in the last import or export folder and otherwise made
   a silent video.
+- **Stopping Auto mode no longer kills the DMX output.** With OUTPUT on, the
+  next show (or live busking) sent nothing to the rig while the button still
+  read ON, and it took two clicks to recover. The output now runs until
+  nobody needs it, goes back to the project's own Art-Net node and universe
+  numbers after Auto, and the button always shows what is really sent. While
+  Auto runs, pressing OUTPUT says that Auto is sending; the output then ends
+  with Auto. A refused Auto start no longer redirects the running show, and
+  a node or universe the output moves away from goes dark instead of holding
+  its last look.
 
 ### Removed
 
