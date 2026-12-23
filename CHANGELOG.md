@@ -200,6 +200,19 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   project, so the earlier song played the wrong audio. The second file is
   now stored as `mix-2.wav`, in the Shows and the Structure tab. A file
   that is already in the project is reused instead of copied again.
+- **Changes made on the Structure tab are no longer reverted by the next
+  save.** The Shows tab keeps its own copy of the open song and wrote it
+  back on every save and tab change, which wiped audio loaded (or lanes
+  generated) on the Structure tab. It now writes only what was edited there
+  and picks up what changed elsewhere; edits, and where possible the undo
+  history, are kept.
+- **A missing audio file no longer costs the song its audio reference.**
+  Opening a project without its `audiofiles` folder (or with the drive
+  unplugged) and saving it erased the open song's audio for good. The
+  reference now stays, so the song plays again once the file is back.
+- **Save As takes the audio files along.** Songs refer to their audio by
+  name inside the project's `audiofiles` folder; saving into another folder
+  now copies the files there.
 
 ### Removed
 

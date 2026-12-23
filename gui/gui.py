@@ -1273,6 +1273,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 self.config_path = app_identity.ensure_project_ext(file_path)
 
             # Save configuration
+            self._carry_audio_bundle(self.config_path)
             self.config.save(self.config_path)
             self._clear_autosave()
             self._record_recent_config(self.config_path)
@@ -1290,6 +1291,36 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 QCoreApplication.translate("MainWindow", "Failed to save configuration: {0}").format(str(e))
             )
             logger.exception(f"Error saving configuration: {e}")
+
+    def _carry_audio_bundle(self, new_path: str) -> None:
+        """Before a save into another folder: songs name their audio by
+        basename, looked up next to the project file, so the files have
+        to come along."""
+        from utils import user_warnings
+        from utils.audio_bundle import bundle_audio_file
+        old_dir = self.config.audio_bundle_dir()
+        new_folder = os.path.dirname(os.path.abspath(new_path))
+        old_file = getattr(self.config, "_loaded_from", None)
+        if not old_dir or (old_file
+                           and os.path.dirname(old_file) == new_folder):
+            return
+        new_dir = os.path.join(new_folder, "audiofiles")
+        for song in self.config.songs.values():
+            reference = song.timeline_data.audio_file_path \
+                if song.timeline_data else None
+            if not reference or os.path.isabs(reference):
+                continue
+            source = os.path.join(old_dir, reference)
+            if not os.path.exists(source):
+                continue
+            try:
+                os.makedirs(new_dir, exist_ok=True)
+                song.timeline_data.audio_file_path = bundle_audio_file(
+                    source, new_dir)
+            except OSError as e:
+                user_warnings.warn(
+                    f"Audio file could not be copied along to the new "
+                    f"project folder: {source}: {e}", category="audio")
 
     def _record_recent_config(self, path: str) -> None:
         """Track a config for the Home screen recents and refresh it
@@ -1355,6 +1386,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.config_path = app_identity.ensure_project_ext(file_path)
 
             # Save configuration
+            self._carry_audio_bundle(self.config_path)
             self.config.save(self.config_path)
             self._clear_autosave()
             self._record_recent_config(self.config_path)

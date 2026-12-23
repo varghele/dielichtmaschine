@@ -2702,6 +2702,22 @@ class StructureTab(BaseTab):
             return shows_tab
         return None
 
+    def _sync_shows_tab(self):
+        """The song was written to: let the Shows tab, which holds its
+        own copy of the open song, catch up."""
+        delegate = self._shows_tab_delegate()
+        if delegate is not None and hasattr(delegate, "sync_from_config"):
+            delegate.sync_from_config()
+
+    def _store_audio_reference(self, stored: str):
+        """Write the open song's audio reference. Every finished decode
+        lands here, also of a song that was merely opened."""
+        if self.current_show.timeline_data is None:
+            self.current_show.timeline_data = TimelineData()
+        if self.current_show.timeline_data.audio_file_path != stored:
+            self.current_show.timeline_data.audio_file_path = stored
+            self._sync_shows_tab()
+
     def _autogen_running(self) -> bool:
         """A run is in flight: its worker is still running, or its
         result is queued but not handled yet."""
@@ -2850,8 +2866,14 @@ class StructureTab(BaseTab):
             lane.fixture_targets = lane_data.fixture_targets
             lane.light_blocks = lane_data.light_blocks
             new_lanes.append(lane)
+        # Edits still pending on the Shows tab go in first, so that they
+        # are what gets replaced and not what wins later.
+        delegate = self._shows_tab_delegate()
+        if delegate is not None and hasattr(delegate, "save_to_config"):
+            delegate.save_to_config()
         song.timeline_data.lanes = new_lanes
         job.adopt_new_spots()
+        self._sync_shows_tab()
         self._auto_save()
         if is_current:
             self._refresh_inspector()
@@ -3585,9 +3607,7 @@ class StructureTab(BaseTab):
                 "Save the config to bundle audio under "
                 "<config_dir>/audiofiles/ on the next audio load.")
             )
-            if self.current_show.timeline_data is None:
-                self.current_show.timeline_data = TimelineData()
-            self.current_show.timeline_data.audio_file_path = os.path.abspath(file_path)
+            self._store_audio_reference(os.path.abspath(file_path))
             self._auto_save()
             return
 
@@ -3599,9 +3619,7 @@ class StructureTab(BaseTab):
             self.audio_lane.file_path_edit.setToolTip(dest_path)
 
             # Store just the filename in timeline_data
-            if self.current_show.timeline_data is None:
-                self.current_show.timeline_data = TimelineData()
-            self.current_show.timeline_data.audio_file_path = filename
+            self._store_audio_reference(filename)
 
             self._auto_save()
 

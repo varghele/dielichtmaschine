@@ -96,6 +96,29 @@ class TimelineChaseTransport:
         return self._tab._get_current_position()
 
 
+def _lane_state(lanes) -> list:
+    """What the timeline edits of these lanes amount to. Blocks are the
+    objects both the widgets and the config share, so changes inside a
+    block need no copying and the block list counts by identity."""
+    return [((lane.name, tuple(lane.fixture_targets), bool(lane.muted),
+              bool(lane.solo)), list(lane.light_blocks)) for lane in lanes]
+
+
+def _same_lanes(state_a: list, state_b: list) -> bool:
+    return len(state_a) == len(state_b) and all(
+        head_a == head_b and len(blocks_a) == len(blocks_b)
+        and all(x is y for x, y in zip(blocks_a, blocks_b))
+        for (head_a, blocks_a), (head_b, blocks_b) in zip(state_a, state_b))
+
+
+def _same_audio_reference(ref_a, ref_b) -> bool:
+    """A bundled file's absolute path and its basename are one reference."""
+    ref_a, ref_b = ref_a or "", ref_b or ""
+    return ref_a == ref_b or (
+        os.path.basename(ref_a) == os.path.basename(ref_b)
+        and not (os.path.isabs(ref_a) and os.path.isabs(ref_b)))
+
+
 class LiveShowTransport:
     """The LIVE tab's view of the timeline transport: the busk surface
     starts/stops the show it busks over and reads where it is. All
@@ -172,6 +195,14 @@ class ShowsTab(BaseTab):
         self.playhead_position = 0.0
         self._is_activating = False
         self._config_dirty = True
+        # The open song. The tab edits a widget copy of its lanes and
+        # audio; the baselines are both sides as of the last load or
+        # write (rule: save_to_config and sync_from_config).
+        self._loaded_song = None
+        self._widget_lanes_baseline = []
+        self._config_lanes_baseline = []
+        self._lane_audio_baseline = ""
+        self._config_audio_baseline = ""
         # A song load must not start inside another one: the inner lanes
         # and the outer lanes would end up in the same timeline.
         self._loading_song = False
@@ -1131,10 +1162,11 @@ class ShowsTab(BaseTab):
         self.show_combo.blockSignals(False)
 
     def update_from_config(self):
-        """Refresh timeline from configuration."""
+        """Rebuild the timeline from the configuration (unsaved edits are
+        written to their song first, by _load_show)."""
         # Update show combo (setlist order + numbering); keep the
         # selection by data - the display text carries the position.
-        current = self.show_combo.currentData()
+        current = self._loaded_song_name() or self.show_combo.currentData()
         self._populate_show_combo(select=current or "")
 
         # Load current show
@@ -1151,16 +1183,60 @@ class ShowsTab(BaseTab):
                 self._config_dirty = False
                 self.update_from_config()
             else:
-                # Setlist edits on the Structure tab (reorder, add,
-                # remove) don't dirty this tab's timeline data, but they
-                # do change the selector's numbering - refresh it
-                # cheaply, keeping the selected song by data.
-                self._populate_show_combo(
-                    select=self.show_combo.currentData() or "")
+                self.sync_from_config()
             # Lock may have been toggled from the Structure tab.
             self._refresh_lock_ui()
         finally:
             self._is_activating = False
+
+    def sync_from_config(self, select: str = ""):
+        """Catch up with changes made to the songs outside this tab: the
+        one call for everything that writes to them. Pending edits go to
+        their song first; then only what really changed is reloaded, so
+        an unchanged song keeps its widgets, undo history and playback.
+
+        ``select`` opens that song; without it the open song stays open,
+        also under a new name.
+        """
+        self.save_to_config()
+        name = select or self._loaded_song_name() \
+            or self.show_combo.currentData() or ""
+        # Always refreshed: setlist edits change the numbering.
+        self._populate_show_combo(select=name)
+        name = self.show_combo.currentData() or ""
+        song = self.config.songs.get(name)
+        if song is not self._loaded_song:
+            self._load_show(name)
+        elif song is not None:
+            self.current_song_name = name
+            timeline = song.timeline_data or TimelineData()
+            if not _same_lanes(_lane_state(timeline.lanes),
+                               self._config_lanes_baseline):
+                self._load_show(name)
+            elif not _same_audio_reference(timeline.audio_file_path,
+                                           self._config_audio_baseline):
+                self._load_song_audio(song)
+
+    def _loaded_song_name(self) -> str:
+        """The open song's current name in the config; "" when no song is
+        open or it was deleted or replaced. By identity: names change."""
+        return next((name for name, song in self.config.songs.items()
+                     if song is self._loaded_song), "")
+
+    def _remember_lanes(self):
+        """Lane widgets and config agree now."""
+        timeline = self._loaded_song.timeline_data
+        self._widget_lanes_baseline = _lane_state(
+            widget.lane for widget in self.lane_widgets)
+        self._config_lanes_baseline = _lane_state(
+            timeline.lanes if timeline else [])
+
+    def _remember_audio(self, song: Song):
+        """Audio lane and ``song`` agree now (the lane may be empty
+        because the file is missing)."""
+        self._lane_audio_baseline = self.audio_lane.audio_file_path
+        self._config_audio_baseline = \
+            song.timeline_data.audio_file_path if song.timeline_data else ""
 
     def mark_config_dirty(self):
         """Mark that config has changed externally and needs reload on next activation."""
@@ -1191,8 +1267,6 @@ class ShowsTab(BaseTab):
 
     def _on_show_changed(self, show_name: str):
         """Handle show selection change."""
-        if self.current_song_name:
-            self.save_to_config()
         self._load_show(show_name)
         if self.parent() and hasattr(self.parent(), 'on_show_selected'):
             self.parent().on_show_selected(show_name, 'shows')
@@ -1236,9 +1310,11 @@ class ShowsTab(BaseTab):
 
         if self.current_song_name and self.current_song_name in self.config.songs:
             show = self.config.songs[self.current_song_name]
-            if show.timeline_data:
-                show.timeline_data.audio_file_path = stored
-                _audio_logger.info(f"Stored audio reference in show: {stored}")
+            if show.timeline_data is None:
+                show.timeline_data = TimelineData()
+            show.timeline_data.audio_file_path = stored
+            self._remember_audio(show)
+            _audio_logger.info(f"Stored audio reference in show: {stored}")
 
         # Swap the file in the shared player if this tab is driving it
         # (otherwise the next play claims it with the new file).
@@ -1250,11 +1326,13 @@ class ShowsTab(BaseTab):
                 _audio_logger.warning(f"Failed to load audio into the player: {e}", exc_info=True)
 
     def _load_show(self, show_name: str):
-        """Load show into timeline. Requested while a load is running,
-        the song is opened right after it (the last request wins)."""
+        """Load show into timeline, after writing pending edits to the
+        song they were made on. Requested while a load is running, the
+        song is opened right after it (the last request wins)."""
         if self._loading_song:
             self._queued_song = show_name
             return
+        self.save_to_config()
         self._loading_song = True
         try:
             self._build_song(show_name)
@@ -1270,6 +1348,9 @@ class ShowsTab(BaseTab):
         only from _load_show and never pumps events: a key press or wheel
         step handled in here would switch songs on a half-built timeline,
         and saving that empties the song (#41, review 2026-12)."""
+        # No song owns the widgets until they are all built.
+        self._loaded_song = None
+
         # Stop playback
         self._stop_playback()
 
@@ -1309,36 +1390,8 @@ class ShowsTab(BaseTab):
         # after this method, so it cannot hit the half-built layout.
         self._clear_light_lanes()
 
+        self._load_song_audio(show)
         if show.timeline_data:
-            # Load audio file if available, or clear if not
-            if show.timeline_data.audio_file_path:
-                audio_filename = show.timeline_data.audio_file_path
-
-                # Resolve via Configuration.audio_bundle_dir which tries
-                # <config_dir>/audiofiles/ first, then falls back to
-                # <shows_directory>/audiofiles/ for legacy configs. Same
-                # helper the Structure tab uses, so audio resolution is
-                # consistent across tabs.
-                bundle_dir = self.config.audio_bundle_dir()
-                audio_path = resolve_audio_file(audio_filename, bundle_dir)
-                # (Success logs at debug; only the not-found case is
-                # user-facing, via user_warnings - the v1.4 audit taxonomy.)
-                if audio_path:
-                    _audio_logger.debug("using audio file: %s", audio_path)
-                    self.audio_lane.load_audio_file(audio_path)
-                    # Migrate old absolute paths to filename-only on first read.
-                    basename = os.path.basename(audio_filename)
-                    if os.path.isabs(audio_filename) and \
-                            audio_path == os.path.join(bundle_dir or "",
-                                                       basename):
-                        show.timeline_data.audio_file_path = basename
-                else:
-                    user_warnings.warn(f"Audio file not found for '{audio_filename}' (looked in {bundle_dir}); the song plays without audio", category="audio")
-                    self.audio_lane.clear_audio()
-            else:
-                # No audio for this show, clear it
-                self.audio_lane.clear_audio()
-
             # Create lane widgets. Don't pump events inside this loop -
             # any pending deleteLater from _clear_light_lanes above would
             # fire mid-build and corrupt the layout.
@@ -1351,14 +1404,45 @@ class ShowsTab(BaseTab):
                 self.artnet_controller.set_light_lanes(
                     [widget.lane for widget in self.lane_widgets]
                 )
-        else:
-            # No timeline data, clear audio
-            self.audio_lane.clear_audio()
+        self._loaded_song = show
+        self._remember_lanes()
 
         # Footer + bar readout now that the structure and lanes are in place.
         self._update_status_line()
         self._update_playhead_display(self.playhead_position)
         self._refresh_lock_ui()
+
+    def _load_song_audio(self, song: Song):
+        """Point the audio lane at the song's file (empty when it has none
+        or the file cannot be found; the song keeps its reference)."""
+        audio_filename = song.timeline_data.audio_file_path \
+            if song.timeline_data else None
+        if audio_filename:
+            # Resolve via Configuration.audio_bundle_dir which tries
+            # <config_dir>/audiofiles/ first, then falls back to
+            # <shows_directory>/audiofiles/ for legacy configs. Same
+            # helper the Structure tab uses, so audio resolution is
+            # consistent across tabs.
+            bundle_dir = self.config.audio_bundle_dir()
+            audio_path = resolve_audio_file(audio_filename, bundle_dir)
+            # (Success logs at debug; only the not-found case is
+            # user-facing, via user_warnings - the v1.4 audit taxonomy.)
+            if audio_path:
+                _audio_logger.debug("using audio file: %s", audio_path)
+                self.audio_lane.load_audio_file(audio_path)
+                # Migrate old absolute paths to filename-only on first read.
+                basename = os.path.basename(audio_filename)
+                if os.path.isabs(audio_filename) and \
+                        audio_path == os.path.join(bundle_dir or "",
+                                                   basename):
+                    song.timeline_data.audio_file_path = basename
+            else:
+                user_warnings.warn(f"Audio file not found for '{audio_filename}' (looked in {bundle_dir}); the song plays without audio", category="audio")
+                self.audio_lane.clear_audio()
+        else:
+            # No audio for this show, clear it
+            self.audio_lane.clear_audio()
+        self._remember_audio(song)
 
     def _clear_timeline(self):
         """Clear all timeline data."""
@@ -1367,6 +1451,7 @@ class ShowsTab(BaseTab):
         self._clear_light_lanes()
         self.master_timeline.timeline_widget.set_song_structure(None)
         self.audio_lane.set_song_structure(None)
+        self.audio_lane.clear_audio()
         self._refresh_lock_ui()
 
     # -- Song lock (v1.5) ---------------------------------------------------
@@ -1847,26 +1932,36 @@ class ShowsTab(BaseTab):
         self._refresh_block_inspector()
 
     def save_to_config(self):
-        """Save timeline state to configuration."""
-        if self._loading_song:
-            return   # half-built timeline: nothing to save yet
-        if not self.current_song_name or self.current_song_name not in self.config.songs:
+        """Write this tab's edits to the open song.
+
+        Writes only what was changed HERE since the last load or write.
+        The Structure tab, imports and tools write to the same song, and
+        an unconditional write-back would undo their work. The song is the
+        object that was loaded, whatever it is called by now; once it is
+        deleted or replaced there is nothing to write to.
+        """
+        show = self._loaded_song
+        if show is None or not self._loaded_song_name():
+            return
+        audio_path = self.audio_lane.audio_file_path
+        audio_changed = audio_path != self._lane_audio_baseline
+        lanes_changed = not _same_lanes(
+            _lane_state(widget.lane for widget in self.lane_widgets),
+            self._widget_lanes_baseline)
+        if not audio_changed and not lanes_changed:
             return
 
-        show = self.config.songs[self.current_song_name]
-
-        # Ensure timeline_data exists
         if show.timeline_data is None:
             show.timeline_data = TimelineData()
-
-        # Save audio file path
-        show.timeline_data.audio_file_path = self.audio_lane.get_audio_file_path()
-
-        # Save lanes from widgets
-        show.timeline_data.lanes = []
-        for lane_widget in self.lane_widgets:
-            lane_data = lane_widget.lane.to_data_model()
-            show.timeline_data.lanes.append(lane_data)
+        if audio_changed:
+            # A picked file that is still decoding (_on_audio_file_loaded
+            # bundles it afterwards), or an emptied lane.
+            show.timeline_data.audio_file_path = audio_path
+            self._remember_audio(show)
+        if lanes_changed:
+            show.timeline_data.lanes = [
+                widget.lane.to_data_model() for widget in self.lane_widgets]
+            self._remember_lanes()
 
     # === Zoom Synchronization (horizontal scroll is owned by TimelineGrid) ===
 

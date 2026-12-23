@@ -77,3 +77,139 @@ class TestSteppingThroughTheSelector:
         assert tab.current_song_name == "C"
         assert [w.lane.name for w in tab.lane_widgets] == ["C lane"]
         assert lanes(songs.config, "B") == ["B lane"]
+
+
+class TestStructureWritesSurvive:
+    """#1: what the Structure tab writes to the open song is neither
+    reverted by a save nor missing on the Shows tab."""
+
+    def _load_on_structure(self, window, path):
+        goto_tab(window, TAB_STRUCTURE)
+        window.structure_tab.audio_lane.load_audio_file(path, force=True)
+        wait_audio(window.structure_tab.audio_lane)
+
+    def test_audio_loaded_there_is_saved_and_shown(
+            self, songs, tmp_path, message_boxes):
+        self._load_on_structure(songs, make_wav(tmp_path / "x" / "my.wav"))
+        saved = save(songs, message_boxes)
+        assert saved.songs["A"].timeline_data.audio_file_path == "my.wav"
+
+        goto_tab(songs, TAB_SHOWS)
+        shows_lane = songs.shows_tab.audio_lane
+        wait_audio(shows_lane)
+        assert os.path.basename(shows_lane.audio_file_path) == "my.wav"
+        goto_tab(songs, TAB_STRUCTURE)
+        saved = save(songs, message_boxes)
+        assert saved.songs["A"].timeline_data.audio_file_path == "my.wav"
+
+    def test_audio_loaded_there_keeps_unsaved_edits_and_their_undo(
+            self, songs, tmp_path):
+        goto_tab(songs, TAB_SHOWS)
+        add_block(songs)
+        # An edit that no signal announces (the config learns of it only
+        # through the tab's write).
+        songs.shows_tab.lane_widgets[0].lane.name = "Renamed"
+        self._load_on_structure(songs, make_wav(tmp_path / "x" / "my.wav"))
+
+        song = songs.config.songs["A"]
+        assert lanes(songs.config, "A") == ["Renamed"]
+        assert len(song.timeline_data.lanes[0].light_blocks) == 2
+        songs.undo_stack.undo()
+        assert len(song.timeline_data.lanes[0].light_blocks) == 1
+        assert song.timeline_data.audio_file_path == "my.wav"
+
+    def test_generated_lanes_replace_the_timeline(
+            self, songs, message_boxes):
+        from gui.dialogs.autogen_dialog import AutogenJob
+        goto_tab(songs, TAB_SHOWS)
+        songs.shows_tab.lane_widgets[0].lane.name = "Pending"
+        structure = songs.structure_tab
+        structure._autogen_job = AutogenJob(songs.config,
+                                            songs.config.songs["A"])
+        message_boxes.expect("Auto-Generate")
+        structure._on_autogen_finished([lane("Gen 1"), lane("Gen 2")])
+
+        assert [w.lane.name for w in songs.shows_tab.lane_widgets] == [
+            "Gen 1", "Gen 2"]
+        assert lanes(save(songs, message_boxes), "A") == ["Gen 1", "Gen 2"]
+
+    def test_unchanged_song_is_not_reloaded_or_rewritten(self, songs):
+        goto_tab(songs, TAB_SHOWS)
+        widgets = list(songs.shows_tab.lane_widgets)
+        stored = songs.config.songs["A"].timeline_data.lanes
+        goto_tab(songs, TAB_STRUCTURE)
+        goto_tab(songs, TAB_SHOWS)
+        assert songs.shows_tab.lane_widgets == widgets
+        assert songs.config.songs["A"].timeline_data.lanes is stored
+
+
+class TestAudioReference:
+    """#2: a file that is missing right now is still the song's file."""
+
+    @pytest.fixture
+    def missing(self, songs, tmp_path):
+        for name in ("A", "B"):
+            songs.config.songs[name].timeline_data.audio_file_path = \
+                f"{name}.wav"
+        songs._rebind_tabs_to_config()
+        assert not songs.shows_tab.audio_lane.audio_file_path
+        return songs
+
+    def test_missing_file_keeps_its_reference(
+            self, missing, tmp_path, message_boxes):
+        goto_tab(missing, TAB_SHOWS)
+        add_block(missing)
+        goto_tab(missing, TAB_STRUCTURE)
+        saved = save(missing, message_boxes)
+        assert [saved.songs[n].timeline_data.audio_file_path
+                for n in "AB"] == ["A.wav", "B.wav"]
+
+        # The folder comes back: the song plays again.
+        make_wav(tmp_path / "project" / "audiofiles" / "A.wav")
+        missing.config = saved
+        missing._rebind_tabs_to_config()
+        shows_lane = missing.shows_tab.audio_lane
+        wait_audio(shows_lane)
+        assert os.path.basename(shows_lane.audio_file_path) == "A.wav"
+
+    def test_removing_the_audio_clears_the_reference(
+            self, missing, tmp_path, message_boxes):
+        make_wav(tmp_path / "project" / "audiofiles" / "A.wav")
+        missing.shows_tab._load_show("A")
+        wait_audio(missing.shows_tab.audio_lane)
+        missing.shows_tab.audio_lane.clear_audio()
+        saved = save(missing, message_boxes)
+        assert not saved.songs["A"].timeline_data.audio_file_path
+
+    def test_file_picked_just_before_a_song_switch_is_kept(
+            self, songs, tmp_path):
+        tab = songs.shows_tab
+        path = make_wav(tmp_path / "x" / "late.wav")
+        tab.audio_lane.load_audio_file(path, force=True)
+        tab.show_combo.setCurrentIndex(tab.show_combo.findData("B"))
+        assert songs.config.songs["A"].timeline_data.audio_file_path == path
+        tab.show_combo.setCurrentIndex(tab.show_combo.findData("A"))
+        wait_audio(tab.audio_lane)
+        assert songs.config.songs["A"].timeline_data.audio_file_path == \
+            "late.wav"
+
+    def test_bundled_file_is_stored_by_name_and_follows_save_as(
+            self, songs, tmp_path, message_boxes, monkeypatch):
+        goto_tab(songs, TAB_SHOWS)
+        lane_widget = songs.shows_tab.audio_lane
+        lane_widget.load_audio_file(make_wav(tmp_path / "x" / "my.wav", 7),
+                                    force=True)
+        wait_audio(lane_widget)
+        saved = save(songs, message_boxes)
+        assert saved.songs["A"].timeline_data.audio_file_path == "my.wav"
+
+        elsewhere = tmp_path / "elsewhere" / "copy.lms"
+        make_wav(elsewhere.parent / "audiofiles" / "my.wav", 9)
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(
+            lambda *a, **k: (str(elsewhere), "")))
+        message_boxes.expect("Success")
+        songs.save_configuration_as()
+        copy = Configuration.load(str(elsewhere))
+        stored = copy.songs["A"].timeline_data.audio_file_path
+        assert (elsewhere.parent / "audiofiles" / stored).read_bytes() == \
+            (tmp_path / "x" / "my.wav").read_bytes()
