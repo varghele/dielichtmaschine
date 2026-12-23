@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
 
 NODE = "127.0.0.2"
 TABS = ["universes", "fixtures", "stage", "structure", "timeline", "auto",
-        "live"]
+        "live", "midi"]
 
 
 class Node(threading.Thread):
@@ -40,6 +40,32 @@ class Node(threading.Thread):
                 self.frames.append((time.monotonic(), data[18:]))
 
 
+class Board:
+    """An APC mini mk2 made of virtual MIDI ports, where there is MIDI."""
+
+    NAME = "APC mini mk2 APC mini mk2 Contr"
+
+    def __init__(self):
+        self.lights = []
+        self.out = None
+        try:
+            import rtmidi
+            self.back = rtmidi.MidiIn(name=self.NAME)
+            self.back.open_virtual_port(self.NAME)
+            self.back.ignore_types(sysex=False)
+            self.back.set_callback(
+                lambda event, _data: self.lights.append(bytes(event[0])))
+            self.out = rtmidi.MidiOut(name=self.NAME)
+            self.out.open_virtual_port(self.NAME)
+        except Exception as error:
+            print("no virtual MIDI:", error)
+
+    def close(self):
+        for port in (self.out, self.back):
+            port.close_port()
+            port.delete()
+
+
 def main(project, folder):
     from PyQt6.QtCore import QPoint, Qt
     from PyQt6.QtTest import QTest
@@ -57,6 +83,7 @@ def main(project, folder):
     register_brand_fonts()
     ThemeManager().apply(app, "dark")
     node = Node()
+    board = Board()
     window = MainWindow()
     window.resize(1600, 1000)
     window.show()
@@ -96,6 +123,23 @@ def main(project, folder):
         QTest.qWait(700)
         picture(name)
 
+    if board.out is not None:
+        midi = window.midi_tab.midi
+        key = "akai-apc-mini-mk2"
+        result["midi connected"] = wait_for(lambda: midi.connected(key), 5)
+        window.tabWidget.setCurrentIndex(TABS.index("live"))
+        dbo = next(c for c in midi.board(key).controls
+                   if midi.function_of(key, c) == "dbo")
+        state, number = window.live_tab.state, dbo.address[2]
+        for name, value in (("on", 1), ("off", 0)):
+            board.lights.clear()
+            board.out.send_message([0x90, number, 127])
+            board.out.send_message([0x80, number, 0])
+            result["midi dbo " + name] = wait_for(
+                lambda: state.dbo == bool(value)
+                and bytes((0x90, number, value)) in board.lights, 5)
+        board.lights.clear()
+
     window.tabWidget.setCurrentIndex(TABS.index("timeline"))
     QTest.qWait(300)
     shows = window.shows_tab
@@ -132,6 +176,9 @@ def main(project, folder):
     window.close()
     QTest.qWait(300)
     result["closed"] = not window.isVisible()
+    if board.out is not None:
+        result["midi dark"] = wait_for(lambda: len(board.lights) > 50, 5)
+        board.close()
     with open(os.path.join(folder, "result.json"), "w") as f:
         json.dump(result, f, indent=1)
 

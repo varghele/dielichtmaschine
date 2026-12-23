@@ -220,6 +220,7 @@ def test_on_groups_changed_pushes_to_visualizers():
             update_from_config=lambda: update_from_config_calls.append("stage"),
             embedded_visualizer=MagicMock(),
         ),
+        midi_tab=types.SimpleNamespace(update_from_config=lambda: None),
         structure_tab=types.SimpleNamespace(
             update_from_config=lambda: update_from_config_calls.append("structure"),
         ),

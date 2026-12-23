@@ -66,12 +66,14 @@ def default_sections():
             ("timeline",
              QCoreApplication.translate("Shell", "Timeline"), 4),
         ]),
-        # LIVE hosts the busking surface and the Auto pilot as sibling
+        # LIVE hosts the busking surface, the Auto pilot and the MIDI board
+        # as sibling
         # screens (like SETUP/SHOW). Screen order is display order; the
         # tab indices need not be ascending.
         Section("live", QCoreApplication.translate("Shell", "Live"), [
             ("live", QCoreApplication.translate("Shell", "Live"), 6),
             ("auto", QCoreApplication.translate("Shell", "Auto"), 5),
+            ("midi", QCoreApplication.translate("Shell", "MIDI"), 7),
         ]),
     ]
 
@@ -352,6 +354,8 @@ def screen_hints():
             "Shell", "Pick an audio input and press Start · Ctrl+L jumps here"),
         6: QCoreApplication.translate(
             "Shell", "Select groups, then touch a palette to busk the rig live"),
+        7: QCoreApplication.translate(
+            "Shell", "Pick a control of the board, then what it does on the Live tab"),
     }
 
 

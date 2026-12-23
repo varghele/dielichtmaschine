@@ -2778,6 +2778,35 @@ class LiveTab(BaseTab):
     def _on_select_all(self) -> None:
         self.state.set_selection(self.config.groups.keys())
 
+    def touch(self, pool: str, key: str) -> None:
+        """A cell of a pool was touched from elsewhere (a MIDI board):
+        the same as a click on it, with the QUEUE latch and the hint when
+        no group is selected."""
+        {"colour": self._on_colour_touched,
+         "colour_fx": self._on_colour_fx_touched,
+         "position": self._on_position_touched,
+         "shape": self._on_shape_touched,
+         "intensity": self._on_intensity_touched,
+         "effect": self._on_composite_touched,
+         "scene": self._on_scene_touched}[pool](key)
+
+    def tap_tempo(self) -> None:
+        self._on_tap_tempo()
+
+    def select_all(self) -> None:
+        self._on_select_all()
+
+    def group_colour(self, name: str) -> Optional[str]:
+        return self._group_colors.get(name)
+
+    def library_keys(self) -> Tuple[List[Tuple[str, str]],
+                                    List[Tuple[str, str]]]:
+        """(key, name) of the intensity FX and of the scenes, in the
+        order of their pools."""
+        return tuple(
+            [(key, _display_name(key.split("/")[-1])) for key in cells]
+            for cells in (self._intensity_cells, self._scene_cells))
+
     # -- programmer bar --------------------------------------------------
 
     def _build_programmer_bar(self) -> QWidget:

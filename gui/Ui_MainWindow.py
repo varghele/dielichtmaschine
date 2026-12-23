@@ -102,6 +102,10 @@ class Ui_MainWindow(object):
         # freed when the old Live tab became Auto.
         self.tab_live = QtWidgets.QWidget()
 
+        # MIDI Tab (UI created by MidiTab) - what the keys and faders of a
+        # MIDI board do on the Live tab.
+        self.tab_midi = QtWidgets.QWidget()
+
         # Add tabs to widget
         self.tabWidget.addTab(self.tab_config, "Universes")
         self.tabWidget.addTab(self.tab, "Fixtures")
@@ -110,6 +114,7 @@ class Ui_MainWindow(object):
         self.tabWidget.addTab(self.tab_2, "Timeline")
         self.tabWidget.addTab(self.tab_auto, "Auto")
         self.tabWidget.addTab(self.tab_live, "Live")
+        self.tabWidget.addTab(self.tab_midi, "MIDI")
 
         # The shell topbar + subnav are the visible navigation; the tab
         # bar itself is hidden and the QTabWidget stays as the page host
@@ -144,6 +149,7 @@ class Ui_MainWindow(object):
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_2), QtCore.QCoreApplication.translate("Shell", "Timeline"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_auto), QtCore.QCoreApplication.translate("Shell", "Auto"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_live), QtCore.QCoreApplication.translate("Shell", "Live"))
+        self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_midi), QtCore.QCoreApplication.translate("Shell", "MIDI"))
         # Toolbar actions
         self.saveAction.setText(QtCore.QCoreApplication.translate("Shell", "Save Project"))
         self.loadAction.setText(QtCore.QCoreApplication.translate("Shell", "Open Project..."))

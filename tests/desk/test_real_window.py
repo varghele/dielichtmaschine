@@ -72,3 +72,12 @@ def test_dmx_arrives_only_while_output_is_on(result):
     assert result["different frames"] > 20
     assert result["last frame is dark"]
     assert result["silent after output off"]
+
+
+def test_a_midi_board_works_the_live_tab_and_lights_up(result):
+    """Over the real MIDI of the system, from a key to its light."""
+    if "midi connected" not in result:
+        pytest.skip("no virtual MIDI ports on this computer")
+    assert result["midi connected"]
+    assert result["midi dbo on"] and result["midi dbo off"]
+    assert result["midi dark"], "the board stays lit after closing"

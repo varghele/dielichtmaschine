@@ -12,7 +12,7 @@ from config.models import Configuration, retarget_spot
 from utils import app_identity
 from utils.create_workspace import create_qlc_workspace
 from gui.Ui_MainWindow import Ui_MainWindow
-from gui.tabs import (ConfigurationTab, FixturesTab, AutoTab, LiveTab,
+from gui.tabs import (ConfigurationTab, FixturesTab, AutoTab, LiveTab, MidiTab,
                        ShowsTab, StageTab, StructureTab)
 from gui.audio_settings_dialog import AudioSettingsDialog
 from gui.dialog_buttons import dialog_buttons
@@ -715,6 +715,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.shows_tab = ShowsTab(self.config, self)
         self.auto_tab = AutoTab(self.config, self)
         self.live_tab = LiveTab(self.config, self)
+        self.midi_tab = MidiTab(self.config, self.live_tab, self)
 
         self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)
         self.stage_tab.morph_requested.connect(self.open_morph_screen)
@@ -828,6 +829,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         new_layout.setContentsMargins(0, 0, 0, 0)
         new_layout.addWidget(self.live_tab)
 
+        # MIDI tab (tab_midi)
+        new_layout = QtWidgets.QVBoxLayout(self.tab_midi)
+        new_layout.setContentsMargins(0, 0, 0, 0)
+        new_layout.addWidget(self.midi_tab)
+
         # Create Riff Browser dockable panel
         self._create_riff_browser()
 
@@ -840,6 +846,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if hasattr(self, "live_tab"):
             self.live_tab.set_effect_library(self.riff_library)
             self.live_tab.set_scene_library(self.scene_library)
+        # The board works from here on, also while its tab was never open.
+        self.midi_tab.update_from_config()
+        self.midi_tab.midi.start()
 
         # Create riff browser widget
         self.riff_browser = RiffBrowserWidget(self.riff_library, self)
@@ -970,6 +979,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # group set (no output engine wired yet).
         self.live_tab.config = self.config
         self.live_tab.update_from_config()
+        self.midi_tab.config = self.config
+        self.midi_tab.update_from_config()
 
         # Repaint all three embedded 3D previews with the new fixture set.
         self.on_visualizer_config_changed()
@@ -1326,6 +1337,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 tab_map[5] = self.auto_tab
             if hasattr(self, 'live_tab'):
                 tab_map[6] = self.live_tab
+            if hasattr(self, 'midi_tab'):
+                tab_map[7] = self.midi_tab
+                # Marks and stage elements may have changed on the way.
+                if index != 7:
+                    self.midi_tab.midi.follow_project()
 
             # Call on_tab_deactivated on the previous tab
             if hasattr(self, '_current_tab_index') and self._current_tab_index in tab_map:
@@ -1403,6 +1419,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.shows_tab.update_fixture_groups_only()
         # Before the output: what ran on a deleted group ends with it.
         self.live_tab.update_from_config()
+        self.midi_tab.update_from_config()
         self.sync_output_rig()
         # Auto tab's embedded visualizer otherwise wouldn't see new
         # fixtures until the user manually activates the tab — push the
@@ -2931,6 +2948,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # only place that stops it.
         if hasattr(self, 'auto_tab') and hasattr(self.auto_tab, 'cleanup'):
             self.auto_tab.cleanup()
+
+        # The MIDI board goes dark.
+        if hasattr(self, 'midi_tab'):
+            self.midi_tab.cleanup()
 
         # Release the Stage tab's GL surfaces while their contexts still
         # exist (the Shows and Auto tabs release theirs in cleanup above).

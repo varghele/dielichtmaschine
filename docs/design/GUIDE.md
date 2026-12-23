@@ -72,6 +72,7 @@ keep the role of their neighbours and get `density="performance"`. Check:
 | search again for devices | Refresh devices | none |
 | tick everything, nothing | Select all, Select none | none |
 | choose a file or folder | Browse... | none |
+| take a function off a key of a MIDI board | UNASSIGN | `output-select` |
 | copy a text | Copy to clipboard | none |
 | tempo from taps | TAP | `output-select`, `density="performance"` |
 
@@ -130,6 +131,17 @@ scale may be written as a plain number. A named size is imported.
 
 Green, blue, orange-yellow and red mean good, information, warning and error.
 The accent never carries one of these meanings.
+
+### The drawing of a MIDI board
+
+`gui/midi/board_view.py`. The body is `panel`, a control `raised` with a
+`border` line. A pad has the colour of its function: dim while assigned,
+full while active, blinking while queued. A button or pad with a light of
+few colours shows the one the board can show. Printed names are
+`text_disabled`, names of functions `text` or `ink_on`. The selection is a
+2 px accent frame; a function that is gone has a dashed `warning` frame.
+A fader handle is filled at the level, hollow where a fader waits. Check:
+`test_midi_tab_golden.py`, `test_midi_tab.py`.
 
 ## Dialogs
 
@@ -201,7 +213,7 @@ menu, `→` leads to, `✓` done. No emoji. Check: `test_guide_lint.py` [glyph].
 | Lane | a row of the timeline that drives groups or fixtures |
 | Block | a stretch on a lane: an effect, or dimmer, colour, movement, special in it |
 | Mark | a named point on the stage |
-| Universes, Fixtures, Stage, Structure, Timeline, Live, Auto | the tabs. A message names them like this |
+| Universes, Fixtures, Stage, Structure, Timeline, Live, Auto, MIDI | the tabs. A message names them like this |
 
 | Rule | Check |
 |---|---|

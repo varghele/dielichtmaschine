@@ -54,7 +54,7 @@ class TestShellNav:
         # (tab 5) as its sibling screen.
         ui.topbar._buttons["live"].click()
         assert ui.tabWidget.currentIndex() == 6
-        assert ui.subnav.tab_indices() == [5, 6]
+        assert ui.subnav.tab_indices() == [5, 6, 7]
 
     def test_subnav_switches_screen_within_section(self, shell_window):
         _, ui = shell_window
@@ -74,12 +74,12 @@ class TestShellNav:
         _, ui = shell_window
         ui.tabWidget.setCurrentIndex(5)  # Auto lives under LIVE now
         assert ui.topbar.active_section() == "live"
-        assert ui.subnav.tab_indices() == [5, 6]
+        assert ui.subnav.tab_indices() == [5, 6, 7]
         ui.tabWidget.setCurrentIndex(4)
         assert ui.topbar.active_section() == "show"
 
     def test_live_section_remembers_auto_screen(self, shell_window):
-        """LIVE and AUTO are sibling screens of one section: leaving
+        """LIVE, AUTO and MIDI are sibling screens of one section: leaving
         from Auto and clicking LIVE again returns to Auto."""
         _, ui = shell_window
         ui.topbar._buttons["live"].click()

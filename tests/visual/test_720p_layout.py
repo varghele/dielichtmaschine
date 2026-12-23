@@ -47,6 +47,7 @@ TABS = [
     (4, "shows", None),
     (5, "auto", None),
     (6, "live", None),
+    (7, "midi", None),
 ]
 
 

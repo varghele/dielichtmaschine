@@ -1794,6 +1794,34 @@ class MidiInputDevice:
     line: int = 1          # MIDI line number
 
 
+#: Pages of the pads of a MIDI board on the MIDI tab.
+MIDI_PAGES = 3
+
+
+@dataclass
+class MidiBoardMap:
+    """What the controls of one MIDI board do on the Live tab: function
+    ids (gui/midi/functions.py) by control id (utils/midi/boards.py)."""
+    pages: List[Dict[str, str]] = field(
+        default_factory=lambda: [{} for _ in range(MIDI_PAGES)])  # pads
+    shared: Dict[str, str] = field(default_factory=dict)  # everything else
+    #: Controls of a board without a drawing, as far as they were used.
+    learned: List[str] = field(default_factory=list)
+
+    def __post_init__(self):
+        self.pages = [dict(page or {}) for page in self.pages or ()]
+        self.pages += [{} for _ in range(MIDI_PAGES - len(self.pages))]
+        self.shared = dict(self.shared or {})
+        self.learned = list(self.learned or ())
+
+    def retarget(self, old: str, new: str) -> None:
+        """A mark or group has a new name: the function id follows."""
+        for table in (*self.pages, self.shared):
+            for control, function in table.items():
+                if function == old:
+                    table[control] = new
+
+
 @dataclass
 class PauseShowConfig:
     """Settings for the auto-generated PAUSE show."""
@@ -1906,6 +1934,9 @@ class Configuration:
     workspace_path: Optional[str] = None
     shows_directory: Optional[str] = None  # Directory where show CSV files and audio are stored
     midi_input_devices: List[MidiInputDevice] = field(default_factory=list)
+    # {device key (utils/midi/runtime.py): its assignments}. A board that
+    # is not in here has the default layout.
+    midi_boards: Dict[str, MidiBoardMap] = field(default_factory=dict)
     pause_show: PauseShowConfig = field(default_factory=PauseShowConfig)
     stage_width: float = 10.0  # Stage width in meters
     stage_height: float = 6.0  # Stage depth in meters (called height for compatibility)
@@ -1953,6 +1984,9 @@ class Configuration:
             self.spots = {(new_name if key == old_name else key): spot
                           for key, spot in self.spots.items()}
             retarget_spot(self._all_light_blocks(), old_name, new_name)
+        for board in self.midi_boards.values():
+            board.retarget(f"position:mark:{old_name}",
+                           f"position:mark:{new_name}")
         for song in self.songs.values():
             for effect in song.effects:     # legacy, converted on demand
                 if effect.spot == old_name:
@@ -2132,6 +2166,9 @@ class Configuration:
             'stage_layers': [asdict(layer) for layer in self.stage_layers],
             'stage_elements': [asdict(e) for e in self.stage_elements],
         }
+        if self.midi_boards:
+            data['midi_boards'] = {
+                key: asdict(board) for key, board in self.midi_boards.items()}
         dark = self.dark_universes()
         if dark:
             data['removed_universes'] = sorted(dark)
@@ -2318,6 +2355,11 @@ class Configuration:
             setlist=setlist,
             spots=spots,
             midi_input_devices=midi_input_devices,
+            midi_boards={
+                key: _from_known_keys(MidiBoardMap, board_data or {},
+                                      'MIDI boards', unknown_keys)
+                for key, board_data in (data.get('midi_boards')
+                                        or {}).items()},
             pause_show=pause_show,
             workspace_path=data.get('workspace_path'),
             shows_directory=data.get('shows_directory'),
