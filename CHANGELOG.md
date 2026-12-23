@@ -334,6 +334,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   in Tools > Venue Pre-Flight were put back to the old values by the next edit
   on the Stage tab, which kept showing the old ones.
 
+- **The invert boxes on the Stage tab redraw at once.** After taking fixtures
+  out of a selection with different invert settings, the box of an inverted
+  head could still look unticked.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

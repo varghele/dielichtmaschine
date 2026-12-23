@@ -2251,10 +2251,14 @@ class OrientationPanel(QWidget):
                           ("invert_tilt", self.invert_tilt_checkbox)):
             states = {bool(getattr(f, flag, False)) for f in selected}
             box.setTristate(False)
+            # Not setChecked: a partially checked box counts as checked,
+            # so setChecked(True) would not repaint it.
             if len(states) > 1:
                 box.setCheckState(Qt.CheckState.PartiallyChecked)
+            elif states == {True}:
+                box.setCheckState(Qt.CheckState.Checked)
             else:
-                box.setChecked(states == {True})
+                box.setCheckState(Qt.CheckState.Unchecked)
 
     def _on_invert_clicked(self, flag: str, box: QCheckBox) -> None:
         if not self.fixtures:

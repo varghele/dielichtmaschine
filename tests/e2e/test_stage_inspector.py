@@ -4,7 +4,8 @@ and nothing else, driven through the real MainWindow (code review
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, QObject, Qt
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QDialog
 
 from config.models import (Configuration, Fixture, FixtureGroup, FixtureMode,
@@ -111,6 +112,27 @@ def test_mixed_selection_keeps_what_was_not_edited(stage):
     assert {pose(f) for f in stage.config.fixtures} == \
         {("standing", *panel.PRESET_VALUES["standing"], False)}
     assert flags(stage) == [(False, True), (False, False)]
+
+
+def test_the_box_is_redrawn_when_the_selection_is_no_longer_mixed(
+        main_window, stage):
+    """Ctrl+click MH2 out of the selection: a mixed box counts as checked
+    for Qt, so ticking it did not repaint it and it still looked mixed."""
+    class Paints(QObject):
+        count = 0
+
+        def eventFilter(self, _obj, event):
+            self.count += event.type() == QEvent.Type.Paint
+            return False
+    main_window.show()
+    panel = select(stage, "MH1", "MH2")
+    QTest.qWait(100)
+    paints = Paints()
+    panel.invert_pan_checkbox.installEventFilter(paints)
+    stage.stage_view.fixtures["MH2"].setSelected(False)
+    QTest.qWait(100)
+    assert panel.invert_pan_checkbox.checkState() == Qt.CheckState.Checked
+    assert paints.count > 0
 
 
 def test_apply_to_group_default_still_takes_pose_and_height(stage):
