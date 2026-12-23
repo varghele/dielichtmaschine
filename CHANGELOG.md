@@ -393,7 +393,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   wrong positions need them set once more.
 - **A renamed fixture stays connected to the Stage plan.** Moving it there
   right after the rename was lost on save. It also keeps its place in its
-  groups' order.
+  groups' order, and its light: during playback it went dark while the new
+  name was typed.
 
 - **Renaming a mark takes the movements along.** Blocks in every song, copied
   blocks, blocks that undo brings back and a position staged in the Live tab

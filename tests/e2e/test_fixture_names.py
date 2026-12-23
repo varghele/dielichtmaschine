@@ -117,6 +117,17 @@ class TestTwoFixturesWithOneName:
         assert [channel_map_of(maps, f).base_address
                 for f in config.fixtures] == [0, 16]
 
+    def test_an_unknown_model_does_not_drive_its_namesake(self):
+        """The second fixture has no definition, so nothing may be
+        written for it, least of all to the first one's channels."""
+        from utils.artnet.dmx_manager import DMXManager, channel_map_of
+        config = rig("Par", "Par")
+        known, unknown = config.fixtures
+        unknown.model = "No such model"
+        maps = DMXManager.build_fixture_maps(config)
+        assert channel_map_of(maps, known).base_address == 0
+        assert channel_map_of(maps, unknown) is None
+
     def test_both_are_in_the_3d_view(self, monkeypatch):
         from visualizer.renderer.fixtures import FixtureManager
         manager = FixtureManager(None)
@@ -142,3 +153,15 @@ def test_a_renamed_fixture_keeps_its_place_in_the_group(opened):
     apply_fixture_list(window.config, [_mover("New", 100)])
     assert [f.name for f in window.config.groups["Movers"].fixtures] == [
         "Lead", "B", "C", "New"]
+
+
+def test_a_fixture_keeps_its_light_while_it_is_renamed(opened):
+    """The output rebuilds its maps only after the typing stops."""
+    from utils.artnet.dmx_manager import channel_map_of
+    window = opened("A", "B")
+    goto_tab(window, TAB_FIXTURES)
+    maps = window.output_arbiter()._fixture_maps
+    rename_first(window, "B2")
+    assert maps is window._output_arbiter._fixture_maps
+    assert [channel_map_of(maps, f).base_address
+            for f in window.config.fixtures] == [0, 16]

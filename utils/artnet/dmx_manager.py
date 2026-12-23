@@ -188,11 +188,18 @@ def add_channel_map(maps: Dict[str, FixtureChannelMap],
 
 def channel_map_of(maps: Dict[str, FixtureChannelMap],
                    fixture: Fixture) -> Optional[FixtureChannelMap]:
-    """The fixture's own map, also when others share its name."""
+    """The fixture's own map, also when others share its name or it was
+    renamed since the maps were built."""
     found = maps.get(fixture.name)
-    if found is None or found.fixture is fixture:
+    if found is not None and found.fixture is fixture:
         return found
-    return next((m for m in maps.values() if m.fixture is fixture), found)
+    own = next((m for m in maps.values() if m.fixture is fixture), None)
+    if own is None and found is not None and (
+            found.fixture.universe, found.fixture.address) == (
+            fixture.universe, fixture.address):
+        return found        # a copy of the same fixture
+    # Never a namesake's: this one has no definition, so no map.
+    return own
 
 
 def rig_fingerprint(config: Configuration) -> int:
