@@ -604,7 +604,13 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     self.shows_tab.chase_transport(),
                     duration_of=self._chase_song_duration,
                     rate=rate)
+                self._ltc_setlist = self._setlist_signature()
         if self._ltc_runner is not None:
+            signature = self._setlist_signature()
+            if signature != self._ltc_setlist:
+                self._ltc_setlist = signature
+                self._ltc_runner.setlist = self.config.setlist
+                self._ltc_runner.rebuild()
             self._ltc_runner.update(service.position())
         # Pause look policy: armed + no song playing = the current
         # entry's pause_after shows; a playing song clears it (playback
@@ -621,6 +627,18 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     layer.activate(look)
                 else:
                     layer.clear()
+
+    def _setlist_signature(self) -> tuple:
+        """Changes with everything the chase takes from the setlist:
+        entries, triggers and the songs' lengths. Compared on every tick,
+        so nothing that edits them has to know about the chase."""
+        songs = self.config.songs
+        return tuple(
+            (id(entry), entry.song, entry.trigger.timecode,
+             tuple((part.signature, part.bpm, part.num_bars, part.transition)
+                   for part in getattr(songs.get(entry.song), "parts", ())))
+            for entry in self.config.setlist.entries
+            if entry.trigger.mode == "smpte")
 
     def _chase_song_duration(self, name: str) -> float:
         from timeline.song_structure import SongStructure

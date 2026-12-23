@@ -373,3 +373,70 @@ class TestChasedShowKeepsRunning:
         assert main_window.shows_tab.is_playing
         goto_tab(main_window, TAB_LIVE)
         assert not main_window.shows_tab.is_playing
+
+
+class TestSetlistEditsWhileArmed:
+    """#27, review 2026-12, through the Structure tab's own editors."""
+
+    @pytest.fixture
+    def chased(self, chase_window):
+        window, service, clock, samples = chase_window
+        goto_tab(window, TAB_STRUCTURE)
+        window.structure_tab.update_from_config()
+        assert window.arm_ltc_chase()
+        _feed(window, service, clock, samples, 0.0, 1.0)
+        assert window.shows_tab.is_playing
+        calls = []
+        for name in ("_start_playback", "_stop_playback"):
+            real = getattr(window.shows_tab, name)
+            setattr(window.shows_tab, name,
+                    lambda n=name, r=real: (calls.append(n), r())[1])
+        yield window, calls, lambda start, end: _feed(
+            window, service, clock, samples, start, end)
+        window.disarm_ltc_chase()
+        window.shows_tab._stop_playback()
+
+    @staticmethod
+    def _type_start(window, song, timecode):
+        structure = window.structure_tab
+        structure.show_combo.setCurrentText(song)
+        structure.trigger_timecode_edit.setText(timecode)
+        structure.trigger_timecode_edit.editingFinished.emit()
+
+    def test_a_later_start_of_the_next_song(self, chased):
+        window, calls, feed = chased
+        self._type_start(window, "Zwei", "01:00:10:12")
+        feed(1.0, 2.0)
+        assert calls == []                        # Eins just runs on
+        feed(7.9, 10.0)
+        assert not window.shows_tab.is_playing    # it fired at 9.0
+        feed(10.0, 11.5)
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Zwei"
+
+    def test_renaming_the_running_and_the_next_song(self, chased, modals):
+        window, calls, feed = chased
+        structure = window.structure_tab
+        for old, new in (("Zwei", "Due"), ("Eins", "Uno")):
+            structure.show_combo.setCurrentText(old)
+            modals.inputs.answer("Rename Song", new)
+            modals.messages.expect("Success")
+            structure._rename_show()
+        feed(1.0, 2.5)
+        assert calls == []
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Uno"
+        feed(7.9, 10.0)
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Due"
+
+    def test_a_part_added_to_the_next_song_plays(self, chased):
+        window, _calls, feed = chased
+        window.config.songs["Zwei"].parts[0].num_bars = 1    # 2 s
+        feed(1.0, 1.5)
+        feed(9.0, 11.5)
+        assert not window.shows_tab.is_playing
+        window.structure_tab.show_combo.setCurrentText("Zwei")
+        window.structure_tab._add_new_part()
+        feed(11.5, 12.0)
+        assert window.shows_tab.is_playing

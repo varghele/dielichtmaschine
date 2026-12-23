@@ -449,6 +449,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   two movements. If you had set it by eye, pan now looks slower at the same
   number.
 
+- **The timecode chase follows setlist edits while it is armed.** Start
+  times, song names, new parts and removed or added songs only counted after
+  arming again: a moved song still fired at its old time and a renamed one
+  did not start. Edits count at once now, except for the song that is
+  running: it plays on in the window it was started in, and its own new
+  start time counts the next time the timecode gets there.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
