@@ -24,15 +24,15 @@ as many 1/65535. With ``--tolerance 0`` every bit has to match.
 from __future__ import annotations
 
 import argparse
-import concurrent.futures
 import dataclasses
 import fnmatch
 import importlib
 import json
-import multiprocessing
 import os
+import queue
 import subprocess
 import sys
+import threading
 import time
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -469,22 +469,52 @@ def chosen(patterns) -> List[str]:
     return names
 
 
-def in_parallel(work, names, jobs: int, *arguments):
-    """``work(*arguments[:1], name, *arguments[1:])`` for all, as they come."""
-    calls = [(arguments[0], name, *arguments[1:]) for name in names]
+def in_parallel(command: str, names, jobs: int, *arguments):
+    """The results of ``record_case`` or ``check_case`` for all, as they
+    come. Plain processes that print lines: a process pool needs semaphores
+    in shared memory, and a cluster may delete those when somebody logs out."""
     if jobs <= 1:
-        yield from (work(*call) for call in calls)
+        yield from (CASE_COMMANDS[command](name, *arguments)
+                    for name in names)
         return
-    with concurrent.futures.ProcessPoolExecutor(
-            jobs, multiprocessing.get_context("spawn")) as pool:
-        for done in concurrent.futures.as_completed(
-                [pool.submit(work, *call) for call in calls]):
-            yield done.result()
+    lines: queue.Queue = queue.Queue()
+    workers = []
+
+    def follow(worker):
+        for line in worker.stdout:
+            if line.startswith("{"):
+                lines.put(json.loads(line))
+        lines.put(worker.wait())
+
+    for number in range(min(jobs, len(names))):
+        workers.append(subprocess.Popen(
+            [sys.executable, "-W", "ignore", os.path.abspath(__file__),
+             "_case", command, json.dumps([names[number::jobs], arguments])],
+            cwd=REPO_ROOT, stdout=subprocess.PIPE, text=True,
+            env={**os.environ, "QT_QPA_PLATFORM": "offscreen"}))
+        threading.Thread(target=follow, args=(workers[-1],),
+                         daemon=True).start()
+    running = len(workers)
+    while running:
+        line = lines.get()
+        if isinstance(line, dict):
+            yield line
+        else:
+            running -= 1
+            if line:
+                raise SystemExit(f"a worker failed ({line}), see above")
+
+
+CASE_COMMANDS = {
+    "record": lambda name, folder: record_case(folder, name),
+    "check": lambda name, folder, engine, tolerance: check_case(
+        folder, name, engine, tolerance)}
 
 
 def record(folder: str, patterns=(), jobs: int = 1) -> List[dict]:
     os.makedirs(folder, exist_ok=True)
-    results = list(in_parallel(record_case, chosen(patterns), jobs, folder))
+    results = list(in_parallel("record", chosen(patterns), jobs,
+                               os.path.abspath(folder)))
     with open(os.path.join(folder, "about.json"), "w") as file:
         json.dump({"commit": commit(), "changed": changed()}, file)
     return results
@@ -493,8 +523,8 @@ def record(folder: str, patterns=(), jobs: int = 1) -> List[dict]:
 def check(folder: str, engine: str = TODAY, patterns=(), tolerance: int = 1,
           jobs: int = 1, tell=lambda verdict: None) -> dict:
     verdicts = []
-    for verdict in in_parallel(check_case, chosen(patterns), jobs, folder,
-                               engine, tolerance):
+    for verdict in in_parallel("check", chosen(patterns), jobs,
+                               os.path.abspath(folder), engine, tolerance):
         verdicts.append(verdict)
         tell(verdict)
     wrong = sorted((v for v in verdicts if not v["correct"]),
@@ -655,6 +685,12 @@ def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["_time"]:
         print(json.dumps(time_once(argv[1], int(argv[2]), argv[3], argv[4])))
+        return 0
+    if argv[:1] == ["_case"]:
+        names, arguments = json.loads(argv[2])
+        for name in names:
+            print(json.dumps(CASE_COMMANDS[argv[1]](name, *arguments)),
+                  flush=True)
         return 0
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

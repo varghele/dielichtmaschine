@@ -68,6 +68,19 @@ def test_todays_output_is_correct_to_the_last_bit(folder):
                       "first": None}
 
 
+def test_several_at_once_give_the_same_verdict(folder):
+    result = referee.check(folder, patterns=[CASE, "dimmer/static/line"],
+                           jobs=2)
+    assert (result["cases"], result["wrong"]) == (2, 1)
+    assert result["first"]["case"] == "dimmer/static/line"
+    assert "no reference" in result["first"]["first"]
+
+
+def test_a_failing_worker_is_not_silent(folder):
+    with pytest.raises(SystemExit, match="worker failed"):
+        list(referee.in_parallel("check", ["no/such", "case"], 2))
+
+
 def test_a_wrong_channel_is_found_and_named(folder):
     verdict = _verdict(folder, "OffByTwo")
     assert not verdict["correct"]
