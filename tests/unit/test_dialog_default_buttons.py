@@ -7,7 +7,9 @@ auto-default button takes it whenever it has the focus. That made Enter
 moves the rig.
 """
 
+import ast
 import os
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -104,3 +106,65 @@ def test_space_still_presses_drive(qapp):
     finally:
         dialog.done(0)
         dialog.deleteLater()
+
+
+# -- the look of the accept button ----------------------------------------
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _button_boxes():
+    """(file:line, uses role=primary) of every function that builds a
+    QDialogButtonBox. Read from the source, because several dialogs are
+    built inside a menu handler and exec'd at once."""
+    for path in sorted([*(ROOT / "gui").rglob("*.py"),
+                        *(ROOT / "timeline_ui").rglob("*.py")]):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            calls = [n for n in ast.walk(node) if isinstance(n, ast.Call)]
+            boxes = [n for n in calls if ast.unparse(n.func).split(".")[-1]
+                     == "QDialogButtonBox"]
+            primary = [n for n in calls
+                       if [ast.unparse(a) for a in n.args]
+                       == ["'role'", "'primary'"]]
+            if boxes:
+                yield (f"{path.relative_to(ROOT).as_posix()}:{node.lineno}",
+                       len(primary) >= len(boxes))
+
+
+def test_the_accept_button_of_every_dialog_is_accent_filled():
+    boxes = list(_button_boxes())
+    assert len(boxes) >= 15
+    assert [where for where, primary in boxes if not primary] == []
+
+
+def test_the_main_buttons_outside_a_button_box_are_accent_filled(qapp):
+    from gui.dialogs.csv_import_wizard import CsvImportWizard
+    render, wizard = _render(), CsvImportWizard()
+    try:
+        for button in (render._render_btn, wizard.next_btn):
+            assert button.property("role") == "primary"
+            assert button.styleSheet() == ""
+        assert render._cancel_btn.property("role") == "destructive"
+    finally:
+        render.deleteLater()
+        wizard.deleteLater()
+
+
+def test_orientation_orders_its_buttons_like_every_other_dialog(qapp):
+    from PyQt6.QtWidgets import QDialogButtonBox
+    from gui.dialogs.orientation_dialog import OrientationDialog
+    dialog = OrientationDialog([])
+    box = dialog.findChild(QDialogButtonBox)
+    assert box.buttonRole(dialog.apply_btn) == \
+        QDialogButtonBox.ButtonRole.AcceptRole
+    assert box.buttonRole(dialog.cancel_btn) == \
+        QDialogButtonBox.ButtonRole.RejectRole
+    assert dialog.apply_btn.isDefault()
+    results = []
+    dialog.finished.connect(results.append)
+    dialog.apply_btn.click()
+    dialog.cancel_btn.click()
+    assert results == [1, 0]
+    dialog.deleteLater()

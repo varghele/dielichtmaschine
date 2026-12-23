@@ -1617,6 +1617,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QtWidgets.QDialogButtonBox.StandardButton.Ok |
             QtWidgets.QDialogButtonBox.StandardButton.Cancel
         )
+        buttons.button(
+            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
+                "role", "primary")
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
@@ -2309,6 +2312,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QtWidgets.QDialogButtonBox.StandardButton.Ok |
             QtWidgets.QDialogButtonBox.StandardButton.Cancel
         )
+        buttons.button(
+            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
+                "role", "primary")
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)

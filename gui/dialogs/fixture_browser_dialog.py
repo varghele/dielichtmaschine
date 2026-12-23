@@ -117,6 +117,9 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
             QtWidgets.QDialogButtonBox.StandardButton.Ok |
             QtWidgets.QDialogButtonBox.StandardButton.Cancel
         )
+        buttons.button(
+            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
+                "role", "primary")
         self._ok_button = buttons.button(
             QtWidgets.QDialogButtonBox.StandardButton.Ok)
         self._ok_button.setEnabled(False)

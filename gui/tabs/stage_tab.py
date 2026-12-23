@@ -1981,6 +1981,9 @@ class StageTab(BaseTab):
             QtWidgets.QDialogButtonBox.StandardButton.Ok |
             QtWidgets.QDialogButtonBox.StandardButton.Cancel
         )
+        buttons.button(
+            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
+                "role", "primary")
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addRow(buttons)
@@ -2427,6 +2430,9 @@ class StageTab(BaseTab):
             QtWidgets.QDialogButtonBox.StandardButton.Ok |
             QtWidgets.QDialogButtonBox.StandardButton.Cancel
         )
+        buttons.button(
+            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
+                "role", "primary")
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addRow(buttons)

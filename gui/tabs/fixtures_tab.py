@@ -1259,6 +1259,9 @@ class FixturesTab(BaseTab):
             QDialogButtonBox.StandardButton.Ok |
             QDialogButtonBox.StandardButton.Cancel
         )
+        button_box.button(
+            QDialogButtonBox.StandardButton.Ok).setProperty(
+                "role", "primary")
         button_box.accepted.connect(dialog.accept)
         button_box.rejected.connect(dialog.reject)
         layout.addWidget(button_box)

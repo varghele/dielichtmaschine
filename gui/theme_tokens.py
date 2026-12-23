@@ -58,10 +58,6 @@ _FUNCTION = {
     "destructive_hover": "#E53935",
     "destructive_border": "#C62828",
     "on_function": "#ffffff",
-    # Brighter hover shades of success/destructive (the render dialog's
-    # filled Render/Cancel buttons).
-    "success_light": "#66BB6A",
-    "destructive_light": "#EF5350",
     # Inline error text (morph screen, patchbay gap marks, unpatch x).
     "error_text": "#e5484d",
     # Fixtures-table conflict cells: a fixed red so it reads as an

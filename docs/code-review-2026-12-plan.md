@@ -110,6 +110,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 FILL NOW has a dead style rule| The local rule names the button's real role now. Test: `tests/visual/test_720p_layout.py::test_local_sheets_name_the_role_of_their_widget` (every local sheet in the window).
 DELETE is clipped on the Structure tab| Not only on Windows: the width was measured in the condensed font while the button drew in the wider text font. Family and weight are pinned in the theme now, and the three buttons are in the clipping sweep. Test: `tests/visual/test_720p_layout.py::test_the_song_buttons_have_room_for_their_text`.
 - 2026-12-23: The same action is styled differently in different places done, `style(ui): TAP, POP OUT and delete look the same on every tab`. TAP is an `output-select` chip, POP OUT a `pane-icon` header button, delete in panels `destructive-outline`. Test: `tests/unit/test_button_typography.py::TestSameActionSameStyle` (all tabs and the palette editor).
+- 2026-12-23: Dialog confirm buttons do not follow one pattern done, `style(dialogs): the confirm button is the accent one in every dialog`. Every accept button carries role `primary`; the render dialog lost its own button colours, and the orientation dialog uses a button box, which orders its buttons like the other dialogs. A shared `dialog_buttons()` helper is left for the guide. Tests: `tests/unit/test_dialog_default_buttons.py`.
 
 ## high (20)
 

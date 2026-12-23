@@ -94,6 +94,7 @@ class CsvImportWizard(QtWidgets.QDialog):
         self.next_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "CsvImportWizard", "Next"))
         self.next_btn.setDefault(True)
+        self.next_btn.setProperty("role", "primary")
         self.next_btn.clicked.connect(self._go_next)
         row.addWidget(self.next_btn)
         layout.addLayout(row)

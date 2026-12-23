@@ -62,6 +62,9 @@ class LibraryPathsDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Ok
             | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(
+            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
+                "role", "primary")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

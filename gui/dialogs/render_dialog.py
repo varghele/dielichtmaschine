@@ -163,29 +163,14 @@ class RenderDialog(QDialog):
         # Render / Cancel buttons
         self._render_btn = QPushButton(QCoreApplication.translate(
             "RenderDialog", "Render"))
-        # Read once: only ever inside a modal dialog (exec'd), so no
-        # theme switch can happen while it is open.
-        tokens = active_tokens()
-        self._render_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {tokens['success']}; color: {tokens['on_function']}; font-weight: bold;
-                border: none; border-radius: 0; padding: 8px 20px; font-size: 14px;
-            }}
-            QPushButton:hover {{ background-color: {tokens['success_light']}; }}
-            QPushButton:disabled {{ background-color: {tokens['border']}; }}
-        """)
+        self._render_btn.setProperty("role", "primary")
         self._render_btn.setDefault(True)
         self._render_btn.clicked.connect(self._start_render)
 
         self._cancel_btn = QPushButton(QCoreApplication.translate(
             "RenderDialog", "Cancel"))
-        self._cancel_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {tokens['destructive']}; color: {tokens['on_function']}; font-weight: bold;
-                border: none; border-radius: 0; padding: 8px 20px; font-size: 14px;
-            }}
-            QPushButton:hover {{ background-color: {tokens['destructive_light']}; }}
-        """)
+        # Stops the running render, so it wears the STOP colour.
+        self._cancel_btn.setProperty("role", "destructive")
         self._cancel_btn.clicked.connect(self._cancel_render)
         self._cancel_btn.setVisible(False)
 
@@ -215,6 +200,7 @@ class RenderDialog(QDialog):
         # The regular surfaces (window, raised fields, border, text) like
         # every other dialog; a modal: no theme switch can happen while
         # it is open, so read once.
+        tokens = active_tokens()
         bg, field = tokens['window'], tokens['raised']
         border, text = tokens['border'], tokens['text']
         self.setStyleSheet(f"""

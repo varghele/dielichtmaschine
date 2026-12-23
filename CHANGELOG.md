@@ -704,6 +704,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Stage, Timeline and Auto tabs, and every delete button in a panel is
   outlined in red. Filled red is left for STOP.
 
+- **The button that confirms a dialog is always the accent-coloured one.**
+  It was plain in many dialogs and green in the render dialog. The buttons
+  of the orientation dialog are in the same order as everywhere else.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

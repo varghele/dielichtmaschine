@@ -12,7 +12,7 @@ import numpy as np
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGridLayout,
     QGroupBox, QLabel, QDoubleSpinBox, QPushButton,
-    QCheckBox, QWidget, QSizePolicy
+    QCheckBox, QDialogButtonBox, QWidget, QSizePolicy
 )
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 from PyQt6.QtGui import QSurfaceFormat
@@ -2620,19 +2620,19 @@ class OrientationDialog(QDialog):
         self.panel = OrientationPanel(fixtures, config, self)
         layout.addWidget(self.panel, stretch=1)
 
-        button_layout = QHBoxLayout()
-        button_layout.addStretch()
-
-        self.cancel_btn = QPushButton(QCoreApplication.translate("OrientationDialog", "Cancel"))
-        self.cancel_btn.clicked.connect(self.reject)
-        button_layout.addWidget(self.cancel_btn)
-
-        self.apply_btn = QPushButton(QCoreApplication.translate("OrientationDialog", "Apply"))
+        # A button box, so the order matches every other dialog.
+        buttons = QDialogButtonBox()
+        self.apply_btn = buttons.addButton(
+            QCoreApplication.translate("OrientationDialog", "Apply"),
+            QDialogButtonBox.ButtonRole.AcceptRole)
+        self.apply_btn.setProperty("role", "primary")
         self.apply_btn.setDefault(True)
-        self.apply_btn.clicked.connect(self.accept)
-        button_layout.addWidget(self.apply_btn)
-
-        layout.addLayout(button_layout)
+        self.cancel_btn = buttons.addButton(
+            QCoreApplication.translate("OrientationDialog", "Cancel"),
+            QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
 
     # ── Pass-throughs that preserve the dialog's existing public API ──
 
