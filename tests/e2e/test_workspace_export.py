@@ -173,3 +173,39 @@ class TestPauseShow:
                                  output_path=str(tmp_path / "x.qxw"))
         assert config.songs == {"PAUSE": mine}
         assert config.songs["PAUSE"] is mine
+
+
+@pytest.mark.parametrize("keys, exports", [
+    (["Return"], False), (["Enter"], False), (["Escape"], False),
+    (["Tab", "Space"], True)])
+def test_enter_on_the_preflight_warning_cancels(
+        main_window, monkeypatch, keys, exports):
+    """Exporting past an open pre-flight takes a deliberate choice."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QMessageBox
+
+    from gui.dialogs.workspace_options_dialog import WorkspaceOptionsDialog
+
+    asked = []
+
+    def press(box):
+        asked.append(box.text())
+        box.show()
+        for key in keys:
+            if key == "Tab":
+                next(b for b in box.buttons()
+                     if b.text() == "Continue Anyway").setFocus()
+            else:
+                QTest.keyClick(box.focusWidget() or box,
+                               getattr(Qt.Key, f"Key_{key}"))
+
+    reached = []
+    monkeypatch.setattr(QMessageBox, "exec", press, raising=False)
+    monkeypatch.setattr(WorkspaceOptionsDialog, "exec",
+                        lambda self: reached.append(1) or 0, raising=False)
+    monkeypatch.setattr(main_window, "_preflight_export_warning",
+                        lambda: "2 of 5 open")
+    main_window.createWorkspaceAction.trigger()
+    assert asked == ["2 of 5 open"]
+    assert bool(reached) == exports

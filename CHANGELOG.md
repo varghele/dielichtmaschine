@@ -343,6 +343,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   pasted onto. When Autogen replaces the lanes of the open song, the undo
   history ends there, because it belongs to the lanes that are gone; appending
   keeps it.
+- **Enter cancels an export past an open venue pre-flight.** The warning
+  "Venue pre-flight incomplete" took Enter as Continue Anyway; now it is
+  Cancel, and exporting anyway takes a click.
 - **Undoing a lane removal puts the lane back in its old place.** It came back
   at the bottom of the timeline, and because the lower of two lanes wins where
   they drive the same lamp, the show could look different than before. The

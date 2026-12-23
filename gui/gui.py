@@ -2574,7 +2574,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             return None
 
     def _confirm_preflight_export(self, message) -> bool:
-        """Hard warning, not a footnote: Continue anyway / Cancel.
+        """Hard warning, not a footnote: Continue anyway / Cancel, and
+        Enter is Cancel.
         Split out so tests drive create_workspace without a modal."""
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
@@ -2582,7 +2583,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         box.setText(message)
         continue_btn = box.addButton(
             QCoreApplication.translate("MainWindow", "Continue Anyway"), QMessageBox.ButtonRole.AcceptRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(
+            box.addButton(QMessageBox.StandardButton.Cancel))
         box.exec()
         return box.clickedButton() is continue_btn
 
