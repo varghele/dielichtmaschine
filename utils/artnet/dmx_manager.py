@@ -8,6 +8,7 @@ from typing import Dict, List, Optional, Tuple
 from config.models import Configuration, Fixture, DimmerBlock, ColourBlock, MovementBlock, SpecialBlock, primary_group
 from utils import user_warnings
 from utils.effects_utils import get_channels_by_property
+from utils.shutter import shutter_open_values
 from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx
 from effects import (
     DimmerContext, DimmerResult, MovementContext,
@@ -146,6 +147,8 @@ class FixtureChannelMap:
         self.focus_channels = self._get_channel_offsets(channels_dict, ["BeamFocusNearFar"])
         self.zoom_channels = self._get_channel_offsets(channels_dict, ["BeamZoomSmallBig"])
         self.strobe_channels = self._get_channel_offsets(channels_dict, ["ShutterStrobeOpen", "ShutterStrobeFast", "ShutterStrobeRandom", "Shutter", "ShutterOpen"])
+        # {shutter channel: the value at which it is open}
+        self.shutter_open = shutter_open_values(self.fixture_def, self.mode_name)
 
     def _get_channel_offsets(self, channels_dict: dict, properties: List[str]) -> List[int]:
         """
@@ -433,9 +436,9 @@ class DMXManager:
                 self.set_dmx_value(universe, channel, 255)
 
             # Open shutter (many moving heads need this to emit light)
-            for ch_offset in fixture_map.strobe_channels:
+            for ch_offset, value in fixture_map.shutter_open.items():
                 _, channel = fixture_map.get_absolute_address(ch_offset)
-                self.set_dmx_value(universe, channel, 255)  # Usually 255 = open
+                self.set_dmx_value(universe, channel, value)
 
             # Set color wheel to first position (usually white/open)
             for ch_offset in fixture_map.color_wheel_channels:
@@ -469,9 +472,9 @@ class DMXManager:
 
             # Keep dimmers at 0 (already cleared by clear_all_dmx)
             # But ensure shutter is open to prevent strobe modes
-            for ch_offset in fixture_map.strobe_channels:
+            for ch_offset, value in fixture_map.shutter_open.items():
                 _, channel = fixture_map.get_absolute_address(ch_offset)
-                self.set_dmx_value(universe, channel, 255)  # 255 = shutter open
+                self.set_dmx_value(universe, channel, value)
 
             # Set color wheel to first position (white/open) to prevent weird colors
             for ch_offset in fixture_map.color_wheel_channels:
@@ -849,9 +852,9 @@ class DMXManager:
                                    has_color_segments, is_dimmer_only)
 
         # For fixtures with shutter channels (like moving heads), ensure shutter is open
-        for ch_offset in fixture_map.strobe_channels:
+        for ch_offset, value in fixture_map.shutter_open.items():
             universe, channel = fixture_map.get_absolute_address(ch_offset)
-            self.set_dmx_value(universe, channel, 255)
+            self.set_dmx_value(universe, channel, value)
 
     def _apply_dimmer_result(self, fixture_map: FixtureChannelMap, block: DimmerBlock,
                               result: DimmerResult, is_segmented: bool, is_pixelbar: bool,

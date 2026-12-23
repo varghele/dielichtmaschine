@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
+from utils.shutter import shutter_values_to_export
 from utils.to_xml.sequence_loop import MIN_STEP_DURATION_MS, find_loop
 from utils.to_xml.step_compaction import compact_step_values
 from effects import (
@@ -819,6 +820,12 @@ def build_unified_step(
                     channel_values.append(f"{ch['channel']},{dimmer_to_use}")
                     total_channel_count += 1
                 break  # Only use one dimmer preset
+
+        # Shutter: left out it is 0, and that is closed on many heads.
+        for ch, value in shutter_values_to_export(
+                fixture_def, fixture.current_mode).items():
+            channel_values.append(f"{ch},{value}")
+            total_channel_count += 1
 
         # Color channels
         if colour_values:

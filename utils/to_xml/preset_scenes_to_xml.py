@@ -6,6 +6,7 @@ from typing import Dict, List, Tuple, Any, Optional
 from config.models import (Configuration, FixtureGroup,
                            FixtureGroupCapabilities, primary_group_name)
 from utils.effects_utils import get_channels_by_property
+from utils.shutter import shutter_values_to_export
 from utils.sublane_presets import COLOUR_PRESETS, DIMMER_PRESETS, MOVEMENT_PRESETS
 from utils.yoke import export_aim_dmx  # noqa: F401 (aiming moved to the yoke helper)
 
@@ -120,6 +121,16 @@ MOVEMENT_PRESETS_POS = {
     "Left": {"x": -4.0, "y": 0.0, "z": 2.0},      # Stage left
     "Right": {"x": 4.0, "y": 0.0, "z": 2.0},      # Stage right
 }
+
+
+def _open_shutter(fixture, fixture_definitions: Dict[str, Any]) -> Dict[int, int]:
+    """Channel values that open the shutter, for every scene that lights a
+    fixture: at 0, where QLC+ starts, it is closed on many heads."""
+    fixture_def = fixture_definitions.get(
+        f"{fixture.manufacturer}_{fixture.model}")
+    if not fixture_def:
+        return {}
+    return shutter_values_to_export(fixture_def, fixture.current_mode)
 
 
 def create_scene_function(
@@ -511,6 +522,8 @@ def create_color_preset_scene(
 
         # Only add fixture if we have channel values to set
         if channel_vals:
+            if color_name != "Blackout":
+                channel_vals.update(_open_shutter(fixture, fixture_definitions))
             channel_str = ",".join(f"{ch},{val}" for ch, val in sorted(channel_vals.items()))
             fixture_values.append((fixture_id, channel_str))
 
@@ -569,6 +582,9 @@ def create_intensity_preset_scene(
                 if preset in channels_by_preset:
                     for ch in channels_by_preset[preset]:
                         channel_vals[ch] = intensity_value
+
+        if channel_vals:
+            channel_vals.update(_open_shutter(fixture, fixture_definitions))
 
         # Convert to string format
         channel_str = ",".join(f"{ch},{val}" for ch, val in sorted(channel_vals.items()))
@@ -835,6 +851,8 @@ def _color_look(
             if dmx_value is not None:
                 channel_vals[wheel_ch] = dmx_value
 
+    if channel_vals:
+        channel_vals.update(_open_shutter(fixture, fixture_definitions))
     return channel_vals
 
 
@@ -974,6 +992,12 @@ def create_master_presets(
         )
         return _dimmer_channels(channels_dict)
 
+    # Helper: the fixture at a level, its shutter open
+    def _level(fixture, dimmer_chs, value):
+        channel_vals = {ch: value for ch in dimmer_chs}
+        channel_vals.update(_open_shutter(fixture, fixture_definitions))
+        return ",".join(f"{ch},{val}" for ch, val in channel_vals.items())
+
     # Helper: create chaser from step scenes
     def _make_chaser(name, step_scene_ids, duration_ms, key, run_order="Loop"):
         nonlocal function_id
@@ -1015,7 +1039,7 @@ def create_master_presets(
         for fixture_id, fixture in all_fixtures:
             dimmer_chs = _get_dimmer_channels(fixture_id, fixture)
             if dimmer_chs:
-                channel_str = ",".join(f"{ch},{on_off}" for ch in dimmer_chs)
+                channel_str = _level(fixture, dimmer_chs, on_off)
                 fixture_values.append((fixture_id, channel_str))
         if fixture_values:
             create_scene_function(engine, function_id, f"Strobe Step", fixture_values, hidden=True)
@@ -1035,7 +1059,7 @@ def create_master_presets(
             dimmer_chs = _get_dimmer_channels(fixture_id, fixture)
             intensity = 255 if j == active_idx else 0
             if dimmer_chs:
-                channel_str = ",".join(f"{ch},{intensity}" for ch in dimmer_chs)
+                channel_str = _level(fixture, dimmer_chs, intensity)
                 fixture_values.append((fixture_id, channel_str))
         if fixture_values:
             create_scene_function(engine, function_id, f"RndStrobe Step {i+1}", fixture_values, hidden=True)
@@ -1055,7 +1079,7 @@ def create_master_presets(
             variation = (seed_hash % 700 + 300) / 1000.0  # 0.3 to 1.0
             intensity = int(255 * variation)
             if dimmer_chs:
-                channel_str = ",".join(f"{ch},{intensity}" for ch in dimmer_chs)
+                channel_str = _level(fixture, dimmer_chs, intensity)
                 fixture_values.append((fixture_id, channel_str))
         if fixture_values:
             create_scene_function(engine, function_id, f"Sparkle Step {i+1}", fixture_values, hidden=True)
@@ -1078,7 +1102,7 @@ def create_master_presets(
                 normalized_dist = raw_dist / max(1, total_fixtures)
                 intensity = int(255 * math.exp(-1.5 * normalized_dist))
                 if dimmer_chs:
-                    channel_str = ",".join(f"{ch},{intensity}" for ch in dimmer_chs)
+                    channel_str = _level(fixture, dimmer_chs, intensity)
                     fixture_values.append((fixture_id, channel_str))
             if fixture_values:
                 create_scene_function(engine, function_id, f"Starfall Step {step_i+1}", fixture_values, hidden=True)
@@ -1104,7 +1128,7 @@ def create_master_presets(
                 else:
                     intensity = 0
                 if dimmer_chs:
-                    channel_str = ",".join(f"{ch},{intensity}" for ch in dimmer_chs)
+                    channel_str = _level(fixture, dimmer_chs, intensity)
                     fixture_values.append((fixture_id, channel_str))
             if fixture_values:
                 create_scene_function(engine, function_id, f"PingPong Step {step_i+1}", fixture_values, hidden=True)
@@ -1241,6 +1265,7 @@ def create_pulse_chaser(
                 channel_vals[ch] = intensity
 
             if channel_vals:
+                channel_vals.update(_open_shutter(fixture, fixture_definitions))
                 channel_str = ",".join(f"{ch},{val}" for ch, val in sorted(channel_vals.items()))
                 fixture_values.append((fixture_id, channel_str))
 
@@ -1321,6 +1346,7 @@ def create_sparkle_chaser(
                 channel_vals[ch] = intensity
 
             if channel_vals:
+                channel_vals.update(_open_shutter(fixture, fixture_definitions))
                 channel_str = ",".join(f"{ch},{val}" for ch, val in sorted(channel_vals.items()))
                 fixture_values.append((fixture_id, channel_str))
 

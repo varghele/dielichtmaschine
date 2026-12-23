@@ -56,6 +56,9 @@ hand. Please report anything odd.
 - **The master buttons light every fixture.** Heads and washes with a "master
   dimmer" channel stayed dark, and colour wheels now show their closest
   colour. This changes the master functions of every export.
+- **Shutters open.** Heads whose shutter is closed at 0, such as the MAC Aura
+  and the MagicBlade, stayed dark in QLC+. Every step and scene that lights
+  them opens the shutter now.
 - **Fixtures in two groups count once** in master effects, scenes and the
   automatic pause show.
 - **Muted by SOLO:** lanes that are not soloed arrive as muted tracks.
@@ -131,6 +134,8 @@ hand. Please report anything odd.
 - Removed and muted lanes let go of their lights at once.
 - Deleting a universe really switches its fixtures off, also after saving.
 - LED bars keep their colour when a dimmer block ends first.
+- Fixtures that strobe at 255 no longer flash all the time. The shutter opens
+  at the value the fixture definition gives.
 
 **Playback and timecode**
 
@@ -170,6 +175,8 @@ hand. Please report anything odd.
 
 **3D views and look**
 
+- The 3D views stayed black on Linux computers without the OpenGL developer
+  packages.
 - The 3D views follow the patch and the open project, and are sharp and
   correctly placed on a scaled display.
 - Switching the theme restyles everything without a restart, and the light

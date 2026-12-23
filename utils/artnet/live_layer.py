@@ -427,7 +427,8 @@ class LiveBuskLayer:
 
                 # Open the shutter so movers actually emit; the strobe
                 # chop happens on the dimmer, not the shutter channel.
-                _write(fixture_map, fixture_map.strobe_channels, 255)
+                for offset, value in fixture_map.shutter_open.items():
+                    _write(fixture_map, [offset], value)
 
         # Engine-driven dimmer groups WITHOUT a busk claim still need
         # their shutter opened: the LIVE blackout floor claims nothing,
@@ -439,7 +440,8 @@ class LiveBuskLayer:
             for fixture in (getattr(group, "fixtures", None) or []):
                 fixture_map = channel_map_of(self._fixture_maps, fixture)
                 if fixture_map is not None:
-                    _write(fixture_map, fixture_map.strobe_channels, 255)
+                    for offset, value in fixture_map.shutter_open.items():
+                        _write(fixture_map, [offset], value)
 
         # -- position palettes: aim each group's movers at its target --
         # A fixture in several position-holding groups is written once
