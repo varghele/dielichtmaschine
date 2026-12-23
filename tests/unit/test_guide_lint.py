@@ -65,13 +65,56 @@ def _calls(tree):
     return (n for n in ast.walk(tree) if isinstance(n, ast.Call))
 
 
+def _assigned(tree):
+    """(target, value) of every assignment, annotated or not."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            yield from ((target, node.value) for target in node.targets)
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            yield node.target, node.value
+
+
+def _key(scopes, node):
+    """What a name in source text means here: an attribute of ``self``
+    belongs to its class, any other name to its function."""
+    name, scope = ast.unparse(node), scopes[id(node)]
+    return (scope.split(".")[0] if name.startswith("self.") else scope), name
+
+
+def _passed_in(tree, scopes, name):
+    """What the calls in this file pass for the parameter ``name`` of the
+    function around it, and its default."""
+    for func in ast.walk(tree):
+        if (not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef))
+                or scopes[id(func)] != scopes[id(name)]):
+            continue
+        params = [arg.arg for arg in func.args.args]
+        if name.id not in params:
+            continue
+        index = params.index(name.id)
+        defaults = [None] * (len(params) - len(func.args.defaults)) \
+            + func.args.defaults
+        yield from defaults[index:index + 1]
+        for call in _calls(tree):
+            if _name(call.func) != func.name:
+                continue
+            at = index - (params[0] == "self")
+            yield from call.args[at:at + 1]
+            yield from (k.value for k in call.keywords if k.arg == name.id)
+
+
 def role(tree, scopes):
     for call in _calls(tree):
         if (_name(call.func) == "setProperty" and len(call.args) == 2
                 and isinstance(call.args[0], ast.Constant)
                 and call.args[0].value == "role"):
-            # Both arms of "a if x else b", but not the condition.
             values = [call.args[1]]
+            if isinstance(call.args[1], ast.Name):
+                name = call.args[1]
+                values += [value for target, value in _assigned(tree)
+                           if _key(scopes, target) == _key(scopes, name)]
+                values += _passed_in(tree, scopes, name)
+            # Both arms of "a if x else b", but not the condition.
             while values:
                 value = values.pop()
                 if isinstance(value, ast.IfExp):
@@ -107,22 +150,17 @@ def glyph(tree, scopes):
                 yield line, scopes[id(node)], char
 
 
-def _target(tree, call):
-    """The name a call's result is assigned to, as source text."""
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and node.value is call:
-            return ast.unparse(node.targets[0])
-    return None
-
-
 def table(tree, scopes):
-    styled = {ast.unparse(call.args[0]) for call in _calls(tree)
+    """Also a subclass: RowOutlineTableWidget is a table like the others."""
+    styled = {_key(scopes, call.args[0]) for call in _calls(tree)
               if _name(call.func) == "apply_modern_table_style" and call.args}
+    names = {id(value): target for target, value in _assigned(tree)}
     for call in _calls(tree):
-        if _name(call.func) in ("QTableWidget", "QTableView"):
-            name = _target(tree, call)
-            if name not in styled:
-                yield call.lineno, scopes[id(call)], name or "a table"
+        if _name(call.func).endswith(("TableWidget", "TableView")):
+            target = names.get(id(call))
+            if target is None or _key(scopes, target) not in styled:
+                yield (call.lineno, scopes[id(call)],
+                       ast.unparse(target) if target else "a table")
 
 
 def _defines_enter(node) -> bool:
@@ -159,18 +197,10 @@ SPACING_CALLS = ("setSpacing", "addSpacing", "setContentsMargins",
                  "setHorizontalSpacing", "setVerticalSpacing")
 
 
-def _button_names(tree):
-    """{(class or None, name)} of everything a button was assigned to."""
-    names = set()
-    for node in ast.walk(tree):
-        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
-                and _name(node.value.func) in BUTTONS):
-            names |= {ast.unparse(target) for target in node.targets}
-    return names
-
-
 def spacing(tree, scopes):
-    buttons = _button_names(tree)
+    buttons = {_key(scopes, target) for target, value in _assigned(tree)
+               if isinstance(value, ast.Call)
+               and _name(value.func) in BUTTONS}
     button_classes = {
         node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
         and any(ast.unparse(b).split(".")[-1] in BUTTONS for b in node.bases)}
@@ -181,7 +211,7 @@ def spacing(tree, scopes):
             values, allowed = call.args, SPACING
         elif name in ("setFixedHeight", "setFixedSize") and call.args:
             owner = ast.unparse(call.func.value)
-            if owner not in buttons and not (
+            if _key(scopes, call.func.value) not in buttons and not (
                     owner == "self" and scope.split(".")[0] in button_classes):
                 continue
             values, allowed = call.args[-1:], FIXED_BTN_HEIGHTS
@@ -315,7 +345,6 @@ ALLOWED = {
             ("_SelectTile.__init__", "setSpacing(1)"): 1,
         },
         "gui/tabs/shows_tab.py": {
-            ("ShowsTab._colour_chip", "setFixedSize(14)"): 1,
             ("ShowsTab._create_block_inspector", "setSpacing(3)"): 1,
             ("ShowsTab._create_block_inspector", "setSpacing(5)"): 1,
             ("ShowsTab._stat_tile", "setContentsMargins(5)"): 2,
@@ -402,6 +431,7 @@ def test_the_allowlist_only_shrinks(rule):
                        + "\n  ".join(stale))
 
 
+METHOD = "class C:\n    def f(self):\n        "
 DIALOG = "class D(QtWidgets.QDialog):\n    def __init__(self):\n        "
 
 
@@ -409,6 +439,14 @@ DIALOG = "class D(QtWidgets.QDialog):\n    def __init__(self):\n        "
     ("role", 'b.setProperty("role", "cta-acent")', ["cta-acent"]),
     ("role", 'b.setProperty("role", "primry" if x == "no" else "segment")',
      ["primry"]),
+    ("role", "def chip(self, text, role, tip=''):\n"
+             "    b.setProperty('role', role)\n"
+             "self.chip('A', 'segmnt')\nself.chip('B', role='segment')",
+     ["segmnt"]),
+    ("role", "def chip(text, role='segmnt'):\n"
+             "    b.setProperty('role', role)", ["segmnt"]),
+    ("role", "def f(x):\n    r = 'segmnt' if x else 'segment'\n"
+             "    b.setProperty('role', r)", ["segmnt"]),
     ("role", """w.setStyleSheet('QLabel[role="hint"] { padding: 2px; }')""",
      ["hint"]),
     ("role", 'b.setProperty("role", "cta-accent"); '
@@ -422,8 +460,14 @@ DIALOG = "class D(QtWidgets.QDialog):\n    def __init__(self):\n        "
     ("glyph", 'QPushButton("\\u25B6")', ["\u25b6"]),
     ("glyph", 'QPushButton("+ Song \\u00b7 1/4 \\u2193 \\u00d7 20 \\u00b0")', []),
     ("table", "self.t = QTableWidget(0, 2)", ["self.t"]),
-    ("table", "self.t = QTableWidget()\nself.u = QTableWidget()\n"
+    ("table", METHOD + "self.t = QTableWidget(); self.u = QTableWidget(); "
               "apply_modern_table_style(self.t)", ["self.u"]),
+    ("table", "self.t: QTableWidget = RowOutlineTableWidget()", ["self.t"]),
+    ("table", METHOD + "self.t: QTableWidget = QTableWidget(); "
+              "apply_modern_table_style(self.t)", []),
+    ("table", "def f():\n    t = QTableWidget()\n"
+              "    apply_modern_table_style(t)\n"
+              "def g():\n    t = QTableWidget()", ["t"]),
     ("default", DIALOG + "b = QPushButton()", ["no default button"]),
     ("default", DIALOG + "b = QPushButton(); b.setDefault(False)",
      ["no default button"]),
@@ -436,10 +480,14 @@ DIALOG = "class D(QtWidgets.QDialog):\n    def __init__(self):\n        "
     ("spacing", "row.setContentsMargins(8, 9, 8, 0)",
      ["setContentsMargins(9)"]),
     ("spacing", "row.setSpacing(8); row.setContentsMargins(*margins)", []),
-    ("spacing", "self.b = QPushButton()\nself.b.setFixedHeight(25)",
+    ("spacing", METHOD + "self.b = QPushButton(); self.b.setFixedHeight(25)",
      ["setFixedHeight(25)"]),
     ("spacing", "b = QPushButton()\nb.setFixedSize(26, 24)\n"
                 "bar.setFixedHeight(25)", []),
+    ("spacing", METHOD + "self.b: QPushButton = QPushButton(); "
+                "self.b.setFixedHeight(25)", ["setFixedHeight(25)"]),
+    ("spacing", "def f():\n    b = QPushButton()\n"
+                "def g():\n    b = QLabel()\n    b.setFixedHeight(25)", []),
     ("spacing", "class B(QPushButton):\n    def f(self):\n"
                 "        self.setFixedHeight(35)", ["setFixedHeight(35)"]),
 ])
