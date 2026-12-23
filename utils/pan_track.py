@@ -362,6 +362,14 @@ class PanTrackCache:
         """The track's pose (degrees) at cycle ``position``, building
         and caching the track on first use. ``static``: the figure is a
         fixed aim, one sample is enough."""
+        return track_reference(self.track(
+            key, principal_at, total_cycles, half_range, static), position)
+
+    def track(self, key: tuple,
+              principal_at: Callable[[float], Tuple[float, float]],
+              total_cycles: float, half_range: float,
+              static: bool = False) -> PanTrack:
+        """The track itself, for a caller that asks for many positions."""
         track = self._tracks.get(key)
         if track is None:
             if len(self._tracks) >= self._limit:
@@ -369,7 +377,7 @@ class PanTrackCache:
             track = build_pan_track(principal_at, total_cycles, half_range,
                                     samples=1 if static else TRACK_SAMPLES)
             self._tracks[key] = track
-        return track_reference(track, position)
+        return track
 
 
 def blend_references(layers) -> Optional[YokeReference]:

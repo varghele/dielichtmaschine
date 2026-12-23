@@ -1,5 +1,7 @@
 import logging
 
+from utils.export_memo import kept
+
 logger = logging.getLogger(__name__)
 
 def get_channels_by_property(fixture_def, mode_name, properties):
@@ -12,6 +14,11 @@ def get_channels_by_property(fixture_def, mode_name, properties):
     Returns:
         dict: Dictionary of channel numbers by property
     """
+    return kept("channels", (fixture_def,), (mode_name, tuple(properties)),
+                lambda: _find_channels(fixture_def, mode_name, properties))
+
+
+def _find_channels(fixture_def, mode_name, properties):
     channels = {}
 
     # Find the specified mode from modes list

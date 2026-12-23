@@ -183,6 +183,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Changed
 
+- **The QLC+ export is several times faster and needs far less memory.** The
+  exported files stay the same.
 - **Bars that stand are drawn and played standing.** Where a definition lists
   its pixels in one line across but the body is much higher than wide
   (Varghele LED BAR, Chauvet Freedom Stick, Equinox Quad Pix Batten), the

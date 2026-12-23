@@ -8,6 +8,7 @@ fixture definition knows. The native output and the QLC+ export both ask here.
 import re
 
 from utils.effects_utils import get_channels_by_property
+from utils.export_memo import kept
 
 #: How a definition marks a shutter channel (preset or group).
 SHUTTER_PROPERTIES = ["ShutterStrobeOpen", "ShutterStrobeFast",
@@ -66,6 +67,7 @@ def shutter_open_values(fixture_def, mode_name) -> dict:
 def shutter_values_to_export(fixture_def, mode_name) -> dict:
     """The shutter channels a workspace has to open. QLC+ sends 0 on every
     channel the export leaves out, and on many fixtures that is open."""
-    return {n: open_value(channel) for n, channel
-            in _shutter_channels(fixture_def, mode_name).items()
-            if _open_ranges(channel) and _open_ranges(channel)[0][0] > 0}
+    return kept("shutter", (fixture_def,), (mode_name,), lambda: {
+        n: open_value(channel) for n, channel
+        in _shutter_channels(fixture_def, mode_name).items()
+        if _open_ranges(channel) and _open_ranges(channel)[0][0] > 0})

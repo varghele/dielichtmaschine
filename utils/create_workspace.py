@@ -1,13 +1,14 @@
 import copy
 import logging
 import xml.etree.ElementTree as ET
-import xml.dom.minidom as minidom
 import os
 from typing import Dict, Optional
 from config.models import Configuration
 from utils import user_warnings
+from utils.export_memo import one_export
 from utils.to_xml.setup_to_xml import (create_universe_elements, create_fixture_elements,
                                        create_channels_groups)
+from utils.to_xml.pretty_xml import write_pretty
 from utils.to_xml.shows_to_xml import create_shows
 from utils.to_xml.preset_scenes_to_xml import generate_all_preset_functions, create_master_presets
 from utils.to_xml.virtual_console_to_xml import build_virtual_console
@@ -16,6 +17,7 @@ from utils.fixture_utils import load_fixture_definitions_from_qlc, detect_fixtur
 logger = logging.getLogger(__name__)
 
 
+@one_export
 def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, bool]] = None,
                          output_path: Optional[str] = None):
     """
@@ -174,19 +176,11 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
     simple_desk = ET.SubElement(engine, "SimpleDesk")
     ET.SubElement(simple_desk, "Engine")
 
-    # Create the XML tree
-    tree = ET.ElementTree(root)
-
-    # Pretty print the XML
-    rough_string = ET.tostring(root, encoding='UTF-8')
-    reparsed = minidom.parseString(rough_string)
-    pretty_xml = reparsed.toprettyxml(indent="  ")
-
     # Write to file with proper formatting
     with open(workspace_path, "w", encoding='UTF-8') as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n')
         f.write('<!DOCTYPE Workspace>\n')
-        f.write('\n'.join(pretty_xml.split('\n')[1:]))
+        write_pretty(root, f.write)
 
     _write_gdtf_companion_qxfs(models_in_config, os.path.dirname(workspace_path))
 
