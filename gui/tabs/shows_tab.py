@@ -3,6 +3,7 @@
 
 import os
 import logging
+from dataclasses import replace
 from typing import Optional
 
 _audio_logger = logging.getLogger("shows.audio")
@@ -109,6 +110,14 @@ class TimelineChaseTransport:
 
     def position(self) -> float:
         return self._tab._get_current_position()
+
+
+def _structure_of(song: Song) -> SongStructure:
+    """The song's parts with their times, on copies of its own: an edit on
+    the Structure tab must not change a structure that is playing."""
+    structure = SongStructure()
+    structure.load_from_show_parts([replace(part) for part in song.parts])
+    return structure
 
 
 def _lane_state(lanes) -> list:
@@ -1223,7 +1232,13 @@ class ShowsTab(BaseTab):
             if not _same_lanes(_lane_state(timeline.lanes),
                                self._config_lanes_baseline):
                 self._load_show(name)
-            elif self._audio_changed_outside(timeline.audio_file_path or ""):
+                return
+            if self.parts_outdated() and not (
+                    self.is_playing and self._chase_armed):
+                # A chased song plays on in the window it was started in;
+                # the chase itself loads the new parts next time.
+                self._reload_structure(song)
+            if self._audio_changed_outside(timeline.audio_file_path or ""):
                 self._load_song_audio(song)
             else:
                 self._remember_audio(song)
@@ -1243,7 +1258,8 @@ class ShowsTab(BaseTab):
         """The open song's parts changed since it was loaded."""
         return self._loaded_song is not None \
             and self.song_structure is not None \
-            and self.song_structure.parts != self._loaded_song.parts
+            and self.song_structure.parts != \
+            _structure_of(self._loaded_song).parts
 
     def _loaded_song_name(self) -> str:
         """The open song's current name in the config; "" when no song is
@@ -1391,24 +1407,10 @@ class ShowsTab(BaseTab):
         if show.timeline_data is None and show.effects:
             self._convert_effects_to_timeline(show)
 
-        # Build song structure from show parts
-        self.song_structure = SongStructure()
-        self.song_structure.load_from_show_parts(show.parts)
-
-        # Set song structure on all timelines
-        self.master_timeline.timeline_widget.set_song_structure(self.song_structure)
-        self.audio_lane.set_song_structure(self.song_structure)
-
-        # Update ArtNet controller with new song structure
-        if self.artnet_controller:
-            self.artnet_controller.set_song_structure(self.song_structure)
+        self._load_structure(show)
 
         # Update TCP server with new configuration
         self.refresh_viewer_feed()
-
-        # Update total time display
-        total_duration = self.song_structure.get_total_duration() if self.song_structure else 0
-        self.total_time_label.setText(f"/ {self._format_time(total_duration)}")
 
         # Clear and rebuild light lanes. The old lane widgets are hidden
         # and detached at once; their deleteLater runs from the event loop
@@ -1437,6 +1439,29 @@ class ShowsTab(BaseTab):
         self._update_status_line()
         self._update_playhead_display(self.playhead_position)
         self._refresh_lock_ui()
+
+    def _load_structure(self, song: Song):
+        """Build the song structure from the song's parts and hand it to
+        the timelines and the output."""
+        self.song_structure = _structure_of(song)
+        self.timeline_grid.set_song_structure(self.song_structure)
+        if self.artnet_controller:
+            self.artnet_controller.set_song_structure(self.song_structure)
+
+        # Update total time display
+        total_duration = self.song_structure.get_total_duration()
+        self.total_time_label.setText(f"/ {self._format_time(total_duration)}")
+
+    def _reload_structure(self, song: Song):
+        """The parts of the open song changed: new ruler, grid and length.
+        Lanes, undo history and playback stay."""
+        self._load_structure(song)
+        if not self.is_playing and \
+                self.playhead_position > self.song_structure.get_total_duration():
+            self._seek_to(0.0)
+        self._update_status_line()
+        self._update_playhead_display(self.playhead_position)
+        self._refresh_block_inspector()
 
     def _load_song_audio(self, song: Song):
         """Point the audio lane at the song's file (empty when it has none

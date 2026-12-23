@@ -344,6 +344,19 @@ class TestChasedShowKeepsRunning:
         window.disarm_ltc_chase()
         shows._stop_playback()
 
+    def test_shortening_the_running_song_does_not_cut_it(self, chased):
+        """It plays on in the window it was started in; ending early, it
+        would be started and stopped again on every tick."""
+        window, feed = chased
+        shows = window.shows_tab
+        goto_tab(window, TAB_STRUCTURE)
+        assert window.structure_tab.show_combo.currentText() == "Eins"
+        window.structure_tab.bars_spin.setValue(1)           # 2 s
+        goto_tab(window, TAB_SHOWS)
+        feed(1.0, 3.5)
+        shows._update_playback()
+        self._follows(window)
+
     def test_closing_the_window_ends_it(self, chased):
         window, _feed_ltc = chased
         window.close()

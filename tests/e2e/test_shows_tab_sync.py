@@ -2,7 +2,7 @@
 tests drive the real MainWindow through every way the two copies can
 drift apart: outside writes must survive the next save, and unsaved
 timeline edits must survive every reload (code review 2026-12: #1, #2,
-#3, #41, #43).
+#3, #41, #43, #48).
 """
 from __future__ import annotations
 
@@ -511,3 +511,89 @@ class TestImportOverTheOpenSong:
         message_boxes.expect("Imported")
         songs.import_shows_from_config_file()
         self._check(songs, message_boxes)
+
+
+class TestPartsFollow:
+    """#48: part edits on the Structure tab reach the open song on the
+    Shows tab, without a reload of its lanes. Song A is 16 s long."""
+
+    @pytest.fixture
+    def structure(self, songs, monkeypatch):
+        monkeypatch.setattr(QMessageBox, "question", staticmethod(
+            lambda *a, **k: QMessageBox.StandardButton.Yes))
+        goto_tab(songs, TAB_SHOWS)
+        assert songs.shows_tab.total_time_label.text() == "/ 00:16.00"
+        goto_tab(songs, TAB_STRUCTURE)
+        yield songs.structure_tab
+        songs.shows_tab._stop_playback()
+
+    @staticmethod
+    def _shows(window, seconds, names):
+        """Everything on the Shows tab agrees on the new structure."""
+        goto_tab(window, TAB_SHOWS)
+        tab = window.shows_tab
+        timelines = [tab.master_timeline.timeline_widget,
+                     tab.audio_lane.timeline_widget,
+                     *(w.timeline_widget for w in tab.lane_widgets)]
+        assert len(timelines) == 3
+        for holder in (tab, *timelines):
+            assert holder.song_structure.get_total_duration() == seconds
+            assert [p.name for p in holder.song_structure.parts] == names
+        assert tab.total_time_label.text() == \
+            f"/ {tab._format_time(seconds)}"
+
+    def test_add_reorder_and_delete(self, songs, structure):
+        structure.add_part_tile.click()
+        self._shows(songs, 32.0, ["A", "Part 2"])
+        goto_tab(songs, TAB_STRUCTURE)
+        structure.move_right_btn.click()   # the first part
+        self._shows(songs, 32.0, ["Part 2", "A"])
+        goto_tab(songs, TAB_STRUCTURE)
+        structure.delete_part_btn.click()
+        self._shows(songs, 16.0, ["A"])
+
+    def test_bars_and_tempo(self, songs, structure):
+        structure.bars_spin.setValue(4)
+        self._shows(songs, 8.0, ["A"])
+        goto_tab(songs, TAB_STRUCTURE)
+        structure.bpm_spin.setValue(60.0)
+        self._shows(songs, 16.0, ["A"])
+
+    def test_lanes_and_undo_history_stay(self, songs, structure):
+        goto_tab(songs, TAB_SHOWS)
+        add_block(songs)
+        widgets = list(songs.shows_tab.lane_widgets)
+        goto_tab(songs, TAB_STRUCTURE)
+        structure.add_part_tile.click()
+        self._shows(songs, 32.0, ["A", "Part 2"])
+        assert songs.shows_tab.lane_widgets == widgets
+        songs.undo_action.trigger()
+        assert len(widgets[0].light_block_widgets) == 1
+
+    def test_song_started_from_live_plays_the_new_part(
+            self, songs, structure):
+        """Without a visit to the Shows tab in between."""
+        structure.add_part_tile.click()
+        transport = songs.shows_tab.live_transport()
+        assert transport.duration() == 32.0
+        transport.play()
+        songs.shows_tab._seek_to(20.0)
+        songs.shows_tab._update_playback()
+        assert transport.is_playing()
+
+    def test_part_added_while_the_song_plays(self, songs, structure):
+        tab = songs.shows_tab
+        tab._start_playback()
+        tab._seek_to(15.0)
+        structure.add_part_tile.click()
+        assert tab.is_playing
+        tab._seek_to(20.0)
+        tab._update_playback()
+        assert tab.is_playing
+
+    def test_playhead_behind_the_new_end_returns_to_the_start(
+            self, songs, structure):
+        songs.shows_tab._seek_to(12.0)
+        structure.bars_spin.setValue(4)
+        self._shows(songs, 8.0, ["A"])
+        assert songs.shows_tab.playhead_position == 0.0

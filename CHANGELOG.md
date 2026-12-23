@@ -564,6 +564,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   song was opened again. The same happened when fixtures of another kind joined
   the lane's group.
 
+- **Part edits on the Structure tab reach the Shows tab at once.** Adding,
+  deleting or moving a part, or changing its bars, tempo or signature, left the
+  ruler, the length and the beat grid of the open song on the Shows tab as they
+  were, and playback stopped at the old end, until the song was opened again.
+  Lanes, undo history and a running show stay as they are. A song that the
+  timecode chase is playing keeps its old length until it is started again.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

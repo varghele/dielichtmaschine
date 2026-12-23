@@ -3597,18 +3597,15 @@ class StructureTab(BaseTab):
         menu.exec(self.parts_host.mapToGlobal(position))
 
     def _auto_save(self):
-        """Hook called after in-memory edits. No-op today.
+        """Hook called after in-memory edits.
 
-        Edits already mutate self.config.songs in place, so nothing needs to
-        happen here for the YAML round-trip. The user persists via
-        ``File -> Save Configuration``. Previously this also wrote a CSV per
-        show on every edit, which created the parallel-filesystem problem
-        v1.0 set out to fix (config.yaml + shows/*.csv kept independently).
-        Autosave (utils/autosave.py, shipped v1.3) covers unsaved edits
-        via a content-fingerprint timer instead, so this hook stays a
-        no-op.
+        Edits already mutate self.config.songs in place, so there is nothing
+        to save here: the user persists via ``File -> Save Configuration``,
+        and autosave (utils/autosave.py) covers unsaved edits via a
+        content-fingerprint timer. Only the Shows tab, which may have the
+        song open, has to hear of them.
         """
-        return
+        self._sync_shows_tab()
 
     def _on_audio_file_loaded(self, file_path: str):
         """Handle audio file loaded - copy to <config_dir>/audiofiles/."""
