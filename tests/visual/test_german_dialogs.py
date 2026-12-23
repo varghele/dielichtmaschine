@@ -24,7 +24,7 @@ class _German(QTranslator):
         return False
 
     def translate(self, context, source, disambiguation=None, n=-1):
-        return self._texts.get((context, source)) or ""
+        return self._texts.get((context, source))
 
 
 @pytest.fixture
@@ -62,3 +62,55 @@ def test_cancel_is_german(german, qapp):
     assert {"OK", "Abbrechen"} <= texts
     assert "Cancel" not in texts
     dialog.deleteLater()
+
+
+@pytest.fixture(params=["en", "de"])
+def language(request, qapp):
+    if request.param == "de":
+        request.getfixturevalue("german")
+    else:
+        from gui.theme_manager import ThemeManager
+        ThemeManager().apply(qapp, "dark")
+
+
+def test_the_export_dialog_does_not_squeeze_its_fields(language, qapp):
+    """With the longer German texts the options were taller than the
+    screen and the number fields were cut in half."""
+    from config.models import Configuration, FixtureGroup
+    from gui.dialogs.workspace_options_dialog import WorkspaceOptionsDialog
+    config = Configuration()
+    config.groups = {f"Group {i}": FixtureGroup(f"Group {i}", [])
+                     for i in range(12)}
+    dialog = WorkspaceOptionsDialog(config=config)
+    dialog.show()
+    qapp.processEvents()
+    try:
+        assert dialog.height() <= dialog.screen().availableGeometry().height()
+        fields = [*dialog._group_spinboxes.values(), dialog.qlc_version_combo,
+                  dialog.dark_mode_checkbox]
+        for field in fields:
+            assert field.height() >= field.sizeHint().height(), field
+        # The buttons do not scroll away with the options.
+        ok = next(b for b in dialog.findChildren(QPushButton)
+                  if b.text() == "OK")
+        assert not dialog._scroll.isAncestorOf(ok)
+        assert dialog.rect().contains(ok.geometry().center())
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+
+
+def test_the_rgb_wheel_switch_keeps_its_height(language, qapp):
+    """RGB / WHEEL in the colour dialog were 15 px high."""
+    from config.models import ColourBlock
+    from timeline_ui.colour_block_dialog import ColourBlockDialog
+    dialog = ColourBlockDialog(ColourBlock(start_time=0, end_time=4),
+                               [("Open", 0, "#ffffff")])
+    dialog.show()
+    qapp.processEvents()
+    try:
+        for button in (dialog.mode_rgb_btn, dialog.mode_wheel_btn):
+            assert button.height() >= button.sizeHint().height()
+    finally:
+        dialog.close()
+        dialog.deleteLater()

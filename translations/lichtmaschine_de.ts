@@ -10049,9 +10049,7 @@ Alle Dimmerwerte werden proportional skaliert, um die Helligkeit auszugleichen.<
       <source>Target QLC+ version stamped into the workspace file. The XML
 schema is identical across 4.x and 5.x, so this only affects the
 version banner QLC+ shows on import.</source>
-      <translation>QLC+-Zielversion, die in die Workspace-Datei geschrieben wird. Das XML-
-Schema ist zwischen 4.x und 5.x identisch, daher betrifft dies nur das
-Versionsbanner, das QLC+ beim Import zeigt.</translation>
+      <translation>QLC+-Zielversion, die in die Workspace-Datei geschrieben wird. Das XML-Schema ist zwischen 4.x und 5.x identisch, daher betrifft dies nur das Versionsbanner, das QLC+ beim Import zeigt.</translation>
     </message>
     <message>
       <location filename="..\gui\dialogs\workspace_options_dialog.py" line="251" />

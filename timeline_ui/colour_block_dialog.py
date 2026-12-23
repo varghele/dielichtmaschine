@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (QDialog, QButtonGroup, QVBoxLayout, QHBoxLayout, QF
                              QGroupBox, QSlider, QSpinBox, QLabel,
                              QDialogButtonBox, QWidget, QPushButton,
                              QComboBox, QFrame, QGridLayout, QLineEdit,
-                             QScrollArea)
+                             QScrollArea, QSizePolicy)
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 from PyQt6.QtGui import QColor
 from config.models import ColourBlock
@@ -386,6 +386,10 @@ class ColourBlockDialog(QDialog):
             # option meant WHEEL), so an RGB edit on a par with a colour
             # macro played the macro colour instead.
             mode_row = QWidget()
+            # The theme gives a segment no minimum height, so without this
+            # the scrolled form presses the pair to 15 px.
+            mode_row.setSizePolicy(QSizePolicy.Policy.Preferred,
+                                   QSizePolicy.Policy.Fixed)
             mode_layout = QHBoxLayout(mode_row)
             mode_layout.setContentsMargins(0, 0, 0, 0)
             mode_layout.setSpacing(0)

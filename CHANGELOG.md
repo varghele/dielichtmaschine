@@ -745,6 +745,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   same plain header button on the Stage, Timeline and Auto tabs, and every
   delete button in a panel is outlined in red. Filled red is left for STOP.
 
+- **Dialogs do not squeeze their fields.** The options of the QLC+ workspace
+  export scroll when the screen is too small for them (in German the number
+  fields were cut in half), and OK and Cancel stay in view. The RGB / WHEEL
+  switch of the colour dialog shows its whole text.
+
 - **Delete and Remove mean different things.** What is destroyed is deleted
   (a stage layer, a stage element, a lane); Remove is left for taking
   something out of a list or a group.

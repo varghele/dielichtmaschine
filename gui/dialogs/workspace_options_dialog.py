@@ -2,8 +2,8 @@
 # Dialog for configuring QLC+ workspace export options
 
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QCheckBox, QGroupBox,
-    QLabel, QSpinBox, QGridLayout, QComboBox
+    QDialog, QVBoxLayout, QCheckBox, QFrame, QGroupBox,
+    QLabel, QScrollArea, QSpinBox, QGridLayout, QComboBox, QWidget
 )
 
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
@@ -42,8 +42,19 @@ class WorkspaceOptionsDialog(QDialog):
 
     def _setup_ui(self):
         """Set up the dialog UI."""
-        layout = QVBoxLayout(self)
-        layout.setSpacing(15)
+        # The options scroll and the buttons stay below them: with many
+        # groups the whole is taller than a small screen, and Qt would
+        # press the number fields flat instead.
+        outer = QVBoxLayout(self)
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        self._scroll.setWidget(content)
+        outer.addWidget(self._scroll)
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(16)
 
         # Description
         desc_label = QLabel(
@@ -271,8 +282,23 @@ class WorkspaceOptionsDialog(QDialog):
         layout.addStretch()
 
         # Dialog buttons
-        button_box = dialog_buttons(self)
-        layout.addWidget(button_box)
+        outer.addWidget(dialog_buttons(self))
+        self._open_at_full_height()
+
+    def _open_at_full_height(self):
+        """Open as tall as the options are, as far as the screen allows."""
+        self.ensurePolished()
+        content = self._scroll.widget()
+        margins = self.layout().contentsMargins()
+        bar = self._scroll.verticalScrollBar().sizeHint().width()
+        width = max(self.minimumWidth(), content.sizeHint().width()
+                    + margins.left() + margins.right() + bar)
+        wanted = (content.heightForWidth(
+                      width - margins.left() - margins.right())
+                  + self.layout().sizeHint().height()
+                  - self._scroll.sizeHint().height())
+        screen = self.screen().availableGeometry().height()
+        self.resize(width, min(wanted, screen - 60))   # 60: the title bar
 
     def _on_vc_toggled(self, checked: bool):
         """Enable/disable sub-options when main VC checkbox is toggled."""
