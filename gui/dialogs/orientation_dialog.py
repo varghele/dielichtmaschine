@@ -2441,7 +2441,7 @@ class OrientationPanel(QWidget):
         if manufacturer and model:
             from utils.fixture_utils import get_fixture_layout
             layout = get_fixture_layout(manufacturer, model)
-            segment_count = layout.get('width', 1)
+            segment_count = max(layout['width'], layout['height'])
 
         # Set fixture type with segment count
         self.preview_widget.set_fixture_type(fixture_type, segment_count)

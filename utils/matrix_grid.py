@@ -248,22 +248,22 @@ def _turned_cells(layout: CellLayout, rotation, axis: str):
     right of the fixture's middle, row from the top), and the row count."""
     right, up = rotation[:, 0], rotation[:, 1]      # scene: x, height, depth
     picture = 1 if axis == "height" else 2
-    ways = (1,) if axis == "height" else (1, 2)
-    way = max(ways, key=lambda i: abs(right[i]))
-    upright = abs(right[way]) > abs(right[0]) + 1e-6
+    way = max((1, 2), key=lambda i: abs(right[i]))
+    # On its side: what the definition calls up runs across the stage.
+    turned = abs(up[0]) > max(abs(up[1]), abs(up[2])) + 1e-6
 
     def sign(value):
         return -1 if value < -0.5 else 1
 
-    along = sign(right[way] if upright else right[0])
-    other = sign(up[0] if upright else up[picture])
+    along = sign(right[way] if turned else right[0])
+    other = sign(up[0] if turned else up[picture])
     pitch_x, pitch_y = layout.pitch
-    rows = layout.cols if upright else layout.rows
+    rows = layout.cols if turned else layout.rows
     placed = []
     for col, row in layout.places:
         a = along * (col - (layout.cols - 1) / 2)
         b = other * ((layout.rows - 1) / 2 - row)
-        across, height = (b * pitch_y, a) if upright else (a * pitch_x, b)
+        across, height = (b * pitch_y, a) if turned else (a * pitch_x, b)
         placed.append((across, round((rows - 1) / 2 - height)))
     return placed, rows
 

@@ -17,6 +17,7 @@ from utils.matrix_grid import (ONE_CELL, build_grid, fixture_cells,
 
 FESTIVAL = "demos/rigs/festival_mainstage.lms"
 BAR = ("Varghele", "LED BAR", "40 Channels Mode")
+STRIP = ("Showtec", "Sunstrip Active", "10 Channels Mode")
 PANEL = ("Stairville", "LED Matrix Blinder 5x5", "26-Channel")
 
 
@@ -49,7 +50,8 @@ class TestCells:
 
     def test_repeated_colours_are_pixels(self):
         layout = self.cells(*BAR)
-        assert (layout.cols, layout.rows) == (10, 1)
+        assert (layout.cols, layout.rows) == (1, 10)     # a body of 5 x 100 cm
+        assert layout.places[0] == (0, 0)
         assert sorted(layout.channels[0]) == [0, 1, 2, 3]
         assert sorted(layout.channels[9]) == [36, 37, 38, 39]
 
@@ -188,21 +190,39 @@ class TestRows:
 
 class TestPixelsInTheGrid:
     def test_bars_side_by_side(self):
-        grid = _grid(_fixture("l", -1, kind=BAR), _fixture("r", 1, kind=BAR))
+        """The bar stands: a wall of them, the first pixel on top."""
+        grid = _grid(*(_fixture(f"b{n}", n, kind=BAR, mounting="wall_back",
+                                angles=(180.0, 0.0, 0.0)) for n in range(3)))
+        assert (grid.rows, grid.cols) == (10, 3)
+        assert [(c.row, c.col) for c in grid.cells] == [
+            (row, col) for col in range(3) for row in range(10)]
+
+    @pytest.mark.parametrize("angles", [
+        (0.0, 90.0, 90.0),      # hanging, on its side
+        (180.0, 0.0, -90.0)])   # on the back wall
+    def test_standing_bars_on_their_side(self, angles):
+        grid = _grid(*(_fixture(name, x, kind=BAR, angles=angles)
+                       for name, x in (("l", -1), ("r", 1))))
         assert (grid.rows, grid.cols) == (1, 20)
         assert _row(grid, 0) == list(range(20))
         us = [c.u for c in grid.cells]
         assert us == sorted(us) and us[0] == 0 and us[-1] == 1
 
-    def test_a_bar_turned_round_runs_backwards(self):
-        grid = _grid(_fixture("b", kind=BAR, mounting="wall_back",
+    def test_a_strip_turned_round_runs_backwards(self):
+        grid = _grid(_fixture("b", kind=STRIP, mounting="wall_back",
                               angles=(180.0, 0.0, 0.0)))
         assert _row(grid, 0) == list(range(9, -1, -1))
 
-    def test_an_upright_bar_is_a_column(self):
-        grid = _grid(_fixture("b", kind=BAR, angles=(0.0, 0.0, 90.0)))
+    def test_an_upright_strip_is_a_column(self):
+        grid = _grid(_fixture("b", kind=STRIP, angles=(0.0, 0.0, 90.0)))
         assert (grid.rows, grid.cols) == (10, 1)
         assert [c.row for c in grid.cells] == list(range(9, -1, -1))
+
+    def test_a_bar_on_the_side_wall_still_stands(self):
+        grid = _grid(*(_fixture(f"b{n}", 4, y, kind=BAR,
+                                angles=(90.0, 0.0, 0.0))
+                       for n, y in enumerate((0, 0.1))))
+        assert grid.rows == 10
 
     @pytest.mark.parametrize("angles", [
         (0.0, 90.0, 0.0), (0.0, -90.0, 0.0), (0.0, 0.0, 0.0)])

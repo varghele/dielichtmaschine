@@ -126,7 +126,7 @@ class FixtureDefinition:
     model: str
     qlc_type: str                 # raw <Type> text ('' if absent)
     legacy_type: str              # determine_fixture_type() result
-    layout: Tuple[int, int]       # <Physical><Layout> cell grid, (1, 1) default
+    layout: Tuple[int, int]       # pixel_layout of <Layout>, (1, 1) default
     pan_max: float = 0.0          # <Physical><Focus PanMax>, 0 = not declared
     tilt_max: float = 0.0         # <Physical><Focus TiltMax>, 0 = not declared
     channels: List[ChannelDef] = field(default_factory=list)
@@ -236,6 +236,19 @@ def parse_fixture_file(path: str) -> FixtureDefinition:
     return definition_from_qxf_root(ET.parse(path).getroot(), path)
 
 
+def pixel_layout(layout: Tuple[int, int], width: float,
+                 height: float) -> Tuple[int, int]:
+    """The (columns, rows) of ``<Layout>``, stood up where the body says so.
+
+    Definitions of upright bars often list their pixels in one line across
+    (``10 x 1``) on a body of 5 x 100 cm. One line lies along the longer side
+    of its body, with the first pixel at the top."""
+    columns, rows = layout
+    if rows == 1 and columns > 1 and height > 3 * width > 0:
+        return rows, columns
+    return layout
+
+
 def definition_from_qxf_root(root: ET.Element, path: str) -> FixtureDefinition:
     """Build the canonical model from a QLC-format XML root.
 
@@ -299,6 +312,14 @@ def definition_from_qxf_root(root: ET.Element, path: str) -> FixtureDefinition:
         if layout_el is not None:
             layout = (int(layout_el.get('Width', 1)),
                       int(layout_el.get('Height', 1)))
+        size_el = _find(physical, 'Dimensions')
+        if size_el is not None:
+            try:
+                layout = pixel_layout(layout,
+                                      float(size_el.get('Width') or 0),
+                                      float(size_el.get('Height') or 0))
+            except ValueError:
+                pass
         focus_el = _find(physical, 'Focus')
         if focus_el is not None:
             try:

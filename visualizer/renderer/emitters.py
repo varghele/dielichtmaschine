@@ -207,7 +207,8 @@ def _compute_cell_offsets(
     """Evenly distribute cells across the chassis body footprint.
 
     Convention: cells laid out in the body's local X-Y plane (width = X,
-    height = Y); Z stays at 0. Row-major matches CellArray.cells order.
+    height = Y); Z stays at 0. Row-major matches CellArray.cells order, with
+    row 0 at the top as in the matrix grid (utils/matrix_grid.py).
 
     Cells span the inner 90% of the body so the legacy bar chassis (which
     drew per-cell slabs with a margin) and the composable cone offsets line
@@ -226,7 +227,7 @@ def _compute_cell_offsets(
     cell_w = span_w / emitter.width
     cell_h = span_h / emitter.height
     start_x = -span_w / 2.0 + cell_w / 2.0
-    start_y = -span_h / 2.0 + cell_h / 2.0
+    start_y = span_h / 2.0 - cell_h / 2.0
     # Cells emit from just above the body's front face so beams emerge from
     # the visible emitter slabs / lamp bulbs the chassis draws there.
     z = body_d / 2.0 + 0.005
@@ -235,7 +236,7 @@ def _compute_cell_offsets(
         for col in range(emitter.width):
             yield glm.vec3(
                 start_x + col * cell_w,
-                start_y + row * cell_h,
+                start_y - row * cell_h,
                 z,
             )
 

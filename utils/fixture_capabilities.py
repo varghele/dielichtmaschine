@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
+from utils.fixture_library import pixel_layout
+
 
 QLC_NS = {'': 'http://www.qlcplus.org/FixtureDefinition'}
 
@@ -536,6 +538,7 @@ def _parse_physical(
         if bulb is not None:
             lumens_qxf = _as_float(bulb.get('Lumens'), lumens_qxf)
 
+    layout = pixel_layout(layout, *body_dims_m[:2])
     return body_dims_m, layout, beam, focus_type, pan_max, tilt_max, power_w, lumens_qxf
 
 

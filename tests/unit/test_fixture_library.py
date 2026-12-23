@@ -23,6 +23,7 @@ from utils.fixture_library import (
     get_definition,
     iter_definitions,
     parse_fixture_file,
+    pixel_layout,
 )
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -270,3 +271,15 @@ def test_fixture_utils_cache_clear_clears_library(bundled_only):
     fixture_utils.clear_fixture_definitions_cache()
     assert not fixture_utils._fixture_definitions_cache
     assert get_definition("Martin", "MAC Aura") is not d1  # library cache dropped
+
+
+@pytest.mark.parametrize("layout, width, height, seen", [
+    ((10, 1), 50, 1000, (1, 10)),       # Varghele LED BAR
+    ((16, 1), 52, 153, (16, 1)),        # not clearly upright
+    ((10, 1), 1000, 50, (10, 1)),
+    ((5, 5), 50, 1000, (5, 5)),
+    ((1, 1), 50, 1000, (1, 1)),
+    ((10, 1), 0, 1000, (10, 1)),        # no width given
+])
+def test_one_line_of_pixels_follows_the_body(layout, width, height, seen):
+    assert pixel_layout(layout, width, height) == seen

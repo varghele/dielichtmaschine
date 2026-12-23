@@ -192,11 +192,11 @@ Each stage is usable alone and ships with its tests.
    Open:
    - Texts and pictures on the Live tab and for MIDI boards: a pool of saved
      ones needs a decision of the user (where they are saved, how one is picked).
-   - The 3D view draws a 5x5 panel as one line of five lamps, so a text on
-     panels cannot be read there; the DMX is right.
-   - The own LED BAR is 50 mm wide and 1000 mm high in its definition, with ten
-     pixels across: the 3D view stands it upright, the grid lays it flat. The
-     definition has to say which is true.
+
+   Done after the stage: the own LED BAR stands (the user, 2026-12-24). One
+   line of pixels lies along the longer side of its body
+   (`utils/fixture_library.pixel_layout`), for the grid and the 3D view alike,
+   first pixel on top. The 3D view draws all lamps of a 5x5 panel.
    Tests: `tests/unit/test_content_looks.py`, `tests/visual/test_text_in_3d.py`,
    and in the real QLC+ 4 and 5 `tests/desk/test_qlcplus_playback.py`.
 

@@ -92,3 +92,30 @@ def test_text_reads_from_left_to_right(tmp_path):
     expected[:, left:left + words.shape[1]] = words
     assert np.array_equal(seen, expected), "\n".join(
         "".join("#" if lit else "." for lit in line) for line in seen)
+
+
+@pytest.mark.parametrize("kind, size", [
+    (("Varghele", "LED BAR", "40 Channels Mode"), (1, 10)),
+    (("Stairville", "LED Matrix Blinder 5x5", "26-Channel"), (5, 5))])
+def test_the_3d_view_places_pixels_as_the_grid_does(kind, size):
+    """Each pixel is drawn, row by row from the top (utils/matrix_grid.py)."""
+    from utils.fixture_capabilities import detect_capabilities
+    from visualizer.renderer.chassis import make_chassis_geometry
+    from visualizer.renderer.emitters import CellArrayRunner
+    try:
+        context = moderngl.create_standalone_context()
+    except Exception as error:
+        pytest.skip(f"no GL context: {error}")
+    make, model, mode = kind
+    caps = detect_capabilities(get_definition(make, model).root, mode)
+    offsets = CellArrayRunner(caps.emitter, caps.body_dims_m).cell_offsets
+    assert (len({round(o.x, 4) for o in offsets}),
+            len({round(o.y, 4) for o in offsets})) == size
+    assert [(-round(o.y, 4), round(o.x, 4)) for o in offsets] == sorted(
+        (-round(o.y, 4), round(o.x, 4)) for o in offsets)
+    chassis = make_chassis_geometry(
+        context, caps.chassis, caps.body_dims_m, caps.emitter)
+    drawn = getattr(chassis, "_slab_vaos", None) or chassis._lamp_vaos
+    assert len(drawn) == size[0] * size[1]
+    chassis.release()
+    context.release()

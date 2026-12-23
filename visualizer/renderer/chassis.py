@@ -731,7 +731,7 @@ class PixelBarChassisGeometry(ChassisGeometry):
         )
         slab_z = depth / 2.0 + self.SLAB_DEPTH / 2.0
         start_x = -span_w / 2.0 + cell_w / 2.0
-        start_y = -span_h / 2.0 + cell_h / 2.0
+        start_y = span_h / 2.0 - cell_h / 2.0    # row 0 at the top
 
         self._slab_vaos: list[moderngl.VertexArray] = []
         self._slab_vbos: list[moderngl.Buffer] = []
@@ -739,7 +739,7 @@ class PixelBarChassisGeometry(ChassisGeometry):
         for row in range(emitter.height):
             for col in range(emitter.width):
                 cx = start_x + col * cell_w
-                cy = start_y + row * cell_h if emitter.height > 1 else 0.0
+                cy = start_y - row * cell_h if emitter.height > 1 else 0.0
                 verts, norms = GeometryBuilder.create_box(
                     slab_w, slab_h, self.SLAB_DEPTH,
                     center=(cx, cy, slab_z),
@@ -846,8 +846,12 @@ class SunstripChassisGeometry(ChassisGeometry):
         )
 
         n_lamps = max(1, emitter.width)
+        n_rows = max(1, emitter.height)
         # Lamp radius — bound to cell width but capped at 3 cm like legacy.
         lamp_radius = min(width * 0.9 / n_lamps * 0.35, 0.03)
+        cell_h = height * 0.9 / n_rows
+        if n_rows > 1:
+            lamp_radius = min(lamp_radius, cell_h * 0.35)
         self.lamp_radius = lamp_radius
 
         # GeometryBuilder.create_cylinder is Y-axis aligned; rotate so it
@@ -861,17 +865,18 @@ class SunstripChassisGeometry(ChassisGeometry):
         self._lamp_vaos: list[moderngl.VertexArray] = []
         self._lamp_vbos: list[moderngl.Buffer] = []
         self._lamp_nbos: list[moderngl.Buffer] = []
-        for i in range(n_lamps):
-            x_offset = start_x + i * cell_w
+        for i in range(n_lamps * n_rows):
+            x_offset = start_x + i % n_lamps * cell_w
+            y_offset = ((n_rows - 1) / 2.0 - i // n_lamps) * cell_h
             raw_v, raw_n = GeometryBuilder.create_cylinder(
                 lamp_radius, self.LAMP_HEIGHT, segments=12, center=(0, 0, 0),
             )
             verts = []
             norms = []
-            # (x, y, z) → (x, -z, y) then translate to (x_offset, 0, lamp_z)
+            # (x, y, z) → (x, -z, y) then translate to (x_offset, y_offset, lamp_z)
             for j in range(0, len(raw_v), 3):
                 x, y, z = raw_v[j], raw_v[j + 1], raw_v[j + 2]
-                verts.extend([x + x_offset, -z, y + lamp_z])
+                verts.extend([x + x_offset, y_offset - z, y + lamp_z])
             for j in range(0, len(raw_n), 3):
                 nx, ny, nz = raw_n[j], raw_n[j + 1], raw_n[j + 2]
                 norms.extend([nx, -nz, ny])

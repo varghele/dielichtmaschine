@@ -184,8 +184,8 @@ def test_varghele_led_bar_infers_cells_by_name():
 
     # 10 RGBW cells inferred from "Red 1, Green 1, Blue 1, White 1, Red 2, ..." pattern
     assert isinstance(caps.emitter, CellArray)
-    assert caps.emitter.width == 10
-    assert caps.emitter.height == 1
+    # <Layout> says 10 x 1, but the body is 5 cm wide and 100 cm high.
+    assert (caps.emitter.width, caps.emitter.height) == (1, 10)
     assert len(caps.emitter.cells) == 10
 
     # Verify each cell has its RGBW channels in mode-local index order
