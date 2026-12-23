@@ -2,6 +2,8 @@
 benchmark that runs on them (scripts/benchmark_universes.py): the rig is
 what it says, nothing can reach a network, and the figures are right."""
 
+import time
+
 import pytest
 
 from config.models import Configuration
@@ -120,3 +122,19 @@ def test_the_wire_figures():
     assert figures["gap"]["median"] == pytest.approx(20)
     assert figures["burst"]["worst"] == pytest.approx(2)
     assert benchmark.wire_figures([]) == {"packets": 0}
+
+
+def test_the_window_benchmark_samples_the_call_stack(tmp_path):
+    from scripts.benchmark_window import StackSampler
+    sampler = StackSampler()
+    sampler.active = True
+    sampler.start()
+    deadline = time.monotonic() + 10
+    while not sampler.counts and time.monotonic() < deadline:
+        time.sleep(0.01)
+    sampler.active = False
+    sampler.write(str(tmp_path / "stacks"))
+    line = (tmp_path / "stacks").read_text().splitlines()[0]
+    assert line.startswith("MainThread;")
+    assert "test_the_window_benchmark_samples_the_call_stack (tests/" in line
+    assert int(line.rsplit(" ", 1)[1]) >= 1

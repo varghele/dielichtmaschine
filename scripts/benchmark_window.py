@@ -19,11 +19,13 @@ and how long opening, saving, each tab and a change of the groups take.
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import wave
 
@@ -35,7 +37,38 @@ TABS = ("universes", "fixtures", "stage", "structure", "timeline", "auto",
 BENCHMARK = os.path.join(REPO_ROOT, "scripts", "benchmark_universes.py")
 
 
-def inside(project: str, out: str, seconds: float, only) -> None:
+class StackSampler(threading.Thread):
+    """Notes every 10 ms where the window's thread is. Works inside the
+    sandbox, where py-spy may not look into another process."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.counts = collections.Counter()
+        self.active = False
+        self.watched = threading.get_ident()
+
+    def run(self) -> None:
+        while True:
+            time.sleep(0.01)
+            if not self.active:
+                continue
+            frame, stack = sys._current_frames().get(self.watched), []
+            while frame is not None:
+                code = frame.f_code
+                stack.append(f"{code.co_qualname} "
+                             f"({os.path.relpath(code.co_filename, REPO_ROOT)}"
+                             f":{frame.f_lineno})")
+                frame = frame.f_back
+            self.counts[";".join(reversed(stack))] += 1
+
+    def write(self, path: str) -> None:
+        with open(path, "w") as file:
+            for stack, count in self.counts.most_common():
+                file.write(f"MainThread;{stack} {count}\n")
+
+
+def inside(project: str, out: str, seconds: float, stacks: str,
+           only) -> None:
     """Runs in the sandbox."""
     began = time.perf_counter()
     from PyQt6.QtCore import QPoint, QPointF, Qt, QTimer, QEvent
@@ -88,6 +121,8 @@ def inside(project: str, out: str, seconds: float, only) -> None:
             timed(f"tab {name} {visit}",
                   lambda i=index: window.tabWidget.setCurrentIndex(i))
             QTest.qWait(150)
+            if visit == "first":
+                memory(f"{name} seen")
     memory("all tabs seen")
     timed("groups changed", window.on_groups_changed)
     timed("fingerprint", window._config_fingerprint)
@@ -119,6 +154,10 @@ def inside(project: str, out: str, seconds: float, only) -> None:
         pictures.append(1000 * (time.perf_counter() - start))
     engine.paintGL = timed_paint
 
+    sampler = StackSampler()
+    if stacks:
+        sampler.start()
+
     def phase(name, meanwhile=None):
         if only and name not in only:
             return
@@ -131,11 +170,13 @@ def inside(project: str, out: str, seconds: float, only) -> None:
             figures.clear()
         start, step = time.perf_counter(), 0
         position = shows._get_current_position()
+        sampler.active = True
         while time.perf_counter() - start < seconds:
             if meanwhile:
                 meanwhile(step)
             step += 1
             QTest.qWait(20)
+        sampler.active = False
         took = time.perf_counter() - start
         song = shows._get_current_position() - position
         gaps = [1000 * (b - a) for a, b in zip(answers, answers[1:])]
@@ -218,12 +259,15 @@ def inside(project: str, out: str, seconds: float, only) -> None:
     result["warnings"] = [str(w) for w in user_warnings.get_log().entries()]
     with open(out, "w") as file:
         json.dump(result, file)
+    if stacks:
+        sampler.write(stacks)
     os._exit(0)             # nothing here is worth a question on closing
 
 
 def measure(universes: int, mix: str, seconds: float, only=(),
-            spy=None) -> dict:
-    """Runs the app in the sandbox; ``spy``: a command to put before it."""
+            stacks=None, switch_ms: float = 5.0) -> dict:
+    """Runs the app in the sandbox. ``stacks``: a file for the samples of
+    the window's thread."""
     from demos.generate_large_rig import SONG, build_large_show
     from tests.desk import sandbox
 
@@ -239,9 +283,10 @@ def measure(universes: int, mix: str, seconds: float, only=(),
         out = os.path.join(folder, "result.json")
         done = sandbox.run(
             ["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24 +extension GLX",
-             *(spy or ()), sys.executable, "-W", "ignore",
+             sys.executable, "-W", "ignore",
              os.path.abspath(__file__), "_inside", project, out,
-             str(seconds), *only],
+             str(seconds), os.path.abspath(stacks) if stacks else "",
+             str(switch_ms), *only],
             os.path.join(folder, "home"), timeout=900,
             QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1",
             LD_LIBRARY_PATH=sandbox.TOOL_LIBRARIES)
@@ -278,7 +323,8 @@ def show(universes: int, result: dict) -> None:
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["_inside"]:
-        inside(argv[1], argv[2], float(argv[3]), argv[4:])
+        sys.setswitchinterval(float(argv[5]) / 1000)
+        inside(argv[1], argv[2], float(argv[3]), argv[4], argv[6:])
         return 0
     from scripts.benchmark_universes import load, machine
     from tests.desk import sandbox
@@ -289,9 +335,12 @@ def main(argv=None) -> int:
     parser.add_argument("--seconds", type=float, default=5.0)
     parser.add_argument("--only", nargs="+", default=[],
                         help="these phases, by name")
-    parser.add_argument("--spy", nargs="+",
-                        help="a command to run the app under, such as "
-                             "py-spy record -o FILE --")
+    parser.add_argument("--stacks", metavar="FILE",
+                        help="write what the window's thread was doing "
+                             "during the phases, one line per call stack")
+    parser.add_argument("--switch-ms", type=float, default=5.0,
+                        help="how long a thread may keep Python to itself "
+                             "(sys.setswitchinterval; Python has 5)")
     parser.add_argument("--json")
     args = parser.parse_args(argv)
     reason = sandbox.missing("xvfb-run")
@@ -303,7 +352,7 @@ def main(argv=None) -> int:
     for universes in args.universes:
         before = load()
         result = measure(universes, args.mix, args.seconds, args.only,
-                         args.spy)
+                         args.stacks, args.switch_ms)
         result.update(universes=universes, mix=args.mix, load=before)
         results.append(result)
         show(universes, result)
