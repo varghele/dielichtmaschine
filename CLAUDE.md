@@ -106,10 +106,9 @@ December 2026; Windows is covered by CI).
 As of 2026-12-23: **v1.5.5 is the latest release** (tag `v1.5.5` at
 `aa18bbe`, 2026-10-13, published as Latest). v1.5.0 was skipped: its
 alpha shipped 2026-07-27, the final never did, and 1.5.5 carries the
-1.5 work plus the hardening. **v1.5.6 housekeeping is prepared** on
-branch `v1.5.6-housekeeping` (version, changelog, brand assets); the
-trial build and the user's check come before merge and tag (ROADMAP
-v1.5.6 "Release"). Next feature milestone: **v1.6 stage refinement**, a new branch
+1.5 work plus the hardening. **v1.5.6 is merged and tagged**
+(2026-12-23); the user publishes the draft release, then `main` goes
+into `v1.7-timeline-ergonomics` (ROADMAP v1.5.6 "Release"). Next feature milestone: **v1.6 stage refinement**, a new branch
 off `main`. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
