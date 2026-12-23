@@ -8,13 +8,18 @@ folder is the mockup handoff of 2026-07-07 and only history.
 - Changing the look means changing this file in the same commit.
 - **Check** names the test that fails when a rule is broken. "None" means
   that only a reader notices.
-- What does not follow the rules yet is listed at the end.
+- `test_guide_lint.py` reads the rules from the source, one per name in
+  brackets below. Places that do not follow them yet are in its `ALLOWED`,
+  which may only shrink. The rest is listed at the end.
 
 ## Buttons
 
 The role is a dynamic property, set before the button is shown:
 `button.setProperty("role", "cta-outline")`. The look is in
 `resources/themes/theme.qss.template`. Heights include padding and border.
+
+Roles exist only in the template: a value it has no rule for gives a plain
+button and no error (`test_guide_lint.py` [role]).
 
 | Role | Use it for | Text | Height | Example |
 |---|---|---|---|---|
@@ -41,6 +46,8 @@ The role is a dynamic property, set before the button is shown:
 | A red outline in a caps row also gets `caps="true"` | same |
 | A small fixed-size button also gets `density="compact"` | `test_widget_clipping.py`, only for the buttons in its list |
 | A button with one glyph or icon is at least `TOOLBAR_BTN_WIDTH` (40) wide and has a tooltip | width: `test_widget_clipping.py`; tooltip: none |
+| No visible text button is cut off, in no tab at 1280x720 and in no dialog, in both languages | `test_720p_layout.py`, `test_720p_german.py`, `test_german_dialogs.py`, each `::test_no_button...is_cut_off` |
+| A local style rule names the role its button has | `test_720p_layout.py::test_local_sheets_name_the_role_of_their_widget` |
 | No button height in code when the theme sets one (`docs/qt-gotchas.md` #8) | none |
 
 **Performance controls.** What is hit in time with the music needs a target
@@ -87,8 +94,9 @@ scale may be written as a plain number. A named size is imported.
 | Rule | Check |
 |---|---|
 | Strips, pane headers and tables take the shared heights | `test_ui_metrics.py`, `test_stage_layers.py` |
-| New spacing comes from the scale | none |
-| Every tab fits a 1280x720 window; a column that does not fit scrolls, it does not squash its controls | `test_720p_layout.py` |
+| New spacing and fixed button heights come from the scales | `test_guide_lint.py` [spacing] |
+| Every tab fits a 1280x720 window; a column that does not fit scrolls, it does not squash its controls | `test_720p_layout.py`, in German `test_720p_german.py` |
+| A note beside a title is shown whole or not at all | `test_720p_layout.py::test_a_note_beside_a_pool_title_is_whole_or_absent`, Live |
 
 ## Type
 
@@ -114,7 +122,7 @@ scale may be written as a plain number. A named size is imported.
 | Group colours | `gui/group_palette.py` (`group_color`) | `test_group_palette.py`, `test_theme_lint.py` |
 | Text on a colour the user picked | `gui/theme_style.ink_on(fill)` | `test_swatch_ink.py` |
 | Text on the accent | token `on_accent`, not `ink_on` | none |
-| Corners | radius 0 | `test_theme_tokens.py` for the template only |
+| Corners | radius 0 | `test_theme_tokens.py`, `test_guide_lint.py` [radius] |
 
 Green, blue, orange-yellow and red mean good, information, warning and error.
 The accent never carries one of these meanings.
@@ -126,14 +134,19 @@ The accent never carries one of these meanings.
    topics up. Qt's own margins; do not set others.
 3. The buttons: `buttons = dialog_buttons(self)` from `gui/dialog_buttons.py`,
    last in the layout. Pass a verb when OK says too little: Save, Apply.
+   A dialog that only shows something ends with `close_button(self)`.
+4. When the controls can be taller than a small screen they go into a scroll
+   area above the buttons, as in the workspace export dialog.
 
 | Rule | Check |
 |---|---|
 | OK and Cancel come from `dialog_buttons`: accent accept button, order of the platform, Enter accepts, Escape cancels, both labels translated | `test_dialog_default_buttons.py` |
+| Every dialog with buttons says which one Enter presses | `test_guide_lint.py` [default] |
 | Other buttons in the dialog that could take Enter on opening get `setAutoDefault(False)` | same, for the dialogs in its list |
-| A dialog that only shows something has one plain Close button, and it is the default | same |
+| A dialog that only shows something has one plain Close button, and it is the default | `test_dialog_default_buttons.py` |
 | Enter never moves the rig and never skips a warning | same, `test_workspace_export.py` |
-| Labels fit in German | `test_german_dialogs.py`, audio settings only |
+| Labels fit in German | `test_german_dialogs.py`: buttons in every dialog it can open, labels in the audio settings |
+| The buttons Qt names itself (Yes, No, Save in a question) follow the language of the app | `test_i18n.py` |
 | A question names what is lost, and its default button is the harmless one | none |
 
 ## States
@@ -154,7 +167,7 @@ Set a property on a widget that is already visible, and it needs
 
 | Need | Use | Check |
 |---|---|---|
-| A table | `apply_modern_table_style(table)` | `test_modern_table.py` tests the helper; its use: none |
+| A table | `apply_modern_table_style(table)` | `test_modern_table.py`, its use `test_guide_lint.py` [table] |
 | Table cells with own colours | no `::item` rule in the theme (`docs/qt-gotchas.md` #1) | none |
 | Nothing there yet | a label with role `hint-box` that says what to do | none |
 | A fact, an explanation | role `hint-info`, `hint-accent` | none |
@@ -170,7 +183,7 @@ the list of files. Arrows and ticks of the standard controls are generated from
 the tokens (`scripts/generate_theme_marks.py`).
 
 Text glyphs that may stand for an icon: `+` add, `-` or `×` delete, `↓` opens a
-menu, `→` leads to, `✓` done. No emoji. Check: none.
+menu, `→` leads to, `✓` done. No emoji. Check: `test_guide_lint.py` [glyph].
 
 ## Wording
 
@@ -207,15 +220,17 @@ Leave these or fix them; do not copy them.
   icon, `X` for removing a queue entry on Live, `▸ ● ○ ◐` as state marks.
 - **Caps in dialogs:** GENERATE and CANCEL (with the `cta` roles), CONVERT,
   CONNECT, DOWNLOAD, the buttons of the venue pre-flight, CLOSE in About.
-- **Button rows not from the helper:** the render dialog, the CSV wizard, the
-  generator, and the dialogs with only Close.
-- **Questions:** most delete questions have Yes as the default button, and
-  their Yes and No stay English in German (Qt ships its own catalogs).
+- **Button rows not from the helper:** the render dialog (Cancel shows only
+  while it renders), the CSV wizard (Back and Next), the generator, the
+  morph screen and the movement conversion.
+- **Questions:** most delete questions have Yes as the default button.
+- **English in the German app:** the report of a morph (`utils/morph`), whose
+  sentences are also written to a file.
 - **Title Case** in menus and some buttons: "Add Layer", "Delete Fixture",
   "Continue Anyway".
 - **FLASH** on Live is played in time as well and is a 29 px chip.
-- **Rounded corners:** the mode badge on the Auto tab's riff list (3 px) and a
-  legend mark on the Stage tab.
+- **Rounded corners:** a legend mark on the Stage tab, which stands for a
+  round symbol.
 - **Off the spacing scale:** 1, 3, 5, 7, 9, 13, 15, 18, 28, 30, 32, together
   5 %.
 - **Theme tokens:** `ink_on_fill` in the morph patchbay is a third ink next to
