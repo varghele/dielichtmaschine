@@ -258,6 +258,53 @@ def test_live_pool_controls_keep_their_size(small_window):
                        and other.parent() is cell.parent()), cell
 
 
+def test_live_pools_do_not_cut_off_a_column(small_window):
+    """Two columns of cells where they fit, one where they do not: at 720p
+    the second column of INTENSITY FX, EFFECTS and SCENES was cut off."""
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtWidgets import QApplication
+    live = small_window.live_tab
+    pools = [(live._intensity_scroller, live._intensity_cells),
+             (live._effects_scroller, live._effect_cells),
+             (live._scenes_scroller, live._scene_cells)]
+    try:
+        for width, height, columns in ((W, H, 1), (1920, 1080, 2), (W, H, 1)):
+            small_window.resize(width, height)
+            _open_tab(small_window, 6)
+            for scroller, cells in pools:
+                viewport = scroller.viewport()
+                left = [cell.mapTo(viewport, QPoint(0, 0)).x()
+                        for cell in cells.values()]
+                assert len(set(left)) == columns
+                assert min(left) >= 0
+                assert all(x + cell.width() <= viewport.width()
+                           for x, cell in zip(left, cells.values()))
+    finally:
+        small_window.resize(W, H)
+        QApplication.processEvents()
+
+
+def test_a_note_beside_a_pool_title_is_whole_or_absent(small_window):
+    """EFFECTS had "APPLIES T" beside it."""
+    from PyQt6.QtWidgets import QApplication
+    from gui.tabs.live_tab import _SideNote
+    _open_tab(small_window, 6)
+
+    def colours(note, width):
+        note.resize(width, note.height())
+        image = note.grab().toImage()
+        return {image.pixel(x, y) for x in range(image.width())
+                for y in range(image.height())}
+    notes = small_window.live_tab.findChildren(_SideNote)
+    assert len(notes) >= 6
+    for note in notes:
+        size, need = note.size(), note.sizeHint().width()
+        assert len(colours(note, need)) > 1, note.text()
+        assert len(colours(note, need - 1)) == 1, note.text()
+        note.resize(size)
+    QApplication.processEvents()
+
+
 @pytest.mark.parametrize("index, name", [(5, "auto_tab"), (6, "live_tab")])
 def test_tap_is_a_comfortable_target(small_window, index, name):
     """TAP is hit in time with the music: on Auto it had shrunk to a

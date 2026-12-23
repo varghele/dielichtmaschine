@@ -1084,6 +1084,59 @@ class _ColourSwatch(QWidget):
         painter.end()
 
 
+class _SideNote(MicroLabel):
+    """A note that is only there when it fits: half a word beside a pool's
+    title says nothing."""
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(text, point_size=7, tracking_em=0.08, parent=parent)
+        self.setMinimumWidth(1)
+
+    def paintEvent(self, event) -> None:
+        if self.width() >= self.sizeHint().width():
+            super().paintEvent(event)
+
+
+class _CellScroller(QScrollArea):
+    """The scroller of a pool with one grid of cells: two columns, or one
+    where two would be cut off."""
+
+    def __init__(self, grid: QGridLayout):
+        super().__init__()
+        self._grid = grid
+        self.columns = 2
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        margins = self._grid.contentsMargins()
+        # With the scroll bar counted in always, or showing it could flip
+        # the columns back and forth.
+        room = (self.width() - margins.left() - margins.right()
+                - self.verticalScrollBar().sizeHint().width())
+        columns = 2 if room >= (2 * LIBRARY_CELL_WIDTH
+                                + self._grid.spacing()) else 1
+        if columns != self.columns:
+            self.columns = columns
+            self.arrange()
+
+    def arrange(self) -> None:
+        """Put the cells into the columns, in their order; anything else
+        (a heading, an empty-state note) takes a row of its own."""
+        widgets = [self._grid.itemAt(i).widget()
+                   for i in range(self._grid.count())]
+        row = column = 0
+        for widget in widgets:
+            self._grid.removeWidget(widget)
+            is_cell = isinstance(widget, _LibraryCell)
+            if column and (not is_cell or column == self.columns):
+                row, column = row + 1, 0
+            self._grid.addWidget(widget, row, column, 1,
+                                 1 if is_cell else self.columns)
+            column += 1 if is_cell else self.columns
+        for index in range(2):
+            self._grid.setColumnStretch(index, int(index < self.columns))
+
+
 class _PlaceholderCell(QWidget):
     """A disabled, clearly-marked pool cell (POSITION / INTENSITY pools).
 
@@ -1612,12 +1665,10 @@ class LiveTab(BaseTab):
                 self.state.set_fade(k, s))
             hbox.addWidget(btn)
             self._fade_buttons.append((btn, key, seconds))
-        hint = MicroLabel(
+        hint = _SideNote(
             QCoreApplication.translate(
                 "LiveTab",
-                "Touch a palette · selection fades to it over this time"),
-            point_size=7, tracking_em=0.08)
-        hint.setMinimumWidth(1)
+                "Touch a palette · selection fades to it over this time"))
         hbox.addSpacing(6)
         hbox.addWidget(hint)
         hbox.addStretch(1)
@@ -2027,13 +2078,14 @@ class LiveTab(BaseTab):
         return body_layout
 
     @staticmethod
-    def _pool_scroller(grid_host: QWidget) -> QScrollArea:
+    def _pool_scroller(grid_host: QWidget,
+                       scroller: Optional[QScrollArea] = None) -> QScrollArea:
         """Wrap a pool grid in a vertical scroller (2026-07-22): a
         long library made the fixed grid overflow its column - cells
         painting over each other and the category headers. The scroll
         area's minimum is a few rows, so the pools keep squeezing at
         720p instead of demanding their content height."""
-        scroller = QScrollArea()
+        scroller = scroller or QScrollArea()
         scroller.setWidgetResizable(True)
         scroller.setFrameShape(QFrame.Shape.NoFrame)
         scroller.setHorizontalScrollBarPolicy(
@@ -2056,8 +2108,8 @@ class LiveTab(BaseTab):
         row.addWidget(MicroLabel(title, point_size=8, tracking_em=0.12))
         row.addStretch(1)
         if tag:
-            tag_label = MicroLabel(tag, point_size=7, tracking_em=0.08)
-            tag_label.setMinimumWidth(1)
+            tag_label = _SideNote(tag)
+            header.setToolTip(tag)
             if tag_accent:
                 self._accent_labels.append(tag_label)
                 tag_label.setStyleSheet(
@@ -2393,7 +2445,9 @@ class LiveTab(BaseTab):
         grid.setRowStretch(999, 1)      # content packs to the top
         self._intensity_grid = grid
         self._intensity_grid_host = grid_host
-        layout.addWidget(self._pool_scroller(grid_host), 1)
+        self._intensity_scroller = _CellScroller(grid)
+        layout.addWidget(self._pool_scroller(
+            grid_host, self._intensity_scroller), 1)
         self._populate_intensity_pool()
         return pool
 
@@ -2409,8 +2463,7 @@ class LiveTab(BaseTab):
                     "LiveTab", "No intensity FX · bundled riffs missing")),
                 0, 0, 1, 2)
             return
-        columns = 2
-        for i, riff in enumerate(riffs):
+        for riff in riffs:
             key = f"{riff.category}/{riff.name}"
             cell = _LibraryCell(key, _display_name(riff.name))
             cell.setToolTip(QCoreApplication.translate(
@@ -2420,10 +2473,8 @@ class LiveTab(BaseTab):
                     _display_name(riff.name), riff.description))
             cell.clicked.connect(self._on_intensity_touched)
             self._intensity_cells[key] = cell
-            self._intensity_grid.addWidget(cell, i // columns,
-                                           i % columns)
-        for col in range(columns):
-            self._intensity_grid.setColumnStretch(col, 1)
+            self._intensity_grid.addWidget(cell)
+        self._intensity_scroller.arrange()
 
     def _on_intensity_touched(self, key: str) -> None:
         """Apply/release an intensity FX on the selected groups
@@ -2454,7 +2505,9 @@ class LiveTab(BaseTab):
         grid.setSpacing(6)
         grid.setRowStretch(999, 1)      # content packs to the top
         self._effects_grid = grid
-        layout.addWidget(self._pool_scroller(grid_host), 1)
+        self._effects_scroller = _CellScroller(grid)
+        layout.addWidget(self._pool_scroller(
+            grid_host, self._effects_scroller), 1)
         self._populate_effects_pool()
         return pool
 
@@ -2472,7 +2525,9 @@ class LiveTab(BaseTab):
         grid.setSpacing(6)
         grid.setRowStretch(999, 1)      # content packs to the top
         self._scenes_grid = grid
-        layout.addWidget(self._pool_scroller(grid_host), 1)
+        self._scenes_scroller = _CellScroller(grid)
+        layout.addWidget(self._pool_scroller(
+            grid_host, self._scenes_scroller), 1)
         self._populate_scenes_pool()
         return pool
 
@@ -2529,17 +2584,14 @@ class LiveTab(BaseTab):
         touching one stages its intensity + shape pair."""
         self._clear_grid(self._effects_grid)
         self._effect_cells = {}
-        columns = 2
-        grid_row = 0
         for category, label in COMPOSITE_CATEGORIES:
             entries = [c for c in COMPOSITE_EFFECTS if c[2] == category]
             if not entries:
                 continue
             header = MicroLabel(QCoreApplication.translate("LiveTab", label),
                                 point_size=7, tracking_em=0.12)
-            self._effects_grid.addWidget(header, grid_row, 0, 1, columns)
-            grid_row += 1
-            for i, (cid, clabel, _cat, ikey, shape) in enumerate(entries):
+            self._effects_grid.addWidget(header)
+            for cid, clabel, _cat, ikey, shape in entries:
                 cell = _LibraryCell(cid, clabel)
                 shape_label = dict(MOVEMENT_SHAPES).get(shape, shape)
                 cell.setToolTip(
@@ -2551,12 +2603,8 @@ class LiveTab(BaseTab):
                             clabel, self._key_name(ikey), shape_label))
                 cell.clicked.connect(self._on_composite_touched)
                 self._effect_cells[cid] = cell
-                self._effects_grid.addWidget(cell,
-                                             grid_row + i // columns,
-                                             i % columns)
-            grid_row += (len(entries) + columns - 1) // columns
-        for col in range(columns):
-            self._effects_grid.setColumnStretch(col, 1)
+                self._effects_grid.addWidget(cell)
+        self._effects_scroller.arrange()
 
     def _populate_scenes_pool(self) -> None:
         self._clear_grid(self._scenes_grid)
@@ -2569,17 +2617,15 @@ class LiveTab(BaseTab):
                     "LiveTab", "No scenes yet · predefined looks arrive later")),
                 0, 0, 1, 2)
             return
-        columns = 2
-        for i, scene in enumerate(scenes):
+        for scene in scenes:
             key = f"{scene.category}/{scene.name}"
             chip = scene.color if scene.color else None
             cell = _LibraryCell(key, _display_name(scene.name),
                                 chip_color=chip)
             cell.clicked.connect(self._on_scene_touched)
             self._scene_cells[key] = cell
-            self._scenes_grid.addWidget(cell, i // columns, i % columns)
-        for col in range(columns):
-            self._scenes_grid.setColumnStretch(col, 1)
+            self._scenes_grid.addWidget(cell)
+        self._scenes_scroller.arrange()
 
     def scene_for_key(self, key: Optional[str]):
         """The Scene behind a "category/name" pool key, or None. The
