@@ -363,6 +363,8 @@ class LightLaneWidget(QFrame):
 
     def _detect_group_capabilities(self):
         """Detect capabilities from all fixture targets."""
+        #: The colour row is there for looks only: no lamp has a colour.
+        self.looks_only = False
         from config.models import FixtureGroupCapabilities
         from utils.target_resolver import detect_targets_capabilities
 
@@ -375,7 +377,21 @@ class LightLaneWidget(QFrame):
             return FixtureGroupCapabilities(True, True, True, True)
 
         # Detect capabilities across all targets (union)
-        return detect_targets_capabilities(self.lane.fixture_targets, self.config)
+        caps = detect_targets_capabilities(self.lane.fixture_targets, self.config)
+        # Panels, blinders and other lamps without colour show a matrix
+        # look in light and dark, so they get the colour row for it.
+        self.looks_only = caps.has_dimmer and not caps.has_colour \
+            and self._has_surface()
+        caps.has_colour = caps.has_colour or self.looks_only
+        return caps
+
+    def _has_surface(self) -> bool:
+        """More than one lamp or pixel for a look to run over."""
+        from utils.matrix_grid import lane_surface
+        from utils.target_resolver import resolve_targets_unique
+        fixtures = sorted(resolve_targets_unique(
+            self.lane.fixture_targets, self.config), key=lambda f: f.x)
+        return len(lane_surface(self.config, fixtures).cells) > 1
 
     def _count_sublanes(self):
         """Count number of active sublanes."""
@@ -568,7 +584,7 @@ class LightLaneWidget(QFrame):
                 intensity=255.0
             )
 
-        if self.capabilities.has_colour:
+        if self.capabilities.has_colour and not self.looks_only:
             colour_block = ColourBlock(
                 start_time=start_time,
                 end_time=end_time,

@@ -19,10 +19,10 @@ docs/focus-morphing-plan.md):
   open; this is the conservative answer.)
 - **Fan-in**: colour blocks (pure value spans) are CLIPPED to the
   non-overlapping remainder when they lose; rudiment-cycled blocks
-  (dimmer with an effect, movement, special) are dropped WHOLE when
-  they overlap a winner, phase-safe and reported. Dimmer winners are
-  chosen HTP-style by block intensity, everything else by edge
-  priority.
+  (dimmer with an effect, colour with a matrix look, movement, special)
+  are dropped WHOLE when they overlap a winner, phase-safe and reported.
+  Dimmer winners are chosen HTP-style by block intensity, everything
+  else by edge priority.
 - **Shared channels** (design doc 3.4): playback already renders
   dimmer blocks on colour-only groups; the compile flags the gap cases
   (colour with no dimmer coverage) in the report instead of
@@ -240,10 +240,18 @@ def _overlaps(a, b) -> bool:
 def _is_clip_safe(sublane: str, block) -> bool:
     """Clipping is phase-safe only for value spans without a cycle."""
     if sublane == "colour":
-        return True
+        return not getattr(block, "look", "")
     if sublane == "dimmer":
         return getattr(block, "effect_type", "static") == "static"
     return False
+
+
+def _runs_over_surface(sublane: str, block) -> bool:
+    """The picture of ``block`` is made for all lamps of its lane
+    together: a matrix look, or a dimmer effect with a direction."""
+    from effects.spread import is_spread
+    return bool(getattr(block, "look", "")) if sublane == "colour" \
+        else sublane == "dimmer" and is_spread(block)
 
 
 def _authored_overlap(a, b) -> bool:
@@ -652,6 +660,13 @@ def compile_song(song: Song, plan: MorphPlan, source_config,
                            f"unrouted source stream: '{lane.name}' "
                            f"{sublane} ({count} block(s)) - deliberate "
                            f"drop")
+            elif routed and len(lane.fixture_targets) > 1 and any(
+                    _runs_over_surface(sublane, b)
+                    for lb in lane.light_blocks for b in getattr(lb, attr)):
+                report.add("note", song.name,
+                           f"'{lane.name}' runs {sublane} over "
+                           f"{', '.join(lane.fixture_targets)} together; "
+                           f"each target group now shows it on its own")
 
     # Resolve fan-in and build the morphed lanes.
     morphed = Song(

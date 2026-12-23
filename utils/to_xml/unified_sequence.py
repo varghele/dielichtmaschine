@@ -81,7 +81,8 @@ LOOP_ABOVE_STEPS = 512
 
 # A look moves every pixel in every step, so its steps are the largest there
 # are: it becomes a loop whenever it can. The looks that only drift do with
-# fewer steps.
+# fewer steps. A slow look takes more steps to a beat, or its steps show as
+# stairs: none is longer than at speed 1 in 60 BPM.
 LOOK_STEPS_PER_BEAT = 10
 DRIFT_STEPS_PER_BEAT = 5
 DRIFTING_LOOKS = ("gradient", "rainbow")
@@ -182,9 +183,11 @@ def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
             if getattr(block, "look", "") else 0
         if speed > 0:
             # Steps that turn out alike are merged later
-            step_interval = ms_per_beat / speed / (
-                DRIFT_STEPS_PER_BEAT if block.look in DRIFTING_LOOKS
-                else LOOK_STEPS_PER_BEAT)
+            per_beat = DRIFT_STEPS_PER_BEAT if block.look in DRIFTING_LOOKS \
+                else LOOK_STEPS_PER_BEAT
+            beat_ms = ms_per_beat / speed
+            step_interval = beat_ms / max(
+                per_beat, math.ceil(beat_ms * per_beat / 1000 - 1e-6))
             # Rounded up, so a block of whole beats has whole steps in each
             look_steps = max(look_steps, math.ceil(duration * 1000 / max(
                 step_interval, MIN_STEP_DURATION_MS) - 1e-6))
@@ -1495,9 +1498,18 @@ def generate_unified_sequence_steps(
                           special_blocks], bpm, all_lane_fixtures, total_ms,
                          lane_grid(config, all_lane_fixtures, dimmer_blocks))
     if loop is not None:
-        timing = _exact_timing(
-            start_time, loop.period_ms, loop.length_ms,
-            math.ceil(count * loop.period_ms / total_ms - 1e-6))
+        in_loop = math.ceil(count * loop.period_ms / total_ms - 1e-6)
+        if has_look:
+            # Whole steps in a beat, also when the block ends inside one:
+            # counted over the loop, with what the others need of it.
+            others = _step_count(dimmer_blocks, movement_blocks, bpm,
+                                 total_ms, total_ms / 1000)
+            in_loop = max(
+                math.ceil(others * loop.period_ms / total_ms - 1e-6),
+                _step_count([], [], bpm, loop.length_ms,
+                            loop.period_ms / 1000, colour_blocks))
+        timing = _exact_timing(start_time, loop.period_ms, loop.length_ms,
+                               in_loop)
     elif has_look or any(b.effect_type == "strobe" for b in dimmer_blocks):
         # One step per phase leaves no room for rounding: steps of a
         # whole number of milliseconds slip against the strobe, and

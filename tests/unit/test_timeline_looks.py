@@ -6,7 +6,9 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import math
 import time
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -256,6 +258,25 @@ class TestWhatIsSeen:
         _assert_alike(lane, [_block()], [_look("newer")])
 
 
+    def test_a_wheel_slot_without_a_colour_is_skipped(self):
+        """A "Color temperature" range has none. It used to stop the frame,
+        and the output drops a layer that fails: every lamp went dark."""
+        lane = Lane((HEAD, 0, 0), (PAR, 1, 0))
+        slots = [c for d in lane.defs.values() for channel in d["channels"]
+                 for c in channel["capabilities"] if c.get("color")]
+        assert len(slots) > 2
+        slots[0]["color"] = None
+        lane.manager = DMXManager(lane.config, lane.defs)
+        frames = _assert_alike(lane, [_block("static")], [_look("roll")])
+        assert any(max(f[1]) for f in frames)
+        # None of its slots has a colour: the usual ones stand in.
+        for slot in slots:
+            slot["color"] = None
+        lane.manager = DMXManager(lane.config, lane.defs)
+        assert any(max(_native(lane, [_block("static")], [_look("roll")],
+                               t)[1]) for t in TIMES[1:])
+
+
 class TestLoops:
     @pytest.mark.parametrize("second", [None, BLUE], ids=["dark", "blue"])
     @pytest.mark.parametrize("look", LOOK_REGISTRY)
@@ -317,6 +338,38 @@ class TestLoops:
         for n in range(3 if ramp else 1, 40):
             assert min(abs(s - n * beat * 1000) for s in starts) < 1.5, n
 
+    @pytest.mark.parametrize("look, longest", [
+        ("roll", 100), ("wave", 100), ("gradient", 200), ("rainbow", 200)])
+    @pytest.mark.parametrize("speed", ["1/8", "1/16"])
+    def test_a_slow_look_does_not_go_in_stairs(self, look, longest, speed):
+        lane = Lane((BAR, 0, 0))
+        steps, _ = generate_unified_sequence_steps(
+            lane.sorted, lane.ids, lane.defs, LightBlock(
+                0, 30, "", colour_blocks=[_look(look, end=30.0,
+                                                effect_speed=speed)]),
+            120.0, config=lane.config)
+        assert sum(int(s.get("Hold")) for s in steps) == 30000
+        # Steps that turn out alike are one: the dark parts of a roll.
+        holds = [int(s.get("Hold")) for s in steps]
+        assert sorted(holds)[len(holds) // 2] <= longest + 1
+
+    @pytest.mark.parametrize("speed, end", [("1/8", 15.0), ("1/4", 14.75),
+                                            ("1/4", 7.75)])
+    def test_a_slow_chessboard_swaps_on_its_beat(self, speed, end):
+        """Also when the block ends inside one."""
+        lane = Lane((BAR, 0, 0))
+        steps, loops = generate_unified_sequence_steps(
+            lane.sorted, lane.ids, lane.defs, LightBlock(
+                0, end, "", colour_blocks=[_look("checker", end=end,
+                                                 effect_speed=speed)]),
+            120.0, config=lane.config)
+        beat = 500 / float(Fraction(speed))
+        at = 0
+        for n, step in enumerate(steps):
+            assert 0 <= at - n * beat <= (1 if loops else 101)
+            at += int(step.get("Hold"))
+        assert len(steps) == (2 if loops else math.ceil(end * 1000 / beat))
+
     def test_a_steady_colour_still_is_one_step(self):
         lane = Lane((BAR, 0, 0))
         steps, loops = generate_unified_sequence_steps(
@@ -346,6 +399,24 @@ def test_the_festival_rig_stays_fast():
             manager.update_dmx(2 + n / 44)
             times.append(time.perf_counter() - start)
         assert sorted(times)[10] < 0.010, look
+
+
+def test_many_lanes_keep_their_grids(monkeypatch):
+    """With more lanes than the cache wants to hold, every grid was built
+    again in every frame. What nobody asks for any more still goes."""
+    from utils import matrix_grid
+    now = [100.0]
+    monkeypatch.setattr(matrix_grid, "monotonic", lambda: now[0])
+    monkeypatch.setattr(matrix_grid, "_lane_grids", {})
+    lane = Lane(*[(PAR, x, 0) for x in range(200)])
+    pairs = [lane.fixtures[n:n + 2] for n in range(0, 200, 2)]
+    first = [lane_surface(lane.config, pair) for pair in pairs]
+    now[0] += 1
+    again = [lane_surface(lane.config, pair) for pair in pairs]
+    assert all(a is b for a, b in zip(first, again))
+    now[0] += 60
+    lane_surface(lane.config, lane.fixtures)
+    assert len(matrix_grid._lane_grids) == 1
 
 
 class TestDialog:
@@ -430,6 +501,53 @@ class TestDialog:
 
 
 class TestOnTheTimeline:
+    @pytest.fixture
+    def widget(self, qapp):
+        from timeline.light_lane import LightLane
+        from timeline_ui.light_lane_widget import LightLaneWidget
+        made = []
+
+        def make(*spots, look=""):
+            rig = Lane(*spots)
+            lane = LightLane(name="L", fixture_targets=["G"])
+            lane.light_blocks.append(LightBlock(
+                0, 8, "", dimmer_blocks=[DimmerBlock(0, 8)],
+                colour_blocks=[_look(look)] if look else []))
+            made.append(LightLaneWidget(lane=lane, fixture_groups=["G"],
+                                        config=rig.config))
+            return made[-1]
+        yield make
+        for w in made:
+            w.deleteLater()
+
+    @pytest.mark.parametrize("spots", [[(PANEL, 0, 0)],
+                                       [(PANEL, -1, 0), (PANEL, 1, 0)]])
+    def test_a_panel_of_dimmers_has_a_row_for_looks(self, widget, spots):
+        lane = widget(*spots, look="wave")
+        block, = lane.light_block_widgets
+        assert [row for row, _ in lane.sublane_label_rows()] \
+            == ["dimmer", "colour"]
+        assert [row for row, _ in block._visible_sublane_rows()] \
+            == ["dimmer", "colour"]
+        y, height = block.sublane_band_rect("colour")
+        assert block._get_sublane_row_at_y(y + height / 2) == "colour"
+
+    def test_a_block_drawn_there_is_a_look(self, widget):
+        """A plain colour does nothing on lamps that have none."""
+        block, = widget((PANEL, 0, 0)).light_block_widgets
+        block._create_sublane_block("colour", 0, 4)
+        assert [b.look for b in block.block.colour_blocks] == ["wave"]
+        block, = widget((BAR, 0, 0)).light_block_widgets
+        block._create_sublane_block("colour", 0, 4)
+        assert [b.look for b in block.block.colour_blocks] == [""]
+
+    def test_a_new_effect_there_has_no_colour(self, widget):
+        for kind, count in ((PANEL, 0), (BAR, 1)):
+            lane = widget((kind, 0, 0))
+            lane.timeline_widget.playhead_position = 20.0
+            lane.add_light_block()
+            assert len(lane.lane.light_blocks[-1].colour_blocks) == count
+
     def test_the_label(self, qapp):
         from timeline_ui.light_block_widget import look_segment_label
         assert look_segment_label("wave", "1", (255, 0, 0, 0),

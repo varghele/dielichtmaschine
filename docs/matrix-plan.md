@@ -111,7 +111,19 @@ Each stage is usable alone and ships with its tests.
    block. Four minutes on the whole rig, all lanes in blocks of 16 bars: 0.09
    MB in plain colours, 0.2 (checker) to 4.4 MB (plasma) with one look, 11.7 MB
    with mixed looks when every block has a fade in, because a block with a fade
-   is written out in full. Tests: `tests/unit/test_timeline_looks.py`, and in
+   is written out in full.
+   After a review: a lane of lamps without colour (Matrix Panels, Blinders)
+   has a colour row for looks when it has more than one lamp or pixel. No step
+   of a slow look is longer than 100 ms, 200 ms for gradient and rainbow; 32 s
+   on the whole rig at speed 1/8 are 0.21 MB (rainbow) to 0.52 MB (plasma),
+   0.05 and 0.13 MB before. The grids of all lanes in use are kept: 80 lanes
+   with a look each take 4.3 ms a frame, 23 ms before. A wheel slot without a
+   colour is skipped. A morph drops a look that loses to another block whole,
+   like other effects with a cycle, and reports a surface that falls apart
+   into its groups. Limit: the patchbay offers no colour stream to a group
+   without colour, so a look cannot be wired there; and a morph never keeps a
+   lane over several groups together.
+   Tests: `tests/unit/test_timeline_looks.py`, `test_morph_compile.py`, and in
    the real QLC+ 4 and 5 `tests/desk/test_qlcplus_playback.py`.
 5. **Movement over the grid**: phase by column, row or from the centre.
 6. **Text and pictures** as content. Video becomes a milestone of its own.

@@ -106,7 +106,8 @@ def find_closest_color_dmx(channels_dict, hex_color, fixture_def=None):
 def color_slots(channels_dict, fixture_def=None):
     """The colours a fixture's wheel or colour macros offer: a list of
     (red, green, blue, DMX value in the middle of the range, name)."""
-    # Find all color capabilities across all relevant channels
+    # Find all color capabilities across all relevant channels. A range can
+    # name a colour and carry none (None): "Color temperature".
     color_capabilities = []
 
     # First check ColorMacro channels from channels_dict
@@ -122,19 +123,19 @@ def color_slots(channels_dict, fixture_def=None):
             # Look for any channel in the Color group or with color capabilities
             if channel.get('group') == 'Colour' or channel.get('name') == 'Color':
                 for capability in channel.get('capabilities', []):
-                    if 'color' in capability:
+                    if capability.get('color') is not None:
                         color_capabilities.append(capability)
 
     # If still no colors found, try searching all channels for any color information
     if not color_capabilities and fixture_def:
         for channel in fixture_def.get('channels', []):
             for capability in channel.get('capabilities', []):
-                if 'color' in capability:
+                if capability.get('color') is not None:
                     color_capabilities.append(capability)
 
     slots = []
     for capability in color_capabilities:
-        color_val = capability.get('color', '')
+        color_val = capability['color']
 
         # Skip SVG files and non-hex values
         if color_val.endswith('.svg') or not color_val.startswith('#'):

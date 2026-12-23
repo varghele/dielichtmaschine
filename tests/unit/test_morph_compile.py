@@ -314,6 +314,60 @@ class TestFanIn:
 
 
 
+class TestLooks:
+    """Matrix looks in the colour blocks (docs/matrix-plan.md, stage 4)."""
+
+    def morph(self, lanes, edges, groups=("A", "B", "C")):
+        src = _config({g: [_fixture(g)] for g in groups}, {"S": _song(
+            lanes=lanes)})
+        dst = _config({g: [_fixture(g)] for g in (*groups, "OUT")})
+        return compile_setlist(src, MorphPlan(edges=edges), dst)
+
+    def colours(self, look):
+        """A long colour block that loses to a short one in its middle."""
+        low = _lane("lo", ["A"], colour=[ColourBlock(
+            0.0, 8.0, red=255.0, look=look)])
+        high = _lane("hi", ["B"], colour=[ColourBlock(1.0, 3.3, green=255.0)])
+        result = self.morph([low, high], [
+            _edge(low, "colour", "OUT", priority=1),
+            _edge(high, "colour", "OUT", priority=5)])
+        lane, = result.songs["S"].timeline_data.lanes
+        return result.report, [
+            (b.start_time, b.end_time, b.look)
+            for env in lane.light_blocks for b in env.colour_blocks]
+
+    def test_a_look_is_not_cut_in_two(self):
+        """Its beats count from its start, so the rest would be out of
+        step."""
+        report, blocks = self.colours("roll")
+        assert blocks == [(1.0, 3.3, "")]
+        loss, = report.of_kind("fanin_loss")
+        assert "dropped" in loss.message
+        assert self.colours("")[1] == [
+            (0.0, 1.0, ""), (1.0, 3.3, ""), (3.3, 8.0, "")]
+
+    @pytest.mark.parametrize("sublane, block", [
+        ("colour", ColourBlock(0.0, 8.0, look="rain")),
+        ("dimmer", DimmerBlock(0.0, 8.0, effect_type="wave",
+                               spread="column"))])
+    def test_a_surface_that_falls_apart_is_reported(self, sublane, block):
+        lane = _lane("All", ["A", "B", "C"], **{sublane: [block]})
+        edges = [MorphEdge(source_group=g, sublane=sublane, target_group=g)
+                 for g in "ABC"]
+        note, = [e.message for e in self.morph([lane], edges)
+                 .report.of_kind("note") if "together" in e.message]
+        assert "'All'" in note and "A, B, C" in note
+
+    def test_nothing_to_report_without_a_surface(self):
+        plain = _lane("All", ["A", "B"], colour=[ColourBlock(0.0, 8.0)])
+        single = _lane("One", ["C"], colour=[ColourBlock(0.0, 8.0,
+                                                         look="rain")])
+        edges = [MorphEdge(source_group=g, sublane="colour", target_group=g)
+                 for g in "ABC"]
+        report = self.morph([plain, single], edges).report
+        assert not [e for e in report.entries if "together" in e.message]
+
+
 class TestFanInRamps:
     """v1.7 ramps and crossfades through fan-in clipping
     (docs/timeline-ramps-plan.md D8: a cut edge drops its ramp; an

@@ -53,6 +53,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   above it sets the level, fades and crossfades work as with plain colours,
   riffs keep looks, and the block shows its name and colours. The QLC+ export
   plays the same; a look that repeats becomes a loop, so files stay small.
+  Lanes of panels, blinders and other lamps without colour get a colour row for
+  looks too, in light and dark. A morph never cuts a look in two, and its
+  report says when a look over several groups becomes one for each group.
   Existing shows play and export as before.
 - **Blackout on the Live tab** (BO, next to DBO), and as a function for MIDI
   boards. Everything goes dark, also the running show, but a held FLASH still

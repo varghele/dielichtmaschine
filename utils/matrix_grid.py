@@ -12,6 +12,7 @@ Qt-free. ``build_grid`` is not for every frame; ``lane_grid`` and
 from __future__ import annotations
 
 from dataclasses import dataclass
+from time import monotonic
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from config.models import (Configuration, FixtureGroup, MatrixGrid,
@@ -382,8 +383,12 @@ def segment_channels(colours: Sequence[Sequence[int]],
                  for i in range(count))
 
 
-_lane_grids: Dict[tuple, LaneGrid] = {}
+#: key -> [grid, when it was last asked for]
+_lane_grids: Dict[tuple, list] = {}
+#: From so many on, those nobody asked for in a while go. Not a limit: a
+#: show with more lanes keeps them all, or it would build them every frame.
 _LANE_GRIDS_KEPT = 64
+_LANE_GRID_IDLE_S = 10.0
 
 
 def clear_lane_grids() -> None:
@@ -412,16 +417,20 @@ def _kept_grid(config, fixtures: Sequence, matrix) -> LaneGrid:
                     f.get_effective_z(group),
                     f.get_effective_orientation(group)))
     key = tuple(key)
-    grid = _lane_grids.get(key)
-    if grid is None:
+    now = monotonic()
+    kept = _lane_grids.get(key)
+    if kept is None:
         grid = LaneGrid(
             build_grid(config or Configuration(),
                        FixtureGroup("", list(fixtures)), matrix),
             fixtures[0].name)
-        while len(_lane_grids) >= _LANE_GRIDS_KEPT:
-            _lane_grids.pop(next(iter(_lane_grids)), None)
-        _lane_grids[key] = grid
-    return grid
+        if len(_lane_grids) >= _LANE_GRIDS_KEPT:
+            for old, (_grid, used) in list(_lane_grids.items()):
+                if now - used > _LANE_GRID_IDLE_S:
+                    _lane_grids.pop(old, None)
+        kept = _lane_grids[key] = [grid, now]
+    kept[1] = now
+    return kept[0]
 
 
 def lane_grid(config, fixtures: Sequence, blocks) -> Optional[LaneGrid]:

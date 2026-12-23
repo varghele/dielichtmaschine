@@ -2214,7 +2214,10 @@ class LightBlockWidget(QWidget):
                 color_mode="RGB",
                 red=255.0,
                 green=255.0,
-                blue=255.0
+                blue=255.0,
+                # A plain colour does nothing on lamps without one
+                look="wave" if getattr(self.lane_widget, "looks_only",
+                                       False) else ""
             )
         elif sublane_type == "movement":
             new_block = MovementBlock(

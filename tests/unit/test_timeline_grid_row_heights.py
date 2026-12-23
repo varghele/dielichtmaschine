@@ -17,15 +17,15 @@ from timeline.light_lane import LightLane
 
 
 def _suns_config():
-    """One group of Sunstrips - the bundled definition is dimmer-only,
-    so the lane renders a single sublane."""
+    """One Sunstrip on a single channel: a dimmer and nothing for a matrix
+    look to run over, so the lane renders a single sublane."""
     fixtures = [Fixture(universe=1, address=1 + i * 10,
                         manufacturer="Showtec", model="Sunstrip Active",
-                        current_mode="10 Channels Mode",
+                        current_mode="1 Channel Mode",
                         available_modes=[FixtureMode(
-                            name="10 Channels Mode", channels=10)],
+                            name="1 Channel Mode", channels=1)],
                         name=f"SUN{i + 1}", group="SUNS")
-                for i in range(2)]
+                for i in range(1)]
     cfg = Configuration(
         fixtures=fixtures,
         groups={"SUNS": FixtureGroup("SUNS", fixtures)},

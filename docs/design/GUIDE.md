@@ -158,6 +158,8 @@ moves only while it can be seen. On the timeline the segment of a look swings
 between its two colours every 24 px (one colour: into `window`; rainbow: all
 colours), and its label is the look, the speed when it is not 1, and the
 colours: `WAVE 1/2 RED · BLUE`. Plain colour blocks stay as they are.
+A lane of lamps without colour has the COL row as soon as it has more than one
+lamp or pixel. It is for looks: a block drawn there starts as a wave.
 Check: `test_timeline_looks.py`.
 
 ## Dialogs
