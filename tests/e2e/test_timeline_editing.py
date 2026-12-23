@@ -510,6 +510,15 @@ class TestSaveAsRiff:
         assert copy.movement_blocks[0].target_point is not \
             effect.block.movement_blocks[0].target_point
 
+    def test_the_first_riff_of_an_empty_library(
+            self, songs, tab, effect, tmp_path, dialogs,  # noqa: F811
+            message_boxes):
+        from riffs.riff_library import RiffLibrary
+        songs.riff_library = RiffLibrary(str(tmp_path / "none"))
+        self._save(effect, dialogs, message_boxes)
+        assert [riff.name for riff in songs.riff_library.get_all_riffs()] \
+            == ["saved"]
+
     def test_defaults_are_not_written(self, effect, library, dialogs,
                                       message_boxes):
         """Files of riffs without the new settings stay as they were."""
