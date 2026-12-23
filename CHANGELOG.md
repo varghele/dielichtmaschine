@@ -485,6 +485,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   opened again, and fixture counts and colours stayed old. The other groups
   keep their submaster levels.
 
+- **Autogenerate keeps every section inside its own time.** In 6/8 and 7/8
+  the generated blocks were twice as long as the section and ran over the
+  next one, in 2/2 they stopped halfway, and in a part with a gradual tempo
+  change they overran the next section or left a dark gap at the end. Phrases
+  now start and end on the song's real bar lines. Songs in 4/4 and 3/4 at a
+  fixed tempo generate exactly as before.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

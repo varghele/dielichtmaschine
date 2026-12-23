@@ -5,6 +5,7 @@ from autogen.spatial import (
     compute_richness_weights, assign_group_roles,
 )
 from autogen.generator import _generate_section_blocks
+from timeline.song_structure import SongStructure
 from autogen.matcher import AutogenConfig
 from config.models import LightLane, ShowPart
 
@@ -163,7 +164,7 @@ class TestBlockGenerationRoles:
         part = _make_part(num_bars=num_bars)
         config = AutogenConfig(phrase_length_bars=phrase_bars, groove_fill_ratio=ratio)
         _generate_section_blocks(
-            lane=lane, part=part,
+            lane=lane, structure=SongStructure(), part=part,
             groove_name="pulse", fill_name="stroke",
             movement_strategy=None,
             color_assignment=None,
@@ -211,7 +212,7 @@ class TestBlockGenerationRoles:
         part = _make_part(num_bars=8)
         config = AutogenConfig(phrase_length_bars=4, groove_fill_ratio=0.75)
         _generate_section_blocks(
-            lane=lane, part=part,
+            lane=lane, structure=SongStructure(), part=part,
             groove_name="pulse", fill_name="stroke",
             movement_strategy=None,
             color_assignment=None,

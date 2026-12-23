@@ -308,6 +308,7 @@ def generate_show(
 
             _generate_section_blocks(
                 lane=lanes[group_name],
+                structure=song_structure,
                 part=part,
                 groove_name=groove_name,
                 fill_name=fill_name,
@@ -441,6 +442,7 @@ def _compute_effect_speed(bpm: float, section: SectionAnalysis, offset: int = 0)
 
 def _generate_section_blocks(
     lane: LightLane,
+    structure: SongStructure,
     part: ShowPart,
     groove_name: str,
     fill_name: str,
@@ -467,17 +469,6 @@ def _generate_section_blocks(
     if section_end <= section_start:
         return
 
-    # Parse time signature for beats per bar
-    beats_per_bar = 4  # Default
-    try:
-        sig_parts = part.signature.split('/')
-        beats_per_bar = int(sig_parts[0])
-    except (ValueError, IndexError, AttributeError):
-        pass
-
-    seconds_per_beat = 60.0 / part.bpm
-    seconds_per_bar = seconds_per_beat * beats_per_bar
-
     # Determine phrase structure from section bar count
     total_section_bars = part.num_bars
     phrase_bars = min(config.phrase_length_bars, total_section_bars)
@@ -491,12 +482,8 @@ def _generate_section_blocks(
         groove_bars = total_section_bars
         fill_bars = 0
 
-    groove_duration = groove_bars * seconds_per_bar
-    fill_duration = fill_bars * seconds_per_bar
-    phrase_duration = groove_duration + fill_duration
-
     # Calculate how many full phrases fit and handle remainder
-    if phrase_duration > 0:
+    if phrase_bars > 0:
         full_phrases = total_section_bars // phrase_bars
         remainder_bars = total_section_bars % phrase_bars
     else:
@@ -507,10 +494,14 @@ def _generate_section_blocks(
     emit_groove = role in (ActivationRole.FULL, ActivationRole.GROOVE_ONLY)
     emit_fill = role in (ActivationRole.FULL, ActivationRole.FILL_ONLY)
 
+    # Bar times come from the structure: it knows the meter and the bars
+    # of a gradual tempo change, so the phrases end with the section.
     current_time = section_start
+    current_bar = 0
     for _ in range(full_phrases):
         # Groove portion
-        groove_end = current_time + groove_duration
+        groove_end = current_time + structure.get_bars_duration(
+            part, current_bar, groove_bars)
         if emit_groove:
             _add_light_block(
                 lane, current_time, groove_end,
@@ -519,9 +510,10 @@ def _generate_section_blocks(
             )
 
         # Fill portion (if any)
-        if fill_duration > 0:
+        if fill_bars > 0:
             fill_start = groove_end
-            fill_end = fill_start + fill_duration
+            fill_end = fill_start + structure.get_bars_duration(
+                part, current_bar + groove_bars, fill_bars)
             if emit_fill:
                 _add_light_block(
                     lane, fill_start, fill_end,
@@ -531,11 +523,13 @@ def _generate_section_blocks(
             current_time = fill_end
         else:
             current_time = groove_end
+        current_bar += phrase_bars
 
     # Remainder bars — groove by definition (too short for groove + fill)
     # FILL_ONLY groups produce nothing here, which is correct
     if remainder_bars > 0 and emit_groove:
-        remainder_duration = remainder_bars * seconds_per_bar
+        remainder_duration = structure.get_bars_duration(
+            part, current_bar, remainder_bars)
         remainder_end = min(current_time + remainder_duration, section_end)
         _add_light_block(
             lane, current_time, remainder_end,

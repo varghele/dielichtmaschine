@@ -95,20 +95,44 @@ class SongStructure:
         Returns:
             Duration in seconds
         """
-        beats_per_bar = self._get_beats_per_bar(part.signature)
         total_duration = 0.0
+        for bar_duration in self._gradual_bar_durations(part, start_bpm):
+            total_duration += bar_duration
 
+        return total_duration
+
+    def _gradual_bar_durations(self, part: ShowPart, start_bpm: float) -> List[float]:
+        """Seconds of each bar of a gradual part, first bar first."""
+        beats_per_bar = self._get_beats_per_bar(part.signature)
+        durations = []
         for bar in range(part.num_bars):
             # Calculate BPM progression using curved formula
             current_progress = (bar / part.num_bars) ** 0.52
             current_bpm = start_bpm + (part.bpm - start_bpm) * current_progress
+            durations.append(beats_per_bar * (60.0 / current_bpm))
+        return durations
 
-            # Calculate time for this bar
-            seconds_per_beat = 60.0 / current_bpm
-            bar_duration = beats_per_bar * seconds_per_beat
-            total_duration += bar_duration
+    def get_bars_duration(self, part: ShowPart, first_bar: int, num_bars: int) -> float:
+        """Seconds taken by ``num_bars`` bars of a part from ``first_bar`` on.
 
-        return total_duration
+        Follows the part's meter and, for a gradual transition, the
+        tempo of each bar, so all bars together last exactly
+        ``part.duration``.
+
+        Args:
+            part: A part of this structure
+            first_bar: Index of the first bar within the part (0-based)
+            num_bars: Number of bars
+
+        Returns:
+            Duration in seconds
+        """
+        index = next((i for i, p in enumerate(self.parts) if p is part), 0)
+        if part.transition == "gradual" and index > 0:
+            bars = self._gradual_bar_durations(part, self.parts[index - 1].bpm)
+            return sum(bars[first_bar:first_bar + num_bars])
+        seconds_per_bar = 60.0 / part.bpm * self._get_beats_per_bar(part.signature)
+        return num_bars * seconds_per_bar
 
     def get_bpm_at_time(self, time: float) -> float:
         """Get the BPM at a specific time, accounting for gradual transitions.
@@ -256,16 +280,13 @@ class SongStructure:
                 previous_bpm = (self.parts[part_index - 1].bpm
                                if part_index > 0 else part.bpm)
 
+                bar_durations = self._gradual_bar_durations(part, previous_bpm)
                 accumulated_time = part.start_time
                 for bar in range(part.num_bars + 1):
                     if start_time <= accumulated_time <= end_time:
                         beat_times.append((accumulated_time, True))
 
                     if bar < part.num_bars:
-                        progress = (bar / part.num_bars) ** 0.52
-                        current_bpm = previous_bpm + (part.bpm - previous_bpm) * progress
-                        seconds_per_beat = 60.0 / current_bpm
-                        bar_duration = beats_per_bar * seconds_per_beat
-                        accumulated_time += bar_duration
+                        accumulated_time += bar_durations[bar]
 
         return beat_times
