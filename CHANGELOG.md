@@ -492,6 +492,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   now start and end on the song's real bar lines. Songs in 4/4 and 3/4 at a
   fixed tempo generate exactly as before.
 
+- **Autogenerate treats a repeated section name as its own section.** In a
+  song structured Verse, Chorus, Verse, Chorus the later sections got the
+  energy, effects and movement of the first ones, so a loud second verse
+  stayed as dark as a quiet first one, and the generation report and the
+  Structure tab's audio analysis showed the first section's values. Songs
+  with unique section names generate exactly as before.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

@@ -2656,19 +2656,20 @@ class StructureTab(BaseTab):
         return getattr(shows_tab, "_generation_report", None)
 
     def _section_report(self, part: ShowPart):
-        """The SectionReport for a part (matched by name, then by index)."""
+        """The SectionReport for the selected part. Names may repeat, so
+        the section at the part's own place comes first, then the name
+        (parts moved since the run), then the place alone."""
         report = self._generation_report()
         sections = getattr(report, "sections", None) or []
         if not sections:
             return None
         target = (part.name or "").strip().lower()
-        for section in sections:
+        index = self._selected_index
+        at_index = sections[index] if 0 <= index < len(sections) else None
+        for section in ([at_index] if at_index else []) + list(sections):
             if (getattr(section, "name", "") or "").strip().lower() == target:
                 return section
-        index = self._selected_index
-        if 0 <= index < len(sections):
-            return sections[index]
-        return None
+        return at_index
 
     def _update_audio_readout(self):
         """Mono "<file>.wav · mm:ss" plus the green ANALYZED word once an

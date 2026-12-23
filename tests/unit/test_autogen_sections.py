@@ -113,3 +113,84 @@ class TestBlocksFillTheirSection:
             0.0, structure.get_total_duration() + 1.0) if is_bar]
         for block in blocks:
             assert min(abs(block.start_time - t) for t in bars) < 1e-6
+
+
+class TestRepeatedSectionNames:
+
+    LEVELS = [0.1, 0.4, 0.7, 1.0]
+
+    def _report(self, stub_audio, names):
+        stub_audio[:] = self.LEVELS
+        return _generate([_part(name) for name in names])
+
+    def test_same_result_as_with_unique_names(self, stub_audio):
+        _, blocks, report = self._report(
+            stub_audio, ["Verse", "Chorus", "Verse", "Chorus"])
+        _, unique_blocks, unique = self._report(
+            stub_audio, ["Verse 1", "Chorus 1", "Verse 2", "Chorus 2"])
+        assert [s.rms_energy for s in report.sections] == self.LEVELS
+        energies = [s.relative_energy for s in report.sections]
+        assert energies == [s.relative_energy for s in unique.sections]
+        assert energies == sorted(set(energies))
+        assert ([(b.start_time, b.effect_name, b.dimmer_blocks[0].intensity)
+                 for b in blocks]
+                == [(b.start_time, b.effect_name, b.dimmer_blocks[0].intensity)
+                    for b in unique_blocks])
+
+
+class TestStructureTabFlow:
+    """AUTOGENERATE SONG on the Structure tab, with the worker run in
+    place of its thread."""
+
+    @pytest.fixture
+    def tab(self, qapp, stub_audio, monkeypatch):
+        from unittest.mock import patch
+
+        from PyQt6.QtWidgets import QDialog, QMessageBox
+
+        import gui.dialogs.autogen_dialog as autogen_dialog
+        from autogen.matcher import AutogenConfig
+        from config.models import Song, TimelineData
+        from gui.tabs.structure_tab import StructureTab
+
+        class AcceptedDialog:
+            result_config = AutogenConfig()
+            result_key_signature = None
+            result_palette = None
+
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def exec(self):
+                return QDialog.DialogCode.Accepted
+
+        monkeypatch.setattr(autogen_dialog, "AutogenDialog", AcceptedDialog)
+        monkeypatch.setattr(autogen_dialog.AutogenWorker, "start",
+                            lambda worker: worker.run())
+        self.messages = []
+        for kind in ("information", "warning", "critical"):
+            monkeypatch.setattr(QMessageBox, kind, staticmethod(
+                lambda *a, **k: self.messages.append(a[2])))
+
+        config = _config()
+        config.songs["Alpha"] = Song(
+            name="Alpha",
+            parts=[_part(n) for n in ("Verse", "Chorus", "Verse", "Chorus")],
+            timeline_data=TimelineData())
+        with patch("utils.midi_utils.discover_midi_profiles", return_value=[]):
+            tab = StructureTab(config, parent=None)
+        tab.update_from_config()
+        tab._load_show("Alpha")
+        monkeypatch.setattr(tab, "_shows_tab_delegate", lambda: None)
+        monkeypatch.setattr(tab, "_autogen_audio_path", lambda: "song.wav")
+        yield tab
+        tab.cleanup()
+        tab.deleteLater()
+
+    def test_analysis_rows_show_the_selected_repeat(self, tab, stub_audio):
+        stub_audio[:] = [0.1, 0.4, 0.7, 1.0]
+        tab._on_autogenerate()
+        parts = tab.config.songs["Alpha"].parts
+        for index, level in enumerate(stub_audio):
+            tab._selected_index = index
+            assert tab._section_report(parts[index]).rms_energy == level

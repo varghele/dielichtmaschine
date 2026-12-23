@@ -21,7 +21,7 @@ from config.models import (
     SpecialBlock, ShowPart,
 )
 from timeline.song_structure import SongStructure
-from audio.spectral_analysis import analyze_song, SongAnalysis, SectionAnalysis
+from audio.spectral_analysis import analyze_song, SectionAnalysis
 from autogen.color_generator import (
     SongPalette, SectionColorAssignment,
     generate_palette_from_audio, assign_section_colors,
@@ -139,11 +139,10 @@ def generate_show(
         lanes[group_name] = lane
 
     # Process each section
-    for part in song_structure.parts:
-        section = _find_section(analysis, part)
-        if section is None:
-            continue
-
+    # The analysis has one section per part, in order; the names may
+    # repeat (Verse, Chorus, Verse, Chorus).
+    for section_idx, (part, section) in enumerate(
+            zip(song_structure.parts, analysis.sections)):
         color_assignment = section_color_assignments.get(part.name)
         section_type = section_types.get(part.name, "generic")
 
@@ -174,7 +173,7 @@ def generate_show(
 
         # Quiet section override: very low relative energy → static/fade only
         is_quiet = relative_energy < 0.1
-        is_last_section = (song_structure.parts.index(part) == len(song_structure.parts) - 1)
+        is_last_section = (section_idx == len(song_structure.parts) - 1)
 
         # Select different groove+fill rudiments per fixture group (visual diversity)
         group_names = list(group_classifications.keys())
@@ -202,7 +201,6 @@ def generate_show(
         )
 
         # Select movement strategy for moving heads (using relative energy)
-        section_idx = song_structure.parts.index(part)
         movement = _select_movement_strategy(
             section, part.bpm, spot_names, section_idx, relative_energy
         )
@@ -325,14 +323,6 @@ def generate_show(
         report.sections.append(section_report)
 
     return list(lanes.values()), report
-
-
-def _find_section(analysis: SongAnalysis, part: ShowPart) -> Optional[SectionAnalysis]:
-    """Find the SectionAnalysis matching a ShowPart by name."""
-    for section in analysis.sections:
-        if section.name == part.name:
-            return section
-    return None
 
 
 @dataclass

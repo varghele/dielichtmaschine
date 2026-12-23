@@ -73,6 +73,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #24 follow-up, `fix(preflight): every item of a venue file drives the venue's node`. From the second DRIVE on, the pre-flight went to the open project's node and universe numbers: asking for the shared output puts the project's routing back. The dialog asks once. Tests: `tests/e2e/test_output_follows_rig.py::TestConfiguredUniverseNumber::test_preflight_of_a_venue_file`.
 - 2026-12-23: #26 follow-up, `fix(auto): FILL NOW cannot drop a frame of the LED bars`. The clean-up of ended dimmer factors read a running block twice while Auto's FILL NOW can end it from the UI thread; the frame was then lost. Tests: `tests/unit/test_playback_history.py::test_a_dimmer_block_ended_from_another_thread_mid_frame`.
 - 2026-12-23: #30 and #33 done, `fix(autogen): generated blocks follow the meter and gradual tempo of their section`. One bar-time formula: `SongStructure.get_bars_duration`, shared with the part durations and the bar grid. Autogen output of the five demo rigs (demo parts and a constant-tempo 4/4 song with odd tempos) is identical to before. Tests: `tests/unit/test_autogen_sections.py::TestBlocksFillTheirSection`.
+- 2026-12-23: #34 done, `fix(autogen): a repeated section name gets its own audio analysis`. Sections and parts are paired by place, also in the Structure tab's AUDIO ANALYSIS rows. Tests: `tests/unit/test_autogen_sections.py::TestRepeatedSectionNames` and `::TestStructureTabFlow::test_analysis_rows_show_the_selected_repeat`.
 
 ## high (20)
 
