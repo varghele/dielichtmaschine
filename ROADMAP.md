@@ -239,6 +239,7 @@ A cleanup release on `v1.5.6-housekeeping`, cut from `main` at `418c140` on 2026
 - [x] **Repo leftovers.** Delete the merged remote branches `origin/v1.5-focus-morphing` and `origin/v1.5.5-hardening`; condense the CLAUDE.md dated history and move finished plan docs to `docs/archive/`. Done so far (2026-11-21): both remote branches deleted (0 commits not on `main`); CLAUDE.md condensed from 837 to 287 lines (current state + subsystem facts and traps, the full log is `git show 8ed6258:CLAUDE.md`). Plan docs (2026-11-21): the nine finished plans (rebranding, shell pass, North Star screens, setlist, timeline v3 + styling review, position presets, live tab, live output) moved to `docs/archive/` with an index README, every `docs/<plan>.md` reference rewritten; the six still referenced as authority or with open items stay in `docs/`.
 
 ---
+- [ ] **Code review 2026-12.** 63 reproduced bugs (20 high, 34 medium, 9 low) and 18 UI consistency findings, then a living design guide. Plan, findings and status log: `docs/code-review-2026-12-plan.md`.
 
 ## v1.6 - Stage refinement
 
