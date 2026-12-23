@@ -310,9 +310,20 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             )
             from gui.tabs.live_tab import COLOUR_SWATCHES
 
-            arbiter = OutputArbiter(
-                config=self.config,
-                target_ip=artnet_target_from_config(self.config))
+            # Trial (docs/trials/d.md): the same output, in a process of
+            # its own. Off unless LM_OUTPUT_PROCESS is set.
+            from utils.artnet.output_remote import (
+                RemoteOutputArbiter, output_process_wanted,
+            )
+            remote = output_process_wanted()
+            if remote:
+                arbiter = RemoteOutputArbiter(
+                    self.config, artnet_target_from_config(self.config),
+                    config_provider=lambda: self.config)
+            else:
+                arbiter = OutputArbiter(
+                    config=self.config,
+                    target_ip=artnet_target_from_config(self.config))
 
             # The Live engine replays staged riffs on a looping beat
             # clock through private DMXManagers (emit_safe_idle=False:
@@ -349,9 +360,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 category="intensity", state_attr="intensities",
                 record_kind="intensity",
             )
-            self.live_tab.state.state_changed.connect(
-                self._live_intensity_binder.sync)
-            self._live_intensity_binder.sync()
+            if not remote:
+                self.live_tab.state.state_changed.connect(
+                    self._live_intensity_binder.sync)
+                self._live_intensity_binder.sync()
 
             # Movement shapes: same pattern, "movement" slot; the busk
             # layer suppresses its static position aim for the groups
@@ -361,9 +373,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 engine=self._live_engine,
                 config_provider=lambda: self.live_tab.config,
             )
-            self.live_tab.state.state_changed.connect(
-                self._live_movement_binder.sync)
-            self._live_movement_binder.sync()
+            if not remote:
+                self.live_tab.state.state_changed.connect(
+                    self._live_movement_binder.sync)
+                self._live_movement_binder.sync()
 
             # The Live busk surface rides on top of whatever plays
             # (busk-on-top): register its layer once, for the arbiter's
@@ -382,6 +395,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     self._live_intensity_binder.dimmer_groups),
             )
             arbiter.set_live_layer(self._live_busk_layer)
+            if remote:
+                arbiter.attach_live(
+                    self.live_tab.state, COLOUR_SWATCHES,
+                    self.live_tab.riff_for_key, self.live_tab.scene_for_key,
+                    (self._live_intensity_binder, self._live_movement_binder))
 
             # The Live tab's GRAND fader and DBO drive the arbiter's
             # post-merge master stage, capping playback too.
@@ -482,8 +500,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.shows_tab.artnet_controller.update_fixtures()
         else:
             self._register_output_maps()
-        self._live_intensity_binder.restage()
-        self._live_movement_binder.restage()
+        if getattr(self._output_arbiter, "renders_here", True):
+            self._live_intensity_binder.restage()
+            self._live_movement_binder.restage()
 
     def _sync_live_shapes(self):
         """Running Live shapes follow what moved on the stage plan."""

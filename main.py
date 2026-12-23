@@ -53,9 +53,17 @@ if len(sys.argv) > 1 and sys.argv[1] == 'morph':
     from utils.morph_cli import run_morph_cli
     sys.exit(run_morph_cli(sys.argv[2:]))
 
-from PyQt6 import QtWidgets
-from PyQt6.QtGui import QIcon
-from gui import MainWindow
+# A child process ("spawn", utils/artnet/output_process.py) imports this file
+# as __mp_main__ first. It needs no window. In the packaged program
+# freeze_support() runs the child and does not return.
+if __name__ == '__main__':
+    import multiprocessing
+    multiprocessing.freeze_support()
+
+if __name__ != '__mp_main__':
+    from PyQt6 import QtWidgets
+    from PyQt6.QtGui import QIcon
+    from gui import MainWindow
 from utils.paths import get_project_root
 
 # Performance profiling - enable with --profile flag

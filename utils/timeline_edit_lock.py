@@ -18,6 +18,36 @@ here would deadlock.
 Reentrant, so a locked helper may call another.
 """
 
+import os
 import threading
 
-TIMELINE_EDIT_LOCK = threading.RLock()
+
+class _CountingLock:
+    """The same lock, and it counts how often it was let go. The window
+    then knows that something was edited (utils/artnet/output_remote.py)."""
+
+    def __init__(self):
+        self._lock = threading.RLock()
+        self.count = 0
+
+    def acquire(self, blocking=True, timeout=-1):
+        return self._lock.acquire(blocking, timeout)
+
+    def release(self):
+        self.count += 1
+        self._lock.release()
+
+    __enter__ = acquire
+
+    def __exit__(self, *_error):
+        self.release()
+
+
+TIMELINE_EDIT_LOCK = _CountingLock() \
+    if os.environ.get("LM_OUTPUT_PROCESS", "") not in ("", "0") \
+    else threading.RLock()
+
+
+def edits() -> int:
+    """Changes with every edit, if the output runs in its own process."""
+    return getattr(TIMELINE_EDIT_LOCK, "count", 0)

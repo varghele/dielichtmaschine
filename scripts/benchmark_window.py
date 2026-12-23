@@ -15,6 +15,11 @@ sound file so that the song keeps real time. For each phase it prints
             card is faster, the work in Python is the same)
 
 and how long opening, saving, each tab and a change of the groups take.
+
+With LM_OUTPUT_PROCESS=1 the output runs in its own process (docs/trials/d.md):
+tick is then what that process reports, "memory" counts both, and the phase
+"play, moving a block" says how long a change takes from the block in the
+window to the first frame on the wire that has it.
 """
 from __future__ import annotations
 
@@ -89,6 +94,16 @@ def inside(project: str, out: str, seconds: float, stacks: str,
             kb = next(int(line.split()[1]) for line in file
                       if line.startswith("VmRSS"))
         result["memory mb"][name] = round(kb / 1024)
+        output = getattr(getattr(window, "_output_arbiter", None), "_link",
+                         None) if name != "empty" else None
+        pids = {"window": "self"}
+        if output is not None:
+            pids["output"] = output.process.pid
+        for what, pid in pids.items():      # shared pages count in part
+            with open(f"/proc/{pid}/smaps_rollup") as file:
+                kb = next(int(line.split()[1]) for line in file
+                          if line.startswith("Pss:"))
+            result["memory mb"][f"{name}, {what} pss"] = round(kb / 1024)
 
     def timed(name, work):
         start = time.perf_counter()
@@ -129,7 +144,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     timed("save", lambda: window.save_configuration(quiet=True))
 
     # -- what the output thread and the window do meanwhile
-    ticks, answers, pictures = [], [], []
+    ticks, answers, pictures, delays = [], [], [], []
     tick = OutputArbiter._tick
 
     def timed_tick(self, *args):
@@ -166,8 +181,10 @@ def inside(project: str, out: str, seconds: float, stacks: str,
             [sys.executable, BENCHMARK, "_receive", "6454", str(seconds)],
             stdout=subprocess.PIPE, text=True)
         other.stdout.readline()
-        for figures in (ticks, answers, pictures):
-            figures.clear()
+        remote = getattr(window._output_arbiter, "tick_ms", None)
+        for figures in (ticks, answers, pictures, delays, remote):
+            if figures is not None:
+                figures.clear()
         start, step = time.perf_counter(), 0
         position = shows._get_current_position()
         sampler.active = True
@@ -180,7 +197,8 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         took = time.perf_counter() - start
         song = shows._get_current_position() - position
         gaps = [1000 * (b - a) for a, b in zip(answers, answers[1:])]
-        figures = {"phase": name, "tick": summary(ticks),
+        figures = {"phase": name, "tick": summary(remote or ticks),
+                   "edit": summary(delays), "edits": len(delays),
                    "stall": summary(gaps),
                    "fps": round(len(pictures) / took, 1),
                    "picture": summary(pictures),
@@ -218,6 +236,45 @@ def inside(project: str, out: str, seconds: float, stacks: str,
             window.config.fixtures[0].x += 0.01
             window._autosave_tick()
 
+    def move(step):
+        """A block of the first lane is moved; how long until it is sent."""
+        from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
+        arbiter = window._output_arbiter
+        if step % 15:
+            return
+        lane = shows.lane_widgets[step // 15 % len(shows.lane_widgets)].lane
+        block, by = lane.light_blocks[2], 0.01 if step // 15 % 2 else -0.01
+        with TIMELINE_EDIT_LOCK:
+            block.start_time += by
+            block.end_time += by
+            for parts in (block.dimmer_blocks, block.colour_blocks,
+                          block.movement_blocks, block.special_blocks):
+                for part in parts:
+                    part.start_time += by
+                    part.end_time += by
+        if not hasattr(arbiter, "tell"):
+            return
+        # After the pump has sent it: the timer of the window does that.
+        began, seen = time.monotonic(), arbiter._player.feed._seen
+        key, before = id(lane), seen.get(id(lane))
+
+        def sent():
+            if seen.get(key) == before:
+                if time.monotonic() - began < 5:
+                    QTimer.singleShot(0, sent)
+                return
+            arbiter.tell("mark", began)
+            QTimer.singleShot(200, answered)
+
+        def answered():
+            for message in arbiter._link.received():
+                arbiter._answer(*message)
+            if began in arbiter._marks:
+                delays.append(1000 * (arbiter._marks.pop(began) - began))
+            elif time.monotonic() - began < 10:
+                QTimer.singleShot(200, answered)
+        QTimer.singleShot(0, sent)
+
     def groups(step):
         if step % 40 == 0:
             # Another name counts as a change of the rig.
@@ -239,6 +296,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         widget = shows.lane_widgets[0].light_block_widgets[2]
         mouse(widget, QEvent.Type.MouseButtonRelease,
               QPoint(widget.width() // 2, 6), Qt.MouseButton.NoButton)
+    phase("play, moving a block", move)
     phase("play, autosave", edit_and_autosave)
     shows.embedded_visualizer.hide()
     phase("play, timeline without 3D")
@@ -316,6 +374,8 @@ def show(universes: int, result: dict) -> None:
              *(round(tick[k], 1) for k in ("median", "p95", "worst")),
              round(stall["p95"]), round(stall["worst"]), p["fps"],
              round(p["picture"]["median"], 1), p["song speed"]))
+        if p.get("edits"):
+            print("    edits to the wire:", p["edits"], p["edit"])
     for warning in result["warnings"]:
         print("  warning:", warning)
 
