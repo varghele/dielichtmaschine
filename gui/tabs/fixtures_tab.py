@@ -42,7 +42,7 @@ import math
 
 from PyQt6 import QtWidgets, QtCore, QtGui
 from PyQt6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLineEdit,
+    QComboBox, QDialog, QFormLayout, QLineEdit,
 )
 from PyQt6.QtGui import QFont
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
@@ -50,6 +50,7 @@ from config.models import (
     Configuration, Fixture, FixtureMode, FixtureGroup, primary_group,
     primary_group_name,
 )
+from gui.dialog_buttons import dialog_buttons
 from gui.theme_tokens import THEMES
 from gui.theme_style import active_tokens
 from gui.ui_metrics import (
@@ -1258,15 +1259,7 @@ class FixturesTab(BaseTab):
         role_combo.addItems(list(LIGHTING_ROLES))
         layout.addRow(QCoreApplication.translate("FixturesTab", "Lighting Role:"), role_combo)
 
-        button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok |
-            QDialogButtonBox.StandardButton.Cancel
-        )
-        button_box.button(
-            QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        button_box.accepted.connect(dialog.accept)
-        button_box.rejected.connect(dialog.reject)
+        button_box = dialog_buttons(dialog)
         layout.addWidget(button_box)
         dialog.setLayout(layout)
 

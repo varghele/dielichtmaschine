@@ -752,6 +752,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **The button that confirms a dialog is always the accent-coloured one.**
   It was plain in many dialogs and green in the render dialog. The buttons
   of the orientation dialog are in the same order as everywhere else.
+  In German the second button now says "Abbrechen"; it said "Cancel" in
+  nearly every dialog.
 
 - **Drop-downs, number fields and check boxes show their usual marks.**
   Drop-downs and number fields have arrows, a ticked box has a tick, and a

@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QHeaderView,
                              QLabel, QTableWidget, QTableWidgetItem,
                              QVBoxLayout)
 
+from gui.dialog_buttons import dialog_buttons
 from gui.typography import mono_font
 
 
@@ -68,15 +69,10 @@ class MovementMigrationDialog(QDialog):
                 self.report_table.setItem(row, col, item)
         layout.addWidget(self.report_table, 1)
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok
-            | QDialogButtonBox.StandardButton.Cancel)
+        buttons = dialog_buttons(self, QCoreApplication.translate(
+            "MovementMigrationDialog", "CONVERT"))
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setText(QCoreApplication.translate("MovementMigrationDialog", "CONVERT"))
-        self.ok_button.setProperty("role", "primary")
         self.ok_button.setEnabled(converted > 0)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
 

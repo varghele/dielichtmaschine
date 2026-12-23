@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QDialog, QButtonGroup, QVBoxLayout, QHBoxLayout, QF
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 from PyQt6.QtGui import QColor
 from config.models import ColourBlock
+from gui.dialog_buttons import dialog_buttons
 from gui.typography import mono_font
 from gui.theme_style import active_tokens, ink_on
 
@@ -126,14 +127,7 @@ class PaletteEditorDialog(QDialog):
         layout.addWidget(add_btn)
         layout.addStretch()
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok
-            | QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(
-            QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons = dialog_buttons(self)
         layout.addWidget(buttons)
 
         for role, rgb in (song.palette or {}).items():
@@ -468,13 +462,8 @@ class ColourBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons (outside scroll area)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     # -- palette role (v1.5) ------------------------------------------------

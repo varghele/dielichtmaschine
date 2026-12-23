@@ -10,6 +10,7 @@ from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QPen, QBrush, QPainterPath
 from config.models import MovementBlock
 from timeline_ui.dialog_values import link_slider, write_changes
+from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import active_tokens, token_color
 
 
@@ -740,13 +741,8 @@ class MovementBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     def _connect_signals(self):

@@ -3,11 +3,12 @@
 
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QCheckBox, QGroupBox,
-    QDialogButtonBox, QLabel, QSpinBox, QGridLayout, QComboBox
+    QLabel, QSpinBox, QGridLayout, QComboBox
 )
 
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
 
+from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import active_tokens
 
 # QLC+ target versions for the cosmetic <Creator><Version> stamp.
@@ -270,14 +271,7 @@ class WorkspaceOptionsDialog(QDialog):
         layout.addStretch()
 
         # Dialog buttons
-        button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        button_box.button(
-            QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        button_box.accepted.connect(self.accept)
-        button_box.rejected.connect(self.reject)
+        button_box = dialog_buttons(self)
         layout.addWidget(button_box)
 
     def _on_vc_toggled(self, checked: bool):

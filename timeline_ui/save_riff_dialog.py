@@ -12,6 +12,7 @@ from config.models import (
     LightBlock, Riff, RiffDimmerBlock, RiffColourBlock,
     RiffMovementBlock, RiffSpecialBlock
 )
+from gui.dialog_buttons import dialog_buttons
 from riffs.riff_library import RiffLibrary
 
 
@@ -94,14 +95,11 @@ class SaveRiffDialog(QDialog):
         layout.addWidget(info_label)
 
         # Button box
-        button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save |
-            QDialogButtonBox.StandardButton.Cancel
-        )
-        self.save_button = button_box.button(QDialogButtonBox.StandardButton.Save)
-        self.save_button.setProperty("role", "primary")
-        button_box.accepted.connect(self.save_riff)
-        button_box.rejected.connect(self.reject)
+        button_box = dialog_buttons(
+            self, QCoreApplication.translate("SaveRiffDialog", "Save"),
+            on_accept=self.save_riff)
+        self.save_button = button_box.button(
+            QDialogButtonBox.StandardButton.Ok)
         layout.addWidget(button_box)
 
     def save_riff(self):

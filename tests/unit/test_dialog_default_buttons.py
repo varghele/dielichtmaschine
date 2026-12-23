@@ -20,6 +20,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QAbstractSpinBox, QPushButton
 
 from config.models import Configuration, ShowPart, Song
+from gui.theme_tokens import DARK
 from tests.unit.test_preflight_dialog import _config
 
 
@@ -156,30 +157,70 @@ def test_space_still_presses_drive(qapp):
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _button_boxes():
-    """(file:line, uses role=primary) of every function that builds a
-    QDialogButtonBox. Read from the source, because several dialogs are
-    built inside a menu handler and exec'd at once."""
+def _button_rows():
+    """(file:line, name of the call) of every dialog button row. Read from
+    the source, because several dialogs are built inside a menu handler
+    and exec'd at once."""
     for path in sorted([*(ROOT / "gui").rglob("*.py"),
                         *(ROOT / "timeline_ui").rglob("*.py")]):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, ast.FunctionDef):
-                continue
-            calls = [n for n in ast.walk(node) if isinstance(n, ast.Call)]
-            boxes = [n for n in calls if ast.unparse(n.func).split(".")[-1]
-                     == "QDialogButtonBox"]
-            primary = [n for n in calls
-                       if [ast.unparse(a) for a in n.args]
-                       == ["'role'", "'primary'"]]
-            if boxes:
-                yield (f"{path.relative_to(ROOT).as_posix()}:{node.lineno}",
-                       len(primary) >= len(boxes))
+            if isinstance(node, ast.Call):
+                name = ast.unparse(node.func).split(".")[-1]
+                if name in ("QDialogButtonBox", "dialog_buttons"):
+                    yield (path.relative_to(ROOT).as_posix(), name)
 
 
-def test_the_accept_button_of_every_dialog_is_accent_filled():
-    boxes = list(_button_boxes())
-    assert len(boxes) >= 15
-    assert [where for where, primary in boxes if not primary] == []
+def test_every_dialog_gets_its_buttons_from_the_helper():
+    rows = list(_button_rows())
+    assert sum(name == "dialog_buttons" for _, name in rows) >= 18
+    assert [where for where, name in rows if name == "QDialogButtonBox"] \
+        == ["gui/dialog_buttons.py"]
+
+
+class TestDialogButtons:
+    @pytest.fixture
+    def dialog(self, qapp):
+        from PyQt6.QtWidgets import QDialog
+        from gui.theme_manager import ThemeManager
+        ThemeManager().apply(qapp, "dark")
+        dialog = QDialog()
+        yield dialog
+        dialog.hide()
+        dialog.deleteLater()
+
+    def _box(self, dialog, *args, **kwargs):
+        from PyQt6.QtWidgets import QDialogButtonBox, QVBoxLayout
+        from gui.dialog_buttons import dialog_buttons
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QPushButton("Browse..."))
+        box = dialog_buttons(dialog, *args, **kwargs)
+        layout.addWidget(box)
+        return (box.button(QDialogButtonBox.StandardButton.Ok),
+                box.button(QDialogButtonBox.StandardButton.Cancel))
+
+    def test_label_role_and_default(self, dialog):
+        accept, cancel = self._box(dialog, "Apply")
+        assert (accept.text(), cancel.text()) == ("Apply", "Cancel")
+        # The fill, not the role: a role set after the button was styled
+        # changes nothing on screen.
+        fills = [b.grab().toImage().pixelColor(4, 4).name()
+                 for b in (accept, cancel)]
+        assert fills == [DARK["accent"].lower(), DARK["raised"].lower()]
+        # Before the dialog is shown, and with another button in front.
+        assert accept.isDefault()
+        results = []
+        dialog.finished.connect(results.append)
+        accept.click()
+        cancel.click()
+        assert results == [1, 0]
+
+    def test_own_accept_action(self, dialog):
+        """Save as Riff stays open when the name is missing."""
+        done = []
+        accept, _cancel = self._box(dialog, on_accept=lambda: done.append(1))
+        dialog.show()
+        accept.click()
+        assert done == [1] and dialog.isVisible()
 
 
 def test_the_main_buttons_outside_a_button_box_are_accent_filled(qapp):

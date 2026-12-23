@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QCoreApplication, Qt
 from typing import List
+from gui.dialog_buttons import dialog_buttons
 from utils.target_resolver import parse_target
 
 
@@ -69,13 +70,8 @@ class TargetSelectionDialog(QDialog):
         layout.addLayout(btn_layout)
 
         # Dialog buttons
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
     def _populate_tree(self):

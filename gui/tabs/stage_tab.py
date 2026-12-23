@@ -48,6 +48,7 @@ from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication,
 from utils.app_settings import app_settings
 from config.models import Configuration, primary_group_name
 from .base_tab import BaseTab
+from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import active_tokens, bind_style, unbind_style
 from gui.ui_metrics import (
     ACTION_STRIP_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
@@ -1977,15 +1978,7 @@ class StageTab(BaseTab):
         layout.addRow(QCoreApplication.translate(
             "StageTab", "PNG resolution (dpi):"), dpi_combo)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.button(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons = dialog_buttons(dialog)
         layout.addRow(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
@@ -2426,15 +2419,7 @@ class StageTab(BaseTab):
         layout.addRow(QCoreApplication.translate(
             "StageTab", "Height (m):"), z_spin)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.button(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons = dialog_buttons(dialog)
         layout.addRow(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:

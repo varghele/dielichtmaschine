@@ -11,6 +11,7 @@ rules). TEST LOGIN exercises the real API on a worker thread.
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import QCoreApplication
 
+from gui.dialog_buttons import dialog_buttons
 from gui.dialogs.gdtf_share_pane import ShareAccountForm, _ShareWorker
 from utils.gdtf_share import GDTFShareClient
 
@@ -48,14 +49,7 @@ class GDTFShareAccountDialog(QtWidgets.QDialog):
         test_row.addWidget(self.status_label, 1)
         layout.addLayout(test_row)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok
-            | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons = dialog_buttons(self)
         layout.addWidget(buttons)
 
     def _test_login(self):

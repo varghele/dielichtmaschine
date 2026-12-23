@@ -20,6 +20,7 @@ from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer, pyqtSi
 
 from utils.fixture_capabilities import Chassis, chassis_from_legacy_type
 from utils.geometry import GeometryBuilder
+from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import bind_style
 from utils.orientation import MOUNTING_PRESET_ANGLES
 
@@ -2622,25 +2623,17 @@ class OrientationDialog(QDialog):
         self.panel = OrientationPanel(fixtures, config, self)
         layout.addWidget(self.panel, stretch=1)
 
-        # A button box, so the order matches every other dialog.
-        buttons = QDialogButtonBox()
-        self.apply_btn = buttons.addButton(
-            QCoreApplication.translate("OrientationDialog", "Apply"),
-            QDialogButtonBox.ButtonRole.AcceptRole)
-        self.apply_btn.setProperty("role", "primary")
-        self.cancel_btn = buttons.addButton(
-            QCoreApplication.translate("OrientationDialog", "Cancel"),
-            QDialogButtonBox.ButtonRole.RejectRole)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons = dialog_buttons(self, QCoreApplication.translate(
+            "OrientationDialog", "Apply"))
+        self.apply_btn = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        self.cancel_btn = buttons.button(
+            QDialogButtonBox.StandardButton.Cancel)
         layout.addWidget(buttons)
 
         # Enter is Apply, on opening and from an angle field: it used to
-        # press the first preset and set the mounting to Hanging. The
-        # default counts only once the button is in the dialog.
+        # press the first preset and set the mounting to Hanging.
         for button in self.panel.findChildren(QPushButton):
             button.setAutoDefault(False)
-        self.apply_btn.setDefault(True)
 
     # ── Pass-throughs that preserve the dialog's existing public API ──
 

@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 from PyQt6.QtCore import QTranslator
-from PyQt6.QtWidgets import QFormLayout
+from PyQt6.QtWidgets import QFormLayout, QPushButton
 
 from tests.unit.test_ui_wording import TS_PATH
 
@@ -52,3 +52,13 @@ def test_the_audio_settings_labels_are_whole(german, qapp):
     finally:
         dialog.close()
         dialog.deleteLater()
+
+
+def test_cancel_is_german(german, qapp):
+    """Qt's own label stayed English: its catalogs are not shipped."""
+    from gui.audio_settings_dialog import AudioSettingsDialog
+    dialog = AudioSettingsDialog(device_lister=lambda: [])
+    texts = {button.text() for button in dialog.findChildren(QPushButton)}
+    assert {"OK", "Abbrechen"} <= texts
+    assert "Cancel" not in texts
+    dialog.deleteLater()

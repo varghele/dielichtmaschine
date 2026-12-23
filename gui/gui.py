@@ -15,6 +15,7 @@ from gui.Ui_MainWindow import Ui_MainWindow
 from gui.tabs import (ConfigurationTab, FixturesTab, AutoTab, LiveTab,
                        ShowsTab, StageTab, StructureTab)
 from gui.audio_settings_dialog import AudioSettingsDialog
+from gui.dialog_buttons import dialog_buttons
 from gui.dialogs.workspace_options_dialog import WorkspaceOptionsDialog
 from gui.progress_manager import ProgressManager, set_progress_manager
 from timeline_ui.riff_browser_widget import RiffBrowserWidget
@@ -1652,15 +1653,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         include_show_check.setChecked(True)
         layout.addWidget(include_show_check)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.button(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons = dialog_buttons(dialog)
         layout.addWidget(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
@@ -2347,15 +2340,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         form.addRow(copy_audio_check)
         layout.addLayout(form)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok |
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.button(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons = dialog_buttons(dialog)
         layout.addWidget(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:

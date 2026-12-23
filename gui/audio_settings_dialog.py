@@ -12,6 +12,7 @@ from PyQt6 import QtWidgets
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
 
 from audio import simple_audio_player as song_audio
+from gui.dialog_buttons import dialog_buttons
 from utils.app_settings import (
     AUDIO_SAMPLE_RATES,
     audio_output_settings,
@@ -90,14 +91,7 @@ class AudioSettingsDialog(QtWidgets.QDialog):
             self._update_latency)
         self.buffer_combo.currentIndexChanged.connect(self._update_latency)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok
-            | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok).setProperty(
-                "role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons = dialog_buttons(self)
         layout.addWidget(buttons)
 
         self._populate_devices(stored["output_device"])

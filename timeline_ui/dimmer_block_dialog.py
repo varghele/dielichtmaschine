@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import DimmerBlock
+from gui.dialog_buttons import dialog_buttons
 from timeline_ui.dialog_values import link_slider, write_changes
 
 
@@ -208,13 +209,8 @@ class DimmerBlockDialog(QDialog):
         main_layout.addWidget(scroll)
 
         # Dialog buttons (outside scroll area)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
+        buttons = dialog_buttons(self)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok_button.setProperty("role", "primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         main_layout.addWidget(buttons)
 
     def _on_effect_type_changed(self, effect_type):
