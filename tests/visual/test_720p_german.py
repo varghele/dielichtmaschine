@@ -2,6 +2,7 @@
 
 import pytest
 
+from tests.visual.harness import CUT_OFF, cut_off_buttons
 from tests.visual.test_720p_layout import (
     TABS, W, _open_tab, assert_song_header_is_whole, open_small_window)
 from tests.visual.test_german_dialogs import _German
@@ -23,6 +24,13 @@ def test_tab_fits_720p(german_window, index, slug):
     tab = _open_tab(german_window, index)
     hint = tab.minimumSizeHint()
     assert hint.width() <= tab.width() and hint.height() <= tab.height()
+
+
+@pytest.mark.parametrize("index, slug",
+                         [pytest.param(i, s, id=s) for i, s, _ in TABS])
+def test_no_button_is_cut_off(german_window, index, slug):
+    _open_tab(german_window, index)
+    assert cut_off_buttons(german_window) == [], CUT_OFF
 
 
 def test_long_device_names_do_not_widen_the_window(german_window):

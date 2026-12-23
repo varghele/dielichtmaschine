@@ -114,3 +114,106 @@ def test_the_rgb_wheel_switch_keeps_its_height(language, qapp):
     finally:
         dialog.close()
         dialog.deleteLater()
+
+
+def _dialogs():
+    """name -> builder of the dialogs that open without a project."""
+    from config.models import (ColourBlock, Configuration, DimmerBlock,
+                               MovementBlock, Song, SpecialBlock)
+    from tests.unit import test_dialog_default_buttons as plain
+
+    def workspace():
+        from gui.dialogs.workspace_options_dialog import \
+            WorkspaceOptionsDialog
+        return WorkspaceOptionsDialog(config=Configuration())
+
+    def colour():
+        from timeline_ui.colour_block_dialog import ColourBlockDialog
+        return ColourBlockDialog(ColourBlock(start_time=0, end_time=4),
+                                 [("Open", 0, "#ffffff")],
+                                 song=Song(name="S"))
+
+    def palette():
+        from timeline_ui.colour_block_dialog import PaletteEditorDialog
+        return PaletteEditorDialog(Song(name="S", palette={"a": [9, 9, 9]}))
+
+    def dimmer():
+        from timeline_ui.dimmer_block_dialog import DimmerBlockDialog
+        return DimmerBlockDialog(DimmerBlock(start_time=0, end_time=4))
+
+    def movement():
+        from timeline_ui.movement_block_dialog import MovementBlockDialog
+        return MovementBlockDialog(MovementBlock(start_time=0, end_time=4))
+
+    def special():
+        from timeline_ui.special_block_dialog import SpecialBlockDialog
+        return SpecialBlockDialog(SpecialBlock(start_time=0, end_time=4))
+
+    def csv():
+        from gui.dialogs.csv_import_wizard import CsvImportWizard
+        return CsvImportWizard()
+
+    def migration():
+        from gui.dialogs.movement_migration_dialog import \
+            MovementMigrationDialog
+        return MovementMigrationDialog([])
+
+    def about():
+        from gui.dialogs.about_dialog import AboutDialog
+        return AboutDialog()
+
+    def library():
+        from gui.dialogs.library_paths_dialog import LibraryPathsDialog
+        return LibraryPathsDialog()
+
+    builders = [workspace, colour, palette, dimmer, movement, special, csv,
+                migration, about, library]
+    return {**{build.__name__: build for build in builders},
+            **{build.__name__[1:]: build for build, _ in plain.CASES}}
+
+
+@pytest.mark.parametrize("name", _dialogs())
+def test_no_button_of_a_dialog_is_cut_off(language, qapp, name):
+    from tests.visual.harness import CUT_OFF, cut_off_buttons
+    dialog = _dialogs()[name]()
+    dialog.show()
+    qapp.processEvents()
+    try:
+        assert cut_off_buttons(dialog) == [], CUT_OFF
+    finally:
+        dialog.done(0)
+        dialog.deleteLater()
+
+
+def test_the_sweep_finds_a_cut_off_button(qapp):
+    """Planted: too narrow, too flat, sticking out of its parent."""
+    from PyQt6.QtWidgets import QScrollArea, QWidget
+    from gui.theme_manager import ThemeManager
+    from tests.visual.harness import cut_off_buttons
+    ThemeManager().apply(qapp, "dark")
+    root = QWidget()
+    root.resize(400, 300)
+    box = QWidget(root)
+    box.setGeometry(0, 200, 100, 40)
+    content = QWidget()
+    content.resize(200, 900)
+    scroll = QScrollArea(root)
+    scroll.setGeometry(200, 0, 200, 100)
+    scroll.setWidget(content)
+    for text, parent, rect in (("Whole", root, (0, 0, 120, 36)),
+                               ("Narrow text", root, (0, 40, 50, 36)),
+                               ("Flat", root, (0, 80, 120, 14)),
+                               ("Outside", box, (0, 20, 100, 36)),
+                               ("Scrolled", content, (0, 600, 120, 36))):
+        button = QPushButton(text, parent)
+        if text == "Flat":  # the theme keeps a plain button 36 px high
+            button.setProperty("role", "segment")
+        button.setGeometry(*rect)
+    root.show()
+    qapp.processEvents()
+    try:
+        assert {line.split("'")[1] for line in cut_off_buttons(root)} == \
+            {"Narrow text", "Flat", "Outside"}
+    finally:
+        root.close()
+        root.deleteLater()

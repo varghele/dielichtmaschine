@@ -309,6 +309,15 @@ def test_a_note_beside_a_pool_title_is_whole_or_absent(small_window):
     QApplication.processEvents()
 
 
+@pytest.mark.parametrize(
+    "index, slug", [pytest.param(i, s, id=s) for i, s, _ in TABS])
+def test_no_button_is_cut_off(small_window, index, slug):
+    """Every visible text button of the window, not a hand-kept list."""
+    from tests.visual.harness import CUT_OFF, cut_off_buttons
+    _open_tab(small_window, index)
+    assert cut_off_buttons(small_window) == [], CUT_OFF
+
+
 @pytest.mark.parametrize("index, name", [(5, "auto_tab"), (6, "live_tab")])
 def test_tap_is_a_comfortable_target(small_window, index, name):
     """TAP is hit in time with the music: on Auto it had shrunk to a
@@ -400,7 +409,9 @@ def test_local_sheets_name_the_role_of_their_widget(small_window):
             assert role == widget.property("role") or any(
                 child.property("role") == role
                 for child in widget.findChildren(QWidget)), (
-                f"{widget!r}: {widget.styleSheet()}")
+                'docs/design/GUIDE.md, "Buttons": the local style rule is '
+                f"for a role that {widget!r} does not have: "
+                f"{widget.styleSheet()}")
 
 
 def assert_song_header_is_whole(window):

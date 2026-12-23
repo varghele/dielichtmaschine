@@ -58,7 +58,28 @@ BANNED = {
 
 @pytest.mark.parametrize("pattern", sorted(BANNED))
 def test_banned_words(pattern):
-    assert _matching(pattern) == [], f"write {BANNED[pattern]!r}"
+    assert _matching(pattern) == [], (
+        f'docs/design/GUIDE.md, "Wording": write {BANNED[pattern]!r}')
+
+
+@pytest.mark.parametrize("wrong, right", [
+    ("Save config", "Save project"), ("Colors", "Colours"),
+    ("No shows in the project", "No songs in the project"),
+    ("Center", "Centre"), ("Open Visualiser", "Open Visualizer"),
+    ("POP-OUT", "POP OUT"), ("Auto-Generate", "Autogenerate"),
+    ("COPY TO CLIPBOARD", "Copy to clipboard"),
+    ("Refresh", "Refresh devices"), ("Select All", "Select all"),
+    ("Remove Universe", "Delete Universe"),
+    ("Remove from group", None),
+    ("Colour & Intensity", "Colour and Intensity"), ("&&", None),
+])
+def test_a_planted_word_is_found(wrong, right):
+    def banned(text):
+        return any(re.search(pattern, text) for pattern in BANNED)
+    if right is None:   # correct as it is
+        assert not banned(wrong)
+    else:
+        assert banned(wrong) and not banned(right)
 
 
 def test_messages_name_tabs_that_exist():

@@ -40,7 +40,9 @@ def test_disabled_differs_from_enabled(qapp, role, theme, checked):
     ThemeManager().apply(qapp, theme)
     difference = np.abs(_pixels(role, True, checked)
                         - _pixels(role, False, checked)).max(axis=2)
-    assert (difference > 40).sum() > 50
+    assert (difference > 40).sum() > 50, (
+        f'docs/design/GUIDE.md, "States": role {role!r} looks the same '
+        "disabled; give it a :disabled rule in theme.qss.template")
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
