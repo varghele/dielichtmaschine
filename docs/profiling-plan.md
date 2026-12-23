@@ -3,6 +3,7 @@
 Status: measured 2026-12-23 on branch `profiling-universes` (from
 `v1.6b-matrix-effects`). Still planning, nothing is fixed. Target set by the
 user: **20 universes on a NUC**, a much weaker computer than the one measured.
+The console to beat is the ChamSys MagicQ MQ500M+ Stadium (400 universes).
 
 ## The answer
 
@@ -55,6 +56,15 @@ Both write JSON with `--json FILE`.
 - No real nodes were involved.
 
 ## Measurements
+
+> **Correction, 2026-12-23:** the numbers for "Everything", "Live: effects" and
+> "effects with stagger" below are **too low**. The benchmark asked for an
+> intensity effect by a wrong name, so only the movements ran. The same is true
+> for "Tried" in finding 4 and for the figures derived from it. On a busy
+> computer (load 80 to 100, so too high) the repeat gave 27.7 ms for effects,
+> 41.4 ms with stagger and 54.0 ms for everything at 20 universes. A clean
+> repeat follows. Timeline, looks, wire, window, export and 3D are not affected.
+> Unknown names are now refused.
 
 ### One output frame, without a window
 
@@ -415,7 +425,10 @@ Writing code can run in parallel. Measuring cannot: two measurements on one
 computer disturb each other. So correctness is checked in every workspace at
 any time, and speed in one queue.
 
-**Round 0: the referee** (one workspace, first)
+**Round 0: the referee** (one workspace, first). Built:
+`scripts/frame_referee.py`, 127 cases with 22,555 frames, recorded in about
+20 s. Today's code matches itself to the last bit in a second run.
+Tests: `tests/unit/test_frame_referee.py`.
 
 Nothing can be compared before this exists.
 1. A recorder: today's output for a set of shows (all demo shows, the large
@@ -457,6 +470,11 @@ movement, 20 universes. After that only the best one goes on.
 G first, then the winner of A to C with all effects (the effects can be split
 over workspaces, each has its own reference), then D on top. E and F join at
 any time. After each step the full tests, the benchmarks, and the NUC.
+
+**The cluster** (two shared nodes) runs the correctness checks, many variants
+at once, and export trials, a few cores per job. For speed it only says which
+of two is faster, both in the same job. Window, 3D and the final numbers stay
+on this computer and the NUC.
 
 **How much is parallel:** round 1 almost completely, round 2 about half. Four
 to five workspaces at once are sensible here (8 cores, and other projects
