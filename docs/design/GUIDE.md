@@ -160,7 +160,13 @@ colours), and its label is the look, the speed when it is not 1, and the
 colours: `WAVE 1/2 RED · BLUE`. Plain colour blocks stay as they are.
 A lane of lamps without colour has the COL row as soon as it has more than one
 lamp or pixel. It is for looks: a block drawn there starts as a wave.
-Check: `test_timeline_looks.py`.
+The dialog shows only the rows its look uses. A text has its words in the
+label, `TEXT HELLO · RED`, in the case they were typed. A picture has no
+colour names, and its segment repeats six of its colours every 144 px. In the
+preview its dark parts are black in both themes. What limits a text or a
+picture (too few rows, nothing chosen) stands below the preview in one
+`hint-info`.
+Check: `test_timeline_looks.py`, `test_content_looks.py`.
 
 ## Dialogs
 

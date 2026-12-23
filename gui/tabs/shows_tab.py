@@ -969,6 +969,8 @@ class ShowsTab(BaseTab):
                          key=lambda b: (b.start_time, b.end_time))
         colours = []
         for colour_block in ordered:
+            if colour_block.look in ("rainbow", "picture"):
+                continue            # which bring their colours
             rgb = blend_white_channel(
                 colour_block.red, colour_block.green, colour_block.blue,
                 getattr(colour_block, "white", 0))
@@ -980,7 +982,8 @@ class ShowsTab(BaseTab):
                 colours.append(QColor(
                     *(int(v) for v in colour_block.second_color)))
 
-        if not colours:
+        looks = dict.fromkeys(b.look for b in ordered if b.look)
+        if not colours and not looks:
             self._inspector_col_box.addWidget(tag("-"))
             return
         shown = colours[:3]
@@ -993,7 +996,6 @@ class ShowsTab(BaseTab):
         overflow = len(colours) - len(shown)
         if overflow > 0:
             self._inspector_col_box.addWidget(tag(f"+{overflow}"))
-        looks = dict.fromkeys(b.look for b in ordered if b.look)
         if looks:
             from gui.tabs.live_tab import look_label
             self._inspector_col_box.addWidget(tag(" · ".join(

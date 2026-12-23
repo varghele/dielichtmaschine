@@ -12,7 +12,7 @@
 
 ## What it does
 
-- **Builds shows visually** - drag fixtures into stage positions, define song structure (BPM, time signature, parts), then paint effects onto a beat-aligned timeline. A whole gig is one project: a setlist of songs with per-song triggers and pause looks, saved as a native `.lms` file (plain YAML underneath).
+- **Builds shows visually** - drag fixtures into stage positions, define song structure (BPM, time signature, parts), then paint effects onto a beat-aligned timeline. Looks, texts and pictures run over every pixel of a group of trusses, bars and panels. A whole gig is one project: a setlist of songs with per-song triggers and pause looks, saved as a native `.lms` file (plain YAML underneath).
 - **Previews live** - built-in 3D visualizer + ArtNet output at 44 Hz, so you can iterate without lighting an actual stage.
 - **Plays natively over ArtNet** - the same 44 Hz DMX output that feeds the preview drives a real rig directly from the timeline, no external runtime required.
 - **Chases SMPTE timecode** - feed LTC into any audio input, arm the chase, and songs fire when the incoming timecode reaches their start time; the playhead follows the signal, freewheels through dropouts, and re-locks. 24/25/30 and 29.97 drop-frame detected automatically.

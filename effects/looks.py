@@ -59,6 +59,13 @@ class Picture:
     brightness: np.ndarray
     mix: np.ndarray
     hue: Optional[np.ndarray] = None    # instead of the two colours
+    rgb: Optional[np.ndarray] = None    # the same, as full colours, 0 to 255
+    #: The brightness on lamps without colour, when it is another one.
+    plain: Optional[np.ndarray] = None
+
+    @property
+    def own_colours(self) -> bool:
+        return self.hue is not None or self.rgb is not None
 
 
 def _noise(*numbers) -> np.ndarray:
@@ -83,8 +90,8 @@ def _swing(turns) -> np.ndarray:
     return 0.5 - 0.5 * np.cos(TAU * turns)
 
 
-def _between(places: Places, x, two: bool) -> Picture:
-    """From the first colour (0) to the second (1), or to dark."""
+def between(places: Places, x, two: bool) -> Picture:
+    """A picture from the first colour (0) to the second (1), or to dark."""
     x = np.broadcast_to(x, places.u.shape)
     if two:
         return Picture(np.ones_like(places.u), x)
@@ -104,14 +111,14 @@ def _roll(places: Places, beat: float, two: bool) -> Picture:
 
 def _wave(places: Places, beat: float, two: bool) -> Picture:
     """Crests run across, each row a little behind the one above."""
-    return _between(places, _swing(
+    return between(places, _swing(
         places.u + 0.35 * (1 - places.v) - beat / 4), two)
 
 
 def _ripple(places: Places, beat: float, two: bool) -> Picture:
     """Rings run from the centre outwards."""
     far = np.hypot(2 * places.u - 1, 2 * places.v - 1) / np.sqrt(2)
-    return _between(places, _swing(1.5 * far - beat / 2), two)
+    return between(places, _swing(1.5 * far - beat / 2), two)
 
 
 def _plasma(places: Places, beat: float, two: bool) -> Picture:
@@ -124,7 +131,7 @@ def _plasma(places: Places, beat: float, two: bool) -> Picture:
              + np.sin(TAU * (0.45 * (x + y) + t))
              + np.sin(TAU * (0.8 * np.hypot(x - 0.4 * np.sin(TAU * t),
                                             y - 0.4 * np.cos(TAU * t)) - t)))
-    return _between(places, _swing(total / 8 + 0.25), two)
+    return between(places, _swing(total / 8 + 0.25), two)
 
 
 def _rain(places: Places, beat: float, two: bool) -> Picture:
@@ -154,13 +161,13 @@ def _sparkle(places: Places, beat: float, two: bool) -> Picture:
 def _checker(places: Places, beat: float, two: bool) -> Picture:
     """A chessboard that swaps on every beat. Counted along each row, so
     it also alternates where a row has fewer lamps than the others."""
-    return _between(places, (
+    return between(places, (
         (places.row + places.nth + int(beat // 1)) % 2).astype(float), two)
 
 
 def _gradient(places: Places, beat: float, two: bool) -> Picture:
     """One colour runs into the other, drifting slowly."""
-    return _between(places, _swing(places.u / 2 - beat / 16), two)
+    return between(places, _swing(places.u / 2 - beat / 16), two)
 
 
 def _rainbow(places: Places, beat: float, two: bool) -> Picture:
@@ -182,9 +189,11 @@ _CYCLE_BEATS = {"roll": 4, "wave": 4, "ripple": 2, "checker": 2}
 RGB = Tuple[float, float, float]
 
 
-def look_cycle_beats(look: str, two: bool) -> int:
+def look_cycle_beats(look: str, two: bool, content=None) -> int:
     """How many beats the look runs, at speed 1, before it repeats; 0 when
-    it stands still."""
+    it stands still. ``content``: see look_picture."""
+    if content is not None:
+        return content.cycle_beats
     if look not in LOOK_REGISTRY:
         return 0
     if look == "roll" and two:
@@ -206,9 +215,12 @@ def hue_to_rgb(hue: np.ndarray) -> np.ndarray:
 
 
 def look_picture(look: str, places: Places, beat: float,
-                 two: bool) -> Picture:
+                 two: bool, content=None) -> Picture:
     """The look between two colours, or one and dark. An unknown look
-    stands still in the first colour."""
+    stands still in the first colour. ``content``: the text or the picture
+    of a look that has one (effects/content.look_content)."""
+    if content is not None:
+        return content.picture(places, beat, two)
     return LOOK_REGISTRY.get(look, _still)(places, beat, two)
 
 
@@ -217,17 +229,19 @@ def picture_colours(picture: Picture, first, second=None) -> np.ndarray:
     or one for each cell."""
     if picture.hue is not None:
         return 255 * hue_to_rgb(picture.hue)
+    if picture.rgb is not None:
+        return picture.rgb
     a = np.array(first, dtype=float)
     b = np.array(second, dtype=float) if second is not None else a
     return a + picture.mix[:, None] * (b - a)
 
 
 def look_colours(look: str, places: Places, beat: float, first: RGB,
-                 second: Optional[RGB] = None
+                 second: Optional[RGB] = None, content=None
                  ) -> Tuple[np.ndarray, np.ndarray]:
     """(brightness 0 to 1, colour as red, green, blue 0 to 255) of each
     cell."""
-    picture = look_picture(look, places, beat, second is not None)
+    picture = look_picture(look, places, beat, second is not None, content)
     return picture.brightness, picture_colours(picture, first, second)
 
 

@@ -67,11 +67,15 @@ Each light lane targets one or more fixture groups (or individual fixtures) and 
 | Sublane    | What it controls                                     |
 |------------|------------------------------------------------------|
 | Dimmer     | Intensity, strobe, iris, dimmer effect + speed       |
-| Colour     | RGB / CMY / HSV, colour wheel position               |
+| Colour     | RGB / CMY / HSV, colour wheel position, or a matrix look |
 | Movement   | Pan / tilt + shape (circle, figure-8, lissajous, sweep, diamond, square, triangle, fan, bounce, random) |
 | Special    | Gobo index, prism, focus, zoom                       |
 
 15 intensity effects ship (static, stroke, ping-pong, chase, wave, waterfall, fill / infill, random stroke, sparkle, pulse, strobe, fade, cascade, heartbeat, throb). 11 movement shapes.
+
+### Matrix looks
+
+A colour block can be a picture in motion over every pixel of its lane: roll, wave, ripple, plasma, rain, sparkle, checker, gradient, rainbow, a running text, or a still picture of your own. The grid comes from the stage plan (Fixtures tab, right-click a group > Matrix grid...). Dimmer effects and movement shapes can run by column, row, diagonal or from the centre of it. The nine looks without text or picture are on the Live tab too, and all of them export to QLC+.
 
 ### Multi-target lanes
 

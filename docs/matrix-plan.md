@@ -1,6 +1,6 @@
 # Matrix effects and pixel mapping (v1.6b)
 
-Status: decided 2026-12-23 (see the end), stages 1 to 5 built on branch
+Status: decided 2026-12-23 (see the end), all six stages built on branch
 `v1.6b-matrix-effects` (from `v1.9-midi-control`). Background and console survey: ROADMAP v1.6b.
 
 ## What we want
@@ -152,6 +152,45 @@ Each stage is usable alone and ships with its tests.
    Tests: `tests/unit/test_movement_spread.py`, `test_morph_compile.py`, and in
    the real QLC+ 4 and 5 `tests/desk/test_qlcplus_playback.py`.
 6. **Text and pictures** as content. Video becomes a milestone of its own.
+   Done: the looks `text` and `picture` of a colour block, on the timeline.
+   `look_text`, `look_picture`, `look_fit`, `look_drift` on the colour blocks
+   (also of riffs), saved only when set. `effects/content.py` works out the
+   letters or the picture in the size of the grid once (`look_content`) and
+   keeps it; a frame reads one array. `LookPlan.sample_block` hands it to the
+   same `look_picture` as the other looks, for native output and export alike.
+   - *Text* in a font of its own (`effects/pixel_font.py`): 7 pixels high, 5 on
+     grids of 5 or 6 rows, twice as large from 14 rows on. It moves one pixel of
+     its letters six times a beat, one letter in a beat at speed 1, and comes
+     round from dark to dark in whole beats. It stands still, centred, when it
+     fits. Small letters show as capitals, a sign the font lacks as a question
+     mark.
+   - *A picture* is stored in the block itself, as a PNG in base64 with at most
+     128 pixels a side (66 kB at most), so copies, riffs, morphs and undo need
+     nothing new; the same block twice is in the file once. Files up to 30 MB and
+     64 megapixels, checked before decoding, with Pillow. It fills the grid
+     (edges cut off) or fits into it. Drifting it goes round without an end in
+     16 beats. Lamps without colour show it in grey.
+   - Both lie on the rows and columns of the grid, not on metres: a gap between
+     two panels does not cut a letter, and a cell counts as square.
+   Measured on the festival rig (60 fixtures, 264 pixels) with a dimmer effect
+   on top: 0.8 ms a frame for a text or a drifting picture, as for a wave, up to
+   2.4 ms in a fade or crossfade; the first frame, which builds the content,
+   took 1.5 ms. Export of 32 s on the whole rig: 3 kB for a plain colour or a
+   picture that stands still (one step), 0.27 MB for a drifting one (80 steps),
+   0.35 MB for a text of 17 letters (173 steps), all in loops.
+   Seen from the audience it reads from left to right: proven on the real grid
+   for hanging, standing and wall-mounted strips, and in a picture of the 3D
+   view.
+   Open:
+   - Texts and pictures on the Live tab and for MIDI boards: a pool of saved
+     ones needs a decision of the user (where they are saved, how one is picked).
+   - The 3D view draws a 5x5 panel as one line of five lamps, so a text on
+     panels cannot be read there; the DMX is right.
+   - The own LED BAR is 50 mm wide and 1000 mm high in its definition, with ten
+     pixels across: the 3D view stands it upright, the grid lays it flat. The
+     definition has to say which is true.
+   Tests: `tests/unit/test_content_looks.py`, `tests/visual/test_text_in_3d.py`,
+   and in the real QLC+ 4 and 5 `tests/desk/test_qlcplus_playback.py`.
 
 ## Checks
 

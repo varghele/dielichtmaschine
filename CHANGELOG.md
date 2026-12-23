@@ -57,6 +57,16 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   looks too, in light and dark. A morph never cuts a look in two, and its
   report says when a look over several groups becomes one for each group.
   Existing shows play and export as before.
+- **Text and pictures on the lamps.** Two more looks for a colour block on the
+  timeline. Text runs across from right to left at the speed of the block, or
+  stands still when it fits, in the colour of the block on dark or on a second
+  colour; the font is built in and has umlauts, sharp s, digits and the common
+  signs. It needs at least 5 rows of lamps or pixels, and the dialog says so
+  when a lane has fewer. A picture (PNG, JPEG, BMP, GIF or WebP) fills the
+  lamps or fits whole, stands still or drifts across, in its own colours. A
+  small copy of it is saved in the project, so the file is not needed again.
+  Fades, crossfades, riffs, the moving preview and the QLC+ export work as
+  with the other looks. Existing shows play and export as before.
 - **Movement runs over the surface.** The phase offset of a movement shape has
   the same setting Runs as the dimmer effects: along the fixtures (as before),
   by column, by row, diagonal or from the centre, with Mirror and Blocks. The

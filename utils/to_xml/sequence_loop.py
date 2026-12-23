@@ -15,6 +15,7 @@ from fractions import Fraction
 from typing import List, NamedTuple, Optional
 
 from effects import parse_speed
+from effects.content import look_content
 from effects.looks import look_cycle_beats
 from effects.spread import is_spread
 from effects.timing import MOVEMENT_BEATS_PER_BAR, MOVEMENT_CYCLES_PER_BAR
@@ -69,9 +70,11 @@ def _dimmer_cycle(block, bpm: Fraction, fixtures,
     return None
 
 
-def _colour_cycle(block) -> Optional[Fraction]:
+def _colour_cycle(block, surface=None) -> Optional[Fraction]:
     look = getattr(block, "look", "")
-    beats = look_cycle_beats(look, block.second_color is not None) \
+    beats = look_cycle_beats(
+        look, block.second_color is not None,
+        surface and look_content(block, surface.rows, surface.cols)) \
         if look else 0
     if not beats:
         return Fraction(0)
@@ -95,7 +98,8 @@ def _lcm(a: Fraction, b: Fraction) -> Fraction:
 
 
 def find_loop(sublanes: List[List], bpm: float, fixtures: List,
-              total_ms: int, grid=None) -> Optional[Loop]:
+              total_ms: int, grid=None,
+              surface=None) -> Optional[Loop]:
     """The shortest loop that plays the block exactly at least twice.
 
     Args:
@@ -104,6 +108,8 @@ def find_loop(sublanes: List[List], bpm: float, fixtures: List,
         fixtures: All fixtures of the lane (the effects run across them)
         total_ms: Length of the block
         grid: The lane's grid (utils/matrix_grid.lane_grid), if any
+        surface: The grid its looks run over (lane_surface); needed when one
+            of them has content, a text or a picture
     """
     dimmers, colours, movements, _specials = sublanes
     blocks = [b for lane in sublanes for b in lane]
@@ -116,7 +122,7 @@ def find_loop(sublanes: List[List], bpm: float, fixtures: List,
 
     tempo = Fraction(bpm).limit_denominator(1000)
     cycles = ([_dimmer_cycle(b, tempo, fixtures, grid) for b in dimmers]
-              + [_colour_cycle(b) for b in colours]
+              + [_colour_cycle(b, surface) for b in colours]
               + [_movement_cycle(b) for b in movements])
     if None in cycles:
         return None

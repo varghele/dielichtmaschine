@@ -21,6 +21,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from effects.content import look_content
 from effects.looks import (Places, look_beat, look_picture, picture_colours)
 from utils.effects_utils import color_slots, get_channels_by_property
 from utils.matrix_grid import lane_surface
@@ -163,20 +164,24 @@ class LookPlan:
     def sample(self, look: str, beat: float, first, second=None,
                own: Optional[Dict[str, float]] = None,
                slot: Optional[int] = None, full: bool = False,
-               hue_from: Optional[float] = None) -> Shown:
+               hue_from: Optional[float] = None, content=None) -> Shown:
         """The look at ``beat``, before any level.
 
         ``own``: what the first colour has beside red, green and blue; None
         lights a white emitter for pure white only, and nothing else.
         ``slot``: the wheel position that stands for the first colour.
         ``full``: every pixel bright (a held FLASH). ``hue_from``: a rainbow
-        from this hue across instead of the two colours."""
+        from this hue across instead of the two colours. ``content``: the
+        text or picture of the look (effects/content.py)."""
         two = second is not None
-        picture = look_picture(look, self.places, beat, two)
+        picture = look_picture(look, self.places, beat, two, content)
         light = plain = picture.brightness
-        if two and ("plain" in self.dimmers.kinds
+        if picture.plain is not None:
+            plain = picture.plain
+        elif two and ("plain" in self.dimmers.kinds
                     or "white_only" in self.colours.kinds):
-            plain = look_picture(look, self.places, beat, False).brightness
+            plain = look_picture(look, self.places, beat, False,
+                                 content).brightness
         if full:
             light = plain = np.ones_like(light)
         if hue_from is not None:
@@ -196,7 +201,7 @@ class LookPlan:
         if own is None:
             cells["white"] = 255 * light * np.all(
                 np.round(colour) == _WHITE, axis=1)
-        elif picture.hue is None:
+        elif not picture.own_colours:
             share = light * (1 - picture.mix if two else 1.0)
             cells.update((kind, own[kind] * share) for kind in _OWN)
         if self._wheels:
@@ -222,13 +227,15 @@ class LookPlan:
             (block.red, block.green, block.blue), block.second_color,
             own={kind: getattr(block, kind) for kind in _OWN},
             slot=block.color_wheel_position
-            if block.color_mode == "Wheel" else None)
+            if block.color_mode == "Wheel" else None,
+            content=look_content(block, self.grid.rows, self.grid.cols))
 
     def _wheel_slots(self, picture, colour, first, second, slot):
         """The slot nearest to each cell's colour. A mix is one of its two
         colours, or the wheel would turn through all that lie between."""
-        shown, at_first = colour, np.full(len(colour), picture.hue is None)
-        if picture.hue is None and second is not None:
+        own = picture.own_colours
+        shown, at_first = colour, np.full(len(colour), not own)
+        if not own and second is not None:
             at_first = picture.mix <= 0.5
             shown = np.where(at_first[:, None], first, second)
         slots = np.zeros(len(colour))

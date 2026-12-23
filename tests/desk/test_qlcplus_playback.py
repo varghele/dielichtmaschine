@@ -20,6 +20,7 @@ import os
 import shutil
 import xml.etree.ElementTree as ET
 
+import numpy as np
 import pytest
 
 from config.models import (
@@ -391,3 +392,46 @@ def test_looks_over_a_surface_play_the_same(qapp, tmp_path, version):
     assert len(found) <= checked * 0.002, (
         f"{len(found)} of {checked}\n{report(found)}")
     assert len({frame for _, _, frame in played}) > 200
+
+
+@VERSIONS
+def test_texts_and_pictures_play_the_same(qapp, tmp_path, version):
+    """A running text and a drifting picture over two trusses and over pixels,
+    as loops, with a fade in and a crossfade (docs/matrix-plan.md, stage 6)."""
+    from PIL import Image
+    from effects.content import read_picture
+    config = Configuration.load(os.path.join(
+        sandbox.REPO_ROOT, "demos", "shows", "festival_mainstage.lms"))
+    x, y = np.meshgrid(np.linspace(0, 255, 60), np.linspace(0, 255, 40))
+    path = str(tmp_path / "picture.png")
+    Image.fromarray(np.stack([x, 255 - x, y], axis=-1).astype(np.uint8),
+                    "RGB").save(path)
+    picture = dict(look="picture", look_picture=read_picture(path),
+                   look_drift=True)
+    text = dict(look="text", look_text="HEY", red=255, green=60)
+
+    def lane(name, groups):
+        def block(start, end, *colours):
+            return _block(start, end, dimmer_blocks=[
+                DimmerBlock(start, end, intensity=220)],
+                colour_blocks=list(colours))
+        return LightLane(name, groups, light_blocks=[
+            block(0, 6, ColourBlock(0, 6, second_color=[0.0, 60.0, 255.0],
+                                    **text)),
+            block(6, 10, ColourBlock(6, 10, effect_speed="4", **picture)),
+            block(10.5, 18,
+                  ColourBlock(10.5, 15, ramp_in=1.5, **text),
+                  ColourBlock(13, 18, crossfade=True, ramp_out=1.5,
+                              **picture)),
+        ])
+
+    song = Song("Content", parts=[
+        ShowPart("Part", "#F0562E", "4/4", 120.0, 10, "instant")],
+        timeline_data=TimelineData(lanes=[
+            lane("Trusses", ["Back Beam Truss", "Mid Spot Truss"]),
+            lane("Pixels", ["Front Pixel Bars", "Matrix Panels"])]))
+    config.songs, config.setlist = {song.name: song}, Setlist()
+    (found, checked), played = compare(version, config, song, tmp_path)
+    assert len(found) <= checked * 0.002, (
+        f"{len(found)} of {checked}\n{report(found)}")
+    assert len({frame for _, _, frame in played}) > 100

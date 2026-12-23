@@ -10,7 +10,9 @@ import xml.etree.ElementTree as ET
 from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
-from utils.matrix_grid import head_grid, lane_grid, segment_channels
+from utils.matrix_grid import (
+    head_grid, lane_grid, lane_surface, segment_channels,
+)
 from utils.shutter import shutter_values_to_export
 from utils.to_xml.sequence_loop import MIN_STEP_DURATION_MS, find_loop
 from utils.to_xml.step_compaction import compact_step_values
@@ -24,6 +26,7 @@ from utils.timeline_sampling import (
 from effects import (
     MOVEMENT_REGISTRY, DimmerContext, MovementContext, parse_speed,
 )
+from effects.content import TEXT, TEXT_PIXELS_PER_BEAT, look_moves
 from effects.spread import head_place, run_dimmer
 from effects.timing import movement_seconds_per_bar, movement_total_cycles
 
@@ -85,7 +88,7 @@ LOOP_ABOVE_STEPS = 512
 # stairs: none is longer than at speed 1 in 60 BPM.
 LOOK_STEPS_PER_BEAT = 10
 DRIFT_STEPS_PER_BEAT = 5
-DRIFTING_LOOKS = ("gradient", "rainbow")
+DRIFTING_LOOKS = ("gradient", "rainbow", "picture")
 
 
 def _time_range(blocks: List) -> Tuple[float, int]:
@@ -180,14 +183,17 @@ def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
     look_steps = 0
     for block in colour_blocks:
         speed = parse_speed(block.effect_speed) \
-            if getattr(block, "look", "") else 0
+            if getattr(block, "look", "") and look_moves(block) else 0
         if speed > 0:
             # Steps that turn out alike are merged later
             per_beat = DRIFT_STEPS_PER_BEAT if block.look in DRIFTING_LOOKS \
                 else LOOK_STEPS_PER_BEAT
             beat_ms = ms_per_beat / speed
-            step_interval = beat_ms / max(
-                per_beat, math.ceil(beat_ms * per_beat / 1000 - 1e-6))
+            steps = max(per_beat,
+                        math.ceil(beat_ms * per_beat / 1000 - 1e-6))
+            if block.look == TEXT:      # jumps from pixel to pixel
+                steps = TEXT_PIXELS_PER_BEAT
+            step_interval = beat_ms / steps
             # Rounded up, so a block of whole beats has whole steps in each
             look_steps = max(look_steps, math.ceil(duration * 1000 / max(
                 step_interval, MIN_STEP_DURATION_MS) - 1e-6))
@@ -1503,7 +1509,9 @@ def generate_unified_sequence_steps(
             tempo_at(at)[0] != bpm for at, _hold in timing)):
         loop = find_loop([dimmer_blocks, colour_blocks, movement_blocks,
                           special_blocks], bpm, all_lane_fixtures, total_ms,
-                         lane_grid(config, all_lane_fixtures, dimmer_blocks))
+                         lane_grid(config, all_lane_fixtures, dimmer_blocks),
+                         lane_surface(config, all_lane_fixtures)
+                         if has_look else None)
     if loop is not None:
         in_loop = math.ceil(count * loop.period_ms / total_ms - 1e-6)
         if has_look:

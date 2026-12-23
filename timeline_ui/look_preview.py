@@ -5,6 +5,7 @@ from PyQt6.QtCore import QElapsedTimer, QRectF, QTimer
 from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
+from effects.content import PICTURE
 from effects.looks import Places, look_colours
 from gui.theme_style import token_color
 
@@ -23,7 +24,7 @@ class LookPreview(QWidget):
         self._places = Places.of(grid)
         self._bpm = bpm
         self._look, self._first, self._second = "", (255, 255, 255), None
-        self._speed = 1.0
+        self._speed, self._content = 1.0, None
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
                            QSizePolicy.Policy.Fixed)
         cell = min(16.0, _USUAL_WIDTH / grid.cols)
@@ -34,9 +35,12 @@ class LookPreview(QWidget):
         self._timer.setInterval(_FRAME_MS)
         self._timer.timeout.connect(self.update)
 
-    def show_look(self, look, first, second, speed: float) -> None:
+    def show_look(self, look, first, second, speed: float,
+                  content=None) -> None:
+        """``content``: the text or picture of the look
+        (effects/content.look_content)."""
         self._look, self._first, self._second = look, first, second
-        self._speed = speed
+        self._speed, self._content = speed, content
         self.update()
 
     def showEvent(self, event):    # noqa: N802
@@ -59,7 +63,10 @@ class LookPreview(QWidget):
         if not self._look:
             return
         light, colours = look_colours(self._look, self._places, self.beat(),
-                                      self._first, self._second)
+                                      self._first, self._second, self._content)
+        if self._look == PICTURE:
+            # Its dark is black in a light theme too, or it looks washed out
+            light, colours = [1.0] * len(light), colours * light[:, None]
         grid = self._grid
         step = min((self.width() - 2 * _MARGIN) / grid.cols,
                    (self.height() - 2 * _MARGIN) / grid.rows, _CELL_MAX)

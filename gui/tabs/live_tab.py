@@ -222,7 +222,15 @@ MATRIX_LOOKS: Tuple[Tuple[str, str, str], ...] = (
     ("rainbow", QT_TRANSLATE_NOOP("LiveTab", "Rainbow"),
      QT_TRANSLATE_NOOP("LiveTab", "all colours drift across")),
 )
-_LOOK_LABELS = {look_id: label for look_id, label, _hint in MATRIX_LOOKS}
+# Looks with content of their own (effects/content.py): on the timeline only.
+CONTENT_LOOKS: Tuple[Tuple[str, str, str], ...] = (
+    ("text", QT_TRANSLATE_NOOP("LiveTab", "Text"),
+     QT_TRANSLATE_NOOP("LiveTab", "words run across, or stand still when they fit")),
+    ("picture", QT_TRANSLATE_NOOP("LiveTab", "Picture"),
+     QT_TRANSLATE_NOOP("LiveTab", "a still picture, in its own colours")),
+)
+_LOOK_LABELS = {look_id: label for look_id, label, _hint
+                in MATRIX_LOOKS + CONTENT_LOOKS}
 
 # INTENSITY FX: the riff-library category the pool lists (bundled
 # dimmer-only riffs in riffs/intensity/). Staged on the engine's own

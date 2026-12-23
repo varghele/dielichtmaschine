@@ -7,10 +7,14 @@ from PyQt6.QtWidgets import (QDialog, QButtonGroup, QVBoxLayout, QHBoxLayout, QF
                              QDialogButtonBox, QWidget, QPushButton,
                              QComboBox, QFrame, QGridLayout, QLineEdit,
                              QScrollArea, QSizePolicy)
-from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
+from PyQt6.QtCore import (QByteArray, QT_TRANSLATE_NOOP, QCoreApplication,
+                          Qt)
 from .fade_fields import FadeFields, beat_seconds
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QPixmap
 from config.models import ColourBlock
+from effects.content import (PICTURE, PICTURE_MAX_BYTES, TEXT,
+                             TEXT_MAX_LENGTH, TEXT_MIN_ROWS, PictureError,
+                             look_content, read_picture)
 from effects.timing import parse_speed
 from utils import sublane_edit
 from gui.dialog_buttons import dialog_buttons
@@ -278,6 +282,7 @@ class ColourBlockDialog(QDialog):
         self.bpm = bpm
         self.song = song
         self._second = None         # second colour of a look, if any
+        self._picture = ""          # as stored, see effects/content.py
         self.color_wheel_options = color_wheel_options or []
         self.has_rgb = has_rgb
         self.grid = grid if grid is not None and grid.cells else None
@@ -508,14 +513,14 @@ class ColourBlockDialog(QDialog):
     def _look_group(self) -> QGroupBox:
         """A plain colour, or a look that runs over the lane's lamps."""
         # Deferred: importing the gui tabs pulls in timeline_ui.
-        from gui.tabs.live_tab import MATRIX_LOOKS, look_label
+        from gui.tabs.live_tab import CONTENT_LOOKS, MATRIX_LOOKS, look_label
 
         group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Look"))
         form = QFormLayout()
         self.look_combo = QComboBox()
         self.look_combo.addItem(QCoreApplication.translate(
             "ColourBlockDialog", "None, one colour for all"), "")
-        for look_id, _label, hint in MATRIX_LOOKS:
+        for look_id, _label, hint in MATRIX_LOOKS + CONTENT_LOOKS:
             self.look_combo.addItem(look_label(look_id), look_id)
             self.look_combo.setItemData(
                 self.look_combo.count() - 1,
@@ -523,6 +528,8 @@ class ColourBlockDialog(QDialog):
                 Qt.ItemDataRole.ToolTipRole)
         self.look_combo.currentIndexChanged.connect(self._on_look_changed)
         form.addRow(QCoreApplication.translate("ColourBlockDialog", "Look:"), self.look_combo)
+
+        self._add_content_rows(form)
 
         self.speed_combo = QComboBox()
         self.speed_combo.addItems(["1/16", "1/8", "1/4", "1/2", "1", "2", "4", "8", "16"])
@@ -540,20 +547,139 @@ class ColourBlockDialog(QDialog):
         row.addWidget(self.second_combo, 1)
         self.second_btn = QPushButton()
         self.second_btn.setFixedSize(60, 28)
+        self.second_btn.setProperty("density", "compact")
         self.second_btn.setToolTip(QCoreApplication.translate(
             "ColourBlockDialog", "Choose the second colour"))
         self.second_btn.setAutoDefault(False)
         self.second_btn.clicked.connect(self._pick_second)
         row.addWidget(self.second_btn)
-        self.second_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Second colour:"))
+        self.second_label = QLabel()
         form.addRow(self.second_label, self.second_row)
 
         self.look_preview = None
         if self.grid is not None:
             self.look_preview = LookPreview(self.grid, self.bpm or 120.0)
             form.addRow(self.look_preview)
+        self.look_hint = QLabel()
+        self.look_hint.setProperty("role", "hint-info")
+        self.look_hint.setWordWrap(True)
+        form.addRow(self.look_hint)
         group.setLayout(form)
         return group
+
+    # -- text and pictures (docs/matrix-plan.md, stage 6) ---------------------
+
+    def _add_content_rows(self, form: QFormLayout) -> None:
+        self.text_edit = QLineEdit()
+        self.text_edit.setMaxLength(TEXT_MAX_LENGTH)
+        self.text_edit.textChanged.connect(self._refresh_look)
+        self.text_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Text:"))
+        form.addRow(self.text_label, self.text_edit)
+
+        self.picture_row = QWidget()
+        row = QHBoxLayout(self.picture_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        self.picture_view = QLabel()
+        self.picture_view.setFixedHeight(48)
+        row.addWidget(self.picture_view)
+        self.picture_btn = QPushButton(QCoreApplication.translate("ColourBlockDialog", "Browse..."))
+        self.picture_btn.setAutoDefault(False)
+        self.picture_btn.clicked.connect(self._browse_picture)
+        row.addWidget(self.picture_btn)
+        row.addStretch(1)
+        self.picture_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Picture:"))
+        form.addRow(self.picture_label, self.picture_row)
+
+        self.fit_combo = QComboBox()
+        self.fit_combo.addItem(QCoreApplication.translate(
+            "ColourBlockDialog", "Fill, edges are cut off"), False)
+        self.fit_combo.addItem(QCoreApplication.translate(
+            "ColourBlockDialog", "Fit, the rest stays dark"), True)
+        self.fit_combo.currentIndexChanged.connect(self._refresh_look)
+        self.fit_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Size:"))
+        form.addRow(self.fit_label, self.fit_combo)
+
+        self.drift_combo = QComboBox()
+        self.drift_combo.addItem(QCoreApplication.translate(
+            "ColourBlockDialog", "Stands still"), False)
+        self.drift_combo.addItem(QCoreApplication.translate(
+            "ColourBlockDialog", "Drifts across"), True)
+        self.drift_combo.currentIndexChanged.connect(self._on_look_changed)
+        self.drift_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Motion:"))
+        form.addRow(self.drift_label, self.drift_combo)
+
+    def _browse_picture(self):
+        from PyQt6.QtWidgets import QFileDialog
+        path, _ = QFileDialog.getOpenFileName(
+            self, QCoreApplication.translate("ColourBlockDialog", "Choose a picture"), "",
+            QCoreApplication.translate("ColourBlockDialog", "Pictures")
+            + " (*.png *.jpg *.jpeg *.bmp *.gif *.webp)")
+        if path:
+            self.load_picture(path)
+
+    def load_picture(self, path: str) -> None:
+        """Take the picture into the block, or say why not."""
+        from PyQt6.QtWidgets import QMessageBox
+        try:
+            self.set_picture(read_picture(path))
+            return
+        except PictureError as error:
+            reason = error.reason
+        if reason == "size":
+            text = QCoreApplication.translate(
+                "ColourBlockDialog",
+                "The file is larger than {0} MB. Choose a smaller one."
+                ).format(PICTURE_MAX_BYTES // 1_000_000)
+        elif reason == "pixels":
+            text = QCoreApplication.translate(
+                "ColourBlockDialog",
+                "The picture has too many pixels. Choose a smaller one.")
+        else:
+            text = QCoreApplication.translate(
+                "ColourBlockDialog",
+                "This file cannot be read as a picture.")
+        QMessageBox.warning(
+            self, QCoreApplication.translate("ColourBlockDialog", "Choose a picture"), text)
+
+    def set_picture(self, data: str) -> None:
+        """Show ``data`` (as stored in the block) as the chosen picture."""
+        self._picture = data
+        pixmap = QPixmap()
+        if data:
+            pixmap.loadFromData(QByteArray.fromBase64(data.encode("ascii", "replace")))
+        self.picture_view.setVisible(not pixmap.isNull())
+        if not pixmap.isNull():
+            self.picture_view.setPixmap(pixmap.scaled(
+                160, self.picture_view.height(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation))
+        self._refresh_look()
+
+    def _content_hint(self) -> str:
+        """What to know about the text or picture; "" when nothing is."""
+        look = self.look_combo.currentData()
+        if look == TEXT:
+            if self.grid is not None and self.grid.rows < TEXT_MIN_ROWS:
+                return QCoreApplication.translate(
+                    "ColourBlockDialog",
+                    "Text cannot be read here. It needs {0} rows of lamps or "
+                    "pixels, this lane has {1}."
+                    ).format(TEXT_MIN_ROWS, self.grid.rows)
+            if not self.text_edit.text().strip():
+                return QCoreApplication.translate(
+                    "ColourBlockDialog",
+                    "Nothing written yet, the lamps show no letters.")
+        elif look == PICTURE:
+            if not self._picture:
+                return QCoreApplication.translate(
+                    "ColourBlockDialog",
+                    "No picture chosen yet, the lamps stay dark.")
+            return QCoreApplication.translate(
+                "ColourBlockDialog",
+                "A picture brings its own colours. A small copy of it is "
+                "saved in the project.")
+        return ""
 
     def _rebuild_second_combo(self, role: str, own: bool):
         """None + own colour + one entry per palette role. itemData: None,
@@ -582,11 +708,24 @@ class ColourBlockDialog(QDialog):
 
     def _on_look_changed(self, _index=0):
         look = self.look_combo.currentData()
-        two = bool(look) and look != "rainbow"      # which has all colours
-        for widget in (self.speed_label, self.speed_combo,
-                       self.look_preview):
+        # A rainbow and a picture bring their colours
+        two = bool(look) and look not in ("rainbow", PICTURE)
+        moves = bool(look) and (
+            look != PICTURE or self.drift_combo.currentData())
+        for widget, shown in (
+                (self.speed_label, moves), (self.speed_combo, moves),
+                (self.look_preview, bool(look)),
+                (self.text_label, look == TEXT),
+                (self.text_edit, look == TEXT),
+                *((widget, look == PICTURE) for widget in (
+                    self.picture_label, self.picture_row, self.fit_label,
+                    self.fit_combo, self.drift_label, self.drift_combo))):
             if widget is not None:
-                widget.setVisible(bool(look))
+                widget.setVisible(shown)
+        self.second_label.setText(
+            QCoreApplication.translate("ColourBlockDialog", "Background:")
+            if look == TEXT else
+            QCoreApplication.translate("ColourBlockDialog", "Second colour:"))
         self.second_label.setVisible(two)
         self.second_row.setVisible(two)
         self._refresh_look()
@@ -612,7 +751,10 @@ class ColourBlockDialog(QDialog):
         self._refresh_look()
 
     def _refresh_look(self, _index=0):
-        """The second swatch and the preview, from the controls."""
+        """The second swatch, the hint and the preview, from the controls."""
+        hint = self._content_hint()
+        self.look_hint.setText(hint)
+        self.look_hint.setVisible(bool(hint))
         second, _role = self.second_colour()
         # Read once: only ever inside a modal dialog (exec'd), so no
         # theme switch can happen while it is open.
@@ -626,7 +768,16 @@ class ColourBlockDialog(QDialog):
             self.look_preview.show_look(
                 self.look_combo.currentData(),
                 (first.red(), first.green(), first.blue()), second,
-                parse_speed(self.speed_combo.currentText()))
+                parse_speed(self.speed_combo.currentText()),
+                look_content(ColourBlock(
+                    0, 0, look=self.look_combo.currentData(),
+                    **self._shown_content()), self.grid.rows, self.grid.cols))
+
+    def _shown_content(self) -> dict:
+        return {"look_text": self.text_edit.text(),
+                "look_picture": self._picture,
+                "look_fit": self.fit_combo.currentData(),
+                "look_drift": self.drift_combo.currentData()}
 
     # -- palette role (v1.5) ------------------------------------------------
 
@@ -829,6 +980,10 @@ class ColourBlockDialog(QDialog):
         self.look_combo.setCurrentIndex(
             self.look_combo.findData(self.block.look))
         self.speed_combo.setCurrentText(self.block.effect_speed)
+        self.text_edit.setText(self.block.look_text)
+        self.fit_combo.setCurrentIndex(int(self.block.look_fit))
+        self.drift_combo.setCurrentIndex(int(self.block.look_drift))
+        self.set_picture(self.block.look_picture)
         self.set_second(self.block.second_color, self.block.second_role)
         self._on_look_changed()
 
@@ -871,6 +1026,7 @@ class ColourBlockDialog(QDialog):
         values["role"] = self.selected_role()
         values["look"] = self.look_combo.currentData()
         values["speed"] = self.speed_combo.currentText()
+        values["content"] = self._shown_content()
         second, second_role = self.second_colour()
         values["second"] = (tuple(second) if second else None, second_role)
         if self.color_wheel_options:
@@ -893,14 +1049,22 @@ class ColourBlockDialog(QDialog):
         values.update((channel, float(changed[channel]))
                       for channel in self.sliders if channel in changed)
 
-        # A plain colour keeps nothing of a look it had.
-        if changed.keys() & {"look", "speed", "second"}:
+        # A plain colour keeps nothing of a look it had, and a look nothing
+        # of the text or picture of another.
+        if changed.keys() & {"look", "speed", "second", "content"}:
             look = shown["look"]
             second, second_role = shown["second"] if look else (None, "")
             values.update(
                 look=look, effect_speed=shown["speed"] if look else "1",
                 second_color=[float(v) for v in second] if second else None,
                 second_role=second_role)
+            content = shown["content"]
+            values.update(
+                look_text=content["look_text"] if look == TEXT else "",
+                look_picture=content["look_picture"]
+                if look == PICTURE else "",
+                look_fit=look == PICTURE and content["look_fit"],
+                look_drift=look == PICTURE and content["look_drift"])
 
         # Palette role. A role that RESOLVES wins over the sliders: the
         # block IS the role's colour, and the next Song.apply_palette()

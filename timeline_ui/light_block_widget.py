@@ -11,6 +11,7 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtCore import QPointF
 from config.models import LightBlock
+from effects.content import PICTURE, TEXT, look_content
 from utils import envelope_edit
 from utils import sublane_edit
 from utils.envelope_edit import EnvelopeState
@@ -186,16 +187,17 @@ def colour_segment_label(rgbw: tuple, next_rgbw: tuple = None) -> str:
 
 
 def look_segment_label(look: str, speed: str, rgbw: tuple,
-                       second=None) -> str:
-    """"WAVE RED · BLUE", "ROLL 1/2 AMBER": the look, its speed when it is
-    not 1, and the colours it runs in."""
+                       second=None, text: str = "") -> str:
+    """"WAVE RED · BLUE", "ROLL 1/2 AMBER", "TEXT HELLO · RED": the look, its
+    speed when it is not 1, its words, and the colours it runs in."""
     # Deferred: importing the gui tabs pulls in timeline_ui.
     from gui.tabs.live_tab import look_label
     parts = [look_label(look).upper()]
     if speed != "1":
         parts.append(speed)
-    if look != "rainbow":           # which has all colours
-        colours = [colour_display_name(*rgbw)]
+    if look not in ("rainbow", "picture"):  # which bring their colours
+        colours = [text] if text else []
+        colours += [colour_display_name(*rgbw)]
         if second:
             colours.append(colour_display_name(*second, 0))
         parts.append(" · ".join(colours))
@@ -203,10 +205,15 @@ def look_segment_label(look: str, speed: str, rgbw: tuple,
 
 
 def look_gradient(left: int, look: str, first: QColor,
-                  second=None) -> QLinearGradient:
+                  second=None, picture=None) -> QLinearGradient:
     """The fill of a look on the timeline: it swings between the two
-    colours, or one and dark, along the block."""
-    if look == "rainbow":
+    colours, or one and dark, along the block. ``picture``: some of its
+    colours from left to right, for a look that is one."""
+    if picture is not None:
+        gradient = QLinearGradient(left, 0, left + 6 * LOOK_SWING_PX, 0)
+        gradient.setSpread(QLinearGradient.Spread.RepeatSpread)
+        stops = [QColor(*(int(v) for v in rgb)) for rgb in picture]
+    elif look == "rainbow":
         gradient = QLinearGradient(left, 0, left + 6 * LOOK_SWING_PX, 0)
         gradient.setSpread(QLinearGradient.Spread.RepeatSpread)
         stops = [QColor.fromHsv(60 * n % 360, 255, 255) for n in range(7)]
@@ -956,7 +963,9 @@ class LightBlockWidget(QWidget):
             if sublane_block.look:
                 painter.setBrush(QBrush(look_gradient(
                     int(x_offset), sublane_block.look, color,
-                    sublane_block.second_color)))
+                    sublane_block.second_color,
+                    look_content(sublane_block, 1, 6).rgb[0]
+                    if sublane_block.look == PICTURE else None)))
             else:
                 gradient = QLinearGradient(int(x_offset), 0,
                                            int(x_offset + width), 0)
@@ -1048,7 +1057,9 @@ class LightBlockWidget(QWidget):
             if sublane_block.look:
                 return look_segment_label(
                     sublane_block.look, sublane_block.effect_speed, rgbw,
-                    sublane_block.second_color)
+                    sublane_block.second_color,
+                    sublane_block.look_text
+                    if sublane_block.look == TEXT else "")
             nxt = self._colour_gradient_target(sublane_block)
             next_rgbw = ((nxt.red, nxt.green, nxt.blue,
                           getattr(nxt, "white", 0))

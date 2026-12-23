@@ -412,6 +412,14 @@ def _write_look_keys(block, d: Dict) -> None:
         d["second_color"] = list(block.second_color)
     if block.second_role:
         d["second_role"] = block.second_role
+    if block.look_text:
+        d["look_text"] = block.look_text
+    if block.look_picture:
+        d["look_picture"] = block.look_picture
+    if block.look_fit:
+        d["look_fit"] = True
+    if block.look_drift:
+        d["look_drift"] = True
 
 
 def look_kwargs(source) -> Dict:
@@ -423,7 +431,11 @@ def look_kwargs(source) -> Dict:
     return {"look": get("look") or "",
             "effect_speed": str(get("effect_speed") or "1"),
             "second_color": [float(v) for v in second] if second else None,
-            "second_role": get("second_role") or ""}
+            "second_role": get("second_role") or "",
+            "look_text": str(get("look_text") or ""),
+            "look_picture": str(get("look_picture") or ""),
+            "look_fit": bool(get("look_fit")),
+            "look_drift": bool(get("look_drift"))}
 
 
 @dataclass
@@ -540,6 +552,13 @@ class ColourBlock:
     effect_speed: str = "1"
     second_color: Optional[List[float]] = None
     second_role: str = ""
+    # Content of the looks "text" and "picture" (effects/content.py). The
+    # picture itself is in here, scaled down: a PNG in base64. It fills the
+    # grid, or fits into it whole, and stands still or drifts across.
+    look_text: str = ""
+    look_picture: str = ""
+    look_fit: bool = False
+    look_drift: bool = False
 
     # v1.7 edge ramps and crossfade flag (see DimmerBlock).
     ramp_in: float = 0.0
@@ -858,6 +877,10 @@ class RiffColourBlock:
     effect_speed: str = "1"
     second_color: Optional[List[float]] = None
     second_role: str = ""
+    look_text: str = ""
+    look_picture: str = ""
+    look_fit: bool = False
+    look_drift: bool = False
     # v1.7 edge ramps in beats (see RiffDimmerBlock).
     ramp_in_beats: float = 0.0
     ramp_out_beats: float = 0.0
