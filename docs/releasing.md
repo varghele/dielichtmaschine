@@ -43,9 +43,9 @@ short and user-facing (what changed for someone using the app), not a commit log
 
 ## Translations
 
-The release workflow compiles `translations/*.ts` to the `.qm` files the app
-loads; the picker (View > Language) offers every language that has one. For a
-source checkout run `python scripts/update_translations.py` with `lrelease`
+The release builds are English only; German is parked (ROADMAP, "Out of
+scope"). View > Language offers every language with a compiled `.qm` file and
+is hidden when there is none. To get German in a source checkout run `python scripts/update_translations.py` with `lrelease`
 on the PATH (`pip install PySide6-Essentials` in an environment of its own).
 
 To review a language, write its texts to a table, fill the `correction`

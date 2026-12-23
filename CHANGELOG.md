@@ -20,13 +20,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   that is cancelled or fails keeps the project open. After Don't Save the
   changes are not offered for recovery at the next start either.
 
-- **German in the release builds, picked in View > Language.** The release
-  workflow compiles the translations into the app; the choice takes effect at
-  the next start. A source checkout offers the languages whose catalog was
-  compiled (`docs/releasing.md`). `scripts/review_translations.py` writes a
-  translation to a spreadsheet and reads corrections back. The German keeps
-  the lighting jargon (Flash, Beam, Truss, Release, Layer) and is about a
-  fifth shorter where it was long-winded.
+- **View > Language, for source checkouts.** It offers the languages whose
+  catalog was compiled; the choice takes effect at the next start. The release
+  builds are English only: the German texts do not read well enough yet.
+  `scripts/review_translations.py` writes a translation to a spreadsheet and
+  reads corrections back.
 
 - **A few tooltips told an old story.** On the Live tab, the playback list and
   PAUSE no longer say that the output is still to come (both work), and
