@@ -358,9 +358,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 - **Deleting a song no longer takes another song's audio.** When two songs
   used the same file, deleting one left the other silent. The file now stays
-  as long as any song uses it, and it goes when you save instead of at once,
-  so closing without saving leaves the project as it was. Files outside the
-  project's `audiofiles` folder are never deleted.
+  as long as any song uses it, also a song of another project file in the
+  same folder (such as the original after Save As), and it goes when you save
+  instead of at once, so closing without saving leaves the project as it was.
+  Files outside the project's `audiofiles` folder are never deleted.
 
 - **Imported songs bring their own audio.** File > Import Shows from Config
   attached the open project's file when it had the same name as the imported

@@ -3484,7 +3484,8 @@ class StructureTab(BaseTab):
                 continue        # deleted in a project that was not saved
             try:
                 delete_unused_audio(path, config.songs.values(),
-                                    config.audio_bundle_dir())
+                                    config.audio_bundle_dir(),
+                                    config._loaded_from)
             except OSError as e:
                 logger.warning(f"Failed to delete audio file: {e}", exc_info=True)
 

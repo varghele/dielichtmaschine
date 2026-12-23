@@ -65,6 +65,35 @@ class TestDeletingASong:
         assert (tmp_path / "elsewhere" / "mix.wav").is_file()
         assert (bundle / "mix.wav").is_file()
 
+    def test_kept_for_the_other_project_in_the_folder(
+            self, project, bundle, monkeypatch, message_boxes):  # noqa: F811
+        """Save As next to the original: both use one audio folder."""
+        for name in "AB":
+            delete_song(project, name, monkeypatch, message_boxes)
+        original = project.config_path
+        shorter = os.path.join(os.path.dirname(original), "shorter.lms")
+        monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                            staticmethod(lambda *a, **k: (shorter, "")))
+        message_boxes.expect("Success")
+        project.save_configuration_as()
+        assert sorted(Configuration.load(original).songs) == ["A", "B", "C"]
+        assert (bundle / "mix.wav").is_file()
+
+    @pytest.mark.parametrize("text, kept", [
+        ("songs: {X: {timeline_data: {audio_file_path: other.wav}}}", False),
+        ("notes: mix.wav", False),
+        ("shows: {X: {timeline_data: {audio_file_path: 'C:\\a\\mix.wav'}}}",
+         True),
+        ("mix.wav: [not a project", True)])
+    def test_other_files_in_the_folder(self, project, bundle, monkeypatch,
+                                       message_boxes, text,  # noqa: F811
+                                       kept):
+        (bundle.parent / "other.yaml").write_text(text)
+        for name in "AB":
+            delete_song(project, name, monkeypatch, message_boxes)
+        save(project, message_boxes)
+        assert (bundle / "mix.wav").exists() == kept
+
     def test_dropped_with_the_project_it_was_deleted_in(
             self, project, bundle, monkeypatch, message_boxes):  # noqa: F811
         for name in "AB":

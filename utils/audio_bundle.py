@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import filecmp
 import os
+import re
 import shutil
 from typing import Optional
 
@@ -83,14 +84,55 @@ def bundled_audio_of(song, bundle_dir: Optional[str]) -> Optional[str]:
     return None
 
 
-def delete_unused_audio(path: str, songs, bundle_dir: Optional[str]) -> bool:
-    """Delete a file of the bundle that none of ``songs`` uses."""
+def _audio_names(data):
+    """The basename of every audio reference in a project file's data."""
+    if isinstance(data, dict):
+        reference = data.get("audio_file_path")
+        if isinstance(reference, str):
+            yield re.split(r"[/\\]", reference)[-1]
+        data = data.values()
+    elif not isinstance(data, list):
+        return
+    for value in data:
+        yield from _audio_names(value)
+
+
+def used_by_neighbour(name: str, folder: str, own_file: str) -> bool:
+    """Another project file in ``folder`` (they share one bundle, e.g.
+    after Save As) refers to audio ``name``, or cannot be read."""
+    import yaml
+    from config.models import _YAML_SAFE_LOADER
+    words = [w.encode() for w in re.findall(r"\w+", name, re.ASCII)]
+    for entry in os.scandir(folder):
+        if not entry.name.lower().endswith(
+                (".lms", ".yaml", ".yml", ".autosave")) \
+                or os.path.realpath(entry.path) == os.path.realpath(own_file):
+            continue
+        try:
+            with open(entry.path, "rb") as f:
+                text = f.read()
+            # Parsing is slow; most files do not hold the name's words.
+            if all(word in text for word in words) and any(
+                    os.path.normcase(other) == os.path.normcase(name)
+                    for other in _audio_names(yaml.load(text, _YAML_SAFE_LOADER))):
+                return True
+        except (OSError, yaml.YAMLError):
+            return True
+    return False
+
+
+def delete_unused_audio(path: str, songs, bundle_dir: Optional[str],
+                        project_file: str) -> bool:
+    """Delete a file of the bundle that neither ``songs`` nor another
+    project next to ``project_file`` uses."""
     used = [bundled_audio_of(song, bundle_dir) for song in songs]
     if not (bundle_dir and os.path.isfile(path)
             and os.path.realpath(os.path.dirname(path))
             == os.path.realpath(bundle_dir)) \
             or any(other and os.path.samefile(path, other)
-                   for other in used):
+                   for other in used) \
+            or used_by_neighbour(os.path.basename(path),
+                                 os.path.dirname(bundle_dir), project_file):
         return False
     os.remove(path)
     return True
