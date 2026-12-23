@@ -1404,8 +1404,7 @@ class ShowsTab(BaseTab):
             self.artnet_controller.set_song_structure(self.song_structure)
 
         # Update TCP server with new configuration
-        if self.tcp_server and self.tcp_server.is_running():
-            self.tcp_server.update_config(self.config)
+        self.refresh_viewer_feed()
 
         # Update total time display
         total_duration = self.song_structure.get_total_duration() if self.song_structure else 0
@@ -2542,6 +2541,11 @@ class ShowsTab(BaseTab):
             except Exception as e:
                 logger.exception(f"Failed to initialize TCP server: {e}")
                 self.tcp_server = None
+
+    def refresh_viewer_feed(self):
+        """Send the project as it is now to the standalone viewer."""
+        if self.tcp_server and self.tcp_server.is_running():
+            self.tcp_server.update_config(self.config)
 
     def _on_tcp_toggle(self, checked: bool):
         """Handle TCP server toggle."""

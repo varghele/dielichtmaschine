@@ -468,6 +468,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   left on: it takes effect now. Exports of projects without a soloed lane do
   not change (5 of 5 demo rigs and 5 of 5 demo shows are identical).
 
+- **The 3D views follow the patch.** After a change of address, universe or
+  mode a fixture stayed dark in the 3D previews, or showed another fixture's
+  channels, until it was moved on the stage. It follows at once now, and the
+  standalone visualizer gets edits from the Fixtures tab without a detour
+  over the Stage tab.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

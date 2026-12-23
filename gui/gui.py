@@ -406,8 +406,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if not self._auto_holds_output():
             self._output_arbiter.set_target_ip(
                 artnet_target_from_config(self.config))
-            self._output_arbiter.set_universe_mapping(
-                universe_mapping_from_config(self.config))
+            numbers = universe_mapping_from_config(self.config)
+            self._output_arbiter.set_universe_mapping(numbers)
+            if numbers != getattr(self, "_viewer_numbers", None):
+                self._viewer_numbers = numbers
+                self.shows_tab.refresh_viewer_feed()
             self._output_arbiter.set_broadcast_mirror(True)
 
         self._register_output_maps()
@@ -1323,6 +1326,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # fixtures until the user manually activates the tab — push the
         # current config now so its 3D preview stays in sync.
         self.on_visualizer_config_changed()
+        self.shows_tab.refresh_viewer_feed()
 
     def on_visualizer_config_changed(self):
         """Refresh every embedded 3D preview with the current config.
