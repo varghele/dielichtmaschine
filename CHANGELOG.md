@@ -65,6 +65,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   when a lane has fewer. A picture (PNG, JPEG, BMP, GIF or WebP) fills the
   lamps or fits whole, stands still or drifts across, in its own colours. A
   small copy of it is saved in the project, so the file is not needed again.
+  The export of a drifting picture has a step for each of its columns, as long
+  as no more than 25 pass in a second.
   Fades, crossfades, riffs, the moving preview and the QLC+ export work as
   with the other looks. Existing shows play and export as before.
 - **Movement runs over the surface.** The phase offset of a movement shape has

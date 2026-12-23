@@ -106,7 +106,8 @@ _SAME = {"ẞ": "ß", "’": "'", "‘": "'", "´": "'", "`": "'", "“": '"',
 
 def _letters(text: str) -> List[str]:
     """``text`` in what the font has: capitals, an accent it lacks left
-    out, a question mark for the rest."""
+    out, a question mark for the rest. Signs without a width of their own
+    (joiners, variation selectors, loose accents) are left out."""
     found: List[str] = []
     for char in unicodedata.normalize("NFC", text):
         char = _SAME.get(char, char)
@@ -115,7 +116,10 @@ def _letters(text: str) -> List[str]:
         for part in char:
             if part not in _SEVEN:
                 part = unicodedata.normalize("NFD", part)[0]
-            found.append(part if part in _SEVEN else "?")
+            if part in _SEVEN:
+                found.append(part)
+            elif unicodedata.category(part) not in ("Cf", "Mn", "Me"):
+                found.append("?")
     return found
 
 

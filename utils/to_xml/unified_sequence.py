@@ -26,7 +26,8 @@ from utils.timeline_sampling import (
 from effects import (
     MOVEMENT_REGISTRY, DimmerContext, MovementContext, parse_speed,
 )
-from effects.content import TEXT, TEXT_PIXELS_PER_BEAT, look_moves
+from effects.content import (PICTURE, TEXT, TEXT_PIXELS_PER_BEAT,
+                             look_content, look_moves)
 from effects.spread import head_place, run_dimmer
 from effects.timing import movement_seconds_per_bar, movement_total_cycles
 
@@ -100,9 +101,10 @@ def _time_range(blocks: List) -> Tuple[float, int]:
 
 def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
                 total_duration_ms: int, duration: float,
-                colour_blocks: List = ()) -> int:
+                colour_blocks: List = (), surface=None) -> int:
     """How many steps the fastest effect needs over the whole time range
-    (``duration`` in seconds; the steps are equally long)."""
+    (``duration`` in seconds; the steps are equally long). ``surface``: the
+    grid the looks run over (lane_surface), for the width of a picture."""
     # Determine the step resolution based on the fastest effect
     # Movement effects need ~24 steps/second for smooth motion
     # Dimmer effects typically need 1-8 steps per beat
@@ -193,6 +195,11 @@ def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
                         math.ceil(beat_ms * per_beat / 1000 - 1e-6))
             if block.look == TEXT:      # jumps from pixel to pixel
                 steps = TEXT_PIXELS_PER_BEAT
+            elif block.look == PICTURE and surface is not None:
+                # A step for each column at least, or some never show
+                held = look_content(block, surface.rows, surface.cols)
+                if held.cycle_beats:
+                    steps = max(steps, held.rgb.shape[1] / held.cycle_beats)
             step_interval = beat_ms / steps
             # Rounded up, so a block of whole beats has whole steps in each
             look_steps = max(look_steps, math.ceil(duration * 1000 / max(
@@ -220,7 +227,8 @@ def calculate_unified_step_grid(
     movement_blocks: List,
     special_blocks: List,
     bpm: float,
-    signature: str = "4/4"
+    signature: str = "4/4",
+    surface=None
 ) -> Tuple[List[float], int]:
     """
     Calculate a unified step timing grid that covers all effect blocks.
@@ -234,6 +242,7 @@ def calculate_unified_step_grid(
         special_blocks: List of SpecialBlock objects
         bpm: Beats per minute
         signature: Time signature (e.g., "4/4")
+        surface: The grid the looks run over (lane_surface), if any
 
     Returns:
         Tuple of (step_times_ms, step_duration_ms):
@@ -252,7 +261,8 @@ def calculate_unified_step_grid(
 
     total_steps = _step_count(
         dimmer_blocks, movement_blocks, bpm, total_duration_ms,
-        max(b.end_time for b in all_blocks) - start_time, colour_blocks)
+        max(b.end_time for b in all_blocks) - start_time, colour_blocks,
+        surface)
 
     # Calculate step duration
     step_duration_ms = total_duration_ms // total_steps
@@ -1481,9 +1491,13 @@ def generate_unified_sequence_steps(
     # Debug: Log block counts
     logger.debug(f"        [unified_sequence] dimmer={len(dimmer_blocks)}, colour={len(colour_blocks)}, movement={len(movement_blocks)}, special={len(special_blocks)}")
 
+    has_look = any(getattr(b, "look", "") for b in colour_blocks)
+    surface = lane_surface(config, all_lane_fixtures) if has_look else None
+
     # Calculate the unified step grid
     step_times_ms, step_duration_ms = calculate_unified_step_grid(
-        dimmer_blocks, colour_blocks, movement_blocks, special_blocks, bpm, signature
+        dimmer_blocks, colour_blocks, movement_blocks, special_blocks, bpm,
+        signature, surface
     )
 
     logger.debug(f"        [unified_sequence] step_times_ms count={len(step_times_ms)}, step_duration_ms={step_duration_ms}")
@@ -1501,8 +1515,7 @@ def generate_unified_sequence_steps(
               for t in step_times_ms]
     count = _step_count(dimmer_blocks, movement_blocks, bpm, total_ms,
                         max(b.end_time for b in all_blocks) - start_time,
-                        colour_blocks)
-    has_look = any(getattr(b, "look", "") for b in colour_blocks)
+                        colour_blocks, surface)
     loop = None
     # A loop repeats at one tempo, so not across a tempo change.
     if (count > LOOP_ABOVE_STEPS or has_look) and not (tempo_at and any(
@@ -1510,8 +1523,7 @@ def generate_unified_sequence_steps(
         loop = find_loop([dimmer_blocks, colour_blocks, movement_blocks,
                           special_blocks], bpm, all_lane_fixtures, total_ms,
                          lane_grid(config, all_lane_fixtures, dimmer_blocks),
-                         lane_surface(config, all_lane_fixtures)
-                         if has_look else None)
+                         surface)
     if loop is not None:
         in_loop = math.ceil(count * loop.period_ms / total_ms - 1e-6)
         if has_look:
@@ -1522,7 +1534,7 @@ def generate_unified_sequence_steps(
             in_loop = max(
                 math.ceil(others * loop.period_ms / total_ms - 1e-6),
                 _step_count([], [], bpm, loop.length_ms,
-                            loop.period_ms / 1000, colour_blocks))
+                            loop.period_ms / 1000, colour_blocks, surface))
         timing = _exact_timing(start_time, loop.period_ms, loop.length_ms,
                                in_loop)
     elif has_look or any(b.effect_type == "strobe" for b in dimmer_blocks):
@@ -1752,7 +1764,7 @@ def _event_ms(seconds: float) -> int:
 
 def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
                        signature: str = "4/4", on_cap=None,
-                       tempo_at=None):
+                       tempo_at=None, surface=None):
     """The step grid for one lane-sampled segment (``envelopes`` is the
     cluster). Returns ``(times_ms, cut_points_ms, regions_ms, start_ms,
     end_ms)``.
@@ -1767,7 +1779,8 @@ def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
     ``on_cap`` is called. ``tempo_at(time_s) -> (bpm, signature)``,
     when given, sets each envelope's grid tempo at that envelope's own
     start (what the envelope path uses); otherwise ``bpm`` and
-    ``signature`` apply to every member."""
+    ``signature`` apply to every member. ``surface``: the grid the looks
+    run over (lane_surface), if any."""
     bounds = [envelope_bounds(env) for env in envelopes]
     seg_start = min(b[0] for b in bounds)
     seg_end = max(b[1] for b in bounds)
@@ -1807,7 +1820,7 @@ def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
         times, _ = calculate_unified_step_grid(
             list(env.dimmer_blocks), list(env.colour_blocks),
             list(env.movement_blocks), list(env.special_blocks),
-            env_bpm, env_signature)
+            env_bpm, env_signature, surface)
         has_look = any(getattr(b, "look", "") for b in env.colour_blocks)
         if has_look or any(
                 b.effect_type == "strobe" for b in env.dimmer_blocks):
@@ -1819,7 +1832,8 @@ def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
             if has_look:        # whole steps in a beat
                 count = _step_count(
                     env.dimmer_blocks, env.movement_blocks, env_bpm,
-                    int(length_ms), length_ms / 1000.0, env.colour_blocks)
+                    int(length_ms), length_ms / 1000.0, env.colour_blocks,
+                    surface)
             times = [_event_ms(env_start + i * length_ms / count / 1000.0)
                      for i in range(count)]
         optional.update(t for t in times if start_ms <= t < end_ms)
@@ -2117,7 +2131,10 @@ def generate_lane_segment_steps(
     it ``bpm`` and ``signature`` apply to the whole segment."""
     times, cut_points, regions, start_ms, end_ms = segment_step_times(
         sampler, envelopes, bpm, signature, on_cap=on_cap,
-        tempo_at=tempo_at)
+        tempo_at=tempo_at,
+        surface=lane_surface(config, all_lane_fixtures or fixtures)
+        if any(getattr(b, "look", "")
+               for b in sampler.blocks["colour_blocks"]) else None)
     seg_start = min(envelope_bounds(env)[0] for env in envelopes)
     steps = []
     total_steps = len(times)

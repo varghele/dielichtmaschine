@@ -163,13 +163,21 @@ Each stage is usable alone and ships with its tests.
      its letters six times a beat, one letter in a beat at speed 1, and comes
      round from dark to dark in whole beats. It stands still, centred, when it
      fits. Small letters show as capitals, a sign the font lacks as a question
-     mark.
+     mark; joiners, variation selectors and loose accents are left out.
    - *A picture* is stored in the block itself, as a PNG in base64 with at most
      128 pixels a side (66 kB at most), so copies, riffs, morphs and undo need
      nothing new; the same block twice is in the file once. Files up to 30 MB and
      64 megapixels, checked before decoding, with Pillow. It fills the grid
      (edges cut off) or fits into it. Drifting it goes round without an end in
-     16 beats. Lamps without colour show it in grey.
+     16 beats. Lamps without colour show it in grey. The export takes 5 steps a
+     beat and more for a wide one, one for each column (128 columns: 8 a beat).
+     No step is shorter than 40 ms, so above 25 columns a second (more than 200
+     columns at 120 BPM and speed 1) it cannot stop on each: with 256 the
+     dimmest pixel peaks at 224 of 255.
+   - Pillow and its formats load with the program (about 50 ms on a busy
+     computer), so the first picture reads no file on the output thread. Only
+     the part that is seen is enlarged: a picture of 1x128 pixels filling 1x264
+     takes 0.1 ms, before 302 ms.
    - Both lie on the rows and columns of the grid, not on metres: a gap between
      two panels does not cut a letter, and a cell counts as square.
    Measured on the festival rig (60 fixtures, 264 pixels) with a dimmer effect

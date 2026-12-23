@@ -18,9 +18,14 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from PIL import Image, ImageOps
 
 from effects.looks import LOOK_REPEATS_BEATS, Picture, Places, between
 from effects.pixel_font import HEIGHT, SMALL_HEIGHT, text_pixels
+
+# Pillow loads its formats at the first picture. That can be a frame on the
+# output thread, and nothing may read files there.
+Image.preinit()
 
 TEXT, PICTURE = "text", "picture"
 CONTENT_LOOKS = (TEXT, PICTURE)
@@ -131,19 +136,26 @@ def _picture_content(data: str, fit: bool, drift: bool, rows: int,
     rgb = np.zeros((rows, cols, 3))
     if image is None or not rows or not cols:
         return PictureContent(rgb, cols, 0)
-    from PIL import Image
     scale = (min if fit else max)(cols / image.width, rows / image.height)
     # The rounding must not leave an edge free that is to be filled.
     size = [max(1, round(side * scale)) for side in image.size]
     if not fit:
         size = [max(size[0], cols), max(size[1], rows)]
-    small = np.asarray(image.resize(size, Image.Resampling.BOX), dtype=float)
+    # Only what is seen is enlarged: a narrow and tall picture is thousands
+    # of rows high when it fills the width. One that drifts shows all columns.
+    wide = size[0] if drift else min(size[0], cols)
+    high = min(size[1], rows)
+    left, top = (size[0] - wide) // 2, (size[1] - high) // 2
+    across, down = image.width / size[0], image.height / size[1]
+    small = np.asarray(image.resize(
+        (wide, high), Image.Resampling.BOX,
+        (left * across, top * down,
+         min(image.width, (left + wide) * across),
+         min(image.height, (top + high) * down))), dtype=float)
     # Endless when it drifts: what leaves on the left comes in on the right.
-    strip = np.zeros((rows, max(size[0], cols), 3))
-    top, left = (rows - size[1]) // 2, (strip.shape[1] - size[0]) // 2
-    if top < 0:
-        small, top = small[-top:-top + rows], 0
-    strip[top:top + len(small), left:left + size[0]] = small
+    strip = np.zeros((rows, max(wide, cols), 3))
+    top, left = (rows - high) // 2, (strip.shape[1] - wide) // 2
+    strip[top:top + high, left:left + wide] = small
     return PictureContent(strip, cols, LOOK_REPEATS_BEATS if drift else 0)
 
 
@@ -160,7 +172,6 @@ class PictureError(ValueError):
 def read_picture(path: str) -> str:
     """A picture file, scaled down, as the text that is stored in the
     project (a PNG in base64). Checks the sizes before it decodes."""
-    from PIL import Image, ImageOps
     try:
         with open(path, "rb") as file:
             raw = file.read(PICTURE_MAX_BYTES + 1)
@@ -172,7 +183,11 @@ def read_picture(path: str) -> str:
             side = PICTURE_MAX_SIDE
             image.draft("RGB", (2 * side, 2 * side))    # a JPEG decodes faster
             # What is transparent stays dark.
-            image = ImageOps.exif_transpose(image).convert("RGBA")
+            image = ImageOps.exif_transpose(image)
+            if image.mode.startswith("I"):      # 16 bits of grey: Pillow
+                image = Image.fromarray(        # cuts at 255, not scales
+                    (np.asarray(image) // 257).astype(np.uint8))
+            image = image.convert("RGBA")
         image.thumbnail((side, side), Image.Resampling.LANCZOS)
         flat = Image.new("RGBA", image.size, (0, 0, 0, 255))
         flat.alpha_composite(image)
@@ -192,7 +207,6 @@ def decode_picture(data: str):
     is none ``read_picture`` wrote."""
     if not data or len(data) > 4 * PICTURE_MAX_SIDE ** 2 * 3:
         return None
-    from PIL import Image
     try:
         with Image.open(io.BytesIO(base64.b64decode(data, validate=True)),
                         formats=("PNG",)) as image:

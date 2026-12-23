@@ -9,6 +9,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import base64
 import io
+import subprocess
+import sys
 import time
 
 import numpy as np
@@ -24,6 +26,7 @@ from effects.content import (PictureError, decode_picture, look_content,
 from effects.looks import Places, look_colours, look_cycle_beats
 from effects.pixel_font import _SEVEN, text_pixels
 from tests.unit.test_dimmer_spread import BAR, HEAD, PANEL, PAR, Lane, _block
+from tests.unit.test_export_live_parity import _parse_step
 from tests.unit.test_looks import grid
 from tests.unit.test_timeline_looks import (AURA, BLUE, _assert_alike, _look,
                                             _mixed)
@@ -31,6 +34,8 @@ from utils.matrix_grid import lane_surface
 from utils.to_xml.sequence_loop import find_loop
 from utils.to_xml.unified_sequence import generate_unified_sequence_steps
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
 STRIP = ("Showtec", "Sunstrip Active", "10 Channels Mode", 10, "SUNSTRIP")
 WHITE = (255, 255, 255)
 
@@ -90,6 +95,13 @@ class TestFont:
         assert np.array_equal(text_pixels("a\nb"), text_pixels("A B"))
         assert np.array_equal(text_pixels("漢"), text_pixels("?"))
         assert text_pixels("  ").shape == (7, 0)
+
+    @pytest.mark.parametrize("typed, shown", [
+        ("\u2665\ufe0f", "\u2665"),            # a heart from an emoji picker
+        ("a\u200bb", "AB"), ("x\u0302", "X"),   # an accent on its own
+        ("\U0001f468\u200d\U0001f469\u200d\U0001f467", "???")])
+    def test_what_cannot_be_seen_is_left_out(self, typed, shown):
+        assert np.array_equal(text_pixels(typed), text_pixels(shown))
 
 
 class TestText:
@@ -212,6 +224,39 @@ class TestPicture:
             assert self.show(pixels, *shape, look_drift=drift,
                              beat=0.7).min() > 89
 
+    def test_only_what_is_seen_is_enlarged(self, monkeypatch):
+        """One narrow and tall picture took 0.6 s, or held the output that
+        long: it was made 33792 rows high for the one that shows."""
+        sizes = []
+        resize = Image.Image.resize
+
+        def spy(image, size, *args, **kw):
+            sizes.append(tuple(size))
+            return resize(image, size, *args, **kw)
+        monkeypatch.setattr(Image.Image, "resize", spy)
+        ramp = np.repeat(np.arange(128)[:, None, None], 3, axis=2)
+        for pixels, rows, cols, drift in (
+                (ramp, 1, 264, False), (ramp, 1, 264, True),
+                (ramp.transpose(1, 0, 2), 40, 3, False)):
+            shown = self.show(pixels, rows, cols, look_drift=drift)
+            assert np.abs(shown - 63.5).max() <= 1      # its middle
+        assert sizes == [(264, 1), (264, 1), (3, 40)]
+
+    def test_the_first_frame_reads_no_file(self):
+        """It runs on the output thread, under the edit lock."""
+        code = (
+            "import sys\n"
+            "from effects.content import _picture_content\n"
+            "seen = []\n"
+            "sys.addaudithook(lambda event, args: seen.append(args[0])\n"
+            "                 if event in ('open', 'import') else None)\n"
+            f"made = _picture_content({_photo(4, 4)!r}, False, True, 5, 9)\n"
+            "assert made.rgb.any()\n"
+            "assert not seen, seen\n")
+        done = subprocess.run([sys.executable, "-c", code], text=True,
+                              capture_output=True, cwd=ROOT)
+        assert done.returncode == 0, done.stderr
+
     def test_it_drifts_to_the_left_and_comes_back(self):
         pixels = np.zeros((4, 8, 3))
         pixels[:, 5] = 255
@@ -258,6 +303,15 @@ class TestPictureFile:
         shown = np.asarray(decode_picture(
             read_picture(self.save(tmp_path, image))))
         assert shown.sum() == 255 and shown[1, 1, 0] == 255
+
+    @pytest.mark.parametrize("mode", ["I;16", "I;16B"])
+    def test_sixteen_bits_of_grey(self, tmp_path, mode):
+        eight = np.arange(256, dtype=np.uint16).reshape(16, 16)
+        image = Image.frombytes(mode, (16, 16), (eight * 257).astype(
+            ">u2" if mode == "I;16B" else "<u2").tobytes())
+        shown = np.asarray(decode_picture(
+            read_picture(self.save(tmp_path, image))))
+        assert (shown == eight[:, :, None]).all()
 
     def test_a_photo_held_upright(self, tmp_path):
         exif = Image.Exif()
@@ -420,6 +474,41 @@ class TestLoops:
         assert loops and sum(int(s.get("Hold")) for s in steps) == 8000
         assert len(steps) <= 80
 
+    @pytest.mark.parametrize("path", ["loop", "lane"])
+    @pytest.mark.parametrize("width, bpm", [(64, 120), (128, 120),
+                                            (256, 60)])
+    def test_a_wide_picture_skips_no_column(self, width, bpm, path):
+        """One white column passes over every pixel, in the export too."""
+        from utils.to_xml.unified_sequence import (
+            LaneSampler, generate_lane_segment_steps)
+        lane = Lane(*[(BAR, x, 0) for _ in range(4) for x in (-1.1, 0, 1.1)])
+        for n, f in enumerate(lane.fixtures):
+            f.z = 1 + 0.5 * (n // 3)
+        pixels = np.zeros((512 // width, 128, 3))   # 4 rows of the grid
+        pixels[:, 60:62 if width == 64 else 61] = 255    # one on the grid
+        end = 16 * 60 / bpm
+        envelope = LightBlock(0, end, "", dimmer_blocks=[
+            _block("static", end_time=end, intensity=255.0)], colour_blocks=[
+            _look("picture", end=end, look_picture=_stored(pixels),
+                  look_drift=True)])
+        surface = lane_surface(lane.config, lane.sorted)
+        assert (surface.rows, surface.cols) == (4, 30)
+        assert look_content(envelope.colour_blocks[0], 4, 30).rgb.shape[1] \
+            == width
+        if path == "loop":
+            steps, _ = generate_unified_sequence_steps(
+                lane.sorted, lane.ids, lane.defs, envelope, bpm,
+                config=lane.config)
+        else:
+            steps = generate_lane_segment_steps(
+                lane.sorted, lane.ids, lane.defs, LaneSampler([envelope]),
+                [envelope], bpm, all_lane_fixtures=lane.sorted,
+                config=lane.config)[0]
+        frames = [_parse_step(step) for step in steps]
+        peaks = [max(frame.get(i, {}).get(channel, 0) for frame in frames)
+                 for i in range(12) for channel in range(0, 40, 4)]
+        assert min(peaks) > (250 if width > 80 else 128)
+
     def test_every_step_is_one_column(self):
         """Sampled on the beat: no column is skipped or shown twice."""
         steps, _ = self.steps(_look("text", end=6.0, look_text="HALLO WELT",
@@ -514,6 +603,33 @@ class TestDialog:
         dialog.accept()
         assert (dialog.block.look, dialog.block.look_text) \
             == ("text", "Hallo")
+
+    def test_half_a_sign_at_the_limit_is_dropped(self, make, tmp_path):
+        """The field counts in halves of an emoji, and half of one cannot be
+        written to a file."""
+        dialog = make(ColourBlock(0, 4, red=255))
+        self.choose(dialog, "text")
+        dialog.text_edit.insert("a" * 199 + "\U0001f44d")
+        dialog.accept()
+        assert dialog.block.look_text == "a" * 199
+        config = Configuration(songs={"S": Song("S", timeline_data=(
+            TimelineData(lanes=[LightLane("L", ["G"], light_blocks=[
+                LightBlock(0, 4, "", colour_blocks=[dialog.block])])])))})
+        config.save(str(tmp_path / "p.lms"))
+
+    def test_what_stands_still_keeps_no_speed(self, make):
+        from timeline_ui.light_block_widget import look_segment_label
+        for drift, speed in ((0, "1"), (1, "2")):
+            dialog = make(_look("wave", effect_speed="2"))
+            self.choose(dialog, "picture")
+            dialog.set_picture(_photo(4, 4))
+            dialog.drift_combo.setCurrentIndex(drift)
+            dialog.accept()
+            block = dialog.block
+            assert block.effect_speed == speed
+            assert look_segment_label(
+                block.look, block.effect_speed, (255, 0, 0, 0)) \
+                == ("PICTURE 2" if drift else "PICTURE")
 
     def test_ok_writes_the_picture(self, make, tmp_path):
         path = str(tmp_path / "p.png")

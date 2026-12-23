@@ -706,12 +706,17 @@ class ColourBlockDialog(QDialog):
         rgb = self._palette_rgb(role) or self._second
         return (list(rgb) if rgb else None), role
 
+    def _look_moves(self) -> bool:
+        """Whether the look as chosen has a speed."""
+        look = self.look_combo.currentData()
+        return bool(look) and (
+            look != PICTURE or self.drift_combo.currentData())
+
     def _on_look_changed(self, _index=0):
         look = self.look_combo.currentData()
         # A rainbow and a picture bring their colours
         two = bool(look) and look not in ("rainbow", PICTURE)
-        moves = bool(look) and (
-            look != PICTURE or self.drift_combo.currentData())
+        moves = self._look_moves()
         for widget, shown in (
                 (self.speed_label, moves), (self.speed_combo, moves),
                 (self.look_preview, bool(look)),
@@ -774,7 +779,10 @@ class ColourBlockDialog(QDialog):
                     **self._shown_content()), self.grid.rows, self.grid.cols))
 
     def _shown_content(self) -> dict:
-        return {"look_text": self.text_edit.text(),
+        # The limit of the field can cut an emoji in two, and a file cannot
+        # hold half of one.
+        text = self.text_edit.text().encode("utf-8", "ignore").decode()
+        return {"look_text": text,
                 "look_picture": self._picture,
                 "look_fit": self.fit_combo.currentData(),
                 "look_drift": self.drift_combo.currentData()}
@@ -1049,13 +1057,14 @@ class ColourBlockDialog(QDialog):
         values.update((channel, float(changed[channel]))
                       for channel in self.sliders if channel in changed)
 
-        # A plain colour keeps nothing of a look it had, and a look nothing
-        # of the text or picture of another.
+        # A plain colour keeps nothing of a look it had, a look nothing of
+        # the text or picture of another, a still picture no speed.
         if changed.keys() & {"look", "speed", "second", "content"}:
             look = shown["look"]
             second, second_role = shown["second"] if look else (None, "")
             values.update(
-                look=look, effect_speed=shown["speed"] if look else "1",
+                look=look,
+                effect_speed=shown["speed"] if self._look_moves() else "1",
                 second_color=[float(v) for v in second] if second else None,
                 second_role=second_role)
             content = shown["content"]
