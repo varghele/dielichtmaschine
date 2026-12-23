@@ -18,6 +18,9 @@ SPACING = (0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24)
 #: Least width of a button that holds one glyph or icon: the theme's
 #: 14 px side padding clips the glyph below this.
 TOOLBAR_BTN_WIDTH = 40
+#: TAP: hit in time with the music, so it takes a target nobody has to aim
+#: at. The theme rule QPushButton[density="performance"] sets the size.
+PERFORMANCE_BTN_MIN = (64, 36)
 #: The big buttons of the Auto tab (FILL NOW, START ENGINE).
 HERO_BTN_HEIGHT = 66
 #: Heights a button gets in code (setFixedHeight / setFixedSize), smallest

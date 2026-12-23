@@ -1036,6 +1036,16 @@ QPushButton[density="compact"] {
     min-height: 0;
 }
 
+/* Controls that are hit in time with the music (TAP): the same `density`
+   axis, at least 64 x 36 px on screen (gui/ui_metrics.py
+   PERFORMANCE_BTN_MIN). The numbers here are the content box: plus
+   2 x 4 / 2 x 6 px padding and 2 x 1 px border. */
+QPushButton[density="performance"] {
+    padding: 6px 4px;
+    min-width: 54px;
+    min-height: 22px;
+}
+
 /* -- Stage view (Stage tab 2D plot) --------------------------------------
    StageView uses custom drawBackground rather than a stylesheet-painted
    widget background, so colours are pushed in via qproperty-* setters

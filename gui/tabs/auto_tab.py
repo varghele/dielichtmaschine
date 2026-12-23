@@ -732,8 +732,10 @@ class AutoTab(BaseTab):
         chips.addWidget(self._auto_bpm_checkbox)
 
         self._tap_btn = QPushButton(QCoreApplication.translate("AutoTab", "TAP"))
-        # The same chip as TAP on the Live tab, between its neighbours.
+        # The colours of its neighbours, but a target to hit in time with
+        # the music (GUIDE.md, "Buttons"); the same on the Live tab.
         self._tap_btn.setProperty("role", "output-select")
+        self._tap_btn.setProperty("density", "performance")
         self._tap_btn.setFont(mono_font(8, QFont.Weight.DemiBold))
         self._tap_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tap_btn.clicked.connect(self._on_tap_bpm)

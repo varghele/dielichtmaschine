@@ -1,6 +1,7 @@
 """The shared sizes (gui/ui_metrics.py) are the sizes on screen."""
 
-from PyQt6.QtWidgets import QTableWidget
+import pytest
+from PyQt6.QtWidgets import QPushButton, QTableWidget
 
 from gui import ui_metrics as m
 
@@ -36,3 +37,18 @@ def test_a_shared_table_takes_the_shared_row_height(qapp):
     apply_modern_table_style(table)
     assert table.rowHeight(0) == m.TABLE_ROW_HEIGHT
     assert table.horizontalHeader().height() == m.TABLE_HEADER_HEIGHT
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_theme_draws_a_performance_button_at_its_size(qapp, theme):
+    from gui.theme_manager import ThemeManager
+    from gui.typography import mono_font
+    ThemeManager().apply(qapp, theme)
+    button = QPushButton("TAP")
+    button.setProperty("role", "output-select")
+    button.setProperty("density", "performance")
+    button.setFont(mono_font(m.TEXT_MICRO))
+    button.adjustSize()
+    width, height = m.PERFORMANCE_BTN_MIN
+    assert button.width() >= width and button.height() >= height
+    button.deleteLater()

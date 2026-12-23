@@ -1711,6 +1711,7 @@ class LiveTab(BaseTab):
         self._tap_btn = QPushButton(QCoreApplication.translate(
             "LiveTab", "TAP"))
         self._tap_btn.setProperty("role", "output-select")
+        self._tap_btn.setProperty("density", "performance")
         self._tap_btn.setFont(mono_font(8, QFont.Weight.DemiBold))
         self._tap_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tap_btn.setToolTip(QCoreApplication.translate(

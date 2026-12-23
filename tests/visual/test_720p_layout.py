@@ -258,6 +258,20 @@ def test_live_pool_controls_keep_their_size(small_window):
                        and other.parent() is cell.parent()), cell
 
 
+@pytest.mark.parametrize("index, name", [(5, "auto_tab"), (6, "live_tab")])
+def test_tap_is_a_comfortable_target(small_window, index, name):
+    """TAP is hit in time with the music: on Auto it had shrunk to a
+    31 x 29 px chip, the size it had on Live."""
+    from gui.ui_metrics import PERFORMANCE_BTN_MIN
+    from tests.visual.harness import assert_text_not_clipped
+    _open_tab(small_window, index)
+    button = getattr(small_window, name)._tap_btn
+    width, height = PERFORMANCE_BTN_MIN
+    assert button.width() >= width >= 64
+    assert button.height() >= height >= 36
+    assert_text_not_clipped(button)
+
+
 #: Compact chips and coloured transport buttons speak the UI font by
 #: design, also next to a display-caps button.
 CHIP_ROLES = {"output-select", "segment", "lane-chip", "lane-chip-accent",
