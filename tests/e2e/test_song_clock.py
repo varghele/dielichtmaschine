@@ -1,7 +1,8 @@
 """What clock a playing song runs on: its audio while there is some, the
 wall clock without it or after it (code review 2026-12: #19, #22).
 Driven through the real MainWindow and the real pygame player on SDL's
-dummy audio device.
+dummy audio device. Also who may start it: nobody on the Structure tab
+while a timecode chase is armed.
 """
 from __future__ import annotations
 
@@ -182,4 +183,59 @@ def test_chase_settles_when_the_mixer_starts_slowly(
     assert position == pytest.approx(time.time() - begin, abs=0.08)
     # and that is what is heard, too
     assert position == pytest.approx(time.time() - starts[-1], abs=0.04)
+    tab.stop_btn.click()
+
+
+class _NoSignal:
+    """The LTC service with an input that opens and stays silent."""
+    device_hint = ""
+
+    def start(self): return True
+    def stop(self): pass
+    def detected_rate(self): return None
+    def position(self): return None
+    def state(self): return "no_signal"
+
+
+def test_the_structure_tab_does_not_play_while_the_chase_is_armed(
+        rig, tmp_path, monkeypatch):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    config = make_config([par("P1", 1)])
+    config.songs["Song"].timeline_data.audio_file_path = make_wav(
+        tmp_path / "a.wav", frames=20 * SR)
+    open_config(rig, config)
+    goto_tab(rig, TAB_STRUCTURE)
+    tab = rig.structure_tab
+    wait_audio(tab.audio_lane)
+    monkeypatch.setattr(rig, "ltc_service", _NoSignal)
+
+    def seek(permille):
+        tab.position_slider.sliderPressed.emit()
+        tab.position_slider.setValue(permille)
+        tab.position_slider.sliderReleased.emit()
+
+    def silent():
+        return not tab.is_playing and not tab.playback_timer.isActive() \
+            and not tab.simple_audio_player.is_playing()
+
+    tab.play_btn.click()
+    assert tab.is_playing and tab.simple_audio_player.is_playing()
+    assert rig.arm_ltc_chase()
+    assert silent()                 # the desk is the master now
+    for start in (tab.play_btn.click,
+                  lambda: QTest.keyClick(tab.play_btn, Qt.Key.Key_Space)):
+        rig.statusBar().clearMessage()
+        start()
+        assert silent()
+        assert "Disarm it first" in rig.statusBar().currentMessage()
+    seek(300)                       # moves the playhead, no sound
+    assert silent()
+
+    rig.disarm_ltc_chase()
+    tab.play_btn.click()
+    assert tab.is_playing and tab.simple_audio_player.is_playing()
+    # From where it was moved to meanwhile.
+    assert tab.simple_audio_player.get_current_position() > 1.0
     tab.stop_btn.click()

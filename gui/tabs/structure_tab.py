@@ -966,6 +966,7 @@ class StructureTab(BaseTab):
 
         # Playback state
         self.is_playing = False
+        self._chase_armed = False   # the LTC desk drives the transport
         self.playhead_position = 0.0
 
         # Song audio: the app's shared pygame player once opened (lazy,
@@ -1585,7 +1586,12 @@ class StructureTab(BaseTab):
 
     def set_chase_armed(self, armed: bool):
         """The shell reflects the ACTUAL chase state here (arming can
-        fail; disarm can come from the timeline's STOP)."""
+        fail; disarm can come from the timeline's STOP). While armed the
+        desk is the master: a song playing here pauses, and
+        _start_playback refuses."""
+        self._chase_armed = armed
+        if armed and self.is_playing:
+            self._pause_playback()
         btn = self.chase_arm_btn
         btn.blockSignals(True)
         btn.setChecked(armed)
@@ -3675,8 +3681,15 @@ class StructureTab(BaseTab):
             self._start_playback()
 
     def _start_playback(self):
-        """Start playback."""
+        """Start playback, unless a timecode chase is armed."""
         if not self.song_structure:
+            return
+        if self._chase_armed:
+            statusbar = getattr(self.window(), "statusbar", None)
+            if statusbar is not None:
+                statusbar.showMessage(QCoreApplication.translate(
+                    "StructureTab", "The timecode chase is armed and starts "
+                    "the songs. Disarm it first to play here."), 6000)
             return
 
         self.is_playing = True

@@ -389,6 +389,7 @@ def test_structure_tab_play_claims_with_its_lane_volume_and_mute(
 
     tab = _tab_stub(StructureTab, None, _Lane(song, volume=40, muted=True))
     tab.song_structure = object()
+    tab._chase_armed = False
     tab.playhead_position = 12.0
     tab.play_btn = _Btn()
     tab.playback_timer = _Timer()
