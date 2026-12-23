@@ -1072,6 +1072,25 @@ class TestUndrivenFixturesDuringASong:
         tab.stop_btn.click()
         assert wait_for(lambda: wire.value(1) == 255 == wire.value(11))
 
+    @pytest.mark.parametrize("off_by", ["button", "another project"])
+    def test_no_white_flash_when_the_output_goes_off(
+            self, rig, wire, monkeypatch, off_by):
+        """The song goes straight to dark, however long the steps of
+        switching off take."""
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        arbiter = rig._output_arbiter
+        real = arbiter.release_playback_slot
+        monkeypatch.setattr(arbiter, "release_playback_slot",
+                            lambda owner: (real(owner), time.sleep(0.06)))
+        wire.seen.clear()
+        if off_by == "button":
+            rig.artnet_toggle_btn.click()
+        else:
+            open_config(rig, make_config([par("Q", 101)]))
+        assert not wire.lit()
+        assert 255 not in {data[10] for _ip, _u, data in wire.seen}
+
     def test_live_busking_still_lights_them(self, rig, wire):
         tab = rig.shows_tab
         tab.lane_widgets[1].mute_button.click()

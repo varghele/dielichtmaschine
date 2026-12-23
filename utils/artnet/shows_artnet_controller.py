@@ -246,8 +246,9 @@ class ShowsArtNetController(QObject):
             self._paused_while_off |= self._state == _PAUSED
             self._state = _STOPPED
             self._last_frames = {}
-        self.arbiter.release_playback_slot(SLOT_OWNER)
+        # The loop first: without the slot it would send the idle look.
         self.arbiter.release_loop(SLOT_OWNER)
+        self.arbiter.release_playback_slot(SLOT_OWNER)
         logger.info("ArtNet output disabled")
 
     def start_playback(self) -> bool:
@@ -329,11 +330,12 @@ class ShowsArtNetController(QObject):
             self._state = _STOPPED
             self._last_frames = {}
         self.output_enabled = False
-        self.arbiter.release_playback_slot(SLOT_OWNER)
+        # The loop first, as in disable_output.
         if self._owns_arbiter:
             self.arbiter.shutdown()
         else:
             self.arbiter.release_loop(SLOT_OWNER)
+        self.arbiter.release_playback_slot(SLOT_OWNER)
         logger.info("ShowsArtNet Controller cleaned up")
 
     # -- the arbiter layer contract -----------------------------------------

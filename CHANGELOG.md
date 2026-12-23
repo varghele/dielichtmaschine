@@ -290,7 +290,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Fixtures tabs say what is without output until then. New and duplicated
   fixtures are patched past a deleted universe, and one moved onto it stays
   dark too. Once its fixtures are gone or the rig is replaced by an import, the
-  number is free again and gets output with the next fixture. The QLC+ export contains the universe without an output.
+  number is free again and gets output with the next fixture. The QLC+ export
+  contains the universe without an output.
 - **Opening another project hands the DMX output over to it.** After the first
   PLAY the output stayed on the old project's patch until the app was
   restarted, so the new show never reached the rig. Opening, recovering or
