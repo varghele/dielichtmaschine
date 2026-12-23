@@ -2514,6 +2514,7 @@ class StageTab(BaseTab):
                     "\nDelete the layer? The fixtures keep their height but "
                     "lose the layer assignment.").format(layer.name, assigned),
                 QtWidgets.QMessageBox.StandardButton.Yes |
+                QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No
             )
             if reply != QtWidgets.QMessageBox.StandardButton.Yes:

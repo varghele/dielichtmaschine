@@ -245,15 +245,21 @@ class TestWorkspaceImport:
         with open(old_path, "rb") as f:
             assert f.read() == old_bytes
 
-    def test_unsaved_changes_are_named_and_no_keeps_them(
+    def test_unsaved_changes_are_named_and_cancel_keeps_them(
             self, project, qxw, monkeypatch):
-        asked = self._answer(monkeypatch, QMessageBox.StandardButton.No)
+        asked = []
+
+        def exec_(box):
+            asked.append(box.text())
+            return QMessageBox.StandardButton.Cancel
+        monkeypatch.setattr(QMessageBox, "exec", exec_)
         config, path = project.config, project.config_path
         # A timeline edit only the Shows tab knows about so far.
         project.shows_tab._add_new_lane()
         project.shows_tab.lane_widgets[0].lane.name = "Mine"
         project.actionImportWorkspace.trigger()
-        assert len(asked) == 1 and "unsaved changes" in asked[0]
+        assert len(asked) == 1 and "not saved" in asked[0]
+        assert "'rig.qxw'" in asked[0]
         assert project.config is config and project.config_path == path
         assert config.songs["A"].timeline_data.lanes[0].name == "Mine"
 

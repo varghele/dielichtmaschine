@@ -234,6 +234,24 @@ class TestLtcChaseEndToEnd:
         assert arbiter is not None and arbiter._pause_look_layer is None
 
 
+    @pytest.mark.parametrize("tab", [0, 4])
+    def test_the_rig_is_dark_between_songs(self, chase_window, tab):
+        """User decision 2026-12-23: in SETUP and SHOW the rig flashed
+        full white while the next song loaded."""
+        from utils.artnet.arbiter import IDLE_BLACKOUT, IDLE_VISIBLE
+        window, _service, _clock, _samples = chase_window
+        window.tabWidget.setCurrentIndex(tab)
+        arbiter = window.output_arbiter()
+        assert arbiter._idle_policy == IDLE_VISIBLE
+        assert window.arm_ltc_chase()
+        assert arbiter._idle_policy == IDLE_BLACKOUT
+        # Looking at another tab does not light it up either.
+        window.tabWidget.setCurrentIndex(3)
+        assert arbiter._idle_policy == IDLE_BLACKOUT
+        window.disarm_ltc_chase()
+        assert arbiter._idle_policy == IDLE_VISIBLE
+
+
 TAB_LIVE = 6
 
 
@@ -359,6 +377,7 @@ class TestChasedShowKeepsRunning:
 
     def test_closing_the_window_ends_it(self, chased):
         window, _feed_ltc = chased
+        window._may_leave_project = lambda: True    # "Don't Save"
         window.close()
         QTest.qWait(250)             # another window may keep the app up
         assert not window.shows_tab.is_playing

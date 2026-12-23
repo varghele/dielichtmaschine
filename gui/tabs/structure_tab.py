@@ -3434,7 +3434,8 @@ class StructureTab(BaseTab):
             self,
             QCoreApplication.translate("StructureTab", "Confirm Delete"),
             QCoreApplication.translate("StructureTab", "Are you sure you want to delete song '{0}'?\n\nThis will delete:\n- The song and its setlist entries\n- Its audio file, when you save, unless another song uses it\n\nThis action cannot be undone.").format(self.current_song_name),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
         )
 
         if reply != QMessageBox.StandardButton.Yes:
@@ -3570,7 +3571,8 @@ class StructureTab(BaseTab):
             self,
             QCoreApplication.translate("StructureTab", "Confirm Delete"),
             QCoreApplication.translate("StructureTab", "Are you sure you want to delete this part?"),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
         )
 
         if reply == QMessageBox.StandardButton.Yes:

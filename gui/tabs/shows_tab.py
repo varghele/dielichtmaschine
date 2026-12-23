@@ -1836,6 +1836,7 @@ class ShowsTab(BaseTab):
             generated + "\n\n"
             + QCoreApplication.translate("ShowsTab", "Replace existing lanes or append to them?"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.No,      # append: loses nothing
         )
 
         if result == QMessageBox.StandardButton.Cancel:

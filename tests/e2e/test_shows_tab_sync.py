@@ -393,6 +393,7 @@ class TestSongSelectionSync:
         assert all(thread.isRunning() for thread in threads)
         threading.Timer(0.2, release.set).start()
         try:
+            songs._may_leave_project = lambda: True     # "Don't Save"
             songs.close()
             assert not any(thread.isRunning() for thread in threads)
         finally:
