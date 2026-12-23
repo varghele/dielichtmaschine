@@ -8,7 +8,8 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from config.models import (Configuration, LightBlock, LightLane,
+from config.models import (Configuration, Fixture, FixtureGroup,
+                           LightBlock, LightLane,
                            MovementBlock, PauseShowConfig,
                            ShowPart, Song, TimelineData)
 from tests.e2e.conftest import project_path
@@ -136,6 +137,27 @@ class TestPauseShow:
                       if b.get("Caption") == "PAUSE")
         assert button.find(NS + "Input").get("Universe") == midi[0].get("ID")
         assert main_window.config.midi_input_devices == []
+
+    def test_a_fixture_in_two_groups_plays_once(self, tmp_path):
+        """#35: its groups' lanes would send it two different movements."""
+        path = write_club_band(tmp_path, song("One"), pause_show=self.PAUSE)
+        config = Configuration.load(str(path))
+        mover = config.groups["Movers"].fixtures[0]
+        extra = Fixture(
+            universe=9, address=1, manufacturer=mover.manufacturer,
+            model=mover.model, name="Extra", groups=["All"],
+            current_mode=mover.current_mode,
+            available_modes=mover.available_modes)
+        mover.groups.append("All")
+        config.fixtures.append(extra)
+        config.groups["All"] = FixtureGroup("All", [mover, extra])
+        config.songs = {}
+        out = tmp_path / "x.qxw"
+        create_qlc_workspace(config, None, output_path=str(out))
+        played = [value.get("ID")
+                  for scene in functions(ET.parse(out).getroot(), "Scene")
+                  for value in scene.iter(NS + "FixtureVal")]
+        assert len(played) == len(set(played)) == len(config.fixtures)
 
     def test_a_failed_export_leaves_the_songs_alone(self, tmp_path,
                                                     monkeypatch):

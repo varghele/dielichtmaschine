@@ -541,7 +541,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   groups.** A fixture that is also in a second group was written twice, with
   two different values: Ping Pong and Random Stroke skipped it and chased a
   position that did not exist, and scenes such as Fire gave it the colour of
-  its last group. It now counts once, with its first group. Rigs without
+  its last group. It now counts once, with its first group; the same goes for
+  the automatic pause show of older project files. Rigs without
   shared fixtures export as before (5 of 5 demo rigs and 5 of 5 demo shows
   are identical).
 

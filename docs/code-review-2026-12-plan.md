@@ -89,6 +89,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #54 done, `fix(riffs): Save as Riff keeps every setting of the blocks`. Beyond the four dimmer fields: `palette_role` and the three movement targets; special blocks were complete. New keys are written only when set, so existing riff files stay the same. Tests: `tests/e2e/test_timeline_editing.py::TestSaveAsRiff`, which compares all dataclass fields, so a new field that riffs drop fails there.
 - 2026-12-23: #55 done, `fix(timeline): the effect dialogs keep typed fractions`. One helper, `timeline_ui/slider_link.py::link_slider`, links every slider with a decimal field; the slider no longer writes its rounded step back. Tests: `tests/e2e/test_timeline_editing.py::TestFractionsInTheBlockDialogs`.
 - 2026-12-23: #39 review, `fix(autogen): a part without a name does not stop the generator`. The section type was the first word of the name. Tests: `tests/unit/test_autogen_sections.py::TestStructureTabFlow::test_a_part_without_a_name`.
+- 2026-12-23: #35 review, `fix(export): the pause show plays a fixture in two groups once`. One lane per group gave a shared mover two tracks with different movements; a lane now targets the fixtures whose primary group it is. Hashes: 5 of 5 demo rigs and 5 of 5 demo shows identical. Tests: `tests/e2e/test_workspace_export.py::TestPauseShow::test_a_fixture_in_two_groups_plays_once`.
 
 ## high (20)
 
