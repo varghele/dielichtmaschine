@@ -222,6 +222,17 @@ def test_a_rig_it_cannot_do_runs_as_today():
         engine.close()
 
 
+def test_a_scene_runs_as_today():
+    engine = TableEngine(random_show(0), SONG)
+    assert engine.fallback_reason is None
+    engine.live(scene="any/scene")
+    try:
+        assert engine.fallback_reason
+        assert engine.frame(None, 1.0)[0]
+    finally:
+        engine.close()
+
+
 def test_the_turns_of_the_other_threads_are_put_back(monkeypatch):
     engine = TableEngine(random_show(0), SONG)
     before = sys.getswitchinterval()

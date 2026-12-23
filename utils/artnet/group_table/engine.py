@@ -155,6 +155,9 @@ class TableEngine:
             if not hasattr(self.state, name):
                 raise AttributeError(f"the Live tab has no {name!r}")
             setattr(self.state, name, value)
+        if self.state.scene:
+            self._fall_back("a scene of the Live tab")
+            return
         for binder in self.binders:
             binder.sync()
         state = self.state
