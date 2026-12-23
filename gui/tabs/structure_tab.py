@@ -86,7 +86,7 @@ from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.widgets.chip import Chip
 from timeline.song_structure import SongStructure
 from utils import user_warnings
-from utils.audio_bundle import bundle_audio_file
+from utils.audio_bundle import bundle_audio_file, resolve_audio_file
 from timeline_ui import AudioLaneWidget, MasterTimelineContainer, TimelineGrid
 from .base_tab import BaseTab
 
@@ -943,6 +943,9 @@ class StructureTab(BaseTab):
     def __init__(self, config: Configuration, parent=None):
         self.current_song_name = ""
         self.current_show = None
+        # (file, reference) of the load that opening the song started,
+        # until it is decoded.
+        self._opened_audio = None
 
         # Parts strip / inspector state (set before setup_ui runs)
         self._selected_index = -1
@@ -3507,37 +3510,33 @@ class StructureTab(BaseTab):
             self.audio_lane.set_song_structure(self.song_structure)
             self.master_timeline.timeline_widget.set_song_structure(self.song_structure)
 
-        # Load audio if available, or clear if not
-        if self.current_show.timeline_data and self.current_show.timeline_data.audio_file_path:
-            audio_filename = self.current_show.timeline_data.audio_file_path
-
-            if os.path.isabs(audio_filename):
-                # Legacy: absolute path written before audio_bundle_dir landed.
-                if os.path.exists(audio_filename):
-                    self.audio_lane.load_audio_file(audio_filename)
-                else:
-                    user_warnings.warn(f"Audio file not found: {audio_filename}; the song plays without audio", category="audio")
-                    self.audio_lane.clear_audio()
-            else:
-                # New format: filename only. Resolve via Configuration's
-                # audio_bundle_dir (tries <config_dir>/audiofiles/ first,
-                # falls back to <shows_directory>/audiofiles/ for legacy).
-                bundle_dir = self.config.audio_bundle_dir()
-                audio_path = (
-                    os.path.join(bundle_dir, audio_filename) if bundle_dir else None
-                )
-                if audio_path and os.path.exists(audio_path):
-                    self.audio_lane.load_audio_file(audio_path)
-                else:
-                    user_warnings.warn(f"Audio file not found for '{audio_filename}' (looked in {bundle_dir}); the song plays without audio", category="audio")
-                    self.audio_lane.clear_audio()
-        else:
-            # No audio for this show, clear it
-            self.audio_lane.clear_audio()
-
+        self._load_song_audio()
         self._update_audio_readout()
         # Move the OPEN marker (accent border + tag) to this song's card.
         self._refresh_setlist_rail()
+
+    def _audio_reference(self) -> str:
+        """The open song's stored audio reference, "" without one."""
+        timeline = self.current_show.timeline_data if self.current_show \
+            else None
+        return (timeline.audio_file_path if timeline else "") or ""
+
+    def _load_song_audio(self):
+        """Point the audio lane at the open song's file; it stays empty
+        when the song has none or the file cannot be found."""
+        reference = self._audio_reference()
+        self._opened_audio = None
+        if not reference:
+            self.audio_lane.clear_audio()
+            return
+        bundle_dir = self.config.audio_bundle_dir()
+        audio_path = resolve_audio_file(reference, bundle_dir)
+        if audio_path is None:
+            user_warnings.warn(f"Audio file not found for '{reference}' (looked in {bundle_dir}); the song plays without audio", category="audio")
+            self.audio_lane.clear_audio()
+            return
+        self._opened_audio = (audio_path, reference)
+        self.audio_lane.load_audio_file(audio_path)
 
     def _delete_part(self):
         """Delete the selected part."""
@@ -3600,6 +3599,15 @@ class StructureTab(BaseTab):
     def _on_audio_file_loaded(self, file_path: str):
         """Handle audio file loaded - copy to <config_dir>/audiofiles/."""
         if not file_path or not self.current_show:
+            return
+
+        opened, self._opened_audio = self._opened_audio, None
+        if opened is not None and opened[0] == file_path \
+                and opened[1] != self._audio_reference():
+            # Only opening the song started this decode, and the song got
+            # another file on the Shows tab meanwhile: that one counts.
+            self._load_song_audio()
+            self._update_audio_readout()
             return
 
         # Resolve the bundle dir next to the config (creates it if needed).

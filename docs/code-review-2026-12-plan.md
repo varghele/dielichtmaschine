@@ -21,6 +21,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #43 done, `fix(import): a song imported over the open one is loaded on the Shows tab and saved`. Tests: `tests/e2e/test_shows_tab_sync.py::TestImportOverTheOpenSong`.
 - 2026-12-23: #4 done, `fix(import): a QLC+ workspace import starts an untitled project and asks before replacing one`. It also goes through `_rebind_tabs_to_config` now. Tests: `tests/e2e/test_project_file_safety.py::TestWorkspaceImport`.
 - 2026-12-23: #3 review follow-up, `fix(app): closing the window waits for the audio decodes of both song tabs`: opening a song now decodes its audio on both tabs, and closing (or tearing down) the window destroyed the Structure tab's running QThread, which aborts the process; it was also behind sporadic e2e worker deaths. Tests: `tests/e2e/test_shows_tab_sync.py::TestSongSelectionSync::test_closing_waits_for_the_decodes_of_both_tabs`.
+- 2026-12-23: #3 and #2 review follow-up, `fix(structure): a slow audio decode no longer replaces the file just picked on the Shows tab`: a decode that only opening the song started no longer writes a reference that changed meanwhile; the Structure tab resolves audio through `resolve_audio_file` like the Shows tab. Tests: `tests/e2e/test_shows_tab_sync.py::TestSongSelectionSync::test_slow_decode_there_keeps_the_file_just_picked_here` and `::TestAudioReference::test_absolute_path_from_another_pc_is_found_in_the_bundle`.
 
 ## high (20)
 

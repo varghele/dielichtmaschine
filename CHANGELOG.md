@@ -232,6 +232,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Closing the app while a song is still loading its audio no longer
   crashes.** The window waited only for the Shows tab's file; the Structure
   tab reads the song's audio too.
+- **A newly picked audio file is not swapped back.** On a slow machine the
+  Structure tab could finish reading a song's old file after another one was
+  loaded on the Shows tab, and put the old one back. It also finds audio
+  that a project from another PC refers to by its full path.
 
 ### Removed
 

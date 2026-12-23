@@ -194,6 +194,22 @@ class TestAudioReference:
         assert songs.config.songs["A"].timeline_data.audio_file_path == \
             "late.wav"
 
+    def test_absolute_path_from_another_pc_is_found_in_the_bundle(
+            self, songs, tmp_path):
+        """Older versions stored the open song's audio that way."""
+        for name in ("A", "B"):
+            make_wav(tmp_path / "project" / "audiofiles" / f"{name}.wav")
+            songs.config.songs[name].timeline_data.audio_file_path = \
+                str(tmp_path / "other pc" / "audiofiles" / f"{name}.wav")
+        songs._rebind_tabs_to_config()
+        goto_tab(songs, TAB_STRUCTURE)
+        songs.structure_tab.show_combo.setCurrentText("B")
+        lane_widget = songs.structure_tab.audio_lane
+        wait_audio(lane_widget)
+        assert os.path.basename(lane_widget.audio_file_path) == "B.wav"
+        assert songs.config.songs["B"].timeline_data.audio_file_path == \
+            "B.wav"
+
     def test_bundled_file_is_stored_by_name_and_follows_save_as(
             self, songs, tmp_path, message_boxes, monkeypatch):
         goto_tab(songs, TAB_SHOWS)
@@ -259,6 +275,38 @@ class TestSongSelectionSync:
         songs.shows_tab.show_combo.setCurrentIndex(
             songs.shows_tab.show_combo.findData("C"))
         assert songs.structure_tab.current_song_name == "C"
+
+    def test_slow_decode_there_keeps_the_file_just_picked_here(
+            self, songs, tmp_path, monkeypatch):
+        """Opening a song decodes its audio on both tabs. The Structure
+        tab finishing late must not put the old file back."""
+        from timeline_ui.audio_waveform_widget import AudioLoaderThread
+        bundle = tmp_path / "project" / "audiofiles"
+        old = make_wav(bundle / "old.wav")
+        songs.config.songs["B"].timeline_data.audio_file_path = "old.wav"
+        goto_tab(songs, TAB_SHOWS)
+        tab, structure = songs.shows_tab, songs.structure_tab
+        release = threading.Event()
+        decode = AudioLoaderThread.run
+
+        def run(thread):
+            if thread.file_path == old:
+                release.wait(10)
+            decode(thread)
+        monkeypatch.setattr(AudioLoaderThread, "run", run)
+        try:
+            tab.show_combo.setCurrentIndex(tab.show_combo.findData("B"))
+            tab.audio_lane.load_audio_file(
+                make_wav(tmp_path / "x" / "new.wav"), force=True)
+            wait_audio(tab.audio_lane)
+        finally:
+            release.set()
+        wait_audio(structure.audio_lane)
+        wait_audio(tab.audio_lane)
+        assert songs.config.songs["B"].timeline_data.audio_file_path == \
+            "new.wav"
+        for lane_widget in (tab.audio_lane, structure.audio_lane):
+            assert os.path.basename(lane_widget.audio_file_path) == "new.wav"
 
     def test_closing_waits_for_the_decodes_of_both_tabs(
             self, songs, tmp_path, monkeypatch):
