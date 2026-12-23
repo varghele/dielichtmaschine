@@ -350,6 +350,8 @@ Sources:
 3. Without an IP address the output still broadcasts, with a warning.
 4. The 3D view is not slowed down yet. Investigate first.
 5. The size of the QLC+ export is investigated, see below.
+6. The goal stays 44 Hz, also for large rigs and on the NUC. No drop to 30 Hz.
+7. The rig as one table is the way to go.
 
 ## Plan
 
@@ -358,6 +360,9 @@ Sources:
 2. A trial of the table: one dimmer effect, one colour and one movement for
    the 20 universe rig, compared byte by byte with today's output.
 3. A trial of the output in its own process, with the real window open.
+   Compare it with a core in Rust that calculates and sends without Python's
+   lock: it could make the separate process unnecessary, but adds a second
+   language and a compiler to every build. The table comes first either way.
 4. The 3D view: what instancing brings, and what the NUC's graphics manage.
 5. The QLC+ export: how large a file QLC+ 4 and 5 still open, and what is lost
    if a large show is exported as effects only.
@@ -405,7 +410,4 @@ To investigate:
 
 ## Still open for the user
 
-1. **Which NUC?** Model or processor, memory, and Windows or Linux.
-2. **Is 30 Hz enough for large rigs?** grandMA3 does not send faster. It gives
-   33 ms instead of 22.7 ms for a frame. *Suggestion: keep 44 Hz as the goal,
-   and drop to an even 30 Hz when a computer cannot keep up.*
+**Which NUC?** Model or processor, memory, and Windows or Linux.
