@@ -1036,5 +1036,8 @@ class Program:
             for kind, sublane in lane.sublanes.items():
                 for entry in sublane.entries:
                     part = lane.part(kind, entry[0])
+                    if kind == "dimmer" and part.sparkle:
+                        for step in range(3):
+                            part.sparkle.step(step)
                     if kind == "movement" and part.count:
                         part.track(get_bpm(lane.clock.structure, entry[1]))

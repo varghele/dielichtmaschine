@@ -171,22 +171,24 @@ def random_stroke(level: np.ndarray, t: float, beat: float, start: float,
 class Sparkle:
     """The random numbers of ``sparkle`` for some places, kept by step.
 
-    They are drawn from the names, as in the original. The next step is
-    prepared a few places at a time, so no frame has to draw them all."""
-    KEPT = 64
-    AT_ONCE = 16
+    They are drawn from the names, as in the original, and that is slow. So
+    the step after the next is drawn bit by bit while this one runs, and no
+    frame has to draw them all."""
+    KEPT = 512
 
     def __init__(self, seeds: List[str]):
         self.seeds = seeds
         self._steps: Dict[int, np.ndarray] = {}
         self._coming: List[float] = []
         self._coming_step = None
+        self._last = 0.0
 
     def _draw(self, step: int, start: int, end: int) -> List[float]:
         drawn = []
+        tail = f"_{step}".encode()
         for seed in self.seeds[start:end]:
             number = int(hashlib.md5(
-                f"{seed}_{step}".encode()).hexdigest()[:8], 16)
+                seed.encode() + tail).hexdigest()[:8], 16)
             drawn.append(random.Random(number).random() * 0.7 + 0.3)
         return drawn
 
@@ -201,14 +203,17 @@ class Sparkle:
             self._steps[step] = found
         return found
 
-    def prepare(self, step: int) -> None:
+    def prepare(self, step: int, share: float) -> None:
+        """Have at least this share of a step."""
         if step in self._steps:
             return
         if self._coming_step != step:
             self._coming_step, self._coming = step, []
         have = len(self._coming)
-        self._coming += self._draw(step, have, have + self.AT_ONCE)
-        if len(self._coming) >= len(self.seeds):
+        need = min(len(self.seeds), int(share * len(self.seeds)) + 1)
+        if need > have:
+            self._coming += self._draw(step, have, need)
+        if need == len(self.seeds):
             self.step(step)
 
     def write(self, level: np.ndarray, t: float, speed: float) -> None:
@@ -217,4 +222,7 @@ class Sparkle:
         x = exact - step
         now, then = self.step(step), self.step(step + 1)
         np.add(now, (then - now) * (x * x * (3 - 2 * x)), out=level)
-        self.prepare(step + 2)
+        # As far as this step will be in the next frame, and a bit.
+        ahead = min(1.0, max(0.0, exact - self._last))
+        self._last = exact
+        self.prepare(step + 2, x + 1.5 * ahead)
