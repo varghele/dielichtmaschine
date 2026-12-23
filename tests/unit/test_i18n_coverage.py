@@ -197,7 +197,9 @@ def test_german_uses_no_em_dash_and_no_du_form(catalog):
     du = re.compile(r"\b(du|dein\w*|dich|dir|willst|kannst|musst)\b", re.IGNORECASE)
     bad = [f"[{ctx}] {source!r}" for (ctx, source), (text, kind) in catalog.items()
            if kind not in ("vanished", "obsolete")
-           and ("—" in text or du.search(text))]
+           and ("—" in text
+                # The author greets the reader there, with du.
+                or (ctx != "AboutDialog" and du.search(text)))]
     assert not bad, "\n".join(bad)
 
 
