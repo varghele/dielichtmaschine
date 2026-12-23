@@ -1,0 +1,18 @@
+[package]
+name = "lightcore"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# No dependencies on purpose: nothing to download, nothing to keep current.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# A panic is caught at the C boundary (lib.rs) and becomes an error code.
+panic = "unwind"
