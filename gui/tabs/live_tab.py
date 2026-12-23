@@ -3026,9 +3026,11 @@ class LiveTab(BaseTab):
 
     def _rebuild_groups(self) -> None:
         """Rebuild the SELECT tiles + submaster bank from ``config.groups``
-        when the group set changes; skip if the group names are unchanged."""
+        when what they show of the groups changed."""
         group_names = list(self.config.groups.keys())
-        fingerprint = tuple(group_names)
+        fingerprint = tuple(
+            (name, group.color, len(group.fixtures))
+            for name, group in self.config.groups.items())
         if fingerprint == self._current_groups_fingerprint:
             return
         self._current_groups_fingerprint = fingerprint

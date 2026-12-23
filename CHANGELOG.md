@@ -478,6 +478,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   another project the viewer could keep the old rig: always when the feed
   had been stopped in between, and also for projects without songs.
 
+- **New groups can be busked at once.** A group made on the Fixtures tab had
+  no SELECT tile and no submaster on the Live tab until the project was
+  opened again, and fixture counts and colours stayed old. The other groups
+  keep their submaster levels.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

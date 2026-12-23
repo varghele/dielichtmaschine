@@ -30,6 +30,7 @@ def _make_fake_main_with_visualizers():
     from gui.gui import MainWindow
 
     fake = types.SimpleNamespace(
+        _sync_live_shapes=lambda: None,
         config=object(),  # opaque placeholder; mocks just record it
         stage_tab=types.SimpleNamespace(embedded_visualizer=MagicMock()),
         shows_tab=types.SimpleNamespace(embedded_visualizer=MagicMock()),
@@ -54,6 +55,7 @@ def test_one_tab_failure_does_not_block_the_others():
     from gui.gui import MainWindow
 
     fake = types.SimpleNamespace(
+        _sync_live_shapes=lambda: None,
         config=object(),
         stage_tab=types.SimpleNamespace(embedded_visualizer=MagicMock()),
         shows_tab=types.SimpleNamespace(embedded_visualizer=MagicMock()),
@@ -78,6 +80,7 @@ def test_missing_tab_or_visualizer_is_skipped():
     from gui.gui import MainWindow
 
     fake = types.SimpleNamespace(
+        _sync_live_shapes=lambda: None,
         config=object(),
         stage_tab=types.SimpleNamespace(embedded_visualizer=MagicMock()),
         # shows_tab missing entirely
@@ -211,6 +214,7 @@ def test_on_groups_changed_pushes_to_visualizers():
     visualizer_calls = []
 
     fake = types.SimpleNamespace(
+        _sync_live_shapes=lambda: None,
         config=object(),
         stage_tab=types.SimpleNamespace(
             update_from_config=lambda: update_from_config_calls.append("stage"),
@@ -221,9 +225,13 @@ def test_on_groups_changed_pushes_to_visualizers():
         ),
         shows_tab=types.SimpleNamespace(
             update_fixture_groups_only=lambda: update_fixture_groups_calls.append("shows"),
+            refresh_viewer_feed=lambda: None,
             embedded_visualizer=MagicMock(),
         ),
         auto_tab=types.SimpleNamespace(embedded_visualizer=MagicMock()),
+        live_tab=types.SimpleNamespace(
+            update_from_config=lambda: update_from_config_calls.append("live"),
+        ),
         sync_output_rig=lambda: None,
     )
     # on_groups_changed delegates to self.on_visualizer_config_changed —
@@ -235,7 +243,7 @@ def test_on_groups_changed_pushes_to_visualizers():
     MainWindow.on_groups_changed(fake)
 
     # Existing per-tab refresh still happens.
-    assert update_from_config_calls == ["stage", "structure"]
+    assert update_from_config_calls == ["stage", "structure", "live"]
     assert update_fixture_groups_calls == ["shows"]
 
     # Plus the central push hits every embedded visualizer — including

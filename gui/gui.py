@@ -1315,13 +1315,16 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         """Coordinate updates when fixture groups change
 
         Called by FixturesTab when groups are modified.
-        Propagates changes to dependent tabs (Stage, Structure, and Shows).
+        Propagates changes to dependent tabs (Stage, Structure, Shows and
+        Live).
         """
         self.stage_tab.update_from_config()
         self.structure_tab.update_from_config()
         # Use lightweight update for shows tab - only update lane group combos
         # instead of recreating all lanes (major performance improvement)
         self.shows_tab.update_fixture_groups_only()
+        # Before the output: what ran on a deleted group ends with it.
+        self.live_tab.update_from_config()
         self.sync_output_rig()
         # Auto tab's embedded visualizer otherwise wouldn't see new
         # fixtures until the user manually activates the tab — push the

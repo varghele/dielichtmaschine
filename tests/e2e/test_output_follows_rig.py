@@ -855,6 +855,58 @@ class TestLiveEffectsFollow:
         assert anchors() != before
 
 
+class TestLiveTabFollowsTheGroups:
+    """#66: groups made on the Fixtures tab can be busked at once."""
+
+    @staticmethod
+    def _tiles(window):
+        return {name: tile.count_label.text()
+                for name, tile in window.live_tab._select_tiles.items()}
+
+    def _assign(self, window, group):
+        goto_tab(window, TAB_FIXTURES)
+        window.fixtures_tab.table.selectRow(1)
+        QApplication.processEvents()
+        if group not in window.config.groups:
+            window.fixtures_tab._create_group(group)
+        window.fixtures_tab._assign_selected_to_group(group)
+        goto_tab(window, TAB_LIVE)
+
+    def test_new_deleted_and_recounted(self, rig):
+        open_config(rig, make_config([par("P1", 1), par("P2", 11)]))
+        state = rig.live_tab.state
+        state.set_submaster("Pars", 40)
+        self._assign(rig, "New")
+        assert list(rig.live_tab._select_tiles) == ["Pars", "New"]
+        assert set(rig.live_tab._submaster_faders) == {"Pars", "New"}
+        assert state.submasters == {"Pars": 40, "New": 100}
+        one = self._tiles(rig)
+        self._assign(rig, "Pars")            # P2 leaves Pars
+        assert self._tiles(rig) != one
+        rig.config.groups["New"].color = "#123456"
+        rig.on_groups_changed()
+        assert rig.live_tab._group_colors["New"] == "#123456"
+        rig.fixtures_tab._delete_group("New")
+        assert list(rig.live_tab._select_tiles) == ["Pars"]
+        assert state.submasters == {"Pars": 40}
+
+    def test_an_untouched_rig_keeps_the_widgets(self, rig):
+        tile = rig.live_tab._select_tiles["Pars"]
+        rig.on_groups_changed()
+        assert rig.live_tab._select_tiles["Pars"] is tile
+
+    def test_a_pattern_ends_with_its_group(self, rig, wire):
+        rig._toggle_artnet()
+        rig.live_tab.state.set_selection(["Pars"])
+        rig.live_tab.state.stage_intensity(_dimmer_riff(rig))
+        assert rig._live_engine.active_slots()
+        goto_tab(rig, TAB_FIXTURES)
+        rig.fixtures_tab._delete_group("Pars")
+        assert rig._live_engine.active_slots() == []
+        assert rig.live_tab.state.intensities == {}
+        assert rig.live_tab.state.running == []
+
+
 def _slot_fixtures(slot):
     return {id(f) for lane in slot.lanes for f in lane[0]}
 
