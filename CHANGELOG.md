@@ -289,9 +289,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **A show that follows timecode keeps running when you leave the Shows
   tab.** Switching to LIVE or any other tab paused the chased show, and it
   stayed paused until the next song. If the song stops for another reason
-  while timecode is coming in (another song was picked, or it ran out during a
-  signal loss and the desk rolls it again), the chase starts it again at the
-  right place. STOP still disarms the chase.
+  while timecode is coming in (another song was picked or started, or it ran
+  out during a signal loss and the desk rolls it again), the chase starts it
+  again at the right place. Parts added on the Structure tab are part of the
+  chased song, which used to end at its old length. STOP still disarms the
+  chase, and so does closing the window.
 
 ### Removed
 

@@ -5,9 +5,9 @@ layer).
 `SetlistTimecodeRunner` maps a chase position onto the setlist's SMPTE
 windows and issues transport commands. It is pure policy: the
 transport is a small adapter the shell implements (`load_song`,
-`play_at`, `seek`, `stop`, `position`, `is_playing`), durations come from an
-injected callable, and `update(t)` is driven by the shell's tick - so
-the whole thing tests against fakes, no Qt anywhere.
+`play_at`, `seek`, `stop`, `position`, `playing_song`), durations come
+from an injected callable, and `update(t)` is driven by the shell's
+tick - so the whole thing tests against fakes, no Qt anywhere.
 
 Policy (settled in the plan):
 - Entries with ``trigger.mode == "smpte"`` and a parseable timecode
@@ -16,9 +16,10 @@ Policy (settled in the plan):
 - T inside a window: fire that song at ``T - start`` (mid-song joins
   are normal); once playing, drift within the threshold is left
   alone, larger drift is ONE seek per update. If the song is not
-  playing (another song was picked, or it ran out on its own clock and
-  the desk rolls it again) it is loaded and started again, except in
-  its last moments: there it finished a little ahead of the timecode.
+  playing (another song was picked or started, or it ran out on its
+  own clock and the desk rolls it again) it is loaded and started
+  again, except in its last moments: there it finished a little ahead
+  of the timecode.
 - T outside every window: stop (the arbiter idle floor shows; pause
   looks are v1.8).
 - T is None (no signal beyond freewheel): DO NOTHING - a dropped
@@ -54,7 +55,7 @@ class SetlistTimecodeRunner:
                 rebuild(), so edits during a session can be picked up).
             transport: adapter with load_song(name) / play_at(s) /
                 seek(s) / stop() / position() -> float /
-                is_playing() -> bool.
+                playing_song() -> name or None.
             duration_of: song name -> duration in seconds (the shell
                 answers from the song's structure).
             rate: the FrameRate the entry timecodes are written in
@@ -142,7 +143,7 @@ class SetlistTimecodeRunner:
             self._current = name
             return
 
-        if not self.transport.is_playing():
+        if self.transport.playing_song() != name:
             if self.duration_of(name) - song_pos >= MIN_RESUME_S:
                 logger.info("LTC chase resumes %r at %.3fs", name, song_pos)
                 self.transport.load_song(name)

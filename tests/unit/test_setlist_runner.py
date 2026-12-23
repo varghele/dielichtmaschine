@@ -43,8 +43,8 @@ class FakeTransport:
     def position(self):
         return self._position
 
-    def is_playing(self):
-        return self.playing
+    def playing_song(self):
+        return self.loaded if self.playing else None
 
 
 def smpte_entry(song, timecode):
@@ -189,6 +189,15 @@ class TestResume:
         assert transport.calls == [("load", "Opener"), ("play", 61.0)]
         runner.update(3661.05)                      # once is enough
         assert len(transport.calls) == 2
+
+    def test_another_song_playing_is_replaced_not_seeked(self):
+        runner, transport = make_runner(STANDARD)
+        runner.update(3660.0)
+        transport.load_song("Closer")
+        transport.play_at(0.0)
+        transport.calls.clear()
+        runner.update(3661.0)
+        assert transport.calls == [("load", "Opener"), ("play", 61.0)]
 
     def test_stays_stopped_without_signal(self):
         runner, transport = make_runner(STANDARD)

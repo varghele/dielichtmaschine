@@ -2670,6 +2670,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # Unbound on purpose: tests drive closeEvent on duck-typed shells.
         MainWindow.wait_for_background_workers(self)
 
+        # Before the show stops: an armed chase would start it again.
+        MainWindow.disarm_ltc_chase(self)
+
         # Clean up shows tab audio resources
         if hasattr(self.shows_tab, 'cleanup'):
             self.shows_tab.cleanup()

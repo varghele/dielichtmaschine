@@ -17,6 +17,7 @@ import wave
 
 import numpy as np
 import pytest
+from PyQt6.QtTest import QTest
 
 from config.models import (Setlist, SetlistEntry, ShowPart, Song,
                            SongTrigger, TimelineData)
@@ -296,6 +297,59 @@ class TestChasedShowKeepsRunning:
         assert not window.shows_tab.is_playing
         feed(1.0, 2.0)
         self._follows(window)
+
+    def test_song_started_from_live_during_a_signal_loss(self, chased):
+        """The returning timecode brings the desk's song back; it does not
+        drive the other song to the desk's position."""
+        window, feed = chased
+        window.ltc_service()._clock.t += 9.0
+        window.ltc_service().drain_once()
+        window._ltc_tick()
+        assert window.ltc_service().position() is None
+        goto_tab(window, TAB_LIVE)
+        live = window.live_tab
+        live._refresh_show_transport()
+        index = live._show_combo.findData("Zwei")
+        live._show_combo.setCurrentIndex(index)
+        live._show_combo.activated.emit(index)
+        live._show_play_btn.click()
+        assert window.shows_tab.is_playing
+        assert window.shows_tab.current_song_name == "Zwei"
+        feed(1.0, 3.0)
+        self._follows(window)
+
+    def test_part_added_on_the_structure_tab_is_played(self, chase_window):
+        """The Shows tab still held the shorter song (#48): it ran out
+        early and was started and stopped again on every tick."""
+        window, service, clock, samples = chase_window
+        shows = window.shows_tab
+        parts = window.config.songs["Eins"].parts
+        parts[0].num_bars = 1
+        goto_tab(window, TAB_SHOWS)
+        shows.update_from_config()
+        assert shows.current_song_name == "Eins"
+        goto_tab(window, TAB_STRUCTURE)
+        structure = window.structure_tab
+        assert structure.show_combo.currentText() == "Eins"
+        structure._add_new_part()
+        assert window.arm_ltc_chase()
+        starts = []
+        start = shows._start_playback
+        shows._start_playback = lambda: (starts.append(1), start())
+        for i in range(8):           # past the old end at 2.0
+            _feed(window, service, clock, samples, i / 2, (i + 1) / 2)
+            shows._update_playback()
+        self._follows(window)
+        assert starts == [1]
+        window.disarm_ltc_chase()
+        shows._stop_playback()
+
+    def test_closing_the_window_ends_it(self, chased):
+        window, _feed_ltc = chased
+        window.close()
+        QTest.qWait(250)             # another window may keep the app up
+        assert not window.shows_tab.is_playing
+        assert not window.ltc_chase_armed()
 
     def test_operator_stop_still_ends_it(self, chased):
         window, _feed_ltc = chased

@@ -3,6 +3,7 @@
 
 import os
 import logging
+from typing import Optional
 
 _audio_logger = logging.getLogger("shows.audio")
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QComboBox, QPushButton,
@@ -80,6 +81,9 @@ class TimelineChaseTransport:
         index = combo.findData(name)
         if index >= 0 and combo.currentIndex() != index:
             combo.setCurrentIndex(index)   # fires the tab's song load
+        elif self._tab.parts_outdated():
+            # It would end at its old length, long before its window.
+            self._tab._load_show(name)
 
     def play_at(self, seconds: float) -> None:
         self._tab._seek_to(seconds)
@@ -93,8 +97,8 @@ class TimelineChaseTransport:
         if self._tab.is_playing:
             self._tab._stop_playback()
 
-    def is_playing(self) -> bool:
-        return bool(self._tab.is_playing)
+    def playing_song(self) -> Optional[str]:
+        return self._tab.current_song_name if self._tab.is_playing else None
 
     def position(self) -> float:
         return self._tab._get_current_position()
@@ -1227,6 +1231,12 @@ class ShowsTab(BaseTab):
             return reference != (self._config_audio_baseline or "")
         loaded = self.audio_lane.audio_file_path
         return path != loaded and not same_audio(path, loaded)
+
+    def parts_outdated(self) -> bool:
+        """The open song's parts changed since it was loaded."""
+        return self._loaded_song is not None \
+            and self.song_structure is not None \
+            and self.song_structure.parts != self._loaded_song.parts
 
     def _loaded_song_name(self) -> str:
         """The open song's current name in the config; "" when no song is
