@@ -71,7 +71,7 @@ from utils.position_presets import (
 )
 
 from .arbiter import Frame
-from .dmx_manager import rgb_to_color_wheel
+from .dmx_manager import channel_map_of, rgb_to_color_wheel
 
 # Strobe rate fader (0-100) maps linearly onto this chop frequency
 # band (Hz); 50% duty cycle against the arbiter clock.
@@ -364,7 +364,7 @@ class LiveBuskLayer:
             fixtures = sorted(getattr(group, "fixtures", None) or [],
                               key=lambda f: f.x)
             for index, fixture in enumerate(fixtures):
-                fixture_map = self._fixture_maps.get(fixture.name)
+                fixture_map = channel_map_of(self._fixture_maps, fixture)
                 if fixture_map is None:
                     continue
 
@@ -437,7 +437,7 @@ class LiveBuskLayer:
         for group_name in engine_dimmer_groups - claimed_names:
             group = (getattr(config, "groups", None) or {}).get(group_name)
             for fixture in (getattr(group, "fixtures", None) or []):
-                fixture_map = self._fixture_maps.get(fixture.name)
+                fixture_map = channel_map_of(self._fixture_maps, fixture)
                 if fixture_map is not None:
                     _write(fixture_map, fixture_map.strobe_channels, 255)
 
@@ -450,7 +450,7 @@ class LiveBuskLayer:
                              for p in compute_presets(config)}
             for group, position_id in position_groups:
                 for fixture in (getattr(group, "fixtures", None) or []):
-                    fixture_map = self._fixture_maps.get(fixture.name)
+                    fixture_map = channel_map_of(self._fixture_maps, fixture)
                     if fixture_map is None:
                         continue
                     aim_fixture_at_position(_write, config, presets_by_id,

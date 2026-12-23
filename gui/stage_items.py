@@ -60,6 +60,9 @@ class FixtureItem(QGraphicsItem):
     def __init__(self, fixture_name, fixture_type, channel_color, parent=None):
         super().__init__(parent)
         self.fixture_name = fixture_name
+        # The config's Fixture this item shows (StageView sets it). Never
+        # look it up by name: names change and need not be unique.
+        self.fixture = None
         self.fixture_type = fixture_type
         self.channel_color = channel_color
         self.rotation_angle = 0  # Yaw rotation

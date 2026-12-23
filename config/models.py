@@ -269,9 +269,16 @@ class FixtureGroup:
         if self.order_mode == "spatial":
             self.fixtures.sort(key=lambda f: (f.x, f.y, f.name))
         elif self.fixture_order:
-            index = {name: i for i, name in enumerate(self.fixture_order)}
-            self.fixtures.sort(
-                key=lambda f: index.get(f.name, len(index)))
+            # Names may repeat: the nth fixture of a name takes its nth place.
+            places: Dict[str, List[int]] = {}
+            for place, name in enumerate(self.fixture_order):
+                places.setdefault(name, []).append(place)
+            end = len(self.fixture_order)
+            order = {}
+            for fixture in self.fixtures:
+                free = places.get(fixture.name)
+                order[id(fixture)] = free.pop(0) if free else end
+            self.fixtures.sort(key=lambda f: order[id(f)])
         self.fixture_order = [f.name for f in self.fixtures]
 
     def sort_spatially(self) -> None:

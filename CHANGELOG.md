@@ -384,6 +384,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   when adding to the rig. A group colour in an imported JSON rig is used, also
   when the replaced rig had a group of that name.
 
+- **Fixtures with the same name no longer overwrite each other.** Saving put
+  the first one at the last one's position, height, angles and layer, and on
+  the native output and in the 3D view only one of them got light. Each keeps
+  its own values now; names are not changed. Projects already saved with the
+  wrong positions need them set once more.
+- **A renamed fixture stays connected to the Stage plan.** Moving it there
+  right after the rename was lost on save. It also keeps its place in its
+  groups' order.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

@@ -563,7 +563,9 @@ class LiveMovementBinder:
                         config, presets_by_id, "preset:centre", fixture)
                 if target is None:
                     continue
-                plane_name = f"live:shape:{group_name}:{fixture.name}"
+                # The index: two fixtures may share a name.
+                plane_name = \
+                    f"live:shape:{group_name}:{index}:{fixture.name}"
                 # Horizontal orbit plane: the shape traces on a level
                 # disc at the anchor's height (a circle around a spike
                 # mark reads as a circle ON the mark).

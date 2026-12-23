@@ -43,7 +43,7 @@ from config.models import primary_group
 from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx16
 
 from .arbiter import Frame
-from .dmx_manager import rgb_to_color_wheel
+from .dmx_manager import channel_map_of, rgb_to_color_wheel
 
 #: the exclusive playback-slot owner tag (timeline = "timeline",
 #: Auto = "auto"; the pre-flight is a third, equally exclusive driver).
@@ -252,7 +252,7 @@ class PreflightRigLayer:
                 target = (spot.x, spot.y, spot.z)
 
         for fixture in (getattr(group, "fixtures", None) or []):
-            fixture_map = self._fixture_maps.get(fixture.name)
+            fixture_map = channel_map_of(self._fixture_maps, fixture)
             if fixture_map is None:
                 continue
             if action == "flash_full":

@@ -343,8 +343,13 @@ class StageView(QtWidgets.QGraphicsView):
                 fixture_item.layer = fixture.layer
                 fixture_item.docked_to = getattr(fixture, 'docked_to', "")
 
+                fixture_item.fixture = fixture
+
                 self.scene.addItem(fixture_item)
-                self.fixtures[fixture.name] = fixture_item
+                key = fixture.name
+                while key in self.fixtures:     # two may share a name
+                    key += "\0"
+                self.fixtures[key] = fixture_item
 
         self.apply_layer_visibility()
 
@@ -370,9 +375,8 @@ class StageView(QtWidgets.QGraphicsView):
     def save_positions_to_config(self):
         """Save current fixture positions and spot positions back to configuration"""
         # Save fixture positions
-        for fixture_name, fixture_item in self.fixtures.items():
-            # Find the corresponding fixture in config
-            config_fixture = next((f for f in self.config.fixtures if f.name == fixture_name), None)
+        for fixture_item in self.fixtures.values():
+            config_fixture = fixture_item.fixture
             if config_fixture:
                 # Convert position from pixels to center-based meters
                 pos = fixture_item.pos()
@@ -439,10 +443,7 @@ class StageView(QtWidgets.QGraphicsView):
             # Layer was deleted underneath us.
             active = self.active_layer = None
         for fixture_item in self.fixtures.values():
-            config_fixture = next(
-                (f for f in self.config.fixtures if f.name == fixture_item.fixture_name),
-                None
-            )
+            config_fixture = fixture_item.fixture
             if config_fixture is not None:
                 fixture_item.setVisible(self.config.is_fixture_visible(config_fixture))
                 fixture_item.set_ghosted(

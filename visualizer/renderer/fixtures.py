@@ -3547,14 +3547,20 @@ class FixtureManager:
         Args:
             fixtures_data: List of fixture dictionaries from TCP
         """
-        # Track which fixtures we've seen
-        seen_fixtures = set()
-
+        # Fixtures may share a name: the second one gets a key of its own.
+        counts: Dict[str, int] = {}
+        keyed = []
         for fixture_data in fixtures_data:
             name = fixture_data.get('name', '')
             if not name:
                 continue
+            counts[name] = counts.get(name, 0) + 1
+            keyed.append((name + "\0" * (counts[name] - 1), fixture_data))
 
+        # Track which fixtures we've seen
+        seen_fixtures = set()
+
+        for name, fixture_data in keyed:
             seen_fixtures.add(name)
 
             # Check if fixture already exists
@@ -3590,8 +3596,7 @@ class FixtureManager:
                 max_lumens = lumens
 
         if max_lumens > 0:
-            for fixture_data in fixtures_data:
-                name = fixture_data.get('name', '')
+            for name, fixture_data in keyed:
                 if name in self.fixtures:
                     lumens = fixture_data.get('lumens', 10000.0)
                     # Use sqrt compression to prevent extreme dimming of low-wattage fixtures

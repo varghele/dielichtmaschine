@@ -2707,10 +2707,7 @@ class StageTab(BaseTab):
             fixture_item.update()
 
             if self.config:
-                config_fixture = next(
-                    (f for f in self.config.fixtures if f.name == fixture_item.fixture_name),
-                    None
-                )
+                config_fixture = fixture_item.fixture
                 if config_fixture:
                     if pose:
                         config_fixture.mounting = values['mounting']
@@ -2731,7 +2728,9 @@ class StageTab(BaseTab):
 
         if values.get('apply_to_group') and self.config:
             groups = set(f.group for f in fixture_items if hasattr(f, 'group') and f.group)
-            selected_fixture_names = {f.fixture_name for f in fixture_items}
+            selected_fixtures = {id(f.fixture) for f in fixture_items}
+            stage_items = {id(item.fixture): item
+                           for item in self.stage_view.fixtures.values()}
 
             for group_name in groups:
                 if group_name in self.config.groups:
@@ -2746,7 +2745,7 @@ class StageTab(BaseTab):
 
                     for config_fixture in self.config.fixtures:
                         if (primary_group_name(config_fixture) == group_name and
-                                config_fixture.name not in selected_fixture_names):
+                                id(config_fixture) not in selected_fixtures):
                             if pose and config_fixture.orientation_uses_group_default:
                                 config_fixture.mounting = values['mounting']
                                 config_fixture.yaw = values['yaw']
@@ -2755,8 +2754,8 @@ class StageTab(BaseTab):
                             if height and config_fixture.z_uses_group_default:
                                 config_fixture.z = values['z_height']
 
-                            if config_fixture.name in self.stage_view.fixtures:
-                                stage_item = self.stage_view.fixtures[config_fixture.name]
+                            stage_item = stage_items.get(id(config_fixture))
+                            if stage_item is not None:
                                 if pose and config_fixture.orientation_uses_group_default:
                                     stage_item.mounting = values['mounting']
                                     stage_item.rotation_angle = values['yaw']

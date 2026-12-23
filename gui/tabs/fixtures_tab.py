@@ -1501,6 +1501,9 @@ class FixturesTab(BaseTab):
             return
         fixture = self.config.fixtures[row]
         fixture.name = text
+        # The groups remember their order by name.
+        for group in self.config.groups.values():
+            group.fixture_order = [f.name for f in group.fixtures]
         item = self.table.item(row, COL_FIXTURE)
         if item is not None:
             item.setText(text)

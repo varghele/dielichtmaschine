@@ -176,6 +176,25 @@ class FixtureChannelMap:
         return (self.universe, absolute_channel)
 
 
+def add_channel_map(maps: Dict[str, FixtureChannelMap],
+                    fixture_map: FixtureChannelMap) -> None:
+    """File a map under its fixture's name. Names need not be unique: a
+    second one gets a key of its own instead of replacing the first."""
+    key = fixture_map.fixture.name
+    while key in maps:
+        key += "\0"
+    maps[key] = fixture_map
+
+
+def channel_map_of(maps: Dict[str, FixtureChannelMap],
+                   fixture: Fixture) -> Optional[FixtureChannelMap]:
+    """The fixture's own map, also when others share its name."""
+    found = maps.get(fixture.name)
+    if found is None or found.fixture is fixture:
+        return found
+    return next((m for m in maps.values() if m.fixture is fixture), found)
+
+
 def rig_fingerprint(config: Configuration) -> int:
     """Changes with everything the output keeps from the rig: the patch,
     the models and the groups' members in their order. One walk over the
@@ -232,8 +251,8 @@ class DMXManager:
             fixture_def = fixture_definitions.get(
                 f"{fixture.manufacturer}_{fixture.model}")
             if fixture_def:
-                maps[fixture.name] = FixtureChannelMap(
-                    fixture, fixture_def, config)
+                add_channel_map(maps, FixtureChannelMap(
+                    fixture, fixture_def, config))
         return maps
 
     def __init__(self, config: Configuration, fixture_definitions: dict, song_structure=None,
@@ -322,7 +341,8 @@ class DMXManager:
             fixture_def = self.fixture_definitions.get(fixture_key)
 
             if fixture_def:
-                fixture_maps[fixture.name] = FixtureChannelMap(fixture, fixture_def, self.config)
+                add_channel_map(fixture_maps, FixtureChannelMap(
+                    fixture, fixture_def, self.config))
             else:
                 missing_defs.append(fixture.name)
         # Swapped in whole: Auto renders on the arbiter thread meanwhile.
@@ -631,10 +651,9 @@ class DMXManager:
                             logger.debug("=== END DMX WASH DEBUG ===")
 
                 for fixture_index, fixture in enumerate(sorted_fixtures):
-                    if fixture.name not in self.fixture_maps:
+                    fixture_map = channel_map_of(self.fixture_maps, fixture)
+                    if fixture_map is None:
                         continue
-
-                    fixture_map = self.fixture_maps[fixture.name]
                     self._apply_dimmer_block(fixture_map, dimmer_block, current_time,
                                             fixture_index, total_fixtures)
 
@@ -654,9 +673,9 @@ class DMXManager:
                             logger.debug("=== END COLOUR WASH DEBUG ===")
 
                 for fixture in colour_fixtures:
-                    if fixture.name not in self.fixture_maps:
+                    fixture_map = channel_map_of(self.fixture_maps, fixture)
+                    if fixture_map is None:
                         continue
-                    fixture_map = self.fixture_maps[fixture.name]
                     self._apply_colour_block(fixture_map, colour_block, current_time)
 
             # Apply movement block to its resolved fixtures
@@ -675,18 +694,18 @@ class DMXManager:
                           f"phase_degrees={movement_block.phase_offset_degrees}")
 
                 for fixture_index, fixture in enumerate(sorted_movement_fixtures):
-                    if fixture.name not in self.fixture_maps:
+                    fixture_map = channel_map_of(self.fixture_maps, fixture)
+                    if fixture_map is None:
                         continue
-                    fixture_map = self.fixture_maps[fixture.name]
                     self._apply_movement_block(fixture_map, movement_block, current_time,
                                                fixture_index, total_movement_fixtures)
 
             # Apply special block to its resolved fixtures
             if special_block and special_fixtures:
                 for fixture in special_fixtures:
-                    if fixture.name not in self.fixture_maps:
+                    fixture_map = channel_map_of(self.fixture_maps, fixture)
+                    if fixture_map is None:
                         continue
-                    fixture_map = self.fixture_maps[fixture.name]
                     self._apply_special_block(fixture_map, special_block, current_time)
 
     def _apply_dimmer_block(self, fixture_map: FixtureChannelMap, block: DimmerBlock, current_time: float,

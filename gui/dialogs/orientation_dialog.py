@@ -2240,13 +2240,21 @@ class OrientationPanel(QWidget):
 
         layout.addWidget(group_defaults_group)
 
+    def _config_fixture(self, fx):
+        """The config's Fixture behind a selected item: the one it
+        carries, else (bare adapters) looked up by name."""
+        fixture = getattr(fx, "fixture", None)
+        if fixture is not None:
+            return fixture
+        name = getattr(fx, "fixture_name", None) or getattr(fx, "name", None)
+        return next((f for f in getattr(self.config, "fixtures", [])
+                     if name and f.name == name), None)
+
     def _load_invert_flags(self) -> None:
         """Show the selection's invert flags; fixtures that disagree
         show as partially checked, and a click then ticks it for all."""
-        names = {getattr(fx, "fixture_name", getattr(fx, "name", None))
-                 for fx in self.fixtures}
-        selected = [f for f in getattr(self.config, "fixtures", [])
-                    if f.name in names]
+        selected = [cf for cf in map(self._config_fixture, self.fixtures)
+                    if cf is not None]
         for flag, box in (("invert_pan", self.invert_pan_checkbox),
                           ("invert_tilt", self.invert_tilt_checkbox)):
             states = {bool(getattr(f, flag, False)) for f in selected}
@@ -2300,14 +2308,9 @@ class OrientationPanel(QWidget):
         for fx in fixtures:
             group_name = getattr(fx, "group", None)
             if not group_name and self.config is not None:
-                fx_name = getattr(fx, "fixture_name", None) or getattr(fx, "name", None)
-                if fx_name:
-                    cf = next(
-                        (cf for cf in self.config.fixtures if cf.name == fx_name),
-                        None,
-                    )
-                    if cf is not None and cf.groups:
-                        group_name = cf.groups[0]
+                cf = self._config_fixture(fx)
+                if cf is not None and cf.groups:
+                    group_name = cf.groups[0]
             if group_name:
                 groups.add(group_name)
 
