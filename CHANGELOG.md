@@ -461,6 +461,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the fixture was moved on the Stage tab afterwards. It moves along now,
   without starting over.
 
+- **SOLO works.** The S button of a lane was saved but nothing listened to
+  it. Now only the soloed lanes play, in playback, in the rendered video and
+  in the QLC+ export, where the other lanes arrive as muted tracks. A lane
+  with both M and S pressed stays silent. Check your songs for an S that was
+  left on: it takes effect now. Exports of projects without a soloed lane do
+  not change (5 of 5 demo rigs and 5 of 5 demo shows are identical).
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

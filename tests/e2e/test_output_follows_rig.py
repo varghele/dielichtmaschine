@@ -857,3 +857,30 @@ class TestLiveEffectsFollow:
 
 def _slot_fixtures(slot):
     return {id(f) for lane in slot.lanes for f in lane[0]}
+
+
+def test_solo_silences_the_other_lanes_while_playing(rig, wire):
+    """#37: S on a lane header, also while the song runs."""
+    config = make_config([par("P1", 1), par("X1", 101, group="Other")])
+    lanes = config.songs["Song"].timeline_data.lanes
+    lanes.append(LightLane(name="Second", fixture_targets=["Other"],
+                           light_blocks=lanes[0].light_blocks))
+    open_config(rig, config)
+    goto_tab(rig, TAB_SHOWS)
+    first, second = rig.shows_tab.lane_widgets
+    play(rig)
+
+    def lit():
+        """The lanes on the wire (the idle floor is not LEVEL)."""
+        wire.held.clear()
+        assert settle(wire)
+        return {lane for lane, address in ((1, 1), (2, 101))
+                if LEVEL in (wire.value(address + ch) for ch in range(6))}
+    assert lit() == {1, 2}
+    second.solo_button.click()
+    assert lit() == {2}
+    second.mute_button.click()
+    assert lit() == set()
+    second.mute_button.click()
+    second.solo_button.click()
+    assert lit() == {1, 2}

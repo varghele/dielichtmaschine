@@ -1307,6 +1307,15 @@ def retarget_spot(light_blocks, old_name: str, new_name: str) -> None:
                 block.target_spot_name = new_name
 
 
+def audible_lanes(lanes) -> list:
+    """The lanes that drive fixtures: every lane that is not muted, or
+    only the soloed ones once a lane is soloed. MUTE wins over SOLO."""
+    lanes = list(lanes)
+    solo = any(lane.solo for lane in lanes)
+    return [lane for lane in lanes
+            if not lane.muted and (lane.solo or not solo)]
+
+
 @dataclass
 class LightLane:
     """Represents a lane controlling fixture targets on the timeline"""

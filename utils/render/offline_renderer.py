@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Callable, Any
 import moderngl
 import glm
 
-from config.models import Configuration, Song
+from config.models import Configuration, Song, audible_lanes
 from utils import user_warnings
 from utils.audio_bundle import resolve_audio_file
 from utils.target_resolver import resolve_targets_unique
@@ -368,9 +368,7 @@ class OfflineRenderer:
         self._light_lanes = []
 
         if self.show.timeline_data:
-            for lane in self.show.timeline_data.lanes:
-                if lane.muted:
-                    continue
+            for lane in audible_lanes(self.show.timeline_data.lanes):
                 targets = getattr(lane, 'fixture_targets', [])
                 if not targets and hasattr(lane, 'fixture_group') and lane.fixture_group:
                     targets = [lane.fixture_group]

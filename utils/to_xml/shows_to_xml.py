@@ -1,6 +1,6 @@
 import logging
 import xml.etree.ElementTree as ET
-from config.models import Configuration, primary_group_name
+from config.models import Configuration, audible_lanes, primary_group_name
 from utils import user_warnings
 
 logger = logging.getLogger(__name__)
@@ -87,6 +87,7 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
     track_id = 0
     fixture_start_id = 0
 
+    audible = {id(lane) for lane in audible_lanes(show.timeline_data.lanes)}
     for lane_idx, lane in enumerate(show.timeline_data.lanes):
         # Debug: Lane info
         logger.debug(f"  Lane {lane_idx}: '{lane.name}'")
@@ -154,7 +155,7 @@ def create_tracks_from_timeline(show_function, engine, show, config, fixture_id_
             track.set("ID", str(track_id))
             track.set("Name", lane_display_name.upper())
             track.set("SceneID", str(function_id_counter))
-            track.set("isMute", "1" if lane.muted else "0")
+            track.set("isMute", "0" if id(lane) in audible else "1")
 
             # Create Scene
             scene = ET.SubElement(engine, "Function")

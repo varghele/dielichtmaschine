@@ -66,6 +66,32 @@ class TestOfflineRendererInit:
         assert renderer._cancelled is True
 
 
+@pytest.mark.parametrize("muted, solo, heard", [
+    ("", "", "AB"), ("A", "", "B"), ("", "A", "A"), ("", "AB", "AB"),
+    ("A", "A", ""), ("B", "A", "A"),
+])
+def test_mute_and_solo_pick_the_lanes_of_the_video(muted, solo, heard):
+    """#37, review 2026-12: one rule for playback, export and video."""
+    from config.models import (
+        Configuration, Fixture, FixtureGroup, LightLane, Song, TimelineData)
+    from utils.render.offline_renderer import OfflineRenderer
+    fixtures = [Fixture(universe=1, address=1 + i, manufacturer="M",
+                        model="X", name=name, groups=[name],
+                        current_mode="", type="PAR", available_modes=[])
+                for i, name in enumerate("AB")]
+    renderer = OfflineRenderer.__new__(OfflineRenderer)
+    renderer.config = Configuration(
+        fixtures=fixtures,
+        groups={f.name: FixtureGroup(f.name, [f]) for f in fixtures})
+    renderer.fixture_definitions = {}
+    renderer.show = Song(name="S", timeline_data=TimelineData(lanes=[
+        LightLane(name=n, fixture_targets=[n], muted=n in muted,
+                  solo=n in solo) for n in "AB"]))
+    renderer._init_dmx(None)
+    assert "".join(lane.name for _k, lane, _f in renderer._light_lanes
+                   ) == heard
+
+
 class TestRenderModuleImports:
     """Verify all render module components can be imported."""
 

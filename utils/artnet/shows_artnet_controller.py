@@ -8,7 +8,7 @@ import threading
 from PyQt6.QtCore import QObject
 from typing import Optional, Dict, Tuple, List, Callable
 
-from config.models import Configuration
+from config.models import Configuration, audible_lanes
 from utils.target_resolver import resolve_targets_unique
 from .arbiter import Frame, IDLE_VISIBLE, OutputArbiter
 from .dmx_manager import DMXManager, rig_fingerprint
@@ -400,10 +400,7 @@ class ShowsArtNetController(QObject):
         if current_time is None:
             current_time = self.current_time
         driving = set()
-        for lane in tuple(self.light_lanes):
-            if lane.muted:
-                continue
-
+        for lane in audible_lanes(self.light_lanes):
             resolved_fixtures, _ = self._get_resolved_fixtures_cached(lane)
             if not resolved_fixtures:
                 continue
@@ -456,7 +453,7 @@ class ShowsArtNetController(QObject):
                         self.dmx_manager.block_ended(lane_key, sublane_type)
                     self.active_block_ids[lane_key][sublane_type] = currently_active[sublane_type]
 
-        # A lane that was removed, muted or lost its fixtures lets go at
+        # A lane that was removed, muted, soloed away or lost its fixtures lets go at
         # once; nothing above would ever end its running blocks.
         for lane_key in self.active_block_ids.keys() - driving:
             for sublane_type in self.active_block_ids.pop(lane_key):
