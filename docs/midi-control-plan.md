@@ -1,6 +1,7 @@
 # MIDI control of the Live tab
 
-Status: design decided 2026-12-23, not built yet. First board: AKAI
+Status: built 2026-12-23 on `v1.9-midi-control`, not tried on a real board
+yet (list at the end). First board: AKAI
 Professional APC mini mk2 (the user owns one). Clickable sketch:
 https://claude.ai/artifact/5qWNQn1MUixnx9vcrq4hQx (private to the user).
 
@@ -60,6 +61,16 @@ drawing and the board both render that result, so they cannot disagree.
 - SHIFT stays unassigned until checked on the board: it may switch the
   board's own modes.
 
+## As built
+
+- With several controls selected, a click on a function fills them from that
+  function on. This replaces the FILL button of the sketch.
+- Free track buttons get PAGE 1 to 3 in the default layout.
+- UNDO has its own history: the Edit menu's belongs to the timeline song.
+- While ASSIGN is on and the tab is open, the board does not work the rig.
+- `port:<name>` is the key of a board without a drawing.
+- Boards and what is known of them: `docs/midi-boards.md`.
+
 ## Parts
 
 1. Runtime: python-rtmidi, ports opened by name, re-plug detection,
@@ -73,4 +84,5 @@ drawing and the board both render that result, so they cannot disagree.
 7. Boards without a drawing: a plain list, press a key to assign it.
 
 To check on the real board: colours, brightness of dim pads next to full
-ones, fader takeover, re-plug during use, SHIFT.
+ones, that a pad stops blinking, the fader positions at connect, fader
+takeover, re-plug during use, SHIFT, and the port name on Windows.

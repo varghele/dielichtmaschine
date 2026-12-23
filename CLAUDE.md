@@ -109,8 +109,9 @@ timeline ergonomics** on branch `v1.7-timeline-ergonomics` (edge fades,
 crossfade on overlap, 16-bit pan/tilt, yoke export parity, undo of
 dialogs); v1.5.6 is merged into it (notes at the end of
 `docs/timeline-ramps-plan.md`). Open before `main`: the Hero Spot 60
-hardware tests. **Next: MIDI control of the Live tab**
-(`docs/midi-control-plan.md`, decided with the user). v1.6 stage
+hardware tests. **MIDI control of the Live tab is built** on branch
+`v1.9-midi-control` (from v1.7; `docs/midi-control-plan.md`), to be checked
+on the user's APC mini mk2. v1.6 stage
 refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
@@ -286,6 +287,12 @@ misreporting state, so a green suite does not mean a working surface.
 - LTC: `MainWindow.ltc_service()` / `arm_ltc_chase()` own policy; the
   STOP button goes through `_on_stop_clicked` (operator stop disarms),
   runner stops bypass it; NO_SIGNAL never stops the show.
+- MIDI boards: `utils/midi/` (Qt-free but `runtime.py`), `gui/midi/` and the
+  MIDI tab. `gui/midi/controller.py` runs without the tab. A board is one
+  JSON file (`resources/midi_boards/README.md`); a new one needs no code.
+  Tests never see real ports (`tests/conftest.py`), use
+  `tests/midi_fakes.FakePorts`. `utils/midi_utils.py` and
+  `config.midi_input_devices` are something else: QLC+ export profiles.
 - The visualizer feed is off by default; the viewer's ArtNet listener
   locks each universe to one source (loopback mirror wins).
 

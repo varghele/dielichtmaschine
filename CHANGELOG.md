@@ -13,6 +13,29 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Added
 
+- **MIDI boards control the Live tab.** A new MIDI tab next to LIVE and AUTO
+  shows a drawing of the board. ASSIGN: pick a key, pad or fader in the
+  drawing (or press it on the board), then what it does: select and flash
+  groups, colours, positions, shapes, intensity FX, effects, scenes, fade
+  times, submasters, grandmaster, DBO, strobe, tempo tap, GO. Drag over
+  several pads to fill them in one go, drag a function onto a pad, UNDO.
+  PLAY: the drawing works like the board. Pads have three pages. A default
+  layout is filled from the groups of the project, and changes are saved in
+  the project. A layout can be made without the board being connected.
+  The board lights up as the Live tab stands (assigned pads dim in their
+  colour, active ones full, queued ones blinking), also after changes with
+  the mouse. Faders without a motor take over once they pass the level, so
+  the light never jumps. Boards are found when plugged in, also in the middle
+  of a show, and several work at once.
+- **Drawings for 39 MIDI boards**, among them every physical MIDI board QLC+
+  5.3 has a profile for: AKAI APC mini (both), APC20, APC40 (both), APC64,
+  LPD8 mk2, MIDImix; Novation Launchpads and Launch Controls; Behringer
+  X-Touch family, BCF2000, BCR2000, LC2412; KORG nano series; ADJ, Elation,
+  M-VAVE, PMJ, Showtec, Worlde, Zoom (`docs/midi-boards.md`). They follow
+  the makers' documents and QLC+'s profiles; none was tried on the board
+  itself yet. A board without a drawing works too: its controls appear as
+  they are used. New dependency: `python-rtmidi`.
+
 - **Yoke parity census for developers.** `scripts/yoke_parity_census.py`
   compares the exported pan/tilt of every mover with a real yoke (coarse and
   fine) with what native show playback puts on the wire, at every export sample

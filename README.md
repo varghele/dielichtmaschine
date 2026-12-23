@@ -17,6 +17,7 @@
 - **Plays natively over ArtNet** - the same 44 Hz DMX output that feeds the preview drives a real rig directly from the timeline, no external runtime required.
 - **Chases SMPTE timecode** - feed LTC into any audio input, arm the chase, and songs fire when the incoming timecode reaches their start time; the playhead follows the signal, freewheels through dropouts, and re-locks. 24/25/30 and 29.97 drop-frame detected automatically.
 - **Busks on top of the show** - the Live tab layers colour swatches, submasters, effects, movement and position palettes over whatever is playing, with per-control release, grandmaster and DBO - all merged into the same ArtNet output.
+- **Plays from a MIDI board** - pick your board (AKAI APC, Launchpad, X-Touch, nanoKONTROL and more), click a pad in its drawing and choose what it does on the Live tab. The pads light up in the colours of the show.
 - **Generates shows from audio** - point it at an audio file + your song structure; it picks lighting rudiments per fixture group based on energy, vocal presence, and spectral contrast. Output is regular timeline blocks you can edit.
 - **Runs unscripted (experimental)** - Auto Mode listens to live audio (mic / interface / loopback) and drives DMX in real time. For rehearsal jams, busking, or the parts of the set you haven't authored yet.
 - **Says what it worked around** - Help > Warnings collects what an export or load had to skip (structured, copyable); Help > Diagnostics produces a one-block bug report.
