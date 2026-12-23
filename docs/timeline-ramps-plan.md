@@ -1354,3 +1354,7 @@ directory shows ZERO pixel difference.
   - The yoke census uses the exporter's exact sample times and is exact on
     every row. Each function that changed in the 5 demo rigs and 5 demo
     shows traces to a change named for v1.5.6 or v1.7.
+- 2026-12-23: **the v1.5.6 release (`ff0f635`) merged.** Shutters: both
+  step builders write a constant "shutter" part, and a track with such a
+  shutter does not fade from 0 on its first step (`_dark_start_ok`),
+  because the fade would sweep through the strobe speeds.

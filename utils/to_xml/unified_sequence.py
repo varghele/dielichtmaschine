@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
+from utils.shutter import shutter_values_to_export
 from utils.to_xml.sequence_loop import MIN_STEP_DURATION_MS, find_loop
 from utils.to_xml.step_compaction import compact_step_values
 from utils.to_xml.step_fades import collapse_linear_runs
@@ -946,14 +947,19 @@ def _fixture_parts(
     segment_factors=_DERIVE, movement_values=_DERIVE,
 ) -> Tuple[Dict[str, List[Tuple[int, Any]]], Optional[List[float]]]:
     """One fixture's channel writes at ``time_s``, by sublane part:
-    ``{"movement" | "dimmer" | "colour" | "special": [(channel, value)]}``
+    ``{"movement" | "dimmer" | "shutter" | "colour" | "special":
+    [(channel, value)]}``
     in the order build_unified_step serializes them, plus the pixel-bar
     segment factors the colour part used.
 
     ``segment_factors`` / ``movement_values`` override what the dimmer
     and movement blocks would give (the blended export path folds them
     across layers first, like the native renderer)."""
-    parts = {"movement": [], "dimmer": [], "colour": [], "special": []}
+    # Shutter: left out it is 0, and that is closed on many heads.
+    parts = {"movement": [], "dimmer": [],
+             "shutter": list(shutter_values_to_export(
+                 fixture_def, fixture.current_mode).items()),
+             "colour": [], "special": []}
 
     # Sample all effect types at this time
     # Use global_fixture_idx and total_fixtures_for_effects for cross-group effects
@@ -1155,7 +1161,7 @@ def _fixture_parts(
     return parts, segment_factors
 
 
-_PART_ORDER = ("movement", "dimmer", "colour", "special")
+_PART_ORDER = ("movement", "dimmer", "shutter", "colour", "special")
 
 
 def _new_step(step_idx: int, hold_ms: int) -> ET.Element:
@@ -1879,6 +1885,8 @@ def build_blended_step(
         channel_values = (
             [f"{ch},{v}" for ch, v in movement_pairs]
             + [f"{ch},{v}" for ch, v in dimmer.items()]
+            + [f"{ch},{v}" for ch, v in shutter_values_to_export(
+                fixture_def, fixture.current_mode).items()]
             + [f"{ch},{v}" for ch, v in colour.items()]
             + [f"{ch},{v}" for ch, v in special_pairs])
         if channel_values:
@@ -1897,6 +1905,8 @@ def _dark_start_ok(fixtures, fixture_definitions) -> bool:
             f"{fixture.manufacturer}_{fixture.model}")
         if not fixture_def:
             continue
+        if shutter_values_to_export(fixture_def, fixture.current_mode):
+            return False    # it would sweep through the strobe speeds
         channels_dict = get_channels_by_property(
             fixture_def, fixture.current_mode, _ALL_PRESETS)
         for preset, channels in (channels_dict or {}).items():

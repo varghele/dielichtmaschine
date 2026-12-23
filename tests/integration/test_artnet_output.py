@@ -14,6 +14,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 from config.models import (
+    LightBlock, LightLane,
     Configuration, DimmerBlock, Fixture, FixtureGroup, FixtureMode,
     Universe,
 )
@@ -81,8 +82,10 @@ class TestArtNetOutput:
         ctrl, sender = controller
         block = DimmerBlock(start_time=0.0, end_time=10.0, intensity=128,
                             effect_type="static")
-        ctrl.dmx_manager.block_started(
-            "lane", list(ctrl.config.fixtures), block, "dimmer", 0.0)
+        ctrl.set_light_lanes([LightLane(
+            "lane", [next(iter(ctrl.config.groups))],
+            light_blocks=[LightBlock(0.0, 10.0, "bars.static",
+                                     dimmer_blocks=[block])])])
         ctrl.enable_output()
         ctrl.arbiter.stop(blackout=False)     # drive ticks manually
         ctrl.start_playback()
@@ -95,8 +98,10 @@ class TestArtNetOutput:
         ctrl, sender = controller
         block = DimmerBlock(start_time=0.0, end_time=10.0, intensity=128,
                             effect_type="static")
-        ctrl.dmx_manager.block_started(
-            "lane", list(ctrl.config.fixtures), block, "dimmer", 0.0)
+        ctrl.set_light_lanes([LightLane(
+            "lane", [next(iter(ctrl.config.groups))],
+            light_blocks=[LightBlock(0.0, 10.0, "bars.static",
+                                     dimmer_blocks=[block])])])
         ctrl.enable_output()
         ctrl.arbiter.stop(blackout=False)
         ctrl.start_playback()

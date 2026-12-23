@@ -103,19 +103,15 @@ December 2026; Windows is covered by CI).
 
 ## Current state (update when it changes)
 
-As of 2026-12-23: **v1.5.5 is the latest release** (tag `v1.5.5` at
-`aa18bbe`, 2026-10-13, published as Latest). v1.5.0 was skipped: its
-alpha shipped 2026-07-27, the final never did, and 1.5.5 carries the
-1.5 work plus the hardening. **In progress: v1.5.6 housekeeping** on
-branch `v1.5.6-housekeeping` (ROADMAP v1.5.6): cleanup, the 63 bugs of
-`docs/code-review-2026-12-plan.md` and the design guide are done; what is
-left are user decisions, desk checks and the win32 goldens. **Also in
-progress: v1.7 timeline ramps** on branch `v1.7-timeline-ergonomics`
-(edge fades, crossfade on overlap, native playback, `.qxw` export and
-Shows-tab editing, yoke export parity). v1.5.6 (`0d675a4`) is merged into
-it since 2026-12-23 (notes at the end of `docs/timeline-ramps-plan.md`).
-Neither is merged to `main`: merge v1.5.6 first, then v1.7. Next feature milestone otherwise: **v1.6 stage
-refinement**, a new branch off `main`. The rig-blocked checks (bench pre-flight, INVERT DMX, the
+As of 2026-12-23: **v1.5.6 is the latest release** (tag `v1.5.6` at
+`ff0f635`, 2026-12-23, published as Latest). **In progress: v1.7
+timeline ergonomics** on branch `v1.7-timeline-ergonomics` (edge fades,
+crossfade on overlap, 16-bit pan/tilt, yoke export parity, undo of
+dialogs); v1.5.6 is merged into it (notes at the end of
+`docs/timeline-ramps-plan.md`). Open before `main`: the Hero Spot 60
+hardware tests. **Next: MIDI control of the Live tab**
+(`docs/midi-control-plan.md`, decided with the user). v1.6 stage
+refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
@@ -150,6 +146,10 @@ misreporting state, so a green suite does not mean a working surface.
 - Anything that destroys a MainWindow without closing it must call
   `MainWindow.wait_for_background_workers()` first (the autosave
   QThread abort of the 1.5.5 release run).
+- `tests/desk` plays the exports in the real QLC+ 4 and 5 and drives the real
+  window on a virtual screen, sandboxed (tests/README.md "Desk tests").
+  Run it with `-n 7` after changes to the export, the output or the 3D
+  views; it finds what the offscreen tests stub out.
 - GL tests: the Windows OFFSCREEN platform never initialises a
   QOpenGLWidget (`isValid()` False), so skip on that, not on
   `context() is None`; the Windows desk has a real standalone moderngl
@@ -280,6 +280,9 @@ misreporting state, so a green suite does not mean a working surface.
 - Timeline edits during playback: one
   `utils/timeline_edit_lock.TIMELINE_EDIT_LOCK`; never take the
   controller's `_render_lock` inside it.
+- Shutters: 255 is NOT always open and 0 is often closed. Take the value
+  from `utils/shutter.py` (native: `FixtureChannelMap.shutter_open`,
+  export: `shutter_values_to_export`), never write 255 yourself.
 - LTC: `MainWindow.ltc_service()` / `arm_ltc_chase()` own policy; the
   STOP button goes through `_on_stop_clicked` (operator stop disarms),
   runner stops bypass it; NO_SIGNAL never stops the show.

@@ -197,6 +197,22 @@ machine; `tests/unit/test_gl_hidpi.py` pins it without a GL context.
 
 ---
 
+## 6. moderngl opens `libGL.so`, which most Linux computers lack
+
+**Symptom:** black 3D views, FPS 0, and "libGL.so: cannot open shared
+object file" in the log, although OpenGL works in every other program.
+
+**Why:** moderngl 5.12 loads `libEGL.so` and `libGL.so` by the names of
+the developer packages. A normal installation only has `libEGL.so.1` and
+`libGL.so.1`.
+
+**How to apply:** call `visualizer/renderer/gl_loader.prepare_moderngl()`
+before `moderngl.create_context(standalone=False)`. Standalone contexts
+go through glcontext and are not affected, so the headless tests never
+see it; `tests/desk/test_real_window.py` does.
+
+---
+
 ## Adding new entries
 
 If you spend more than 20 minutes diagnosing a GL or moderngl issue

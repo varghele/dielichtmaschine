@@ -239,6 +239,14 @@ A cleanup release on `v1.5.6-housekeeping`, cut from `main` at `418c140` on 2026
 - [x] **Repo leftovers.** Delete the merged remote branches `origin/v1.5-focus-morphing` and `origin/v1.5.5-hardening`; condense the CLAUDE.md dated history and move finished plan docs to `docs/archive/`. Done so far (2026-11-21): both remote branches deleted (0 commits not on `main`); CLAUDE.md condensed from 837 to 287 lines (current state + subsystem facts and traps, the full log is `git show 8ed6258:CLAUDE.md`). Plan docs (2026-11-21): the nine finished plans (rebranding, shell pass, North Star screens, setlist, timeline v3 + styling review, position presets, live tab, live output) moved to `docs/archive/` with an index README, every `docs/<plan>.md` reference rewritten; the six still referenced as authority or with open items stay in `docs/`.
 - [ ] **Code review 2026-12.** 63 reproduced bugs (20 high, 34 medium, 9 low) and 18 UI consistency findings, then a living design guide. Done so far (2026-12-23): the 20 high ones, and the six behaviours the user decided on (OUTPUT after opening a project, undriven fixtures during a song, undo on a locked song and of a lane removal, the Structure tab under an armed chase, deleted universes); the design guide is written (`docs/design/GUIDE.md`) with the shared code it rests on (`gui/ui_metrics.py`, `gui/dialog_buttons.py`, `gui/group_palette.py`). The guide is enforced (`tests/unit/test_guide_lint.py`, the clipped-button sweep in `tests/visual/test_720p_layout.py`, `test_720p_german.py` and `test_german_dialogs.py`), and the layout defects at 1280x720 and in German are fixed. Open: the guide's list "Not there yet". The status log has the rest. Plan, findings and status log: `docs/code-review-2026-12-plan.md`.
 
+**Release:**
+
+- [x] Changelog section `[1.5.6]` in short form (the long one is in `CHANGELOG.md` at `281f9a2`), version and brand assets.
+- [x] **Desk tests: the real QLC+ and the real window, unattended** (asked for 2026-12-23). Done: `tests/desk` plays the five demo shows and a long strobe in QLC+ 4.14.3 and 5.3.1 and compares every ArtNet frame with the app's own output, and drives the real window with mouse clicks and real OpenGL on a virtual screen, both in a sandbox without network. Found on the first run and fixed: exported shutters stayed closed, native output strobed fixtures that are open at 0 (`utils/shutter.py`, `tests/unit/test_shutter.py`), and black 3D views on Linux without developer packages (`visualizer/renderer/gl_loader.py`, `tests/unit/test_gl_loader.py`).
+- [x] Trial run of the Release Build workflow on the branch. Done 2026-12-23 at `87dcce6`; the packaged Linux app was driven on a virtual screen, 3D view included, and the user gave the go-ahead (QLC+ playback is covered by `tests/desk`).
+- [x] Merge to `main` (`--no-ff`), tag `v1.5.6`, push (2026-12-23).
+- [x] Publish the release, then merge `main` into `v1.7-timeline-ergonomics` (2026-12-23).
+
 ---
 
 ## v1.6 - Stage refinement
@@ -423,6 +431,6 @@ These come up periodically and the answer is "not yet, but not no":
 
 ## How to follow along
 
-- The current working branch is `v1.5.5-hardening` (cut from `v1.5-focus-morphing`, which carries the prepped, untagged v1.5.0). Milestone branches merge to `main` with `--no-ff` at tag time; `main` itself only receives merges and release chores.
+- The current working branches are `v1.5.6-housekeeping` (being released) and `v1.7-timeline-ergonomics`. Milestone branches merge to `main` with `--no-ff` at tag time; `main` itself only receives merges and release chores.
 - Issues and progress live on GitHub (link in README once the repo is published).
 - The theory notes in `docs/` (`autofuture.md`, `theory-algorithmic-show-generation.md`) are the working backlog: they're more detailed than this roadmap and update faster.

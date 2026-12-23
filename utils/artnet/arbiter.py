@@ -228,7 +228,8 @@ def render_visible_floor(fixture_maps) -> Frame:
         _write(fixture_map, fixture_map.green_channels, _VISIBLE_FULL)
         _write(fixture_map, fixture_map.blue_channels, _VISIBLE_FULL)
         _write(fixture_map, fixture_map.white_channels, _VISIBLE_FULL)
-        _write(fixture_map, fixture_map.strobe_channels, _VISIBLE_FULL)
+        for offset, value in fixture_map.shutter_open.items():
+            _write(fixture_map, [offset], value)
         _write(fixture_map, fixture_map.color_wheel_channels,
                _VISIBLE_WHEEL_OPEN)
         for attr in ("pan_channels", "tilt_channels",

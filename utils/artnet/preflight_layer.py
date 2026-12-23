@@ -228,7 +228,8 @@ class PreflightRigLayer:
             """Full intensity in the given colour + open shutter."""
             _write(fixture_map, fixture_map.dimmer_channels, 255)
             _write_colour(fixture_map, red, green, blue)
-            _write(fixture_map, fixture_map.strobe_channels, 255)
+            for offset, value in fixture_map.shutter_open.items():
+                _write(fixture_map, [offset], value)
 
         def _aim(fixture, fixture_map, target) -> None:
             """The busk layer's aim path: orientation from the primary

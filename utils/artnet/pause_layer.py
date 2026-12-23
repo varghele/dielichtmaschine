@@ -184,5 +184,6 @@ class PauseLookLayer:
                 or fixture_map.blue_channels):
             write(fixture_map, fixture_map.color_wheel_channels,
                   rgb_to_color_wheel(red, green, blue))
-        shutter = 0 if level <= 0 and rgb == (0, 0, 0) else 255
-        write(fixture_map, fixture_map.strobe_channels, shutter)
+        dark = level <= 0 and rgb == (0, 0, 0)
+        for offset, value in fixture_map.shutter_open.items():
+            write(fixture_map, [offset], 0 if dark else value)
