@@ -25,8 +25,8 @@ import weakref
 from utils import timeline_edit_lock, user_warnings
 
 from .arbiter import OutputArbiter
-from .output_process import FRAME_BYTES, LIVE_FIELDS, FrameBoard, run
-from .sender import ArtNetSender
+from .output_process import (
+    FRAME_BYTES, LIVE_FIELDS, FrameBoard, open_sender, run)
 from .shows_artnet_controller import SLOT_OWNER, ShowsArtNetController
 
 logger = logging.getLogger(__name__)
@@ -49,15 +49,21 @@ class OutputProcess:
         self._connection, theirs = spawn.Pipe()
         shared = spawn.RawArray("c", FRAME_BYTES)
         self.board = FrameBoard(shared)
-        self.process = spawn.Process(
-            target=run, args=(theirs, shared, options),
-            name="LichtmaschineOutput", daemon=True)
-        self.process.start()
-        theirs.close()
+        self.process = self._start(spawn, theirs, shared, options)
+        self.broken = False
         self._waiting = queue.SimpleQueue()
         self._writer = threading.Thread(target=self._write, daemon=True,
                                         name="OutputProcessWriter")
         self._writer.start()
+
+    @staticmethod
+    def _start(spawn, theirs, shared, options):
+        process = spawn.Process(
+            target=run, args=(theirs, shared, options),
+            name="LichtmaschineOutput", daemon=True)
+        process.start()
+        theirs.close()
+        return process
 
     def _write(self) -> None:
         while (data := self._waiting.get()) is not None:
@@ -72,12 +78,19 @@ class OutputProcess:
     def alive(self) -> bool:
         return self.process.is_alive()
 
+    def wait(self, seconds: float) -> bool:
+        """Until there is an answer; False if there is none or no process."""
+        try:
+            return self._connection.poll(max(0.0, seconds))
+        except (EOFError, OSError):
+            return False
+
     def received(self):
         try:
             while self._connection.poll(0):
                 yield self._connection.recv()
         except (EOFError, OSError):
-            return
+            self.broken = True
 
     def wait_for(self, kind: str, seconds: float = 60.0):
         """The next answer of this kind (checks and tests)."""
@@ -177,13 +190,14 @@ class RemoteOutputArbiter(OutputArbiter):
         self._sent = {}             # what -> the bytes sent last
         self._player = self._live_state = None
         self._binders, self._timer = (), None
+        self._asked = self._acked = 0
         self._counter = self._slow_at = self._edits = 0
         self._remote_frames = 0
         self._marks = {}
         self.tick_ms = []           # for measurements, newest last
         self.restarts = 0
         self._config_provider, self._port = config_provider, port
-        super().__init__(config, sender=ArtNetSender(target_ip, port))
+        super().__init__(config, sender=open_sender(target_ip, port))
         self._told["set_target_ip"] = (target_ip,)
         self._told["set_universe_mapping"] = (dict(self._universe_mapping),)
         self._told["set_dark_universes"] = (set(self._dark),)
@@ -218,6 +232,22 @@ class RemoteOutputArbiter(OutputArbiter):
     def tell(self, kind, *arguments) -> None:
         if self._link is not None:
             self._link.send(kind, *arguments)
+
+    def _settle(self, seconds: float = 0.25) -> bool:
+        """Wait until the process has done what it was told: a frame at most.
+        After a change of who sends where, no older frame may follow."""
+        if self._link is None:
+            return False
+        self._asked += 1
+        self._link.send("ack", self._asked)
+        end = time.monotonic() + seconds
+        while self._acked < self._asked and time.monotonic() < end:
+            if self._link.broken \
+                    or not self._link.wait(end - time.monotonic()):
+                break
+            for message in self._link.received():
+                self._answer(*message)
+        return self._acked >= self._asked
 
     def _tell_if_new(self, kind, *arguments) -> bool:
         data = pickle.dumps(arguments, 5)
@@ -276,6 +306,8 @@ class RemoteOutputArbiter(OutputArbiter):
         if kind == "warning":
             user_warnings.warn(values[0], category=values[1],
                                once_key="process:" + values[0])
+        elif kind == "ack":
+            self._acked = values[0]
         elif kind == "mark":
             self._marks[values[0]] = values[1]
 
@@ -340,6 +372,7 @@ class RemoteOutputArbiter(OutputArbiter):
         there = needed and not here
         if self._there and not there:
             self.tell("run", False, not needed)
+            self._settle()
         if self._loop_here and not here:
             owners = set(self._loop_owners)
             super().stop(blackout=not needed)
@@ -370,8 +403,10 @@ class RemoteOutputArbiter(OutputArbiter):
         if self._loop_here:
             super().stop(blackout)
         self._loop_owners = set()
-        self._there = False
+        was, self._there = self._there, False
         self.tell("run", False, blackout)
+        if was:
+            self._settle()
 
     def shutdown(self) -> None:
         link, self._link = self._link, None
@@ -412,9 +447,12 @@ class RemoteOutputArbiter(OutputArbiter):
             super()._send_blackout(node, viewer)
 
     def _both(self, name, *arguments) -> None:
-        self._told.pop(name, None)      # the order counts
+        new = self._told.pop(name, None) != arguments   # the order counts
         self._told[name] = arguments
-        self.tell("arbiter", name, *arguments)
+        if new:
+            self.tell("arbiter", name, *arguments)
+            if self._there:
+                self._settle()
 
     def set_target_ip(self, ip: str) -> None:
         if ip == self._sender.target_ip:

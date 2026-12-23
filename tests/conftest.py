@@ -12,6 +12,38 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+# A process of its own (utils/artnet/output_process.py) does not see the
+# senders the tests replace. It inherits this: only 127.x gets packets.
+os.environ["LM_ARTNET_LOOPBACK_ONLY"] = "1"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _output_process_as_thread():
+    """LM_OUTPUT_PROCESS=1 pytest ...: the output runs beside the window as
+    it does in its own process, same messages through the same pipe, but as a
+    thread, so that the replaced senders of the tests are used."""
+    from utils.artnet import output_remote
+    if not output_remote.output_process_wanted():
+        yield
+        return
+    import threading
+
+    class AsThread(threading.Thread):
+        exitcode = None
+
+        def kill(self):
+            pass
+
+    def start(_spawn, *arguments):
+        thread = AsThread(target=output_remote.run, args=arguments,
+                          daemon=True)
+        thread.start()
+        return thread
+    real = output_remote.OutputProcess._start
+    output_remote.OutputProcess._start = staticmethod(start)
+    yield
+    output_remote.OutputProcess._start = staticmethod(real)
+
 
 # ---------------------------------------------------------------------------
 # Hermetic fixture library: exclude the machine-local gdtf_fixtures/ folder

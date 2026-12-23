@@ -13,11 +13,15 @@ window ends for whatever reason, the pipe breaks: one blackout, then the end.
 """
 
 import logging
+import os
 import pickle
 import signal
 import struct
+import threading
 import time
 from types import SimpleNamespace
+
+from .sender import ArtNetSender
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +143,22 @@ class CaptureSender:
         pass
 
 
+def open_sender(target_ip: str, port: int):
+    """The sender of the process. With LM_ARTNET_LOOPBACK_ONLY set (tests,
+    measurements) everything that is not for 127.x is dropped: a test cannot
+    replace the socket of another process, so this is what keeps it off the
+    network."""
+    from . import arbiter
+    sender = arbiter.ArtNetSender(target_ip=target_ip, target_port=port)
+    if os.environ.get("LM_ARTNET_LOOPBACK_ONLY") \
+            and type(sender) is ArtNetSender:
+        send = sender.send_dmx
+        sender.send_dmx = lambda universe, values, force=False: \
+            str(sender.target_ip).startswith("127.") \
+            and send(universe, values, force)
+    return sender
+
+
 class OutputCore:
     """Everything the process does, one message or one frame at a time."""
 
@@ -146,7 +166,6 @@ class OutputCore:
                  capture: bool = False, port: int = 6454):
         from config.models import Configuration
         from .arbiter import OutputArbiter
-        from .sender import ArtNetSender
 
         class LoopArbiter(OutputArbiter):
             """Driven by the loop of the process instead of a thread."""
@@ -156,9 +175,9 @@ class OutputCore:
         self._reply, self._board = reply, board
         # Loopback until the window says where the lamps are.
         self.node = CaptureSender() if capture \
-            else ArtNetSender("127.0.0.1", port)
+            else open_sender("127.0.0.1", port)
         self.viewer = CaptureSender() if capture \
-            else ArtNetSender("127.0.0.1", port)
+            else open_sender("127.0.0.1", port)
         self.arbiter = LoopArbiter(None, self.node)
         self.arbiter.set_broadcast_mirror(False, self.viewer)
         self.config = Configuration()
@@ -195,6 +214,18 @@ class OutputCore:
     def on_mark(self, number):
         """Tell when the first frame with everything up to here is out."""
         self._marks.append(number)
+
+    def on_ack(self, number):
+        """Everything up to here is done, and no older frame will follow."""
+        self._reply("ack", number)
+
+    def on_memory(self):
+        """What this process uses, for measurements (Linux): shared pages in
+        part, all of it."""
+        with open("/proc/self/smaps_rollup") as file:
+            kb = {line.split()[0]: int(line.split()[1]) for line in file
+                  if line.startswith(("Pss:", "Rss:"))}
+        self._reply("memory", kb["Pss:"], kb["Rss:"])
 
     def on_rig(self, data: bytes):
         """The project without its songs."""
@@ -391,8 +422,9 @@ def run(connection, shared, options) -> None:
     window sent, sends the frame."""
     from .arbiter import TICK_HZ
     from utils import user_warnings
-    signal.signal(signal.SIGINT, signal.SIG_IGN)    # Ctrl+C: the window's
-    signal.signal(signal.SIGTERM, _ask_to_end)
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT, signal.SIG_IGN)    # Ctrl+C: the window's
+        signal.signal(signal.SIGTERM, _ask_to_end)
     left = [200]        # warnings: a window that hangs must not block us
 
     def reply(*message):

@@ -89,21 +89,20 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     result = {"times": {}, "phases": [], "memory mb": {}}
     times = result["times"]
 
-    def memory(name):
+    def memory(name, arbiter=None):
         with open("/proc/self/status") as file:
             kb = next(int(line.split()[1]) for line in file
                       if line.startswith("VmRSS"))
         result["memory mb"][name] = round(kb / 1024)
-        output = getattr(getattr(window, "_output_arbiter", None), "_link",
-                         None) if name != "empty" else None
-        pids = {"window": "self"}
-        if output is not None:
-            pids["output"] = output.process.pid
-        for what, pid in pids.items():      # shared pages count in part
-            with open(f"/proc/{pid}/smaps_rollup") as file:
-                kb = next(int(line.split()[1]) for line in file
-                          if line.startswith("Pss:"))
-            result["memory mb"][f"{name}, {what} pss"] = round(kb / 1024)
+        with open("/proc/self/smaps_rollup") as file:
+            kb = next(int(line.split()[1]) for line in file
+                      if line.startswith("Pss:"))
+        result["memory mb"][f"{name}, window pss"] = round(kb / 1024)
+        link = getattr(arbiter, "_link", None)
+        if link is not None:
+            link.send("memory")
+            pss, _rss = link.wait_for("memory")
+            result["memory mb"][f"{name}, output pss"] = round(pss / 1024)
 
     def timed(name, work):
         start = time.perf_counter()
@@ -185,6 +184,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         for figures in (ticks, answers, pictures, delays, remote):
             if figures is not None:
                 figures.clear()
+        restarts = getattr(window._output_arbiter, "restarts", 0)
         start, step = time.perf_counter(), 0
         position = shows._get_current_position()
         sampler.active = True
@@ -199,6 +199,8 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         gaps = [1000 * (b - a) for a, b in zip(answers, answers[1:])]
         figures = {"phase": name, "tick": summary(remote or ticks),
                    "edit": summary(delays), "edits": len(delays),
+                   "restarts": getattr(window._output_arbiter, "restarts",
+                                       0) - restarts,
                    "stall": summary(gaps),
                    "fps": round(len(pictures) / took, 1),
                    "picture": summary(pictures),
@@ -312,7 +314,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
               step // 20 % len(TABS)))
     to("fixtures")
     phase("play, groups changed", groups)
-    memory("at the end")
+    memory("at the end", window._output_arbiter)
     from utils import user_warnings
     result["warnings"] = [str(w) for w in user_warnings.get_log().entries()]
     with open(out, "w") as file:
@@ -374,6 +376,8 @@ def show(universes: int, result: dict) -> None:
              *(round(tick[k], 1) for k in ("median", "p95", "worst")),
              round(stall["p95"]), round(stall["worst"]), p["fps"],
              round(p["picture"]["median"], 1), p["song speed"]))
+        if p.get("restarts"):
+            print("    THE OUTPUT PROCESS WAS RESTARTED", p["restarts"])
         if p.get("edits"):
             print("    edits to the wire:", p["edits"], p["edit"])
     for warning in result["warnings"]:

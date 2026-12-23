@@ -18,13 +18,17 @@ from demos.generate_large_rig import SONG, build_large_show
 from timeline.light_lane import LightLane
 from timeline.song_structure import SongStructure
 from utils.artnet.output_process import (
-    FRAME_BYTES, FrameBoard, OutputCore, SongClock)
+    FRAME_BYTES, FrameBoard, OutputCore, SongClock, open_sender)
 from utils.artnet.output_remote import (
-    LaneFeed, RemoteOutputArbiter, RemoteShowsController)
+    LaneFeed, RemoteOutputArbiter, RemoteShowsController,
+    output_process_wanted)
 from utils.fixture_utils import load_fixture_definitions_from_qlc
 from utils.paths import get_project_root
 
 NODE = "127.0.0.2"
+
+pytestmark = pytest.mark.skipif(
+    output_process_wanted(), reason="the process is a thread then (conftest)")
 
 
 @pytest.fixture
@@ -215,6 +219,19 @@ def test_the_process_does_not_load_the_window():
          "run_name='__mp_main__'); print('gui' in sys.modules)"],
         cwd=get_project_root(), capture_output=True, text=True, timeout=60)
     assert done.stdout.strip() == "False", done.stderr
+
+
+def test_measurements_and_tests_stay_off_the_network(monkeypatch):
+    sent = []
+    monkeypatch.setattr("utils.artnet.sender.ArtNetSender.send_dmx",
+                        lambda self, *_: sent.append(self.target_ip) or True)
+    sender = open_sender("255.255.255.255", 6454)
+    assert not sender.send_dmx(0, bytes(512), force=True)
+    sender.target_ip = "10.0.0.9"
+    assert not sender.send_dmx(0, bytes(512), force=True)
+    sender.target_ip = NODE
+    assert sender.send_dmx(0, bytes(512), force=True)
+    assert sent == [NODE]
 
 
 def test_moved_lamps_do_not_restart_anything():
