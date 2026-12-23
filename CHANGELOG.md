@@ -69,6 +69,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   as no more than 25 pass in a second.
   Fades, crossfades, riffs, the moving preview and the QLC+ export work as
   with the other looks. Existing shows play and export as before.
+- **A pool of texts and pictures.** The colour block dialog saves a text or
+  picture to the pool of the project ("Save to pool..."), takes one from it and
+  deletes it. The pool is on the Live tab, in the EFFECTS pool under the matrix
+  looks: a touch shows it on the selected groups, a text in the colours of the
+  swatch, a picture in its own. It can be queued, paused and killed, and is a
+  function for MIDI boards. The Live tab says when a group has too few rows to
+  read a text.
 - **Movement runs over the surface.** The phase offset of a movement shape has
   the same setting Runs as the dimmer effects: along the fixtures (as before),
   by column, by row, diagonal or from the centre, with Mirror and Blocks. The

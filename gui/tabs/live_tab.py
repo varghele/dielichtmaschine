@@ -74,7 +74,9 @@ from config.models import Configuration
 from gui.group_palette import NO_GROUP_COLOR, group_color
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.theme_style import active_tokens, ink_on
+from effects.content import POOL_PREFIX, TEXT, TEXT_MIN_ROWS
 from utils.artnet.live_layer import level_local
+from utils.matrix_grid import group_grid
 from utils.position_presets import (
     ELEMENT_PRESET_PREFIX, KIND_POINT, MARK_PREFIX, PRESET_PREFIX,
     compute_presets, element_preset_ids, group_has_movers, mark_id,
@@ -222,7 +224,8 @@ MATRIX_LOOKS: Tuple[Tuple[str, str, str], ...] = (
     ("rainbow", QT_TRANSLATE_NOOP("LiveTab", "Rainbow"),
      QT_TRANSLATE_NOOP("LiveTab", "all colours drift across")),
 )
-# Looks with content of their own (effects/content.py): on the timeline only.
+# Looks with content of their own (effects/content.py). The Live tab has those
+# that are saved in the pool of the project (Configuration.look_pool).
 CONTENT_LOOKS: Tuple[Tuple[str, str, str], ...] = (
     ("text", QT_TRANSLATE_NOOP("LiveTab", "Text"),
      QT_TRANSLATE_NOOP("LiveTab", "words run across, or stand still when they fit")),
@@ -248,7 +251,9 @@ DEFAULT_SHAPE_SIZE_M = 0.75
 
 
 def look_label(look_id: str) -> str:
-    """The shown name of a MATRIX look."""
+    """The shown name of a MATRIX look or a saved text or picture."""
+    if look_id.startswith(POOL_PREFIX):
+        return look_id[len(POOL_PREFIX):]
     label = _LOOK_LABELS.get(look_id)
     return QCoreApplication.translate("LiveTab", label) if label else look_id
 
@@ -686,6 +691,18 @@ class LiveState(QObject):
     def stage_look(self, key: str, apply_only: bool = False) -> int:
         """Touch a MATRIX look (per-group, see _stage_grouped)."""
         return self._stage_grouped(self.looks, "look", key, apply_only)
+
+    def drop_looks(self, valid) -> None:
+        """End and unqueue the saved texts and pictures that are not among
+        the names ``valid``: they were deleted."""
+        def kept(key):
+            return not key.startswith(POOL_PREFIX) \
+                or key[len(POOL_PREFIX):] in valid
+        self.looks = {g: k for g, k in self.looks.items() if kept(k)}
+        self.next_up[:] = [r for r in self.next_up
+                           if r["kind"] != "look" or kept(r["key"])]
+        self._sync_running_grouped("look", self.looks)
+        self.state_changed.emit()
 
     def active_look_ids(self) -> set:
         return self._active_keys(self.looks, self.selected)
@@ -1501,6 +1518,7 @@ class LiveTab(BaseTab):
         preset-relevant stage elements or the stage dimensions change."""
         self._rebuild_groups()
         self._rebuild_positions()
+        self._rebuild_look_pool()
         self._select_persisted_sync_device()
         self._sync_from_state()
 
@@ -2108,6 +2126,7 @@ class LiveTab(BaseTab):
         fingerprint, so this costs nothing on a normal tab switch."""
         self.refresh_sync_devices()
         self._rebuild_positions()
+        self._rebuild_look_pool()
 
     @staticmethod
     def _set_chip_state(chip: QLabel, on: bool) -> None:
@@ -2734,7 +2753,43 @@ class LiveTab(BaseTab):
             cell.clicked.connect(self._on_look_touched)
             self._look_cells[look_id] = cell
             self._effects_grid.addWidget(cell)
+        self._shown_pool = dict(self.config.look_pool)
+        if self._shown_pool:
+            self._effects_grid.addWidget(MicroLabel(
+                QCoreApplication.translate("LiveTab", "Texts and pictures"),
+                point_size=7, tracking_em=0.12))
+        for name, saved in self._shown_pool.items():
+            key = POOL_PREFIX + name
+            cell = _LibraryCell(key, name, tag=look_label(saved.look))
+            what = f'"{saved.look_text}"' if saved.look == TEXT \
+                else look_label(saved.look)
+            cell.setToolTip(QCoreApplication.translate(
+                "LiveTab",
+                "{0} · {1} · saved in the colour block dialog on the "
+                "Timeline · touch again to release").format(name, what))
+            cell.clicked.connect(self._on_look_touched)
+            self._look_cells[key] = cell
+            self._effects_grid.addWidget(cell)
         self._effects_scroller.arrange()
+
+    def _rebuild_look_pool(self) -> None:
+        """Follow the saved texts and pictures of the project."""
+        if self._shown_pool == self.config.look_pool:
+            return
+        self._populate_effects_pool()
+        self.state.drop_looks(self.config.look_pool)
+
+    def _unreadable_groups(self, look_id: str) -> List[str]:
+        """The groups that show the saved text ``look_id`` on too few rows
+        to read it."""
+        saved = self.config.look_pool.get(look_id[len(POOL_PREFIX):]) \
+            if look_id.startswith(POOL_PREFIX) else None
+        if saved is None or saved.look != TEXT:
+            return []
+        return [name for name, group in self.config.groups.items()
+                if name in self.state.selected
+                and self.state.looks.get(name) == look_id
+                and group_grid(self.config, group).rows < TEXT_MIN_ROWS]
 
     def _populate_scenes_pool(self) -> None:
         self._clear_grid(self._scenes_grid)
@@ -2844,6 +2899,14 @@ class LiveTab(BaseTab):
                 QCoreApplication.translate(
                     "LiveTab",
                     "NO GROUP SELECTED · PICK GROUPS, THEN TOUCH AN EFFECT"))
+            return
+        unreadable = self._unreadable_groups(look_id)
+        if unreadable:
+            self._flash_programmer_warning(
+                QCoreApplication.translate(
+                    "LiveTab",
+                    "TEXT CANNOT BE READ ON {0} · IT NEEDS {1} ROWS").format(
+                        " + ".join(unreadable), TEXT_MIN_ROWS))
         else:
             self._clear_programmer_warning()
 

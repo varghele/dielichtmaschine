@@ -1949,6 +1949,19 @@ MIDI_PAGES = 3
 
 
 @dataclass
+class SavedLook:
+    """A text or picture of the project's pool (``Configuration.look_pool``,
+    by name), for the Live tab, the MIDI boards and the timeline. The fields
+    are those of ``ColourBlock``; the colours come from where it is used."""
+    look: str = ""
+    effect_speed: str = "1"
+    look_text: str = ""
+    look_picture: str = ""
+    look_fit: bool = False
+    look_drift: bool = False
+
+
+@dataclass
 class MidiBoardMap:
     """What the controls of one MIDI board do on the Live tab: function
     ids (gui/midi/functions.py) by control id (utils/midi/boards.py)."""
@@ -2087,6 +2100,7 @@ class Configuration:
     # {device key (utils/midi/runtime.py): its assignments}. A board that
     # is not in here has the default layout.
     midi_boards: Dict[str, MidiBoardMap] = field(default_factory=dict)
+    look_pool: Dict[str, SavedLook] = field(default_factory=dict)
     pause_show: PauseShowConfig = field(default_factory=PauseShowConfig)
     stage_width: float = 10.0  # Stage width in meters
     stage_height: float = 6.0  # Stage depth in meters (called height for compatibility)
@@ -2322,6 +2336,9 @@ class Configuration:
         if self.midi_boards:
             data['midi_boards'] = {
                 key: asdict(board) for key, board in self.midi_boards.items()}
+        if self.look_pool:
+            data['look_pool'] = {
+                name: asdict(saved) for name, saved in self.look_pool.items()}
         dark = self.dark_universes()
         if dark:
             data['removed_universes'] = sorted(dark)
@@ -2514,6 +2531,10 @@ class Configuration:
                                       'MIDI boards', unknown_keys)
                 for key, board_data in (data.get('midi_boards')
                                         or {}).items()},
+            look_pool={
+                str(name): _from_known_keys(SavedLook, saved or {},
+                                            'Texts and pictures', unknown_keys)
+                for name, saved in (data.get('look_pool') or {}).items()},
             pause_show=pause_show,
             workspace_path=data.get('workspace_path'),
             shows_directory=data.get('shows_directory'),

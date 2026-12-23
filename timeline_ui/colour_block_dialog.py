@@ -2,6 +2,8 @@
 # Dialog for editing colour sublane block parameters
 # Simplified version with presets, hex picker, RGBW sliders, and optional color wheel
 
+from typing import Optional
+
 from PyQt6.QtWidgets import (QDialog, QButtonGroup, QVBoxLayout, QHBoxLayout, QFormLayout,
                              QGroupBox, QSlider, QSpinBox, QLabel,
                              QDialogButtonBox, QWidget, QPushButton,
@@ -11,8 +13,8 @@ from PyQt6.QtCore import (QByteArray, QT_TRANSLATE_NOOP, QCoreApplication,
                           Qt)
 from .fade_fields import FadeFields, beat_seconds
 from PyQt6.QtGui import QColor, QPixmap
-from config.models import ColourBlock
-from effects.content import (PICTURE, PICTURE_MAX_BYTES, TEXT,
+from config.models import ColourBlock, SavedLook
+from effects.content import (CONTENT_LOOKS, PICTURE, PICTURE_MAX_BYTES, TEXT,
                              TEXT_MAX_LENGTH, TEXT_MIN_ROWS, PictureError,
                              look_content, read_picture)
 from effects.timing import parse_speed
@@ -22,6 +24,9 @@ from timeline_ui.dialog_values import changed_fields
 from timeline_ui.look_preview import LookPreview
 from gui.typography import mono_font
 from gui.theme_style import active_tokens, ink_on
+
+#: Longest name in the pool of texts and pictures.
+POOL_NAME_LENGTH = 40
 
 #: role combo sentinel labels (v1.5 palette roles). English sources,
 #: translated where shown; the combo's itemData is the key ("" literal,
@@ -256,7 +261,7 @@ class ColourBlockDialog(QDialog):
 
     def __init__(self, block: ColourBlock, color_wheel_options: list = None,
                  parent=None, song=None, has_rgb: bool = True, bpm=None,
-                 grid=None):
+                 grid=None, config=None):
         """Create the colour block dialog.
 
         Args:
@@ -274,6 +279,8 @@ class ColourBlockDialog(QDialog):
                   preview of a look.
             grid: The lane's grid (utils/matrix_grid.lane_surface) for the
                   preview of a look; None shows no preview.
+            config: The project, for its pool of texts and pictures; None
+                  hides the pool.
         """
         super().__init__(parent)
         self.block = block
@@ -285,6 +292,7 @@ class ColourBlockDialog(QDialog):
         self._picture = ""          # as stored, see effects/content.py
         self.color_wheel_options = color_wheel_options or []
         self.has_rgb = has_rgb
+        self.config = config
         self.grid = grid if grid is not None and grid.cells else None
 
         self.setWindowTitle(QCoreApplication.translate("ColourBlockDialog", "Edit Colour Block"))
@@ -513,14 +521,15 @@ class ColourBlockDialog(QDialog):
     def _look_group(self) -> QGroupBox:
         """A plain colour, or a look that runs over the lane's lamps."""
         # Deferred: importing the gui tabs pulls in timeline_ui.
-        from gui.tabs.live_tab import CONTENT_LOOKS, MATRIX_LOOKS, look_label
+        from gui.tabs import live_tab
+        from gui.tabs.live_tab import MATRIX_LOOKS, look_label
 
         group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Look"))
         form = QFormLayout()
         self.look_combo = QComboBox()
         self.look_combo.addItem(QCoreApplication.translate(
             "ColourBlockDialog", "None, one colour for all"), "")
-        for look_id, _label, hint in MATRIX_LOOKS + CONTENT_LOOKS:
+        for look_id, _label, hint in MATRIX_LOOKS + live_tab.CONTENT_LOOKS:
             self.look_combo.addItem(look_label(look_id), look_id)
             self.look_combo.setItemData(
                 self.look_combo.count() - 1,
@@ -530,6 +539,7 @@ class ColourBlockDialog(QDialog):
         form.addRow(QCoreApplication.translate("ColourBlockDialog", "Look:"), self.look_combo)
 
         self._add_content_rows(form)
+        self._add_pool_row(form)
 
         self.speed_combo = QComboBox()
         self.speed_combo.addItems(["1/16", "1/8", "1/4", "1/2", "1", "2", "4", "8", "16"])
@@ -608,6 +618,135 @@ class ColourBlockDialog(QDialog):
         self.drift_combo.currentIndexChanged.connect(self._on_look_changed)
         self.drift_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Motion:"))
         form.addRow(self.drift_label, self.drift_combo)
+
+    def _add_pool_row(self, form: QFormLayout) -> None:
+        """The texts and pictures saved in the project. Saving and deleting
+        act at once, they are no part of the block."""
+        self.pool_row = QWidget()
+        row = QHBoxLayout(self.pool_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        self.pool_combo = QComboBox()
+        self.pool_combo.setToolTip(QCoreApplication.translate(
+            "ColourBlockDialog",
+            "Texts and pictures of the pool are also on the Live tab and for "
+            "MIDI boards"))
+        self.pool_combo.activated.connect(self._load_from_pool)
+        row.addWidget(self.pool_combo, 1)
+        self.pool_save_btn = QPushButton(
+            QCoreApplication.translate("ColourBlockDialog", "Save to pool..."))
+        self.pool_save_btn.setAutoDefault(False)
+        self.pool_save_btn.clicked.connect(self._save_to_pool)
+        row.addWidget(self.pool_save_btn)
+        self.pool_delete_btn = QPushButton(
+            QCoreApplication.translate("ColourBlockDialog", "Delete"))
+        self.pool_delete_btn.setProperty("role", "destructive-outline")
+        self.pool_delete_btn.setAutoDefault(False)
+        self.pool_delete_btn.clicked.connect(self._delete_from_pool)
+        row.addWidget(self.pool_delete_btn)
+        self.pool_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Pool:"))
+        form.addRow(self.pool_label, self.pool_row)
+
+    def shown_look(self) -> SavedLook:
+        """The text or picture as chosen, as the pool keeps it."""
+        look, content = self.look_combo.currentData(), self._shown_content()
+        if look == TEXT:
+            content = {"look_text": content["look_text"]}
+        else:
+            del content["look_text"]
+        return SavedLook(look, self.speed_combo.currentText()
+                         if self._look_moves() else "1", **content)
+
+    def _refresh_pool(self, name: Optional[str] = None) -> None:
+        """List the saved ones of the look, ``name`` chosen, else the one
+        that is as in the dialog."""
+        if self.config is None:
+            return
+        shown = self.shown_look()
+        combo = self.pool_combo
+        combo.clear()
+        combo.addItem(QCoreApplication.translate("ColourBlockDialog", "Choose..."), None)
+        for key, saved in self.config.look_pool.items():
+            if saved.look == shown.look:
+                combo.addItem(key, key)
+                if name == key or name is None and saved == shown:
+                    combo.setCurrentIndex(combo.count() - 1)
+        combo.setEnabled(combo.count() > 1)
+        self._refresh_pool_buttons()
+
+    def _refresh_pool_buttons(self) -> None:
+        self.pool_save_btn.setEnabled(bool(
+            self._picture if self.look_combo.currentData() == PICTURE
+            else self.text_edit.text().strip()))
+        self.pool_delete_btn.setEnabled(
+            self.pool_combo.currentData() is not None)
+
+    def _load_from_pool(self, _index=0) -> None:
+        name = self.pool_combo.currentData()
+        saved = self.config.look_pool.get(name)
+        if saved is not None:
+            if self.speed_combo.findText(saved.effect_speed) < 0:
+                self.speed_combo.addItem(saved.effect_speed)
+            self.speed_combo.setCurrentText(saved.effect_speed)
+            if saved.look == TEXT:
+                self.text_edit.setText(saved.look_text)
+            else:
+                self.fit_combo.setCurrentIndex(int(saved.look_fit))
+                self.drift_combo.setCurrentIndex(int(saved.look_drift))
+                self.set_picture(saved.look_picture)
+        self._refresh_pool_buttons()
+
+    def _save_to_pool(self) -> None:
+        from PyQt6.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getText(
+            self, QCoreApplication.translate("ColourBlockDialog", "Save to Pool"),
+            QCoreApplication.translate("ColourBlockDialog", "Name:"),
+            text=self.pool_combo.currentData()
+            or self._shown_content()["look_text"].strip()[:POOL_NAME_LENGTH])
+        if ok:
+            self.save_to_pool(name)
+
+    def save_to_pool(self, name: str) -> None:
+        """Save what is shown as ``name``; asks before it replaces."""
+        from PyQt6.QtWidgets import QMessageBox
+        name = " ".join(name.split())[:POOL_NAME_LENGTH].strip()
+        # As in _shown_content: the cut can leave half an emoji.
+        name = name.encode("utf-8", "ignore").decode()
+        if not name:
+            return
+        pool, saved = self.config.look_pool, self.shown_look()
+        if pool.get(name, saved) != saved and QMessageBox.question(
+                self, QCoreApplication.translate("ColourBlockDialog", "Replace in Pool?"),
+                QCoreApplication.translate(
+                    "ColourBlockDialog",
+                    "'{0}' is already in the pool. Replace it, also on the "
+                    "Live tab and on MIDI boards?").format(name),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No
+                ) != QMessageBox.StandardButton.Yes:
+            return
+        # A new dict: the output thread reads this one.
+        self.config.look_pool = {**pool, name: saved}
+        self._refresh_pool(name)
+
+    def _delete_from_pool(self) -> None:
+        from PyQt6.QtWidgets import QMessageBox
+        name = self.pool_combo.currentData()
+        if name is None or QMessageBox.question(
+                self, QCoreApplication.translate("ColourBlockDialog", "Delete from Pool?"),
+                QCoreApplication.translate(
+                    "ColourBlockDialog",
+                    "Delete '{0}' from the pool? It also goes from the Live "
+                    "tab and from MIDI boards. Blocks on the timeline keep "
+                    "it.").format(name),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No
+                ) != QMessageBox.StandardButton.Yes:
+            return
+        self.config.look_pool = {
+            key: saved for key, saved in self.config.look_pool.items()
+            if key != name}
+        self._refresh_pool("")
 
     def _browse_picture(self):
         from PyQt6.QtWidgets import QFileDialog
@@ -727,6 +866,9 @@ class ColourBlockDialog(QDialog):
                     self.fit_combo, self.drift_label, self.drift_combo))):
             if widget is not None:
                 widget.setVisible(shown)
+        pool = self.config is not None and look in CONTENT_LOOKS
+        self.pool_label.setVisible(pool)
+        self.pool_row.setVisible(pool)
         self.second_label.setText(
             QCoreApplication.translate("ColourBlockDialog", "Background:")
             if look == TEXT else
@@ -734,6 +876,8 @@ class ColourBlockDialog(QDialog):
         self.second_label.setVisible(two)
         self.second_row.setVisible(two)
         self._refresh_look()
+        if self.sender() is not self.drift_combo:
+            self._refresh_pool()
 
     def _on_second_changed(self, _index=0):
         if self.second_combo.currentData() == "" and self._second is None:
@@ -760,6 +904,7 @@ class ColourBlockDialog(QDialog):
         hint = self._content_hint()
         self.look_hint.setText(hint)
         self.look_hint.setVisible(bool(hint))
+        self._refresh_pool_buttons()
         second, _role = self.second_colour()
         # Read once: only ever inside a modal dialog (exec'd), so no
         # theme switch can happen while it is open.

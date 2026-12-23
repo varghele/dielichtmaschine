@@ -72,6 +72,7 @@ keep the role of their neighbours and get `density="performance"`. Check:
 | search again for devices | Refresh devices | none |
 | tick everything, nothing | Select all, Select none | none |
 | choose a file or folder | Browse... | none |
+| keep a text or picture for the Live tab | Save to pool... | none |
 | take a function off a key of a MIDI board | UNASSIGN | `output-select` |
 | copy a text | Copy to clipboard | none |
 | tempo from taps | TAP | `output-select`, `density="performance"` |

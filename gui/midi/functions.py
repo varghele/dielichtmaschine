@@ -11,6 +11,7 @@ from typing import Dict, List, Optional, Tuple
 
 from PyQt6.QtCore import QCoreApplication
 
+from effects.content import POOL_PREFIX
 from gui.tabs.live_tab import (COLOUR_FX, COLOUR_SWATCHES, COMPOSITE_EFFECTS,
                                FADE_OPTIONS, MATRIX_LOOKS, MOVEMENT_SHAPES,
                                SHAPE_SIZES, look_label)
@@ -120,6 +121,9 @@ class Functions:
             Section("look", QCoreApplication.translate("MidiTab", "Matrix looks"),
                     pool("look", [(k[0], look_label(k[0]))
                                   for k in MATRIX_LOOKS])),
+            Section("look_pool", QCoreApplication.translate("MidiTab", "Texts and pictures"),
+                    pool("look", [(POOL_PREFIX + name, name)
+                                  for name in self._live.config.look_pool])),
             Section("scene", QCoreApplication.translate("MidiTab", "Scenes"), pool("scene", scenes)),
             Section("fade", QCoreApplication.translate("MidiTab", "Fade time"), pool("fade", [
                 (key, QCoreApplication.translate("LiveTab", label))

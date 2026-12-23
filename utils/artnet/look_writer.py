@@ -326,16 +326,19 @@ class LookPlan:
 
     def write(self, values, masks, look: str, beat: float, first,
               second=None, level: float = 1.0, full: bool = False,
-              keep_dimmer: bool = False, hue_from: Optional[float] = None
-              ) -> None:
+              keep_dimmer: bool = False, hue_from: Optional[float] = None,
+              saved=None) -> None:
         """One frame of the Live tab into ``values`` / ``masks``.
 
         ``keep_dimmer``: a dimmer pattern already runs in ``values``; the
-        look goes on top. ``full`` and ``hue_from`` as in ``sample``."""
+        look goes on top. ``full`` and ``hue_from`` as in ``sample``.
+        ``saved``: the text or picture of the look
+        (config.models.SavedLook)."""
         if not self.grid.cells:
             return
         shown = self.sample(look, beat, first, second, full=full,
-                            hue_from=hue_from)
+                            hue_from=hue_from, content=saved and look_content(
+                                saved, self.grid.rows, self.grid.cols))
         self.put_colours(values, masks, shown,
                          {number: (level,) for number in self.undimmed})
         if keep_dimmer:

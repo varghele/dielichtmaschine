@@ -29,6 +29,9 @@ Image.preinit()
 
 TEXT, PICTURE = "text", "picture"
 CONTENT_LOOKS = (TEXT, PICTURE)
+#: Look id of a saved text or picture on the Live tab: this and its name in
+#: ``Configuration.look_pool``.
+POOL_PREFIX = "pool:"
 
 #: Fewer rows cannot show a letter.
 TEXT_MIN_ROWS = SMALL_HEIGHT

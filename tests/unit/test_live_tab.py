@@ -808,6 +808,47 @@ class TestMatrixLooks:
         assert state.looks == {"Movers": "roll"}
 
 
+class TestSavedTextsAndPictures:
+    """The pool of the project (Configuration.look_pool), in the EFFECTS
+    pool under the matrix looks."""
+
+    @pytest.fixture
+    def tab(self, live_tab):
+        from config.models import SavedLook
+        live_tab.config.look_pool = {
+            "Hello": SavedLook("text", look_text="HELLO"),
+            "Photo": SavedLook("picture")}
+        live_tab.on_tab_activated()
+        live_tab.state.toggle_group("Movers")
+        return live_tab
+
+    def test_touch_shows_it_by_its_name(self, tab):
+        cell = tab._look_cells["pool:Photo"]
+        cell.clicked.emit("pool:Photo")
+        assert tab.state.looks == {"Movers": "pool:Photo"}
+        assert cell.is_active()
+        assert "MATRIX: PHOTO" in tab._programmer_label.text()
+        assert tab.state.running[0]["label"] == "Photo"
+
+    def test_a_text_on_too_few_rows_is_said(self, tab):
+        tab.touch("look", "pool:Hello")
+        assert tab.state.looks == {"Movers": "pool:Hello"}
+        assert "TEXT CANNOT BE READ ON MOVERS" in tab._programmer_label.text()
+        tab.touch("look", "pool:Hello")
+        assert tab.state.looks == {}
+        assert "CANNOT" not in tab._programmer_label.text()
+
+    def test_a_deleted_one_ends(self, tab):
+        tab.touch("look", "pool:Photo")
+        tab.state.enqueue("look", "pool:Hello", "Hello")
+        tab.state.enqueue("look", "wave", "Wave")
+        tab.config.look_pool = {}
+        tab.on_tab_activated()
+        assert tab.state.looks == {} and tab.state.running == []
+        assert [r["key"] for r in tab.state.next_up] == ["wave"]
+        assert not any(k.startswith("pool:") for k in tab._look_cells)
+
+
 class TestCompositeEffectsPool:
     """The EFFECTS pool is COMPOSITE macros (2026-07-24): one grab
     fires a coordinated INTENSITY FX + MOVEMENT SHAPE onto the selected

@@ -127,6 +127,26 @@ def test_a_look_from_the_board(midi, apc, live):
     assert midi.functions.look("look:roll", 0) == Look(BLINK, "#c0ff00")
 
 
+def test_a_saved_text_from_the_board(midi, apc, live):
+    from config.models import SavedLook
+    before = [dict(page) for page in midi.map(APC).pages]
+    live.config.look_pool = {"Hi: you": SavedLook("text", look_text="HI")}
+    midi.follow_project()
+    page = next(n for n, page in enumerate(midi.map(APC).pages)
+                if "look:pool:Hi: you" in page.values())
+    assert midi.functions.label("look:pool:Hi: you") == "Hi: you"
+    # It comes last: what was on the pads stays where it was.
+    after = midi.map(APC).pages
+    assert all(after[n].get(pad) == function
+               for n, table in enumerate(before)
+               for pad, function in table.items())
+    assert page > 0
+    live.state.toggle_group("Movers")
+    midi.functions.press("look:pool:Hi: you")
+    assert live.state.looks == {"Movers": "pool:Hi: you"}
+    assert midi.functions.look("look:pool:Hi: you", 0).state == ON
+
+
 def test_selecting_and_colouring_from_the_board(midi, apc, live):
     press(midi, apc, "select:Movers")
     assert live.state.selected == {"Movers"}

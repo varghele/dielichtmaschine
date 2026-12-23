@@ -70,6 +70,8 @@ timeline/Auto playback too.
 from typing import Callable, Dict, Optional, Tuple
 
 from config.models import primary_group
+from effects.content import POOL_PREFIX
+from effects.timing import parse_speed
 from utils.matrix_grid import group_grid
 from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx16
 from utils.position_presets import (
@@ -300,6 +302,15 @@ class LiveBuskLayer:
                 grid, list(group.fixtures), self._fixture_maps)
         return plan
 
+    @staticmethod
+    def _look_of(config, key: Optional[str]):
+        """(look, speed, SavedLook or None) of a look id, None when there is
+        none or its text or picture is no longer in the pool."""
+        if not key or not key.startswith(POOL_PREFIX):
+            return (key, 1.0, None) if key else None
+        saved = config.look_pool.get(key[len(POOL_PREFIX):])
+        return saved and (saved.look, parse_speed(saved.effect_speed), saved)
+
     # -- the arbiter layer contract -----------------------------------------
 
     def render(self, now: float) -> Frame:
@@ -361,7 +372,8 @@ class LiveBuskLayer:
             has_scene = bool(scene_hex) and group_name in scene_groups
             has_flash = group_name in state.flash
             has_fx = group_name in colour_fx
-            has_look = group_name in state.looks
+            has_look = self._look_of(
+                config, state.looks.get(group_name)) is not None
             if has_swatch or has_scene or has_flash or has_fx or has_look:
                 claimed_groups.append(
                     (group_name, group, has_swatch or has_scene or has_fx))
@@ -419,15 +431,18 @@ class LiveBuskLayer:
             dimmer_yields = group_name in engine_dimmer_groups \
                 and group_name not in state.flash
 
-            look = state.looks.get(group_name)
+            look = self._look_of(config, state.looks.get(group_name))
             if look:
+                look, speed, saved = look
                 self._look_plan(config, group_name, group).write(
-                    values, masks, look, self._look_beats[look],
+                    values, masks, look,
+                    self._look_beats[state.looks[group_name]] * speed,
                     _hex_to_rgb(primary_hex or "#FFFFFF"),
                     _hex_to_rgb(secondary_hex) if secondary_hex else None,
                     effective, full=group_name in state.flash,
                     keep_dimmer=dimmer_yields,
-                    hue_from=now / RAINBOW_PERIOD_S if fx_id else None)
+                    hue_from=now / RAINBOW_PERIOD_S if fx_id else None,
+                    saved=saved)
                 continue
 
             fixtures = sorted(getattr(group, "fixtures", None) or [],

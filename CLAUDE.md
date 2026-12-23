@@ -264,6 +264,9 @@ misreporting state, so a green suite does not mean a working surface.
   sampled only by `utils/artnet/look_writer.LookPlan`, pixel by pixel, for
   the Live tab, the timeline (a colour block with `look` set) and the export.
   A look must repeat after 16 beats, or its export cannot loop.
+  Saved texts and pictures are in `Configuration.look_pool`; their look id on
+  the Live tab is `pool:<name>`. Replace that dict, never change it in place:
+  the output thread reads it.
   Text and pictures (`effects/content.py`) are looks with content, on the
   timeline only: `look_content` keeps what it built for a grid size and knows
   when a text repeats. The picture is inside the block, a PNG in base64.

@@ -2786,7 +2786,9 @@ class LightBlockWidget(QWidget):
                                        parent=self,
                                        song=self._find_owning_song(),
                                        has_rgb=self._target_has_rgb(),
-                                       bpm=bpm, grid=self._lane_surface())
+                                       bpm=bpm, grid=self._lane_surface(),
+                                       config=self.lane_widget.config
+                                       if self.lane_widget else None)
         elif sublane_type == "movement":
             from .movement_block_dialog import MovementBlockDialog
             # Pass config for spot selection

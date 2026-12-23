@@ -12,12 +12,13 @@ import io
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from config.models import (ColourBlock, Configuration, DimmerBlock,
+from config.models import (ColourBlock, Configuration, DimmerBlock, SavedLook,
                            LightBlock, LightLane, Riff, RiffColourBlock,
                            Song, TimelineData)
 from effects import content
@@ -30,6 +31,8 @@ from tests.unit.test_export_live_parity import _parse_step
 from tests.unit.test_looks import grid
 from tests.unit.test_timeline_looks import (AURA, BLUE, _assert_alike, _look,
                                             _mixed)
+from utils.artnet.live_layer import LiveBuskLayer
+from utils.artnet.look_writer import LookPlan
 from utils.matrix_grid import lane_surface
 from utils.to_xml.sequence_loop import find_loop
 from utils.to_xml.unified_sequence import generate_unified_sequence_steps
@@ -695,3 +698,158 @@ def test_the_label_and_the_fill(qapp):
     assert len(stops) == 6
     assert stops[0][1].blue() > stops[0][1].red()
     assert stops[-1][1].red() > stops[-1][1].blue()
+
+
+# -- the pool: texts and pictures for the Live tab and the MIDI boards --------
+
+HALLO = SavedLook("text", "2", look_text="HALLO")
+
+
+def _pool_config(rows=7, **pool):
+    lane = Lane(*[(BAR, 0, 0)] * rows)
+    for n, f in enumerate(lane.fixtures):
+        f.z = 1 + 0.5 * n
+        f.universe, f.address = 1 + n // 12, 1 + 40 * (n % 12)
+    lane.config.look_pool = dict(pool)
+    return lane
+
+
+class TestPool:
+    def test_round_trip_and_no_key_without_one(self, tmp_path):
+        config, path = Configuration(), str(tmp_path / "p.lms")
+        config.save(path)
+        assert "look_pool" not in open(path, encoding="utf-8").read()
+        config.look_pool = {
+            "Hello: you": HALLO, "7": SavedLook("text", look_text="7"),
+            "Photo": SavedLook("picture", look_picture=_photo(),
+                               look_fit=True, look_drift=True)}
+        config.save(path)
+        assert Configuration.load(path).look_pool == config.look_pool
+
+    @pytest.mark.parametrize("saved", [
+        HALLO, SavedLook("picture", look_picture=_photo(64, 32),
+                         look_drift=True)], ids=["text", "picture"])
+    def test_the_live_tab_shows_what_the_timeline_does(self, saved):
+        """The same moment of the same look, in the colour of the swatch."""
+        lane = _pool_config(X=saved)
+        maps = lane.manager.fixture_maps
+        state = SimpleNamespace(
+            colours={"G": "red"}, looks={"G": "pool:X"}, bpm=120.0,
+            submasters={"G": 100})
+        layer = LiveBuskLayer(state, lambda: lane.config,
+                              [("red", "Red", "#FF0000", None)])
+        layer.set_fixture_maps(maps)
+        layer.render(10.0)
+        frame = layer.render(11.5)
+        plan = LookPlan(lane_surface(lane.config, lane.sorted), lane.sorted,
+                        maps)
+        block = ColourBlock(0, 8, red=255, **vars(saved))
+        shown = plan.sample_block(block, 1.5, 120.0)
+        values, masks = {}, {}
+        plan.put_colours(values, masks, shown, {})
+        assert any(values[1])
+        assert bytes(frame[1][0]) == bytes(values[1])
+
+    def test_a_deleted_one_leaves_the_lamps_alone(self):
+        lane = _pool_config()
+        state = SimpleNamespace(looks={"G": "pool:gone"}, bpm=120.0,
+                                submasters={"G": 100})
+        layer = LiveBuskLayer(state, lambda: lane.config, {})
+        layer.set_fixture_maps(lane.manager.fixture_maps)
+        assert not layer.render(10.0)
+
+
+class TestPoolInTheDialog:
+    @pytest.fixture
+    def make(self, qapp):
+        from timeline_ui.colour_block_dialog import ColourBlockDialog
+        made = []
+
+        def dialog(block, config=None):
+            made.append(ColourBlockDialog(block, config=config or Configuration(
+                look_pool={"Hi": HALLO,
+                           "Photo": SavedLook("picture",
+                                              look_picture=_photo(4, 4))})))
+            return made[-1]
+        yield dialog
+        for d in made:
+            d.deleteLater()
+
+    @staticmethod
+    def names(dialog):
+        combo = dialog.pool_combo
+        return [combo.itemData(n) for n in range(1, combo.count())]
+
+    def test_only_for_texts_and_pictures_each_with_its_own(self, make):
+        dialog = make(ColourBlock(0, 4, look="wave"))
+        assert dialog.pool_row.isHidden()
+        dialog.look_combo.setCurrentIndex(dialog.look_combo.findData("text"))
+        assert not dialog.pool_row.isHidden() and self.names(dialog) == ["Hi"]
+        dialog.look_combo.setCurrentIndex(
+            dialog.look_combo.findData("picture"))
+        assert self.names(dialog) == ["Photo"]
+
+    def test_without_a_project_there_is_no_pool(self, qapp):
+        from timeline_ui.colour_block_dialog import ColourBlockDialog
+        dialog = ColourBlockDialog(_look("text", look_text="A"))
+        assert dialog.pool_row.isHidden()
+        dialog.deleteLater()
+
+    def test_the_block_shows_which_one_it_is(self, make):
+        same = make(_look("text", look_text="HALLO", effect_speed="2"))
+        assert same.pool_combo.currentData() == "Hi"
+        other = make(_look("text", look_text="HALLO"))
+        assert other.pool_combo.currentData() is None
+        assert not other.pool_delete_btn.isEnabled()
+
+    def test_take_one(self, make):
+        dialog = make(_look("text", look_text="OLD"))
+        dialog.pool_combo.setCurrentIndex(1)
+        dialog.pool_combo.activated.emit(1)
+        assert dialog.pool_delete_btn.isEnabled()
+        dialog.accept()
+        assert (dialog.block.look_text, dialog.block.effect_speed) \
+            == ("HALLO", "2")
+        dialog = make(_look("picture"))
+        assert not dialog.pool_save_btn.isEnabled()
+        dialog.pool_combo.setCurrentIndex(1)
+        dialog.pool_combo.activated.emit(1)
+        dialog.accept()
+        assert dialog.block.look_picture == _photo(4, 4)
+
+    def test_save_acts_without_ok(self, make):
+        dialog = make(_look("text", look_text="NEW", effect_speed="4"))
+        dialog.save_to_pool("  My \n text ")
+        dialog.reject()
+        assert dialog.config.look_pool["My text"] \
+            == SavedLook("text", "4", look_text="NEW")
+        assert dialog.pool_combo.currentData() == "My text"
+        dialog.save_to_pool("   ")
+        assert len(dialog.config.look_pool) == 3
+
+    def test_half_an_emoji_in_a_long_name(self, make, tmp_path):
+        dialog = make(_look("text", look_text="NEW"))
+        dialog.save_to_pool("a" * 39 + "\ud83d")
+        assert "a" * 39 in dialog.config.look_pool
+        dialog.config.save(str(tmp_path / "p.lms"))
+
+    @pytest.mark.parametrize("yes", [False, True])
+    def test_replace_and_delete_ask(self, make, monkeypatch, yes):
+        from PyQt6.QtWidgets import QMessageBox
+        asked = []
+
+        def question(_parent, title, *_rest):
+            asked.append(title)
+            return QMessageBox.StandardButton.Yes if yes \
+                else QMessageBox.StandardButton.No
+        monkeypatch.setattr(QMessageBox, "question", question)
+        dialog = make(_look("text", look_text="NEW"))
+        dialog.save_to_pool("Hi")
+        assert dialog.config.look_pool["Hi"].look_text \
+            == ("NEW" if yes else "HALLO")
+        dialog.pool_combo.setCurrentIndex(1)
+        dialog._refresh_pool_buttons()
+        dialog.pool_delete_btn.click()
+        assert ("Hi" in dialog.config.look_pool) is not yes
+        assert len(asked) == 2
+        assert dialog.text_edit.text() == "NEW"

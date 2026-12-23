@@ -189,9 +189,14 @@ Each stage is usable alone and ships with its tests.
    Seen from the audience it reads from left to right: proven on the real grid
    for hanging, standing and wall-mounted strips, and in a picture of the 3D
    view.
-   Open:
-   - Texts and pictures on the Live tab and for MIDI boards: a pool of saved
-     ones needs a decision of the user (where they are saved, how one is picked).
+   Done after the stage: the pool (the user, 2026-12-24).
+   `Configuration.look_pool` keeps texts and pictures by name (`SavedLook`,
+   without colours, with speed). They are saved, taken and deleted in the
+   colour block dialog, because the EFFECTS pool is grey without a selection.
+   On the Live tab and for MIDI boards the look id is `pool:<name>`, its beat
+   starts at the touch. A deleted one ends where it runs; blocks on the timeline
+   have their own copy. In the default layout of a board they come last, so no
+   pad changes its place.
 
    Done after the stage: the own LED BAR stands (the user, 2026-12-24). One
    line of pixels lies along the longer side of its body
