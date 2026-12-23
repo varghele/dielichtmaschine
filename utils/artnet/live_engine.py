@@ -456,7 +456,8 @@ class LiveMovementBinder:
         self._state = state
         self._engine = engine
         self._config_provider = config_provider
-        # group -> (key, anchor, radius, stagger) actually attempted.
+        # group -> (key, anchor, radius, stagger, stage) actually
+        # attempted; "stage" is what the anchors were resolved from.
         self._staged: Dict[str, tuple] = {}
         self._covered: set = set()
         self._restaging = False
@@ -475,6 +476,29 @@ class LiveMovementBinder:
         finally:
             self._restaging = False
 
+    def follow_stage(self) -> None:
+        """Marks, elements or fixtures may have moved: the anchors were
+        resolved when the shapes were staged. Cheap when nothing did."""
+        if not self._staged:
+            return
+        geometry = self._stage_geometry()
+        if any(staged[-1] != geometry for staged in self._staged.values()):
+            self.restage()
+
+    def _stage_geometry(self) -> int:
+        config = self._config_provider()
+        return hash((
+            getattr(config, "stage_width", None),
+            getattr(config, "stage_height", None),
+            tuple((f.x, f.y, f.z) for f in
+                  getattr(config, "fixtures", None) or ()),
+            tuple((name, s.x, s.y, s.z) for name, s in
+                  (getattr(config, "spots", None) or {}).items()),
+            tuple((e.element_id, e.kind, e.x, e.y, e.layer) for e in
+                  getattr(config, "stage_elements", None) or ()),
+            tuple((layer.name, layer.z_height) for layer in
+                  getattr(config, "stage_layers", None) or ())))
+
     def sync(self) -> None:
         from utils.position_presets import group_has_movers
         state = self._state
@@ -487,6 +511,7 @@ class LiveMovementBinder:
                        or SHAPE_ORBIT_RADIUS_M)
         stagger = max(0.0, min(1.0, float(
             getattr(state, "shape_stagger", 0)) / 100.0))
+        geometry = self._stage_geometry() if shapes else 0
 
         for group_name in [g for g in self._staged if g not in shapes]:
             engine.kill(f"movement:{group_name}")
@@ -496,8 +521,9 @@ class LiveMovementBinder:
         for group_name in sorted(shapes):
             key = shapes[group_name]
             signature = (key, state.positions.get(group_name, ""),
-                         radius, stagger)
-            if self._staged.get(group_name) == signature:
+                         radius, stagger, geometry)
+            if (self._staged.get(group_name) or ())[:-1] \
+                    == signature[:-1]:      # follow_stage does the rest
                 continue
             group = (getattr(config, "groups", {}) or {}).get(group_name)
             lanes, planes = ([], {})

@@ -456,6 +456,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   running: it plays on in the window it was started in, and its own new
   start time counts the next time the timecode gets there.
 
+- **Running movement shapes follow the stage plan.** A shape started on the
+  Live tab kept circling the old spot when its mark, the stage element or
+  the fixture was moved on the Stage tab afterwards. It moves along now,
+  without starting over.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

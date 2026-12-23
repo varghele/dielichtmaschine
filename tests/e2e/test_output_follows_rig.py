@@ -778,3 +778,82 @@ class TestConfiguredUniverseNumber:
         assert rig.config_tab.artnet_universe.text() == "1"
         rig._toggle_artnet()
         assert {u for _ip, u in self._sent(wire)} == {0, 1}
+
+
+class TestLiveEffectsFollow:
+    """#28: a running Live pattern or shape drives the rig as it is."""
+
+    @pytest.fixture
+    def busking(self, rig, wire):
+        """Two heads; a pattern and a shape on them, output on."""
+        open_config(rig, make_config([head("H1", 1), head("H2", 21)]))
+        rig._toggle_artnet()
+        goto_tab(rig, TAB_LIVE)
+        state = rig.live_tab.state
+        state.set_selection(["Pars"])
+        state.stage_intensity(_dimmer_riff(rig))
+        state.stage_shape("circle")
+        assert settle(wire)
+        assert set(self._slots(rig)) == {"intensity:Pars", "movement:Pars"}
+        return rig
+
+    @staticmethod
+    def _slots(window):
+        engine = window._live_engine
+        return {name: engine._slots[name] for name in engine._slots
+                if engine.is_active(name)}
+
+    def test_another_project_without_the_group(self, busking, wire):
+        other = make_config([head("X1", 101, group="Other")])
+        open_config(busking, other)
+        assert self._slots(busking) == {}
+        assert busking._live_engine.render(time.monotonic()) == {}
+        wire.held.clear()
+        assert settle(wire)
+        assert wire.value(104) == 0         # the head's dimmer
+
+    def test_another_project_with_the_same_group(self, busking, wire):
+        other = make_config([head("X1", 101)])
+        open_config(busking, other)
+        for slot in self._slots(busking).values():
+            assert _slot_fixtures(slot) <= {id(f) for f in other.fixtures}
+        wire.held.clear()
+        assert settle(wire)
+        assert all(101 <= a <= 108 for _i, _u, a in wire.lit())
+
+    def test_mode_change(self, busking, wire):
+        for fixture in busking.config.fixtures:
+            fixture.current_mode = "11 Channel"
+        busking.on_groups_changed()
+        assert len(self._slots(busking)) == 2
+        for slot in self._slots(busking).values():
+            assert {m.mode_name for m in slot.manager.fixture_maps.values()
+                    } == {"11 Channel"}
+
+    @pytest.mark.parametrize("moved", ["mark", "fixture"])
+    def test_a_shape_follows_its_mark_and_its_head(
+            self, busking, wire, moved):
+        from config.models import Spot
+        config = busking.config
+        config.spots["M"] = Spot(name="M", x=0.0, y=0.0, z=0.0)
+        busking.live_tab.on_tab_activated()
+        busking.live_tab.state.stage_position("mark:M")
+        assert settle(wire)
+        if moved == "fixture":
+            busking.live_tab.state.stage_position("preset:cross")
+
+        def anchors():
+            slot = self._slots(busking)["movement:Pars"]
+            return [p.point[0] for p in slot.manager._stage_planes.values()]
+        before = anchors()
+        goto_tab(busking, 2)
+        if moved == "mark":
+            config.spots["M"].x = 3.0
+        else:
+            config.fixtures[1].x = 3.0
+        goto_tab(busking, TAB_LIVE)
+        assert anchors() != before
+
+
+def _slot_fixtures(slot):
+    return {id(f) for lane in slot.lanes for f in lane[0]}

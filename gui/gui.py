@@ -463,6 +463,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self._live_intensity_binder.restage()
         self._live_movement_binder.restage()
 
+    def _sync_live_shapes(self):
+        """Running Live shapes follow what moved on the stage plan."""
+        if getattr(self, "_output_arbiter", None) is not None:
+            self._live_movement_binder.follow_stage()
+
     def _push_live_masters(self):
         """Forward the Live tab's grandmaster/DBO into the arbiter."""
         arbiter = getattr(self, "_output_arbiter", None)
@@ -1267,6 +1272,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # (editor visible, LIVE blackout). No-op until output is
             # first enabled (no arbiter exists before that).
             self._sync_idle_policy(index)
+            self._sync_live_shapes()
 
         except Exception as e:
             logger.exception(f"_on_tab_changed failed: {e}")
@@ -1334,6 +1340,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         idempotent and cheap (RenderEngine batches GL state internally),
         so calling it on every tab on every change is fine.
         """
+        self._sync_live_shapes()
         for tab_attr in ("stage_tab", "shows_tab", "auto_tab"):
             tab = getattr(self, tab_attr, None)
             if tab is None:
