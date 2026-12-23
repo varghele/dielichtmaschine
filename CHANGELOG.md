@@ -268,7 +268,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   PLAY the output stayed on the old project's patch until the app was
   restarted, so the new show never reached the rig. Opening, recovering or
   importing a project now stops the running show, Auto mode and an armed
-  timecode chase, and the old rig goes dark. If OUTPUT was on it stays on
+  timecode chase, and the old rig goes straight to dark. If OUTPUT was on it stays on
   and the new rig shows its idle look; if it was off it stays off.
 
 ### Removed

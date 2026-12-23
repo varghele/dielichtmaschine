@@ -478,6 +478,20 @@ class TestOpeningAnotherProject:
         assert settle(wire)
         assert {(ip, u) for ip, u, _a in wire.lit()} == {(self.NEW_IP, 1)}
 
+    def test_no_white_flash_on_the_old_rig(self, rig, wire, monkeypatch):
+        """However long the teardown takes, the old rig goes from the
+        show straight to dark."""
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        real = rig.shows_tab._seek_to
+        monkeypatch.setattr(rig.shows_tab, "_seek_to",
+                            lambda t: (time.sleep(0.08), real(t)))
+        wire.seen.clear()
+        open_config(rig, self._other())
+        old = {data[0] for ip, u, data in wire.seen
+               if (ip, u) == ("255.255.255.255", 0)}
+        assert old <= {LEVEL, 0} and 0 in old
+
     def test_output_off_stays_off(self, rig, wire):
         play(rig)
         rig.shows_tab.stop_btn.click()

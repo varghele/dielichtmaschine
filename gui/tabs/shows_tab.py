@@ -2409,11 +2409,13 @@ class ShowsTab(BaseTab):
         to the open project; the next PLAY or OUTPUT builds a new one.
         Returns whether OUTPUT was on."""
         was_on = self.output_on()
-        if self.is_playing or self.artnet_controller is not None:
+        controller, self.artnet_controller = self.artnet_controller, None
+        # The output goes first: a stopped show shows the idle look (full
+        # white) until the loop ends.
+        if controller is not None:
+            controller.cleanup()
+        if self.is_playing or controller is not None:
             self._stop_playback()
-        if self.artnet_controller is not None:
-            self.artnet_controller.cleanup()
-            self.artnet_controller = None
         return was_on
 
     def output_on(self) -> bool:
