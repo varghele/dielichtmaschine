@@ -514,6 +514,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   later recovery offer appeared after an export although nothing had been
   edited.
 
+- **A song named PAUSE survives the export.** In older project files with the
+  automatic pause show switched on, exporting replaced a song of that name
+  and removed it from the project. The generated show now lives only in the
+  workspace, under a free name such as "PAUSE (2)", and its MIDI trigger is
+  patched in the first export already. Projects without the pause show export
+  as before (5 of 5 demo rigs and 5 of 5 demo shows are identical).
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

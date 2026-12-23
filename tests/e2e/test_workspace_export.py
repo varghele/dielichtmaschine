@@ -1,6 +1,6 @@
 """Exporting the QLC+ workspace from the main window: what one export
 leaves behind for the project and for the next export (code review
-2026-12: #32).
+2026-12: #32, #38).
 """
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from config.models import (Configuration, LightBlock, LightLane,
-                           MovementBlock, ShowPart, Song, TimelineData)
+                           MovementBlock, PauseShowConfig,
+                           ShowPart, Song, TimelineData)
 from tests.e2e.conftest import project_path
 from tests.e2e.test_project_switch import open_project
 from utils.create_workspace import create_qlc_workspace
@@ -99,3 +100,54 @@ class TestExportingTwice:
         fresh = self._steps(export())
         assert second == fresh != before
 
+
+class TestPauseShow:
+    """The generated pause show (older project files) lives only in the
+    workspace."""
+
+    PAUSE = PauseShowConfig(enabled=True, color="#0000FF",
+                            trigger_device="Pad", trigger_channel=3)
+
+    def test_a_song_called_pause_is_left_alone(self, main_window, export,
+                                               tmp_path):
+        path = write_club_band(tmp_path, song("PAUSE"), song("Two"),
+                               pause_show=self.PAUSE)
+        open_project(main_window, path)
+        mine = main_window.config.songs["PAUSE"]
+        root = export()
+        assert list(main_window.config.songs) == ["PAUSE", "Two"]
+        assert main_window.config.songs["PAUSE"] is mine
+        assert [f.get("Name") for f in functions(root, "Show")] == [
+            "PAUSE", "Two", "PAUSE (2)"]
+        assert not main_window.is_config_dirty()
+
+    def test_every_export_is_the_same(self, main_window, export, tmp_path):
+        path = write_club_band(tmp_path, song("One"), pause_show=self.PAUSE)
+        open_project(main_window, path)
+        first, second = export(), export()
+        assert [f.get("Name") for f in functions(first, "Show")] == [
+            "One", "PAUSE"]
+        assert ET.tostring(first) == ET.tostring(second)
+        # the trigger's MIDI input is patched and its button uses it
+        midi = [u for u in first.iter(NS + "Universe")
+                if u.find(NS + "Input") is not None]
+        assert [u.find(NS + "Input").get("Profile") for u in midi] == ["Pad"]
+        button = next(b for b in first.iter(NS + "Button")
+                      if b.get("Caption") == "PAUSE")
+        assert button.find(NS + "Input").get("Universe") == midi[0].get("ID")
+        assert main_window.config.midi_input_devices == []
+
+    def test_a_failed_export_leaves_the_songs_alone(self, tmp_path,
+                                                    monkeypatch):
+        path = write_club_band(tmp_path, song("PAUSE"), pause_show=self.PAUSE)
+        config = Configuration.load(str(path))
+        mine = config.songs["PAUSE"]
+
+        def fail(*args, **kwargs):
+            raise RuntimeError("disk full")
+        monkeypatch.setattr("utils.create_workspace.create_shows", fail)
+        with pytest.raises(RuntimeError):
+            create_qlc_workspace(config, None,
+                                 output_path=str(tmp_path / "x.qxw"))
+        assert config.songs == {"PAUSE": mine}
+        assert config.songs["PAUSE"] is mine

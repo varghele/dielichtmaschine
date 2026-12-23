@@ -76,6 +76,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #34 done, `fix(autogen): a repeated section name gets its own audio analysis`. Sections and parts are paired by place, also in the Structure tab's AUDIO ANALYSIS rows. Tests: `tests/unit/test_autogen_sections.py::TestRepeatedSectionNames` and `::TestStructureTabFlow::test_analysis_rows_show_the_selected_repeat`.
 - 2026-12-23: #39 done, `fix(autogen): groups without fixtures give the no-lanes message, not a Python error`. Tests: `tests/unit/test_autogen_sections.py::TestStructureTabFlow::test_groups_without_fixtures_say_so`.
 - 2026-12-23: #32 done, `fix(export): a second export aims plane movements at the current stage`. No cache on the config; a sequence computes the planes once. The other caches the export reads (definitions, yoke, physical ranges) depend on the fixture library only and are cleared on a rescan. The export also turned a freshly opened project dirty because the Stage tab writes back equal but not pickle-identical values; it writes only real differences now. Tests: `tests/e2e/test_workspace_export.py::TestExportingTwice` and `::test_exporting_is_not_an_edit`.
+- 2026-12-23: #38 done, `fix(export): the generated pause show never touches a song of the project`. The show and its MIDI input device go onto a shallow copy of the config; before, the device was added to the project after the inputs were written, so only the second export had it. Tests: `tests/e2e/test_workspace_export.py::TestPauseShow`.
 
 ## high (20)
 
