@@ -687,6 +687,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   button of a song part uses the same readable text now, and has square
   corners like everything else.
 
+- **Headlines use the condensed typeface they were designed with.** Song and
+  part names, inspector titles, group names and the palette names on the
+  LIVE tab came out in the normal text font.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
