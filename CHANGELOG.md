@@ -185,6 +185,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the two tabs no longer open two audio outputs at once and never pause, seek
   or re-volume each other's song; it also picks up a song's new audio file
   instead of replaying the first one it loaded.
+- **Exporting no longer moves the project's audio folder.** After Create
+  Workspace (even when cancelled) or Tools > Venue Pre-Flight, the open
+  project believed it lived in the system's temporary folder: the next
+  audio file loaded was copied there instead of next to the project, so
+  the song was silent after a reboot or on another PC. Checking a project's
+  identity for these screens now leaves the project untouched. Saved morph
+  plans and pre-flight checklists stay valid.
 
 ### Removed
 

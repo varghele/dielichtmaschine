@@ -66,11 +66,12 @@ class PlanError(Exception):
 
 def config_hash(config) -> str:
     """Stable content hash of a Configuration (sha256 of its canonical
-    YAML serialization). Used to pin plan <-> config identity."""
+    YAML serialization). Used to pin plan <-> config identity. Leaves
+    ``config`` untouched: it is usually the live project."""
     fd, path = tempfile.mkstemp(suffix=".yaml")
     os.close(fd)
     try:
-        config.save(path)
+        config.write_copy(path)
         with open(path, "rb") as f:
             return hashlib.sha256(f.read()).hexdigest()
     finally:

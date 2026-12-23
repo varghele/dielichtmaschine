@@ -1875,7 +1875,18 @@ class Configuration:
         return None
 
     def save(self, filename: str):
-        """Save configuration to YAML file"""
+        """Save the project to its YAML file and make that file the
+        project's location."""
+        self.write_copy(filename)
+
+        # Track save location so audio_bundle_dir resolves correctly after
+        # Save As (file moved relative to where audio was last written).
+        self._loaded_from = os.path.abspath(filename)
+
+    def write_copy(self, filename: str):
+        """Write the bytes ``save`` would write, without moving the
+        project there: backups and content hashes go to files that are
+        not the project, and must not redirect its audio bundle."""
         from config.migrations import (CURRENT_SCHEMA_VERSION,
                                        SCHEMA_VERSION_KEY)
         data = {
@@ -1938,10 +1949,6 @@ class Configuration:
         data = compact_serialize(data)
 
         _atomic_write_yaml(filename, data)
-
-        # Track save location so audio_bundle_dir resolves correctly after
-        # Save As (file moved relative to where audio was last written).
-        self._loaded_from = os.path.abspath(filename)
 
     @classmethod
     def load(cls, filename: str) -> 'Configuration':

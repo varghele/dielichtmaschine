@@ -13,6 +13,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 ## Status log
 
 - 2026-12-23: plan written, fixes of the high findings started.
+- 2026-12-23: #5 done, `fix(morph): config_hash and the autosave fallback leave the live project's location alone`. New `Configuration.write_copy` (same bytes as `save`, so the hash is unchanged). Tests: `tests/e2e/test_project_file_safety.py::TestConfigHashLeavesTheProjectAlone`.
 
 ## high (20)
 

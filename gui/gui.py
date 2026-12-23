@@ -933,7 +933,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             snapshot = self._config_snapshot_bytes()
         except Exception:
             logger.debug("Config snapshot failed; autosaving synchronously", exc_info=True)
-            self.config.save(path)
+            self.config.write_copy(path)
             return
         from PyQt6.QtCore import QThread
 
