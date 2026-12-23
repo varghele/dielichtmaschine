@@ -1832,132 +1832,189 @@ Details: {1}</translation>
   <context>
     <name>DimmerBlockDialog</name>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="33" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="34" />
       <source>Edit Dimmer Block</source>
       <translation>Dimmer-Block bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="52" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="53" />
       <source>Timing</source>
       <translation>Timing</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="58" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="59" />
       <source>Start:</source>
       <translation>Start:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="59" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="60" />
       <source>End:</source>
       <translation>Ende:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="60" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="61" />
       <source>Duration:</source>
       <translation>Dauer:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="67" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="68" />
       <source>Fade in:</source>
       <translation>Fade-in:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="68" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="69" />
       <source>Fade out:</source>
       <translation>Fade-out:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="72" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="73" />
       <source>1 beat = {0} s</source>
       <translation>1 Beat = {0} s</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="81" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="82" />
       <source>Effect</source>
       <translation>Effekt</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="87" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="88" />
       <source>Effect Type:</source>
       <translation>Effekttyp:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="195" />
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="93" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="227" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="94" />
       <source>Speed:</source>
       <translation>Speed:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="98" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="99" />
       <source>Direction:</source>
       <translation>Richtung:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="104" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="105" />
+      <source>Along the fixtures</source>
+      <translation>Entlang der Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="106" />
+      <source>By column</source>
+      <translation>Nach Spalten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="107" />
+      <source>By row</source>
+      <translation>Nach Zeilen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="108" />
+      <source>Diagonal</source>
+      <translation>Diagonal</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="109" />
+      <source>From the centre</source>
+      <translation>Von der Mitte aus</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="111" />
+      <source>Columns and rows follow the stage plan.
+Each pixel of a bar or panel counts.</source>
+      <translation>Spalten und Zeilen folgen dem Bühnenplan.
+Jeder Pixel einer Bar oder eines Panels zählt.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="115" />
+      <source>Runs:</source>
+      <translation>Läuft:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="118" />
+      <source>Both halves alike</source>
+      <translation>Beide Hälften gleich</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="120" />
+      <source>Mirror:</source>
+      <translation>Spiegeln:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="125" />
+      <source>So many neighbours act as one</source>
+      <translation>So viele Nachbarn wirken wie einer</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="127" />
+      <source>Blocks of:</source>
+      <translation>Blöcke zu:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="133" />
       <source>Scope:</source>
       <translation>Bereich:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="106" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="135" />
       <source>fixture: each fixture animates independently
 global: all fixtures treated as one continuous chain</source>
       <translation>fixture: jedes Fixture läuft für sich
 global: alle Fixtures bilden eine Kette</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="114" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="143" />
       <source>Spread phase across fixtures</source>
       <translation>Phase über die Fixtures verteilen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="118" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="147" />
       <source>When enabled, each fixture gets a phase offset
 creating a wave-like breathing effect across the group</source>
       <translation>Jedes Fixture läuft phasenversetzt,
 wie eine atmende Welle über die Gruppe</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="123" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="152" />
       <source>Phase Offset:</source>
       <translation>Phasenversatz:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="133" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="162" />
       <source>Portion of block spent building (rest is release)</source>
       <translation>Anteil des Blocks für den Aufbau (der Rest ist Release)</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="136" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="165" />
       <source>Build Fraction:</source>
       <translation>Aufbau-Anteil:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="148" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="180" />
       <source>Intensity</source>
       <translation>Intensität</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="161" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="193" />
       <source>Intensity:</source>
       <translation>Intensität:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="174" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="206" />
       <source>Strobe</source>
       <translation>Strobe</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="178" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="210" />
       <source>Enable Strobe</source>
       <translation>Strobe aktivieren</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="201" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="233" />
       <source>Iris</source>
       <translation>Iris</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="213" />
+      <location filename="..\timeline_ui\dimmer_block_dialog.py" line="245" />
       <source>Opening:</source>
       <translation>Öffnung:</translation>
     </message>

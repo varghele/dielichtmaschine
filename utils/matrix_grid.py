@@ -6,15 +6,17 @@ the fixture definition, ``build_grid`` places the cells of a whole group in
 one picture, seen from the audience: row 0 at the top (highest, or furthest
 upstage), column 0 on the left.
 
-Qt-free. Nothing here is on a hot path: build a grid once and keep it until
-the rig changes.
+Qt-free. ``build_grid`` is not for every frame; ``lane_grid`` keeps what it
+built and is.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from config.models import FixtureGroup, MatrixGrid, primary_group
+from config.models import (Configuration, FixtureGroup, MatrixGrid,
+                           primary_group)
+from effects.spread import is_spread, place
 from utils.fixture_library import FixtureDefinition, get_definition
 from utils.effects_utils import get_channels_by_property
 from utils.orientation import fixture_rotation_matrix
@@ -332,3 +334,97 @@ def build_grid(config, group: FixtureGroup,
              1 - rows_of[i] / (total - 1) if total > 1 else 0.5)
         for i, (index, cell, channels, _x, _row) in enumerate(raw)),
         tuple(of_fixture))
+
+
+# -- the grid of a lane --------------------------------------------------------
+
+class LaneGrid:
+    """The grid under the fixtures of one lane, for the effects: which
+    place each segment of a fixture has (effects/spread.py)."""
+
+    def __init__(self, grid: Grid, seed: str):
+        self.grid = grid
+        self.seed = seed        # of the random effects
+        self._places: Dict[tuple, tuple] = {}
+        self._cells: Dict[int, List[Cell]] = {}
+        for cell in grid.cells:
+            self._cells.setdefault(cell.fixture, []).append(cell)
+
+    def count(self, spread: str, mirror: bool, blocks: int) -> int:
+        """How many places the effect runs over."""
+        return place(spread, mirror, blocks, 0, 0,
+                     self.grid.rows, self.grid.cols)[1]
+
+    def places(self, fixture: int, spread: str, mirror: bool, blocks: int,
+               segments: Optional[tuple] = None) -> tuple:
+        """The place of each segment (its DMX channel offsets), or the one
+        of the whole fixture, its middle, without ``segments``."""
+        key = (fixture, spread, mirror, blocks, segments)
+        found = self._places.get(key)
+        if found is None:
+            cells = self._cells[fixture]
+            middle = cells[len(cells) // 2]
+            found = tuple(
+                place(spread, mirror, blocks, cell.row, cell.col,
+                      self.grid.rows, self.grid.cols)
+                for cell in ([middle] if segments is None else (
+                    next((c for c in cells if set(c.channels) & set(s)),
+                         middle) for s in segments)))
+            self._places[key] = found
+        return found
+
+
+def segment_channels(colours: Sequence[Sequence[int]],
+                     count: int) -> tuple:
+    """The channel offsets of each of ``count`` segments, from the list of
+    each colour (or the one of the dimmers)."""
+    return tuple(tuple(offsets[i] for offsets in colours if i < len(offsets))
+                 for i in range(count))
+
+
+_lane_grids: Dict[tuple, LaneGrid] = {}
+_LANE_GRIDS_KEPT = 64
+
+
+def clear_lane_grids() -> None:
+    """The fixture definitions changed (invalidate_fixture_caches)."""
+    _lane_grids.clear()
+
+
+def _lane_matrix(config, fixtures) -> Optional[MatrixGrid]:
+    """The rows set by hand that apply to a lane: those of the smallest
+    matrix group all its fixtures are in."""
+    if config is None or not fixtures:
+        return None
+    found = [group for name, group in config.groups.items()
+             if group.matrix is not None
+             and all(name in f.groups for f in fixtures)]
+    return min(found, key=lambda g: len(g.fixtures)).matrix if found else None
+
+
+def lane_grid(config, fixtures: Sequence, blocks) -> Optional[LaneGrid]:
+    """The grid for the dimmer ``blocks`` of a lane; None when none of them
+    runs over one. ``fixtures`` in the order the effects count them.
+
+    Called for every frame, so grids are kept, by everything they are
+    made from: a fixture that moves on the stage gets a new one."""
+    if not fixtures or not any(is_spread(block) for block in blocks):
+        return None
+    matrix = _lane_matrix(config, fixtures)
+    key = [matrix and (matrix.rows_from, tuple(matrix.rows.items()))]
+    for f in fixtures:
+        group = config and primary_group(config, f)
+        key.append((f.name, f.manufacturer, f.model, f.current_mode, f.x, f.y,
+                    f.get_effective_z(group),
+                    f.get_effective_orientation(group)))
+    key = tuple(key)
+    grid = _lane_grids.get(key)
+    if grid is None:
+        grid = LaneGrid(
+            build_grid(config or Configuration(),
+                       FixtureGroup("", list(fixtures)), matrix),
+            fixtures[0].name)
+        while len(_lane_grids) >= _LANE_GRIDS_KEPT:
+            _lane_grids.pop(next(iter(_lane_grids)), None)
+        _lane_grids[key] = grid
+    return grid

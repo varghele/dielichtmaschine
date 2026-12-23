@@ -470,6 +470,7 @@ _DERIVED_CACHE_CLEARERS = (
     ('utils.yoke', 'clear_yoke_cache'),
     ('utils.tcp.protocol', 'clear_visualizer_definition_cache'),
     ('utils.gdtf_mesh', 'clear_mesh_cache'),
+    ('utils.matrix_grid', 'clear_lane_grids'),
 )
 
 

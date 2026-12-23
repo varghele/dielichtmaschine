@@ -395,6 +395,11 @@ class DimmerBlock:
     chase_scope: str = "fixture"  # Chase scope: "fixture" (per-fixture) or "global" (cross-fixture)
     phase_offset_per_fixture: bool = False  # Per-fixture phase spread (pulse)
     build_fraction: float = 0.7  # Build portion of cascade (0.0-1.0)
+    # What a travelling effect runs along (v1.6b, effects/spread.py):
+    # "line" (the lane's fixtures), "column", "row", "diagonal", "centre".
+    spread: str = "line"
+    spread_mirror: bool = False  # both halves alike
+    spread_blocks: int = 1       # so many neighbours act as one
     modified: bool = False  # True if user edited this block after riff insertion
     # v1.7 edge ramps (docs/timeline-ramps-plan.md D1/D3): seconds, like
     # start_time/end_time; 0 = hard edge. crossfade: this block fades
@@ -423,6 +428,12 @@ class DimmerBlock:
             d["phase_offset_per_fixture"] = self.phase_offset_per_fixture
         if self.build_fraction != 0.7:
             d["build_fraction"] = self.build_fraction
+        if self.spread != "line":
+            d["spread"] = self.spread
+        if self.spread_mirror:
+            d["spread_mirror"] = True
+        if self.spread_blocks != 1:
+            d["spread_blocks"] = self.spread_blocks
         return _write_ramp_keys(self, d)
 
     @classmethod
@@ -439,6 +450,9 @@ class DimmerBlock:
             chase_scope=data.get("chase_scope", "fixture"),
             phase_offset_per_fixture=data.get("phase_offset_per_fixture", False),
             build_fraction=data.get("build_fraction", 0.7),
+            spread=data.get("spread", "line"),
+            spread_mirror=bool(data.get("spread_mirror", False)),
+            spread_blocks=int(data.get("spread_blocks", 1)),
             modified=data.get("modified", False),
             **_ramp_kwargs(data),
         )
@@ -711,6 +725,9 @@ class RiffDimmerBlock:
     chase_scope: str = "fixture"
     phase_offset_per_fixture: bool = False
     build_fraction: float = 0.7
+    spread: str = "line"
+    spread_mirror: bool = False
+    spread_blocks: int = 1
     # v1.7 edge ramps in BEATS (riffs are beat-native, plan D1);
     # Riff.to_light_block converts through the song's tempo map.
     ramp_in_beats: float = 0.0
@@ -736,6 +753,12 @@ class RiffDimmerBlock:
             data["phase_offset_per_fixture"] = self.phase_offset_per_fixture
         if self.build_fraction != 0.7:
             data["build_fraction"] = self.build_fraction
+        if self.spread != "line":
+            data["spread"] = self.spread
+        if self.spread_mirror:
+            data["spread_mirror"] = True
+        if self.spread_blocks != 1:
+            data["spread_blocks"] = self.spread_blocks
         return _write_ramp_keys(self, data, beats=True)
 
     @classmethod
@@ -752,6 +775,9 @@ class RiffDimmerBlock:
             chase_scope=data.get("chase_scope", "fixture"),
             phase_offset_per_fixture=data.get("phase_offset_per_fixture", False),
             build_fraction=data.get("build_fraction", 0.7),
+            spread=data.get("spread", "line"),
+            spread_mirror=bool(data.get("spread_mirror", False)),
+            spread_blocks=int(data.get("spread_blocks", 1)),
             **_ramp_kwargs(data, beats=True)
         )
 
@@ -1220,6 +1246,9 @@ class Riff:
                 chase_scope=rb.chase_scope,
                 phase_offset_per_fixture=rb.phase_offset_per_fixture,
                 build_fraction=rb.build_fraction,
+                spread=rb.spread,
+                spread_mirror=rb.spread_mirror,
+                spread_blocks=rb.spread_blocks,
                 modified=False,
                 **ramp_seconds(rb),
             ))

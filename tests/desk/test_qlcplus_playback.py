@@ -273,3 +273,40 @@ def test_long_strobes_and_loops_play_to_the_end(qapp, tmp_path, version):
     gaps = [b - a for a, b in zip(flashes, flashes[1:])]
     assert sum(gaps) / len(gaps) == pytest.approx(125, abs=0.5)
     assert 90 < min(gaps) and max(gaps) < 160
+
+
+@VERSIONS
+def test_dimmer_effects_over_a_surface_play_the_same(qapp, tmp_path, version):
+    """Columns, rows and rings over three trusses, and over the pixels of
+    the blinders and bars (docs/matrix-plan.md)."""
+    config = Configuration.load(os.path.join(
+        sandbox.REPO_ROOT, "demos", "shows", "festival_mainstage.lms"))
+
+    def lane(name, groups, *looks):
+        return LightLane(name, groups, light_blocks=[_block(
+            at, at + 4,
+            dimmer_blocks=[DimmerBlock(at, at + 4, effect_type=effect,
+                                       spread=spread, **more)],
+            colour_blocks=[ColourBlock(at, at + 4, red=255, blue=120)])
+            for at, (effect, spread, more) in zip(range(0, 16, 4), looks)])
+
+    song = Song("Surface", parts=[
+        ShowPart("Part", "#F0562E", "4/4", 120.0, 8, "instant")],
+        timeline_data=TimelineData(lanes=[
+            lane("Trusses", ["Back Beam Truss", "Mid Spot Truss",
+                             "Front Wash Truss"],
+                 ("wave", "column", {}),
+                 ("ping_pong", "row", {}),
+                 ("chase", "centre", {"spread_blocks": 2}),
+                 ("wave", "diagonal", {"spread_mirror": True})),
+            lane("Pixels", ["Blinders", "Front Pixel Bars", "Matrix Panels"],
+                 ("chase", "column", {"spread_blocks": 4}),
+                 ("fill", "column", {}),
+                 ("waterfall", "row", {}),
+                 ("sparkle", "column", {})),
+        ]))
+    config.songs, config.setlist = {song.name: song}, Setlist()
+    (found, checked), played = compare(version, config, song, tmp_path)
+    assert len(found) <= checked * 0.002, (
+        f"{len(found)} of {checked}\n{report(found)}")
+    assert len({frame for _, _, frame in played}) > 100

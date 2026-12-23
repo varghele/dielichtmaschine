@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
 from PyQt6.QtCore import QCoreApplication, Qt
 from .fade_fields import FadeFields, beat_seconds
 from config.models import DimmerBlock
+from effects.spread import TRAVELLING
 from utils import sublane_edit
 from gui.dialog_buttons import dialog_buttons
 from timeline_ui.dialog_values import link_slider, changed_fields
@@ -98,6 +99,34 @@ class DimmerBlockDialog(QDialog):
         self.direction_label = QLabel(QCoreApplication.translate("DimmerBlockDialog", "Direction:"))
         effect_layout.addRow(self.direction_label, self.direction_combo)
 
+        # What a travelling effect runs along (docs/matrix-plan.md)
+        self.spread_combo = QComboBox()
+        for text, spread in (
+                (QCoreApplication.translate("DimmerBlockDialog", "Along the fixtures"), "line"),
+                (QCoreApplication.translate("DimmerBlockDialog", "By column"), "column"),
+                (QCoreApplication.translate("DimmerBlockDialog", "By row"), "row"),
+                (QCoreApplication.translate("DimmerBlockDialog", "Diagonal"), "diagonal"),
+                (QCoreApplication.translate("DimmerBlockDialog", "From the centre"), "centre")):
+            self.spread_combo.addItem(text, spread)
+        self.spread_combo.setToolTip(QCoreApplication.translate(
+            "DimmerBlockDialog",
+            "Columns and rows follow the stage plan.\n"
+            "Each pixel of a bar or panel counts."))
+        self.spread_label = QLabel(QCoreApplication.translate("DimmerBlockDialog", "Runs:"))
+        effect_layout.addRow(self.spread_label, self.spread_combo)
+
+        self.mirror_check = QCheckBox(QCoreApplication.translate(
+            "DimmerBlockDialog", "Both halves alike"))
+        self.mirror_label = QLabel(QCoreApplication.translate("DimmerBlockDialog", "Mirror:"))
+        effect_layout.addRow(self.mirror_label, self.mirror_check)
+
+        self.blocks_spin = QSpinBox()
+        self.blocks_spin.setRange(1, 16)
+        self.blocks_spin.setToolTip(QCoreApplication.translate(
+            "DimmerBlockDialog", "So many neighbours act as one"))
+        self.blocks_label = QLabel(QCoreApplication.translate("DimmerBlockDialog", "Blocks of:"))
+        effect_layout.addRow(self.blocks_label, self.blocks_spin)
+
         # Chase scope selector (chase)
         self.chase_scope_combo = QComboBox()
         self.chase_scope_combo.addItems(["fixture", "global"])
@@ -140,6 +169,9 @@ class DimmerBlockDialog(QDialog):
 
         # Connect effect type change to show/hide rudiment-specific controls
         self.effect_type_combo.currentTextChanged.connect(self._on_effect_type_changed)
+        self.spread_combo.currentIndexChanged.connect(
+            lambda _index: self._on_effect_type_changed(
+                self.effect_type_combo.currentText()))
 
         effect_group.setLayout(effect_layout)
         layout.addWidget(effect_group)
@@ -255,13 +287,26 @@ class DimmerBlockDialog(QDialog):
                 if current in items:
                     self.direction_combo.setCurrentText(current)
 
-        # Chase scope: visible for chase
-        show_scope = effect_type == "chase"
+        # Direction over the grid: visible for the effects that travel
+        travels = effect_type in TRAVELLING
+        spread = self.spread_combo.currentData()
+        over_grid = travels and spread != "line"
+        self.spread_label.setVisible(travels)
+        self.spread_combo.setVisible(travels)
+        # Rings around the centre are alike on all sides already
+        show_mirror = over_grid and spread != "centre"
+        self.mirror_label.setVisible(show_mirror)
+        self.mirror_check.setVisible(show_mirror)
+        self.blocks_label.setVisible(over_grid)
+        self.blocks_spin.setVisible(over_grid)
+
+        # Chase scope: visible for chase; over the grid it is one chain
+        show_scope = effect_type == "chase" and not over_grid
         self.chase_scope_label.setVisible(show_scope)
         self.chase_scope_combo.setVisible(show_scope)
 
-        # Phase offset: visible for pulse
-        show_phase = effect_type == "pulse"
+        # Phase offset: visible for pulse; over the grid always on
+        show_phase = effect_type == "pulse" and not over_grid
         self.phase_offset_label.setVisible(show_phase)
         self.phase_offset_check.setVisible(show_phase)
 
@@ -289,6 +334,11 @@ class DimmerBlockDialog(QDialog):
         # Effect
         self.effect_type_combo.setCurrentText(self.block.effect_type)
         self.effect_speed_combo.setCurrentText(self.block.effect_speed)
+
+        self.spread_combo.setCurrentIndex(max(
+            0, self.spread_combo.findData(self.block.spread)))
+        self.mirror_check.setChecked(self.block.spread_mirror)
+        self.blocks_spin.setValue(self.block.spread_blocks)
 
         # Rudiment-specific parameters. First their controls: the effect
         # decides which directions there are to choose from.
@@ -325,6 +375,9 @@ class DimmerBlockDialog(QDialog):
             "chase_scope": self.chase_scope_combo.currentText(),
             "phase_offset_per_fixture": self.phase_offset_check.isChecked(),
             "build_fraction": self.build_fraction_spin.value(),
+            "spread": self.spread_combo.currentData(),
+            "spread_mirror": self.mirror_check.isChecked(),
+            "spread_blocks": self.blocks_spin.value(),
             "intensity": float(self.intensity_spinbox.value()),
             "strobe_speed": (self.strobe_spinbox.value()
                              if self.strobe_enabled.isChecked() else 0.0),

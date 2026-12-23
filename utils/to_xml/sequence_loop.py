@@ -15,6 +15,7 @@ from fractions import Fraction
 from typing import List, NamedTuple, Optional
 
 from effects import parse_speed
+from effects.spread import is_spread
 from effects.timing import MOVEMENT_BEATS_PER_BAR, MOVEMENT_CYCLES_PER_BAR
 
 MIN_STEP_DURATION_MS = 40  # Don't go faster than 25 steps/second
@@ -42,9 +43,15 @@ def _speed(block) -> Fraction:
     return Fraction(parse_speed(block.effect_speed)).limit_denominator(64)
 
 
-def _dimmer_cycle(block, bpm: Fraction, fixtures) -> Optional[Fraction]:
+def _dimmer_cycle(block, bpm: Fraction, fixtures,
+                  grid=None) -> Optional[Fraction]:
     """Cycle in beats, 0 for a constant effect, None if it never repeats."""
     effect, speed, count = block.effect_type, _speed(block), len(fixtures)
+    if grid is not None and is_spread(block):
+        # Over the places of the grid; pixels are places like any other.
+        count = grid.count(block.spread, block.spread_mirror,
+                           block.spread_blocks)
+        fixtures = ()
     if effect == "static":
         return Fraction(0)
     if speed <= 0:
@@ -77,7 +84,7 @@ def _lcm(a: Fraction, b: Fraction) -> Fraction:
 
 
 def find_loop(sublanes: List[List], bpm: float, fixtures: List,
-              total_ms: int) -> Optional[Loop]:
+              total_ms: int, grid=None) -> Optional[Loop]:
     """The shortest loop that plays the block exactly at least twice.
 
     Args:
@@ -85,6 +92,7 @@ def find_loop(sublanes: List[List], bpm: float, fixtures: List,
         bpm: Tempo the effects run at
         fixtures: All fixtures of the lane (the effects run across them)
         total_ms: Length of the block
+        grid: The lane's grid (utils/matrix_grid.lane_grid), if any
     """
     dimmers, _colours, movements, _specials = sublanes
     blocks = [b for lane in sublanes for b in lane]
@@ -96,7 +104,7 @@ def find_loop(sublanes: List[List], bpm: float, fixtures: List,
         return None
 
     tempo = Fraction(bpm).limit_denominator(1000)
-    cycles = ([_dimmer_cycle(b, tempo, fixtures) for b in dimmers]
+    cycles = ([_dimmer_cycle(b, tempo, fixtures, grid) for b in dimmers]
               + [_movement_cycle(b) for b in movements])
     if None in cycles:
         return None

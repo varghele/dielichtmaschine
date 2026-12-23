@@ -1,6 +1,6 @@
 # Matrix effects and pixel mapping (v1.6b)
 
-Status: decided 2026-12-23 (see the end), stage 1 built on branch
+Status: decided 2026-12-23 (see the end), stages 1 and 2 built on branch
 `v1.6b-matrix-effects` (from `v1.9-midi-control`). Background and console survey: ROADMAP v1.6b.
 
 ## What we want
@@ -47,8 +47,11 @@ it has as many places as there are cells.
 
 **Existing effects get a direction.** Chase, wave, waterfall and the others
 stay as they are; they get another "3 of 8": by column, by row, diagonal, from
-the centre out. In addition MIRROR (both halves alike) and BLOCKS (2, 3 or 4
-fixtures act as one). That turns the existing effects into matrix effects.
+the centre out. In addition MIRROR (both halves alike) and BLOCKS (so many
+neighbours act as one). That turns the existing effects into matrix effects.
+A direction works for every lane, whether its group is marked as a matrix or
+not: the grid is worked out from the stage plan, and a matrix group only adds
+the rows set by hand.
 
 **Looks are pictures in motion.** A look is a function of place and time that
 gives brightness and a mix between two colours. First set: roll, wave,
@@ -66,6 +69,14 @@ Each stage is usable alone and ships with its tests.
    No effect reads it yet. Tests: `tests/unit/test_matrix_grid.py`.
 2. **Direction, mirror, blocks** for the dimmer effects: timeline, riffs,
    native output, export.
+   Done: `spread`, `spread_mirror`, `spread_blocks` on the dimmer blocks,
+   `effects/spread.py` (one `run_dimmer` for native output and export),
+   `utils/matrix_grid.lane_grid`. Only the effects that travel have a
+   direction. A moving head with several pixels still counts as one place,
+   as its pixels are not driven one by one yet (stage 3). Measured on the
+   festival rig with all 60 fixtures: 1.3 ms a frame, sparkle 3.1 ms. Tests:
+   `tests/unit/test_dimmer_spread.py`, and in the real QLC+ 4 and 5
+   `tests/desk/test_qlcplus_playback.py`.
 3. **Looks on the Live tab** and as MIDI functions, visible in the 3D view.
 4. **Looks on the timeline**, with fades and crossfades (v1.7), and exported.
 5. **Movement over the grid**: phase by column, row or from the centre.

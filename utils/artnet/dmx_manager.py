@@ -8,6 +8,7 @@ from typing import Dict, List, Optional, Tuple
 from config.models import Configuration, Fixture, DimmerBlock, ColourBlock, MovementBlock, SpecialBlock, primary_group
 from utils import user_warnings
 from utils.effects_utils import get_channels_by_property
+from utils.matrix_grid import lane_grid, segment_channels
 from utils.orientation import calculate_pan_tilt
 from utils.yoke import (
     DEFAULT_PAN_RANGE as YOKE_DEFAULT_PAN_RANGE,
@@ -22,9 +23,10 @@ from utils.pan_track import (
     PanTrackCache, blend_references, cycle_position, figure_key,
 )
 from utils.shutter import shutter_open_values
+from effects.spread import run_dimmer
 from effects import (
     DimmerContext, DimmerResult, MovementContext,
-    DIMMER_REGISTRY, MOVEMENT_REGISTRY, parse_speed, get_bpm, movement_total_cycles,
+    MOVEMENT_REGISTRY, parse_speed, get_bpm, movement_total_cycles,
     movement_seconds_per_bar,
 )
 from utils.timeline_sampling import (
@@ -753,21 +755,24 @@ class DMXManager:
                             logger.debug(f"  DMX state universes: {list(self.dmx_state.keys())}")
                             logger.debug("=== END DMX WASH DEBUG ===")
 
+                grid = lane_grid(self.config, sorted_fixtures, [dimmer_block])
                 for fixture_index, fixture in enumerate(sorted_fixtures):
                     fixture_map = channel_map_of(self.fixture_maps, fixture)
                     if fixture_map is None:
                         continue
                     self._apply_dimmer_block(fixture_map, dimmer_block, current_time,
-                                            fixture_index, total_fixtures)
+                                            fixture_index, total_fixtures, grid)
             elif dimmer_layers and dimmer_fixtures:
                 sorted_fixtures = sorted(dimmer_fixtures, key=lambda f: f.x)
                 total_fixtures = len(sorted_fixtures)
+                grid = lane_grid(self.config, sorted_fixtures,
+                                 [block for block, _ in dimmer_layers])
                 for fixture_index, fixture in enumerate(sorted_fixtures):
                     fixture_map = channel_map_of(self.fixture_maps, fixture)
                     if fixture_map is not None:
                         self._apply_dimmer_layers(
                             fixture_map, dimmer_layers, current_time,
-                            fixture_index, total_fixtures)
+                            fixture_index, total_fixtures, grid)
 
             # Apply colour block to its resolved fixtures
             if colour_block and colour_fixtures:
@@ -932,7 +937,7 @@ class DMXManager:
 
     def _apply_dimmer_layers(self, fixture_map: FixtureChannelMap, layers,
                              current_time: float, fixture_index: int,
-                             total_fixtures: int) -> None:
+                             total_fixtures: int, grid=None) -> None:
         """Blended dimmer layers on one fixture. Besides the channels,
         each layer may leave pixel-bar segment factors for the colour
         pass (``_segment_intensities``); those fold too, BEFORE the
@@ -945,7 +950,7 @@ class DMXManager:
             values = self._capture_writes(
                 lambda b=block: self._apply_dimmer_block(
                     fixture_map, b, current_time, fixture_index,
-                    total_fixtures))
+                    total_fixtures, grid))
             contributions.append((values, weight))
             segments = getattr(fixture_map, '_segment_intensities', None)
             segment_layers.append(
@@ -1058,7 +1063,7 @@ class DMXManager:
                 del fixture_map._segment_intensities
 
     def _apply_dimmer_block(self, fixture_map: FixtureChannelMap, block: DimmerBlock, current_time: float,
-                            fixture_index: int = 0, total_fixtures: int = 1):
+                            fixture_index: int = 0, total_fixtures: int = 1, grid=None):
         """Apply dimmer block to fixture channels.
 
         Args:
@@ -1067,6 +1072,7 @@ class DMXManager:
             current_time: Current playback time in seconds
             fixture_index: This fixture's index within the group (for group effects)
             total_fixtures: Total fixtures in the group (for group effects)
+            grid: The lane's grid (utils/matrix_grid.lane_grid), if any
         """
         # Clear any previous segment intensities
         # (will be set again if the effect produces segment intensities)
@@ -1121,9 +1127,14 @@ class DMXManager:
             build_fraction=getattr(block, 'build_fraction', 0.7),
         )
 
-        # Dispatch to effect function
-        effect_fn = DIMMER_REGISTRY.get(block.effect_type, DIMMER_REGISTRY["static"])
-        result = effect_fn(ctx)
+        segments = None
+        if grid is not None and is_segmented:
+            segments = segment_channels(
+                [fixture_map.red_channels, fixture_map.green_channels,
+                 fixture_map.blue_channels, fixture_map.white_channels]
+                if has_color_segments else [fixture_map.dimmer_channels],
+                num_segments)
+        result = run_dimmer(block, ctx, grid, segments)
 
         # Apply result to DMX channels
         self._apply_dimmer_result(fixture_map, block, result, is_segmented, is_pixelbar,

@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
+from utils.matrix_grid import lane_grid, segment_channels
 from utils.shutter import shutter_values_to_export
 from utils.to_xml.sequence_loop import MIN_STEP_DURATION_MS, find_loop
 from utils.to_xml.step_compaction import compact_step_values
@@ -21,9 +22,9 @@ from utils.timeline_sampling import (
     clamp_ramps, find_overlaps, fold_contributions,
 )
 from effects import (
-    DIMMER_REGISTRY, MOVEMENT_REGISTRY, DimmerContext, DimmerResult,
-    MovementContext, parse_speed,
+    MOVEMENT_REGISTRY, DimmerContext, MovementContext, parse_speed,
 )
+from effects.spread import run_dimmer
 from effects.timing import movement_seconds_per_bar, movement_total_cycles
 
 logger = logging.getLogger(__name__)
@@ -271,12 +272,6 @@ def _dimmer_context(
     )
 
 
-def _run_dimmer_effect(ctx: DimmerContext, effect_type: str) -> DimmerResult:
-    """Dispatch like the native renderer: unknown effects are static."""
-    effect_fn = DIMMER_REGISTRY.get(effect_type, DIMMER_REGISTRY["static"])
-    return effect_fn(ctx)
-
-
 def _dimmer_dmx(intensity: float, factor: float = 1.0,
                 max_intensity: int = 255) -> int:
     """One dimmer byte, quantised ONCE like the native renderer
@@ -317,7 +312,8 @@ def dimmer_channels(channels_dict) -> List[dict]:
 
 
 def _segmented_dimmer_plan(fixture, channels_dict, active_block, time_s,
-                           fixture_idx, total_fixtures, bpm, max_intensity):
+                           fixture_idx, total_fixtures, bpm, max_intensity,
+                           grid=None):
     """How a dimmer effect lands on a segmented fixture, mirroring the
     native renderer's classification and result handling
     (utils/artnet/dmx_manager._apply_dimmer_block / _apply_dimmer_result).
@@ -339,7 +335,7 @@ def _segmented_dimmer_plan(fixture, channels_dict, active_block, time_s,
     if fixture_type not in ("PIXELBAR", "BAR", "SUNSTRIP"):
         return _multi_dimmer_plan(fixture, len(dimmers), active_block,
                                   time_s, fixture_idx, total_fixtures,
-                                  bpm, max_intensity)
+                                  bpm, max_intensity, grid)
     has_color_segments = bool(channels_dict.get("IntensityRed")
                               or channels_dict.get("IntensityWhite"))
     if not (has_color_segments or len(dimmers) > 1):
@@ -353,7 +349,15 @@ def _segmented_dimmer_plan(fixture, channels_dict, active_block, time_s,
     ctx = _dimmer_context(active_block, time_s, fixture_idx, total_fixtures,
                           bpm, fixture.name, num_segments=num_segments,
                           is_segmented=True)
-    result = _run_dimmer_effect(ctx, active_block.effect_type)
+    segments = None
+    if grid is not None:
+        segments = segment_channels(
+            [[ch['channel'] for ch in channels]
+             for channels in ([channels_dict.get(p, [])
+                               for p in _COLOUR_SEGMENT_PRESETS]
+                              if has_color_segments else [dimmers])],
+            num_segments)
+    result = run_dimmer(active_block, ctx, grid, segments)
     level = active_block.intensity
     master = _dimmer_dmx(level, 1.0, max_intensity)
 
@@ -373,7 +377,8 @@ def _segmented_dimmer_plan(fixture, channels_dict, active_block, time_s,
 
 
 def _multi_dimmer_plan(fixture, num_channels, active_block, time_s,
-                       fixture_idx, total_fixtures, bpm, max_intensity):
+                       fixture_idx, total_fixtures, bpm, max_intensity,
+                       grid=None):
     """A NON-segmented fixture with several dimmer channels (a master
     plus an intensity-group channel): native runs the effect with one
     segment per dimmer channel and writes each channel its own value
@@ -383,7 +388,7 @@ def _multi_dimmer_plan(fixture, num_channels, active_block, time_s,
         return None, None, None
     ctx = _dimmer_context(active_block, time_s, fixture_idx, total_fixtures,
                           bpm, fixture.name, num_segments=num_channels)
-    result = _run_dimmer_effect(ctx, active_block.effect_type)
+    result = run_dimmer(active_block, ctx, grid)
     level = active_block.intensity
     if result.segment_intensities is not None:
         factors = list(result.segment_intensities)[:num_channels]
@@ -403,7 +408,8 @@ def sample_dimmer_at_time(
     total_steps: int,
     bpm: float = 120.0,
     max_intensity: int = 255,
-    fixture_name: Optional[str] = None
+    fixture_name: Optional[str] = None,
+    grid=None,
 ) -> Optional[int]:
     """
     Sample the dimmer intensity at a given time.
@@ -424,6 +430,7 @@ def sample_dimmer_at_time(
         max_intensity: Maximum intensity for this group (0-255), scales proportionally
         fixture_name: Fixture name; seeds the random effects (sparkle)
             exactly like native playback. Falls back to the index.
+        grid: The lane's grid (utils/matrix_grid.lane_grid), if any
 
     Returns:
         Intensity value (0-255) or None if no dimmer block at this time
@@ -438,13 +445,11 @@ def sample_dimmer_at_time(
     if not active_block:
         return None
 
-    effect_type = active_block.effect_type
-
     if fixture_name is None:
         fixture_name = f"fixture_{fixture_idx}"
     ctx = _dimmer_context(active_block, time_s, fixture_idx, total_fixtures,
                           bpm, fixture_name)
-    result = _run_dimmer_effect(ctx, effect_type)
+    result = run_dimmer(active_block, ctx, grid)
     # A non-segmented fixture with one dimmer channel: the native
     # renderer uses the first per-channel intensity when an effect
     # (sparkle) returns a list.
@@ -944,7 +949,7 @@ def _fixture_parts(
     dimmer_blocks: List, colour_blocks: List, movement_blocks: List,
     special_blocks: List, step_idx: int, total_steps: int,
     bpm: float, signature: str, config: Any, max_intensity: int,
-    segment_factors=_DERIVE, movement_values=_DERIVE,
+    segment_factors=_DERIVE, movement_values=_DERIVE, grid=None,
 ) -> Tuple[Dict[str, List[Tuple[int, Any]]], Optional[List[float]]]:
     """One fixture's channel writes at ``time_s``, by sublane part:
     ``{"movement" | "dimmer" | "shutter" | "colour" | "special":
@@ -963,7 +968,7 @@ def _fixture_parts(
 
     # Sample all effect types at this time
     # Use global_fixture_idx and total_fixtures_for_effects for cross-group effects
-    dimmer_value = sample_dimmer_at_time(time_s, dimmer_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, max_intensity=max_intensity, fixture_name=fixture.name)
+    dimmer_value = sample_dimmer_at_time(time_s, dimmer_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, max_intensity=max_intensity, fixture_name=fixture.name, grid=grid)
     if movement_values is _DERIVE:
         movement_values = sample_movement_wire(
             time_s, movement_blocks, global_fixture_idx,
@@ -1008,7 +1013,7 @@ def _fixture_parts(
         _segmented_dimmer_plan(
             fixture, channels_dict, active_dimmer_block, time_s,
             global_fixture_idx, total_fixtures_for_effects, bpm,
-            max_intensity))
+            max_intensity, grid))
     if segment_factors is _DERIVE:
         segment_factors = derived_factors
 
@@ -1234,6 +1239,7 @@ def build_unified_step(
         all_lane_fixtures = fixtures
 
     total_fixtures_for_effects = len(all_lane_fixtures)
+    grid = lane_grid(config, all_lane_fixtures, dimmer_blocks)
 
     # Build a lookup to find global fixture index from fixture object
     fixture_to_global_idx = {id(f): idx for idx, f in enumerate(all_lane_fixtures)}
@@ -1265,7 +1271,8 @@ def build_unified_step(
             fixture, fixture_def, channels_dict, time_s,
             global_fixture_idx, total_fixtures_for_effects,
             dimmer_blocks, colour_blocks, movement_blocks, special_blocks,
-            step_idx, total_steps, bpm, signature, config, _max_intensity)
+            step_idx, total_steps, bpm, signature, config, _max_intensity,
+            grid=grid)
         channel_values = [f"{ch},{value}" for part in _PART_ORDER
                           for ch, value in parts[part]]
 
@@ -1396,7 +1403,8 @@ def generate_unified_sequence_steps(
     if count > LOOP_ABOVE_STEPS and not (tempo_at and any(
             tempo_at(at)[0] != bpm for at, _hold in timing)):
         loop = find_loop([dimmer_blocks, colour_blocks, movement_blocks,
-                          special_blocks], bpm, all_lane_fixtures, total_ms)
+                          special_blocks], bpm, all_lane_fixtures, total_ms,
+                         lane_grid(config, all_lane_fixtures, dimmer_blocks))
     if loop is not None:
         timing = _exact_timing(
             start_time, loop.period_ms, loop.length_ms,
@@ -1798,6 +1806,8 @@ def build_blended_step(
     if all_lane_fixtures is None:
         all_lane_fixtures = fixtures
     total = len(all_lane_fixtures)
+    grid = lane_grid(config, all_lane_fixtures,
+                     [block for block, _ in dimmer_layers])
     global_idx = {id(f): idx for idx, f in enumerate(all_lane_fixtures)}
     max_intensity = (export_overrides.get('group_max_intensity', 255)
                      if export_overrides else 255)
@@ -1825,7 +1835,7 @@ def build_blended_step(
                 fixture, fixture_def, channels_dict, time_s, gidx, total,
                 list(dimmer), list(colour), list(movement), list(special),
                 step_idx, total_steps, bpm, signature, config,
-                max_intensity, **kw)
+                max_intensity, grid=grid, **kw)
 
         # Dimmer layers, and the pixel-bar segment factors they leave.
         contributions, segment_layers = [], []

@@ -189,6 +189,9 @@ class SaveRiffDialog(QDialog):
                 chase_scope=db.chase_scope,
                 phase_offset_per_fixture=db.phase_offset_per_fixture,
                 build_fraction=db.build_fraction,
+                spread=db.spread,
+                spread_mirror=db.spread_mirror,
+                spread_blocks=db.spread_blocks,
                 **ramp_beats(db)
             ))
 

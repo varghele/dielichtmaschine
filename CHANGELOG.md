@@ -31,7 +31,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Matrix grid...: the group as one surface seen from the audience, with every
   pixel of bars, strips and panels. Rows and columns come from the stage plan,
   and rows can be corrected by hand. Put several trusses into one group to get
-  a surface. This is the base for matrix effects; no effect uses it yet.
+  a surface.
+- **Dimmer effects run over the surface.** Chase, ping pong, wave, waterfall,
+  fill, sparkle, random stroke and pulse have a new setting Runs: along the
+  fixtures (as before), by column, by row, diagonal or from the centre, with
+  Mirror (both halves alike) and Blocks (so many neighbours act as one). Each
+  pixel of a bar or panel counts. It works on every lane, is kept in riffs,
+  and the QLC+ export plays the same. Existing shows play and export as
+  before.
 - **Blackout on the Live tab** (BO, next to DBO), and as a function for MIDI
   boards. Everything goes dark, also the running show, but a held FLASH still
   lights its group. DBO stays the harder one that nothing overrides.
