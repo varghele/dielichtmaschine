@@ -198,7 +198,7 @@ DARK = {
     **_FONTS,
     **_FUNCTION,
     **PAINTED,
-    # Engineering-grid background tile (scripts/generate_theme_files.py)
+    # Engineering-grid background tile (scripts/generate_grid_tiles.py)
     "grid_tile": _theme_file("grid-dark.png"),
     # Control marks, "<marks>-<name>.svg" (scripts/generate_theme_marks.py)
     "marks": _theme_file("marks/dark"),
@@ -272,7 +272,7 @@ LIGHT = {
     **_FONTS,
     **_FUNCTION,
     **PAINTED,
-    # Engineering-grid background tile (scripts/generate_theme_files.py)
+    # Engineering-grid background tile (scripts/generate_grid_tiles.py)
     "grid_tile": _theme_file("grid-light.png"),
     # Control marks, "<marks>-<name>.svg" (scripts/generate_theme_marks.py)
     "marks": _theme_file("marks/light"),
