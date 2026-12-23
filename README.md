@@ -151,6 +151,7 @@ Subsystem:
 - [Metric Analysis](docs/metric_analysis_results.md) - empirical audio metrics behind autogen v3
 
 For contributors:
+- [UI guide](docs/design/GUIDE.md) - buttons, sizes, dialogs, wording
 - [Qt Gotchas](docs/qt-gotchas.md) - PyQt6 / QSS pitfalls
 - [GL Gotchas](docs/gl-gotchas.md) - ModernGL / OpenGL surprises
 

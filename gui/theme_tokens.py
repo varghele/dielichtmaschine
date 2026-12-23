@@ -1,7 +1,7 @@
 """Die Lichtmaschine design tokens and the QSS template renderer.
 
-The brand palette (docs/archive/rebranding-plan.md, section "Design tokens" -
-authoritative values in docs/design/README.md) is
+The brand palette (history: docs/archive/rebranding-plan.md, section "Design
+tokens"; how to use it: docs/design/GUIDE.md) is
 expressed as one token dict per theme. ``render_theme(name)`` reads
 ``resources/themes/theme.qss.template`` and substitutes every
 ``$token$`` placeholder, producing the stylesheet ThemeManager hands to

@@ -1,10 +1,13 @@
 # Handoff: Die Lichtmaschine · Qt6 Desktop App (North Star, Glutorange)
 
+> **History. The authority for the interface is [GUIDE.md](GUIDE.md)**
+> (since 2026-12-23), and for colour values `gui/theme_tokens.py`. Where
+> this file says something else, it is out of date.
+>
 > **Provenance:** this folder is the frozen design handoff from the
 > 2026-07-07 rebrand (dropped in as `design_handoff_lichtmaschine_app/`,
-> moved to `docs/design/` on 2026-07-15). The token tables below are the
-> authoritative design reference; the app's CANONICAL runtime assets
-> live in `resources/brand/` and `resources/stageplot/` - the copies
+> moved to `docs/design/` on 2026-07-15). The app's CANONICAL runtime
+> assets live in `resources/brand/` and `resources/stageplot/` - the copies
 > under `assets/` here exist only so the mockup screens render
 > standalone. New product assets (e.g. `resources/brand/wallpapers/`)
 > go to `resources/`, never here.

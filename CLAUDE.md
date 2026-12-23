@@ -39,6 +39,10 @@ ArtNet playback, PyQt6 + ModernGL, developed primarily on Windows.
   touching stage->3D mapping, mounting presets, or pan/tilt: the three
   frames, the bugs fixed 2026-07-12/13, and the yoke findings with the
   hardware protocol that verified them.
+- `docs/design/GUIDE.md` - the authority for buttons, sizes, type,
+  dialogs, states, tables, icons and wording. REQUIRED READING before
+  any UI work; a change of the look changes the guide in the same commit
+  (`docs/design/README.md` is history).
 - `tests/README.md` - suite layout + visual-regression workflow.
 - `demos/README.md` - the reproducible demo rigs/shows that double as
   project templates and test data.
@@ -62,7 +66,7 @@ ArtNet playback, PyQt6 + ModernGL, developed primarily on Windows.
   theme puts 14px horizontal padding on QPushButton, and Qt clips the
   label to the content rect (the glyph truncates *inside* the widget,
   no overflow). Use `TOOLBAR_BTN_WIDTH` from
-  `gui/tabs/configuration_tab.py`; the sweep in
+  `gui/ui_metrics.py`; the sweep in
   `tests/visual/test_widget_clipping.py` enforces this - add new
   fixed-width icon buttons to its collectors.
 - **Coordinate frames:** stage/config space is X centered left-right,

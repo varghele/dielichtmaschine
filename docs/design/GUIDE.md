@@ -1,0 +1,222 @@
+# UI guide
+
+The authority for buttons, sizes, spacing, type, dialogs, states, tables,
+icons and wording. It describes the app as it is (measured 2026-12-23 in the
+real window at 1280x720 and 1920x1080), not an ideal. `README.md` in this
+folder is the mockup handoff of 2026-07-07 and only history.
+
+- Changing the look means changing this file in the same commit.
+- **Check** names the test that fails when a rule is broken. "None" means
+  that only a reader notices.
+- What does not follow the rules yet is listed at the end.
+
+## Buttons
+
+The role is a dynamic property, set before the button is shown:
+`button.setProperty("role", "cta-outline")`. The look is in
+`resources/themes/theme.qss.template`. Heights include padding and border.
+
+| Role | Use it for | Text | Height | Example |
+|---|---|---|---|---|
+| `cta-accent` | the main action of a screen, at most one | CAPS, condensed | 36 (GO 40, FILL NOW 66) | AUTOGEN, PLOT STAGE |
+| `cta-outline` | the other actions in the same row | CAPS, condensed | 36 | INSPECTOR, + LANE |
+| none | an ordinary button in a panel or dialog | Sentence case | 36 | Duplicate, Browse... |
+| `primary` | the accept button of a dialog, nothing else | Sentence case | 36 | OK, Render |
+| `success` | PLAY of the transport, nothing else | icon or word | 36 | play on Timeline |
+| `destructive` | STOP, and the last confirmation before a loss | icon or word | 36 | stop, KILL |
+| `destructive-outline` | delete in a panel; a kill switch that fills while on | as its row | 36, lane 20 | Delete Part, DBO |
+| `output-select` | chips: options, toggles, small console actions | CAPS, mono 8 | 29 | SNAP, LOCK, BPM AUTO |
+| `segment` | one choice out of a joined group | CAPS, mono 8 | 23 | grid, layer picker |
+| `mode-chip`, `bias-chip` | the mode of a group in Auto | CAPS, mono 8 | 28, 24 | CURATED |
+| `lane-chip`, `lane-chip-accent` | the header of a timeline lane | CAPS, mono 9 px | 20 | M, S, + BLOCK |
+| `pane-icon` | the header of a pane | CAPS or icon | 20 | POP OUT, chevron |
+| `add-tile` | the dashed tile that adds to a list of cards | + THING | tile | + SONG |
+| `nav`, `subnav`, `topbar-icon`, `element-tile`, `status-pill` | the shell and the stage palette | - | - | topbar.py |
+
+| Rule | Check |
+|---|---|
+| At most one `cta-accent` per tab; `primary` never on a tab; green only on PLAY, filled red only on STOP | `test_720p_layout.py::test_filled_buttons_keep_their_meaning` (KILL rows are not in its project) |
+| One action has one role on every tab | `test_button_typography.py::TestSameActionSameStyle` (TAP, POP OUT, delete) |
+| CAPS and the condensed font go together; a row of caps buttons has one typeface | `test_button_typography.py`, `test_720p_layout.py::test_caps_buttons_in_a_row_share_one_typeface` |
+| A red outline in a caps row also gets `caps="true"` | same |
+| A small fixed-size button also gets `density="compact"` | `test_widget_clipping.py`, only for the buttons in its list |
+| A button with one glyph or icon is at least `TOOLBAR_BTN_WIDTH` (40) wide and has a tooltip | width: `test_widget_clipping.py`; tooltip: none |
+| No button height in code when the theme sets one (`docs/qt-gotchas.md` #8) | none |
+
+**Performance controls.** What is hit in time with the music needs a target
+nobody has to aim at: at least 64 x 36 px (`PERFORMANCE_BTN_MIN`), on every
+tab, however compact its row is. Today that is TAP on Auto and Live. It keeps
+the role of its neighbours and gets `density="performance"`. Check:
+`test_720p_layout.py::test_tap_is_a_comfortable_target`.
+
+### One label per action
+
+| Action | Label | Role |
+|---|---|---|
+| open the 3D view in its own window | POP OUT | `pane-icon` |
+| destroy a thing | Delete, DELETE in a caps row, × or - with a tooltip | `destructive-outline` |
+| take a thing out of a list or group, the thing survives | Remove | none |
+| cut a morph connection | Unpatch | none |
+| generate a song | AUTOGEN on a button, "Autogenerate" in text | `cta-accent` on Timeline, `cta-outline` on Structure |
+| search again for devices | Refresh devices | none |
+| tick everything, nothing | Select all, Select none | none |
+| choose a file or folder | Browse... | none |
+| copy a text | Copy to clipboard | none |
+| tempo from taps | TAP | `output-select`, `density="performance"` |
+
+Check: `test_ui_wording.py` for the labels, except Browse.
+
+## Sizes
+
+`gui/ui_metrics.py` holds the scales and every size that has a name.
+
+| What | Values |
+|---|---|
+| Spacing | 0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24 |
+| Between controls | 8, in a tight row 6, inside one control 2 or 4 |
+| Sides of a strip or tab | 16 |
+| Sides of a panel, card, pane header | 14 or 12 |
+| Topbar, subnav | 48, 30 |
+| Action strip above a tab, pane header, status line | 38, 30, 26 |
+| Table row, table header | 32, 36 |
+| Fixed button heights in code | 18, 20, 24, 28, 30, 44, 66 |
+
+95 % of the 1294 spacing values in the code are on the scale. A value of the
+scale may be written as a plain number. A named size is imported.
+
+| Rule | Check |
+|---|---|
+| Strips, pane headers and tables take the shared heights | `test_ui_metrics.py`, `test_stage_layers.py` |
+| New spacing comes from the scale | none |
+| Every tab fits a 1280x720 window; a column that does not fit scrolls, it does not squash its controls | `test_720p_layout.py` |
+
+## Type
+
+`gui/typography.py`: `DisplayLabel`, `MicroLabel`, `display_font`,
+`mono_font`. Sizes in points.
+
+| Voice | Font | Sizes | For |
+|---|---|---|---|
+| Display | Barlow Condensed, CAPS, tracked | 11 strip buttons, 13 panel titles, 15 headlines, 19 song title, 20 and up hero | headlines, tabs, CTAs |
+| Text | Barlow | the app default | sentences, forms, dialogs |
+| Mono | IBM Plex Mono | 8 captions and chips, 7 second lines, 9 values, 60 the Auto tempo | numbers, captions, chips |
+
+| Rule | Check |
+|---|---|
+| Never build a `QFont` with a brand family by hand: the theme's font rule beats `setFont`, so the family also needs a theme rule | `test_headline_font.py` for headlines, else none |
+| Caps come from the label classes, not from the string, so that a translation keeps its case. Button texts are typed in caps | `test_typography.py` |
+
+## Colour
+
+| What | Where | Check |
+|---|---|---|
+| Interface colours | tokens in `gui/theme_tokens.py`, read through the template, `bind_style` or `active_tokens` | `test_theme_lint.py` |
+| Group colours | `gui/group_palette.py` (`group_color`) | `test_group_palette.py`, `test_theme_lint.py` |
+| Text on a colour the user picked | `gui/theme_style.ink_on(fill)` | `test_swatch_ink.py` |
+| Text on the accent | token `on_accent`, not `ink_on` | none |
+| Corners | radius 0 | `test_theme_tokens.py` for the template only |
+
+Green, blue, orange-yellow and red mean good, information, warning and error.
+The accent never carries one of these meanings.
+
+## Dialogs
+
+1. One sentence that says what the dialog does, if the title does not.
+2. The controls: a `QFormLayout` for label and field, a `QGroupBox` from two
+   topics up. Qt's own margins; do not set others.
+3. The buttons: `buttons = dialog_buttons(self)` from `gui/dialog_buttons.py`,
+   last in the layout. Pass a verb when OK says too little: Save, Apply.
+
+| Rule | Check |
+|---|---|
+| OK and Cancel come from `dialog_buttons`: accent accept button, order of the platform, Enter accepts, Escape cancels, both labels translated | `test_dialog_default_buttons.py` |
+| Other buttons in the dialog that could take Enter on opening get `setAutoDefault(False)` | same, for the dialogs in its list |
+| A dialog that only shows something has one plain Close button, and it is the default | same |
+| Enter never moves the rig and never skips a warning | same, `test_workspace_export.py` |
+| Labels fit in German | `test_german_dialogs.py`, audio settings only |
+| A question names what is lost, and its default button is the harmless one | none |
+
+## States
+
+| State | Look | Check |
+|---|---|---|
+| Disabled | grey text, no fill, for every role | `test_button_states.py` |
+| On (checked) | accent outline and tint; `segment` and the mode chips fill; DBO fills red | `test_button_states.py` |
+| Focus | accent border on fields; buttons show none | none |
+| Invalid input | `state="invalid"` on a `QLineEdit`: orange border, the old value stays | `test_structure_tab.py`, the start time |
+| On or off of the engine | `status` or `state` property on the label, never a colour in code | `test_theme_lint.py` |
+
+A control that has nothing to act on is disabled, not silent.
+Set a property on a widget that is already visible, and it needs
+`style().unpolish(w); style().polish(w)`.
+
+## Tables, empty places, hints
+
+| Need | Use | Check |
+|---|---|---|
+| A table | `apply_modern_table_style(table)` | `test_modern_table.py` tests the helper; its use: none |
+| Table cells with own colours | no `::item` rule in the theme (`docs/qt-gotchas.md` #1) | none |
+| Nothing there yet | a label with role `hint-box` that says what to do | none |
+| A fact, an explanation | role `hint-info`, `hint-accent` | none |
+| A caption above a group of controls | `MicroLabel`; as a strip in a `section-caption` | none |
+| Caption and value | `stat-tile` with `stat-caption` and `stat-value` | none |
+| A small tag | `Chip` (neutral, warning, error, accent) | none |
+
+## Icons
+
+Line SVGs in `resources/icons/`: 16x16, stroke 1.5, `currentColor`, drawn with
+`line_icon` or `shell_icon` (`gui/icons.py`). Check: `test_icons.py`, which has
+the list of files. Arrows and ticks of the standard controls are generated from
+the tokens (`scripts/generate_theme_marks.py`).
+
+Text glyphs that may stand for an icon: `+` add, `-` or `×` delete, `↓` opens a
+menu, `→` leads to, `✓` done. No emoji. Check: none.
+
+## Wording
+
+| Word | Means |
+|---|---|
+| Project | the file (.lms). Never "configuration" |
+| Show | the setlist: all songs in their order |
+| Song | one entry of the show with its timeline |
+| Part | a section of a song: verse, chorus |
+| Lane | a row of the timeline that drives groups or fixtures |
+| Block | a stretch on a lane: an effect, or dimmer, colour, movement, special in it |
+| Mark | a named point on the stage |
+| Universes, Fixtures, Stage, Structure, Timeline, Live, Auto | the tabs. A message names them like this |
+
+| Rule | Check |
+|---|---|
+| The words above, British spelling (colour, centre, analyse), one label per action, no single `&` | `test_ui_wording.py` |
+| A tab named in a message exists | `test_ui_wording.py::test_messages_name_tabs_that_exist` |
+| "Visualizer" keeps its z: it is the name of the program | `test_ui_wording.py` |
+| CAPS for buttons in strips, consoles and chips; sentence case in dialogs, menus, forms and messages | tabs: `test_button_typography.py`; dialogs and menus: none |
+| "..." when a dialog follows and the user has to choose something in it | none |
+| " · " separates, no em-dash | none |
+| Every string is a literal `translate` call with a German entry | `test_i18n_coverage.py` |
+
+## Not there yet
+
+Leave these or fix them; do not copy them.
+
+- **Tables:** six of eight do not use `apply_modern_table_style`: the GDTF
+  share pane, the three of the CSV wizard, the movement conversion and the
+  universe table on Auto.
+- **Emoji:** the category icons of the riff library (`riff_browser_widget.py`).
+- **Glyphs:** `◀ ▶` in the riff library where the other panes use the chevron
+  icon, `X` for removing a queue entry on Live, `▸ ● ○ ◐` as state marks.
+- **Caps in dialogs:** GENERATE and CANCEL (with the `cta` roles), CONVERT,
+  CONNECT, DOWNLOAD, the buttons of the venue pre-flight, CLOSE in About.
+- **Button rows not from the helper:** the render dialog, the CSV wizard, the
+  generator, and the dialogs with only Close.
+- **Questions:** most delete questions have Yes as the default button, and
+  their Yes and No stay English in German (Qt ships its own catalogs).
+- **Title Case** in menus and some buttons: "Add Layer", "Delete Fixture",
+  "Continue Anyway".
+- **FLASH** on Live is played in time as well and is a 29 px chip.
+- **Rounded corners:** the mode badge on the Auto tab's riff list (3 px) and a
+  legend mark on the Stage tab.
+- **Off the spacing scale:** 1, 3, 5, 7, 9, 13, 15, 18, 28, 30, 32, together
+  5 %.
+- **Theme tokens:** `ink_on_fill` in the morph patchbay is a third ink next to
+  the two of `ink_on`.

@@ -1,7 +1,7 @@
 """Brand line-icon factory.
 
 The North Star icon language is 16x16 line SVGs, stroke 1.5,
-``currentColor`` (docs/design/README.md). The
+``currentColor`` (docs/design/GUIDE.md, "Icons"). The
 files live in resources/icons/ - most extracted verbatim from the
 North Star boards, open/import authored in the same style.
 
