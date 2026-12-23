@@ -27,6 +27,8 @@ injected in-test because scenes/ categories are machine-local data.
 from __future__ import annotations
 
 import os
+import re
+import sys
 
 import pytest
 
@@ -356,6 +358,37 @@ def test_tap_is_a_comfortable_target(small_window, index, name):
     assert_text_not_clipped(button)
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"),
+                    reason="a pixel more or less per font engine")
+def test_the_button_heights_of_the_guide(small_window):
+    """The table had been measured without the fonts of the app: chips 29
+    instead of 28, segments 23 instead of 22."""
+    from PyQt6.QtWidgets import QPushButton
+    from utils.paths import get_project_root
+    with open(os.path.join(get_project_root(), "docs", "design", "GUIDE.md"),
+              encoding="utf-8") as f:
+        table = f.read().split("## Buttons")[1].split("| Rule |")[0]
+    heights = {}
+    for line in table.splitlines():
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) == 5 and re.search(r"\d", cells[3]):
+            for role in re.findall(r"`([\w-]+)`", cells[0]):
+                heights[role] = {int(n) for n in re.findall(r"\d+", cells[3])}
+    assert len(heights) >= 10
+    wrong, seen = set(), set()
+    for index, _, _ in TABS:
+        for button in _open_tab(small_window, index).findChildren(QPushButton):
+            role = button.property("role")
+            if (role in heights and button.isVisible()
+                    and not button.property("density")):
+                seen.add(role)
+                if button.height() not in heights[role]:
+                    wrong.add((role, button.text(), button.height()))
+    assert not wrong
+    # Dialogs only, and a chip with a density.
+    assert set(heights) - seen <= {"primary", "lane-chip-accent"}
+
+
 def test_filled_buttons_keep_their_meaning(small_window):
     """Accent is the one main action of a screen, green is PLAY, red is
     STOP; the accept colour belongs to dialogs. + LANE was green, the x of
@@ -426,7 +459,6 @@ def test_caps_buttons_in_a_row_share_one_typeface(small_window, index, slug):
 def test_local_sheets_name_the_role_of_their_widget(small_window):
     """A local stylesheet for role "primary" on a cta-accent button never
     matches: FILL NOW lost its padding that way."""
-    import re
     from PyQt6.QtWidgets import QWidget
     for widget in small_window.findChildren(QWidget):
         for role in re.findall(r'\[role="([\w-]+)"\]', widget.styleSheet()):

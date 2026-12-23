@@ -16,36 +16,39 @@ folder is the mockup handoff of 2026-07-07 and only history.
 
 The role is a dynamic property, set before the button is shown:
 `button.setProperty("role", "cta-outline")`. The look is in
-`resources/themes/theme.qss.template`. Heights include padding and border.
+`resources/themes/theme.qss.template`. Heights include padding and border, with
+the fonts the app ships.
 
 Roles exist only in the template: a value it has no rule for gives a plain
 button and no error (`test_guide_lint.py` [role]).
 
 | Role | Use it for | Text | Height | Example |
 |---|---|---|---|---|
-| `cta-accent` | the main action of a screen, at most one | CAPS, condensed | 36 (GO 40, FILL NOW 66) | AUTOGEN, PLOT STAGE |
-| `cta-outline` | the other actions in the same row | CAPS, condensed | 36 | INSPECTOR, + LANE |
+| `cta-accent` | the main action of a screen, at most one | CAPS, condensed | 36 (GO 37, FILL NOW 66) | AUTOGEN, PLOT STAGE |
+| `cta-outline` | the other actions in the same row | CAPS, condensed | 36 (START ENGINE 66) | INSPECTOR, + LANE |
 | none | an ordinary button in a panel or dialog | Sentence case | 36 | Duplicate, Browse... |
 | `primary` | the accept button of a dialog, nothing else | Sentence case | 36 | OK, Render |
 | `success` | PLAY of the transport, nothing else | icon or word | 36 | play on Timeline |
 | `destructive` | STOP, and the last confirmation before a loss | icon or word | 36 | stop, KILL |
 | `destructive-outline` | delete in a panel; a kill switch that fills while on | as its row | 36, lane 20 | Delete Part, DBO |
-| `output-select` | chips: options, toggles, small console actions | CAPS, mono 8 | 29 | SNAP, LOCK, BPM AUTO |
-| `segment` | one choice out of a joined group | CAPS, mono 8 | 23 | grid, layer picker |
-| `mode-chip`, `bias-chip` | the mode of a group in Auto | CAPS, mono 8 | 28, 24 | CURATED |
-| `lane-chip`, `lane-chip-accent` | the header of a timeline lane | CAPS, mono 9 px | 20 | M, S, + BLOCK |
-| `pane-icon` | the header of a pane | CAPS or icon | 20 | POP OUT, chevron |
+| `output-select` | chips: options, toggles, small console actions | CAPS, Barlow 8 | 28 | SNAP, LOCK, BPM AUTO |
+| `segment` | one choice out of a joined group | CAPS, Barlow 8 | 22 | grid, layer picker |
+| `mode-chip`, `bias-chip` | the mode of a group, the plane bias, in Auto | CAPS, mono 9 and 8 | 28, 24 | CURATED |
+| `lane-chip`, `lane-chip-accent` | the header of a timeline lane | CAPS, mono 9 px | 18 | M, S, + BLOCK |
+| `pane-icon` | the header of a pane | CAPS or icon | 18, icon 20 | POP OUT, chevron |
 | `add-tile` | the dashed tile that adds to a list of cards | + THING | tile | + SONG |
 | `nav`, `subnav`, `topbar-icon`, `element-tile`, `status-pill` | the shell and the stage palette | - | - | topbar.py |
 
 | Rule | Check |
 |---|---|
 | At most one `cta-accent` per tab; `primary` never on a tab; green only on PLAY, filled red only on STOP | `test_720p_layout.py::test_filled_buttons_keep_their_meaning` (KILL rows are not in its project) |
+| The heights of this table are those of the app | `test_720p_layout.py::test_the_button_heights_of_the_guide` (Linux; not `density`) |
 | One action has one role on every tab | `test_button_typography.py::TestSameActionSameStyle` (TAP, POP OUT, delete) |
 | CAPS and the condensed font go together; a row of caps buttons has one typeface | `test_button_typography.py`, `test_720p_layout.py::test_caps_buttons_in_a_row_share_one_typeface` |
 | A red outline in a caps row also gets `caps="true"` | same |
 | A small fixed-size button also gets `density="compact"` | `test_widget_clipping.py`, only for the buttons in its list |
-| A button with one glyph or icon is at least `TOOLBAR_BTN_WIDTH` (40) wide and has a tooltip | width: `test_widget_clipping.py`; tooltip: none |
+| A plain or `cta` button with one glyph or icon is at least `TOOLBAR_BTN_WIDTH` (40) wide; chips, segments and lane or pane headers may be narrower | `test_widget_clipping.py`, only for the buttons in its list |
+| A button with one glyph or icon has a tooltip | none |
 | No visible text button is cut off, in no tab at 1280x720 and in no dialog, in both languages | `test_720p_layout.py`, `test_720p_german.py`, `test_german_dialogs.py`, each `::test_no_button...is_cut_off` |
 | A local style rule names the role its button has | `test_720p_layout.py::test_local_sheets_name_the_role_of_their_widget` |
 | No button height in code when the theme sets one (`docs/qt-gotchas.md` #8) | none |
@@ -95,7 +98,7 @@ scale may be written as a plain number. A named size is imported.
 |---|---|
 | Strips, pane headers and tables take the shared heights | `test_ui_metrics.py`, `test_stage_layers.py` |
 | New spacing and fixed button heights come from the scales | `test_guide_lint.py` [spacing] |
-| Every tab fits a 1280x720 window; a column that does not fit scrolls, it does not squash its controls | `test_720p_layout.py`, in German `test_720p_german.py` |
+| Every tab fits a 1280x720 window; a column that does not fit scrolls, it does not squash its controls | `test_720p_layout.py`, in German `test_720p_german.py`: the tabs as they open, and LIVE with playbacks and a queue |
 | A note beside a title is shown whole or not at all | `test_720p_layout.py::test_a_note_beside_a_pool_title_is_whole_or_absent`, Live |
 
 ## Type
@@ -107,7 +110,7 @@ scale may be written as a plain number. A named size is imported.
 |---|---|---|---|
 | Display | Barlow Condensed, CAPS, tracked | 11 strip buttons, 13 panel titles, 15 headlines, 19 song title, 20 and up hero | headlines, tabs, CTAs |
 | Text | Barlow | the app default | sentences, forms, dialogs |
-| Mono | IBM Plex Mono | 8 captions and chips, 7 second lines, 9 values, 60 the Auto tempo | numbers, captions, chips |
+| Mono | IBM Plex Mono | 8 captions, 7 second lines, 9 values, 60 the Auto tempo | numbers, captions, the chips of Auto and of a lane |
 
 | Rule | Check |
 |---|---|
@@ -228,7 +231,8 @@ Leave these or fix them; do not copy them.
   sentences are also written to a file.
 - **Title Case** in menus and some buttons: "Add Layer", "Delete Fixture",
   "Continue Anyway".
-- **FLASH** on Live is played in time as well and is a 29 px chip.
+- **FLASH** on Live is played in time as well and is a 28 px chip.
+- **Tooltips:** M and S of a lane have none.
 - **Rounded corners:** a legend mark on the Stage tab, which stands for a
   round symbol.
 - **Off the spacing scale:** 1, 3, 5, 7, 9, 13, 15, 18, 28, 30, 32, together
