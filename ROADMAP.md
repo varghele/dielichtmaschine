@@ -275,6 +275,8 @@ The stage tools all shipped a working first pass (v1.1) but were built ahead of 
 
 ## v1.6b - Matrix effects and pixel mapping
 
+Plan with stages and open decisions: `docs/matrix-plan.md` (draft 2026-12-23).
+
 Festival LDs concatenate rows of moving heads, washes or bars into a **matrix** and run content across it: a roll over the grid, a 2D wave, or a video sampled onto the fixtures (observed live, 2026-08). None of that is expressible today. Every effect in `effects/` phases off a single scalar - `fixture_index` out of `total_fixtures` (`effects/types.py`) - so an effect can only travel along one axis: the group's 1D order. There is no second dimension anywhere in the effect path.
 
 A survey of how the consoles model this (2026-08-08; grandMA3 MAtricks + phasers, ChamSys MagicQ, Avolites Pixel Mapper, Pharos / Lightjams / ELM) shows **two different paradigms**, both blocked here, and they need different plumbing:
