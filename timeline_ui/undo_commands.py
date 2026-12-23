@@ -12,10 +12,11 @@ if TYPE_CHECKING:
 
 
 def light_blocks_in_history(undo_stack):
-    """Every light block undo or redo could bring back."""
+    """Every light block undo or redo could bring back, and the envelope
+    states that hold movements trimmed off a block."""
     def walk(command):
         yield from getattr(command, "removed_blocks", ())
-        for attribute in ("block", "new_block"):
+        for attribute in ("block", "new_block", "before", "after"):
             block = getattr(command, attribute, None)
             if block is not None:
                 yield block

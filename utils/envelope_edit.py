@@ -43,6 +43,11 @@ class EnvelopeState:
     end: float
     sublanes: Dict[str, List[Tuple[object, float, float]]]
 
+    @property
+    def movement_blocks(self) -> list:
+        """The movements it would bring back, trimmed-off ones included."""
+        return [sub for sub, _, _ in self.sublanes["movement_blocks"]]
+
     @classmethod
     def capture(cls, block) -> "EnvelopeState":
         return cls(

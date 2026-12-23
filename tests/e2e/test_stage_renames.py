@@ -93,6 +93,28 @@ class TestRenamedMark:
         assert {b.movement_blocks[0].target_spot_name
                 for b in (first, last, fresh)} == {"Lead"}
 
+    def test_a_movement_trimmed_off_follows(self, window, inputs):
+        """Undoing the trim brings it back."""
+        from timeline_ui.undo_commands import EnvelopeEditCommand
+        from utils.envelope_edit import EnvelopeState, apply
+        goto_tab(window, TAB_SHOWS)
+        window.shows_tab._load_show("One")
+        widget = window.shows_tab.lane_widgets[0]
+        block = widget.lane.light_blocks[0]
+        block.movement_blocks[0].end_time = 0.4
+        block.movement_blocks.append(MovementBlock(
+            start_time=0.6, end_time=1.0, target_spot_name="Singer"))
+        before = EnvelopeState.capture(block)
+        apply(block, before, "right", 0.5, False)
+        window.undo_stack.push(EnvelopeEditCommand(
+            widget, block, before, EnvelopeState.capture(block)))
+        assert len(block.movement_blocks) == 1
+
+        rename_mark(window, inputs, "Singer", "Lead")
+        window.undo_stack.undo()
+        assert [m.target_spot_name for m in block.movement_blocks] == \
+            ["Lead", "Lead"]
+
     def test_the_live_position_stays(self, window, inputs):
         from utils.position_presets import mark_id
         state = window.live_tab.state
