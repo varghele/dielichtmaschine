@@ -177,7 +177,8 @@ The graphics chip is idle. The time goes into Python, one lamp after another.
 
 ## Findings, by what they cost at 20 universes
 
-Size: S is up to half a day, M a few days, L one to two weeks (estimates).
+Size: S is a small, local change, M touches several modules, L changes the
+structure. How long that takes is under "How we work on it".
 "Tried" means a throwaway patch was measured, not kept.
 
 ### 1. Output and window wait for each other
@@ -367,13 +368,13 @@ Sources:
 5. The QLC+ export: how large a file QLC+ 4 and 5 still open, and what is lost
    if a large show is exported as effects only.
 
-**Stage 1: correct and cheap** (about a week)
+**Stage 1: correct and cheap**
 1. A target for each universe, a counter for each universe (2, 11), the
    warning for broadcast.
 2. The small repairs (4, 5, `sparkle` in 6, 8).
 3. Grids and pan paths ready before the block starts (7).
 
-**Stage 2: output in its own process** (one to two weeks, high risk)
+**Stage 2: output in its own process** (high risk)
 
 The window and the output no longer wait for each other (1, 3).
 
@@ -408,6 +409,68 @@ To investigate:
 - Write equal blocks only once. Nothing is lost; how much it saves depends on
   the show.
 
+## How we work on it
+
+Writing code can run in parallel. Measuring cannot: two measurements on one
+computer disturb each other. So correctness is checked in every workspace at
+any time, and speed in one queue.
+
+**Round 0: the referee** (one workspace, first)
+
+Nothing can be compared before this exists.
+1. A recorder: today's output for a set of shows (all demo shows, the large
+   rigs, each effect on its own, Live tab, block changes), every channel in
+   every frame, as the reference.
+2. One command that gives a variant its result: correct or not (with the first
+   wrong channel), then the milliseconds.
+3. One fixed interface for the calculation: rig, show, time and Live state in,
+   universes out. Every variant fits behind it, today's code is the first.
+4. A results list in a shared folder: one line per run with commit, correct,
+   median, 99th percentile, worst, load.
+
+**Round 1: trials** (parallel, one workspace each, thrown away or kept)
+
+| Workspace | Trial | Collides with |
+|---|---|---|
+| A | Table in NumPy, one array per group and effect | B, C (same task) |
+| B | Table in NumPy, show prepared before playing, one array for the rig | A, C |
+| C | The same in Rust, without Python's lock | A, B |
+| D | Output in its own process, still with today's calculation | nothing in round 1 |
+| E | 3D view: equal lamps drawn together | nothing |
+| F | QLC+ export: speed, equal blocks once, limits of QLC+ 4 and 5 | nothing |
+| G | Stage 1: targets for each node, small repairs, for real | later D |
+
+A, B and C get the same small task first: one dimmer effect, one colour, one
+movement, 20 universes. After that only the best one goes on.
+
+**Rules for a comparison**
+- Correct first. A wrong variant is not measured.
+- Quick check: one scene at 20 universes, processor time only, some seconds.
+  It sorts out the bad ones.
+- Full run only for the best: all scenes, then the real window, alone on the
+  computer (`measure.lock`), today's code again right before it.
+- A difference under 10 % counts as equal. Then the simpler one wins.
+- Each trial gets a few attempts. Without progress twice in a row it stops.
+
+**Round 2: put together** (mostly one after another)
+
+G first, then the winner of A to C with all effects (the effects can be split
+over workspaces, each has its own reference), then D on top. E and F join at
+any time. After each step the full tests, the benchmarks, and the NUC.
+
+**How much is parallel:** round 1 almost completely, round 2 about half. Four
+to five workspaces at once are sensible here (8 cores, and other projects
+use them too), tests with `-n 4` instead of `-n auto`.
+
+**Time** (Claude's own working time, a rough estimate): round 0 about an hour,
+a trial half an hour to an hour, round 1 therefore one to two hours, round 2
+three to six. What takes longer: waiting for a quiet computer, the Windows run
+on GitHub, the NUC, and the user's decisions and checks on the real rig.
+
 ## Still open for the user
 
 **Which NUC?** Model or processor, memory, and Windows or Linux.
+
+**Must the new calculation match to the last bit?** Other arithmetic can round
+a channel differently by 1 of 255. *Suggestion: allow 1, for 16 bit pan and
+tilt 1 of 65535, and nothing else.*
