@@ -2146,8 +2146,8 @@ class AutoTab(BaseTab):
             # Auto sent to its own node: hand the shared output back to
             # the project's (a no-op when it stopped with Auto).
             window = self.window()
-            if hasattr(window, "output_arbiter"):
-                window.output_arbiter()
+            if hasattr(window, "take_output_back"):
+                window.take_output_back()
 
         if self._bridge:
             self._bridge.stop()

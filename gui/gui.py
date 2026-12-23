@@ -413,6 +413,12 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self._register_output_maps()
         return self._output_arbiter
 
+    def take_output_back(self):
+        """Auto mode let go of the output: back to the project's node
+        and mapping, and to a song that runs without DMX meanwhile."""
+        self.output_arbiter()
+        self.shows_tab.rejoin_output()
+
     def _register_output_maps(self):
         """Hand the open project's channel maps to the arbiter."""
         # Register channel maps from the config directly, so the

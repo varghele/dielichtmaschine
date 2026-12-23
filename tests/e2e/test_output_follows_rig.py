@@ -270,6 +270,29 @@ class TestAutoAndOutputShareTheLoop:
         assert settle(wire)
         assert rig.shows_tab.embedded_visualizer.fed
 
+    def test_song_refused_by_auto_joins_when_auto_stops(
+            self, rig, wire, audio_input):
+        """The "DMX output busy" message promises exactly this."""
+        assert start_auto(rig)
+        rig.shows_tab.show_error = lambda *a: None
+        play(rig)
+        rig.auto_tab._stop_btn.click()
+        assert rig.shows_tab.is_playing
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        wire.seen.clear()
+        assert settle(wire)
+        assert {f[2][0] for f in wire.seen} == {LEVEL}
+
+    def test_auto_stop_leaves_a_song_out_whose_output_is_off(
+            self, rig, wire, audio_input):
+        assert start_auto(rig)
+        rig.shows_tab.show_error = lambda *a: None
+        play(rig)
+        rig._toggle_artnet()                         # OUTPUT off
+        rig.auto_tab._stop_btn.click()
+        assert output_readout(rig) == "OFF"
+        assert not settle(wire)
+
 
 class TestOutputOnMidSong:
     """#21: switching OUTPUT on joins the running song at once."""
@@ -294,6 +317,22 @@ class TestOutputOnMidSong:
         assert settle(wire)
         assert {f[2][0] for f in wire.seen} == {LEVEL}
         assert rig.shows_tab.artnet_controller.current_time >= 3.0
+
+    def test_off_and_on_while_paused_holds_the_look(self, rig, wire):
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        rig.shows_tab.play_btn.click()               # pause
+        rig._toggle_artnet()
+        assert wait_for(lambda: wire.value(1) == 0)
+        rig._toggle_artnet()
+        wire.seen.clear()
+        assert settle(wire)
+        assert {f[2][0] for f in wire.seen} == {LEVEL}
+        rig._toggle_artnet()
+        rig.shows_tab.stop_btn.click()
+        rig._toggle_artnet()                         # stopped: idle look
+        assert wait_for(lambda: wire.value(1) == 255)
+        assert rig._output_arbiter.playback_slot_owner() is None
 
     def test_on_with_nothing_playing_shows_the_idle_look(self, rig, wire):
         rig._toggle_artnet()

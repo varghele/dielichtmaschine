@@ -2418,6 +2418,12 @@ class ShowsTab(BaseTab):
             self._stop_playback()
         return was_on
 
+    def rejoin_output(self) -> None:
+        """Auto mode let go of the output: a song that runs without DMX
+        because of it is sent from here on, as its message promises."""
+        if self.is_playing and self.output_on():
+            self._send_song_to_output()
+
     def output_on(self) -> bool:
         """Whether the OUTPUT switch is on (not whether DMX streams: a
         running Auto mode streams without it)."""

@@ -254,7 +254,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Switching OUTPUT on during a song joins the song.** The rig showed the
   full-white idle look (or stayed dark on the Live tab) until the song was
   paused or stopped and started again. It now shows the song from the
-  current position with the first frame, also after OUTPUT off and on.
+  current position with the first frame, also after OUTPUT off and on. A
+  paused song gets its held look back the same way, and a song started while
+  Auto held the output is sent as soon as Auto stops.
 - **Rig edits reach the running DMX output.** Once a show had played (or
   OUTPUT was on), a changed address, Compact and Untangle addresses, a
   renamed fixture or a newly added fixture model did not get through: old

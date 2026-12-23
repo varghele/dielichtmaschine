@@ -102,6 +102,8 @@ class ShowsArtNetController(QObject):
         self._render_lock = threading.RLock()
         self._state = _STOPPED
         self._last_frames: Frame = {}
+        # The output was switched off with the song paused.
+        self._paused_while_off = False
 
         # Current playback time (set from ShowsTab or callback)
         self.current_time = 0.0
@@ -204,9 +206,22 @@ class ShowsArtNetController(QObject):
         if self._owns_arbiter:
             self.arbiter.set_idle_policy(IDLE_VISIBLE)
         self.output_enabled = True
+        if self._paused_while_off:
+            self._hold_paused_song()
         self.arbiter.start(SLOT_OWNER)
         logger.info("ArtNet output enabled")
         return True
+
+    def _hold_paused_song(self):
+        """The output is back on with the song still paused: hold its
+        frame again, unless another producer took the slot meanwhile."""
+        self._paused_while_off = False
+        if not self.arbiter.acquire_playback_slot(self, SLOT_OWNER):
+            return
+        self.arbiter.set_local_dmx_callback(self._local_dmx_callback)
+        with self._render_lock:
+            self._last_frames = self._render_frames()
+            self._state = _PAUSED
 
     def disable_output(self):
         """Disable output: release the slot (if playing) and the loop,
@@ -214,6 +229,7 @@ class ShowsArtNetController(QObject):
         running Auto mode) still needs it."""
         self.output_enabled = False
         with self._render_lock:
+            self._paused_while_off |= self._state == _PAUSED
             self._state = _STOPPED
             self._last_frames = {}
         self.arbiter.release_playback_slot(SLOT_OWNER)
@@ -226,6 +242,7 @@ class ShowsArtNetController(QObject):
         when Auto mode holds the slot (timeline XOR auto applies at
         PLAY time; the transport itself may keep running without
         DMX)."""
+        self._paused_while_off = False
         if not self.output_enabled:
             return True   # nothing streams; nothing to claim
         if not self.arbiter.acquire_playback_slot(self, SLOT_OWNER):
@@ -265,6 +282,7 @@ class ShowsArtNetController(QObject):
         (visible in the editor) and Auto may claim the slot."""
         with self._render_lock:
             self._state = _STOPPED
+            self._paused_while_off = False
             self._last_frames = {}
             self.active_block_ids.clear()
             self.dmx_manager.clear_active_blocks()
