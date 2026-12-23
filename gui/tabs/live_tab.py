@@ -94,6 +94,9 @@ SUBMASTER_COLUMN_WIDTH = 120
 # Colour-pool swatches are square cells of this side length.
 SWATCH_SIZE = 92
 
+#: Least width of a pool cell with a text label.
+LIBRARY_CELL_WIDTH = 84
+
 # Group fallback palette (mirrors the Auto / Stage screens) for groups
 # that carry the default gray or no color.
 GROUP_PALETTE = (
@@ -1180,7 +1183,7 @@ class _LibraryCell(QWidget):
         self.setProperty("role", "card")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumSize(84, 46)
+        self.setMinimumSize(LIBRARY_CELL_WIDTH, 46)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(3)
@@ -2024,6 +2027,20 @@ class LiveTab(BaseTab):
         layout.setSpacing(0)
         return pool, layout
 
+    def _scrolled_pool_body(self, layout: QVBoxLayout,
+                            min_width: int) -> QVBoxLayout:
+        """The scrolling part of a pool that is more than one grid.
+        ``min_width`` keeps the columns whole: the scroller hides its
+        content's own minimum from the row of pools."""
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(0)
+        scroller = self._pool_scroller(body)
+        scroller.setMinimumWidth(min_width)
+        layout.addWidget(scroller, 1)
+        return body_layout
+
     @staticmethod
     def _pool_scroller(grid_host: QWidget) -> QScrollArea:
         """Wrap a pool grid in a vertical scroller (2026-07-22): a
@@ -2076,6 +2093,8 @@ class LiveTab(BaseTab):
         pool, layout = self._pool_shell()
         layout.addWidget(self._pool_header(QCoreApplication.translate(
             "LiveTab", "Colour palettes")))
+        layout = self._scrolled_pool_body(
+            layout, 3 * SWATCH_SIZE + 2 * 6 + 2 * 14)
 
         grid_host = QWidget()
         grid = QGridLayout(grid_host)
@@ -2144,6 +2163,8 @@ class LiveTab(BaseTab):
 
     def _build_position_pool(self) -> QWidget:
         pool, layout = self._pool_shell()
+        layout = self._scrolled_pool_body(
+            layout, 2 * LIBRARY_CELL_WIDTH + 6 + 2 * 14)
         # POSITION PALETTES: two subsections - PRESETS (targets computed
         # from the stage setup, utils/position_presets.py) on top, MARKS
         # (one cell per config.spots spike mark, authored on the Stage

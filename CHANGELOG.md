@@ -671,6 +671,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **The movement dialog's "Position and Preview" box shows its name.** The
   "&" in it was read as a shortcut mark and drawn as an underline.
 
+- **The LIVE tab no longer crushes its controls on a small window.** Below
+  about 1000 pixels of height the SIZE buttons S, M and L were blank
+  slivers, and at 720 pixels the colour swatches, position palettes and
+  movement shapes covered each other. The colour and position columns scroll
+  now, like the intensity and effect columns.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

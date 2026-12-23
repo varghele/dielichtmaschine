@@ -102,6 +102,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: Messages point to tabs and controls that do not exist done, `fix(ui): messages name tabs and controls that exist`. Also the "AIM click" in two tooltips of the movement dialog and "Live Controls" on the Fixtures tab. The titles of the hidden tab bar match the navigation. Tests: `tests/unit/test_ui_wording.py`, which checks "X tab" in every string against the navigation.
 - 2026-12-23: Spelling and capitalisation: done, `fix(ui): one spelling and one label per action`. POP OUT, AUTOGEN on both tabs (the long form does not fit the Timeline toolbar at 1280 pixels), "Refresh devices", "Select all" / "Select none", "Copy to clipboard", Delete instead of Remove. "Visualizer" keeps its z, it is the program's name. Tests: `tests/unit/test_ui_wording.py`.
 - 2026-12-23: Group title loses its ampersand: done, same commit and test (no string may hold a single "&").
+- 2026-12-23: Live SIZE buttons S / M / L done, `style(live): the colour and position pools scroll instead of crushing their buttons`. The buttons gave way because the whole column could not scroll; the colour column had the same cause. Tests: `tests/visual/test_720p_layout.py::test_live_pool_controls_keep_their_size`.
 
 ## high (20)
 

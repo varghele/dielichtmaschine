@@ -238,6 +238,26 @@ def test_tab_golden_720p(small_window, index, slug):
                       f"720p_{slug}_dark")
 
 
+def test_live_pool_controls_keep_their_size(small_window):
+    """The COLOUR and POSITION pools scroll at 720p instead of crushing
+    what they hold: the orbit SIZE buttons were 14px high and blank, the
+    swatches covered each other."""
+    from tests.visual.harness import assert_text_not_clipped
+    live = small_window.live_tab
+    _open_tab(small_window, 6)
+    assert [b.text() for b, _ in live._shape_size_buttons] == ["S", "M", "L"]
+    for button, _meters in live._shape_size_buttons:
+        assert button.height() >= button.sizeHint().height()
+        assert_text_not_clipped(button)
+    cells = [*live._movement_cells.values(), *live._position_cells.values(),
+             *live._colour_swatches.values()]
+    for cell in cells:
+        assert cell.height() >= cell.minimumHeight(), cell
+        assert not any(cell.geometry().intersects(other.geometry())
+                       for other in cells if other is not cell
+                       and other.parent() is cell.parent()), cell
+
+
 def test_window_minimum_fits_a_720p_screen(small_window):
     """The WM-enforced window minimum (minimumSizeHint with no
     explicit override) fits a 1280x720 display - THE small-screen
