@@ -270,6 +270,40 @@ class TestAutoAndOutputShareTheLoop:
         assert settle(wire)
         assert rig.shows_tab.embedded_visualizer.fed
 
+    def test_auto_leaves_nothing_of_its_routing_behind(
+            self, rig, wire, audio_input):
+        """#25: node, universe number, mirror and preview, with nothing
+        played afterwards."""
+        rig._toggle_artnet()
+        goto_tab(rig, 5)
+        rig.auto_tab._mirror_checkbox.setChecked(False)
+        rig.auto_tab._universe_table.item(0, 1).setText("5")
+        assert start_auto(rig)
+        wire.seen.clear()
+        assert settle(wire)
+        assert {f[:2] for f in wire.seen} == {("10.0.0.9", 5)}
+        rig.auto_tab._stop_btn.click()
+        goto_tab(rig, TAB_SHOWS)
+        rig.shows_tab.embedded_visualizer.fed.clear()
+        wire.seen.clear()
+        assert settle(wire)
+        assert {f[:2] for f in wire.seen} == {
+            ("255.255.255.255", 0), (MIRROR, 0)}
+        assert rig.shows_tab.embedded_visualizer.fed
+
+    def test_refused_auto_start_leaves_the_mirror_on(
+            self, rig, wire, audio_input, monkeypatch):
+        play(rig)
+        rig.auto_tab.show_error = lambda *a: None
+        rig.auto_tab._mirror_checkbox.setChecked(False)
+        switched = []
+        arbiter = rig._output_arbiter
+        real = arbiter.set_broadcast_mirror
+        monkeypatch.setattr(arbiter, "set_broadcast_mirror",
+                            lambda on, **k: (switched.append(on), real(on)))
+        assert not start_auto(rig)
+        assert False not in switched
+
     def test_song_refused_by_auto_joins_when_auto_stops(
             self, rig, wire, audio_input):
         """The "DMX output busy" message promises exactly this."""

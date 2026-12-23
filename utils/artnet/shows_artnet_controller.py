@@ -155,6 +155,11 @@ class ShowsArtNetController(QObject):
         self._local_dmx_callback = callback
         self.arbiter.set_local_dmx_callback(callback)
 
+    def take_preview_back(self) -> None:
+        """Another producer fed its own preview and let go."""
+        if self.arbiter.playback_slot_owner() in (None, SLOT_OWNER):
+            self.arbiter.set_local_dmx_callback(self._local_dmx_callback)
+
     def set_target_ip(self, ip: str):
         """Set target IP address for ArtNet packets."""
         self.arbiter.set_target_ip(ip)

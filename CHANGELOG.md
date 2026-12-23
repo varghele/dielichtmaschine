@@ -434,6 +434,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   venue file sends to the Target IP and universe numbers of that file. The
   QLC+ export is unchanged.
 
+- **The Shows tab's 3D preview follows the output again after Auto mode.**
+  It stood still from Auto's start until the next PLAY.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

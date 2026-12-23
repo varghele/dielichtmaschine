@@ -53,11 +53,12 @@ class AutoDMXController:
         # Kept for introspection/back-compat (the arbiter owns it).
         self.artnet_sender = arbiter._sender
 
-        # Auto's routing: its own node, universe mapping (None = leave
-        # the arbiter's) and preview. A running show keeps the arbiter's
+        # Auto's routing: its own node, universe mapping and mirror (None
+        # = leave the arbiter's) and preview. A running show keeps the arbiter's
         # until Auto holds the slot - its start may be refused.
         self._target_ip = target_ip
         self._universe_mapping: Optional[Dict[int, int]] = None
+        self._mirror: Optional[bool] = None
         self._local_dmx_callback = local_dmx_callback
         self._apply_routing()
 
@@ -87,7 +88,8 @@ class AutoDMXController:
 
     def set_mirror_to_visualizer(self, enabled: bool):
         """Enable/disable mirroring DMX to broadcast for the visualizer."""
-        self.arbiter.set_broadcast_mirror(enabled)
+        self._mirror = enabled
+        self._apply_routing()
 
     def set_local_dmx_callback(
         self, callback: Optional[Callable[[int, bytes], None]]
@@ -115,6 +117,8 @@ class AutoDMXController:
         arbiter.set_target_ip(self._target_ip)
         if self._universe_mapping is not None:
             arbiter.set_universe_mapping(self._universe_mapping)
+        if self._mirror is not None:
+            arbiter.set_broadcast_mirror(self._mirror)
         arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
         arbiter.set_local_dmx_callback(self._local_dmx_callback)
 
