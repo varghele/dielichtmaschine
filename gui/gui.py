@@ -2553,7 +2553,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                                                export_guard_message)
             return export_guard_message(
                 PreflightChecklist.default_path(config_path),
-                config_hash(self.config))
+                config_hash(self.config),
+                lambda text: QCoreApplication.translate("Preflight", text))
         except Exception:
             logger.warning("Pre-flight export guard check failed", exc_info=True)
             return None

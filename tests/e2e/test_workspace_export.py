@@ -209,3 +209,22 @@ def test_enter_on_the_preflight_warning_cancels(
     main_window.createWorkspaceAction.trigger()
     assert asked == ["2 of 5 open"]
     assert bool(reached) == exports
+
+
+def test_the_preflight_warning_is_in_the_language_of_the_app(
+        main_window, tmp_path, qapp):
+    from tests.visual.test_german_dialogs import _German
+    from utils.morph.preflight import PreflightChecklist, PreflightItem
+    main_window.config_path = str(tmp_path / "gig.lms")
+    PreflightChecklist(items=[PreflightItem(
+        "flash:A:000", "flash", "A", "", "")]).save(
+            PreflightChecklist.default_path(main_window.config_path))
+    assert "INCOMPLETE (1 item(s) open)" in \
+        main_window._preflight_export_warning()
+    german = _German()
+    qapp.installTranslator(german)
+    try:
+        assert "UNVOLLSTÄNDIG (1 Punkt(e) offen)" in \
+            main_window._preflight_export_warning()
+    finally:
+        qapp.removeTranslator(german)

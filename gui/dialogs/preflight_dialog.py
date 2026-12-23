@@ -73,6 +73,12 @@ def _now_iso() -> str:
     return datetime.datetime.now().isoformat(timespec="seconds")
 
 
+def _texts(item) -> tuple:
+    """(title, instruction) of a checklist item in the user's language."""
+    return item.texts(
+        lambda text: QCoreApplication.translate("Preflight", text))
+
+
 class _OrientationTarget:
     """Adapter presenting a config Fixture to the OrientationPanel,
     which expects the StageView's FixtureItem attribute names."""
@@ -325,7 +331,7 @@ class PreflightDialog(QtWidgets.QDialog):
             marker = (QCoreApplication.translate("PreflightDialog", "[DONE]")
                       if item.done else "[    ]")
             self.item_list.addItem(f"{marker} {index + 1:02d} · "
-                                   f"{item.title}")
+                                   f"{_texts(item)[0]}")
         if 0 <= current < self.item_list.count():
             # Same row, no state change: keep the drive state armed
             # (signals stay blocked; callers resync the detail pane).
@@ -378,8 +384,9 @@ class PreflightDialog(QtWidgets.QDialog):
             self.title_label.setText(QCoreApplication.translate("PreflightDialog", "No items."))
             self.instruction_label.setText("")
             return
-        self.title_label.setText(f"<b>{item.title}</b>")
-        self.instruction_label.setText(item.instruction)
+        title, instruction = _texts(item)
+        self.title_label.setText(f"<b>{title}</b>")
+        self.instruction_label.setText(instruction)
         drivable = item.kind != "scrub"
         self.drive_btn.setEnabled(drivable)
         self.step_btn.setVisible(item.kind in ("colour_sanity",

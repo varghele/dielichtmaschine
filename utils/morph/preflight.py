@@ -20,7 +20,7 @@ import logging
 import hashlib
 import os
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 import yaml
 
@@ -32,6 +32,73 @@ logger = logging.getLogger(__name__)
 #: generated order (design doc 7.3): cheapest and grossest-error first
 ITEM_ORDER = ("flash", "spot_verify", "focus_capture", "colour_sanity",
               "special_verify", "scrub")
+
+
+def QT_TRANSLATE_NOOP(context: str, text: str) -> str:
+    """Marks a text for scripts/update_translations.py, like PyQt's own.
+    The command line uses this module without Qt, so the interface looks
+    the German up where it shows the text."""
+    return text
+
+
+#: kind -> (title, instruction)
+ITEM_TEXTS = {
+    "flash": (
+        QT_TRANSLATE_NOOP("Preflight", "Flash test · {group}"),
+        QT_TRANSLATE_NOOP(
+            "Preflight",
+            "The app flashes the whole group at full. Confirm every "
+            "fixture in the group lights - a silent fixture is a "
+            "patch/address error.")),
+    "spot_verify": (
+        QT_TRANSLATE_NOOP("Preflight", "Aim check · {group} -> {spot}"),
+        QT_TRANSLATE_NOOP(
+            "Preflight",
+            "All movers of {group} aim at {spot}, full, white. "
+            "Confirm the beams land there; INCORRECT branches "
+            "into orientation calibration and re-tests this "
+            "item.")),
+    "focus_capture": (
+        QT_TRANSLATE_NOOP("Preflight", "Focus capture · {group}"),
+        QT_TRANSLATE_NOOP(
+            "Preflight",
+            "Adjust focus/zoom live until the beam edge is crisp at "
+            "the working distance, then CAPTURE - the value lands "
+            "in the fixture calibration, never in the show.")),
+    "colour_sanity": (
+        QT_TRANSLATE_NOOP("Preflight", "Colour sanity · {group}"),
+        QT_TRANSLATE_NOOP(
+            "Preflight",
+            "The app steps RED, GREEN, BLUE. Confirm the colours "
+            "match the labels - a swap means wrong channel order or "
+            "a different fixture mode than the rig list claimed.")),
+    "special_verify": (
+        QT_TRANSLATE_NOOP("Preflight", "Beam check · {group}"),
+        QT_TRANSLATE_NOOP(
+            "Preflight",
+            "The app steps the routed gobo/prism states. Confirm "
+            "they match.")),
+    "scrub": (
+        QT_TRANSLATE_NOOP("Preflight", "Scrub-through · {song}"),
+        QT_TRANSLATE_NOOP(
+            "Preflight",
+            "Scrub the busiest section end to end and eyeball the "
+            "whole picture.")),
+}
+
+GUARD_INCOMPLETE = QT_TRANSLATE_NOOP(
+    "Preflight",
+    "The venue pre-flight checklist is INCOMPLETE "
+    "({0} item(s) open). A .qxw export bakes the "
+    "current, unverified geometry into the file - native "
+    "playback would keep following calibration fixes, the "
+    "export will not.")
+GUARD_STALE = QT_TRANSLATE_NOOP(
+    "Preflight",
+    "The project changed AFTER the pre-flight checklist was "
+    "completed - the export would bake geometry the "
+    "checklist never verified. Re-run the affected items "
+    "or re-complete the checklist.")
 
 
 @dataclass
@@ -47,6 +114,18 @@ class PreflightItem:
     done: bool = False
     result: str = ""          # "ok" | "fixed" | "" (pending)
     completed_at: str = ""    # ISO timestamp, caller-stamped
+
+    def texts(self, translate: Callable[[str], str] = str) -> Tuple[str, str]:
+        """(title, instruction), each template passed through
+        ``translate`` first. A saved item this version does not know keeps
+        the texts it was saved with."""
+        fields = {"group": self.group, **self.drive_state}
+        try:
+            title, instruction = ITEM_TEXTS[self.kind]
+            return (translate(title).format(**fields),
+                    translate(instruction).format(**fields))
+        except KeyError:
+            return self.title, self.instruction
 
     def to_dict(self) -> Dict:
         return {
@@ -187,59 +266,41 @@ def generate_checklist(source_config, plan: MorphPlan, target_config,
     spots = _spots_used(source_config, target_config)
     items: List[PreflightItem] = []
 
-    def add(kind, group, title, instruction, drive_state):
-        items.append(PreflightItem(
+    def add(kind, group, drive_state):
+        item = PreflightItem(
             item_id=f"{kind}:{group or 'show'}:{len(items):03d}",
-            kind=kind, group=group, title=title,
-            instruction=instruction, drive_state=drive_state))
+            kind=kind, group=group, title="", instruction="",
+            drive_state=drive_state)
+        item.title, item.instruction = item.texts()
+        items.append(item)
 
     for group in sorted(routed):
         if "dimmer" in routed[group] or "colour" in routed[group]:
-            add("flash", group, f"Flash test · {group}",
-                "The app flashes the whole group at full. Confirm every "
-                "fixture in the group lights - a silent fixture is a "
-                "patch/address error.",
-                {"group": group, "action": "flash_full"})
+            add("flash", group, {"group": group, "action": "flash_full"})
 
     for group in sorted(routed):
         if "movement" in routed[group] and \
                 _group_has_movement(target_config, group):
             for spot in spots:
                 add("spot_verify", group,
-                    f"Aim check · {group} -> {spot}",
-                    f"All movers of {group} aim at {spot}, full, white. "
-                    f"Confirm the beams land there; INCORRECT branches "
-                    f"into orientation calibration and re-tests this "
-                    f"item.",
                     {"group": group, "action": "aim_spot", "spot": spot})
-            add("focus_capture", group, f"Focus capture · {group}",
-                "Adjust focus/zoom live until the beam edge is crisp at "
-                "the working distance, then CAPTURE - the value lands "
-                "in the fixture calibration, never in the show.",
+            add("focus_capture", group,
                 {"group": group, "action": "hold_aim_for_capture"})
 
     for group in sorted(routed):
         if "colour" in routed[group]:
-            add("colour_sanity", group, f"Colour sanity · {group}",
-                "The app steps RED, GREEN, BLUE. Confirm the colours "
-                "match the labels - a swap means wrong channel order or "
-                "a different fixture mode than the rig list claimed.",
+            add("colour_sanity", group,
                 {"group": group, "action": "rgb_steps"})
 
     for group in sorted(routed):
         if "special" in routed[group]:
-            add("special_verify", group, f"Beam check · {group}",
-                "The app steps the routed gobo/prism states. Confirm "
-                "they match.",
+            add("special_verify", group,
                 {"group": group, "action": "special_steps"})
 
     scrub_song = busiest_song or (sorted(source_config.songs)[0]
                                   if source_config.songs else "")
     if scrub_song:
-        add("scrub", "", f"Scrub-through · {scrub_song}",
-            "Scrub the busiest section end to end and eyeball the "
-            "whole picture.",
-            {"song": scrub_song, "action": "scrub"})
+        add("scrub", "", {"song": scrub_song, "action": "scrub"})
 
     checklist = PreflightChecklist(items=items)
     return checklist
@@ -311,7 +372,9 @@ def plan_fingerprint(plan: MorphPlan) -> str:
 # ---------------------------------------------------------------------------
 
 def export_guard_message(checklist_path: str,
-                         current_target_hash: str) -> Optional[str]:
+                         current_target_hash: str,
+                         translate: Callable[[str], str] = str
+                         ) -> Optional[str]:
     """The hard warning the exporter must show, or None when clear.
 
     A `.qxw` export MATERIALIZES pan/tilt: exporting before pre-flight
@@ -326,15 +389,8 @@ def export_guard_message(checklist_path: str,
         return None
     if not checklist.complete:
         remaining = len(checklist.pending())
-        return (f"The venue pre-flight checklist is INCOMPLETE "
-                f"({remaining} item(s) open). A .qxw export bakes the "
-                f"current, unverified geometry into the file - native "
-                f"playback would keep following calibration fixes, the "
-                f"export will not.")
+        return translate(GUARD_INCOMPLETE).format(remaining)
     if checklist.completed_target_hash and \
             current_target_hash != checklist.completed_target_hash:
-        return ("The project changed AFTER the pre-flight checklist was "
-                "completed - the export would bake geometry the "
-                "checklist never verified. Re-run the affected items "
-                "or re-complete the checklist.")
+        return translate(GUARD_STALE)
     return None

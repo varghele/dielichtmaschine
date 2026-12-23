@@ -754,6 +754,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   app.** They come from Qt's own catalog, which is installed and packaged
   now.
 
+- **The venue pre-flight is German in the German app.** The steps of the
+  checklist and the warning before an export with open steps were English.
+  The report of a morph stays English.
+
 - **Nothing is cut off at 1280x720, in English and German.** The song's
   tempo, bars and duration are under its name on the Structure tab, where
   the duration used to be cut off, and RENAME SONG is RENAME. The 1/16 grid
