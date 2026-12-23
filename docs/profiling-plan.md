@@ -1,7 +1,8 @@
 # Many universes: measurements and plan
 
 Status: measured 2026-12-23 on branch `profiling-universes` (from
-`v1.6b-matrix-effects`). Nothing is fixed yet, the decisions are at the end.
+`v1.6b-matrix-effects`). Still planning, nothing is fixed. Target set by the
+user: **20 universes on a NUC**, a much weaker computer than the one measured.
 
 ## The answer
 
@@ -23,8 +24,8 @@ only one thread works at a time: the output and the window wait for each other.
 
 **What to change:** send each universe to its own node, repair four small
 things that cost far too much, and move the output into a process of its own.
-For 20 universes with room to spare, the calculation then has to be split over
-several processor cores as well.
+For 20 universes on a NUC, the calculation itself also has to change: the whole
+rig as one table instead of lamp by lamp (see "How the big consoles do it").
 
 ## How it was measured
 
@@ -302,39 +303,109 @@ Size: S is up to half a day, M a few days, L one to two weeks (estimates).
 | Unchanged universes | sent every time | No. Sending costs almost nothing. The specification allows once per 0.8 to 1 s. |
 | Searching for nodes (ArtPoll) | not done | No, as long as the user types in the addresses. |
 
+## How the big consoles do it
+
+From manuals and product pages, 2026-12-23. How the programs are built inside
+is not published; where this is a conclusion, it says so.
+
+1. **The output is separate from the screens.** With Avolites and Hog, extra
+   processors in the network take over the calculation (Titan Net Processor:
+   16 universes each; DP8000: 16 universes, including fades and effects).
+   grandMA3 has processing units for it.
+2. **They have limits too.** grandMA3 onPC stops at 4,096 parameters,
+   a processing unit M adds 4,096. An Avolites console calculates 16 universes
+   by itself (D7 and D9: 32). MagicQ on a PC does up to 64 universes.
+3. **They do not insist on 44 Hz.** grandMA3: 30 Hz is the default and
+   the maximum. Hog DP8000: 25 Hz is the default. grandMA3 also sends unchanged
+   universes less often.
+4. **They store effects, not frames.** A grandMA3 phaser is two or more steps
+   and a speed. We do that too, but not in the QLC+ export.
+5. **The calculation is compiled code working on plain tables of numbers**
+   (a conclusion, not published). QLC+ is open and written in C++.
+
+**Python is no obstacle if it only gives the orders.** NumPy does the counting
+in compiled code. Tried with an artificial frame: 20 full universes, every
+channel with a wave, fades, a colour mix and a second layer on top, plus the
+aim of 160 heads. **0.3 ms** median, 1.6 ms worst, against 12 to 25 ms today.
+The real effects are more varied, so expect more than that. But a NUC could be
+several times slower and still have room.
+
+Python without the shared lock ("free-threaded") would solve finding 1 by
+itself, but no PyQt6 or PySide6 for it was found.
+
+Sources:
+[grandMA3 parameters](https://help.malighting.com/grandMA3/2.4/HTML/system_parameter_expand.html),
+[grandMA3 processing units](https://help.malighting.com/grandMA3/2.3/HTML/key_pu_technical_data.html),
+[grandMA3 DMX rate](https://help.malighting.com/grandMA3/2.2/HTML/dmx.html),
+[grandMA3 phasers](https://help.malighting.com/grandMA3/2.4/HTML/phaser.html),
+[Hog DP8000](https://www.etcconnect.com/webdocs/Controls/HOG/HTML/en/sect-working_w_ob.htm),
+[Avolites TNP](https://avolites.com/product/titan-net-processor/),
+[MagicQ PC wing](https://www.bhphotovideo.com/c/product/1758223-REG/chamsys_chpcwingcmpct_magicq_pc_wing_compact.html),
+[PySide6 6.12](https://qt.io/blog/qt-for-python-release-6.12-is-here).
+
+## Decided by the user (2026-12-23)
+
+1. 20 universes have to work, on a NUC.
+2. All of it comes after the matrix effects. For now only planning.
+3. Without an IP address the output still broadcasts, with a warning.
+4. The 3D view is not slowed down yet. Investigate first.
+5. The size of the QLC+ export is investigated, see below.
+
 ## Plan
 
+**Stage 0: investigate** (still planning, no change to the program)
+1. Run the benchmarks on the NUC. Until then every number for it is a guess.
+2. A trial of the table: one dimmer effect, one colour and one movement for
+   the 20 universe rig, compared byte by byte with today's output.
+3. A trial of the output in its own process, with the real window open.
+4. The 3D view: what instancing brings, and what the NUC's graphics manage.
+5. The QLC+ export: how large a file QLC+ 4 and 5 still open, and what is lost
+   if a large show is exported as effects only.
+
 **Stage 1: correct and cheap** (about a week)
-1. A target for each universe, a counter for each universe (2, 11).
+1. A target for each universe, a counter for each universe (2, 11), the
+   warning for broadcast.
 2. The small repairs (4, 5, `sparkle` in 6, 8).
 3. Grids and pan paths ready before the block starts (7).
 
-Expected, without a window, 20 universes: the timeline late in 3 % of the
-frames or less, effects with stagger never late, timeline and live effects
-together still late in about 19 %. With the window open it stays too slow.
+**Stage 2: output in its own process** (one to two weeks, high risk)
 
-**Stage 2: output in its own process** (one to two weeks)
+The window and the output no longer wait for each other (1, 3).
 
-Expected: the numbers without a window also hold with the window open. That is
-an estimate. The first step is a small trial that shows whether it is true.
+**Stage 3: the whole rig as one table** (size open until the trial, high risk)
 
-**Stage 3: room to spare**
-1. Split the calculation over several cores.
-2. Draw equal lamps together in the 3D view (9).
+Replaces the calculation lamp by lamp (4, 6). Group by group, each step
+compared with the old output. If the trial fails: split the lamps over
+several processes, which a NUC with few cores can do less well.
 
-**Later:** memory (10), a smaller export file, ArtSync.
+**Stage 4: 3D view** (9), depending on stage 0.
 
-The benchmarks run again after every stage.
+**Later:** memory (10), ArtSync.
 
-## Decisions for the user
+The benchmarks run again after every stage, on this computer and on the NUC.
+Goal: at 20 universes with everything running, 99 % of the frames within half
+the time available, on the NUC.
 
-1. **How large should it get?** If 5 to 10 universes are enough, stage 1 may
-   do. For 20, stage 2 is needed. *Suggestion: stage 1 now, then decide.*
-2. **Where does stage 1 belong?** *Suggestion: a milestone of its own after the
-   matrix effects, because it changes files they work on.*
-3. **No IP address set: still broadcast?** Convenient at home, but against the
-   specification. *Suggestion: keep it, but show a warning.*
-4. **3D view with large rigs:** fewer pictures a second while a song plays?
-   *Suggestion: yes, automatically, once the output runs late.*
-5. **Is the QLC+ export needed at that size?** *Suggestion: only make it
-   faster, leave the file size.*
+### The QLC+ export
+
+The size is not a fault of QLC+ alone. QLC+ has no fades and effects like ours
+in a show, so our export writes the values of every lamp for every step:
+191,288 steps for one song. In a forum post, a 70 MB file made QLC+ use more
+than 2 GB of memory and took 26 s to open in version 4 and 8 s in version 5
+([thread](https://forum.qlcplus.org/viewtopic.php?p=45865), not repeated
+here). Ours has 134 MB for a single song.
+
+To investigate:
+- Above a limit, export only the effects (scenes, chasers, movements), not the
+  show. Smaller, but the timeline is lost.
+- Use QLC+'s own functions where they fit (EFX for movement, RGB matrix).
+  Smaller, but they look different from our output.
+- Write equal blocks only once. Nothing is lost; how much it saves depends on
+  the show.
+
+## Still open for the user
+
+1. **Which NUC?** Model or processor, memory, and Windows or Linux.
+2. **Is 30 Hz enough for large rigs?** grandMA3 does not send faster. It gives
+   33 ms instead of 22.7 ms for a frame. *Suggestion: keep 44 Hz as the goal,
+   and drop to an even 30 Hz when a computer cannot keep up.*

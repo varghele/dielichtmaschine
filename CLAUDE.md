@@ -115,7 +115,7 @@ on the user's APC mini mk2. **In progress: matrix effects (v1.6b)** on
 branch `v1.6b-matrix-effects` (from the MIDI branch), stages 1 to 3 built, decisions in
 `docs/matrix-plan.md`. v1.6 stage
 refinement follows. **Many universes: measured, not fixed** (branch
-`profiling-universes`, `docs/profiling-plan.md`, decisions open). The rig-blocked checks (bench pre-flight, INVERT DMX, the
+`profiling-universes`, `docs/profiling-plan.md`, target 20 on a NUC, after the matrix effects). The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
