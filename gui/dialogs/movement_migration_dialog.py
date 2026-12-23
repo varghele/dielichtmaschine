@@ -39,10 +39,10 @@ class MovementMigrationDialog(QDialog):
         layout.addWidget(self.summary_label)
 
         hint = QLabel(
-            QCoreApplication.translate("MovementMigrationDialog", "The centre beam of each block is traced onto the stage; the "
-            "landing point becomes the block's world target. Pan/tilt "
-            "values stay as fallback. Nothing changes until CONVERT; "
-            "save the config to persist."))
+            QCoreApplication.translate("MovementMigrationDialog", "The centre beam of each "
+            "block is traced onto the stage; the landing point becomes the "
+            "block's world target. Pan/tilt values stay as fallback. Nothing "
+            "changes until CONVERT; save the project to keep the result."))
         hint.setWordWrap(True)
         hint.setProperty("role", "stat-caption")
         layout.addWidget(hint)

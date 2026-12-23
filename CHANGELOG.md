@@ -643,6 +643,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   that a click points the selected movement block at the spot; a click drops
   a mark, and Shift keeps placing.
 
+- **The project file is called "project" everywhere.** The File menu said
+  "Save Configuration" and opened a dialog titled "Save Project"; other
+  messages said "config" or "config.yaml". It is Save Project, Save Project
+  As... and Open Project... now, and all messages and their German texts
+  follow.
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).

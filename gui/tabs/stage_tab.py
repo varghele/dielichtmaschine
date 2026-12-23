@@ -1756,9 +1756,10 @@ class StageTab(BaseTab):
                 QCoreApplication.translate("StageTab", "Start TCP Server?"),
                 QCoreApplication.translate(
                     "StageTab",
-                    "The TCP server is not running.\n"
-                    "\nThe Visualizer needs the TCP server to receive stage "
-                    "configuration.\n\nStart the TCP server now?"),
+                    "The TCP server is not running.\n\n"
+                    "The Visualizer needs the TCP server to receive the "
+                    "stage.\n\n"
+                    "Start the TCP server now?"),
                 QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.Yes
             )

@@ -97,6 +97,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: Stage invert boxes without a selection done, `fix(stage): the invert boxes are disabled without a selection`. They stayed enabled although a click had nothing to write to. Tests: `tests/e2e/test_stage_inspector.py::test_a_click_without_a_selection_is_not_kept_for_the_next_one`.
 - 2026-12-23: The Stage tab says Morph has not shipped: done, `fix(stage): MORPH opens the morph screen, PLACE MARK says what it does`. The button asks, the shell opens the screen. Tests: `tests/e2e/test_morph_screen_shell.py::TestMorphScreenShell::test_the_stage_tabs_morph_button_opens_it`.
 - 2026-12-23: PLACE MARK tooltip: done, same commit. Tests: `tests/unit/test_stage_layers.py::TestActionStrip::test_place_mark_tooltip_says_what_a_click_does`.
+- 2026-12-23: The project file has three names done, `fix(ui): the project file is called project everywhere`. About 35 strings. Words like "configured" stay. The lint list is `BANNED` in the test. Tests: `tests/unit/test_ui_wording.py`.
 
 ## high (20)
 

@@ -1097,7 +1097,7 @@ class AutoTab(BaseTab):
         # stretch resize mode let the columns split the available width.
         self._universe_table.setHorizontalHeaderLabels([QCoreApplication.translate(
             "AutoTab",
-            "Config"), "ArtNet"])
+            "Project"), "ArtNet"])
         h_header = self._universe_table.horizontalHeader()
         h_header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self._universe_table.verticalHeader().setVisible(False)
@@ -1949,8 +1949,8 @@ class AutoTab(BaseTab):
                 QCoreApplication.translate("AutoTab", "No universes configured"),
                 QCoreApplication.translate(
                     "AutoTab",
-                    "Auto mode has nothing to send DMX to. Configure at least "
-                    "one universe in the Configuration tab before starting."),
+                    "Auto mode has nothing to send DMX to. Add at least one "
+                    "universe in the Universes tab before starting."),
             )
             return
         if not self.fixture_definitions:

@@ -1,0 +1,42 @@
+"""One name per thing in the UI strings (code review 2026-12).
+
+The strings come from the English side of the German catalog, which
+tests/unit/test_i18n_coverage.py keeps complete.
+"""
+
+import os
+import re
+import xml.etree.ElementTree as ET
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TS_PATH = os.path.join(ROOT, "translations", "lichtmaschine_de.ts")
+
+
+def _strings():
+    """(context, English) of every string the code still uses."""
+    out = []
+    for context in ET.parse(TS_PATH).getroot().iter("context"):
+        name = context.find("name").text
+        for message in context.iter("message"):
+            if message.find("translation").get("type") != "vanished":
+                out.append((name, message.find("source").text or ""))
+    assert len(out) > 1500
+    return out
+
+
+def _matching(pattern):
+    return [s for s in _strings() if re.search(pattern, s[1])]
+
+
+#: pattern -> what to write instead
+BANNED = {
+    # "configured" and "Configure ..." are ordinary words.
+    r"(?i)\bconfig(s|uration|\.yaml)?\b": "project",
+}
+
+
+@pytest.mark.parametrize("pattern", sorted(BANNED))
+def test_banned_words(pattern):
+    assert _matching(pattern) == [], f"write {BANNED[pattern]!r}"

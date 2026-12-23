@@ -1437,7 +1437,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QMessageBox.information(
                 self,
                 QCoreApplication.translate("MainWindow", "Success"),
-                QCoreApplication.translate("MainWindow", "Configuration saved to {0}").format(self.config_path)
+                QCoreApplication.translate("MainWindow", "Project saved to {0}").format(self.config_path)
             )
             logger.info(f"Configuration saved to {self.config_path}")
 
@@ -1445,7 +1445,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QMessageBox.critical(
                 self,
                 QCoreApplication.translate("MainWindow", "Error"),
-                QCoreApplication.translate("MainWindow", "Failed to save configuration: {0}").format(str(e))
+                QCoreApplication.translate("MainWindow", "The project could not be saved: {0}").format(str(e))
             )
             logger.exception(f"Error saving configuration: {e}")
 
@@ -1508,11 +1508,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                                 QCoreApplication.translate("MainWindow", "The file no longer exists:\n{0}").format(path))
             self._record_recent_config(self.config_path or "")
             return
-        # Same deferred load flow as File -> Load Configuration.
+        # Same deferred load flow as File > Open Project.
         self._pending_config_path = path
         from PyQt6.QtWidgets import QApplication
         dialog = self.progress_manager.start_modal(
-            QCoreApplication.translate("MainWindow", "Loading Configuration"), QCoreApplication.translate("MainWindow", "Opening file..."), maximum=8)
+            QCoreApplication.translate("MainWindow", "Opening Project"), QCoreApplication.translate("MainWindow", "Opening file..."), maximum=8)
         for _ in range(5):
             QApplication.processEvents()
         if dialog:
@@ -1561,7 +1561,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QMessageBox.information(
                 self,
                 QCoreApplication.translate("MainWindow", "Success"),
-                QCoreApplication.translate("MainWindow", "Configuration saved to {0}").format(self.config_path)
+                QCoreApplication.translate("MainWindow", "Project saved to {0}").format(self.config_path)
             )
             logger.info(f"Configuration saved to {self.config_path}")
 
@@ -1569,7 +1569,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QMessageBox.critical(
                 self,
                 QCoreApplication.translate("MainWindow", "Error"),
-                QCoreApplication.translate("MainWindow", "Failed to save configuration: {0}").format(str(e))
+                QCoreApplication.translate("MainWindow", "The project could not be saved: {0}").format(str(e))
             )
             logger.exception(f"Error saving configuration: {e}")
 
@@ -1652,11 +1652,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             return
 
         # Open the copy through the normal deferred load flow (progress
-        # modal + all-tab refresh), same as File -> Load Configuration.
+        # modal + all-tab refresh), same as File > Open Project.
         self._pending_config_path = new_path
         from PyQt6.QtWidgets import QApplication
         dialog = self.progress_manager.start_modal(
-            QCoreApplication.translate("MainWindow", "Loading Configuration"),
+            QCoreApplication.translate("MainWindow", "Opening Project"),
             QCoreApplication.translate("MainWindow", "Opening file..."),
             maximum=8
         )
@@ -1687,7 +1687,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         from PyQt6.QtCore import QTimer
 
         dialog = self.progress_manager.start_modal(
-            QCoreApplication.translate("MainWindow", "Loading Configuration"),
+            QCoreApplication.translate("MainWindow", "Opening Project"),
             QCoreApplication.translate("MainWindow", "Opening file..."),
             maximum=8  # Steps: open, parse, pre-cache, 5 tabs
         )
@@ -1714,7 +1714,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # Step 1: Parse YAML. If a crash left an autosave backup newer
             # than this project, offer to recover it; either way the project
             # path is what Ctrl+S writes to.
-            self.progress_manager.update_modal(1, QCoreApplication.translate("MainWindow", "Parsing configuration..."))
+            self.progress_manager.update_modal(1, QCoreApplication.translate("MainWindow", "Reading the project..."))
             load_from = file_path
             recovered = False
             from utils.autosave import autosave_dir, find_recoverable
@@ -1986,7 +1986,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             if interactive:
                 QMessageBox.information(
                     self, QCoreApplication.translate("MainWindow", "No Legacy Songs"),
-                    QCoreApplication.translate("MainWindow", "No CSV songs found in:\n{0}\n\n(Songs already in the config are skipped.)").format(shows_dir))
+                    QCoreApplication.translate("MainWindow", "No CSV songs found in:\n{0}\n\n(Songs already in the project are skipped.)").format(shows_dir))
             return
 
         names_preview = ', '.join(stem for stem, _ in candidates[:5])
@@ -1994,7 +1994,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         reply = QMessageBox.question(
             self,
             QCoreApplication.translate("MainWindow", "Legacy CSV Shows Found"),
-            QCoreApplication.translate("MainWindow", "Found {0} show CSV file(s) in:\n{1}\n\nthat aren't in your config.yaml: {2}{3}\n\nImport them into the config? (You will still need to Save to persist the result.)").format(len(candidates), shows_dir, names_preview, more),
+            QCoreApplication.translate("MainWindow", "Found {0} song CSV file(s) in:\n{1}\n\nthat are not in the project: {2}{3}\n\nImport them into the project? (Save the project afterwards to keep them.)").format(len(candidates), shows_dir, names_preview, more),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply != QMessageBox.StandardButton.Yes:
@@ -2020,7 +2020,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.shows_tab.sync_from_config()
             QMessageBox.information(
                 self, QCoreApplication.translate("MainWindow", "Shows Imported"),
-                QCoreApplication.translate("MainWindow", "Imported {0} legacy CSV show(s) into the config.\nSave the config to persist them.").format(imported)
+                QCoreApplication.translate("MainWindow", "Imported {0} legacy CSV song(s) into the project.\nSave the project to keep them.").format(imported)
             )
 
     def _preload_fixture_definitions(self):
@@ -2156,7 +2156,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if show.name in self.config.songs:
             reply = QMessageBox.question(
                 self, QCoreApplication.translate("MainWindow", "Overwrite Show?"),
-                QCoreApplication.translate("MainWindow", "A show named '{0}' already exists in the config.\n\nOverwrite it with the imported one?").format(show.name),
+                QCoreApplication.translate("MainWindow", "A song named '{0}' already exists in the project.\n\nOverwrite it with the imported one?").format(show.name),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
             )
             if reply != QMessageBox.StandardButton.Yes:
@@ -2177,7 +2177,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         QMessageBox.information(
             self, QCoreApplication.translate("MainWindow", "Imported"),
-            QCoreApplication.translate("MainWindow", "Imported show '{0}' from {1}.\nSave the config to persist it.").format(show.name, fmt.upper())
+            QCoreApplication.translate("MainWindow", "Imported song '{0}' from {1}.\nSave the project to keep it.").format(show.name, fmt.upper())
         )
 
     def export_show_structure_file(self):
@@ -2227,7 +2227,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         )
 
     def import_shows_from_config_file(self):
-        """File -> Import Shows from Config: pull selected shows from another
+        """File > Import Songs from Project: pull selected shows from another
         config.yaml into the current one without swapping the project.
 
         The picker lists every show in the source config with its part
@@ -2241,7 +2241,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         default_dir = os.path.dirname(self.config_path) if self.config_path else ""
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            QCoreApplication.translate("MainWindow", "Import Shows from Config"),
+            QCoreApplication.translate("MainWindow", "Import Songs from Project"),
             default_dir,
             app_identity.project_open_filter()
         )
@@ -2249,8 +2249,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             return
         if self.config_path and os.path.abspath(file_path) == os.path.abspath(self.config_path):
             QMessageBox.warning(
-                self, QCoreApplication.translate("MainWindow", "Same Config"),
-                QCoreApplication.translate("MainWindow", "That is the currently open config: nothing to import.")
+                self, QCoreApplication.translate("MainWindow", "Same Project"),
+                QCoreApplication.translate("MainWindow", "That is the open project: nothing to import.")
             )
             return
 
@@ -2300,7 +2300,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Overwrite the existing show"), "overwrite")
         conflict_combo.addItem(QCoreApplication.translate("MainWindow", "Skip the imported show"), "skip")
         form.addRow(QCoreApplication.translate("MainWindow", "If a show name exists:"), conflict_combo)
-        copy_audio_check = QtWidgets.QCheckBox(QCoreApplication.translate("MainWindow", "Copy audio files into this config's bundle"))
+        copy_audio_check = QtWidgets.QCheckBox(QCoreApplication.translate("MainWindow", "Copy audio files into this project's bundle"))
         copy_audio_check.setChecked(True)
         form.addRow(copy_audio_check)
         layout.addLayout(form)
@@ -2357,10 +2357,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         msg += "\n".join(lines)
         if any(r.missing_groups for r in results):
             msg += (
-                QCoreApplication.translate("MainWindow", "\n\nLanes targeting missing groups stay dormant until you "
-                "re-point them at this config's groups.")
+                QCoreApplication.translate("MainWindow", "\n\n"
+                "Lanes targeting missing groups stay dormant until you "
+                "re-point them at this project's groups.")
             )
-        msg += QCoreApplication.translate("MainWindow", "\n\nSave the config to persist the imported shows.")
+        msg += QCoreApplication.translate("MainWindow", "\n\nSave the project to keep the imported songs.")
         QMessageBox.information(self, QCoreApplication.translate("MainWindow", "Imported"), msg)
 
     def import_fixture_list_file(self):
@@ -2407,7 +2408,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             box = QMessageBox(self)
             box.setWindowTitle(QCoreApplication.translate("MainWindow", "Import Fixture List"))
             box.setText(
-                QCoreApplication.translate("MainWindow", "The config already has {0} fixture(s).\n\nReplace the current rig with the {1} imported fixture(s), or add them to it?").format(len(self.config.fixtures), len(fixtures))
+                QCoreApplication.translate("MainWindow", "The project already has {0} fixture(s).\n\nReplace the current rig with the {1} imported fixture(s), or add them to it?").format(len(self.config.fixtures), len(fixtures))
             )
             replace_btn = box.addButton(
                 QCoreApplication.translate("MainWindow", "Replace"), QMessageBox.ButtonRole.DestructiveRole)
@@ -2431,7 +2432,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         msg = QCoreApplication.translate("MainWindow", "Imported {0} fixture(s) from {1}.").format(len(fixtures), fmt.upper())
         if warnings:
             msg += QCoreApplication.translate("MainWindow", "\n\nWarnings:\n- ") + "\n- ".join(warnings)
-        msg += QCoreApplication.translate("MainWindow", "\n\nSave the config to persist the imported rig.")
+        msg += QCoreApplication.translate("MainWindow", "\n\nSave the project to keep the imported rig.")
         QMessageBox.information(self, QCoreApplication.translate("MainWindow", "Imported"), msg)
 
     def import_csv_lighting_table(self):
@@ -2466,7 +2467,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         notes = wizard.row_errors() + wizard.resolution_warnings()
         if notes:
             msg += QCoreApplication.translate("MainWindow", "\n\nWarnings:\n- ") + "\n- ".join(notes)
-        msg += QCoreApplication.translate("MainWindow", "\n\nSave the config to persist the imported rig.")
+        msg += QCoreApplication.translate("MainWindow", "\n\nSave the project to keep the imported rig.")
         QMessageBox.information(self, QCoreApplication.translate("MainWindow", "Imported"), msg)
 
     def export_fixture_list_file(self):
@@ -2562,7 +2563,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # Show progress dialog with log area
             self.progress_manager.start_modal_with_log(
                 QCoreApplication.translate("MainWindow", "Creating Workspace"),
-                QCoreApplication.translate("MainWindow", "Saving configuration..."),
+                QCoreApplication.translate("MainWindow", "Saving the project..."),
                 maximum=4 if vc_options.get('generate_vc') else 3
             )
 
@@ -2688,7 +2689,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.shows_tab.mark_config_dirty()
         self.shows_tab.update_from_config()
         self.statusbar.showMessage(
-            QCoreApplication.translate("MainWindow", "Converted {0} movement block(s) to world targets (save the config to persist)").format(applied), 6000)
+            QCoreApplication.translate("MainWindow", "Converted {0} movement block(s) to world targets (save the project to keep them)").format(applied), 6000)
 
     def open_diagnostics(self):
         """Help > Diagnostics: the copyable bug-report block."""

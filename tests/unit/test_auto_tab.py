@@ -158,7 +158,7 @@ def test_universe_table_layout(qapp, sample_configuration):
         # Short header labels — anything longer gets clipped at 100 px.
         labels = [tab._universe_table.horizontalHeaderItem(c).text()
                   for c in range(tab._universe_table.columnCount())]
-        assert labels == ["Config", "ArtNet"]
+        assert labels == ["Project", "ArtNet"]
 
         # Stretch resize mode on every column.
         h_header = tab._universe_table.horizontalHeader()

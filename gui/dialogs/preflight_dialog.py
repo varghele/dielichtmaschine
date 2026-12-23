@@ -199,9 +199,10 @@ class PreflightDialog(QtWidgets.QDialog):
             self, QCoreApplication.translate("PreflightDialog", "Venue Pre-Flight"),
             QCoreApplication.translate(
                 "PreflightDialog",
-                "A saved checklist exists for this config, but the plan or "
-                "the config changed since it was written.\n\nRegenerate the "
-                "checklist (recommended), or resume the old one anyway?"),
+                "A saved checklist exists for this project, but the plan or "
+                "the project changed since it was written.\n\n"
+                "Regenerate the checklist (recommended), or resume the old "
+                "one anyway?"),
             QtWidgets.QMessageBox.StandardButton.Yes
             | QtWidgets.QMessageBox.StandardButton.No)
         return answer == QtWidgets.QMessageBox.StandardButton.Yes
@@ -274,8 +275,8 @@ class PreflightDialog(QtWidgets.QDialog):
         self.capture_btn.setToolTip(
             QCoreApplication.translate(
                 "PreflightDialog",
-                "Store the trimmed focus/zoom into the fixtures' "
-                "calibration (the config, never the show)"))
+                "Store the trimmed focus/zoom in the fixtures' calibration "
+                "(the rig, never the show)"))
         self.capture_btn.clicked.connect(self.capture)
         capture_row.addWidget(self.capture_btn)
         self._capture_widgets = [

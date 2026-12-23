@@ -20,8 +20,8 @@ class Ui_MainWindow(object):
         # Icons are brand line-SVGs applied theme-aware in
         # apply_shell_icons (re-run on theme switch); the QAction objects
         # keep their names so gui.py's existing connections keep working.
-        self.saveAction = QAction(QtCore.QCoreApplication.translate("Shell", "Save Configuration"), MainWindow)
-        self.loadAction = QAction(QtCore.QCoreApplication.translate("Shell", "Load Configuration"), MainWindow)
+        self.saveAction = QAction(QtCore.QCoreApplication.translate("Shell", "Save Project"), MainWindow)
+        self.loadAction = QAction(QtCore.QCoreApplication.translate("Shell", "Open Project..."), MainWindow)
         self.importWorkspaceAction = QAction(QtCore.QCoreApplication.translate("Shell", "Import Workspace"), MainWindow)
         self.createWorkspaceAction = QAction(QtCore.QCoreApplication.translate("Shell", "Create Workspace"), MainWindow)
 
@@ -103,7 +103,7 @@ class Ui_MainWindow(object):
         self.tab_live = QtWidgets.QWidget()
 
         # Add tabs to widget
-        self.tabWidget.addTab(self.tab_config, "Configuration")
+        self.tabWidget.addTab(self.tab_config, "Universes")
         self.tabWidget.addTab(self.tab, "Fixtures")
         self.tabWidget.addTab(self.tab_stage, "Stage")
         self.tabWidget.addTab(self.tab_structure, "Structure")
@@ -137,7 +137,7 @@ class Ui_MainWindow(object):
         # title is the brand name and stays untranslated.
         MainWindow.setWindowTitle(APP_NAME)
         # Tab titles
-        self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_config), QtCore.QCoreApplication.translate("Shell", "Configuration"))
+        self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_config), QtCore.QCoreApplication.translate("Shell", "Universes"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab), QtCore.QCoreApplication.translate("Shell", "Fixtures"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_stage), QtCore.QCoreApplication.translate("Shell", "Stage"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_structure), QtCore.QCoreApplication.translate("Shell", "Structure"))
@@ -145,8 +145,8 @@ class Ui_MainWindow(object):
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_auto), QtCore.QCoreApplication.translate("Shell", "Auto(Experimental)"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_live), QtCore.QCoreApplication.translate("Shell", "Live"))
         # Toolbar actions
-        self.saveAction.setText(QtCore.QCoreApplication.translate("Shell", "Save Configuration"))
-        self.loadAction.setText(QtCore.QCoreApplication.translate("Shell", "Load Configuration"))
+        self.saveAction.setText(QtCore.QCoreApplication.translate("Shell", "Save Project"))
+        self.loadAction.setText(QtCore.QCoreApplication.translate("Shell", "Open Project..."))
 
     def setupStatusAndMenu(self, MainWindow):
         # 26px mono status strip: contextual hint left, version right.
@@ -173,11 +173,11 @@ class Ui_MainWindow(object):
         self.menuFile = QtWidgets.QMenu(QtCore.QCoreApplication.translate("Shell", "File"), parent=MainWindow)
         self.actionNewFromTemplate = QAction(QtCore.QCoreApplication.translate("Shell", "New from Template..."), MainWindow)
         self.actionNewFromTemplate.setShortcut("Ctrl+N")
-        self.actionSaveConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Save Configuration"), MainWindow)
+        self.actionSaveConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Save Project"), MainWindow)
         self.actionSaveConfig.setShortcut("Ctrl+S")
-        self.actionSaveConfigAs = QAction(QtCore.QCoreApplication.translate("Shell", "Save Configuration As..."), MainWindow)
+        self.actionSaveConfigAs = QAction(QtCore.QCoreApplication.translate("Shell", "Save Project As..."), MainWindow)
         self.actionSaveConfigAs.setShortcut("Ctrl+Shift+S")
-        self.actionLoadConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Load Configuration"), MainWindow)
+        self.actionLoadConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Open Project..."), MainWindow)
         self.actionLoadConfig.setShortcut("Ctrl+O")
         self.actionImportShowStructure = QAction(QtCore.QCoreApplication.translate("Shell", "Import Show Structure..."), MainWindow)
         self.actionExportShowStructure = QAction(QtCore.QCoreApplication.translate("Shell", "Export Show Structure..."), MainWindow)
@@ -188,7 +188,7 @@ class Ui_MainWindow(object):
         self.actionImportCsvTable = QAction(
             QtCore.QCoreApplication.translate("Shell", "Import Lighting Table (CSV)..."), MainWindow)
         self.actionExportFixtureList = QAction(QtCore.QCoreApplication.translate("Shell", "Export Fixture List..."), MainWindow)
-        self.actionImportShowsFromConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Import Shows from Config..."), MainWindow)
+        self.actionImportShowsFromConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Import Songs from Project..."), MainWindow)
         self.actionImportLegacyCsv = QAction(QtCore.QCoreApplication.translate("Shell", "Import Legacy CSV Songs..."), MainWindow)
         self.actionImportWorkspace = QAction(QtCore.QCoreApplication.translate("Shell", "Import QLC+ Workspace..."), MainWindow)
         self.actionCreateWorkspace = QAction(QtCore.QCoreApplication.translate("Shell", "Create QLC+ Workspace"), MainWindow)

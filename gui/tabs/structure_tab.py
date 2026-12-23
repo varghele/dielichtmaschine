@@ -3600,7 +3600,7 @@ class StructureTab(BaseTab):
         """Hook called after in-memory edits.
 
         Edits already mutate self.config.songs in place, so there is nothing
-        to save here: the user persists via ``File -> Save Configuration``,
+        to save here: the user persists via ``File > Save Project``,
         and autosave (utils/autosave.py) covers unsaved edits via a
         content-fingerprint timer. Only the Shows tab, which may have the
         song open, has to hear of them.
@@ -3635,10 +3635,11 @@ class StructureTab(BaseTab):
             QMessageBox.warning(
                 self,
                 QCoreApplication.translate("StructureTab", "Audio Not Bundled"),
-                QCoreApplication.translate("StructureTab", "The config has not been saved yet, so the audio file path "
-                "will be stored as an absolute path.\n\n"
-                "Save the config to bundle audio under "
-                "<config_dir>/audiofiles/ on the next audio load.")
+                QCoreApplication.translate("StructureTab", "The project has not been "
+                "saved yet, so the audio file path will be stored as an "
+                "absolute path.\n\n"
+                "Save the project to bundle audio in an audiofiles folder "
+                "next to it on the next audio load.")
             )
             self._store_audio_reference(os.path.abspath(file_path))
             self._auto_save()
