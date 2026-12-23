@@ -2259,11 +2259,15 @@ class ShowsTab(BaseTab):
         """Get current playback position (sample-accurate if audio available).
 
         Used by ArtNet controller to get fresh position on each DMX update.
+        A player that is not playing (the song has no audio, or its file
+        did not open) has no say: the playhead is the clock then, as in
+        _update_playback.
 
         Returns:
             Current position in seconds
         """
-        if self.is_playing and self._owns_audio():
+        if self.is_playing and self._owns_audio() \
+                and self.simple_audio_player.is_playing():
             return self.simple_audio_player.get_current_position()
         return self.playhead_position
 

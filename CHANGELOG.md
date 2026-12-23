@@ -278,6 +278,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   importing a project now stops the running show, Auto mode and an armed
   timecode chase, and the old rig goes straight to dark. If OUTPUT was on it stays on
   and the new rig shows its idle look; if it was off it stays off.
+- **A song without audio drives the lights after a song with audio.** The
+  timeline ran, but the rig stayed on the song's first moment until STOP,
+  and an armed timecode chase kept jumping to correct it.
 
 ### Removed
 
