@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import QCoreApplication
 
 from config.models import (
-    LightBlock, Riff, RiffDimmerBlock, RiffColourBlock,
+    LightBlock, Riff, RiffDimmerBlock, RiffColourBlock, look_kwargs,
     RiffMovementBlock, RiffSpecialBlock
 )
 from gui.dialog_buttons import dialog_buttons
@@ -217,6 +217,7 @@ class SaveRiffDialog(QDialog):
                 value=cb.value,
                 color_wheel_position=cb.color_wheel_position,
                 palette_role=cb.palette_role,
+                **look_kwargs(cb),
                 **ramp_beats(cb)
             ))
 

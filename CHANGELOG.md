@@ -45,6 +45,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the colours of the swatch (two with a split swatch, else light and dark).
   They can be queued, paused and killed like other effects, are functions for
   MIDI boards, and show in the 3D view.
+- **Matrix looks on the timeline.** A colour block can be a look instead of one
+  colour: roll, wave, ripple, plasma, rain, sparkle, checker, gradient or
+  rainbow over every pixel of the lane. Its dialog has the look, a speed, a
+  second colour (also from the song palette; without one the look runs into
+  dark) and a small moving preview on the lane's own lamps. The dimmer block
+  above it sets the level, fades and crossfades work as with plain colours,
+  riffs keep looks, and the block shows its name and colours. The QLC+ export
+  plays the same; a look that repeats becomes a loop, so files stay small.
+  Existing shows play and export as before.
 - **Blackout on the Live tab** (BO, next to DBO), and as a function for MIDI
   boards. Everything goes dark, also the running show, but a held FLASH still
   lights its group. DBO stays the harder one that nothing overrides.
@@ -144,6 +153,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Changed
 
+- **Matrix looks on the Live tab.** Rain and sparkle repeat after four bars,
+  as all looks do, and lamps with a colour wheel take the slots from their
+  definition.
 - **The movement block editor drops its "Fine Adjustment" fields.**
   Pan Fine and Tilt Fine were stored but never reached the output. Since
   a movement writes its pan and tilt at 16 bits where the mode has fine

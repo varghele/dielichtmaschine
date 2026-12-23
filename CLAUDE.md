@@ -112,7 +112,7 @@ dialogs); v1.5.6 is merged into it (notes at the end of
 hardware tests. **MIDI control of the Live tab is built** on branch
 `v1.9-midi-control` (from v1.7; `docs/midi-control-plan.md`), to be checked
 on the user's APC mini mk2. **In progress: matrix effects (v1.6b)** on
-branch `v1.6b-matrix-effects` (from the MIDI branch), stages 1 to 3 built, decisions in
+branch `v1.6b-matrix-effects` (from the MIDI branch), stages 1 to 4 built, decisions in
 `docs/matrix-plan.md`. v1.6 stage
 refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
@@ -258,7 +258,9 @@ misreporting state, so a green suite does not mean a working surface.
   what it built. Dimmer effects run ONLY through `effects/spread.run_dimmer`,
   natively and in the export; do not call the registry yourself. The looks
   (`effects/looks.py`) are pure functions of place and beat; DMX for them is
-  written only by `utils/artnet/look_writer.LookPlan`, pixel by pixel.
+  sampled only by `utils/artnet/look_writer.LookPlan`, pixel by pixel, for
+  the Live tab, the timeline (a colour block with `look` set) and the export.
+  A look must repeat after 16 beats, or its export cannot loop.
 - Positions: ids are namespaced `preset:` / `preset:element:` /
   `mark:`. The Stage tab PLACES marks, the movement dialog PICKS one,
   the Live POSITION pool AIMS movers at one. Movement targets resolve

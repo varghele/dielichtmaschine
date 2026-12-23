@@ -88,6 +88,24 @@ def find_closest_color_dmx(channels_dict, hex_color, fixture_def=None):
     except (ValueError, IndexError):
         return None
 
+    # Find the closest color match
+    best_match = None
+    min_distance = float('inf')
+    for c_r, c_g, c_b, dmx_value, name in color_slots(channels_dict, fixture_def):
+        # Calculate color distance (Euclidean distance in RGB space)
+        distance = ((r - c_r) ** 2 + (g - c_g) ** 2 + (b - c_b) ** 2) ** 0.5
+
+        if distance < min_distance:
+            min_distance = distance
+            best_match = dmx_value
+            logger.debug(f"Found color match: {name} (distance: {distance:.2f}) - DMX: {dmx_value}")
+
+    return best_match
+
+
+def color_slots(channels_dict, fixture_def=None):
+    """The colours a fixture's wheel or colour macros offer: a list of
+    (red, green, blue, DMX value in the middle of the range, name)."""
     # Find all color capabilities across all relevant channels
     color_capabilities = []
 
@@ -114,10 +132,7 @@ def find_closest_color_dmx(channels_dict, hex_color, fixture_def=None):
                 if 'color' in capability:
                     color_capabilities.append(capability)
 
-    # Find the closest color match
-    best_match = None
-    min_distance = float('inf')
-
+    slots = []
     for capability in color_capabilities:
         color_val = capability.get('color', '')
 
@@ -125,26 +140,14 @@ def find_closest_color_dmx(channels_dict, hex_color, fixture_def=None):
         if color_val.endswith('.svg') or not color_val.startswith('#'):
             continue
 
-        # Remove '#' if present
-        if color_val.startswith('#'):
-            color_val = color_val[1:]
-
-        # Convert fixture color to RGB
         try:
-            c_r = int(color_val[0:2], 16)
-            c_g = int(color_val[2:4], 16)
-            c_b = int(color_val[4:6], 16)
+            slots.append((
+                int(color_val[1:3], 16), int(color_val[3:5], 16),
+                int(color_val[5:7], 16),
+                # The middle of the DMX range for this color
+                (int(capability['min']) + int(capability['max'])) // 2,
+                capability.get('name')))
         except (ValueError, IndexError):
             continue
 
-        # Calculate color distance (Euclidean distance in RGB space)
-        distance = ((r - c_r) ** 2 + (g - c_g) ** 2 + (b - c_b) ** 2) ** 0.5
-
-        if distance < min_distance:
-            min_distance = distance
-            # Get the middle of the DMX range for this color
-            dmx_value = (int(capability['min']) + int(capability['max'])) // 2
-            best_match = dmx_value
-            logger.debug(f"Found color match: {capability.get('name')} (distance: {distance:.2f}) - DMX: {dmx_value}")
-
-    return best_match
+    return slots

@@ -976,6 +976,9 @@ class ShowsTab(BaseTab):
             qcolor = QColor(*rgb)
             if not colours or colours[-1].rgb() != qcolor.rgb():
                 colours.append(qcolor)
+            if colour_block.look and colour_block.second_color:
+                colours.append(QColor(
+                    *(int(v) for v in colour_block.second_color)))
 
         if not colours:
             self._inspector_col_box.addWidget(tag("-"))
@@ -990,6 +993,11 @@ class ShowsTab(BaseTab):
         overflow = len(colours) - len(shown)
         if overflow > 0:
             self._inspector_col_box.addWidget(tag(f"+{overflow}"))
+        looks = dict.fromkeys(b.look for b in ordered if b.look)
+        if looks:
+            from gui.tabs.live_tab import look_label
+            self._inspector_col_box.addWidget(tag(" · ".join(
+                look_label(look).upper() for look in looks)))
 
     @staticmethod
     def _fade_summary_text(block) -> str:

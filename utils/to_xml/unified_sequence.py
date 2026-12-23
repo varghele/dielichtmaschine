@@ -19,7 +19,7 @@ from utils.pan_track import blend_references
 from utils.timeline_sampling import (
     CHANNEL_CLASSES, DEFAULT_CLASS, LERP, SCALE, SUBLANE_ATTRS,
     LaneSublanePlan, active_layers, blend_channels, block_ramps,
-    clamp_ramps, find_overlaps, fold_contributions,
+    clamp_ramps, find_overlaps, fold_contributions, round_half_up,
 )
 from effects import (
     MOVEMENT_REGISTRY, DimmerContext, MovementContext, parse_speed,
@@ -79,6 +79,13 @@ def _map_rgb_to_color_wheel(r: int, g: int, b: int) -> int:
 # light.
 LOOP_ABOVE_STEPS = 512
 
+# A look moves every pixel in every step, so its steps are the largest there
+# are: it becomes a loop whenever it can. The looks that only drift do with
+# fewer steps.
+LOOK_STEPS_PER_BEAT = 10
+DRIFT_STEPS_PER_BEAT = 5
+DRIFTING_LOOKS = ("gradient", "rainbow")
+
 
 def _time_range(blocks: List) -> Tuple[float, int]:
     """(start in seconds, length in milliseconds) of the blocks."""
@@ -88,7 +95,8 @@ def _time_range(blocks: List) -> Tuple[float, int]:
 
 
 def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
-                total_duration_ms: int, duration: float) -> int:
+                total_duration_ms: int, duration: float,
+                colour_blocks: List = ()) -> int:
     """How many steps the fastest effect needs over the whole time range
     (``duration`` in seconds; the steps are equally long)."""
     # Determine the step resolution based on the fastest effect
@@ -168,6 +176,19 @@ def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
             step_interval = ms_per_beat / speed_mult
             min_step_interval_ms = min(min_step_interval_ms, step_interval)
 
+    look_steps = 0
+    for block in colour_blocks:
+        speed = parse_speed(block.effect_speed) \
+            if getattr(block, "look", "") else 0
+        if speed > 0:
+            # Steps that turn out alike are merged later
+            step_interval = ms_per_beat / speed / (
+                DRIFT_STEPS_PER_BEAT if block.look in DRIFTING_LOOKS
+                else LOOK_STEPS_PER_BEAT)
+            # Rounded up, so a block of whole beats has whole steps in each
+            look_steps = max(look_steps, math.ceil(duration * 1000 / max(
+                step_interval, MIN_STEP_DURATION_MS) - 1e-6))
+
     # Ensure minimum step interval is reasonable
     min_step_interval_ms = max(min_step_interval_ms, MIN_STEP_DURATION_MS)
 
@@ -175,7 +196,7 @@ def _step_count(dimmer_blocks: List, movement_blocks: List, bpm: float,
     dimmer_steps_needed = int(total_duration_ms / min_step_interval_ms) if min_step_interval_ms > 0 else 1
 
     # Use the maximum steps needed
-    total_steps = max(movement_steps_needed, dimmer_steps_needed, 1)
+    total_steps = max(movement_steps_needed, dimmer_steps_needed, look_steps, 1)
 
     # No step shorter than the minimum
     max_steps = int(total_duration_ms / MIN_STEP_DURATION_MS)
@@ -222,7 +243,7 @@ def calculate_unified_step_grid(
 
     total_steps = _step_count(
         dimmer_blocks, movement_blocks, bpm, total_duration_ms,
-        max(b.end_time for b in all_blocks) - start_time)
+        max(b.end_time for b in all_blocks) - start_time, colour_blocks)
 
     # Calculate step duration
     step_duration_ms = total_duration_ms // total_steps
@@ -943,23 +964,72 @@ _ALL_PRESETS = [
 _DERIVE = object()
 
 
+def _look_layers(config, fixtures: List, fixture_definitions: Dict,
+                 layers: List[Tuple[Any, float]], time_s: float, bpm: float):
+    """(LookPlan, [(its picture at ``time_s`` or None for a plain colour,
+    weight)]) of the colour layers of a lane, or None when none of them is a
+    look (docs/matrix-plan.md, stage 4). The plan and what is read from it
+    are those of the native output (DMXManager._apply_looks)."""
+    if not any(getattr(block, "look", "") for block, _ in layers):
+        return None
+    from utils.artnet.dmx_manager import FixtureChannelMap, add_channel_map
+    from utils.artnet.look_writer import lane_look_plan
+    kept = _SEQUENCE_PLANES.get()
+    key = ("look", id(fixtures))
+    plan = (kept or {}).get(key)
+    if plan is None:
+        maps: Dict[str, Any] = {}
+        for fixture in fixtures:
+            fixture_def = fixture_definitions.get(
+                f"{fixture.manufacturer}_{fixture.model}")
+            if fixture_def:
+                add_channel_map(maps, FixtureChannelMap(
+                    fixture, fixture_def, config))
+        plan = lane_look_plan(config, fixtures, maps)
+        if kept is not None:
+            kept[key] = plan
+    return plan, [(plan.sample_block(block, time_s, bpm)
+                   if block.look else None, weight)
+                  for block, weight in layers]
+
+
+def _undimmed_level(dimmer_value, master, per_channel, segments):
+    """DMXManager's undimmed_level, from what the export has: the level of
+    a fixture without a dimmer, for a look."""
+    if segments is not None:
+        return [master / 255.0 * factor for factor in segments]
+    return [(per_channel[0] if per_channel else dimmer_value) / 255.0]
+
+
+def _dim_by_look(dimmer: List[Tuple[int, int]], looks, number: int,
+                 colour) -> List[Tuple[int, int]]:
+    """The dimmer channels with the brightness of the look on them. A
+    channel in ``colour`` is no dimmer, whatever its group says."""
+    plan, shown = looks
+    light = plan.fixture_light(shown, number)
+    return [(channel, round_half_up(value * light.get(channel, 1.0)))
+            for channel, value in dimmer if channel not in colour]
+
+
 def _fixture_parts(
     fixture, fixture_def, channels_dict, time_s: float,
     global_fixture_idx: int, total_fixtures_for_effects: int,
     dimmer_blocks: List, colour_blocks: List, movement_blocks: List,
     special_blocks: List, step_idx: int, total_steps: int,
     bpm: float, signature: str, config: Any, max_intensity: int,
-    segment_factors=_DERIVE, movement_values=_DERIVE, grid=None,
+    segment_factors=_DERIVE, movement_values=_DERIVE, grid=None, looks=None,
 ) -> Tuple[Dict[str, List[Tuple[int, Any]]], Optional[List[float]]]:
     """One fixture's channel writes at ``time_s``, by sublane part:
     ``{"movement" | "dimmer" | "shutter" | "colour" | "special":
     [(channel, value)]}``
     in the order build_unified_step serializes them, plus the pixel-bar
-    segment factors the colour part used.
+    segment factors the colour part used. ``"level"`` is the dimmer block
+    for a look on a fixture without a dimmer (_undimmed_level).
 
     ``segment_factors`` / ``movement_values`` override what the dimmer
     and movement blocks would give (the blended export path folds them
-    across layers first, like the native renderer)."""
+    across layers first, like the native renderer). ``looks``: the colour
+    block is a look (_look_layers); it takes the place of the colours."""
     # Shutter: left out it is 0, and that is closed on many heads.
     parts = {"movement": [], "dimmer": [],
              "shutter": list(shutter_values_to_export(
@@ -1030,8 +1100,21 @@ def _fixture_parts(
             dimmer_to_use = dimmer_value
         parts["dimmer"].append((ch['channel'], dimmer_to_use))
 
+    if active_dimmer_block is not None:
+        parts["level"] = _undimmed_level(
+            dimmer_value, master_override, dimmer_per_channel,
+            derived_factors)
+
     # Color channels
-    if colour_values:
+    if looks is not None:
+        plan, shown = looks
+        number = global_fixture_idx
+        colour = plan.fixture_colours(
+            shown[0][0], number, parts.get("level")
+            if number in plan.undimmed else segment_factors)
+        parts["colour"] = [(ch, round_half_up(v)) for ch, v in colour.items()]
+        parts["dimmer"] = _dim_by_look(parts["dimmer"], looks, number, colour)
+    elif colour_values:
         has_rgb_channels = any(
             preset in channels_dict for preset in ["IntensityRed", "IntensityGreen", "IntensityBlue"]
         )
@@ -1240,6 +1323,10 @@ def build_unified_step(
 
     total_fixtures_for_effects = len(all_lane_fixtures)
     grid = lane_grid(config, all_lane_fixtures, dimmer_blocks)
+    looks = _look_layers(
+        config, all_lane_fixtures, fixture_definitions,
+        [(b, 1.0) for b in colour_blocks
+         if b.start_time <= time_s < b.end_time][:1], time_s, bpm)
 
     # Build a lookup to find global fixture index from fixture object
     fixture_to_global_idx = {id(f): idx for idx, f in enumerate(all_lane_fixtures)}
@@ -1272,7 +1359,7 @@ def build_unified_step(
             global_fixture_idx, total_fixtures_for_effects,
             dimmer_blocks, colour_blocks, movement_blocks, special_blocks,
             step_idx, total_steps, bpm, signature, config, _max_intensity,
-            grid=grid)
+            grid=grid, looks=looks)
         channel_values = [f"{ch},{value}" for part in _PART_ORDER
                           for ch, value in parts[part]]
 
@@ -1397,10 +1484,12 @@ def generate_unified_sequence_steps(
     timing = [(max(t / 1000.0, start_time), step_duration_ms)
               for t in step_times_ms]
     count = _step_count(dimmer_blocks, movement_blocks, bpm, total_ms,
-                        max(b.end_time for b in all_blocks) - start_time)
+                        max(b.end_time for b in all_blocks) - start_time,
+                        colour_blocks)
+    has_look = any(getattr(b, "look", "") for b in colour_blocks)
     loop = None
     # A loop repeats at one tempo, so not across a tempo change.
-    if count > LOOP_ABOVE_STEPS and not (tempo_at and any(
+    if (count > LOOP_ABOVE_STEPS or has_look) and not (tempo_at and any(
             tempo_at(at)[0] != bpm for at, _hold in timing)):
         loop = find_loop([dimmer_blocks, colour_blocks, movement_blocks,
                           special_blocks], bpm, all_lane_fixtures, total_ms,
@@ -1409,10 +1498,15 @@ def generate_unified_sequence_steps(
         timing = _exact_timing(
             start_time, loop.period_ms, loop.length_ms,
             math.ceil(count * loop.period_ms / total_ms - 1e-6))
-    elif any(b.effect_type == "strobe" for b in dimmer_blocks):
+    elif has_look or any(b.effect_type == "strobe" for b in dimmer_blocks):
         # One step per phase leaves no room for rounding: steps of a
-        # whole number of milliseconds slip against the strobe.
-        timing = _exact_timing(start_time, total_ms, total_ms, count)
+        # whole number of milliseconds slip against the strobe, and
+        # against the beat a look changes on.
+        # The exact length for a look: a millisecond short, its step on the
+        # beat would sample the moment before.
+        timing = _exact_timing(
+            start_time, (max(b.end_time for b in all_blocks) - start_time)
+            * 1000 if has_look else total_ms, total_ms, count)
     if loop is None:
         timing = _cut_at_block_edges(timing, start_time, all_blocks)
 
@@ -1687,12 +1781,20 @@ def segment_step_times(sampler: LaneSampler, envelopes, bpm: float,
             list(env.dimmer_blocks), list(env.colour_blocks),
             list(env.movement_blocks), list(env.special_blocks),
             env_bpm, env_signature)
-        if any(b.effect_type == "strobe" for b in env.dimmer_blocks):
+        has_look = any(getattr(b, "look", "") for b in env.colour_blocks)
+        if has_look or any(
+                b.effect_type == "strobe" for b in env.dimmer_blocks):
             # One step per phase: whole-millisecond steps would slip
-            # against the strobe (see generate_unified_sequence_steps).
+            # against the strobe or the look (see
+            # generate_unified_sequence_steps).
             length_ms = (_env_end - env_start) * 1000.0
-            times = [_event_ms(env_start + i * length_ms / len(times) / 1000.0)
-                     for i in range(len(times))]
+            count = len(times)
+            if has_look:        # whole steps in a beat
+                count = _step_count(
+                    env.dimmer_blocks, env.movement_blocks, env_bpm,
+                    int(length_ms), length_ms / 1000.0, env.colour_blocks)
+            times = [_event_ms(env_start + i * length_ms / count / 1000.0)
+                     for i in range(count)]
         optional.update(t for t in times if start_ms <= t < end_ms)
 
     kept = sorted(mandatory)
@@ -1808,6 +1910,8 @@ def build_blended_step(
     total = len(all_lane_fixtures)
     grid = lane_grid(config, all_lane_fixtures,
                      [block for block, _ in dimmer_layers])
+    looks = _look_layers(config, all_lane_fixtures, fixture_definitions,
+                         colour_layers, time_s, bpm)
     global_idx = {id(f): idx for idx, f in enumerate(all_lane_fixtures)}
     max_intensity = (export_overrides.get('group_max_intensity', 255)
                      if export_overrides else 255)
@@ -1838,9 +1942,10 @@ def build_blended_step(
                 max_intensity, grid=grid, **kw)
 
         # Dimmer layers, and the pixel-bar segment factors they leave.
-        contributions, segment_layers = [], []
+        contributions, segment_layers, level_layers = [], [], []
         for block, weight in dimmer_layers:
             parts, segments = parts_for(dimmer=[block])
+            level_layers.append((parts.get("level"), weight))
             contributions.append((_first_wins(parts["dimmer"]), weight))
             segment_layers.append((segments, weight))
         dimmer = fold_contributions(contributions, classes)
@@ -1857,11 +1962,21 @@ def build_blended_step(
                 folded_segments = [folded.get(i, 0.0)
                                    for i in range(max(folded) + 1)]
 
-        colour = fold_contributions(
-            [(_first_wins(parts_for(colour=[block],
-                                    segment_factors=folded_segments)[0]
-                          ["colour"]), weight)
-             for block, weight in colour_layers], classes)
+        factors = folded_segments
+        if looks is not None and gidx in looks[0].undimmed:
+            factors = looks[0].fold_levels(gidx, level_layers)
+        contributions = []
+        for n, (block, weight) in enumerate(colour_layers):
+            shown = looks[1][n][0] if looks is not None else None
+            contributions.append((
+                _first_wins(parts_for(
+                    colour=[block], segment_factors=folded_segments)[0]
+                    ["colour"]) if shown is None
+                else looks[0].fixture_colours(shown, gidx, factors), weight))
+        colour = fold_contributions(contributions, classes)
+        if looks is not None:
+            dimmer = dict(_dim_by_look(list(dimmer.items()), looks, gidx,
+                                       colour))
 
         movement_pairs = []
         if movement_layers:

@@ -433,6 +433,14 @@ def lane_grid(config, fixtures: Sequence, blocks) -> Optional[LaneGrid]:
     return _kept_grid(config, fixtures, _lane_matrix(config, fixtures))
 
 
+def lane_surface(config, fixtures: Sequence) -> Grid:
+    """The grid for the looks of a lane (effects/looks.py), its rows as in
+    ``lane_grid``. The same object until something in it changes."""
+    if not fixtures:
+        return Grid(0, 0, (), ())
+    return _kept_grid(config, fixtures, _lane_matrix(config, fixtures)).grid
+
+
 def group_grid(config, group: FixtureGroup) -> Grid:
     """``build_grid`` for every frame: the same object until something in
     it changes."""

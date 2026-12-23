@@ -310,3 +310,45 @@ def test_dimmer_effects_over_a_surface_play_the_same(qapp, tmp_path, version):
     assert len(found) <= checked * 0.002, (
         f"{len(found)} of {checked}\n{report(found)}")
     assert len({frame for _, _, frame in played}) > 100
+
+
+@VERSIONS
+def test_looks_over_a_surface_play_the_same(qapp, tmp_path, version):
+    """A moving bar, a random look and a hue over three trusses and over
+    pixels, with a fade in and a crossfade (docs/matrix-plan.md, stage 4)."""
+    config = Configuration.load(os.path.join(
+        sandbox.REPO_ROOT, "demos", "shows", "festival_mainstage.lms"))
+    blue = [0.0, 60.0, 255.0]
+
+    def lane(name, groups, *looks):
+        lane = LightLane(name, groups, light_blocks=[_block(
+            at, at + 4, dimmer_blocks=[DimmerBlock(
+                at, at + 4, effect_type=dimmer, intensity=220)],
+            colour_blocks=[ColourBlock(at, at + 4, red=255, green=60,
+                                       look=look, second_color=second)])
+            for at, (look, second, dimmer) in zip(range(0, 12, 4), looks)])
+        # One look into the next, with fades at both ends.
+        lane.light_blocks.append(_block(
+            12.5, 20, dimmer_blocks=[DimmerBlock(12.5, 20)], colour_blocks=[
+                ColourBlock(12.5, 17, red=255, green=60, look="wave",
+                            second_color=blue, ramp_in=1.5),
+                ColourBlock(15, 20, look="rainbow", crossfade=True,
+                            ramp_out=1.5)]))
+        return lane
+
+    song = Song("Looks", parts=[
+        ShowPart("Part", "#F0562E", "4/4", 120.0, 11, "instant")],
+        timeline_data=TimelineData(lanes=[
+            lane("Trusses", ["Back Beam Truss", "Mid Spot Truss",
+                             "Front Wash Truss"],
+                 ("roll", blue, "static"), ("sparkle", None, "static"),
+                 ("rainbow", None, "wave")),
+            lane("Pixels", ["Blinders", "Front Pixel Bars", "Matrix Panels"],
+                 ("roll", None, "wave"), ("rain", blue, "static"),
+                 ("rainbow", None, "static")),
+        ]))
+    config.songs, config.setlist = {song.name: song}, Setlist()
+    (found, checked), played = compare(version, config, song, tmp_path)
+    assert len(found) <= checked * 0.002, (
+        f"{len(found)} of {checked}\n{report(found)}")
+    assert len({frame for _, _, frame in played}) > 200

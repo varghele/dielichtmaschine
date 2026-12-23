@@ -11,9 +11,11 @@ from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 from .fade_fields import FadeFields, beat_seconds
 from PyQt6.QtGui import QColor
 from config.models import ColourBlock
+from effects.timing import parse_speed
 from utils import sublane_edit
 from gui.dialog_buttons import dialog_buttons
 from timeline_ui.dialog_values import changed_fields
+from timeline_ui.look_preview import LookPreview
 from gui.typography import mono_font
 from gui.theme_style import active_tokens, ink_on
 
@@ -223,6 +225,7 @@ class ColourBlockDialog(QDialog):
     """Dialog for editing colour sublane block parameters.
 
     Simplified UI with:
+    - A look over the lamps of the lane, or one colour for all
     - Quick preset buttons for standard colors
     - Hex color picker
     - RGBW sliders
@@ -248,7 +251,8 @@ class ColourBlockDialog(QDialog):
     ]
 
     def __init__(self, block: ColourBlock, color_wheel_options: list = None,
-                 parent=None, song=None, has_rgb: bool = True, bpm=None):
+                 parent=None, song=None, has_rgb: bool = True, bpm=None,
+                 grid=None):
         """Create the colour block dialog.
 
         Args:
@@ -262,7 +266,10 @@ class ColourBlockDialog(QDialog):
             has_rgb: Whether the fixtures have RGB channels. Without
                   them (wheel-only movers) the RGB / WHEEL switch is
                   locked to WHEEL.
-            bpm: Tempo at the block start, for the fade beat hint.
+            bpm: Tempo at the block start, for the fade beat hint and the
+                  preview of a look.
+            grid: The lane's grid (utils/matrix_grid.lane_surface) for the
+                  preview of a look; None shows no preview.
         """
         super().__init__(parent)
         self.block = block
@@ -270,8 +277,10 @@ class ColourBlockDialog(QDialog):
         self.applied_change = None
         self.bpm = bpm
         self.song = song
+        self._second = None         # second colour of a look, if any
         self.color_wheel_options = color_wheel_options or []
         self.has_rgb = has_rgb
+        self.grid = grid if grid is not None and grid.cells else None
 
         self.setWindowTitle(QCoreApplication.translate("ColourBlockDialog", "Edit Colour Block"))
         self.setMinimumWidth(500)
@@ -320,6 +329,8 @@ class ColourBlockDialog(QDialog):
 
         timing_group.setLayout(timing_layout)
         layout.addWidget(timing_group)
+
+        layout.addWidget(self._look_group())
 
         # Color preview and hex picker
         preview_group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Colour Preview"))
@@ -492,6 +503,131 @@ class ColourBlockDialog(QDialog):
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
         main_layout.addWidget(buttons)
 
+    # -- look (docs/matrix-plan.md, stage 4) ----------------------------------
+
+    def _look_group(self) -> QGroupBox:
+        """A plain colour, or a look that runs over the lane's lamps."""
+        # Deferred: importing the gui tabs pulls in timeline_ui.
+        from gui.tabs.live_tab import MATRIX_LOOKS, look_label
+
+        group = QGroupBox(QCoreApplication.translate("ColourBlockDialog", "Look"))
+        form = QFormLayout()
+        self.look_combo = QComboBox()
+        self.look_combo.addItem(QCoreApplication.translate(
+            "ColourBlockDialog", "None, one colour for all"), "")
+        for look_id, _label, hint in MATRIX_LOOKS:
+            self.look_combo.addItem(look_label(look_id), look_id)
+            self.look_combo.setItemData(
+                self.look_combo.count() - 1,
+                QCoreApplication.translate("LiveTab", hint),
+                Qt.ItemDataRole.ToolTipRole)
+        self.look_combo.currentIndexChanged.connect(self._on_look_changed)
+        form.addRow(QCoreApplication.translate("ColourBlockDialog", "Look:"), self.look_combo)
+
+        self.speed_combo = QComboBox()
+        self.speed_combo.addItems(["1/16", "1/8", "1/4", "1/2", "1", "2", "4", "8", "16"])
+        self.speed_combo.currentIndexChanged.connect(self._refresh_look)
+        self.speed_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Speed:"))
+        form.addRow(self.speed_label, self.speed_combo)
+
+        # The first colour is that of the block, below
+        self.second_row = QWidget()
+        row = QHBoxLayout(self.second_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        self.second_combo = QComboBox()
+        self.second_combo.currentIndexChanged.connect(self._on_second_changed)
+        row.addWidget(self.second_combo, 1)
+        self.second_btn = QPushButton()
+        self.second_btn.setFixedSize(60, 28)
+        self.second_btn.setToolTip(QCoreApplication.translate(
+            "ColourBlockDialog", "Choose the second colour"))
+        self.second_btn.setAutoDefault(False)
+        self.second_btn.clicked.connect(self._pick_second)
+        row.addWidget(self.second_btn)
+        self.second_label = QLabel(QCoreApplication.translate("ColourBlockDialog", "Second colour:"))
+        form.addRow(self.second_label, self.second_row)
+
+        self.look_preview = None
+        if self.grid is not None:
+            self.look_preview = LookPreview(self.grid, self.bpm or 120.0)
+            form.addRow(self.look_preview)
+        group.setLayout(form)
+        return group
+
+    def _rebuild_second_combo(self, role: str, own: bool):
+        """None + own colour + one entry per palette role. itemData: None,
+        "" (own colour) or the role."""
+        combo = self.second_combo
+        roles = list((self.song.palette or {}).keys()) if self.song else []
+        if role and role not in roles:
+            roles.append(role)
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(QCoreApplication.translate("ColourBlockDialog", "None, into dark"), None)
+        combo.addItem(QCoreApplication.translate("ColourBlockDialog", "Own colour"), "")
+        for name in roles:
+            combo.addItem(name, name)
+        combo.setCurrentIndex(
+            2 + roles.index(role) if role else 1 if own else 0)
+        combo.blockSignals(False)
+
+    def second_colour(self):
+        """(colour or None, role) of the look as chosen."""
+        role = self.second_combo.currentData()
+        if role is None:
+            return None, ""
+        rgb = self._palette_rgb(role) or self._second
+        return (list(rgb) if rgb else None), role
+
+    def _on_look_changed(self, _index=0):
+        look = self.look_combo.currentData()
+        two = bool(look) and look != "rainbow"      # which has all colours
+        for widget in (self.speed_label, self.speed_combo,
+                       self.look_preview):
+            if widget is not None:
+                widget.setVisible(bool(look))
+        self.second_label.setVisible(two)
+        self.second_row.setVisible(two)
+        self._refresh_look()
+
+    def _on_second_changed(self, _index=0):
+        if self.second_combo.currentData() == "" and self._second is None:
+            self._second = [255.0, 255.0, 255.0]
+        self._refresh_look()
+
+    def _pick_second(self):
+        from PyQt6.QtWidgets import QColorDialog
+        current = self.second_colour()[0] or (255, 255, 255)
+        color = QColorDialog.getColor(
+            initial=QColor(*(int(v) for v in current)), parent=self)
+        if color.isValid():
+            self.set_second([float(color.red()), float(color.green()),
+                             float(color.blue())])
+
+    def set_second(self, rgb, role: str = ""):
+        """Show ``rgb`` (None: into dark) as the second colour."""
+        self._second = list(rgb) if rgb else None
+        self._rebuild_second_combo(role, rgb is not None)
+        self._refresh_look()
+
+    def _refresh_look(self, _index=0):
+        """The second swatch and the preview, from the controls."""
+        second, _role = self.second_colour()
+        # Read once: only ever inside a modal dialog (exec'd), so no
+        # theme switch can happen while it is open.
+        fill = QColor(*(int(v) for v in second)).name() if second \
+            else "transparent"
+        self.second_btn.setStyleSheet(
+            f"QPushButton {{ background-color: {fill}; "
+            f"border: 1px solid {active_tokens()['border']}; }}")
+        if self.look_preview is not None:
+            first = self.color_preview.color()
+            self.look_preview.show_look(
+                self.look_combo.currentData(),
+                (first.red(), first.green(), first.blue()), second,
+                parse_speed(self.speed_combo.currentText()))
+
     # -- palette role (v1.5) ------------------------------------------------
 
     def _rebuild_role_combo(self, keep: str = None):
@@ -554,6 +690,11 @@ class ColourBlockDialog(QDialog):
             self.sliders["red"][0].setValue(int(self.block.red))
             self.sliders["green"][0].setValue(int(self.block.green))
             self.sliders["blue"][0].setValue(int(self.block.blue))
+            _second, role = self.second_colour()
+            self._rebuild_second_combo(role, self._second is not None
+                                       and self.second_combo.currentData()
+                                       is not None)
+            self._refresh_look()
 
     def _apply_preset(self, r, g, b, w):
         """Apply a preset color to the sliders and update wheel position."""
@@ -634,6 +775,7 @@ class ColourBlockDialog(QDialog):
                 self.sliders["red"][0].blockSignals(False)
                 self.sliders["green"][0].blockSignals(False)
                 self.sliders["blue"][0].blockSignals(False)
+                self._refresh_look()
 
     def _update_preview_from_sliders(self):
         """Update the color preview from current slider values."""
@@ -645,6 +787,7 @@ class ColourBlockDialog(QDialog):
         color = rgbw_color(r, g, b, w)
         self.color_preview.set_color(color)
         self.hex_label.setText(color.name().upper())
+        self._refresh_look()
 
     def _open_color_picker(self):
         """Open system color picker dialog."""
@@ -677,6 +820,17 @@ class ColourBlockDialog(QDialog):
         duration = self.block.end_time - self.block.start_time
         self.duration_label.setText(f"{duration:.2f}s")
         self.fade_fields.load()
+
+        # Look (one this version does not know stays selected)
+        if self.look_combo.findData(self.block.look) < 0:
+            self.look_combo.addItem(self.block.look, self.block.look)
+        if self.speed_combo.findText(self.block.effect_speed) < 0:
+            self.speed_combo.addItem(self.block.effect_speed)
+        self.look_combo.setCurrentIndex(
+            self.look_combo.findData(self.block.look))
+        self.speed_combo.setCurrentText(self.block.effect_speed)
+        self.set_second(self.block.second_color, self.block.second_role)
+        self._on_look_changed()
 
         # RGBW values
         self.sliders["red"][0].setValue(int(self.block.red))
@@ -715,6 +869,10 @@ class ColourBlockDialog(QDialog):
         values = {channel: spinbox.value()
                   for channel, (_slider, spinbox) in self.sliders.items()}
         values["role"] = self.selected_role()
+        values["look"] = self.look_combo.currentData()
+        values["speed"] = self.speed_combo.currentText()
+        second, second_role = self.second_colour()
+        values["second"] = (tuple(second) if second else None, second_role)
         if self.color_wheel_options:
             values["slot"] = self.wheel_combo.currentIndex()
             values["wheel"] = self.mode_wheel_btn.isChecked()
@@ -734,6 +892,15 @@ class ColourBlockDialog(QDialog):
 
         values.update((channel, float(changed[channel]))
                       for channel in self.sliders if channel in changed)
+
+        # A plain colour keeps nothing of a look it had.
+        if changed.keys() & {"look", "speed", "second"}:
+            look = shown["look"]
+            second, second_role = shown["second"] if look else (None, "")
+            values.update(
+                look=look, effect_speed=shown["speed"] if look else "1",
+                second_color=[float(v) for v in second] if second else None,
+                second_role=second_role)
 
         # Palette role. A role that RESOLVES wins over the sliders: the
         # block IS the role's colour, and the next Song.apply_palette()

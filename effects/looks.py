@@ -1,4 +1,5 @@
-"""Looks: pictures in motion over a grid (docs/matrix-plan.md, stage 3).
+"""Looks: pictures in motion over a grid (docs/matrix-plan.md, stages 3
+and 4).
 
 A look is a function of place and time. For every cell of a grid it gives a
 brightness and a mix between two colours (0 the first, 1 the second), or a
@@ -6,7 +7,8 @@ hue of its own. With one colour, what would mix fades to dark instead.
 
 Time is in beats. Nothing here keeps a state or draws random numbers from
 outside: the same beat always gives the same picture, so the output, the 3D
-view and later the export agree. Qt-free.
+view and the QLC+ export agree. Every look, also a random one, is the same
+again after LOOK_REPEATS_BEATS, so the export can loop it. Qt-free.
 """
 from __future__ import annotations
 
@@ -15,7 +17,12 @@ from typing import Callable, Dict, Optional, Tuple
 
 import numpy as np
 
+from effects.timing import parse_speed
+
 TAU = 2 * np.pi
+
+#: Every look repeats after so many beats at the latest (4 bars of 4/4).
+LOOK_REPEATS_BEATS = 16
 
 
 @dataclass(frozen=True)
@@ -122,9 +129,10 @@ def _plasma(places: Places, beat: float, two: bool) -> Picture:
 
 def _rain(places: Places, beat: float, two: bool) -> Picture:
     """Drops fall down the columns, each column in its own time."""
-    fall = 2.0                                  # beats from top to bottom
+    fall = 2                                    # beats from top to bottom
     clock = beat / fall + _noise(places.col, 1)
-    drop, at = np.floor(clock), clock % 1.0
+    drop = np.floor(clock) % (LOOK_REPEATS_BEATS // fall)
+    at = clock % 1.0
     tail = max(0.35, 1.5 / max(1, places.rows - 1))
     behind = places.v - (1 - at * (1 + tail))   # above the drop
     level = np.where((behind >= 0) & (behind < tail), 1 - behind / tail, 0.0)
@@ -137,7 +145,7 @@ def _sparkle(places: Places, beat: float, two: bool) -> Picture:
     """Single cells flash up and fade."""
     cell = places.row * 4096 + places.col
     clock = beat + _noise(cell, 4)
-    flash, at = np.floor(clock), clock % 1.0
+    flash, at = np.floor(clock) % LOOK_REPEATS_BEATS, clock % 1.0
     lit = _noise(cell, flash, 5) < 0.4
     return Picture((1 - at) ** 2 * lit,
                    (_noise(cell, flash, 6) < 0.5).astype(float))
@@ -167,7 +175,28 @@ LOOK_REGISTRY: Dict[str, Callable[[Places, float, bool], Picture]] = {
     "gradient": _gradient, "rainbow": _rainbow,
 }
 
-RGB = Tuple[int, int, int]
+#: Beats until a look is the same again, for the loops of the export; the
+#: others need LOOK_REPEATS_BEATS.
+_CYCLE_BEATS = {"roll": 4, "wave": 4, "ripple": 2, "checker": 2}
+
+RGB = Tuple[float, float, float]
+
+
+def look_cycle_beats(look: str, two: bool) -> int:
+    """How many beats the look runs, at speed 1, before it repeats; 0 when
+    it stands still."""
+    if look not in LOOK_REGISTRY:
+        return 0
+    if look == "roll" and two:
+        return 8                    # once in each colour
+    return _CYCLE_BEATS.get(look, LOOK_REPEATS_BEATS)
+
+
+def look_beat(block, time_s: float, bpm: float) -> float:
+    """The beat a colour block's look is at: counted from the start of the
+    block in the tempo at ``time_s``, as the dimmer effects count."""
+    return ((time_s - block.start_time) * bpm / 60.0
+            * parse_speed(block.effect_speed))
 
 
 def hue_to_rgb(hue: np.ndarray) -> np.ndarray:
@@ -176,18 +205,30 @@ def hue_to_rgb(hue: np.ndarray) -> np.ndarray:
         (hue[:, None] * 6 + np.array([0.0, 4.0, 2.0])) % 6 - 3) - 1, 0, 1)
 
 
+def look_picture(look: str, places: Places, beat: float,
+                 two: bool) -> Picture:
+    """The look between two colours, or one and dark. An unknown look
+    stands still in the first colour."""
+    return LOOK_REGISTRY.get(look, _still)(places, beat, two)
+
+
+def picture_colours(picture: Picture, first, second=None) -> np.ndarray:
+    """Red, green, blue (0 to 255) of each cell. ``first`` is one colour,
+    or one for each cell."""
+    if picture.hue is not None:
+        return 255 * hue_to_rgb(picture.hue)
+    a = np.array(first, dtype=float)
+    b = np.array(second, dtype=float) if second is not None else a
+    return a + picture.mix[:, None] * (b - a)
+
+
 def look_colours(look: str, places: Places, beat: float, first: RGB,
                  second: Optional[RGB] = None
                  ) -> Tuple[np.ndarray, np.ndarray]:
     """(brightness 0 to 1, colour as red, green, blue 0 to 255) of each
-    cell. An unknown look is just the colours, still."""
-    picture = LOOK_REGISTRY.get(look, _still)(places, beat,
-                                              second is not None)
-    if picture.hue is not None:
-        return picture.brightness, 255 * hue_to_rgb(picture.hue)
-    a = np.array(first, dtype=float)
-    b = np.array(second if second is not None else first, dtype=float)
-    return picture.brightness, a + picture.mix[:, None] * (b - a)
+    cell."""
+    picture = look_picture(look, places, beat, second is not None)
+    return picture.brightness, picture_colours(picture, first, second)
 
 
 def _still(places: Places, beat: float, two: bool) -> Picture:

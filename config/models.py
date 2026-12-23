@@ -381,6 +381,30 @@ def _ramp_kwargs(data: Dict, ramps: bool = True, beats: bool = False) -> Dict:
     return kwargs
 
 
+def _write_look_keys(block, d: Dict) -> None:
+    """The look of a colour block, each key only when set."""
+    if block.look:
+        d["look"] = block.look
+    if block.effect_speed != "1":
+        d["effect_speed"] = block.effect_speed
+    if block.second_color:
+        d["second_color"] = list(block.second_color)
+    if block.second_role:
+        d["second_role"] = block.second_role
+
+
+def look_kwargs(source) -> Dict:
+    """The look fields of a colour block, a riff's colour block or their
+    saved form."""
+    get = source.get if isinstance(source, dict) else (
+        lambda name: getattr(source, name))
+    second = get("second_color")
+    return {"look": get("look") or "",
+            "effect_speed": str(get("effect_speed") or "1"),
+            "second_color": [float(v) for v in second] if second else None,
+            "second_role": get("second_role") or ""}
+
+
 @dataclass
 class DimmerBlock:
     """Dimmer sublane block - controls intensity and shutter effects."""
@@ -494,6 +518,15 @@ class ColourBlock:
     # compile re-resolve into literals. "" = literal-only block.
     palette_role: str = ""
 
+    # A look over the grid of the lane (v1.6b, effects/looks.py); "" = a
+    # plain colour. It runs in the colour above and the second one (red,
+    # green, blue; None: into dark), whose role is resolved like
+    # palette_role.
+    look: str = ""
+    effect_speed: str = "1"
+    second_color: Optional[List[float]] = None
+    second_role: str = ""
+
     # v1.7 edge ramps and crossfade flag (see DimmerBlock).
     ramp_in: float = 0.0
     ramp_out: float = 0.0
@@ -522,6 +555,7 @@ class ColourBlock:
         }
         if self.palette_role:
             data["palette_role"] = self.palette_role
+        _write_look_keys(self, data)
         return _write_ramp_keys(self, data)
 
     @classmethod
@@ -546,6 +580,7 @@ class ColourBlock:
             color_wheel_position=data.get("color_wheel_position", 0),
             modified=data.get("modified", False),
             palette_role=data.get("palette_role", ""),
+            **look_kwargs(data),
             **_ramp_kwargs(data),
         )
 
@@ -805,6 +840,10 @@ class RiffColourBlock:
     value: float = 0.0
     color_wheel_position: int = 0
     palette_role: str = ""
+    look: str = ""              # see ColourBlock
+    effect_speed: str = "1"
+    second_color: Optional[List[float]] = None
+    second_role: str = ""
     # v1.7 edge ramps in beats (see RiffDimmerBlock).
     ramp_in_beats: float = 0.0
     ramp_out_beats: float = 0.0
@@ -832,6 +871,7 @@ class RiffColourBlock:
         }
         if self.palette_role:
             data["palette_role"] = self.palette_role
+        _write_look_keys(self, data)
         return _write_ramp_keys(self, data, beats=True)
 
     @classmethod
@@ -855,6 +895,7 @@ class RiffColourBlock:
             value=data.get("value", 0.0),
             color_wheel_position=data.get("color_wheel_position", 0),
             palette_role=data.get("palette_role", ""),
+            **look_kwargs(data),
             **_ramp_kwargs(data, beats=True)
         )
 
@@ -1275,6 +1316,7 @@ class Riff:
                 value=rb.value,
                 color_wheel_position=rb.color_wheel_position,
                 palette_role=rb.palette_role,
+                **look_kwargs(rb),
                 modified=False,
                 **ramp_seconds(rb),
             ))
@@ -1619,12 +1661,16 @@ class Song:
         for lane in self.timeline_data.lanes:
             for block in lane.light_blocks:
                 for cb in block.colour_blocks:
-                    rgb = self.palette.get(cb.palette_role)
-                    if not cb.palette_role or not rgb:
-                        continue
-                    cb.red, cb.green, cb.blue = (
-                        float(rgb[0]), float(rgb[1]), float(rgb[2]))
-                    updated += 1
+                    first = cb.palette_role and self.palette.get(
+                        cb.palette_role)
+                    second = cb.second_role and self.palette.get(
+                        cb.second_role)
+                    if first:
+                        cb.red, cb.green, cb.blue = (
+                            float(first[0]), float(first[1]), float(first[2]))
+                    if second:
+                        cb.second_color = [float(v) for v in second[:3]]
+                    updated += bool(first or second)
         return updated
 
     def to_dict(self) -> Dict:

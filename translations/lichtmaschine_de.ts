@@ -1014,204 +1014,244 @@ Der vollständige Traceback steht in der Konsole.</translation>
   <context>
     <name>ColourBlockDialog</name>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="23" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="25" />
       <source>Literal colour (no role)</source>
       <extracomment>role combo sentinel labels (v1.5 palette roles). English sources, translated where shown; the combo's itemData is the key ("" literal, None new role), never the text.</extracomment>
       <translation>Feste Farbe (keine Rolle)</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="25" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="27" />
       <source>New role...</source>
       <translation>Neue Rolle...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="110" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="112" />
       <source>Edit Palette</source>
       <translation>Palette bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="116" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="118" />
       <source>Roles resolve to colours per song. Blocks tagged with a role re-resolve when the palette changes; literal blocks are never touched.</source>
       <translation>Rollen bekommen ihre Farbe pro Song. Ändert sich die Palette, ändern sich Blöcke mit Rolle mit; Blöcke mit fester Farbe bleiben gleich.</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="128" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="130" />
       <source>Add role</source>
       <translation>Rolle hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="149" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="151" />
       <source>role name (e.g. primary)</source>
       <translation>Rollenname (z. B. primary)</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="160" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="162" />
       <source>Delete</source>
       <translation>Löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="458" />
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="235" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="469" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="238" />
       <source>Red</source>
       <translation>Rot</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="459" />
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="236" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="470" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="239" />
       <source>Green</source>
       <translation>Grün</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="460" />
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="237" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="471" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="240" />
       <source>Blue</source>
       <translation>Blau</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="461" />
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="239" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="472" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="242" />
       <source>White</source>
       <translation>Weiß</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="240" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="243" />
       <source>Amber</source>
       <translation>Amber</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="242" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="245" />
       <source>Lime</source>
       <translation>Lime</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="243" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="246" />
       <source>Yellow</source>
       <translation>Gelb</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="244" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="247" />
       <source>Cyan</source>
       <translation>Cyan</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="245" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="248" />
       <source>Magenta</source>
       <translation>Magenta</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="246" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="249" />
       <source>Orange</source>
       <translation>Orange</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="247" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="250" />
       <source>Pink</source>
       <translation>Pink</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="276" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="285" />
       <source>Edit Colour Block</source>
       <translation>Farbblock bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="296" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="305" />
       <source>Timing</source>
       <translation>Timing</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="302" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="311" />
       <source>Start:</source>
       <translation>Start:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="303" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="312" />
       <source>End:</source>
       <translation>Ende:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="304" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="313" />
       <source>Duration:</source>
       <translation>Dauer:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="311" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="320" />
       <source>Fade in:</source>
       <translation>Fade-in:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="312" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="321" />
       <source>Fade out:</source>
       <translation>Fade-out:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="316" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="325" />
       <source>1 beat = {0} s</source>
       <translation>1 Beat = {0} s</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="325" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="336" />
       <source>Colour Preview</source>
       <translation>Farbvorschau</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="333" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="344" />
       <source>Pick colour...</source>
       <translation>Farbe wählen...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="350" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="361" />
       <source>Palette Role</source>
       <translation>Paletten-Rolle</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="359" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="370" />
       <source>new role name</source>
       <translation>Name der neuen Rolle</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="365" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="376" />
       <source>Edit palette...</source>
       <translation>Palette bearbeiten...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="372" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="383" />
       <source>The song owning this block could not be resolved; roles can still be typed, the palette is edited from the song's timeline.</source>
       <translation>Der Song zu diesem Block wurde nicht gefunden. Rollen lassen sich weiter eintippen, die Palette wird in der Timeline des Songs bearbeitet.</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="383" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="394" />
       <source>Quick Presets</source>
       <translation>Presets</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="402" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="413" />
       <source>Colour Wheel</source>
       <translation>Farbrad</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="421" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="432" />
       <source>WHEEL</source>
       <translation>FARBRAD</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="435" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="446" />
       <source>These fixtures have no RGB channels</source>
       <translation>Diese Fixtures haben keine RGB-Kanäle</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="439" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="450" />
       <source>Output:</source>
       <translation>Ausgabe:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="446" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="457" />
       <source>Position:</source>
       <translation>Position:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\colour_block_dialog.py" line="452" />
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="463" />
       <source>RGBW Values</source>
       <translation>RGBW-Werte</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="513" />
+      <source>Look</source>
+      <translation>Look</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="516" />
+      <source>None, one colour for all</source>
+      <translation>Keiner, eine Farbe für alle</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="525" />
+      <source>Look:</source>
+      <translation>Look:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="530" />
+      <source>Speed:</source>
+      <translation>Speed:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="543" />
+      <source>Choose the second colour</source>
+      <translation>Zweite Farbe wählen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="548" />
+      <source>Second colour:</source>
+      <translation>Zweite Farbe:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="567" />
+      <source>None, into dark</source>
+      <translation>Keine, ins Dunkle</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\colour_block_dialog.py" line="568" />
+      <source>Own colour</source>
+      <translation>Eigene Farbe</translation>
     </message>
     <message>
       <source>Add Role</source>
@@ -2814,174 +2854,174 @@ wie eine atmende Welle über die Gruppe</translation>
   <context>
     <name>LightBlockWidget</name>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="1765" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="1817" />
       <source>Adjust Fade In</source>
       <translation>Fade-in anpassen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="1767" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="1819" />
       <source>Adjust Fade Out</source>
       <translation>Fade-out anpassen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="1802" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="1854" />
       <source>Resize Sublane Block</source>
       <translation>Sublane-Blockgröße ändern</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="1807" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="1859" />
       <source>Move Sublane Block</source>
       <translation>Sublane-Block verschieben</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2198" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2250" />
       <source>Add Sublane Block</source>
       <translation>Sublane-Block hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2424" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2476" />
       <source>Adjust Intensity</source>
       <translation>Intensität anpassen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2579" />
-      <location filename="..\timeline_ui\light_block_widget.py" line="2467" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2631" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2519" />
       <source>Crossfade</source>
       <translation>Crossfade</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2586" />
-      <location filename="..\timeline_ui\light_block_widget.py" line="2469" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2638" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2521" />
       <source>Hard Cut</source>
       <translation>Harter Schnitt</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2507" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2559" />
       <source>Stretch Block</source>
       <translation>Block strecken</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2509" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2561" />
       <source>Trim Block</source>
       <translation>Block trimmen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2552" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2604" />
       <source>Dimmer</source>
       <translation>Dimmer</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2553" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2605" />
       <source>Colour</source>
       <translation>Farb</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2554" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2606" />
       <source>Movement</source>
       <translation>Bewegungs</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2555" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2607" />
       <source>Special</source>
       <translation>Spezial</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2560" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2612" />
       <source>Edit {0} Block...</source>
       <translation>{0}-Block bearbeiten...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2567" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2619" />
       <source>Delete {0} Block</source>
       <translation>{0}-Block löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2597" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2649" />
       <source>Set Name...</source>
       <translation>Name festlegen...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2606" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2658" />
       <source>Copy Effect</source>
       <translation>Effekt kopieren</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2612" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2664" />
       <source>Copy {0} Effects</source>
       <translation>{0} Effekte kopieren</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2619" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2671" />
       <source>Save as Riff...</source>
       <translation>Als Riff speichern...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2627" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2679" />
       <source>Delete Entire Effect</source>
       <translation>Ganzen Effekt löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2633" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2685" />
       <source>Delete {0} Effects</source>
       <translation>{0} Effekte löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2652" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2704" />
       <source>Error</source>
       <translation>Fehler</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2653" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2705" />
       <source>Riff library not available. Cannot save riff.</source>
       <translation>Riff-Bibliothek nicht verfügbar. Riff nicht gespeichert.</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2684" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2736" />
       <source>Set Effect Name</source>
       <translation>Effektnamen festlegen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2685" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2737" />
       <source>Enter name for this effect block:</source>
       <translation>Name des Effektblocks:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2744" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2796" />
       <source>Edit Dimmer Block</source>
       <translation>Dimmer-Block bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2746" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2798" />
       <source>Edit Colour Block</source>
       <translation>Farbblock bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2748" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2800" />
       <source>Edit Movement Block</source>
       <translation>Bewegungsblock bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2750" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2802" />
       <source>Edit Special Block</source>
       <translation>Spezialblock bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2917" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2977" />
       <source>No blocks in selection</source>
       <translation>Keine Blöcke in der Auswahl</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2923" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2983" />
       <source>Delete Block</source>
       <translation>Block löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2925" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2985" />
       <source>Delete {0} Blocks</source>
       <translation>{0} Blöcke löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2930" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2990" />
       <source>Cancel</source>
       <translation>Abbrechen</translation>
     </message>
@@ -8071,7 +8111,7 @@ Alles gerendert!</translation>
       <translation>Leere Lane hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1832" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1840" />
       <location filename="..\gui\tabs\shows_tab.py" line="467" />
       <source>AUTOGEN</source>
       <translation>AUTOGEN</translation>
@@ -8092,7 +8132,7 @@ Alles gerendert!</translation>
       <translation>Zeigt, wie der Generator entschieden hat (nur bei Autogen-Songs)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2256" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2264" />
       <location filename="..\gui\tabs\shows_tab.py" line="494" />
       <source>Play / Pause</source>
       <translation>Play / Pause</translation>
@@ -8173,7 +8213,7 @@ Alles gerendert!</translation>
       <translation>3D-Vorschau einklappen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1036" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1044" />
       <location filename="..\gui\tabs\shows_tab.py" line="758" />
       <source>Effect Block</source>
       <translation>Effektblock</translation>
@@ -8209,225 +8249,225 @@ Alles gerendert!</translation>
       <translation>{0} LANES · {1} BLÖCKE · RASTER {2} · ZOOM {3}X</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1004" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1012" />
       <source>XF</source>
       <translation>XF</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1006" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1014" />
       <source>IN {0}S</source>
       <translation>IN {0}S</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1009" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1017" />
       <source>OUT {0}S</source>
       <translation>OUT {0}S</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1030" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1038" />
       <source>Effect Blocks</source>
       <translation>Effektblöcke</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1034" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1042" />
       <source>{0} BLOCKS SELECTED</source>
       <translation>{0} BLÖCKE AUSGEWÄHLT</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1037" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1045" />
       <source>NO BLOCK SELECTED</source>
       <translation>KEIN BLOCK AUSGEWÄHLT</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1047" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1055" />
       <source>Effect Block · {0}</source>
       <translation>Effektblock · {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1065" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1073" />
       <source>SNAP {0}</source>
       <translation>SNAP {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1066" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1074" />
       <source>SNAP OFF</source>
       <translation>SNAP AUS</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1748" />
-      <location filename="..\gui\tabs\shows_tab.py" line="1688" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1756" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1696" />
       <source>No Song Selected</source>
       <translation>Kein Song ausgewählt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1689" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1697" />
       <source>Select or add a song before adding lanes.</source>
       <translation>Zuerst einen Song auswählen oder anlegen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1702" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1710" />
       <source>Creating lane...</source>
       <translation>Lane wird erstellt...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1749" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1757" />
       <source>Select a song first.</source>
       <translation>Zuerst einen Song auswählen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1757" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1765" />
       <source>No Song Structure</source>
       <translation>Keine Songstruktur</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1758" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1766" />
       <source>The song has no parts. Add parts in the Structure tab first.</source>
       <translation>Der Song hat keine Teile. Zuerst im Tab Struktur anlegen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1767" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1775" />
       <source>No Audio File</source>
       <translation>Keine Audiodatei</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1768" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1776" />
       <source>Load an audio file first for analysis.</source>
       <translation>Zuerst eine Audiodatei laden.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1779" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1787" />
       <source>Audio File Not Found</source>
       <translation>Audiodatei nicht gefunden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1782" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1790" />
       <source>Cannot find audio file:
 {0}</source>
       <translation>Audiodatei nicht gefunden:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1788" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1796" />
       <source>No Fixture Groups</source>
       <translation>Keine Fixture-Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1789" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1797" />
       <source>Define fixture groups in the Fixtures tab first.</source>
       <translation>Zuerst im Tab Fixtures Gruppen anlegen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1812" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1820" />
       <source>GENERATING...</source>
       <translation>GENERIERE...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1941" />
-      <location filename="..\gui\tabs\shows_tab.py" line="1908" />
-      <location filename="..\gui\tabs\shows_tab.py" line="1865" />
-      <location filename="..\gui\tabs\shows_tab.py" line="1843" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1949" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1916" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1873" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1851" />
       <source>Autogenerate</source>
       <translation>Autogen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1844" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1852" />
       <source>The song this generation was started for is no longer in the project. The result was discarded.</source>
       <translation>Der Song ist nicht mehr im Projekt. Das Ergebnis wurde verworfen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1866" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1874" />
       <source>No lanes were generated. Check fixture groups and song structure.</source>
       <translation>Keine Lanes generiert. Fixture-Gruppen und Songstruktur prüfen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1874" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1882" />
       <source>Generated {0} lanes with light blocks.</source>
       <translation>{0} Lanes mit Lichtblöcken generiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1877" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1885" />
       <source>Generated {0} lanes with light blocks for "{1}".</source>
       <translation>{0} Lanes mit Lichtblöcken für "{1}" generiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1881" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1889" />
       <source>Autogenerate Complete</source>
       <translation>Autogen fertig</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1883" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1891" />
       <source>Replace existing lanes or append to them?</source>
       <translation>Bestehende Lanes ersetzen oder anhängen?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1909" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1917" />
       <source>Successfully generated {0} lanes for "{1}".</source>
       <translation>{0} Lanes für "{1}" generiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1942" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1950" />
       <source>Successfully generated {0} lanes.</source>
       <translation>{0} Lanes generiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1949" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1957" />
       <source>Autogenerate Error</source>
       <translation>Autogen-Fehler</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="1950" />
+      <location filename="..\gui\tabs\shows_tab.py" line="1958" />
       <source>Generation failed:
 {0}</source>
       <translation>Generierung fehlgeschlagen:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2141" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2149" />
       <source>SWING {0}% ↓</source>
       <translation>SWING {0}% ↓</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2253" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2261" />
       <source>Transport follows the incoming timecode (chase armed)</source>
       <translation>Transport folgt dem Timecode (Chase scharf)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2328" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2336" />
       <source>DMX output busy</source>
       <translation>DMX-Output belegt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="2329" />
+      <location filename="..\gui\tabs\shows_tab.py" line="2337" />
       <source>Auto mode holds the DMX output. Stop Auto mode to send this song to the rig - playback continues without DMX.</source>
       <translation>Der Auto-Modus belegt den DMX-Output. Zum Senden den Auto-Modus stoppen - der Song läuft ohne DMX weiter.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3196" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3204" />
       <source>No effects in selection</source>
       <translation>Keine Effekte in der Auswahl</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3202" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3210" />
       <source>Delete Effect</source>
       <translation>Effekt löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3204" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3212" />
       <source>Delete {0} Effects</source>
       <translation>{0} Effekte löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3208" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3216" />
       <source>Cancel</source>
       <translation>Abbrechen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3226" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3234" />
       <source>Delete Block</source>
       <translation>Block löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\shows_tab.py" line="3227" />
+      <location filename="..\gui\tabs\shows_tab.py" line="3235" />
       <source>Delete {0} Blocks</source>
       <translation>{0} Blöcke löschen</translation>
     </message>

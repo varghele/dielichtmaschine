@@ -91,6 +91,28 @@ Each stage is usable alone and ships with its tests.
    `test_live_tab.py`, `test_midi_controller.py`, and with the 3D view in
    `tests/desk/test_real_window.py`.
 4. **Looks on the timeline**, with fades and crossfades (v1.7), and exported.
+   Done: `look`, `effect_speed`, `second_color`, `second_role` on the colour
+   blocks (also of riffs), saved only when set. The block's own colour is the
+   first one; without a second one the look runs into dark. The grid is that of
+   the lane, with the rows set by hand of the matrix group its fixtures share
+   (`utils/matrix_grid.lane_surface`). `LookPlan` in
+   `utils/artnet/look_writer.py` samples a look for the Live tab, the timeline
+   and the export alike. The dimmer block of the same lane multiplies it, per
+   segment on pixel bars; on lamps without a dimmer the level is in the colour.
+   Beats count from the start of the block, in the tempo at each moment, as in
+   the dimmer effects. Rain and sparkle repeat after 16 beats, so every look
+   has a period and the export loops it when the block holds two of them and
+   has no fade. Dialog with moving preview (`timeline_ui/look_preview.py`).
+   Measured on the festival rig (60 fixtures, 264 pixels) with a dimmer effect
+   on top: 0.7 to 1.1 ms a frame in one lane, 1.3 to 2.6 ms in ten; in a fade
+   up to 3.4 ms, two looks in a crossfade up to 4.2 ms. Single frames reached
+   12 ms on the busy computer. Export of the festival show (24 s): 3669 steps
+   and 1.63 MB as it is, 3762 steps and 1.53 MB with a look in every colour
+   block. Four minutes on the whole rig, all lanes in blocks of 16 bars: 0.09
+   MB in plain colours, 0.2 (checker) to 4.4 MB (plasma) with one look, 11.7 MB
+   with mixed looks when every block has a fade in, because a block with a fade
+   is written out in full. Tests: `tests/unit/test_timeline_looks.py`, and in
+   the real QLC+ 4 and 5 `tests/desk/test_qlcplus_playback.py`.
 5. **Movement over the grid**: phase by column, row or from the centre.
 6. **Text and pictures** as content. Video becomes a milestone of its own.
 

@@ -150,6 +150,16 @@ with the colour of its group, a fixture has a 1 px `border` frame around its
 cells, 2 px `accent` when selected. Row numbers are mono 8 in
 `text_secondary`. Check: `test_matrix_grid.py` for the colour of a cell.
 
+### A look
+
+`timeline_ui/look_preview.py`, in the colour block dialog: the body is
+`panel`, a dark cell `window`, a lit one the colour of the look over it. It
+moves only while it can be seen. On the timeline the segment of a look swings
+between its two colours every 24 px (one colour: into `window`; rainbow: all
+colours), and its label is the look, the speed when it is not 1, and the
+colours: `WAVE 1/2 RED · BLUE`. Plain colour blocks stay as they are.
+Check: `test_timeline_looks.py`.
+
 ## Dialogs
 
 1. One sentence that says what the dialog does, if the title does not.

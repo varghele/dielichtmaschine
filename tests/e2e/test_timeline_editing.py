@@ -490,7 +490,8 @@ class TestSaveAsRiff:
                                     dialogs, message_boxes):
         time = dict(start_time=3.0, end_time=5.0)
         effect.block.dimmer_blocks = [filled(DimmerBlock, **time)]
-        effect.block.colour_blocks = [filled(ColourBlock, **time)]
+        effect.block.colour_blocks = [filled(
+            ColourBlock, **time, second_color=[1.0, 2.0, 3.0])]
         effect.block.movement_blocks = [filled(
             MovementBlock, **time, target_spot_name="Mark 1",
             target_plane_name="Wall", target_point=[1.0, 2.0, 3.0])]

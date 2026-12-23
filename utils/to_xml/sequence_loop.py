@@ -15,6 +15,7 @@ from fractions import Fraction
 from typing import List, NamedTuple, Optional
 
 from effects import parse_speed
+from effects.looks import look_cycle_beats
 from effects.spread import is_spread
 from effects.timing import MOVEMENT_BEATS_PER_BAR, MOVEMENT_CYCLES_PER_BAR
 
@@ -68,6 +69,16 @@ def _dimmer_cycle(block, bpm: Fraction, fixtures,
     return None
 
 
+def _colour_cycle(block) -> Optional[Fraction]:
+    look = getattr(block, "look", "")
+    beats = look_cycle_beats(look, block.second_color is not None) \
+        if look else 0
+    if not beats:
+        return Fraction(0)
+    speed = _speed(block)
+    return beats / speed if speed > 0 else None
+
+
 def _movement_cycle(block) -> Optional[Fraction]:
     if block.effect_type == "static":
         return Fraction(0)
@@ -94,7 +105,7 @@ def find_loop(sublanes: List[List], bpm: float, fixtures: List,
         total_ms: Length of the block
         grid: The lane's grid (utils/matrix_grid.lane_grid), if any
     """
-    dimmers, _colours, movements, _specials = sublanes
+    dimmers, colours, movements, _specials = sublanes
     blocks = [b for lane in sublanes for b in lane]
     start = min(b.start_time for b in blocks)
     end = max(b.end_time for b in blocks)
@@ -105,6 +116,7 @@ def find_loop(sublanes: List[List], bpm: float, fixtures: List,
 
     tempo = Fraction(bpm).limit_denominator(1000)
     cycles = ([_dimmer_cycle(b, tempo, fixtures, grid) for b in dimmers]
+              + [_colour_cycle(b) for b in colours]
               + [_movement_cycle(b) for b in movements])
     if None in cycles:
         return None

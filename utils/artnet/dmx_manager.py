@@ -31,7 +31,7 @@ from effects import (
 )
 from utils.timeline_sampling import (
     CHANNEL_CLASSES, DEFAULT_CLASS, LERP, SCALE, SUBLANE_ATTRS,
-    active_layers, blend_channels, fold_contributions,
+    active_layers, blend_channels, fold_contributions, round_half_up,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,6 +58,20 @@ SAFE_IDLE_PAN_TILT = 127
 MAX_AIM_STEP_S = 0.1
 
 
+# Standard color wheel positions (using mid-range DMX values)
+# Most color wheels have ~25 DMX values per color
+WHEEL_COLORS = [
+    (255, 255, 255, 12),   # White (typically 0-24)
+    (255, 0, 0, 37),       # Red (typically 25-50)
+    (255, 255, 0, 63),     # Yellow (typically 51-75)
+    (173, 216, 230, 88),   # Light Blue (typically 76-100)
+    (0, 255, 0, 113),      # Green (typically 101-125)
+    (255, 170, 0, 138),    # Amber/Orange (typically 126-150)
+    (238, 130, 238, 163),  # Violet (typically 151-175)
+    (0, 0, 255, 188),      # Blue (typically 176-200)
+]
+
+
 def rgb_to_color_wheel(r: float, g: float, b: float) -> int:
     """
     Map RGB to color wheel position.
@@ -69,23 +83,10 @@ def rgb_to_color_wheel(r: float, g: float, b: float) -> int:
     Module-level so the Live busk layer (utils/artnet/live_layer.py)
     steers wheel-only movers the same way playback does.
     """
-    # Standard color wheel positions (using mid-range DMX values)
-    # Most color wheels have ~25 DMX values per color
-    wheel_colors = [
-        (255, 255, 255, 12),   # White (typically 0-24)
-        (255, 0, 0, 37),       # Red (typically 25-50)
-        (255, 255, 0, 63),     # Yellow (typically 51-75)
-        (173, 216, 230, 88),   # Light Blue (typically 76-100)
-        (0, 255, 0, 113),      # Green (typically 101-125)
-        (255, 170, 0, 138),    # Amber/Orange (typically 126-150)
-        (238, 130, 238, 163),  # Violet (typically 151-175)
-        (0, 0, 255, 188),      # Blue (typically 176-200)
-    ]
-
     min_distance = float('inf')
     closest_value = 12  # Default to white
 
-    for wr, wg, wb, dmx_value in wheel_colors:
+    for wr, wg, wb, dmx_value in WHEEL_COLORS:
         distance = ((r - wr) ** 2 + (g - wg) ** 2 + (b - wb) ** 2) ** 0.5
         if distance < min_distance:
             min_distance = distance
@@ -205,6 +206,20 @@ class FixtureChannelMap:
         """
         absolute_channel = self.base_address + channel_offset
         return (self.universe, absolute_channel)
+
+
+def undimmed_level(result: DimmerResult, intensity: float,
+                   colour_segments: bool) -> List[float]:
+    """What a dimmer effect leaves of a look on a fixture without a dimmer:
+    0 to 1, one for all of it or one for each colour segment. In whole DMX
+    steps, as a dimmer would have them."""
+    segments = result.segment_intensities
+    if segments is None:
+        segments = [result.intensity_multiplier]
+    if colour_segments:
+        level = int(intensity) / 255.0
+        return [level * factor for factor in segments]
+    return [int(intensity * segments[0]) / 255.0]
 
 
 def add_channel_map(maps: Dict[str, FixtureChannelMap],
@@ -350,6 +365,12 @@ class DMXManager:
         # value here instead of writing the buffers: the blended path
         # captures each layer's writes, folds them and writes once.
         self._capture: Optional[Dict[Tuple[int, int], int]] = None
+
+        # Looks (docs/matrix-plan.md): lane_key -> LookPlan, and, while a
+        # lane with one renders, the dimmer layers of its fixtures as
+        # {id of the map: [(undimmed_level, weight)]}.
+        self._look_plans: Dict[str, object] = {}
+        self._undimmed_levels: Optional[Dict[int, list]] = None
 
         # Movement speed limiting
         self._max_pan_tilt_speed: float = 0.0  # degrees/sec, 0 = unlimited
@@ -716,6 +737,11 @@ class DMXManager:
             special_fixtures, special_block, special_layers = \
                 self._split_layers(special_data)
 
+            looks = colour_layers or [(colour_block, 1.0)]
+            if not any(getattr(block, 'look', '') for block, _ in looks):
+                looks = None
+            self._undimmed_levels = {} if looks else None
+
             # Apply dimmer block to its resolved fixtures
             if dimmer_block and dimmer_fixtures:
                 # Sort fixtures by x-position for spatial effects like ping_pong
@@ -775,7 +801,10 @@ class DMXManager:
                             fixture_index, total_fixtures, grid)
 
             # Apply colour block to its resolved fixtures
-            if colour_block and colour_fixtures:
+            if looks and colour_fixtures:
+                self._apply_looks(lane_key, colour_fixtures, looks,
+                                  current_time, bool(dimmer_data))
+            elif colour_block and colour_fixtures:
                 # Debug: Print WASH colour blocks around 137s
                 if DEBUG_PRINTS:
                     colour_fixture_names = [f.name for f in colour_fixtures]
@@ -946,6 +975,7 @@ class DMXManager:
         dimmer carries the fade (scaling both would square it)."""
         contributions = []
         segment_layers = []
+        level_layers = []
         for block, weight in layers:
             values = self._capture_writes(
                 lambda b=block: self._apply_dimmer_block(
@@ -956,7 +986,14 @@ class DMXManager:
             segment_layers.append(
                 (None if segments is None else dict(enumerate(segments)),
                  weight))
+            if self._undimmed_levels is not None:
+                # One entry: what _apply_dimmer_block left for this layer
+                (levels, _), = self._undimmed_levels.pop(
+                    id(fixture_map), [(None, 0)])
+                level_layers.append((levels, weight))
         self._write_folded(fixture_map, contributions)
+        if self._undimmed_levels is not None:
+            self._undimmed_levels[id(fixture_map)] = level_layers
 
         segment_class = LERP if fixture_map.dimmer_channels else SCALE
         folded = None
@@ -1152,6 +1189,10 @@ class DMXManager:
 
         Handles pixelbar vs regular fixture branching in one place.
         """
+        if self._undimmed_levels is not None:
+            self._undimmed_levels[id(fixture_map)] = [(undimmed_level(
+                result, block.intensity,
+                is_segmented and has_color_segments), 1.0)]
         if result.segment_intensities is not None:
             if is_segmented and has_color_segments and not is_dimmer_only:
                 # Pixelbar with color segments: set master dimmer to full,
@@ -1197,6 +1238,71 @@ class DMXManager:
                 for ch_offset in fixture_map.dimmer_channels:
                     universe, channel = fixture_map.get_absolute_address(ch_offset)
                     self.set_dmx_value(universe, channel, final_intensity)
+
+    def _apply_looks(self, lane_key: str, fixtures: List[Fixture], layers,
+                     current_time: float, dimmed: bool) -> None:
+        """Colour blocks of a lane of which at least one is a look
+        (docs/matrix-plan.md, stage 4): every pixel on its own, the dimmer
+        block of the lane on top, blended like plain colours. The export
+        does the same with the same plan (unified_sequence._look_layers).
+
+        ``dimmed``: the lane has a dimmer block now, whose values are in
+        the buffers already."""
+        from .look_writer import lane_look_plan
+        fixtures = sorted(fixtures, key=lambda f: f.x)
+        plan = self._look_plans[lane_key] = lane_look_plan(
+            self.config, fixtures, self.fixture_maps,
+            self._look_plans.get(lane_key))
+        bpm = get_bpm(self.song_structure, current_time)
+        shown = [(plan.sample_block(block, current_time, bpm)
+                  if block.look else None, weight)
+                 for block, weight in layers]
+        single = shown[0][0] if len(shown) == 1 and shown[0][1] >= 1.0 \
+            else None
+
+        factors = {}
+        for number, fixture in enumerate(fixtures):
+            fixture_map = channel_map_of(self.fixture_maps, fixture)
+            if fixture_map is None:
+                continue
+            levels = getattr(fixture_map, '_segment_intensities', None)
+            if number in plan.undimmed:
+                levels = plan.fold_levels(number, self._undimmed_levels.get(
+                    id(fixture_map), ())) or levels
+            if levels:
+                factors[number] = levels
+            if single is None:
+                self._blend_looks(plan, number, fixture_map, layers, shown,
+                                  levels, current_time, dimmed)
+        if single is not None:
+            plan.put_colours(self.dmx_state, self.dmx_touched, single,
+                             factors)
+            if dimmed:
+                plan.put_light(self.dmx_state, self.dmx_touched, single)
+
+    def _blend_looks(self, plan, number: int, fixture_map: FixtureChannelMap,
+                     layers, shown, levels, current_time: float,
+                     dimmed: bool) -> None:
+        """Several colour layers, or one inside a ramp, on one fixture."""
+        contributions = []
+        for (block, weight), (picture, _) in zip(layers, shown):
+            if picture is None:
+                values = self._capture_writes(
+                    lambda b=block: self._apply_colour_block(
+                        fixture_map, b, current_time))
+            else:
+                values = {
+                    fixture_map.get_absolute_address(offset): value
+                    for offset, value in plan.fixture_colours(
+                        picture, number, levels).items()}
+            contributions.append((values, weight))
+        self._write_folded(fixture_map, contributions)
+        if dimmed:
+            for offset, light in plan.fixture_light(shown, number).items():
+                universe, channel = fixture_map.get_absolute_address(offset)
+                if 0 <= channel < 512:
+                    self.set_dmx_value(universe, channel, round_half_up(
+                        self.dmx_state[universe][channel] * light))
 
     def _apply_colour_block(self, fixture_map: FixtureChannelMap, block: ColourBlock, current_time: float):
         """Apply colour block to fixture channels."""

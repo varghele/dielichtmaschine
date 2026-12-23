@@ -80,6 +80,10 @@ XFADE_TINT_ALPHA = 40         # accent tint under the crossfade X
 XFADE_LINE_ALPHA = 200        # the crossfade X (accent)
 HARD_CUT_HATCH_ALPHA = 150    # unflagged overlap hatch (destructive)
 
+# A look on the timeline swings from its first colour to the second over
+# this width, and back.
+LOOK_SWING_PX = 24
+
 # Two colour blocks whose boundary times differ by no more than this
 # render as one painted gradient ("COL #A → #B").
 GRADIENT_CONTIGUITY_EPS = 0.02  # seconds
@@ -179,6 +183,42 @@ def colour_segment_label(rgbw: tuple, next_rgbw: tuple = None) -> str:
     if next_rgbw is not None:
         return f"COL {base} → {colour_display_name(*next_rgbw)}"
     return f"COL {base}"
+
+
+def look_segment_label(look: str, speed: str, rgbw: tuple,
+                       second=None) -> str:
+    """"WAVE RED · BLUE", "ROLL 1/2 AMBER": the look, its speed when it is
+    not 1, and the colours it runs in."""
+    # Deferred: importing the gui tabs pulls in timeline_ui.
+    from gui.tabs.live_tab import look_label
+    parts = [look_label(look).upper()]
+    if speed != "1":
+        parts.append(speed)
+    if look != "rainbow":           # which has all colours
+        colours = [colour_display_name(*rgbw)]
+        if second:
+            colours.append(colour_display_name(*second, 0))
+        parts.append(" · ".join(colours))
+    return " ".join(parts)
+
+
+def look_gradient(left: int, look: str, first: QColor,
+                  second=None) -> QLinearGradient:
+    """The fill of a look on the timeline: it swings between the two
+    colours, or one and dark, along the block."""
+    if look == "rainbow":
+        gradient = QLinearGradient(left, 0, left + 6 * LOOK_SWING_PX, 0)
+        gradient.setSpread(QLinearGradient.Spread.RepeatSpread)
+        stops = [QColor.fromHsv(60 * n % 360, 255, 255) for n in range(7)]
+    else:
+        gradient = QLinearGradient(left, 0, left + LOOK_SWING_PX, 0)
+        gradient.setSpread(QLinearGradient.Spread.ReflectSpread)
+        stops = [first, QColor(*(int(v) for v in second)) if second
+                 else token_qcolor("window")]
+    for n, stop in enumerate(stops):
+        gradient.setColorAt(n / (len(stops) - 1),
+                            _tinted(stop, COLOUR_SEGMENT_ALPHA))
+    return gradient
 
 
 def movement_segment_label(effect_type: str) -> str:
@@ -851,6 +891,8 @@ class LightBlockWidget(QWidget):
         """
         ordered = sorted(self.block.colour_blocks,
                          key=lambda b: (b.start_time, b.end_time))
+        if colour_block.look:
+            return None
         try:
             index = ordered.index(colour_block)
         except ValueError:
@@ -858,7 +900,8 @@ class LightBlockWidget(QWidget):
         if index + 1 >= len(ordered):
             return None
         nxt = ordered[index + 1]
-        if abs(nxt.start_time - colour_block.end_time) > GRADIENT_CONTIGUITY_EPS:
+        if nxt.look or abs(
+                nxt.start_time - colour_block.end_time) > GRADIENT_CONTIGUITY_EPS:
             return None
         if self._get_colour_block_color(nxt) == \
                 self._get_colour_block_color(colour_block):
@@ -906,18 +949,23 @@ class LightBlockWidget(QWidget):
         # Draw the sublane block. Colour rows carry the real content
         # colour; when a following colour block starts where this one
         # ends the segment paints the actual A -> B gradient (mock
-        # "COL #E17126 → MAGENTA"). Other rows are a flat muted tint of
+        # "COL #E17126 → MAGENTA"). A look swings between its colours. Other rows are a flat muted tint of
         # the block's base colour.
         segment_border = border_color
         if sublane_type == "colour":
-            gradient = QLinearGradient(int(x_offset), 0,
-                                       int(x_offset + width), 0)
-            gradient.setColorAt(0.0, _tinted(color, COLOUR_SEGMENT_ALPHA))
-            gradient_target = self._colour_gradient_target(sublane_block)
-            right = (self._get_colour_block_color(gradient_target)
-                     if gradient_target is not None else color)
-            gradient.setColorAt(1.0, _tinted(right, COLOUR_SEGMENT_ALPHA))
-            painter.setBrush(QBrush(gradient))
+            if sublane_block.look:
+                painter.setBrush(QBrush(look_gradient(
+                    int(x_offset), sublane_block.look, color,
+                    sublane_block.second_color)))
+            else:
+                gradient = QLinearGradient(int(x_offset), 0,
+                                           int(x_offset + width), 0)
+                gradient.setColorAt(0.0, _tinted(color, COLOUR_SEGMENT_ALPHA))
+                gradient_target = self._colour_gradient_target(sublane_block)
+                right = (self._get_colour_block_color(gradient_target)
+                         if gradient_target is not None else color)
+                gradient.setColorAt(1.0, _tinted(right, COLOUR_SEGMENT_ALPHA))
+                painter.setBrush(QBrush(gradient))
             segment_border = QColor(color)  # data colour frames its segment
         else:
             painter.setBrush(QBrush(color))
@@ -997,6 +1045,10 @@ class LightBlockWidget(QWidget):
         if sublane_type == "colour":
             rgbw = (sublane_block.red, sublane_block.green,
                     sublane_block.blue, getattr(sublane_block, "white", 0))
+            if sublane_block.look:
+                return look_segment_label(
+                    sublane_block.look, sublane_block.effect_speed, rgbw,
+                    sublane_block.second_color)
             nxt = self._colour_gradient_target(sublane_block)
             next_rgbw = ((nxt.red, nxt.green, nxt.blue,
                           getattr(nxt, "white", 0))
@@ -2720,7 +2772,7 @@ class LightBlockWidget(QWidget):
                                        parent=self,
                                        song=self._find_owning_song(),
                                        has_rgb=self._target_has_rgb(),
-                                       bpm=bpm)
+                                       bpm=bpm, grid=self._lane_surface())
         elif sublane_type == "movement":
             from .movement_block_dialog import MovementBlockDialog
             # Pass config for spot selection
@@ -2820,6 +2872,14 @@ class LightBlockWidget(QWidget):
         fixtures, so the colour editor never locks)."""
         from utils.fixture_utils import group_has_rgb
         return group_has_rgb(self._target_fixtures())
+
+    def _lane_surface(self):
+        """The grid the looks of this lane run over, None without one."""
+        fixtures = sorted(self._target_fixtures(), key=lambda f: f.x)
+        if not fixtures:
+            return None
+        from utils.matrix_grid import lane_surface
+        return lane_surface(self.lane_widget.config, fixtures)
 
     def _get_color_wheel_options(self):
         """Colour wheel slots of the lane's fixtures.
