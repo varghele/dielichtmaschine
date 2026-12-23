@@ -135,6 +135,16 @@ def test_times_come_from_the_middle_run():
     assert referee.middle_of([run(3), run(90), run(4)])["wall"]["median"] == 4
 
 
+def test_how_the_time_grows():
+    sizes = [1, 2, 5, 10, 20, 40]
+    even = referee.growth(sizes, [0.5 * n for n in sizes])
+    assert even["power"] == even["last"] == 1
+    square = [0.5 * n + 0.1 * n * n for n in sizes]
+    assert 1.4 < referee.growth(sizes, square)["last"] < 2
+    low, high = referee.expected_at(400, sizes, [0.5 * n for n in sizes])
+    assert low == pytest.approx(200, rel=0.02) == high
+
+
 def test_the_results_list_puts_correct_and_fast_on_top(tmp_path):
     board = str(tmp_path / "lists" / "results.jsonl")
 

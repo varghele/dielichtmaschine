@@ -7,6 +7,8 @@ faster? (docs/profiling-plan.md, "How we work on it")
     score FOLDER        check, and if it is correct time, then one line
                         in the results list
     board               the results list
+    scale               one engine at many sizes: how the time grows, and
+                        what that means for 400 universes
 
 A variant is a class like ``Today`` below, named with
 ``--engine module:Class``. A variant that changes the program itself needs no
@@ -582,6 +584,65 @@ def _time_apart(root: str, *arguments) -> dict:
     return json.loads(done.stdout.splitlines()[-1])
 
 
+def growth(sizes, times) -> dict:
+    """How the time grows with the size: ``power`` 1 is in proportion, 2 is
+    four times the time for twice the size. From all sizes above the
+    smallest third, where fixed costs no longer hide it; ``last`` is the
+    power between the two largest, which shows a bend."""
+    size, ms = np.log(np.array(sizes, float)), np.log(np.array(times, float))
+    start = min(len(sizes) // 3, len(sizes) - 2)
+    power, offset = np.polyfit(size[start:], ms[start:], 1)
+    last = (ms[-1] - ms[-2]) / (size[-1] - size[-2])
+    return {"power": round(float(power), 2), "last": round(float(last), 2),
+            "factor": float(np.exp(offset))}
+
+
+def expected_at(size: float, sizes, times) -> Tuple[float, float]:
+    """Milliseconds at ``size``, from the last two sizes and from all: the
+    two ends of a guess."""
+    grown = growth(sizes, times)
+    guesses = (times[-1] * (size / sizes[-1]) ** grown["last"],
+               grown["factor"] * size ** grown["power"])
+    return min(guesses), max(guesses)
+
+
+def scale(engine: str, root: str, sizes, mix: str, scenes, rounds: int,
+          frames: int, goal: int, tell=print) -> dict:
+    """The work of the thread (cpu) for each size, one process each."""
+    found = {}
+    for scene in scenes:
+        done, middles = [], []
+        for size in sizes:
+            try:
+                result = middle_of([
+                    _time_apart(root, engine, size, mix, scene, frames)
+                    for _round in range(rounds)])
+            except SystemExit as error:
+                tell(f"{scene:>16} {size:4} universes: {error}")
+                break
+            done.append(size)
+            middles.append(result["cpu"])
+            tell(f"{scene:>16} {size:4} universes  median "
+                 f"{result['cpu']['median']:9.2f}  99th "
+                 f"{result['cpu']['p99']:9.2f}  worst "
+                 f"{result['cpu']['worst']:9.2f} ms   ready after "
+                 f"{result['built']:.1f} s")
+        found[scene] = {"sizes": done, "cpu": middles}
+        if len(done) >= 3:
+            for name in ("median", "p99"):
+                times = [max(m[name], 1e-3) for m in middles]
+                grown = growth(done, times)
+                line = (f"{scene:>16} {name}: grows with the power "
+                        f"{grown['power']:.2f}, at the end {grown['last']:.2f}")
+                if done[-1] < goal:
+                    low, high = expected_at(goal, done, times)
+                    line += (f"; a guess for {goal} universes: "
+                             f"{low:.0f} to {high:.0f} ms")
+                found[scene][name] = grown
+                tell(line)
+    return found
+
+
 def middle_of(runs: List[dict]) -> dict:
     """Median and 99th percentile of each run, then the middle run: one
     disturbed run does not count."""
@@ -684,7 +745,9 @@ def board_lines(path: str) -> List[str]:
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["_time"]:
-        print(json.dumps(time_once(argv[1], int(argv[2]), argv[3], argv[4])))
+        print(json.dumps(time_once(
+            argv[1], int(argv[2]), argv[3], argv[4],
+            *map(int, argv[5:6]))))
         return 0
     if argv[:1] == ["_case"]:
         names, arguments = json.loads(argv[2])
@@ -695,7 +758,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("what", choices=(
-        "record", "check", "time", "score", "board", "cases"))
+        "record", "check", "time", "score", "board", "cases", "scale"))
     parser.add_argument("folder", nargs="?", help="where the reference is")
     parser.add_argument("--engine", default=TODAY, help="module:Class")
     parser.add_argument("--cases", nargs="+", default=[], metavar="PATTERN",
@@ -703,8 +766,13 @@ def main(argv=None) -> int:
     parser.add_argument("--tolerance", type=int, default=1)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--against", default=REPO_ROOT, metavar="PATH",
-                        help="time: compare with the code in this checkout")
+                        help="time: compare with the code in this checkout; "
+                             "scale: measure that one")
     parser.add_argument("--universes", type=int, default=20)
+    parser.add_argument("--sizes", type=int, nargs="+",
+                        default=[1, 2, 5, 10, 20, 40, 80], help="scale")
+    parser.add_argument("--goal", type=int, default=400, help="scale")
+    parser.add_argument("--frames", type=int, default=110, help="scale")
     parser.add_argument("--mix", default="mixed")
     parser.add_argument("--scenes", nargs="+", default=list(SCENES),
                         choices=list(SCENES))
@@ -718,6 +786,12 @@ def main(argv=None) -> int:
         return 0
     if args.what == "board":
         print("\n".join(board_lines(args.board)))
+        return 0
+    if args.what == "scale":
+        found = scale(args.engine, os.path.abspath(args.against), args.sizes,
+                      args.mix, args.scenes, args.rounds, args.frames,
+                      args.goal, lambda line: print(line, flush=True))
+        print(json.dumps(found))
         return 0
     if args.what != "time" and not args.folder:
         parser.error("which folder?")
