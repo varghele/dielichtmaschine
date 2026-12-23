@@ -1,0 +1,18 @@
+{
+ "id": "pmj-9-faders-controller",
+ "maker": "PMJ",
+ "model": "9-Faders-Controller",
+ "ports": [],
+ "avoid_ports": [],
+ "setup": "",
+ "init": [],
+ "exit": [],
+ "size": [8.9, 3.5],
+ "groups": [
+  {"id": "fader", "kind": "fader", "x": 0, "y": 0, "w": 0.8, "h": 3.4, "cols": 9, "msg": "cc", "ch": 1, "numbers": [1, 6, 2, 3, 4, 7, 8, 9, 5]}
+ ],
+ "leds": {},
+ "sources": ["QLC+ 5.3.1 input profile PMJ-9-Faders-Controller"],
+ "verified": "profile",
+ "notes": ["No picture or manual of this board was found, and it is not in the maker's shop. It is laid out plainly from the names in its QLC+ profile.", "The numbers are not in the order of the faders; this is how the QLC+ profile has them.", "The port name is unknown, so the board has to be chosen by hand."]
+}

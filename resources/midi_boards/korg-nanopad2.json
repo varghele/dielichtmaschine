@@ -1,0 +1,22 @@
+{
+ "id": "korg-nanopad2",
+ "maker": "KORG",
+ "model": "nanoPAD2",
+ "ports": ["nanoPAD2"],
+ "avoid_ports": [],
+ "setup": "Switch GATE ARP and TOUCH SCALE off.",
+ "init": ["F0 42 40 00 01 12 00 00 00 01 F7"],
+ "exit": ["F0 42 40 00 01 12 00 00 00 00 F7"],
+ "size": [10.45, 2.45],
+ "groups": [
+  {"id": "xy-y", "kind": "fader", "x": 0, "y": 0.5, "w": 0.4, "h": 1.35, "msg": "cc", "ch": 16, "numbers": [10], "labels": ["X-Y pad Y"]},
+  {"id": "xy-x", "kind": "crossfader", "x": 0, "y": 1.95, "w": 2.2, "h": 0.4, "msg": "cc", "ch": 16, "numbers": [9], "labels": ["X-Y pad X"]},
+  {"id": "xy-touch", "kind": "pad", "x": 0.5, "y": 0.5, "w": 1.7, "h": 1.35, "msg": "cc", "ch": 16, "numbers": [11], "labels": ["X-Y pad touch"]},
+  {"id": "pad", "kind": "pad", "x": 2.5, "y": 0.5, "w": 0.85, "h": 0.85, "cols": 8, "rows": 2, "msg": "note", "ch": 2, "numbers": [64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79]},
+  {"id": "scene", "kind": "button", "x": 8.85, "y": 0.0, "w": 0.45, "h": 0.25, "msg": "cc", "ch": 16, "numbers": [57], "labels": ["SCENE"]}
+ ],
+ "leds": {},
+ "sources": ["https://www.korg.com/us/support/download/manual/0/158/2711/", "https://www.korg.com/us/support/download/manual/0/158/1916/", "https://www.korg.com/us/support/download/manual/0/158/1917/", "QLC+ 5.3.1 input profile KORG-nanoPAD2"],
+ "verified": "document",
+ "notes": ["init switches to KORG's native mode, exit leaves it: the pads then send the documented notes 64 to 79 on channel 2, the X-Y pad and SCENE send on channel 16, whatever is set in the KORG KONTROL Editor.", "The native mode messages carry the global MIDI channel; the ones here are for channel 1, the factory setting. On another global channel the board ignores them.", "The order of pads 1 to 16 (upper row 1 to 8, lower row 9 to 16) is taken from the scale names printed at the pads, not stated by KORG for the notes. To be checked on the board.", "The QLC+ profile describes scene 1 without native mode with only 12 pads, although the board has 16; it is not used.", "The X-Y pad is one touch surface. It is drawn as two level controls, X below and Y at the left, and a touch button; a touch moves all three.", "In native mode the computer can light only the four scene lights (CC 121 to 124, channel 16); they belong to no key and are not described. The pads have no lights that KORG documents.", "HOLD, GATE ARP, TOUCH SCALE, KEY/RANGE and SCALE/TAP are not drawn: they send no message of their own."]
+}

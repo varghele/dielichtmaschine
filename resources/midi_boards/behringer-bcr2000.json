@@ -1,0 +1,24 @@
+{
+ "id": "behringer-bcr2000",
+ "maker": "Behringer",
+ "model": "BCR2000",
+ "ports": ["BCR2000"],
+ "avoid_ports": [],
+ "setup": "Choose preset 1 (factory setting) and encoder group 1. Set the keys to Toggle off in the EDIT menu, otherwise only every second press counts.",
+ "init": [],
+ "exit": [],
+ "size": [9.89, 7.81],
+ "groups": [
+  {"id": "encoder", "kind": "knob", "x": 0.0, "y": 0.0, "w": 0.794, "h": 0.794, "dx": 1.0, "cols": 8, "msg": "cc", "ch": 1, "numbers": [1, 2, 3, 4, 5, 6, 7, 8], "motor": true, "labels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
+  {"id": "push", "kind": "button", "x": 0.063, "y": 0.833, "w": 0.667, "h": 0.175, "dx": 1.0, "cols": 8, "msg": "cc", "ch": 1, "numbers": [33, 34, 35, 36, 37, 38, 39, 40], "led": "key"},
+  {"id": "key", "kind": "button", "x": 0.063, "y": 1.079, "w": 0.667, "h": 0.413, "dx": 1.0, "cols": 8, "dy": 0.698, "rows": 2, "msg": "cc", "ch": 1, "numbers": [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80], "led": "key"},
+  {"id": "knob", "kind": "knob", "x": 0.0, "y": 3.492, "w": 0.794, "h": 0.794, "dx": 1.0, "cols": 8, "dy": 1.754, "rows": 3, "msg": "cc", "ch": 1, "numbers": [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104], "motor": true},
+  {"id": "user", "kind": "button", "x": 8.19, "y": 6.587, "w": 0.667, "h": 0.413, "dx": 1.016, "cols": 2, "dy": 0.714, "rows": 2, "msg": "cc", "ch": 1, "numbers": [105, 106, 107, 108], "led": "key"}
+ ],
+ "leds": {
+  "key": {"colours": [["#ff3030", 127]]}
+ },
+ "sources": ["B-CONTROL BCF2000/BCR2000 user manual: https://r2.gear4music.com/media/25/252265/download_252265.pdf", "QLC+ input profile Behringer-BCR2000", "https://manual.mixxx.org/2.6/en/hardware/controllers/behringer_bcr2000", "https://github.com/mixxxdj/mixxx/blob/main/res/controllers/Behringer-BCR2000-preset-scripts.js"],
+ "verified": "profile",
+ "notes": ["The factory preset list names preset 1 as all controllers from CC 1 on channel 1; which control has which number comes from the QLC+ profile and the Mixxx mapping.", "Encoder groups 2 to 4 send CC 9 to 32 (turn) and 41 to 64 (push) from the same eight encoders; the drawing holds group 1 only.", "The narrow keys under the encoders stand for pushing the encoder.", "ENCODER GROUP, STORE, LEARN, EDIT, EXIT and PRESET keys send nothing in this preset and are not drawn.", "The colour of the key lights is assumed to be red.", "Toggle on is the factory setting of the keys (Mixxx manual)."]
+}

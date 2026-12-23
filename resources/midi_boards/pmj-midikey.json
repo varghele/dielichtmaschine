@@ -1,0 +1,27 @@
+{
+ "id": "pmj-midikey",
+ "maker": "PMJ",
+ "model": "MidiKey",
+ "ports": ["MidiKey"],
+ "avoid_ports": [],
+ "setup": "",
+ "init": [],
+ "exit": [],
+ "size": [6.6, 9.6],
+ "groups": [
+  {"id": "left-1", "kind": "button", "x": 0, "y": 0, "w": 0.9, "h": 0.9, "cols": 2, "rows": 2, "msg": "note", "ch": 1, "numbers": [1, 2, 7, 8], "labels": ["Prev", "Next", "Set", "SelFix"]},
+  {"id": "middle-1", "kind": "button", "x": 2.3, "y": 0, "w": 0.9, "h": 0.9, "cols": 2, "rows": 2, "msg": "note", "ch": 1, "numbers": [3, 4, 9, 10], "labels": ["Move", "Copy", "Delete", "Align"]},
+  {"id": "right-1", "kind": "button", "x": 4.6, "y": 0, "w": 0.9, "h": 0.9, "cols": 2, "rows": 2, "msg": "note", "ch": 1, "numbers": [5, 6, 11, 12], "labels": ["Goto", "Name", "On", "Off"]},
+  {"id": "left-2", "kind": "button", "x": 0, "y": 2.3, "w": 0.9, "h": 0.9, "cols": 2, "rows": 2, "msg": "note", "ch": 1, "numbers": [13, 14, 19, 20], "labels": ["Highlt", "Group", "Solo", "Preview"]},
+  {"id": "middle-2", "kind": "button", "x": 2.3, "y": 2.3, "w": 0.9, "h": 0.9, "cols": 2, "rows": 2, "msg": "note", "ch": 1, "numbers": [15, 16, 21, 22], "labels": ["Sequ", "Cue", "Assign", "Time"]},
+  {"id": "right-2", "kind": "button", "x": 4.6, "y": 2.3, "w": 0.9, "h": 0.9, "cols": 2, "rows": 2, "msg": "note", "ch": 1, "numbers": [17, 18, 23, 24], "labels": ["Freeze", "Edit", "Oops", "Update"]},
+  {"id": "keypad", "kind": "button", "x": 0.7, "y": 4.6, "w": 0.9, "h": 0.9, "cols": 4, "rows": 4, "msg": "note", "ch": 1, "numbers": [25, 26, 27, 28, 30, 31, 32, 33, 35, 36, 37, 38, 40, 41, 42, 43], "labels": ["7", "8", "9", "+", "4", "5", "6", "Thru", "1", "2", "3", "-", "0", ".", "If", "At"]},
+  {"id": "lower", "kind": "button", "x": 0.7, "y": 8.6, "w": 0.9, "h": 0.9, "cols": 2, "rows": 1, "msg": "note", "ch": 1, "numbers": [45, 46], "labels": ["", "Clear"]},
+  {"id": "please", "kind": "button", "x": 2.7, "y": 8.6, "w": 1.9, "h": 0.9, "cols": 1, "rows": 1, "msg": "note", "ch": 1, "numbers": [47], "labels": ["Please"]},
+  {"id": "side", "kind": "button", "x": 5.0, "y": 4.6, "w": 1.5, "h": 0.9, "cols": 1, "rows": 5, "msg": "note", "ch": 1, "numbers": [29, 34, 39, 44, 48], "labels": ["Pause", "Go-", "Go+", "Store", "Clear"]}
+ ],
+ "leds": {},
+ "sources": ["https://pmjcontroller.es/producto/midikey/", "QLC+ 5.3.1 input profile PMJ-MidiKey"],
+ "verified": "profile",
+ "notes": ["The layout is taken from the maker's photos, which are at an angle; the distances are estimated.", "The printed names are those of the maker's photos; the maker prints others on request.", "The first key of the bottom row carries the maker's logo.", "The keys are lit in orange, white or blue, but no message for the lights is documented, so they are not described.", "All numbers can be changed in the configurator; these are the ones of the QLC+ profile.", "The port name is not documented; the model name is assumed."]
+}

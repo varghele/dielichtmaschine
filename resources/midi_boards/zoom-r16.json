@@ -1,0 +1,27 @@
+{
+ "id": "zoom-r16",
+ "maker": "Zoom",
+ "model": "R16",
+ "ports": ["R16_R24", "ZOOM R16"],
+ "avoid_ports": [],
+ "setup": "Connect the board by USB as audio interface. Press the MASTER status key until the display shows mute.",
+ "init": [],
+ "exit": [],
+ "size": [13.23, 6.29],
+ "groups": [
+  {"id": "status", "kind": "button", "x": 0.09, "y": 2.9, "w": 0.35, "h": 0.35, "dx": 1.0, "cols": 8, "msg": "note", "ch": 1, "numbers": [16, 17, 18, 19, 20, 21, 22, 23], "labels": ["Status 1", "Status 2", "Status 3", "Status 4", "Status 5", "Status 6", "Status 7", "Status 8"]},
+  {"id": "fader", "kind": "fader", "x": 0.0, "y": 3.65, "w": 0.54, "h": 2.36, "dx": 1.0, "cols": 9, "msg": "pitch", "ch": 1, "labels": ["1", "2", "3", "4", "5", "6", "7", "8", "MASTER"], "ch_step": 1},
+  {"id": "bank", "kind": "button", "x": 9.12, "y": 0.0, "w": 0.38, "h": 0.35, "dx": 0.892, "cols": 2, "msg": "note", "ch": 1, "numbers": [46, 47], "labels": ["1-8Tr", "9-16Tr"]},
+  {"id": "function", "kind": "button", "x": 9.15, "y": 2.79, "w": 0.7, "h": 0.32, "dx": 0.783, "cols": 5, "msg": "note", "ch": 1, "numbers": [54, 55, 56, 57, 58], "labels": ["F1", "F2", "F3", "F4", "F5"]},
+  {"id": "transport", "kind": "button", "x": 9.14, "y": 3.5, "w": 0.73, "h": 0.48, "dx": 0.783, "cols": 5, "msg": "note", "ch": 1, "numbers": [91, 92, 93, 94, 95], "labels": ["REW", "FF", "STOP", "PLAY", "REC"]},
+  {"id": "up", "kind": "button", "x": 9.73, "y": 4.65, "w": 0.45, "h": 0.35, "msg": "note", "ch": 1, "numbers": [96], "labels": ["UP"]},
+  {"id": "down", "kind": "button", "x": 9.73, "y": 5.8, "w": 0.45, "h": 0.35, "msg": "note", "ch": 1, "numbers": [97], "labels": ["DOWN"]},
+  {"id": "left", "kind": "button", "x": 9.2, "y": 5.17, "w": 0.35, "h": 0.45, "msg": "note", "ch": 1, "numbers": [98], "labels": ["LEFT"]},
+  {"id": "right", "kind": "button", "x": 10.35, "y": 5.17, "w": 0.35, "h": 0.45, "msg": "note", "ch": 1, "numbers": [99], "labels": ["RIGHT"]},
+  {"id": "dial", "kind": "encoder", "x": 11.54, "y": 4.6, "w": 1.59, "h": 1.59, "msg": "cc", "ch": 1, "numbers": [60], "labels": ["DIAL"], "relative": "sign"}
+ ],
+ "leds": {},
+ "sources": ["https://zoomcorp.com/documents/171/E_R16_AIF_.pdf", "https://zoomcorp.com/documents/164/E_R16_.pdf", "QLC+ 5.3.1 input profile Zoom-R16"],
+ "verified": "profile",
+ "notes": ["The manual says the board acts as a Mackie Control; the numbers are from the QLC+ profile.", "Each of the eight status keys sends one of three notes, as chosen with the MASTER status key: mute 16 to 23, record 0 to 7 or solo 8 to 15. Only mute is described.", "How the dial counts is not in the manual; the Mackie Control way (1 and 65) is assumed.", "The lights at the status keys are said to follow a DAW by some users and not by others, and their colours in this mode are not documented, so they are not described.", "The Zoom R24 uses the same port name (R16_R24).", "The MASTER status key, ENTER, EXIT and the other keys of the control section are not drawn: no message of theirs is known."]
+}

@@ -1,0 +1,27 @@
+{
+ "id": "novation-launch-control-xl",
+ "maker": "Novation",
+ "model": "Launch Control XL (mk1, mk2)",
+ "ports": ["Launch Control XL"],
+ "avoid_ports": ["Launch Control XL 3", "Launch Control XL MK3", "LCXL3"],
+ "setup": "",
+ "init": ["F0 00 20 29 02 11 77 08 F7"],
+ "exit": [],
+ "size": [9.2, 8.3],
+ "groups": [
+  {"id": "knob", "kind": "knob", "x": 0, "y": 0, "w": 0.8, "h": 0.8, "dy": 1.33, "cols": 8, "rows": 3, "msg": "cc", "ch": 9, "numbers": [13, 14, 15, 16, 17, 18, 19, 20, 29, 30, 31, 32, 33, 34, 35, 36, 49, 50, 51, 52, 53, 54, 55, 56], "led": "knob"},
+  {"id": "fader", "kind": "fader", "x": 0.1, "y": 3.9, "w": 0.6, "h": 2.9, "cols": 8, "msg": "cc", "ch": 9, "numbers": [77, 78, 79, 80, 81, 82, 83, 84]},
+  {"id": "button", "kind": "button", "x": 0, "y": 7.18, "w": 0.8, "h": 0.4, "dy": 0.66, "cols": 8, "rows": 2, "msg": "note", "ch": 9, "numbers": [41, 42, 43, 44, 57, 58, 59, 60, 73, 74, 75, 76, 89, 90, 91, 92], "led": "button"},
+  {"id": "arrow", "kind": "button", "x": 8.07, "y": 1.5, "w": 0.45, "h": 0.45, "dx": 0.6, "dy": 1.33, "cols": 2, "rows": 2, "msg": "cc", "ch": 9, "numbers": [104, 105, 106, 107], "labels": ["UP", "DOWN", "LEFT", "RIGHT"], "led": "arrow"},
+  {"id": "mode", "kind": "button", "x": 8.37, "y": 3.94, "w": 0.45, "h": 0.45, "dy": 0.8, "rows": 4, "msg": "note", "ch": 9, "numbers": [105, 106, 107, 108], "labels": ["DEVICE", "MUTE", "SOLO", "RECORD ARM"], "led": "mode"}
+ ],
+ "leds": {
+  "knob": {"msg": "note", "off": 12, "numbers": [13, 29, 45, 61, 77, 93, 109, 125, 14, 30, 46, 62, 78, 94, 110, 126, 15, 31, 47, 63, 79, 95, 111, 127], "colours": [["#ff0000", 15], ["#ff5500", 31], ["#ffaa00", 63], ["#ffff00", 62], ["#aaff00", 61], ["#00ff00", 60]]},
+  "button": {"off": 12, "colours": [["#ff0000", 15], ["#ff5500", 31], ["#ffaa00", 63], ["#ffff00", 62], ["#aaff00", 61], ["#00ff00", 60]], "dim": [["#550000", 13], ["#553800", 29], ["#005500", 28]]},
+  "arrow": {"off": 12, "colours": [["#ff0000", 15]], "dim": [["#550000", 13]]},
+  "mode": {"off": 12, "colours": [["#ffcc00", 63]], "dim": [["#554400", 29]]}
+ },
+ "sources": ["https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launch_control_xl_programmer_s_reference_guide.pdf", "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launch%20Control%20XL%20GSG%20v2.pdf", "QLC+ input profile Novation-LaunchControlXL (numbers of factory template 1)"],
+ "verified": "profile",
+ "notes": ["The numbers of the controls are from the QLC+ profile; the manual documents lights and templates but not the numbers.", "The knobs have a red/green light each; they are lit while a function is assigned.", "DEVICE, MUTE, SOLO and RECORD ARM have a yellow light only; that value 63 lights it fully is derived from the general table.", "At connect the board is switched to factory template 1 (channel 9), whose numbers cannot be edited; it stays there afterwards.", "The template buttons USER and FACTORY send no note or controller and are not drawn. Changing the template on the board breaks the assignment until the next connect.", "The board's own flashing needs a control change (controller 0, value 40) at connect, which init cannot send, so it is left out.", "Values 31 (orange) and 61 (yellow-green) follow from the documented formula and are not in the maker's table; on older units neighbouring colours look much alike."]
+}

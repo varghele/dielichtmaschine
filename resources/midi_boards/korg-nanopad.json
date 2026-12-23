@@ -1,0 +1,20 @@
+{
+ "id": "korg-nanopad",
+ "maker": "KORG",
+ "model": "nanoPAD",
+ "ports": ["nanoPAD"],
+ "avoid_ports": [],
+ "setup": "Select scene 1 with the SCENE button and switch ROLL and FLAM off.",
+ "init": [],
+ "exit": [],
+ "size": [8.45, 1.95],
+ "groups": [
+  {"id": "xy-y", "kind": "fader", "x": 0, "y": 0, "w": 0.4, "h": 1.35, "msg": "cc", "ch": 1, "numbers": [1], "labels": ["X-Y pad Y"]},
+  {"id": "xy-x", "kind": "crossfader", "x": 0, "y": 1.45, "w": 2.2, "h": 0.4, "msg": "cc", "ch": 1, "numbers": [2], "labels": ["X-Y pad X"]},
+  {"id": "pad", "kind": "pad", "x": 2.5, "y": 0, "w": 0.85, "h": 0.85, "cols": 6, "rows": 2, "msg": "note", "ch": 1, "numbers": [39, 48, 45, 43, 51, 49, 36, 38, 40, 42, 44, 46]}
+ ],
+ "leds": {},
+ "sources": ["https://www.korg.com/us/support/download/manual/1/253/2714/", "https://www.korg.com/us/support/download/manual/1/253/1845/", "QLC+ 5.3.1 input profile KORG-nanoPAD"],
+ "verified": "profile",
+ "notes": ["The numbers are those of scene 1 in the QLC+ profile; KORG's documents do not list the factory numbers. Scenes 2 to 4 send the notes 60 to 95 and are not described.", "The X-Y pad is one touch surface. It is drawn as two level controls, X below and Y at the left; a touch moves both.", "The ROLL, FLAM, HOLD and SCENE buttons left of the X-Y pad are not drawn: they send no message of their own.", "The pads have no lights that KORG documents.", "The manual shows only the left part of the board; the pads further right repeat the same spacing."]
+}

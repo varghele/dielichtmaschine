@@ -1,0 +1,26 @@
+{
+ "id": "novation-launchpad-pro-mk3",
+ "maker": "Novation",
+ "model": "Launchpad Pro MK3",
+ "ports": ["LPProMK3 MIDI", "LPProMK3 MI", "Launchpad Pro MK3 MIDI 1", "LPProMK3", "Launchpad Pro MK3"],
+ "avoid_ports": ["DAW", "DIN", "LPProMK3 DA", "LPProMK3 DI", "MIDIIN2", "MIDIOUT2", "MIDIIN3", "MIDIOUT3", "Launchpad Pro MK3 MIDI 2", "Launchpad Pro MK3 MIDI 3"],
+ "setup": "",
+ "init": ["F0 00 20 29 02 0E 0E 01 F7"],
+ "exit": ["F0 00 20 29 02 0E 0E 00 F7"],
+ "size": [9.95, 10.05],
+ "groups": [
+  {"id": "shift", "kind": "button", "x": 0.2, "y": 0.2, "w": 0.5, "h": 0.5, "msg": "cc", "ch": 1, "numbers": [90], "labels": ["SHIFT"], "led": "light"},
+  {"id": "top", "kind": "button", "x": 1, "y": 0, "w": 0.9, "h": 0.9, "cols": 8, "msg": "cc", "ch": 1, "numbers": [91, 92, 93, 94, 95, 96, 97, 98], "labels": ["LEFT", "RIGHT", "SESSION", "NOTE", "CHORD", "CUSTOM", "SEQUENCER", "PROJECTS"], "led": "light"},
+  {"id": "left", "kind": "button", "x": 0, "y": 1, "w": 0.9, "h": 0.9, "rows": 8, "msg": "cc", "ch": 1, "numbers": [80, 70, 60, 50, 40, 30, 20, 10], "labels": ["UP", "DOWN", "CLEAR", "DUPLICATE", "QUANTISE", "FIXED LENGTH", "PLAY", "CAPTURE MIDI"], "led": "light"},
+  {"id": "pad", "kind": "pad", "x": 1, "y": 1, "w": 0.9, "h": 0.9, "cols": 8, "rows": 8, "msg": "note", "ch": 1, "numbers": [81, 82, 83, 84, 85, 86, 87, 88, 71, 72, 73, 74, 75, 76, 77, 78, 61, 62, 63, 64, 65, 66, 67, 68, 51, 52, 53, 54, 55, 56, 57, 58, 41, 42, 43, 44, 45, 46, 47, 48, 31, 32, 33, 34, 35, 36, 37, 38, 21, 22, 23, 24, 25, 26, 27, 28, 11, 12, 13, 14, 15, 16, 17, 18], "led": "light"},
+  {"id": "scene", "kind": "button", "x": 9, "y": 1, "w": 0.9, "h": 0.9, "rows": 8, "msg": "cc", "ch": 1, "numbers": [89, 79, 69, 59, 49, 39, 29, 19], "labels": ["PATTERNS", "STEPS", "PATTERN SETTINGS", "VELOCITY", "PROBABILITY", "MUTATION", "MICRO-STEP", "PRINT TO CLIP"], "led": "light"},
+  {"id": "track", "kind": "button", "x": 1, "y": 9, "w": 0.9, "h": 0.45, "cols": 8, "msg": "cc", "ch": 1, "numbers": [101, 102, 103, 104, 105, 106, 107, 108], "led": "light"},
+  {"id": "control", "kind": "button", "x": 1, "y": 9.55, "w": 0.9, "h": 0.45, "cols": 8, "msg": "cc", "ch": 1, "numbers": [1, 2, 3, 4, 5, 6, 7, 8], "labels": ["RECORD ARM", "MUTE", "SOLO", "VOLUME", "PAN", "SENDS", "DEVICE", "STOP CLIP"], "led": "light"}
+ ],
+ "leds": {
+  "light": {"ch": 1, "colours": "akai-novation-128", "blink_ch": 3, "rgb": "F0 00 20 29 02 0E 03 03 {n} {r} {g} {b} F7", "rgb_max": 127}
+ },
+ "sources": ["https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/LPP3_prog_ref_guide_200415.pdf", "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launchpad%20Pro%20User%20Guide.pdf", "https://github.com/Ardour/ardour/blob/master/libs/surfaces/launchpad_pro/lppro.cc (port names)"],
+ "verified": "document",
+ "notes": ["Blinking uses the board's pulsing (channel 3). Channel 2 flashes between the new colour and the one already shown, so it needs the light switched off first.", "The colour chart in the manual is drawn with lightened colours; its order and hues match the shared table, the exact shades are not given.", "The logo (CC 99) is only a light, not a button, and is not drawn.", "The SETUP button (bottom left) has no number in the manual's drawing and is not drawn.", "Port names: the In / Out names are from the manual; on Windows the first interface is the right one, the names there are derived."]
+}

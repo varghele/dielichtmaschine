@@ -1,0 +1,22 @@
+{
+ "id": "novation-launchpad-mk2",
+ "maker": "Novation",
+ "model": "Launchpad MK2",
+ "ports": ["Launchpad MK2"],
+ "avoid_ports": [],
+ "setup": "",
+ "init": ["F0 00 20 29 02 18 22 00 F7"],
+ "exit": [],
+ "size": [8.9, 8.9],
+ "groups": [
+  {"id": "top", "kind": "button", "x": 0.05, "y": 0.05, "w": 0.8, "h": 0.8, "cols": 8, "msg": "cc", "ch": 1, "numbers": [104, 105, 106, 107, 108, 109, 110, 111], "labels": ["UP", "DOWN", "LEFT", "RIGHT", "SESSION", "USER 1", "USER 2", "MIXER"], "led": "light"},
+  {"id": "pad", "kind": "pad", "x": 0, "y": 1, "w": 0.9, "h": 0.9, "cols": 8, "rows": 8, "msg": "note", "ch": 1, "numbers": [81, 82, 83, 84, 85, 86, 87, 88, 71, 72, 73, 74, 75, 76, 77, 78, 61, 62, 63, 64, 65, 66, 67, 68, 51, 52, 53, 54, 55, 56, 57, 58, 41, 42, 43, 44, 45, 46, 47, 48, 31, 32, 33, 34, 35, 36, 37, 38, 21, 22, 23, 24, 25, 26, 27, 28, 11, 12, 13, 14, 15, 16, 17, 18], "led": "light"},
+  {"id": "scene", "kind": "button", "x": 8.05, "y": 1.05, "w": 0.8, "h": 0.8, "rows": 8, "msg": "note", "ch": 1, "numbers": [89, 79, 69, 59, 49, 39, 29, 19], "labels": ["VOLUME", "PAN", "SEND A", "SEND B", "STOP", "MUTE", "SOLO", "RECORD ARM"], "led": "light"}
+ ],
+ "leds": {
+  "light": {"ch": 1, "colours": "akai-novation-128", "rgb": "F0 00 20 29 02 18 0B {n} {r} {g} {b} F7", "rgb_max": 63, "blink_ch": 3}
+ },
+ "sources": ["https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launchpad%20MK2%20Programmers%20Reference%20Manual%20v1.03.pdf", "QLC+ input profile Novation-LaunchpadMK2 (button names)"],
+ "verified": "document",
+ "notes": ["Blinking uses the board's pulsing (channel 3). Channel 2 flashes between the new colour and the one already shown, so it needs the light switched off first.", "Free RGB colours go by SysEx with 0 to 63 per colour."]
+}

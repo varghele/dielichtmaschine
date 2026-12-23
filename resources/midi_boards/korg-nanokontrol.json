@@ -1,0 +1,22 @@
+{
+ "id": "korg-nanokontrol",
+ "maker": "KORG",
+ "model": "nanoKONTROL",
+ "ports": ["nanoKONTROL"],
+ "avoid_ports": [],
+ "setup": "Select scene 1 with the SCENE button.",
+ "init": [],
+ "exit": [],
+ "size": [14.71, 3.14],
+ "groups": [
+  {"id": "knob", "kind": "knob", "x": 3.11, "y": 0.0, "w": 0.68, "h": 0.68, "dx": 1.353, "cols": 9, "msg": "cc", "ch": 1, "numbers": [14, 15, 16, 17, 18, 19, 20, 21, 22]},
+  {"id": "slider", "kind": "fader", "x": 3.22, "y": 0.86, "w": 0.45, "h": 2.18, "dx": 1.353, "cols": 9, "msg": "cc", "ch": 1, "numbers": [2, 3, 4, 5, 6, 8, 9, 12, 13]},
+  {"id": "button-a", "kind": "button", "x": 2.67, "y": 1.44, "w": 0.41, "h": 0.41, "dx": 1.353, "cols": 9, "msg": "cc", "ch": 1, "numbers": [23, 24, 25, 26, 27, 28, 29, 30, 31]},
+  {"id": "button-b", "kind": "button", "x": 2.67, "y": 2.5, "w": 0.41, "h": 0.41, "dx": 1.353, "cols": 9, "msg": "cc", "ch": 1, "numbers": [33, 34, 35, 36, 37, 38, 39, 40, 41]},
+  {"id": "transport", "kind": "button", "x": 0.0, "y": 1.87, "w": 0.71, "h": 0.38, "dx": 0.846, "dy": 0.526, "cols": 3, "rows": 2, "msg": "cc", "ch": 1, "numbers": [47, 45, 48, 49, 46, 44], "labels": ["REW", "PLAY", "FF", "LOOP", "STOP", "REC"]}
+ ],
+ "leds": {},
+ "sources": ["https://www.korg.com/us/support/download/manual/1/252/2713/", "https://www.korg.com/us/support/download/manual/1/252/3079/", "QLC+ 5.3.1 input profile KORG-nanoKONTROL"],
+ "verified": "profile",
+ "notes": ["The numbers are those of scene 1 in the QLC+ profile; KORG's documents do not list the factory numbers.", "Scenes 2 to 4 send other numbers and are not described.", "The SCENE button is not drawn: it sends no channel message.", "KORG documents no way to switch the lights from the computer.", "The manual shows only the left part of the board; strips 6 to 9 repeat the same spacing."]
+}

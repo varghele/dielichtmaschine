@@ -1,0 +1,18 @@
+{
+ "id": "akai-lpd8-mk2",
+ "maker": "AKAI Professional",
+ "model": "LPD8 mk2",
+ "ports": ["LPD8 mk2"],
+ "avoid_ports": [],
+ "setup": "Select program 1 (hold PROGRAM, press pad 1) and pad mode NOTE, with the factory assignment.",
+ "init": [],
+ "exit": [],
+ "size": [7.4, 2.0],
+ "groups": [
+  {"id": "pad", "kind": "pad", "x": 0.03, "y": 0.06, "w": 0.83, "h": 0.83, "dx": 1.0, "dy": 0.996, "cols": 4, "rows": 2, "msg": "note", "ch": 10, "numbers": [40, 41, 42, 43, 36, 37, 38, 39], "labels": ["PAD 5", "PAD 6", "PAD 7", "PAD 8", "PAD 1", "PAD 2", "PAD 3", "PAD 4"]},
+  {"id": "knob", "kind": "knob", "x": 4.17, "y": 0.19, "w": 0.56, "h": 0.56, "dx": 0.841, "dy": 0.996, "cols": 4, "rows": 2, "msg": "cc", "ch": 1, "numbers": [70, 71, 72, 73, 74, 75, 76, 77], "labels": ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"]}
+ ],
+ "sources": ["https://cdn.inmusicbrands.com/akai/LPD8/LPD8%20mk2%20-%20User%20Guide%20-%20v1.2.pdf (drawing, programs)", "https://github.com/stephensrmmartin/lpd8mk2 (program 1 as captured)", "https://github.com/john-kuan/lpd8mk2-traktor", "https://openaudiovisual.com/controllers/akai-lpd8/"],
+ "verified": "profile",
+ "notes": ["The maker does not print the factory numbers. Three projects agree on pads 36 to 43 on channel 10 and knobs CC 70 to 77 on channel 1; a fourth (padbound) names CC 1 to 8 for the knobs, which is the first LPD8.", "The pad lights take one SysEx message for all eight pads (F0 47 7F 4C 06 00 30, 8 x 6 bytes, F7), which this format cannot express; the board then lights its pads with its own colours.", "PROGRAM, NOTE, PROG CHNG and CC are keys of the board without a known message and are not drawn."]
+}

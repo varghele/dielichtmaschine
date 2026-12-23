@@ -1,0 +1,19 @@
+{
+ "id": "worlde-orcapad16",
+ "maker": "Worlde",
+ "model": "OrcaPAD16",
+ "ports": ["ORCA PAD16", "ORCAPAD16", "ORCA PAD 16", "WORLDE"],
+ "avoid_ports": [],
+ "setup": "Select bank A (green) with the CTRL BANK and PAD BANK buttons.",
+ "init": [],
+ "exit": [],
+ "size": [4.68, 3.94],
+ "groups": [
+  {"id": "knob", "kind": "knob", "x": 0.0, "y": 0.01, "w": 0.43, "h": 0.43, "dy": 0.679, "rows": 6, "msg": "cc", "ch": 1, "numbers": [0, 1, 2, 3, 4, 5], "labels": ["R1", "R2", "R3", "R4", "R5", "R6"]},
+  {"id": "pad", "kind": "pad", "x": 0.77, "y": 0.0, "w": 0.81, "h": 0.81, "dx": 1.0, "dy": 1.0, "cols": 4, "rows": 4, "msg": "note", "ch": 1, "numbers": [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75], "labels": ["PAD1", "PAD2", "PAD3", "PAD4", "PAD5", "PAD6", "PAD7", "PAD8", "PAD9", "PAD10", "PAD11", "PAD12", "PAD13", "PAD14", "PAD15", "PAD16"]}
+ ],
+ "leds": {},
+ "sources": ["https://www.worlde.com.cn/static/upload/file/20231027/1698400618187782.pdf", "https://www.worlde.com.cn/productshow-144-79.html", "QLC+ 5.3.1 input profile Worlde-OrcaPAD16"],
+ "verified": "profile",
+ "notes": ["The numbers are those of pad bank A and knob bank A in the QLC+ profile; banks B and C are not described.", "The maker calls the knobs encoders; the QLC+ profile treats them as knobs with a value of their own.", "The manual gives the port name WORLDE, which other Worlde boards use too, so the port does not tell the models apart.", "The pads have coloured lights that are set in the maker's editor; no way to switch them from the computer is documented.", "The six buttons at the lower edge (CTRL BANK, PAD BANK, FULL LEVEL, PROG SELECT, NR CONFIG, NOTE REPEAT) are not drawn: no message of theirs is known."]
+}

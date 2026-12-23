@@ -1,0 +1,23 @@
+{
+ "id": "novation-launch-control",
+ "maker": "Novation",
+ "model": "Launch Control",
+ "ports": ["Launch Control"],
+ "avoid_ports": ["Launch Control XL", "Launch Control 3", "LCXL", "LC3"],
+ "setup": "",
+ "init": ["F0 00 20 29 02 0A 77 08 F7"],
+ "exit": [],
+ "size": [9.25, 3.3],
+ "groups": [
+  {"id": "knob", "kind": "knob", "x": 0, "y": 0, "w": 0.85, "h": 0.85, "dy": 1.35, "cols": 8, "rows": 2, "msg": "cc", "ch": 9, "numbers": [21, 22, 23, 24, 25, 26, 27, 28, 41, 42, 43, 44, 45, 46, 47, 48]},
+  {"id": "pad", "kind": "pad", "x": 0, "y": 2.4, "w": 0.85, "h": 0.85, "cols": 8, "msg": "note", "ch": 9, "numbers": [9, 10, 11, 12, 25, 26, 27, 28], "led": "pad"},
+  {"id": "arrow", "kind": "button", "x": 8.15, "y": 1.55, "w": 0.45, "h": 0.45, "dx": 0.6, "dy": 1.05, "cols": 2, "rows": 2, "msg": "cc", "ch": 9, "numbers": [114, 115, 116, 117], "labels": ["UP", "DOWN", "LEFT", "RIGHT"], "led": "arrow"}
+ ],
+ "leds": {
+  "pad": {"off": 12, "colours": [["#ff0000", 15], ["#ff5500", 31], ["#ffaa00", 63], ["#ffff00", 62], ["#aaff00", 61], ["#00ff00", 60]], "dim": [["#550000", 13], ["#553800", 29], ["#005500", 28]]},
+  "arrow": {"off": 12, "colours": [["#ff0000", 15]], "dim": [["#550000", 13]]}
+ },
+ "sources": ["https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/launch-control-programmers-reference-guide.pdf", "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launch%20Control%20GSG%20v2.pdf", "QLC+ input profile Novation-LaunchControl (numbers of factory template 1)"],
+ "verified": "profile",
+ "notes": ["The numbers of the controls are from the QLC+ profile; the manual documents lights and templates but not the numbers.", "At connect the board is switched to factory template 1 (channel 9), whose numbers cannot be edited; it stays there afterwards.", "The template buttons USER and FACTORY send no note or controller and are not drawn. Changing the template on the board breaks the assignment until the next connect.", "The board's own flashing needs a control change (controller 0, value 40) at connect, which init cannot send, so it is left out.", "Values 31 (orange) and 61 (yellow-green) follow from the documented formula and are not in the maker's table; on older units neighbouring colours look much alike."]
+}

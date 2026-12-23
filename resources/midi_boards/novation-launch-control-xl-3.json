@@ -1,0 +1,29 @@
+{
+ "id": "novation-launch-control-xl-3",
+ "maker": "Novation",
+ "model": "Launch Control XL 3",
+ "ports": ["LCXL3 1 DAW In", "LCXL3 1 DAW Out", "LCXL3 1 DA", "MIDIIN2 (LCXL3", "MIDIOUT2 (LCXL3", "LCXL3 1 (Port 2)", "LCXL3 1 MIDI 2", "LCXL3"],
+ "avoid_ports": ["MIDI In", "MIDI Out", "DIN", "MIDIIN3", "MIDIOUT3", "MIDIIN4", "MIDIOUT4"],
+ "setup": "Keep the board in DAW Mixer or DAW Control mode (MODE button).",
+ "init": ["F0 00 20 29 02 15 02 7F F7"],
+ "exit": ["F0 00 20 29 02 15 02 00 F7"],
+ "size": [9.95, 8.7],
+ "groups": [
+  {"id": "page", "kind": "button", "x": 0.1, "y": 1.42, "w": 0.48, "h": 0.5, "dx": 0.52, "cols": 2, "msg": "cc", "ch": 1, "numbers": [106, 107], "labels": ["PAGE UP", "PAGE DOWN"], "led": "light"},
+  {"id": "track", "kind": "button", "x": 0.1, "y": 2.67, "w": 0.48, "h": 0.5, "dx": 0.52, "cols": 2, "msg": "cc", "ch": 1, "numbers": [103, 102], "labels": ["TRACK LEFT", "TRACK RIGHT"], "led": "light"},
+  {"id": "transport", "kind": "button", "x": 0.1, "y": 4.03, "w": 1.0, "h": 0.5, "dy": 0.52, "rows": 2, "msg": "cc", "ch": 1, "numbers": [118, 116], "labels": ["RECORD", "PLAY"], "led": "light"},
+  {"id": "shift", "kind": "button", "x": 0.1, "y": 5.76, "w": 1.0, "h": 0.5, "msg": "cc", "ch": 7, "numbers": [63], "labels": ["SHIFT"], "fixed": true},
+  {"id": "knob", "kind": "knob", "x": 1.7, "y": 0, "w": 0.8, "h": 0.8, "dy": 1.265, "cols": 8, "rows": 3, "msg": "cc", "ch": 16, "numbers": [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36], "led": "light", "motor": true},
+  {"id": "fader", "kind": "fader", "x": 1.8, "y": 3.87, "w": 0.6, "h": 2.93, "cols": 8, "msg": "cc", "ch": 16, "numbers": [5, 6, 7, 8, 9, 10, 11, 12]},
+  {"id": "solo-arm", "kind": "button", "x": 0.1, "y": 7.38, "w": 0.95, "h": 0.5, "msg": "cc", "ch": 1, "numbers": [65], "labels": ["SOLO / ARM"], "led": "light"},
+  {"id": "mute-select", "kind": "button", "x": 0.1, "y": 8.16, "w": 0.95, "h": 0.5, "msg": "cc", "ch": 1, "numbers": [66], "labels": ["MUTE / SELECT"], "led": "light"},
+  {"id": "novation", "kind": "button", "x": 1.15, "y": 7.38, "w": 0.4, "h": 0.5, "msg": "cc", "ch": 1, "numbers": [104], "labels": ["NOVATION"]},
+  {"id": "button", "kind": "button", "x": 1.65, "y": 7.38, "w": 0.9, "h": 0.5, "dy": 0.78, "cols": 8, "rows": 2, "msg": "cc", "ch": 1, "numbers": [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52], "led": "light"}
+ ],
+ "leds": {
+  "light": {"msg": "cc", "ch": 1, "colours": "akai-novation-128", "rgb": "F0 00 20 29 02 15 01 53 {n} {r} {g} {b} F7", "rgb_max": 127}
+ },
+ "sources": ["https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launch_control_xl_3_programmer_s_reference_guide-pdf_en.pdf", "https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launch_control_xl_3-pdf-en.pdf", "Novation help pages for Launch Control XL 3 (port names, seen as search excerpts only)"],
+ "verified": "document",
+ "notes": ["The board is used in DAW mode on its DAW port; in that mode every control reports and every light can be set.", "The knobs are endless but send absolute values and take their position back on the same message; that they do so on channel 16 is read from the manual, not tried.", "The MODE button has no number and is not drawn. It must stay on DAW Mixer or DAW Control.", "Which side buttons show colours and which only white is not in the manual. Whether the Novation button has a light is unknown.", "The manual describes no flashing or pulsing.", "The colour chart in the manual is drawn with lightened colours; its order and hues match the shared table, the exact shades are not given.", "The number in the port name is the device ID; the names are listed for ID 1, others match through LCXL3. The names were confirmed only by a search excerpt of the maker's help pages."]
+}

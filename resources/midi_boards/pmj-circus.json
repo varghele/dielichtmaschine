@@ -1,0 +1,31 @@
+{
+ "id": "pmj-circus",
+ "maker": "PMJ",
+ "model": "Circus",
+ "ports": ["Circus"],
+ "avoid_ports": [],
+ "setup": "",
+ "init": [],
+ "exit": [],
+ "size": [10.45, 10.9],
+ "groups": [
+  {"id": "knob-1-left", "kind": "encoder", "x": 0.1, "y": 0.0, "w": 0.6, "h": 0.6, "cols": 5, "msg": "cc", "ch": 1, "numbers": [41, 42, 43, 44, 45], "relative": "twos"},
+  {"id": "knob-1-right", "kind": "encoder", "x": 5.65, "y": 0.0, "w": 0.6, "h": 0.6, "cols": 5, "msg": "cc", "ch": 1, "numbers": [46, 47, 48, 49, 50], "relative": "twos"},
+  {"id": "key-1-left", "kind": "button", "x": 0.0, "y": 1.1, "w": 0.8, "h": 0.8, "cols": 5, "msg": "note", "ch": 1, "numbers": [1, 2, 3, 4, 5]},
+  {"id": "key-1-right", "kind": "button", "x": 5.55, "y": 1.1, "w": 0.8, "h": 0.8, "cols": 5, "msg": "note", "ch": 1, "numbers": [6, 7, 8, 9, 10]},
+  {"id": "knob-2-left", "kind": "encoder", "x": 0.1, "y": 2.35, "w": 0.6, "h": 0.6, "cols": 5, "msg": "cc", "ch": 1, "numbers": [51, 52, 53, 54, 55], "relative": "twos"},
+  {"id": "knob-2-right", "kind": "encoder", "x": 5.65, "y": 2.35, "w": 0.6, "h": 0.6, "cols": 5, "msg": "cc", "ch": 1, "numbers": [56, 58, 59, 60, 61], "relative": "twos"},
+  {"id": "key-2-left", "kind": "button", "x": 0.0, "y": 3.45, "w": 0.8, "h": 0.8, "cols": 5, "msg": "note", "ch": 1, "numbers": [11, 12, 13, 14, 15]},
+  {"id": "key-2-right", "kind": "button", "x": 5.55, "y": 3.45, "w": 0.8, "h": 0.8, "cols": 5, "msg": "note", "ch": 1, "numbers": [16, 17, 18, 19, 20]},
+  {"id": "fader-left", "kind": "fader", "x": 0.05, "y": 4.8, "w": 0.7, "h": 3.8, "cols": 5, "msg": "cc", "ch": 1, "numbers": [62, 63, 64, 65, 66]},
+  {"id": "fader-right", "kind": "fader", "x": 5.6, "y": 4.8, "w": 0.7, "h": 3.8, "cols": 5, "msg": "cc", "ch": 1, "numbers": [67, 68, 69, 70, 71]},
+  {"id": "key-3-left", "kind": "button", "x": 0.0, "y": 9.0, "w": 0.8, "h": 0.8, "cols": 5, "msg": "note", "ch": 1, "numbers": [21, 22, 23, 24, 25]},
+  {"id": "key-3-right", "kind": "button", "x": 5.55, "y": 9.0, "w": 0.8, "h": 0.8, "cols": 5, "msg": "note", "ch": 1, "numbers": [26, 27, 28, 29, 30]},
+  {"id": "key-4-left", "kind": "button", "x": 0.0, "y": 10.0, "w": 0.8, "h": 0.8, "cols": 5, "msg": "note", "ch": 1, "numbers": [31, 32, 33, 34, 35]},
+  {"id": "key-4-right", "kind": "button", "x": 5.55, "y": 10.0, "w": 0.8, "h": 0.8, "cols": 5, "msg": "note", "ch": 1, "numbers": [36, 37, 38, 39, 40]}
+ ],
+ "leds": {},
+ "sources": ["https://pmjcontroller.es/producto/circus-wing-midi-para-ma3/", "https://github.com/shanteacontrols/OpenDeck/wiki/Configurable-features", "QLC+ 5.3.1 input profile PMJ-Circus"],
+ "verified": "profile",
+ "notes": ["The layout is taken from the maker's photos, which are at an angle; the distances are estimated.", "How the encoders count is not documented. The maker says the board is configured with OpenDeck; its 7Fh01h mode (1 and 127) is assumed. To be checked on the board.", "The keys have amber lights and the maker sells software with feedback for them, but no message for them is documented, so they are not described.", "All numbers can be changed in the configurator; these are the ones of the QLC+ profile.", "The port name is not documented; the model name is assumed."]
+}

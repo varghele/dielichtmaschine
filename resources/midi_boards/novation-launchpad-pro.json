@@ -1,0 +1,24 @@
+{
+ "id": "novation-launchpad-pro",
+ "maker": "Novation",
+ "model": "Launchpad Pro",
+ "ports": ["Launchpad Pro (Standalone Port)", "Launchpad Pro Standalone Port", "MIDIIN2 (Launchpad Pro)", "MIDIOUT2 (Launchpad Pro)", "Launchpad Pro MIDI 2", "Launchpad Pro"],
+ "avoid_ports": ["Live Port", "MIDI Port", "Launchpad Pro MIDI 1", "Launchpad Pro MIDI 3", "MIDIIN3", "MIDIOUT3", "MK3", "LPPro"],
+ "setup": "The MIDI channel of the Programmer layout must be 1 (Setup page).",
+ "init": ["F0 00 20 29 02 10 21 01 F7", "F0 00 20 29 02 10 2C 03 F7"],
+ "exit": ["F0 00 20 29 02 10 2C 00 F7"],
+ "size": [10.35, 10.15],
+ "groups": [
+  {"id": "top", "kind": "button", "x": 1.25, "y": 0.05, "w": 0.8, "h": 0.8, "cols": 8, "msg": "cc", "ch": 1, "numbers": [91, 92, 93, 94, 95, 96, 97, 98], "labels": ["UP", "DOWN", "LEFT", "RIGHT", "SESSION", "NOTE", "DEVICE", "USER"], "led": "light"},
+  {"id": "left", "kind": "button", "x": 0.05, "y": 1.15, "w": 0.8, "h": 0.8, "rows": 8, "msg": "cc", "ch": 1, "numbers": [80, 70, 60, 50, 40, 30, 20, 10], "labels": ["SHIFT", "CLICK", "UNDO", "DELETE", "QUANTISE", "DUPLICATE", "DOUBLE", "RECORD"], "led": "light"},
+  {"id": "pad", "kind": "pad", "x": 1.2, "y": 1.1, "w": 0.9, "h": 0.9, "cols": 8, "rows": 8, "msg": "note", "ch": 1, "numbers": [81, 82, 83, 84, 85, 86, 87, 88, 71, 72, 73, 74, 75, 76, 77, 78, 61, 62, 63, 64, 65, 66, 67, 68, 51, 52, 53, 54, 55, 56, 57, 58, 41, 42, 43, 44, 45, 46, 47, 48, 31, 32, 33, 34, 35, 36, 37, 38, 21, 22, 23, 24, 25, 26, 27, 28, 11, 12, 13, 14, 15, 16, 17, 18], "led": "light"},
+  {"id": "scene", "kind": "button", "x": 9.45, "y": 1.15, "w": 0.8, "h": 0.8, "rows": 8, "msg": "cc", "ch": 1, "numbers": [89, 79, 69, 59, 49, 39, 29, 19], "led": "light"},
+  {"id": "bottom", "kind": "button", "x": 1.25, "y": 9.3, "w": 0.8, "h": 0.8, "cols": 8, "msg": "cc", "ch": 1, "numbers": [1, 2, 3, 4, 5, 6, 7, 8], "labels": ["RECORD ARM", "TRACK SELECT", "MUTE", "SOLO", "VOLUME", "PAN", "SENDS", "STOP CLIP"], "led": "light"}
+ ],
+ "leds": {
+  "light": {"ch": 1, "colours": "akai-novation-128", "rgb": "F0 00 20 29 02 10 0B {n} {r} {g} {b} F7", "rgb_max": 63}
+ },
+ "sources": ["https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launchpad%20Pro%20Programmers%20Reference%20Guide%201.01.pdf", "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/novation/downloads/10594/launchpad-pro-user-guide-en.pdf", "QLC+ input profile Novation-LaunchpadPro (button names)"],
+ "verified": "document",
+ "notes": ["In the Programmer layout flashing and pulsing go by SysEx only (F0 00 20 29 02 10 23 or 28, n, colour, F7), which the format cannot say.", "Free RGB colours go by SysEx with 0 to 63 per colour.", "The SETUP button (top left) sends no documented MIDI message and is not drawn.", "Port names: Standalone Port is from the user guide (Mac); the names with 2 for Windows and Linux are derived from the documented order of the ports.", "On exit the board goes to the Note layout; which layout was active before is not known."]
+}

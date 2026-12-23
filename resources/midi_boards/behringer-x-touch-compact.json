@@ -1,0 +1,31 @@
+{
+ "id": "behringer-x-touch-compact",
+ "maker": "Behringer",
+ "model": "X-Touch Compact",
+ "ports": ["X-TOUCH COMPACT"],
+ "avoid_ports": [],
+ "setup": "Switch to Mackie Control mode: hold the MC key (bottom left) while switching the board on, until the MC light stays on.",
+ "init": [],
+ "exit": [],
+ "size": [11.08, 8.04],
+ "groups": [
+  {"id": "encoder", "kind": "encoder", "x": 0.0, "y": 0.0, "w": 0.777, "h": 0.777, "dx": 1.0, "cols": 8, "msg": "cc", "ch": 1, "numbers": [16, 17, 18, 19, 20, 21, 22, 23], "relative": "sign", "labels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
+  {"id": "push", "kind": "button", "x": 0.054, "y": 0.804, "w": 0.67, "h": 0.161, "dx": 1.0, "cols": 8, "msg": "note", "ch": 1, "numbers": [32, 33, 34, 35, 36, 37, 38, 39]},
+  {"id": "solo", "kind": "button", "x": 0.027, "y": 1.126, "w": 0.724, "h": 0.402, "dx": 1.0, "cols": 8, "msg": "note", "ch": 1, "numbers": [8, 9, 10, 11, 12, 13, 14, 15], "labels": ["SOLO", "SOLO", "SOLO", "SOLO", "SOLO", "SOLO", "SOLO", "SOLO"], "led": "key"},
+  {"id": "mute", "kind": "button", "x": 0.027, "y": 1.702, "w": 0.724, "h": 0.402, "dx": 1.0, "cols": 8, "msg": "note", "ch": 1, "numbers": [16, 17, 18, 19, 20, 21, 22, 23], "labels": ["MUTE", "MUTE", "MUTE", "MUTE", "MUTE", "MUTE", "MUTE", "MUTE"], "led": "key"},
+  {"id": "select", "kind": "button", "x": 0.027, "y": 2.279, "w": 0.724, "h": 0.402, "dx": 1.0, "cols": 8, "msg": "note", "ch": 1, "numbers": [24, 25, 26, 27, 28, 29, 30, 31], "labels": ["SELECT", "SELECT", "SELECT", "SELECT", "SELECT", "SELECT", "SELECT", "SELECT"], "led": "key"},
+  {"id": "fader", "kind": "fader", "x": 0.013, "y": 3.217, "w": 0.751, "h": 4.021, "dx": 1.0, "cols": 8, "msg": "pitch", "ch": 1, "ch_step": 1, "motor": true, "labels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
+  {"id": "main", "kind": "fader", "x": 8.137, "y": 3.217, "w": 0.751, "h": 4.021, "msg": "pitch", "ch": 9, "motor": true, "labels": ["MAIN"]},
+  {"id": "rec", "kind": "button", "x": 0.027, "y": 7.614, "w": 0.724, "h": 0.402, "dx": 1.0, "cols": 8, "msg": "note", "ch": 1, "numbers": [0, 1, 2, 3, 4, 5, 6, 7], "labels": ["REC", "REC", "REC", "REC", "REC", "REC", "REC", "REC"], "led": "key"},
+  {"id": "flip", "kind": "button", "x": 8.15, "y": 7.614, "w": 0.724, "h": 0.402, "msg": "note", "ch": 1, "numbers": [50], "labels": ["FLIP"], "led": "key"},
+  {"id": "assign", "kind": "button", "x": 9.303, "y": 0.067, "w": 0.751, "h": 0.751, "dx": 1.005, "cols": 2, "dy": 1.135, "rows": 3, "msg": "note", "ch": 1, "numbers": [40, 41, 42, 43, 44, 45], "labels": ["9 TRACK", "10 SEND", "11 PAN", "12 PLUG-IN", "13 EQ", "14 INSTR"]},
+  {"id": "transport", "kind": "button", "x": 9.316, "y": 5.107, "w": 0.724, "h": 0.402, "dx": 1.005, "cols": 2, "dy": 0.804, "rows": 3, "msg": "note", "ch": 1, "numbers": [91, 92, 86, 95, 93, 94], "labels": ["REW", "FF", "LOOP", "REC", "STOP", "PLAY"], "led": "key"},
+  {"id": "layer", "kind": "button", "x": 9.316, "y": 7.614, "w": 0.724, "h": 0.402, "dx": 1.005, "cols": 2, "msg": "note", "ch": 1, "numbers": [84, 85], "labels": ["LAYER A", "LAYER B"], "led": "key"}
+ ],
+ "leds": {
+  "key": {"colours": [["#ffa030", 127]], "blink": [["#ffa030", 1]]}
+ },
+ "sources": ["X-TOUCH COMPACT quick start guide, MIDI map and RX MIDI data: https://www.lensrentals.com/product-assets/b69d6105-3ec0-4715-81b0-a3e6640edc5e/X-TOUCH-COMPACT_QSG_WW.pdf", "Mackie Control key numbers: https://github.com/Ardour/ardour/blob/master/libs/surfaces/mackie/device_info.cc"],
+ "verified": "profile",
+ "notes": ["The maker's map names the Mackie function of every control; the numbers of these functions come from the Mackie Control key table.", "Mackie mode instead of standard mode: in standard mode the lights have other numbers than the keys (keys 16 to 54, lights 0 to 38).", "Light rings: CC 48 to 55 in Mackie mode, not switched.", "Encoders 9 to 14 only work as keys in this mode; turning 15 and 16 sends bank and channel keys and is not drawn.", "The narrow keys under the encoders stand for pushing the encoder.", "Light values 127 (on) and 1 (blinking) are those of the X-Touch Mini and X-Touch in Mackie mode, not tried here."]
+}

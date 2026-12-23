@@ -1,0 +1,27 @@
+{
+ "id": "akai-apc-mini-mk2",
+ "maker": "AKAI Professional",
+ "model": "APC mini mk2",
+ "ports": ["APC mini mk2 Contr", "APC mini mk2"],
+ "avoid_ports": ["APC mini mk2 Notes"],
+ "setup": "",
+ "init": [],
+ "exit": [],
+ "positions": {"ask": "F0 47 7F 4F 60 00 04 00 01 00 00 F7", "answer": "F0 47 7F 4F 61 00 04", "controls": "fader"},
+ "size": [9.0, 8.5],
+ "groups": [
+  {"id": "pad", "kind": "pad", "x": 0, "y": 0, "w": 0.92, "h": 0.52, "dy": 0.6, "cols": 8, "rows": 8, "msg": "note", "ch": 1, "numbers": [56, 57, 58, 59, 60, 61, 62, 63, 48, 49, 50, 51, 52, 53, 54, 55, 40, 41, 42, 43, 44, 45, 46, 47, 32, 33, 34, 35, 36, 37, 38, 39, 24, 25, 26, 27, 28, 29, 30, 31, 16, 17, 18, 19, 20, 21, 22, 23, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7], "led": "pad"},
+  {"id": "scene", "kind": "button", "x": 8.1, "y": 0.05, "w": 0.8, "h": 0.42, "dy": 0.6, "rows": 8, "msg": "note", "ch": 1, "numbers": [112, 113, 114, 115, 116, 117, 118, 119], "labels": ["CLIP STOP", "SOLO", "MUTE", "REC ARM", "SELECT", "DRUM", "NOTE", "STOP ALL CLIPS"], "led": "scene"},
+  {"id": "track", "kind": "button", "x": 0.05, "y": 4.95, "w": 0.8, "h": 0.45, "cols": 8, "msg": "note", "ch": 1, "numbers": [100, 101, 102, 103, 104, 105, 106, 107], "labels": ["VOLUME", "PAN", "SEND", "DEVICE", "UP", "DOWN", "LEFT", "RIGHT"], "led": "track"},
+  {"id": "shift", "kind": "button", "x": 8.1, "y": 4.95, "w": 0.8, "h": 0.45, "msg": "note", "ch": 1, "numbers": [122], "labels": ["SHIFT"], "fixed": true},
+  {"id": "fader", "kind": "fader", "x": 0.05, "y": 5.6, "w": 0.8, "h": 2.85, "cols": 9, "msg": "cc", "ch": 1, "numbers": [48, 49, 50, 51, 52, 53, 54, 55, 56]}
+ ],
+ "leds": {
+  "pad": {"ch": 7, "colours": "akai-novation-128", "dim_ch": 1, "blink_ch": 15, "rgb": "F0 47 7F 4F 24 00 08 {n} {n} {r1} {r0} {g1} {g0} {b1} {b0} F7", "rgb_max": 255},
+  "track": {"ch": 1, "colours": [["#ff4433", 1]], "blink": [["#ff4433", 2]]},
+  "scene": {"ch": 1, "colours": [["#3ddc55", 1]], "blink": [["#3ddc55", 2]]}
+ },
+ "sources": ["https://cdn.inmusicbrands.com/akai/attachments/APC%20mini%20mk2%20-%20Communication%20Protocol%20-%20v1.0.pdf", "QLC+ 5.3.1 input profile Akai-APCMini-mk2 (fader and SHIFT numbers)", "https://support.akaipro.com/en/support/solutions/articles/69000826280-akai-pro-apc-mini-mk2-frequently-asked-questions (photo: names and order of the edge buttons)"],
+ "verified": "document",
+ "notes": ["The drawing is taller than the board: on the photo the pads are clearly wider than high and the edge buttons are small squares."]
+}

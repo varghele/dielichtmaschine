@@ -48,6 +48,8 @@ dependencies:
 
   - pip
   - pip:
+      # MIDI boards; not on conda-forge
+      - python-rtmidi>=1.5.8
       # conda-forge's `pyqt` is the Qt5 binding and its pyqt6 build lags
       # the pip wheel that requirements.txt and CI run against
       - PyQt6>=6.5

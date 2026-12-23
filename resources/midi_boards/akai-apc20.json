@@ -1,0 +1,40 @@
+{
+ "id": "akai-apc20",
+ "maker": "AKAI Professional",
+ "model": "APC20",
+ "ports": ["Akai APC20", "APC20"],
+ "avoid_ports": [],
+ "setup": "",
+ "init": ["F0 47 7F 7B 60 00 04 41 01 00 00 F7"],
+ "exit": [],
+ "size": [9.0, 11.7],
+ "groups": [
+  {"id": "clip1", "kind": "pad", "x": 0.05, "y": 0.04, "w": 0.71, "h": 0.69, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [53, 53, 53, 53, 53, 53, 53, 53], "led": "clip"},
+  {"id": "clip2", "kind": "pad", "x": 0.05, "y": 0.92, "w": 0.71, "h": 0.69, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [54, 54, 54, 54, 54, 54, 54, 54], "led": "clip"},
+  {"id": "clip3", "kind": "pad", "x": 0.05, "y": 1.8, "w": 0.71, "h": 0.69, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [55, 55, 55, 55, 55, 55, 55, 55], "led": "clip"},
+  {"id": "clip4", "kind": "pad", "x": 0.05, "y": 2.68, "w": 0.71, "h": 0.69, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [56, 56, 56, 56, 56, 56, 56, 56], "led": "clip"},
+  {"id": "clip5", "kind": "pad", "x": 0.05, "y": 3.56, "w": 0.71, "h": 0.69, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [57, 57, 57, 57, 57, 57, 57, 57], "led": "clip"},
+  {"id": "scene", "kind": "button", "x": 8.13, "y": 0.05, "w": 0.66, "h": 0.66, "dy": 0.882, "rows": 5, "msg": "note", "ch": 1, "numbers": [82, 83, 84, 85, 86], "labels": ["SCENE LAUNCH 1", "SCENE LAUNCH 2", "SCENE LAUNCH 3", "SCENE LAUNCH 4", "SCENE LAUNCH 5"], "led": "scene"},
+  {"id": "clipstop", "kind": "button", "x": 0.07, "y": 4.68, "w": 0.66, "h": 0.66, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [52, 52, 52, 52, 52, 52, 52, 52], "labels": ["CLIP STOP 1", "CLIP STOP 2", "CLIP STOP 3", "CLIP STOP 4", "CLIP STOP 5", "CLIP STOP 6", "CLIP STOP 7", "CLIP STOP 8"], "led": "clipstop"},
+  {"id": "shift", "kind": "button", "x": 8.13, "y": 4.68, "w": 0.66, "h": 0.66, "msg": "note", "ch": 1, "numbers": [81], "labels": ["SHIFT"]},
+  {"id": "select", "kind": "button", "x": 0.07, "y": 5.89, "w": 0.66, "h": 0.61, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [51, 51, 51, 51, 51, 51, 51, 51], "labels": ["PLAY", "STOP", "REC", "MIDI OVERDUB", "LEFT", "RIGHT", "UP", "DOWN"], "led": "on"},
+  {"id": "master", "kind": "button", "x": 8.13, "y": 5.89, "w": 0.66, "h": 0.61, "msg": "note", "ch": 1, "numbers": [80], "labels": ["NOTE MODE / MASTER"], "led": "on"},
+  {"id": "activator", "kind": "button", "x": 0.07, "y": 7.04, "w": 0.66, "h": 0.33, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [50, 50, 50, 50, 50, 50, 50, 50], "labels": ["ACTIVATOR 1", "ACTIVATOR 2", "ACTIVATOR 3", "ACTIVATOR 4", "ACTIVATOR 5", "ACTIVATOR 6", "ACTIVATOR 7", "ACTIVATOR 8"], "led": "on"},
+  {"id": "solo", "kind": "button", "x": 0.07, "y": 7.64, "w": 0.66, "h": 0.33, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [49, 49, 49, 49, 49, 49, 49, 49], "labels": ["SOLO/CUE 1", "SOLO/CUE 2", "SOLO/CUE 3", "SOLO/CUE 4", "SOLO/CUE 5", "SOLO/CUE 6", "SOLO/CUE 7", "SOLO/CUE 8"], "led": "solo"},
+  {"id": "arm", "kind": "button", "x": 0.07, "y": 8.23, "w": 0.66, "h": 0.33, "dx": 1.005, "cols": 8, "msg": "note", "ch": 1, "ch_step": 1, "numbers": [48, 48, 48, 48, 48, 48, 48, 48], "labels": ["RECORD ARM 1", "RECORD ARM 2", "RECORD ARM 3", "RECORD ARM 4", "RECORD ARM 5", "RECORD ARM 6", "RECORD ARM 7", "RECORD ARM 8"], "led": "arm"},
+  {"id": "cue", "kind": "encoder", "x": 8.06, "y": 7.38, "w": 0.8, "h": 0.8, "msg": "cc", "ch": 1, "numbers": [47], "labels": ["CUE LEVEL"], "relative": "twos"},
+  {"id": "fader", "kind": "fader", "x": 0.07, "y": 9.22, "w": 0.66, "h": 2.36, "dx": 1.005, "cols": 8, "msg": "cc", "ch": 1, "ch_step": 1, "numbers": [7, 7, 7, 7, 7, 7, 7, 7], "labels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
+  {"id": "masterfader", "kind": "fader", "x": 8.13, "y": 9.22, "w": 0.66, "h": 2.36, "msg": "cc", "ch": 1, "numbers": [14], "labels": ["MASTER"]}
+ ],
+ "leds": {
+  "clip": {"colours": [["#00ff00", 1], ["#ff0000", 3], ["#ffc800", 5]], "blink": [["#00ff00", 2], ["#ff0000", 4], ["#ffc800", 6]]},
+  "scene": {"colours": [["#3ddc55", 1]], "blink": [["#3ddc55", 2]]},
+  "clipstop": {"colours": [["#3ddc55", 1]], "blink": [["#3ddc55", 2]]},
+  "on": {"colours": [["#3ddc55", 1]]},
+  "solo": {"colours": [["#3060ff", 1]]},
+  "arm": {"colours": [["#ff3030", 1]]}
+ },
+ "sources": ["https://github.com/gluon/AbletonLive12_MIDIRemoteScripts (APC20, _APC)", "QLC+ input profile Akai-APC20", "https://virtualdj.com/manuals/hardware/akai/apc20/controls.html (photo of the front)", "https://cdn.inmusicbrands.com/akai/apc40/APC40_Communications_Protocol_rev_1.pdf_1db97c1fdba23bacf47df0f9bf64e913.pdf (the sister board; same numbers)"],
+ "verified": "profile",
+ "notes": ["No protocol document of the APC20 was found. The numbers agree in the Ableton script and the QLC+ profile; the light values are those of the APC40, which the Ableton script shares between both boards.", "The start message (Ableton mode) is the one the Ableton script sends. How to go back is not documented, so there is no exit message: unplug the board to reset it.", "The colours of the one-colour lights are taken from the photo where lit there; CLIP STOP, SCENE LAUNCH and the track selection are shown green without proof.", "The footswitch (CC 64) is not drawn."]
+}

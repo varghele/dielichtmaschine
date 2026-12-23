@@ -1,0 +1,20 @@
+{
+ "id": "m-vave-smc-pad",
+ "maker": "M-VAVE",
+ "model": "SMC-PAD",
+ "ports": ["SMC-PAD"],
+ "avoid_ports": ["SMC-PAD Pocket", "SMC-PAD-Bt-Daw", "MIDIIN3 (SMC-PAD", "MIDIOUT3 (SMC-PAD"],
+ "setup": "Select preset 1 (SHIFT and pad 1), pad bank A and the first knob bank.",
+ "init": [],
+ "exit": [],
+ "size": [6.32, 3.97],
+ "groups": [
+  {"id": "knob", "kind": "knob", "x": 0.0, "y": 0.16, "w": 0.53, "h": 0.53, "dx": 0.914, "dy": 1.005, "cols": 2, "rows": 4, "msg": "cc", "ch": 1, "numbers": [36, 37, 34, 35, 32, 33, 30, 31], "labels": ["7", "8", "5", "6", "3", "4", "1", "2"]},
+  {"id": "pad", "kind": "pad", "x": 1.73, "y": 0.0, "w": 0.86, "h": 0.86, "dx": 1.0, "dy": 1.005, "cols": 4, "rows": 4, "msg": "note", "ch": 10, "numbers": [48, 49, 50, 51, 44, 45, 46, 47, 40, 41, 42, 43, 36, 37, 38, 39], "labels": ["PAD13", "PAD14", "PAD15", "PAD16", "PAD9", "PAD10", "PAD11", "PAD12", "PAD5", "PAD6", "PAD7", "PAD8", "PAD1", "PAD2", "PAD3", "PAD4"]},
+  {"id": "button", "kind": "button", "x": 5.86, "y": 1.2, "w": 0.36, "h": 0.29, "dy": 0.396, "rows": 5, "msg": "cc", "ch": 1, "numbers": [25, 26, 27, 28, 29], "labels": ["<", ">", "PLAY", "STOP", "RECORD"]}
+ ],
+ "leds": {},
+ "sources": ["https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMC-PAD_ZE.pdf", "https://www.m-vave.com/images/productInfo/smc-pad-1.webp", "QLC+ 5.3.1 input profile M-VAVE-SMC-PAD"],
+ "verified": "profile",
+ "notes": ["The numbers are those of pad bank A and the first knob bank in the QLC+ profile. Pad bank B sends the notes 52 to 67 and is not described; the numbers of the second knob bank are unknown.", "The knobs are endless encoders by the manual; the QLC+ profile treats them as knobs with a value of their own.", "Which preset the QLC+ profile was made with is not stated; preset 1 is assumed. Preset 2 (DAW) sends Mackie Control messages.", "No documentation of the pad lights was found; users asked for it without an answer. They are not described.", "The port names are not in the manual. On Windows the board has several ports, of which the third is for DAWs (user report).", "BT, PAD BANK, KNOB BANK, SHIFT and NOTE REPEAT are not drawn: no message of theirs is known."]
+}

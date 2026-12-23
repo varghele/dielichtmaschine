@@ -1,0 +1,22 @@
+{
+ "id": "novation-launchpad",
+ "maker": "Novation",
+ "model": "Launchpad / Launchpad S / Launchpad Mini (mk1, mk2)",
+ "ports": ["Launchpad S", "Launchpad Mini", "Launchpad"],
+ "avoid_ports": ["Launchpad MK2", "MK3", "Launchpad Pro", "Launchpad X", "LPX", "LPMini", "LPPro"],
+ "setup": "",
+ "init": [],
+ "exit": [],
+ "size": [8.9, 8.9],
+ "groups": [
+  {"id": "top", "kind": "button", "x": 0.05, "y": 0.05, "w": 0.8, "h": 0.8, "cols": 8, "msg": "cc", "ch": 1, "numbers": [104, 105, 106, 107, 108, 109, 110, 111], "labels": ["UP", "DOWN", "LEFT", "RIGHT", "SESSION", "USER 1", "USER 2", "MIXER"], "led": "light"},
+  {"id": "pad", "kind": "pad", "x": 0, "y": 1, "w": 0.9, "h": 0.9, "cols": 8, "rows": 8, "msg": "note", "ch": 1, "numbers": [0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 20, 21, 22, 23, 32, 33, 34, 35, 36, 37, 38, 39, 48, 49, 50, 51, 52, 53, 54, 55, 64, 65, 66, 67, 68, 69, 70, 71, 80, 81, 82, 83, 84, 85, 86, 87, 96, 97, 98, 99, 100, 101, 102, 103, 112, 113, 114, 115, 116, 117, 118, 119], "led": "light"},
+  {"id": "scene", "kind": "button", "x": 8.05, "y": 1.05, "w": 0.8, "h": 0.8, "rows": 8, "msg": "note", "ch": 1, "numbers": [8, 24, 40, 56, 72, 88, 104, 120], "led": "light"}
+ ],
+ "leds": {
+  "light": {"off": 12, "colours": [["#ff0000", 15], ["#ff5500", 31], ["#ffaa00", 63], ["#ffff00", 62], ["#aaff00", 61], ["#00ff00", 60]], "dim": [["#550000", 13], ["#553800", 29], ["#005500", 28]]}
+ },
+ "sources": ["https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launchpad-programmers-reference.pdf", "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/novation/downloads/4700/launchpad-s-prm.pdf", "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/novation/downloads/6959/launchpad-mini-gsg-en_0.pdf", "QLC+ input profile Novation-Launchpad (names of the top row)"],
+ "verified": "document",
+ "notes": ["The board's own flashing needs a control change (controller 0, value 40) at connect, which init cannot send, so it is left out.", "Values 31 (orange) and 61 (yellow-green) follow from the documented formula and are not in the maker's table; on older units neighbouring colours look much alike.", "No MIDI document of the Launchpad Mini (mk1, mk2) was found; that it uses the same messages as the Launchpad S is an assumption.", "Printed names of the top row are those of the Launchpad; other models can be printed differently.", "The numbers need the X-Y layout, which is the state after power on. A program that switched to the drum layout leaves other numbers."]
+}

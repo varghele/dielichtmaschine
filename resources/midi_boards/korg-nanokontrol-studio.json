@@ -1,0 +1,29 @@
+{
+ "id": "korg-nanokontrol-studio",
+ "maker": "KORG",
+ "model": "nanoKONTROL Studio",
+ "ports": ["nanoKONTROL Studio"],
+ "avoid_ports": [],
+ "setup": "Hold Scene and Cycle while switching on (assignable mode) and select scene 1. For lights that follow the app, set LED Mode of scene 1 to External in the KORG KONTROL Editor.",
+ "init": [],
+ "exit": [],
+ "size": [12.86, 6.51],
+ "groups": [
+  {"id": "mute", "kind": "button", "x": 3.86, "y": 0.0, "w": 0.63, "h": 0.34, "dx": 1.176, "cols": 8, "msg": "cc", "ch": 1, "numbers": [21, 22, 23, 24, 25, 26, 27, 28], "labels": ["Mute", "Mute", "Mute", "Mute", "Mute", "Mute", "Mute", "Mute"], "led": "button"},
+  {"id": "solo", "kind": "button", "x": 3.86, "y": 0.55, "w": 0.63, "h": 0.34, "dx": 1.176, "cols": 8, "msg": "cc", "ch": 1, "numbers": [29, 30, 31, 33, 34, 35, 36, 37], "labels": ["Solo", "Solo", "Solo", "Solo", "Solo", "Solo", "Solo", "Solo"], "led": "button"},
+  {"id": "rec", "kind": "button", "x": 3.86, "y": 1.1, "w": 0.63, "h": 0.34, "dx": 1.176, "cols": 8, "msg": "cc", "ch": 1, "numbers": [38, 39, 40, 41, 42, 43, 44, 45], "labels": ["Rec", "Rec", "Rec", "Rec", "Rec", "Rec", "Rec", "Rec"], "led": "button"},
+  {"id": "select", "kind": "button", "x": 3.86, "y": 1.66, "w": 0.63, "h": 0.34, "dx": 1.176, "cols": 8, "msg": "cc", "ch": 1, "numbers": [46, 47, 48, 49, 50, 51, 52, 53], "labels": ["Select", "Select", "Select", "Select", "Select", "Select", "Select", "Select"], "led": "button"},
+  {"id": "knob", "kind": "knob", "x": 3.82, "y": 2.44, "w": 0.71, "h": 0.71, "dx": 1.176, "cols": 8, "msg": "cc", "ch": 1, "numbers": [13, 14, 15, 16, 17, 18, 19, 20]},
+  {"id": "slider", "kind": "fader", "x": 3.84, "y": 3.68, "w": 0.67, "h": 2.73, "dx": 1.176, "cols": 8, "msg": "cc", "ch": 1, "numbers": [2, 3, 4, 5, 6, 8, 9, 12]},
+  {"id": "upper", "kind": "button", "x": 0.01, "y": 1.66, "w": 0.63, "h": 0.34, "dx": 0.855, "cols": 4, "msg": "cc", "ch": 1, "numbers": [54, 55, 56, 57], "labels": ["Cycle", "Marker Set", "Marker <", "Marker >"], "led": "button"},
+  {"id": "middle", "kind": "button", "x": 0.01, "y": 2.21, "w": 0.63, "h": 0.34, "dx": 0.855, "cols": 4, "msg": "cc", "ch": 1, "numbers": [58, 59, 60, 61], "labels": ["REW", "FF", "Track <", "Track >"], "led": "button"},
+  {"id": "transport", "kind": "button", "x": 0.0, "y": 2.74, "w": 0.65, "h": 0.65, "dx": 0.855, "cols": 4, "msg": "cc", "ch": 1, "numbers": [62, 63, 80, 81], "labels": ["Return to zero", "Stop", "Play", "Rec"], "led": "button"},
+  {"id": "jog", "kind": "knob", "x": 0.39, "y": 3.91, "w": 2.44, "h": 2.44, "msg": "cc", "ch": 1, "numbers": [86], "labels": ["Jog wheel"]}
+ ],
+ "leds": {
+  "button": {"colours": [["#ffffff", 127]]}
+ },
+ "sources": ["https://www.korg.com/us/support/download/manual/0/552/5670/", "https://www.korg.com/us/support/download/manual/0/552/2912/", "QLC+ 5.3.1 input profile KORG-nanoKONTROLStudio", "https://github.com/ylorant/node-korg-nanokontrol-studio", "https://github.com/kayateia/nanoKONTROLStudio", "https://www.kvraudio.com/forum/viewtopic.php?p=8574601"],
+ "verified": "profile",
+ "notes": ["The numbers are those of scene 1; KORG's documents do not list the factory numbers. Scenes 2 to 5 send the same numbers on MIDI channels 2 to 5 (QLC+ profile) and are not described.", "The lights are switched on the message of their button when LED Mode is External (owner's manual). KORG documents no single message for this setting, only the whole scene.", "All lights go out when another scene is selected.", "The jog wheel sends a continuous value from 0 to 127 by default (user reports), so it is described as a knob. The editor can also set it to relative values on other numbers.", "KORG also documents a native mode (F0 42 40 00 01 37 02 00 00 00 01 F7) with other numbers on channel 16 and a relative jog wheel (CC 110, 1 to 7 and 65 to 71). KORG does not say how the lights are switched there, so it is not used.", "The colour of the lights (white) is from a dealer's description, and that every button has one is not confirmed.", "The Scene button is not drawn: it sends no channel message."]
+}

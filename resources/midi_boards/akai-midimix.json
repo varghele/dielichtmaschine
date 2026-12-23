@@ -1,0 +1,26 @@
+{
+ "id": "akai-midimix",
+ "maker": "AKAI Professional",
+ "model": "MIDImix",
+ "ports": ["MIDI Mix", "MIDImix"],
+ "avoid_ports": [],
+ "setup": "Use the factory assignment of the board (the MIDImix Editor can change every number).",
+ "init": [],
+ "exit": [],
+ "size": [8.9, 7.2],
+ "groups": [
+  {"id": "knob", "kind": "knob", "x": 0.06, "y": 0.05, "w": 0.71, "h": 0.71, "dx": 1.0, "dy": 1.272, "cols": 8, "rows": 3, "msg": "cc", "ch": 1, "numbers": [16, 20, 24, 28, 46, 50, 54, 58, 17, 21, 25, 29, 47, 51, 55, 59, 18, 22, 26, 30, 48, 52, 56, 60]},
+  {"id": "mute", "kind": "button", "x": 0.19, "y": 3.9, "w": 0.46, "h": 0.28, "dx": 1.0, "cols": 8, "msg": "note", "ch": 1, "numbers": [1, 4, 7, 10, 13, 16, 19, 22], "labels": ["MUTE 1", "MUTE 2", "MUTE 3", "MUTE 4", "MUTE 5", "MUTE 6", "MUTE 7", "MUTE 8"], "led": "mute"},
+  {"id": "arm", "kind": "button", "x": 0.19, "y": 4.56, "w": 0.46, "h": 0.28, "dx": 1.0, "cols": 8, "msg": "note", "ch": 1, "numbers": [3, 6, 9, 12, 15, 18, 21, 24], "labels": ["REC ARM 1", "REC ARM 2", "REC ARM 3", "REC ARM 4", "REC ARM 5", "REC ARM 6", "REC ARM 7", "REC ARM 8"], "led": "arm"},
+  {"id": "bank", "kind": "button", "x": 8.16, "y": 1.57, "w": 0.48, "h": 0.28, "dy": 1.266, "rows": 2, "msg": "note", "ch": 1, "numbers": [25, 26], "labels": ["BANK LEFT", "BANK RIGHT"], "led": "mute"},
+  {"id": "solo", "kind": "button", "x": 8.16, "y": 3.9, "w": 0.48, "h": 0.28, "msg": "note", "ch": 1, "numbers": [27], "labels": ["SOLO"], "fixed": true},
+  {"id": "fader", "kind": "fader", "x": 0.05, "y": 5.15, "w": 0.73, "h": 1.92, "dx": 0.999, "cols": 9, "msg": "cc", "ch": 1, "numbers": [19, 23, 27, 31, 49, 53, 57, 61, 62], "labels": ["1", "2", "3", "4", "5", "6", "7", "8", "MASTER"]}
+ ],
+ "leds": {
+  "mute": {"colours": [["#ff8c1a", 127]]},
+  "arm": {"colours": [["#ff3030", 127]]}
+ },
+ "sources": ["https://github.com/gluon/AbletonLive12_MIDIRemoteScripts (MIDI_Mix)", "https://wiki.zynthian.org/index.php/Akai_MIDI_MIX (photo of the front, SOLO key)", "https://www.soundonsound.com/reviews/akai-midimix"],
+ "verified": "profile",
+ "notes": ["No MIDI document of the MIDImix was found; the numbers rest on the Ableton script alone.", "While SOLO is held the MUTE buttons send other notes (2, 5, 8 to 23); that second layer is not described here.", "SEND ALL has no known message of its own (it makes the board send all its values) and is not drawn.", "The lights of BANK LEFT and BANK RIGHT are orange in the photo; the Ableton script gives them the same light values as MUTE."]
+}

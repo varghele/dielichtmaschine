@@ -18,6 +18,10 @@ pygame>=2.5.0
 # DMX USB device detection
 pyserial>=3.5
 
+# MIDI boards on the Live tab. The app runs without it. No wheel yet for
+# Python 3.13 and later: building it on Linux needs libasound2-dev.
+python-rtmidi>=1.5.8
+
 # GDTF fixture definitions (DIN SPEC 15800), see docs/gdtf-integration-plan.md
 pygdtf>=1.4.5
 # GDTF Share account password in the OS credential store (Phase 4);

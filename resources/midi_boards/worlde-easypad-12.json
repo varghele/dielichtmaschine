@@ -1,0 +1,21 @@
+{
+ "id": "worlde-easypad-12",
+ "maker": "Worlde",
+ "model": "Easypad.12",
+ "ports": ["EASYPAD", "WORLDE"],
+ "avoid_ports": [],
+ "setup": "Select bank 1 with the BANK button.",
+ "init": [],
+ "exit": [],
+ "size": [8.49, 2.3],
+ "groups": [
+  {"id": "pad", "kind": "pad", "x": 2.59, "y": 0.0, "w": 0.8, "h": 0.8, "dx": 1.0, "dy": 1.0, "cols": 6, "rows": 2, "msg": "note", "ch": 10, "numbers": [39, 48, 45, 43, 51, 49, 36, 38, 40, 42, 44, 46], "labels": ["Pad 1", "Pad 2", "Pad 3", "Pad 4", "Pad 5", "Pad 6", "Pad 7", "Pad 8", "Pad 9", "Pad 10", "Pad 11", "Pad 12"]},
+  {"id": "slider", "kind": "fader", "x": 1.87, "y": 0.18, "w": 0.39, "h": 1.48, "msg": "cc", "ch": 10, "numbers": [9], "labels": ["X / Y"]},
+  {"id": "transport", "kind": "button", "x": 0.0, "y": 1.1, "w": 0.38, "h": 0.21, "dx": 0.588, "dy": 0.407, "cols": 3, "rows": 2, "msg": "cc", "ch": 10, "numbers": [49, 47, 48, 44, 46, 45], "labels": ["LOOP", "REW", "FF", "REC", "STOP", "PLAY"]},
+  {"id": "assign", "kind": "button", "x": 1.26, "y": 1.99, "w": 0.38, "h": 0.21, "dx": 0.558, "cols": 2, "msg": "note", "ch": 10, "numbers": [1, 2], "labels": ["Left", "Right"]}
+ ],
+ "leds": {},
+ "sources": ["https://www.worlde.com.cn/static/upload/file/20210318/1616046372726992.pdf", "QLC+ 5.3.1 input profile Worlde-Easypad.12"],
+ "verified": "profile",
+ "notes": ["The numbers are those of bank 1 in the QLC+ profile; banks 2 to 4 are not described.", "The two assignable buttons: the QLC+ profile has notes 1 and 2, the maker's manual names CC 1 (left) and CC 64 (right) as the default. To be checked on the board.", "The manual gives the port name WORLDE, which other Worlde boards use too, so the port does not tell the models apart.", "The pads are lit, but no way to switch the lights from the computer is documented.", "BANK is not drawn: no message of its own is known."]
+}

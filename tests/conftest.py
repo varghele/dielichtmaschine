@@ -135,6 +135,18 @@ def _flush_deferred_deletes():
 
 
 # ---------------------------------------------------------------------------
+# No MIDI board that happens to be plugged in: a test that wants one puts
+# tests/midi_fakes.FakePorts here.
+# ---------------------------------------------------------------------------
+@pytest.fixture(autouse=True)
+def _no_real_midi(monkeypatch):
+    from utils.midi import ports
+    monkeypatch.setattr(ports, "real_system_ports", ports.system_ports,
+                        raising=False)
+    monkeypatch.setattr(ports, "system_ports", lambda: None)
+
+
+# ---------------------------------------------------------------------------
 # Sample data model fixtures
 # ---------------------------------------------------------------------------
 @pytest.fixture

@@ -1,0 +1,28 @@
+{
+ "id": "korg-nanokontrol2",
+ "maker": "KORG",
+ "model": "nanoKONTROL2",
+ "ports": ["nanoKONTROL2"],
+ "avoid_ports": [],
+ "setup": "",
+ "init": ["F0 42 40 00 01 13 00 00 00 01 F7"],
+ "exit": ["F0 42 40 00 01 13 00 00 00 00 F7"],
+ "size": [15.36, 3.47],
+ "groups": [
+  {"id": "knob", "kind": "knob", "x": 4.82, "y": 0.0, "w": 0.74, "h": 0.74, "dx": 1.385, "cols": 8, "msg": "cc", "ch": 16, "numbers": [16, 17, 18, 19, 20, 21, 22, 23]},
+  {"id": "slider", "kind": "fader", "x": 4.95, "y": 0.8, "w": 0.48, "h": 2.57, "dx": 1.385, "cols": 8, "msg": "cc", "ch": 16, "numbers": [0, 1, 2, 3, 4, 5, 6, 7]},
+  {"id": "solo", "kind": "button", "x": 4.32, "y": 1.22, "w": 0.43, "h": 0.43, "dx": 1.385, "cols": 8, "msg": "cc", "ch": 16, "numbers": [32, 33, 34, 35, 36, 37, 38, 39], "labels": ["S", "S", "S", "S", "S", "S", "S", "S"], "led": "button"},
+  {"id": "mute", "kind": "button", "x": 4.32, "y": 2.0, "w": 0.43, "h": 0.43, "dx": 1.385, "cols": 8, "msg": "cc", "ch": 16, "numbers": [48, 49, 50, 51, 52, 53, 54, 55], "labels": ["M", "M", "M", "M", "M", "M", "M", "M"], "led": "button"},
+  {"id": "rec", "kind": "button", "x": 4.32, "y": 2.76, "w": 0.43, "h": 0.43, "dx": 1.385, "cols": 8, "msg": "cc", "ch": 16, "numbers": [64, 65, 66, 67, 68, 69, 70, 71], "labels": ["R", "R", "R", "R", "R", "R", "R", "R"], "led": "button"},
+  {"id": "track", "kind": "button", "x": 0.04, "y": 1.38, "w": 0.57, "h": 0.28, "dx": 0.789, "cols": 2, "msg": "cc", "ch": 16, "numbers": [58, 59], "labels": ["TRACK <", "TRACK >"]},
+  {"id": "cycle", "kind": "button", "x": 0.04, "y": 2.05, "w": 0.57, "h": 0.28, "msg": "cc", "ch": 16, "numbers": [46], "labels": ["CYCLE"], "led": "button"},
+  {"id": "marker", "kind": "button", "x": 1.63, "y": 2.05, "w": 0.57, "h": 0.28, "dx": 0.789, "cols": 3, "msg": "cc", "ch": 16, "numbers": [60, 61, 62], "labels": ["MARKER SET", "MARKER <", "MARKER >"]},
+  {"id": "transport", "kind": "button", "x": 0.0, "y": 2.64, "w": 0.65, "h": 0.63, "dx": 0.789, "cols": 5, "msg": "cc", "ch": 16, "numbers": [43, 44, 42, 41, 45], "labels": ["REW", "FF", "STOP", "PLAY", "REC"], "led": "button"}
+ ],
+ "leds": {
+  "button": {"colours": [["#ff2a1a", 127]]}
+ },
+ "sources": ["https://www.korg.com/us/support/download/manual/0/159/2710/", "https://www.korg.com/us/support/download/manual/0/159/1912/", "https://www.korg.com/us/support/download/manual/0/159/1913/", "QLC+ 5.3.1 input profile KORG-nanoKONTROL2"],
+ "verified": "document",
+ "notes": ["init switches to KORG's native mode, exit leaves it: all controls then send on channel 16 and the lights follow the computer, whatever is set in the KORG KONTROL Editor.", "The native mode messages carry the global MIDI channel; the ones here are for channel 1, the factory setting. On another global channel the board ignores them.", "Without native mode the board sends the same numbers on channel 1 (QLC+ profile) and its lights follow the buttons unless LED Mode is External in the KORG KONTROL Editor.", "The TRACK and MARKER buttons have no light in KORG's list.", "The colour of the lights (red) is not in KORG's documents, to be checked.", "The manual shows only the left part of the board; strips 5 to 8 repeat the same spacing."]
+}

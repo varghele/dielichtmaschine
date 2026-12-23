@@ -1,0 +1,31 @@
+{
+ "id": "elation-midicon",
+ "maker": "Elation",
+ "model": "MIDIcon",
+ "ports": ["MIDIcon"],
+ "avoid_ports": ["MIDICON-2", "MIDICON 2", "MIDICON2", "MIDIcon Pro"],
+ "setup": "Leave both page displays on page 1: every page sends on its own MIDI channel.",
+ "init": [],
+ "exit": [],
+ "size": [18.83, 10.4],
+ "groups": [
+  {"id": "playpage", "kind": "button", "x": 0.038, "y": 0.0, "w": 0.769, "h": 0.731, "dy": 0.788, "rows": 2, "msg": "note", "ch": 1, "numbers": [85, 86], "labels": ["PAGE UP", "PAGE DOWN"], "fixed": true},
+  {"id": "mempage", "kind": "button", "x": 8.808, "y": 0.0, "w": 0.769, "h": 0.731, "dy": 0.788, "rows": 2, "msg": "note", "ch": 1, "numbers": [87, 88], "labels": ["PAGE UP", "PAGE DOWN"], "fixed": true},
+  {"id": "s", "kind": "button", "x": 2.385, "y": 0.308, "w": 0.808, "h": 0.769, "dx": 0.973, "cols": 6, "msg": "note", "ch": 1, "numbers": [22, 23, 24, 25, 26, 27], "labels": ["S1", "S2", "S3", "S4", "S5", "S6"]},
+  {"id": "a", "kind": "button", "x": 0.019, "y": 2.038, "w": 0.808, "h": 0.769, "dx": 1.031, "cols": 8, "msg": "note", "ch": 1, "numbers": [29, 32, 35, 38, 41, 44, 47, 50], "labels": ["1A", "2A", "3A", "4A", "5A", "6A", "7A", "8A"]},
+  {"id": "b", "kind": "button", "x": 0.019, "y": 2.942, "w": 0.808, "h": 0.769, "dx": 1.031, "cols": 8, "msg": "note", "ch": 1, "numbers": [30, 33, 36, 39, 42, 45, 48, 51], "labels": ["1B", "2B", "3B", "4B", "5B", "6B", "7B", "8B"]},
+  {"id": "c", "kind": "button", "x": 0.019, "y": 3.885, "w": 0.808, "h": 0.769, "dx": 1.031, "cols": 8, "msg": "note", "ch": 1, "numbers": [31, 34, 37, 40, 43, 46, 49, 52], "labels": ["1C", "2C", "3C", "4C", "5C", "6C", "7C", "8C"], "led": "light"},
+  {"id": "fader", "kind": "fader", "x": 0.0, "y": 5.154, "w": 0.846, "h": 5.077, "dx": 1.031, "cols": 8, "msg": "cc", "ch": 1, "numbers": [1, 2, 3, 4, 5, 6, 7, 8], "labels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
+  {"id": "blackout", "kind": "button", "x": 8.788, "y": 3.885, "w": 0.808, "h": 0.769, "msg": "note", "ch": 1, "numbers": [89], "labels": ["BLACKOUT"], "led": "light"},
+  {"id": "master", "kind": "fader", "x": 8.769, "y": 5.154, "w": 0.846, "h": 5.077, "msg": "cc", "ch": 1, "numbers": [9], "labels": ["MASTER"]},
+  {"id": "memory", "kind": "button", "x": 11.173, "y": 0.288, "w": 0.808, "h": 0.808, "dx": 0.975, "cols": 8, "dy": 1.148, "rows": 4, "msg": "note", "ch": 1, "numbers": [53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84], "labels": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32"]},
+  {"id": "wheel", "kind": "button", "x": 11.346, "y": 5.0, "w": 1.923, "h": 1.923, "dx": 2.683, "cols": 3, "msg": "note", "ch": 1, "numbers": [15, 18, 21], "labels": ["WHEEL 1 PUSH", "WHEEL 2 PUSH", "WHEEL 3 PUSH"]},
+  {"id": "pad", "kind": "pad", "x": 11.346, "y": 7.577, "w": 0.923, "h": 1.154, "dx": 1.281, "cols": 6, "dy": 1.654, "rows": 2, "msg": "note", "ch": 1, "numbers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "labels": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"], "led": "light"}
+ ],
+ "leds": {
+  "light": {"ch": 1, "colours": [["#30a0ff", 127]]}
+ },
+ "sources": ["MIDIcon user manual: https://www.elationlighting.eu/mwdownloads/download/link/id/3602", "QLC+ input profile Elation-MIDIcon"],
+ "verified": "document",
+ "notes": ["CONFLICT: the manual counts notes and controllers from 1 (pad 1 = note 1, fader 1 = CC 1), the QLC+ profile has every number one lower (pad 1 = note 0, fader 1 = CC 0). The file follows the manual; to be checked on a board.", "Turning a data wheel sends two notes (wheel 1: 13 up, 14 down; wheel 2: 16, 17; wheel 3: 19, 20) and is not included; the drawn wheels are the push (notes 15, 18, 21).", "The lights of playbacks 1 to 8 sit above row A but have the notes of row C, so they are drawn on row C.", "BLACKOUT also sends note 28 (the state of the blackout); note 89 is the key itself.", "From the first light message on, the board leaves all lights to the software.", "Light value 127 for on is assumed (the manual only says note messages); the colour is read from the picture.", "On Windows XP the port is called USB audio device."]
+}

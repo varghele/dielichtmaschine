@@ -1,0 +1,28 @@
+{
+ "id": "behringer-x-touch-extender",
+ "maker": "Behringer",
+ "model": "X-Touch Extender",
+ "ports": ["X-Touch-Ext", "X-Touch Ext"],
+ "avoid_ports": [],
+ "setup": "Set the mode to Ctrl (not CtrlRel, MC or HUI): hold SELECT of channel 1 while switching on, turn encoder 1 to Ctrl, press SELECT again.",
+ "init": [],
+ "exit": [],
+ "size": [8.49, 8.48],
+ "groups": [
+  {"id": "encoder", "kind": "knob", "x": 0.0, "y": 0.0, "w": 0.776, "h": 0.776, "dx": 1.089, "cols": 8, "msg": "cc", "ch": 1, "numbers": [80, 81, 82, 83, 84, 85, 86, 87], "motor": true, "labels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
+  {"id": "push", "kind": "button", "x": 0.059, "y": 0.812, "w": 0.659, "h": 0.165, "dx": 1.089, "cols": 8, "msg": "note", "ch": 1, "numbers": [0, 1, 2, 3, 4, 5, 6, 7]},
+  {"id": "rec", "kind": "button", "x": 0.306, "y": 1.894, "w": 0.541, "h": 0.353, "dx": 1.089, "cols": 8, "msg": "note", "ch": 1, "numbers": [8, 9, 10, 11, 12, 13, 14, 15], "labels": ["REC", "REC", "REC", "REC", "REC", "REC", "REC", "REC"], "led": "red"},
+  {"id": "solo", "kind": "button", "x": 0.306, "y": 2.388, "w": 0.541, "h": 0.353, "dx": 1.089, "cols": 8, "msg": "note", "ch": 1, "numbers": [16, 17, 18, 19, 20, 21, 22, 23], "labels": ["SOLO", "SOLO", "SOLO", "SOLO", "SOLO", "SOLO", "SOLO", "SOLO"], "led": "yellow"},
+  {"id": "mute", "kind": "button", "x": 0.306, "y": 2.871, "w": 0.541, "h": 0.353, "dx": 1.089, "cols": 8, "msg": "note", "ch": 1, "numbers": [24, 25, 26, 27, 28, 29, 30, 31], "labels": ["MUTE", "MUTE", "MUTE", "MUTE", "MUTE", "MUTE", "MUTE", "MUTE"], "led": "red"},
+  {"id": "select", "kind": "button", "x": 0.306, "y": 3.365, "w": 0.541, "h": 0.353, "dx": 1.089, "cols": 8, "msg": "note", "ch": 1, "numbers": [32, 33, 34, 35, 36, 37, 38, 39], "labels": ["SELECT", "SELECT", "SELECT", "SELECT", "SELECT", "SELECT", "SELECT", "SELECT"], "led": "green"},
+  {"id": "fader", "kind": "fader", "x": 0.012, "y": 4.576, "w": 0.753, "h": 3.882, "dx": 1.089, "cols": 8, "msg": "cc", "ch": 1, "numbers": [70, 71, 72, 73, 74, 75, 76, 77], "motor": true}
+ ],
+ "leds": {
+  "red": {"colours": [["#ff3030", 127]], "blink": [["#ff3030", 64]]},
+  "yellow": {"colours": [["#ffc030", 127]], "blink": [["#ffc030", 64]]},
+  "green": {"colours": [["#50e030", 127]], "blink": [["#50e030", 64]]}
+ },
+ "sources": ["https://cdn.mediavalet.com/aunsw/musictribe/83bDmVs1_E2DO5q6zVNAog/Rk20Vr2NsUaPNWT-WBKDUQ/Original/Document_BE_X-TOUCH-X-TOUCH-EXTENDER-MIDI-Mode-Implementation.pdf", "X-TOUCH EXTENDER quick start guide, MIDI send map: https://img.audiomania.ru/data/behringer_x-touch_extender.pdf", "QLC+ input profile Behringer-X-TouchExtender"],
+ "verified": "document",
+ "notes": ["The MIDI channel is not named in the documents; channel 1 as in the QLC+ profile.", "Fader touch sends notes 110 to 117 and is not drawn.", "The narrow keys under the encoders stand for pushing the encoder.", "Light colours are read from a picture of the X-Touch, which has the same strips.", "The port name is from memory, to be checked."]
+}

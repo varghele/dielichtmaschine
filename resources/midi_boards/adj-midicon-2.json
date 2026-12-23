@@ -1,0 +1,31 @@
+{
+ "id": "adj-midicon-2",
+ "maker": "ADJ",
+ "model": "MIDICON-2",
+ "ports": ["MIDICON-2", "MIDICON 2"],
+ "avoid_ports": [],
+ "setup": "Use the factory MIDI map (not a map of your own made with the mapper software).",
+ "init": [],
+ "exit": [],
+ "size": [19.16, 11.68],
+ "groups": [
+  {"id": "playpage", "kind": "button", "x": 0.013, "y": 0.145, "w": 0.895, "h": 0.868, "dy": 0.921, "rows": 2, "msg": "note", "ch": 1, "numbers": [57, 58], "labels": ["PAGE UP", "PAGE DOWN"]},
+  {"id": "matpage", "kind": "button", "x": 9.329, "y": 0.145, "w": 0.895, "h": 0.868, "dy": 0.921, "rows": 2, "msg": "note", "ch": 1, "numbers": [65, 66], "labels": ["PAGE UP", "PAGE DOWN"]},
+  {"id": "s", "kind": "button", "x": 2.487, "y": 0.605, "w": 0.895, "h": 0.895, "dx": 1.045, "cols": 6, "msg": "note", "ch": 1, "numbers": [59, 60, 61, 62, 63, 64], "labels": ["S1", "S2", "S3", "S4", "S5", "S6"]},
+  {"id": "playback", "kind": "button", "x": 0.0, "y": 2.408, "w": 0.921, "h": 0.868, "dx": 1.1, "cols": 8, "dy": 0.974, "rows": 2, "msg": "note", "ch": 1, "numbers": [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56], "labels": ["1", "2", "3", "4", "5", "6", "7", "8", "1", "2", "3", "4", "5", "6", "7", "8"]},
+  {"id": "rotary", "kind": "button", "x": 0.092, "y": 4.553, "w": 0.737, "h": 0.737, "dx": 1.1, "cols": 8, "msg": "note", "ch": 1, "numbers": [68, 69, 70, 71, 72, 73, 74, 75], "labels": ["1 PUSH", "2 PUSH", "3 PUSH", "4 PUSH", "5 PUSH", "6 PUSH", "7 PUSH", "8 PUSH"]},
+  {"id": "fader", "kind": "fader", "x": 0.013, "y": 5.842, "w": 0.895, "h": 5.789, "dx": 1.1, "cols": 8, "msg": "cc", "ch": 1, "numbers": [1, 2, 3, 4, 5, 6, 7, 8], "labels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
+  {"id": "blackout", "kind": "button", "x": 9.329, "y": 4.395, "w": 0.895, "h": 0.895, "msg": "note", "ch": 1, "numbers": [67], "labels": ["BLACKOUT"]},
+  {"id": "master", "kind": "fader", "x": 9.329, "y": 5.842, "w": 0.895, "h": 5.789, "msg": "cc", "ch": 1, "numbers": [9], "labels": ["MASTER"]},
+  {"id": "matrix", "kind": "button", "x": 11.855, "y": 0.0, "w": 0.842, "h": 0.947, "dx": 0.921, "cols": 8, "dy": 1.289, "rows": 4, "msg": "note", "ch": 1, "numbers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32], "labels": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32"]},
+  {"id": "letter", "kind": "button", "x": 11.855, "y": 5.5, "w": 0.842, "h": 0.947, "dx": 0.921, "cols": 8, "msg": "note", "ch": 1, "numbers": [33, 34, 35, 36, 37, 38, 39, 40], "labels": ["A", "B", "C", "D", "E", "F", "G", "H"]},
+  {"id": "wheel1", "kind": "button", "x": 11.803, "y": 9.395, "w": 1.684, "h": 2.263, "msg": "note", "ch": 1, "numbers": [102], "labels": ["WHEEL 1 PUSH"]},
+  {"id": "wheel2", "kind": "button", "x": 13.618, "y": 6.947, "w": 1.684, "h": 2.263, "msg": "note", "ch": 1, "numbers": [103], "labels": ["WHEEL 2 PUSH"]},
+  {"id": "wheel3", "kind": "button", "x": 15.461, "y": 9.395, "w": 1.684, "h": 2.263, "msg": "note", "ch": 1, "numbers": [104], "labels": ["WHEEL 3 PUSH"]},
+  {"id": "wheel4", "kind": "button", "x": 17.303, "y": 6.947, "w": 1.684, "h": 2.263, "msg": "note", "ch": 1, "numbers": [105], "labels": ["WHEEL 4 PUSH"]}
+ ],
+ "leds": {},
+ "sources": ["MIDICON-2 user manual: https://elationlighting.eu/mwdownloads/download/link/id/3981", "QLC+ input profile ADJ-MIDICON-2"],
+ "verified": "document",
+ "notes": ["The nine red and blue lights have notes of their own (red 106 to 114, blue 115 to 123: playbacks 1 to 8 and BLACKOUT) and are not switched.", "Turning a rotary or a wheel sends one note to the right and another to the left (rotary 1: 86, 87 and so on; wheel 1: 78, 79 and so on) and is not included; the drawn rotaries and wheels are the push.", "The manual does not number the wheels; the drawing counts them from left to right.", "The QLC+ profile has the page keys and the rotary turns as controllers instead of notes; the file follows the manual.", "The manual is the Elation edition of the same board; the exact port name is to be checked."]
+}

@@ -1,0 +1,25 @@
+{
+ "id": "showtec-showmaster-24",
+ "maker": "Showtec",
+ "model": "ShowMaster 24",
+ "ports": [],
+ "avoid_ports": [],
+ "setup": "Connect MIDI OUT to a MIDI interface. Hold RECORD and press flash key 2 three times, choose channel 1 with flash key 1, then hold RECORD and press REC EXIT.",
+ "init": [],
+ "exit": [],
+ "size": [20.39, 7.78],
+ "groups": [
+  {"id": "flash", "kind": "button", "x": 0.0, "y": 1.016, "w": 0.854, "h": 0.61, "dx": 1.0, "cols": 12, "msg": "note", "ch": 1, "numbers": [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81], "labels": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]},
+  {"id": "flashb", "kind": "button", "x": 0.0, "y": 7.154, "w": 0.854, "h": 0.61, "dx": 1.0, "cols": 12, "msg": "note", "ch": 1, "numbers": [82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93], "labels": ["13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"]},
+  {"id": "dark", "kind": "button", "x": 12.886, "y": 0.0, "w": 0.854, "h": 0.61, "msg": "note", "ch": 1, "numbers": [95], "labels": ["DARK"]},
+  {"id": "hold", "kind": "button", "x": 16.24, "y": 2.337, "w": 0.854, "h": 0.61, "msg": "note", "ch": 1, "numbers": [96], "labels": ["HOLD"]},
+  {"id": "step", "kind": "button", "x": 17.825, "y": 2.337, "w": 0.854, "h": 0.61, "msg": "note", "ch": 1, "numbers": [101], "labels": ["STEP"]},
+  {"id": "audio", "kind": "button", "x": 19.512, "y": 2.337, "w": 0.854, "h": 0.61, "msg": "note", "ch": 1, "numbers": [97], "labels": ["AUDIO"]},
+  {"id": "fullon", "kind": "button", "x": 17.825, "y": 7.154, "w": 0.854, "h": 0.61, "msg": "note", "ch": 1, "numbers": [94], "labels": ["FULL ON"]},
+  {"id": "blackout", "kind": "button", "x": 19.431, "y": 7.154, "w": 0.854, "h": 0.61, "msg": "note", "ch": 1, "numbers": [102], "labels": ["BLACK OUT"]}
+ ],
+ "leds": {},
+ "sources": ["Showmaster 24 MKII manual: https://jpleisure.co.uk/Data/showtec_showmaster24mkii_manual.pdf", "QLC+ input profile ShowTec-ShowMaster24"],
+ "verified": "document",
+ "notes": ["Numbers and drawing are from the MKII manual; the QLC+ profile of the first ShowMaster 24 has the same numbers.", "CONFLICT: the manual says note on and note off, the QLC+ profile says controllers. The file follows the manual.", "In CHASE/SCENES mode the program keys send notes 22 to 69 instead (four pages of 12); use the single or double preset mode.", "MODE SELECT sends note 98, 99 or 100, depending on the mode, and is not drawn.", "The faders send nothing and are not drawn.", "The manual clearly names the flash keys as sending; for FULL ON, DARK, HOLD, AUDIO, STEP and BLACK OUT it lists the notes only.", "No USB: the port has the name of the MIDI interface, so the board is chosen by hand. There are no messages for the lights."]
+}
