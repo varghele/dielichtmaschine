@@ -195,6 +195,14 @@ class TestStructureTabFlow:
             tab._selected_index = index
             assert tab._section_report(parts[index]).rms_energy == level
 
+    def test_a_part_without_a_name(self, tab):
+        """The name field can be emptied."""
+        tab._selected_index = 1
+        tab._on_part_name_edited("")
+        tab._on_autogenerate()
+        lanes = tab.config.songs["Alpha"].timeline_data.lanes
+        assert lanes and lanes[0].light_blocks, self.messages
+
     def test_groups_without_fixtures_say_so(self, tab):
         for group in tab.config.groups.values():
             group.fixtures.clear()

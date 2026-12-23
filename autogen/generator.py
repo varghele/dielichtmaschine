@@ -100,7 +100,9 @@ def generate_show(
         )
 
     # Assign colors per section type
-    section_types = {p.name: p.name.lower().split()[0] for p in song_structure.parts}
+    # (a part's name may have been cleared)
+    section_types = {p.name: (p.name.lower().split() or ["generic"])[0]
+                     for p in song_structure.parts}
     section_color_assignments = assign_section_colors(song_palette, section_types)
 
     # Initialize generation report

@@ -88,6 +88,7 @@ Repro scripts named below lived in a temporary folder and are not kept.
 - 2026-12-23: #53 done, `fix(timeline): OK in the colour dialog keeps what was not changed`. The dialog's fixtures come from all targets of the lane (`resolve_targets_unique`), and `accept` writes only the differences to what it showed on opening. The four block dialogs flip the morph provenance only when the block changed. Tests: `tests/e2e/test_timeline_editing.py::TestColourDialog`.
 - 2026-12-23: #54 done, `fix(riffs): Save as Riff keeps every setting of the blocks`. Beyond the four dimmer fields: `palette_role` and the three movement targets; special blocks were complete. New keys are written only when set, so existing riff files stay the same. Tests: `tests/e2e/test_timeline_editing.py::TestSaveAsRiff`, which compares all dataclass fields, so a new field that riffs drop fails there.
 - 2026-12-23: #55 done, `fix(timeline): the effect dialogs keep typed fractions`. One helper, `timeline_ui/slider_link.py::link_slider`, links every slider with a decimal field; the slider no longer writes its rounded step back. Tests: `tests/e2e/test_timeline_editing.py::TestFractionsInTheBlockDialogs`.
+- 2026-12-23: #39 review, `fix(autogen): a part without a name does not stop the generator`. The section type was the first word of the name. Tests: `tests/unit/test_autogen_sections.py::TestStructureTabFlow::test_a_part_without_a_name`.
 
 ## high (20)
 

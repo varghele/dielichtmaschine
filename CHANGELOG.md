@@ -501,7 +501,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 - **Autogenerate says what is missing when the groups are empty.** With no
   fixture in any group it showed "not enough values to unpack"; now it asks
-  you to check the fixture groups and the song structure.
+  you to check the fixture groups and the song structure. A part whose name
+  was cleared no longer stops it with "list index out of range".
 
 - **A second QLC+ export follows the changed stage.** Movements aimed at a
   stage plane (for example Back) kept the pan and tilt values of the first
