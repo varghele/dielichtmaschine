@@ -248,10 +248,11 @@ def _is_clip_safe(sublane: str, block) -> bool:
 
 def _runs_over_surface(sublane: str, block) -> bool:
     """The picture of ``block`` is made for all lamps of its lane
-    together: a matrix look, or a dimmer effect with a direction."""
+    together: a matrix look, or a dimmer effect or movement with a
+    direction."""
     from effects.spread import is_spread
     return bool(getattr(block, "look", "")) if sublane == "colour" \
-        else sublane == "dimmer" and is_spread(block)
+        else sublane in ("dimmer", "movement") and is_spread(block)
 
 
 def _authored_overlap(a, b) -> bool:

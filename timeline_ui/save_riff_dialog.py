@@ -9,8 +9,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import QCoreApplication
 
 from config.models import (
-    LightBlock, Riff, RiffDimmerBlock, RiffColourBlock, look_kwargs,
-    RiffMovementBlock, RiffSpecialBlock
+    LightBlock, Riff, RiffDimmerBlock, RiffColourBlock,
+    RiffMovementBlock, RiffSpecialBlock, look_kwargs, spread_kwargs
 )
 from gui.dialog_buttons import dialog_buttons
 from riffs.riff_library import RiffLibrary
@@ -189,9 +189,7 @@ class SaveRiffDialog(QDialog):
                 chase_scope=db.chase_scope,
                 phase_offset_per_fixture=db.phase_offset_per_fixture,
                 build_fraction=db.build_fraction,
-                spread=db.spread,
-                spread_mirror=db.spread_mirror,
-                spread_blocks=db.spread_blocks,
+                **spread_kwargs(db),
                 **ramp_beats(db)
             ))
 
@@ -243,6 +241,7 @@ class SaveRiffDialog(QDialog):
                 lissajous_ratio=mb.lissajous_ratio,
                 phase_offset_enabled=mb.phase_offset_enabled,
                 phase_offset_degrees=mb.phase_offset_degrees,
+                **spread_kwargs(mb),
                 target_spot_name=mb.target_spot_name,
                 target_plane_name=mb.target_plane_name,
                 target_point=(list(mb.target_point)

@@ -1,6 +1,6 @@
 # Matrix effects and pixel mapping (v1.6b)
 
-Status: decided 2026-12-23 (see the end), stages 1 to 3 built on branch
+Status: decided 2026-12-23 (see the end), stages 1 to 5 built on branch
 `v1.6b-matrix-effects` (from `v1.9-midi-control`). Background and console survey: ROADMAP v1.6b.
 
 ## What we want
@@ -126,6 +126,28 @@ Each stage is usable alone and ships with its tests.
    Tests: `tests/unit/test_timeline_looks.py`, `test_morph_compile.py`, and in
    the real QLC+ 4 and 5 `tests/desk/test_qlcplus_playback.py`.
 5. **Movement over the grid**: phase by column, row or from the centre.
+   Done: `spread`, `spread_mirror`, `spread_blocks` on the movement blocks
+   (also of riffs), saved only when set. `effects/spread.head_place` turns
+   "head 3 of 8" into "column 2 of 4" before the shape, the solver and the pan
+   track see it, for native output and the export alike; the shapes, the solver
+   and the yoke did not change. `utils/matrix_grid.head_grid` is the grid: only
+   heads that move, each one cell whatever pixels it has, and rows without such
+   a head are left out, also when rows are set by hand.
+   The phase offset keeps its meaning: degrees from one place to the next, a
+   place being a fixture, column, row, diagonal or ring. 360 divided by their
+   number is one full turn over all. Without a phase offset only the fan has a
+   direction, as it spreads the heads by itself. The Live shapes are untouched.
+   A morph reports a movement over several groups that falls apart, as for the
+   dimmer effects.
+   Measured on the festival rig (28 heads on three trusses): 0.26 ms a frame
+   with a direction, 0.24 ms without; 0.41 and 0.37 ms in a crossfade.
+   Open: the mirrored half runs in step but does not mirror its pan. That needs
+   a decision of its own: pan mirrors about the aim, so it looks right only
+   when both halves hang alike and aim at one point, and the pan track of the
+   export has to know it. A fan from the centre leans the middle to one side
+   and the outside to the other for the same reason.
+   Tests: `tests/unit/test_movement_spread.py`, `test_morph_compile.py`, and in
+   the real QLC+ 4 and 5 `tests/desk/test_qlcplus_playback.py`.
 6. **Text and pictures** as content. Video becomes a milestone of its own.
 
 ## Checks

@@ -313,6 +313,45 @@ def test_dimmer_effects_over_a_surface_play_the_same(qapp, tmp_path, version):
 
 
 @VERSIONS
+def test_movement_over_a_surface_plays_the_same(qapp, tmp_path, version):
+    """Columns, rows and rings of moving heads over three trusses, with a
+    crossfade from one direction to another (docs/matrix-plan.md, stage 5)."""
+    config = Configuration.load(os.path.join(
+        sandbox.REPO_ROOT, "demos", "shows", "festival_mainstage.lms"))
+
+    def moves(start, end, shape, spread, degrees, **more):
+        return MovementBlock(start, end, effect_type=shape, spread=spread,
+                             pan_amplitude=25, tilt_amplitude=25,
+                             phase_offset_enabled=True,
+                             phase_offset_degrees=degrees, **more)
+
+    def part(start, end, *movement):
+        return _block(start, end, dimmer_blocks=[DimmerBlock(start, end)],
+                      colour_blocks=[ColourBlock(start, end, red=255)],
+                      movement_blocks=list(movement))
+
+    song = Song("Movement", parts=[
+        ShowPart("Part", "#F0562E", "4/4", 120.0, 10, "instant")],
+        timeline_data=TimelineData(lanes=[LightLane(
+            "Trusses", ["Back Beam Truss", "Mid Spot Truss",
+                        "Front Wash Truss"], light_blocks=[
+                part(0, 4, moves(0, 4, "circle", "column", 30)),
+                part(4, 8, moves(4, 8, "figure_8", "row", 90)),
+                part(8, 12, moves(8, 12, "circle", "centre", 45,
+                                  spread_blocks=2)),
+                part(12, 19, moves(12, 17, "circle", "column", 60,
+                                   spread_mirror=True),
+                     moves(15, 19, "circle", "diagonal", 20,
+                           crossfade=True)),
+            ])]))
+    config.songs, config.setlist = {song.name: song}, Setlist()
+    (found, checked), played = compare(version, config, song, tmp_path)
+    assert len(found) <= checked * 0.002, (
+        f"{len(found)} of {checked}\n{report(found)}")
+    assert len({frame for _, _, frame in played}) > 200
+
+
+@VERSIONS
 def test_looks_over_a_surface_play_the_same(qapp, tmp_path, version):
     """A moving bar, a random look and a hue over three trusses and over
     pixels, with a fade in and a crossfade (docs/matrix-plan.md, stage 4)."""

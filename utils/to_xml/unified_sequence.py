@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
-from utils.matrix_grid import lane_grid, segment_channels
+from utils.matrix_grid import head_grid, lane_grid, segment_channels
 from utils.shutter import shutter_values_to_export
 from utils.to_xml.sequence_loop import MIN_STEP_DURATION_MS, find_loop
 from utils.to_xml.step_compaction import compact_step_values
@@ -24,7 +24,7 @@ from utils.timeline_sampling import (
 from effects import (
     MOVEMENT_REGISTRY, DimmerContext, MovementContext, parse_speed,
 )
-from effects.spread import run_dimmer
+from effects.spread import head_place, run_dimmer
 from effects.timing import movement_seconds_per_bar, movement_total_cycles
 
 logger = logging.getLogger(__name__)
@@ -697,10 +697,11 @@ def sample_movement_wire(time_s: float, movement_blocks: List,
                          fixture_idx: int, total_fixtures: int,
                          bpm: float = 120.0, config: Any = None,
                          fixture: Any = None, fixture_def: Any = None,
-                         channels_dict: Any = None):
+                         channels_dict: Any = None, grid=None):
     """The movement block at ``time_s`` as wire bytes, (pan, pan_fine,
     tilt, tilt_fine) with a fine of None where none is written, or None
-    when no block plays."""
+    when no block plays. ``grid``: the lane's
+    utils/matrix_grid.head_grid, if any."""
     # Find the movement block at this time
     active_block = None
     for block in movement_blocks:
@@ -711,6 +712,8 @@ def sample_movement_wire(time_s: float, movement_blocks: List,
     if not active_block:
         return None
 
+    fixture_idx, total_fixtures = head_place(
+        active_block, grid, fixture_idx, total_fixtures)
     pan, tilt = movement_solver_position(
         time_s, active_block, fixture_idx, total_fixtures, bpm,
         config=config, fixture=fixture,
@@ -1021,6 +1024,7 @@ def _fixture_parts(
     special_blocks: List, step_idx: int, total_steps: int,
     bpm: float, signature: str, config: Any, max_intensity: int,
     segment_factors=_DERIVE, movement_values=_DERIVE, grid=None, looks=None,
+    heads=None,
 ) -> Tuple[Dict[str, List[Tuple[int, Any]]], Optional[List[float]]]:
     """One fixture's channel writes at ``time_s``, by sublane part:
     ``{"movement" | "dimmer" | "shutter" | "colour" | "special":
@@ -1032,7 +1036,9 @@ def _fixture_parts(
     ``segment_factors`` / ``movement_values`` override what the dimmer
     and movement blocks would give (the blended export path folds them
     across layers first, like the native renderer). ``looks``: the colour
-    block is a look (_look_layers); it takes the place of the colours."""
+    block is a look (_look_layers); it takes the place of the colours.
+    ``grid`` is that of the dimmer blocks, ``heads`` that of the movement
+    (utils/matrix_grid.lane_grid, head_grid)."""
     # Shutter: left out it is 0, and that is closed on many heads.
     parts = {"movement": [], "dimmer": [],
              "shutter": list(shutter_values_to_export(
@@ -1047,7 +1053,7 @@ def _fixture_parts(
             time_s, movement_blocks, global_fixture_idx,
             total_fixtures_for_effects, bpm, config=config,
             fixture=fixture, fixture_def=fixture_def,
-            channels_dict=channels_dict)
+            channels_dict=channels_dict, grid=heads)
     colour_values = sample_colour_at_time(time_s, colour_blocks)
     special_values = sample_special_at_time(time_s, special_blocks)
 
@@ -1326,6 +1332,7 @@ def build_unified_step(
 
     total_fixtures_for_effects = len(all_lane_fixtures)
     grid = lane_grid(config, all_lane_fixtures, dimmer_blocks)
+    heads = head_grid(config, all_lane_fixtures, movement_blocks)
     looks = _look_layers(
         config, all_lane_fixtures, fixture_definitions,
         [(b, 1.0) for b in colour_blocks
@@ -1362,7 +1369,7 @@ def build_unified_step(
             global_fixture_idx, total_fixtures_for_effects,
             dimmer_blocks, colour_blocks, movement_blocks, special_blocks,
             step_idx, total_steps, bpm, signature, config, _max_intensity,
-            grid=grid, looks=looks)
+            grid=grid, looks=looks, heads=heads)
         channel_values = [f"{ch},{value}" for part in _PART_ORDER
                           for ch, value in parts[part]]
 
@@ -1922,6 +1929,8 @@ def build_blended_step(
     total = len(all_lane_fixtures)
     grid = lane_grid(config, all_lane_fixtures,
                      [block for block, _ in dimmer_layers])
+    heads = head_grid(config, all_lane_fixtures,
+                      [block for block, _ in movement_layers])
     looks = _look_layers(config, all_lane_fixtures, fixture_definitions,
                          colour_layers, time_s, bpm)
     global_idx = {id(f): idx for idx, f in enumerate(all_lane_fixtures)}
@@ -1995,12 +2004,13 @@ def build_blended_step(
             pan = tilt = None
             references = []
             for block, weight in movement_layers:
+                place = head_place(block, heads, gidx, total)
                 own_pan, own_tilt = movement_solver_position(
-                    time_s, block, gidx, total, bpm, config=config,
+                    time_s, block, *place, bpm, config=config,
                     fixture=fixture, ranges=movement_ranges(fixture_def),
                     fine=_wire_fine(channels_dict))
                 references.append((movement_pan_reference(
-                    time_s, block, gidx, total, bpm, config=config,
+                    time_s, block, *place, bpm, config=config,
                     fixture=fixture, fixture_def=fixture_def,
                     channels_dict=channels_dict), weight))
                 if pan is None:

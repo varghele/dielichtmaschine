@@ -57,6 +57,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   looks too, in light and dark. A morph never cuts a look in two, and its
   report says when a look over several groups becomes one for each group.
   Existing shows play and export as before.
+- **Movement runs over the surface.** The phase offset of a movement shape has
+  the same setting Runs as the dimmer effects: along the fixtures (as before),
+  by column, by row, diagonal or from the centre, with Mirror and Blocks. The
+  offset in degrees is from one column, row or ring to the next. Only heads
+  that move count, each as one place. A fan follows the direction without an
+  offset too. It works in crossfades and riffs, and the QLC+ export plays the
+  same. Existing shows play and export as before.
 - **Blackout on the Live tab** (BO, next to DBO), and as a function for MIDI
   boards. Everything goes dark, also the running show, but a held FLASH still
   lights its group. DBO stays the harder one that nothing overrides.

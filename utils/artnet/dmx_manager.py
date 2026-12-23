@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Tuple
 from config.models import Configuration, Fixture, DimmerBlock, ColourBlock, MovementBlock, SpecialBlock, primary_group
 from utils import user_warnings
 from utils.effects_utils import get_channels_by_property
-from utils.matrix_grid import lane_grid, segment_channels
+from utils.matrix_grid import head_grid, lane_grid, segment_channels
 from utils.orientation import calculate_pan_tilt
 from utils.yoke import (
     DEFAULT_PAN_RANGE as YOKE_DEFAULT_PAN_RANGE,
@@ -23,7 +23,7 @@ from utils.pan_track import (
     PanTrackCache, blend_references, cycle_position, figure_key,
 )
 from utils.shutter import shutter_open_values
-from effects.spread import run_dimmer
+from effects.spread import head_place, run_dimmer
 from effects import (
     DimmerContext, DimmerResult, MovementContext,
     MOVEMENT_REGISTRY, parse_speed, get_bpm, movement_total_cycles,
@@ -847,22 +847,26 @@ class DMXManager:
                           f"phase_offset={movement_block.phase_offset_enabled}, "
                           f"phase_degrees={movement_block.phase_offset_degrees}")
 
+                grid = head_grid(self.config, sorted_movement_fixtures,
+                                 [movement_block])
                 for fixture_index, fixture in enumerate(sorted_movement_fixtures):
                     fixture_map = channel_map_of(self.fixture_maps, fixture)
                     if fixture_map is None:
                         continue
                     self._apply_movement_block(fixture_map, movement_block, current_time,
-                                               fixture_index, total_movement_fixtures)
+                                               fixture_index, total_movement_fixtures, grid)
             elif movement_layers and movement_fixtures:
                 sorted_movement_fixtures = sorted(movement_fixtures,
                                                   key=lambda f: f.x)
                 total_movement_fixtures = len(sorted_movement_fixtures)
+                grid = head_grid(self.config, sorted_movement_fixtures,
+                                 [block for block, _ in movement_layers])
                 for fixture_index, fixture in enumerate(sorted_movement_fixtures):
                     fixture_map = channel_map_of(self.fixture_maps, fixture)
                     if fixture_map is not None:
                         self._apply_movement_layers(
                             fixture_map, movement_layers, current_time,
-                            fixture_index, total_movement_fixtures)
+                            fixture_index, total_movement_fixtures, grid)
 
             # Apply special block to its resolved fixtures
             if special_block and special_fixtures:
@@ -1008,7 +1012,7 @@ class DMXManager:
 
     def _apply_movement_layers(self, fixture_map: FixtureChannelMap, layers,
                                current_time: float, fixture_index: int,
-                               total_fixtures: int) -> None:
+                               total_fixtures: int, grid=None) -> None:
         """Blended movement layers on one fixture (the crossfade, D3):
         each layer's pan/tilt is computed as the single-block path
         does, in SOLVER convention (before the arbiter's GDTF axis
@@ -1017,12 +1021,11 @@ class DMXManager:
         pan = tilt = None
         references = []
         for block, weight in layers:
+            place = head_place(block, grid, fixture_index, total_fixtures)
             own_pan, own_tilt = self._movement_target(
-                fixture_map, block, current_time, fixture_index,
-                total_fixtures)
+                fixture_map, block, current_time, *place)
             references.append((self._pan_reference(
-                fixture_map, block, current_time, fixture_index,
-                total_fixtures), weight))
+                fixture_map, block, current_time, *place), weight))
             if pan is None:
                 pan, tilt = own_pan, own_tilt
             else:
@@ -1401,7 +1404,8 @@ class DMXManager:
              bool(fixture_map.tilt_fine_channels)))
 
     def _apply_movement_block(self, fixture_map: FixtureChannelMap, block: MovementBlock, current_time: float,
-                               fixture_index: int = 0, total_fixtures: int = 1):
+                               fixture_index: int = 0, total_fixtures: int = 1,
+                               grid=None):
         """Apply movement block to fixture channels with real-time shape calculation.
 
         Args:
@@ -1410,7 +1414,10 @@ class DMXManager:
             current_time: Current playback time in seconds
             fixture_index: This fixture's index within the group (for phase offset)
             total_fixtures: Total fixtures in the group (for phase offset)
+            grid: The lane's head grid (utils/matrix_grid.head_grid), if any
         """
+        fixture_index, total_fixtures = head_place(
+            block, grid, fixture_index, total_fixtures)
         pan, tilt = self._movement_target(fixture_map, block, current_time,
                                           fixture_index, total_fixtures)
         self._write_movement(fixture_map, pan, tilt)

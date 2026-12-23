@@ -381,6 +381,27 @@ def _ramp_kwargs(data: Dict, ramps: bool = True, beats: bool = False) -> Dict:
     return kwargs
 
 
+def _write_spread_keys(block, d: Dict) -> None:
+    """What a dimmer or movement block runs along, each key only when
+    set."""
+    if block.spread != "line":
+        d["spread"] = block.spread
+    if block.spread_mirror:
+        d["spread_mirror"] = True
+    if block.spread_blocks != 1:
+        d["spread_blocks"] = block.spread_blocks
+
+
+def spread_kwargs(source) -> Dict:
+    """The direction fields of a dimmer or movement block, a riff's block
+    or their saved form."""
+    if not isinstance(source, dict):
+        source = vars(source)
+    return {"spread": source.get("spread", "line"),
+            "spread_mirror": bool(source.get("spread_mirror", False)),
+            "spread_blocks": int(source.get("spread_blocks", 1))}
+
+
 def _write_look_keys(block, d: Dict) -> None:
     """The look of a colour block, each key only when set."""
     if block.look:
@@ -452,12 +473,7 @@ class DimmerBlock:
             d["phase_offset_per_fixture"] = self.phase_offset_per_fixture
         if self.build_fraction != 0.7:
             d["build_fraction"] = self.build_fraction
-        if self.spread != "line":
-            d["spread"] = self.spread
-        if self.spread_mirror:
-            d["spread_mirror"] = True
-        if self.spread_blocks != 1:
-            d["spread_blocks"] = self.spread_blocks
+        _write_spread_keys(self, d)
         return _write_ramp_keys(self, d)
 
     @classmethod
@@ -474,9 +490,7 @@ class DimmerBlock:
             chase_scope=data.get("chase_scope", "fixture"),
             phase_offset_per_fixture=data.get("phase_offset_per_fixture", False),
             build_fraction=data.get("build_fraction", 0.7),
-            spread=data.get("spread", "line"),
-            spread_mirror=bool(data.get("spread_mirror", False)),
-            spread_blocks=int(data.get("spread_blocks", 1)),
+            **spread_kwargs(data),
             modified=data.get("modified", False),
             **_ramp_kwargs(data),
         )
@@ -621,7 +635,11 @@ class MovementBlock:
 
     # Phase offset for multi-fixture effects
     phase_offset_enabled: bool = False  # Enable phase offset between fixtures
-    phase_offset_degrees: float = 0.0  # Phase offset in degrees (0-360)
+    phase_offset_degrees: float = 0.0  # from one place to the next (0-360)
+    # What the phase runs along, as in DimmerBlock (effects/spread.head_place)
+    spread: str = "line"
+    spread_mirror: bool = False
+    spread_blocks: int = 1
 
     # Target spot for automatic pan/tilt calculation
     target_spot_name: Optional[str] = None  # Name of spot to point at (None = use manual pan/tilt)
@@ -643,7 +661,7 @@ class MovementBlock:
     crossfade: bool = False
 
     def to_dict(self) -> Dict:
-        return _write_ramp_keys(self, {
+        d = {
             "start_time": self.start_time,
             "end_time": self.end_time,
             "pan": self.pan,
@@ -667,7 +685,9 @@ class MovementBlock:
             "target_point": (list(self.target_point)
                              if self.target_point else None),
             "modified": self.modified
-        })
+        }
+        _write_spread_keys(self, d)
+        return _write_ramp_keys(self, d)
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'MovementBlock':
@@ -690,6 +710,7 @@ class MovementBlock:
             lissajous_ratio=data.get("lissajous_ratio", "1:2"),
             phase_offset_enabled=data.get("phase_offset_enabled", False),
             phase_offset_degrees=data.get("phase_offset_degrees", 0.0),
+            **spread_kwargs(data),
             target_spot_name=data.get("target_spot_name"),
             target_plane_name=data.get("target_plane_name"),
             target_point=(list(data["target_point"])
@@ -788,12 +809,7 @@ class RiffDimmerBlock:
             data["phase_offset_per_fixture"] = self.phase_offset_per_fixture
         if self.build_fraction != 0.7:
             data["build_fraction"] = self.build_fraction
-        if self.spread != "line":
-            data["spread"] = self.spread
-        if self.spread_mirror:
-            data["spread_mirror"] = True
-        if self.spread_blocks != 1:
-            data["spread_blocks"] = self.spread_blocks
+        _write_spread_keys(self, data)
         return _write_ramp_keys(self, data, beats=True)
 
     @classmethod
@@ -810,9 +826,7 @@ class RiffDimmerBlock:
             chase_scope=data.get("chase_scope", "fixture"),
             phase_offset_per_fixture=data.get("phase_offset_per_fixture", False),
             build_fraction=data.get("build_fraction", 0.7),
-            spread=data.get("spread", "line"),
-            spread_mirror=bool(data.get("spread_mirror", False)),
-            spread_blocks=int(data.get("spread_blocks", 1)),
+            **spread_kwargs(data),
             **_ramp_kwargs(data, beats=True)
         )
 
@@ -923,6 +937,9 @@ class RiffMovementBlock:
     lissajous_ratio: str = "1:2"
     phase_offset_enabled: bool = False
     phase_offset_degrees: float = 0.0
+    spread: str = "line"
+    spread_mirror: bool = False
+    spread_blocks: int = 1
     target_spot_name: Optional[str] = None
     target_plane_name: Optional[str] = None
     target_point: Optional[List[float]] = None
@@ -955,6 +972,7 @@ class RiffMovementBlock:
             data["target_plane_name"] = self.target_plane_name
         if self.target_point:
             data["target_point"] = list(self.target_point)
+        _write_spread_keys(self, data)
         return _write_ramp_keys(self, data, beats=True)
 
     @classmethod
@@ -978,6 +996,7 @@ class RiffMovementBlock:
             lissajous_ratio=data.get("lissajous_ratio", "1:2"),
             phase_offset_enabled=data.get("phase_offset_enabled", False),
             phase_offset_degrees=data.get("phase_offset_degrees", 0.0),
+            **spread_kwargs(data),
             target_spot_name=data.get("target_spot_name"),
             target_plane_name=data.get("target_plane_name"),
             target_point=(list(data["target_point"])
@@ -1287,9 +1306,7 @@ class Riff:
                 chase_scope=rb.chase_scope,
                 phase_offset_per_fixture=rb.phase_offset_per_fixture,
                 build_fraction=rb.build_fraction,
-                spread=rb.spread,
-                spread_mirror=rb.spread_mirror,
-                spread_blocks=rb.spread_blocks,
+                **spread_kwargs(rb),
                 modified=False,
                 **ramp_seconds(rb),
             ))
@@ -1343,6 +1360,7 @@ class Riff:
                 lissajous_ratio=rb.lissajous_ratio,
                 phase_offset_enabled=rb.phase_offset_enabled,
                 phase_offset_degrees=rb.phase_offset_degrees,
+                **spread_kwargs(rb),
                 target_spot_name=rb.target_spot_name,
                 target_plane_name=rb.target_plane_name,
                 target_point=(list(rb.target_point)

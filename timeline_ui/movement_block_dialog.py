@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
 from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QPen, QBrush, QPainterPath
 from config.models import MovementBlock
+from effects.spread import staggers
 from utils import sublane_edit
 from timeline_ui.dialog_values import link_slider, changed_fields
 from gui.dialog_buttons import dialog_buttons
@@ -691,6 +692,39 @@ class MovementBlockDialog(QDialog):
         phase_row.addWidget(self.phase_spinbox)
         self.phase_label = QLabel(QCoreApplication.translate("MovementBlockDialog", "Offset:"))
         phase_layout.addRow(self.phase_label, phase_row)
+        phase_tip = QCoreApplication.translate(
+            "MovementBlockDialog",
+            "From one fixture, column, row or ring to the next.\n"
+            "360° divided by their number is one full turn over all.")
+        self.phase_slider.setToolTip(phase_tip)
+        self.phase_spinbox.setToolTip(phase_tip)
+
+        # What the phase runs along (docs/matrix-plan.md)
+        self.spread_combo = QComboBox()
+        for text, spread in (
+                (QCoreApplication.translate("MovementBlockDialog", "Along the fixtures"), "line"),
+                (QCoreApplication.translate("MovementBlockDialog", "By column"), "column"),
+                (QCoreApplication.translate("MovementBlockDialog", "By row"), "row"),
+                (QCoreApplication.translate("MovementBlockDialog", "Diagonal"), "diagonal"),
+                (QCoreApplication.translate("MovementBlockDialog", "From the centre"), "centre")):
+            self.spread_combo.addItem(text, spread)
+        self.spread_combo.setToolTip(QCoreApplication.translate(
+            "MovementBlockDialog",
+            "Columns and rows follow the stage plan.\n"
+            "Only heads that move count."))
+        phase_layout.addRow(QCoreApplication.translate("MovementBlockDialog", "Runs:"), self.spread_combo)
+
+        self.mirror_check = QCheckBox(QCoreApplication.translate(
+            "MovementBlockDialog", "Both halves alike"))
+        self.mirror_label = QLabel(QCoreApplication.translate("MovementBlockDialog", "Mirror:"))
+        phase_layout.addRow(self.mirror_label, self.mirror_check)
+
+        self.blocks_spin = QSpinBox()
+        self.blocks_spin.setRange(1, 16)
+        self.blocks_spin.setToolTip(QCoreApplication.translate(
+            "MovementBlockDialog", "So many neighbours act as one"))
+        self.blocks_label = QLabel(QCoreApplication.translate("MovementBlockDialog", "Blocks of:"))
+        phase_layout.addRow(self.blocks_label, self.blocks_spin)
 
         self.phase_group.setLayout(phase_layout)
         layout.addWidget(self.phase_group)
@@ -744,7 +778,8 @@ class MovementBlockDialog(QDialog):
 
         # Phase slider/spinbox sync
         link_slider(self.phase_slider, self.phase_spinbox)
-        self.phase_enabled_checkbox.toggled.connect(self._on_phase_enabled_changed)
+        self.phase_enabled_checkbox.toggled.connect(self._update_phase_controls)
+        self.spread_combo.currentIndexChanged.connect(self._update_phase_controls)
 
         # Speed slider/spinbox sync
         self.speed_slider.valueChanged.connect(self.speed_spinbox.setValue)
@@ -816,11 +851,25 @@ class MovementBlockDialog(QDialog):
         # Show lissajous ratio only for lissajous
         self.lissajous_ratio_label.setVisible(is_lissajous)
         self.lissajous_ratio_combo.setVisible(is_lissajous)
+        self._update_phase_controls()
 
-    def _on_phase_enabled_changed(self, enabled):
-        """Handle phase offset enable/disable."""
+    def _update_phase_controls(self, *_):
+        """Enable what has an effect; the rows of the grid show only when
+        the phase runs over it."""
+        enabled = self.phase_enabled_checkbox.isChecked()
         self.phase_slider.setEnabled(enabled)
         self.phase_spinbox.setEnabled(enabled)
+        spread = self.spread_combo.currentData()
+        for label, field, shown in (
+                # Rings around the centre are alike on all sides already
+                (self.mirror_label, self.mirror_check,
+                 spread not in ("line", "centre")),
+                (self.blocks_label, self.blocks_spin, spread != "line")):
+            label.setVisible(shown)
+            field.setVisible(shown)
+        runs = staggers(self.effect_type_combo.currentText(), enabled)
+        for field in (self.spread_combo, self.mirror_check, self.blocks_spin):
+            field.setEnabled(runs)
 
     def _on_position_widget_changed(self, pan, tilt):
         """Handle position change from 2D widget."""
@@ -911,7 +960,10 @@ class MovementBlockDialog(QDialog):
         self.phase_enabled_checkbox.setChecked(self.block.phase_offset_enabled)
         self.phase_slider.setValue(int(self.block.phase_offset_degrees))
         self.phase_spinbox.setValue(self.block.phase_offset_degrees)
-        self._on_phase_enabled_changed(self.block.phase_offset_enabled)
+        self.spread_combo.setCurrentIndex(max(
+            0, self.spread_combo.findData(self.block.spread)))
+        self.mirror_check.setChecked(self.block.spread_mirror)
+        self.blocks_spin.setValue(self.block.spread_blocks)
 
         # Speed (the slider -> spin box link is connected after this
         # load, so the spin box is set too: accept reads it)
@@ -958,6 +1010,9 @@ class MovementBlockDialog(QDialog):
             "tilt_amplitude": self.tilt_amplitude_spinbox.value(),
             "phase_offset_enabled": self.phase_enabled_checkbox.isChecked(),
             "phase_offset_degrees": self.phase_spinbox.value(),
+            "spread": self.spread_combo.currentData(),
+            "spread_mirror": self.mirror_check.isChecked(),
+            "spread_blocks": self.blocks_spin.value(),
             "speed": float(self.speed_spinbox.value()),
         }
 

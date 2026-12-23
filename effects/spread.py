@@ -1,10 +1,11 @@
-"""How a dimmer effect runs over a surface (docs/matrix-plan.md, stage 2).
+"""How an effect runs over a surface (docs/matrix-plan.md, stages 2 and 5).
 
 Every effect knows "3 of 8". Along a line that is the fixture's number in
 the lane; here it is a place on the grid: the column, the row, the
 diagonal, or the ring around the centre. The effects themselves do not
 change. The grid comes from utils/matrix_grid.lane_grid; native output and
-the QLC+ export both run their dimmer effects through ``run_dimmer``.
+the QLC+ export both run their dimmer effects through ``run_dimmer`` and
+count the heads of a movement with ``head_place``.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from dataclasses import replace
 from typing import Optional, Sequence, Tuple
 
 from effects.dimmer_effects import DIMMER_REGISTRY
+from effects.movement_effects import MOVEMENT_REGISTRY
 from effects.types import DimmerContext, DimmerResult
 
 LINE = "line"           # along the lane, as before v1.6b
@@ -24,9 +26,35 @@ TRAVELLING = frozenset((
     "sparkle", "pulse"))
 
 
+#: The movement shapes that can run after one another.
+MOVING = frozenset(MOVEMENT_REGISTRY) - {"static"}
+
+
 def is_spread(block) -> bool:
-    return (getattr(block, "spread", LINE) in SPREADS[1:]
-            and block.effect_type in TRAVELLING)
+    """Whether the direction of a dimmer or movement block shows."""
+    if getattr(block, "spread", LINE) not in SPREADS[1:]:
+        return False
+    return block.effect_type in TRAVELLING or (
+        block.effect_type in MOVING and staggers(
+            block.effect_type, getattr(block, "phase_offset_enabled", False)))
+
+
+def staggers(shape: str, phase_offset_enabled: bool) -> bool:
+    """Whether the heads do not all do the same: with a phase offset, and
+    in a fan always."""
+    return phase_offset_enabled or shape == "fan"
+
+
+def head_place(block, grid, index: int, count: int) -> Tuple[int, int]:
+    """(number, how many) of a head for the shape of a movement block. The
+    phase offset is from one number to the next, so along the line it is
+    from head to head and by column from column to column.
+
+    ``grid`` is utils/matrix_grid.head_grid (None: along the line)."""
+    if grid is None or not is_spread(block):
+        return index, count
+    return grid.places(index, block.spread, block.spread_mirror,
+                       block.spread_blocks)[0]
 
 
 def place(spread: str, mirror: bool, blocks: int, row: int, col: int,

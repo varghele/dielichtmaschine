@@ -2874,154 +2874,154 @@ wie eine atmende Welle über die Gruppe</translation>
       <translation>Sublane-Block verschieben</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2250" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2253" />
       <source>Add Sublane Block</source>
       <translation>Sublane-Block hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2476" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2479" />
       <source>Adjust Intensity</source>
       <translation>Intensität anpassen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2631" />
-      <location filename="..\timeline_ui\light_block_widget.py" line="2519" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2634" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2522" />
       <source>Crossfade</source>
       <translation>Crossfade</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2638" />
-      <location filename="..\timeline_ui\light_block_widget.py" line="2521" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2641" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2524" />
       <source>Hard Cut</source>
       <translation>Harter Schnitt</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2559" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2562" />
       <source>Stretch Block</source>
       <translation>Block strecken</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2561" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2564" />
       <source>Trim Block</source>
       <translation>Block trimmen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2604" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2607" />
       <source>Dimmer</source>
       <translation>Dimmer</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2605" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2608" />
       <source>Colour</source>
       <translation>Farb</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2606" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2609" />
       <source>Movement</source>
       <translation>Bewegungs</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2607" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2610" />
       <source>Special</source>
       <translation>Spezial</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2612" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2615" />
       <source>Edit {0} Block...</source>
       <translation>{0}-Block bearbeiten...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2619" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2622" />
       <source>Delete {0} Block</source>
       <translation>{0}-Block löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2649" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2652" />
       <source>Set Name...</source>
       <translation>Name festlegen...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2658" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2661" />
       <source>Copy Effect</source>
       <translation>Effekt kopieren</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2664" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2667" />
       <source>Copy {0} Effects</source>
       <translation>{0} Effekte kopieren</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2671" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2674" />
       <source>Save as Riff...</source>
       <translation>Als Riff speichern...</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2679" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2682" />
       <source>Delete Entire Effect</source>
       <translation>Ganzen Effekt löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2685" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2688" />
       <source>Delete {0} Effects</source>
       <translation>{0} Effekte löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2704" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2707" />
       <source>Error</source>
       <translation>Fehler</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2705" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2708" />
       <source>Riff library not available. Cannot save riff.</source>
       <translation>Riff-Bibliothek nicht verfügbar. Riff nicht gespeichert.</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2736" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2739" />
       <source>Set Effect Name</source>
       <translation>Effektnamen festlegen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2737" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2740" />
       <source>Enter name for this effect block:</source>
       <translation>Name des Effektblocks:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2796" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2799" />
       <source>Edit Dimmer Block</source>
       <translation>Dimmer-Block bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2798" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2801" />
       <source>Edit Colour Block</source>
       <translation>Farbblock bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2800" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2803" />
       <source>Edit Movement Block</source>
       <translation>Bewegungsblock bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2802" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2805" />
       <source>Edit Special Block</source>
       <translation>Spezialblock bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2977" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2980" />
       <source>No blocks in selection</source>
       <translation>Keine Blöcke in der Auswahl</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2983" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2986" />
       <source>Delete Block</source>
       <translation>Block löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2985" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2988" />
       <source>Delete {0} Blocks</source>
       <translation>{0} Blöcke löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_block_widget.py" line="2990" />
+      <location filename="..\timeline_ui\light_block_widget.py" line="2993" />
       <source>Cancel</source>
       <translation>Abbrechen</translation>
     </message>
@@ -3039,7 +3039,7 @@ wie eine atmende Welle über die Gruppe</translation>
       <translation>{0} Effekte einfügen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="896" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="912" />
       <location filename="..\timeline_ui\light_lane_widget.py" line="70" />
       <location filename="..\timeline_ui\light_lane_widget.py" line="67" />
       <source>Paste Effect</source>
@@ -3071,54 +3071,54 @@ wie eine atmende Welle über die Gruppe</translation>
       <translation>{0} FIX</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="447" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="463" />
       <source>DIM</source>
       <translation>DIM</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="449" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="465" />
       <source>COL</source>
       <translation>COL</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="451" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="467" />
       <source>MOV</source>
       <translation>MOV</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="453" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="469" />
       <source>SPC</source>
       <translation>SPC</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="619" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="635" />
       <source>Add Block</source>
       <translation>Block hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="644" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="660" />
       <source>Delete Block</source>
       <translation>Block löschen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="750" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="766" />
       <source>No targets</source>
       <translation>Keine Ziele</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="987" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="1003" />
       <source>Incompatible Riff</source>
       <translation>Inkompatibles Riff</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="988" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="1004" />
       <source>Cannot drop riff '{0}' on this lane.
 {1}</source>
       <translation>Riff '{0}' passt nicht auf diese Lane.
 {1}</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\light_lane_widget.py" line="1016" />
+      <location filename="..\timeline_ui\light_lane_widget.py" line="1032" />
       <source>Insert Riff: {0}</source>
       <translation>Riff einfügen: {0}</translation>
     </message>
@@ -6419,72 +6419,72 @@ Trotzdem ersetzen?</translation>
   <context>
     <name>MovementBlockDialog</name>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="397" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="398" />
       <source>Edit Movement Block</source>
       <translation>Bewegungsblock bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="421" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="422" />
       <source>Timing</source>
       <translation>Timing</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="427" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="428" />
       <source>Start:</source>
       <translation>Start:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="428" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="429" />
       <source>End:</source>
       <translation>Ende:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="429" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="430" />
       <source>Duration:</source>
       <translation>Dauer:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="435" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="436" />
       <source>Effect</source>
       <translation>Effekt</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="444" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="445" />
       <source>Effect Type:</source>
       <translation>Effekttyp:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="450" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="451" />
       <source>Speed:</source>
       <translation>Speed:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="455" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="456" />
       <source>Lissajous Ratio:</source>
       <translation>Lissajous-Verhältnis:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="468" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="469" />
       <source>Target (Auto-Point)</source>
       <translation>Ziel (Auto-Point)</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="475" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="476" />
       <source>MANUAL (pan/tilt below)</source>
       <translation>MANUELL (Pan/Tilt unten)</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="482" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="483" />
       <source>POINT ({0}, {1}, {2}) m</source>
       <translation>PUNKT ({0}, {1}, {2}) m</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="501" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="502" />
       <source>PLANE · {0}</source>
       <translation>EBENE · {0}</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="507" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="508" />
       <source>Where the fixtures point.
 MANUAL: the pan/tilt sliders below.
 POINT: the world coordinate stored in the block (Tools &gt; Convert
@@ -6499,127 +6499,191 @@ Marker: alle Fixtures zielen auf diesen Marker.
 EBENE: die Bewegungsform läuft auf dieser Bühnenfläche.</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="522" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="523" />
       <source>Target:</source>
       <translation>Ziel:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="795" />
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="526" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="830" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="527" />
       <source>When a target is selected, pan/tilt values are calculated
 automatically for each fixture based on its position and orientation.</source>
       <translation>Mit einem Ziel werden Pan/Tilt für jedes Fixture
 aus Position und Ausrichtung berechnet.</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="538" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="539" />
       <source>Position and Preview</source>
       <translation>Position und Vorschau</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="582" />
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="551" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="583" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="552" />
       <source>Centre position</source>
       <translation>Mittelposition</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="568" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="569" />
       <source>Pan:</source>
       <translation>Pan:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="579" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="580" />
       <source>Tilt:</source>
       <translation>Tilt:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="596" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="597" />
       <source>Boundaries (Hard Limits)</source>
       <translation>Harte Limits</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="617" />
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="603" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="618" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="604" />
       <source>Min:</source>
       <translation>Min:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="622" />
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="608" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="623" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="609" />
       <source>Max:</source>
       <translation>Max:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="613" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="614" />
       <source>Pan Bounds:</source>
       <translation>Pan-Limits:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="627" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="628" />
       <source>Tilt Bounds:</source>
       <translation>Tilt-Limits:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="630" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="631" />
       <source>Reset to full range</source>
       <translation>Auf vollen Bereich zurücksetzen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="640" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="641" />
       <source>Amplitude (Effect Size)</source>
       <translation>Amplitude (Effektgröße)</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="654" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="655" />
       <source>Pan Amplitude:</source>
       <translation>Pan-Amplitude:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="665" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="666" />
       <source>Tilt Amplitude:</source>
       <translation>Tilt-Amplitude:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="673" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="674" />
       <source>Phase Offset</source>
       <translation>Phasenversatz</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="678" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="679" />
       <source>Enable phase offset between fixtures</source>
       <translation>Phasenversatz zwischen Fixtures</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="692" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="693" />
       <source>Offset:</source>
       <translation>Versatz:</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="699" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="695" />
+      <source>From one fixture, column, row or ring to the next.
+360° divided by their number is one full turn over all.</source>
+      <translation>Von einem Fixture, einer Spalte, Zeile oder einem Ring zum nächsten.
+360° geteilt durch ihre Anzahl ist eine volle Runde über alle.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="705" />
+      <source>Along the fixtures</source>
+      <translation>Entlang der Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="706" />
+      <source>By column</source>
+      <translation>Nach Spalten</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="707" />
+      <source>By row</source>
+      <translation>Nach Zeilen</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="708" />
+      <source>Diagonal</source>
+      <translation>Diagonal</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="709" />
+      <source>From the centre</source>
+      <translation>Von der Mitte aus</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="711" />
+      <source>Columns and rows follow the stage plan.
+Only heads that move count.</source>
+      <translation>Spalten und Zeilen folgen dem Bühnenplan.
+Nur bewegliche Heads zählen.</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="715" />
+      <source>Runs:</source>
+      <translation>Läuft:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="717" />
+      <source>Both halves alike</source>
+      <translation>Beide Hälften gleich</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="719" />
+      <source>Mirror:</source>
+      <translation>Spiegeln:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="724" />
+      <source>So many neighbours act as one</source>
+      <translation>So viele Nachbarn wirken wie einer</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="726" />
+      <source>Blocks of:</source>
+      <translation>Blöcke zu:</translation>
+    </message>
+    <message>
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="733" />
       <source>Movement Options</source>
       <translation>Bewegungsoptionen</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="712" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="746" />
       <source>Speed (DMX):</source>
       <translation>Speed (DMX):</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="776" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="811" />
       <source>Fixtures will automatically point at '{0}'.
 Manual pan/tilt values serve as offsets for effects.</source>
       <translation>Fixtures zielen automatisch auf '{0}'.
 Pan/Tilt-Werte dienen als Offset für Effekte.</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="782" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="817" />
       <source>The movement shape runs on the stage's {0} face
 in world space; amplitude maps to metres on the plane.</source>
       <translation>Die Bewegungsform läuft auf der Bühnenfläche {0};
 Amplitude = Meter auf der Fläche.</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\movement_block_dialog.py" line="788" />
+      <location filename="..\timeline_ui\movement_block_dialog.py" line="823" />
       <source>Fixtures aim at the world point stored in the block.
 Pan/tilt values stay as fallback.</source>
       <translation>Fixtures zielen auf den im Block gespeicherten Weltpunkt.

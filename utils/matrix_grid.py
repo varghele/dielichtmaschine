@@ -6,12 +6,12 @@ the fixture definition, ``build_grid`` places the cells of a whole group in
 one picture, seen from the audience: row 0 at the top (highest, or furthest
 upstage), column 0 on the left.
 
-Qt-free. ``build_grid`` is not for every frame; ``lane_grid`` and
-``group_grid`` keep what they built and are.
+Qt-free. ``build_grid`` is not for every frame; ``lane_grid``, ``head_grid``
+and ``group_grid`` keep what they built and are.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import monotonic
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -34,6 +34,7 @@ _COLOURS = ("IntensityRed", "IntensityGreen", "IntensityBlue",
             "IntensityLime", "IntensityCyan", "IntensityMagenta",
             "IntensityYellow")
 _DIMMERS = ("IntensityMasterDimmer", "IntensityDimmer", "Intensity")
+_AIM = ("PositionPan", "PositionTilt")
 
 
 @dataclass(frozen=True)
@@ -337,6 +338,28 @@ def build_grid(config, group: FixtureGroup,
         tuple(of_fixture))
 
 
+def _build_head_grid(config, group: FixtureGroup,
+                     matrix: Optional[MatrixGrid]) -> Grid:
+    """The grid of the heads that move, each one cell whatever pixels it
+    has; ``Cell.fixture`` counts all fixtures of ``group``. A row without
+    such a head is left out, so the phase takes no double step there."""
+    def moves(f):
+        definition = get_definition(f.manufacturer, f.model)
+        return definition is not None and any(
+            _offsets(definition, f.current_mode, _AIM).values())
+
+    heads = [i for i, f in enumerate(group.fixtures) if moves(f)] \
+        or list(range(len(group.fixtures)))
+    grid = build_grid(
+        config, FixtureGroup("", [group.fixtures[i] for i in heads]), matrix,
+        definition_of=lambda _make, _model: None)
+    rows = {row: n for n, row in enumerate(sorted(
+        {cell.row for cell in grid.cells}))}
+    return replace(grid, rows=len(rows), cells=tuple(
+        replace(cell, fixture=heads[cell.fixture], row=rows[cell.row])
+        for cell in grid.cells))
+
+
 # -- the grid of a lane --------------------------------------------------------
 
 class LaneGrid:
@@ -363,7 +386,9 @@ class LaneGrid:
         key = (fixture, spread, mirror, blocks, segments)
         found = self._places.get(key)
         if found is None:
-            cells = self._cells[fixture]
+            cells = self._cells.get(fixture)
+            if cells is None:       # does not move (head_grid)
+                return ((0, 1),)
             middle = cells[len(cells) // 2]
             found = tuple(
                 place(spread, mirror, blocks, cell.row, cell.col,
@@ -407,10 +432,11 @@ def _lane_matrix(config, fixtures) -> Optional[MatrixGrid]:
     return min(found, key=lambda g: len(g.fixtures)).matrix if found else None
 
 
-def _kept_grid(config, fixtures: Sequence, matrix) -> LaneGrid:
+def _kept_grid(config, fixtures: Sequence, matrix,
+               build=build_grid) -> LaneGrid:
     """The grid of ``fixtures``, kept by everything it is made from: a
     fixture that moves on the stage gets a new one."""
-    key = [matrix and (matrix.rows_from, tuple(matrix.rows.items()))]
+    key = [build, matrix and (matrix.rows_from, tuple(matrix.rows.items()))]
     for f in fixtures:
         group = config and primary_group(config, f)
         key.append((f.name, f.manufacturer, f.model, f.current_mode, f.x, f.y,
@@ -421,8 +447,8 @@ def _kept_grid(config, fixtures: Sequence, matrix) -> LaneGrid:
     kept = _lane_grids.get(key)
     if kept is None:
         grid = LaneGrid(
-            build_grid(config or Configuration(),
-                       FixtureGroup("", list(fixtures)), matrix),
+            build(config or Configuration(),
+                  FixtureGroup("", list(fixtures)), matrix),
             fixtures[0].name)
         if len(_lane_grids) >= _LANE_GRIDS_KEPT:
             for old, (_grid, used) in list(_lane_grids.items()):
@@ -440,6 +466,15 @@ def lane_grid(config, fixtures: Sequence, blocks) -> Optional[LaneGrid]:
     if not fixtures or not any(is_spread(block) for block in blocks):
         return None
     return _kept_grid(config, fixtures, _lane_matrix(config, fixtures))
+
+
+def head_grid(config, fixtures: Sequence, blocks) -> Optional[LaneGrid]:
+    """``lane_grid`` for the movement ``blocks`` of a lane: only the heads
+    that move count, each as one place (effects/spread.head_place)."""
+    if not fixtures or not any(is_spread(block) for block in blocks):
+        return None
+    return _kept_grid(config, fixtures, _lane_matrix(config, fixtures),
+                      _build_head_grid)
 
 
 def lane_surface(config, fixtures: Sequence) -> Grid:

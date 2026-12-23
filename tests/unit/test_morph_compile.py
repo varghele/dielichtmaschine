@@ -349,7 +349,10 @@ class TestLooks:
     @pytest.mark.parametrize("sublane, block", [
         ("colour", ColourBlock(0.0, 8.0, look="rain")),
         ("dimmer", DimmerBlock(0.0, 8.0, effect_type="wave",
-                               spread="column"))])
+                               spread="column")),
+        ("movement", MovementBlock(0.0, 8.0, effect_type="circle",
+                                   phase_offset_enabled=True,
+                                   spread="row"))])
     def test_a_surface_that_falls_apart_is_reported(self, sublane, block):
         lane = _lane("All", ["A", "B", "C"], **{sublane: [block]})
         edges = [MorphEdge(source_group=g, sublane=sublane, target_group=g)
