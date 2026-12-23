@@ -16,6 +16,7 @@ from PyQt6.QtGui import QDesktopServices, QFont, QFontDatabase
 from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout,
                              QLabel, QPlainTextEdit, QPushButton, QVBoxLayout)
 
+from gui.dialog_buttons import close_button
 from utils import app_identity
 from utils.app_logging import log_dir
 
@@ -70,9 +71,7 @@ class CrashDialog(QDialog):
 
         buttons.addStretch(1)
 
-        self.close_button = QPushButton(QCoreApplication.translate("CrashDialog", "Close"))
-        self.close_button.setDefault(True)
-        self.close_button.clicked.connect(self.accept)
+        self.close_button = close_button(self)
         buttons.addWidget(self.close_button)
 
         layout.addLayout(buttons)

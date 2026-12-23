@@ -31,6 +31,7 @@ import os
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 
+from gui.dialog_buttons import close_button
 from utils.morph.plan import config_hash
 from utils.morph.preflight import (PreflightChecklist, derive_plan_from_config,
                                    generate_checklist, plan_fingerprint)
@@ -312,13 +313,10 @@ class PreflightDialog(QtWidgets.QDialog):
         bottom = QtWidgets.QHBoxLayout()
         self.status_label = QtWidgets.QLabel("")
         bottom.addWidget(self.status_label, 1)
-        close_btn = QtWidgets.QPushButton(QCoreApplication.translate("PreflightDialog", "Close"))
         for button in (self.step_btn, self.capture_btn, self.correct_btn,
                        self.incorrect_btn):
             button.setAutoDefault(False)
-        close_btn.setDefault(True)
-        close_btn.clicked.connect(self.accept)
-        bottom.addWidget(close_btn)
+        bottom.addWidget(close_button(self))
         layout.addLayout(bottom)
 
     # ── list/selection ────────────────────────────────────────────────────

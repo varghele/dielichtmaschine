@@ -174,7 +174,9 @@ def test_every_dialog_gets_its_buttons_from_the_helper():
     rows = list(_button_rows())
     assert sum(name == "dialog_buttons" for _, name in rows) >= 18
     assert [where for where, name in rows if name == "QDialogButtonBox"] \
-        == ["gui/dialog_buttons.py"]
+        == ["gui/dialog_buttons.py"], (
+        'docs/design/GUIDE.md, "Dialogs": take the buttons from '
+        "gui/dialog_buttons.py")
 
 
 class TestDialogButtons:
@@ -221,6 +223,26 @@ class TestDialogButtons:
         dialog.show()
         accept.click()
         assert done == [1] and dialog.isVisible()
+
+
+    def test_close_is_plain_and_takes_enter(self, dialog):
+        from PyQt6.QtWidgets import QLineEdit, QVBoxLayout
+        from gui.dialog_buttons import close_button
+        layout = QVBoxLayout(dialog)
+        copy, field, close = (QPushButton("Copy"), QLineEdit(),
+                              close_button(dialog))
+        for widget in (copy, field, close):
+            layout.addWidget(widget)
+        results = []
+        dialog.finished.connect(results.append)
+        dialog.show()
+        dialog.activateWindow()
+        assert QTest.qWaitForWindowActive(dialog)
+        copy.setFocus()    # takes Enter while it has the focus
+        field.setFocus()   # and gives it back
+        QTest.keyClick(field, Qt.Key.Key_Return)
+        assert results == [1]
+        assert (close.text(), close.property("role")) == ("Close", None)
 
 
 def test_the_main_buttons_outside_a_button_box_are_accent_filled(qapp):

@@ -21,7 +21,7 @@ def _set_mode_badge(label: QLabel, function_token: str) -> None:
     """AUTO / LOCKED / CURATED badge in a shared function colour."""
     bind_style(label, lambda t: (
         f"font-size: 9px; font-weight: bold; color: {t[function_token]}; "
-        f"border: 1px solid {t[function_token]}; border-radius: 3px;"
+        f"border: 1px solid {t[function_token]};"
         " padding: 1px;"))
 
 

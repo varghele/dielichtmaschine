@@ -13,6 +13,7 @@ CLAUDE.md, screensaver gotcha).
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import QCoreApplication
 
+from gui.dialog_buttons import close_button
 from gui.fonts import FONT_MONO
 
 
@@ -60,11 +61,7 @@ class DiagnosticsDialog(QtWidgets.QDialog):
         bottom.addWidget(self.copy_btn)
         self.copied_label = QtWidgets.QLabel("")
         bottom.addWidget(self.copied_label, 1)
-        close_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "DiagnosticsDialog", "Close"))
-        close_btn.setDefault(True)
-        close_btn.clicked.connect(self.accept)
-        bottom.addWidget(close_btn)
+        bottom.addWidget(close_button(self))
         layout.addLayout(bottom)
 
     def _copy(self):

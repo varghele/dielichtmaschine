@@ -1,12 +1,14 @@
-"""The OK / Cancel row of every dialog (docs/design/GUIDE.md, "Dialogs").
+"""The buttons of every dialog (docs/design/GUIDE.md, "Dialogs").
 
-One helper, so label, colour, order, language and Enter are the same
-everywhere: the accept button wears role ``primary`` and is the default
-button, the platform decides the order, Cancel closes the dialog.
+One place, so label, colour, order, language and Enter are the same
+everywhere. ``dialog_buttons`` makes the OK / Cancel row: the accept button
+wears role ``primary`` and is the default button, the platform decides the
+order, Cancel closes the dialog. ``close_button`` is for a dialog that only
+shows something.
 """
 
 from PyQt6.QtCore import QCoreApplication
-from PyQt6.QtWidgets import QDialog, QDialogButtonBox
+from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QPushButton
 
 
 def dialog_buttons(dialog: QDialog, accept_text: str = None,
@@ -35,3 +37,13 @@ def dialog_buttons(dialog: QDialog, accept_text: str = None,
     box.accepted.connect(on_accept or dialog.accept)
     box.rejected.connect(dialog.reject)
     return box
+
+
+def close_button(dialog: QDialog) -> QPushButton:
+    """The one button of a dialog that only shows something: plain, and
+    Enter presses it."""
+    button = QPushButton(
+        QCoreApplication.translate("DialogButtons", "Close"), dialog)
+    button.setDefault(True)  # in the dialog already, or Qt forgets it
+    button.clicked.connect(dialog.accept)
+    return button

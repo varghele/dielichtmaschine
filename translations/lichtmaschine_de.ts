@@ -1490,54 +1490,53 @@ Trotzdem entfernen?</translation>
   <context>
     <name>CrashDialog</name>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="28" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="29" />
       <source>Unexpected error</source>
       <translation>Unerwarteter Fehler</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="36" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="37" />
       <source>{0} ran into an unexpected error. The application may be in an inconsistent state; please save your work and restart.</source>
       <translation>{0} ist auf einen unerwarteten Fehler gestoßen. Die Anwendung ist möglicherweise in einem inkonsistenten Zustand; bitte die Arbeit speichern und neu starten.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="51" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="52" />
       <source>If this keeps happening, please attach this to a GitHub issue. The log folder contains details about what led up to the error.</source>
       <translation>Falls das wiederholt passiert, bitte diesen Bericht an ein GitHub-Issue anhängen. Der Log-Ordner enthält Details dazu, was zu dem Fehler geführt hat.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="59" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="60" />
       <source>Copy to clipboard</source>
       <translation>In die Zwischenablage kopieren</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="63" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="64" />
       <source>Save as file...</source>
       <translation>Als Datei speichern...</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="67" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="68" />
       <source>Open log folder</source>
       <translation>Log-Ordner öffnen</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="73" />
-      <source>Close</source>
-      <translation>Schließen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="96" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="95" />
       <source>Save crash report</source>
       <translation>Absturzbericht speichern</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="97" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="96" />
       <source>Text files</source>
       <translation>Textdateien</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\crash_dialog.py" line="98" />
+      <location filename="..\gui\dialogs\crash_dialog.py" line="97" />
       <source>All files</source>
       <translation>Alle Dateien</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="vanished">Schließen</translation>
     </message>
   </context>
   <context>
@@ -1769,29 +1768,28 @@ Details: {1}</translation>
   <context>
     <name>DiagnosticsDialog</name>
     <message>
-      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="24" />
+      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="25" />
       <source>Diagnostics</source>
       <translation>Diagnose</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="41" />
+      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="42" />
       <source>Attach this block to a bug report (it contains no personal data beyond file paths).</source>
       <translation>Diesen Block einem Fehlerbericht anhängen (er enthält außer Dateipfaden keine persönlichen Daten).</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="56" />
+      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="57" />
       <source>Copy to clipboard</source>
       <translation>In die Zwischenablage kopieren</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="63" />
-      <source>Close</source>
-      <translation>Schließen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="73" />
+      <location filename="..\gui\dialogs\diagnostics_dialog.py" line="70" />
       <source>Copied.</source>
       <translation>Kopiert.</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="vanished">Schließen</translation>
     </message>
     <message>
       <source>COPY TO CLIPBOARD</source>
@@ -1801,14 +1799,19 @@ Details: {1}</translation>
   <context>
     <name>DialogButtons</name>
     <message>
-      <location filename="..\gui\dialog_buttons.py" line="25" />
+      <location filename="..\gui\dialog_buttons.py" line="27" />
       <source>OK</source>
       <translation>OK</translation>
     </message>
     <message>
-      <location filename="..\gui\dialog_buttons.py" line="34" />
+      <location filename="..\gui\dialog_buttons.py" line="36" />
       <source>Cancel</source>
       <translation>Abbrechen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialog_buttons.py" line="46" />
+      <source>Close</source>
+      <translation>Schließen</translation>
     </message>
   </context>
   <context>
@@ -6253,34 +6256,34 @@ AIM-Klick im Bühnen-Tab). Pan/Tilt-Werte bleiben als Fallback.</translation>
   <context>
     <name>PreflightDialog</name>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="48" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="49" />
       <source>A silent fixture is a patch or address error. Fix the fixture's universe/address (and DMX mode) in the Setup section's fixture list, then re-test this item.</source>
       <translation>Ein stummes Fixture ist ein Patch- oder Adressfehler. Universum/Adresse (und DMX-Modus) des Fixtures in der Fixture-Liste im Setup-Bereich korrigieren, dann diesen Punkt erneut testen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="53" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="54" />
       <source>Swapped colours mean wrong channel order - usually a different DMX mode than the rig list claimed. Fix the fixture's mode in the Setup section, then re-test this item.</source>
       <translation>Vertauschte Farben bedeuten falsche Kanalreihenfolge - meist ein anderer DMX-Modus als in der Rig-Liste angegeben. Den Modus des Fixtures im Setup-Bereich korrigieren, dann diesen Punkt erneut testen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="59" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="60" />
       <source>Mismatched gobo/prism states usually mean a different fixture mode or definition. Check the fixture's mode in the Setup section, then re-test this item.</source>
       <translation>Abweichende Gobo-/Prisma-Zustände bedeuten meist einen anderen Fixture-Modus oder eine andere Definition. Den Modus des Fixtures im Setup-Bereich prüfen, dann diesen Punkt erneut testen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="65" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="66" />
       <source>Fix the offending looks in the Timeline tab (or the geometry in the Stage tab), then re-run the scrub.</source>
       <translation>Die fehlerhaften Looks im Tab Timeline (oder die Geometrie im Bühnen-Tab) korrigieren, dann den Scrub erneut ausführen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="602" />
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="205" />
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="133" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="600" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="206" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="134" />
       <source>Venue Pre-Flight</source>
       <translation>Venue-Pre-Flight</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="206" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="207" />
       <source>A saved checklist exists for this project, but the plan or the project changed since it was written.
 
 Regenerate the checklist (recommended), or resume the old one anyway?</source>
@@ -6289,104 +6292,103 @@ Regenerate the checklist (recommended), or resume the old one anyway?</source>
 Checkliste neu erzeugen (empfohlen) oder die alte trotzdem fortsetzen?</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="241" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="242" />
       <source>DRIVE</source>
       <translation>ANSTEUERN</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="246" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="247" />
       <source>Drive the rig into this item's test state (exclusive with timeline/Auto playback)</source>
       <translation>Das Rig in den Testzustand dieses Punkts fahren (exklusiv gegenüber Timeline-/Auto-Wiedergabe)</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="252" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="253" />
       <source>NEXT STEP</source>
       <translation>NÄCHSTER SCHRITT</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="264" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="265" />
       <source>Focus</source>
       <translation>Fokus</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="271" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="272" />
       <source>Zoom</source>
       <translation>Zoom</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="278" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="279" />
       <source>CAPTURE</source>
       <translation>ERFASSEN</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="282" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="283" />
       <source>Store the trimmed focus/zoom in the fixtures' calibration (the rig, never the show)</source>
       <translation>Getrimmten Fokus/Zoom in der Kalibrierung der Fixtures speichern (im Rig, nie in der Show)</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="296" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="297" />
       <source>CORRECT</source>
       <translation>KORREKT</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="301" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="302" />
       <source>INCORRECT</source>
       <translation>FEHLERHAFT</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="315" />
-      <source>Close</source>
-      <translation>Schließen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="331" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="329" />
       <source>[DONE]</source>
       <translation>[FERTIG]</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="342" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="340" />
       <source>{0} / {1} items done</source>
       <translation>{0} / {1} Punkte erledigt</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="344" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="342" />
       <source>resumed</source>
       <translation>fortgesetzt</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="346" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="344" />
       <source>completed {0}</source>
       <translation>abgeschlossen {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="384" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="382" />
       <source>No items.</source>
       <translation>Keine Punkte.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="424" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="422" />
       <source>Gobo step {0} / {1}</source>
       <translation>Gobo-Schritt {0} / {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="448" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="446" />
       <source>Output is busy: stop timeline/Auto playback first.</source>
       <translation>Output ist belegt: zuerst die Timeline-/Auto-Wiedergabe stoppen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="541" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="539" />
       <source>Checklist complete</source>
       <translation>Checkliste abgeschlossen</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="608" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="606" />
       <source>Fix the underlying issue, then re-test.</source>
       <translation>Das zugrunde liegende Problem beheben, dann erneut testen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="621" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="619" />
       <source>Could not save {0}</source>
       <translation>{0} konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="vanished">Schließen</translation>
     </message>
     <message>
       <source>Fix the offending looks on the Shows timeline (or the geometry in the Stage tab), then re-run the scrub.</source>
@@ -9904,59 +9906,58 @@ Daten ankommen.</translation>
   <context>
     <name>WarningsDialog</name>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="33" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="34" />
       <source>LAST OPERATION · {0}</source>
       <translation>LETZTER VORGANG · {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="38" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="39" />
       <source>(no warnings)</source>
       <translation>(keine Warnungen)</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="42" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="43" />
       <source>ALL RECENT WARNINGS ({0})</source>
       <translation>ALLE LETZTEN WARNUNGEN ({0})</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="47" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="48" />
       <source>(none this session)</source>
       <translation>(keine in dieser Sitzung)</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="57" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="58" />
       <source>Warnings</source>
       <translation>Warnungen</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="67" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="68" />
       <source>Problems the app worked around instead of stopping - skipped lanes, unreadable fixture definitions, missing audio. Everything here is also in the log file (Help &gt; Open Log Folder).</source>
       <translation>Probleme, die die App umgangen hat, statt abzubrechen - übersprungene Lanes, unlesbare Fixture-Definitionen, fehlendes Audio. Alles hier steht auch in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="83" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="84" />
       <source>Copy to clipboard</source>
       <translation>In die Zwischenablage kopieren</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="88" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="89" />
       <source>Clear</source>
       <translation>Leeren</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="95" />
-      <source>Close</source>
-      <translation>Schließen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="110" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="107" />
       <source>Copied.</source>
       <translation>Kopiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\warnings_dialog.py" line="115" />
+      <location filename="..\gui\dialogs\warnings_dialog.py" line="112" />
       <source>Cleared.</source>
       <translation>Geleert.</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="vanished">Schließen</translation>
     </message>
     <message>
       <source>COPY TO CLIPBOARD</source>
