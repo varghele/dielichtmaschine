@@ -3,7 +3,8 @@
 
 import xml.etree.ElementTree as ET
 from typing import Dict, List, Tuple, Any, Optional
-from config.models import Configuration, FixtureGroup, FixtureGroupCapabilities
+from config.models import (Configuration, FixtureGroup,
+                           FixtureGroupCapabilities, primary_group_name)
 from utils.effects_utils import get_channels_by_property
 from utils.sublane_presets import COLOUR_PRESETS, DIMMER_PRESETS, MOVEMENT_PRESETS
 from utils.yoke import export_aim_dmx  # noqa: F401 (aiming moved to the yoke helper)
@@ -814,14 +815,21 @@ def create_master_presets(
     all_moving_head_fixtures = []  # [(fixture_id, fixture, channels_dict), ...]
 
     # Per-group fixture lists (ordered, for cascade effects)
+    seen_ids = set()
     groups_ordered = []  # [(group_name, [(fixture_id, fixture), ...]), ...]
 
     for group_name, group in config.groups.items():
         group_fixtures_list = []
         for fixture in group.fixtures:
-            fixture_id = fixture_id_map.get((fixture.universe, fixture.address))
-            if fixture_id is None:
+            # A fixture counts once, with its primary group, whatever
+            # other groups it is in.
+            primary = primary_group_name(fixture)
+            if primary != group_name and primary in config.groups:
                 continue
+            fixture_id = fixture_id_map.get((fixture.universe, fixture.address))
+            if fixture_id is None or fixture_id in seen_ids:
+                continue
+            seen_ids.add(fixture_id)
 
             channels_dict, _ = get_fixture_channels_for_preset(
                 fixture, fixture_definitions,

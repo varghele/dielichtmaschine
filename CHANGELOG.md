@@ -536,6 +536,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   changes the export of songs with strobe blocks (2 of 5 demo shows, only
   their strobe sequences; the 5 demo rigs are identical).
 
+- **Master effects and scenes in the QLC+ export handle fixtures in two
+  groups.** A fixture that is also in a second group was written twice, with
+  two different values: Ping Pong and Random Stroke skipped it and chased a
+  position that did not exist, and scenes such as Fire gave it the colour of
+  its last group. It now counts once, with its first group. Rigs without
+  shared fixtures export as before (5 of 5 demo rigs and 5 of 5 demo shows
+  are identical).
+
 ### Removed
 
 - **Unreferenced `resources/lightbulb.png`** (1.4 MB).
