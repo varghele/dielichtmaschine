@@ -59,6 +59,10 @@ def test_every_group_can_be_scrolled_to(large_window):
         bar.setValue(bar.maximum())
         QApplication.processEvents()
         assert _seen(area, widget)
+    # As wide as in a small rig: squeezed names lose their first letters.
+    columns = [fader.parent() for fader in live._submaster_faders.values()]
+    assert all(c.width() >= min(c.sizeHint().width(), c.maximumWidth())
+               for c in columns)
     assert grand.isVisible() and not live._bank_scroller.isAncestorOf(grand)
     assert live._all_btn.geometry().right() < live._all_btn.parent().width()
     _open_tab(large_window, 1)

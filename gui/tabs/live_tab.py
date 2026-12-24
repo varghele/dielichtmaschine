@@ -3387,6 +3387,10 @@ class LiveTab(BaseTab):
         self._flash_buttons[name] = flash
 
         self._restyle_submaster_column(column, color)
+        # In a full bank it scrolls, it is not squeezed: the name would lose
+        # its first letters.
+        column.setMinimumWidth(min(column.sizeHint().width(),
+                                   SUBMASTER_COLUMN_WIDTH))
         return column
 
     def _restyle_submaster_column(self, column: QWidget, color: str) -> None:
