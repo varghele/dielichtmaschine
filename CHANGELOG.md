@@ -204,7 +204,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **The light of large rigs is calculated much faster.** The whole rig is now
   calculated as one table instead of lamp by lamp, for the timeline, the Live
   tab, Auto mode, the pause look and the pre-flight. With 20 universes and
-  everything on, a frame took 37 ms on the test computer and takes 1 ms now (a
+  everything on, a frame took 37 ms on the test computer and takes 1.3 ms now (a
   frame may take 22.7). The light is the same. Should the new calculation ever
   have an error, the output goes on with the old one and Help > Warnings says so.
   `LM_LIGHT_ENGINE=classic` in the environment switches back by hand.
