@@ -524,6 +524,105 @@ Reported by the trials: the window grows to 5104x3452 at 20
 universes (two lists without a scroll bar; this also made older window numbers
 too bad), and two moving heads on one address aim wrong.
 
+## The new calculation (stage 3, built 2026-12-24)
+
+`utils/frame_table/` is trial B as a complete engine. It is **not connected to
+the program yet**; the app still calculates as before.
+
+**The same light.** Now 219 referee cases (41,478 frames), with looks, texts and
+pictures in blocks, crossfaded movements, saved looks, scenes, pause look,
+pre-flight, Auto mode, a held song, the pan/tilt limit and edits. The reference
+is `~/.cache/lichtmaschine-desk-tools/reference-2`. All are right within the
+tolerance, 121 to the last bit. `scripts/random_shows.py` plays made-up shows
+with an edit every half second; a few of them run in the normal tests
+(`tests/unit/test_frame_table.py`).
+
+**Time of a frame**, everything on, median (99th percentile) in ms, processor
+time. Cluster (Ryzen 9 9900X, shared), 4 ms of work ahead between two frames:
+
+| Universes | Today | Table |
+|---|---|---|
+| 20 | 32 (59) | 1.0 (3.3) |
+| 80 | 274 (311) | 2.2 (3.5) |
+| 160 | not measured again | 3.7 (**43**) |
+| 400 | not measured again | 10 (**122**) |
+
+From 160 universes on, 4 ms are not enough to prepare the next blocks after a
+cold start: single frames take 40 to 400 ms (one of 792 ms at 400 universes).
+
+**Single frames at 20 universes** (cluster, 192 s song): the frame after an edit
+of a block or new targets 5 to 7 ms, after a tempo change or a jump 14 to 16, a
+new rig 3 (151 ms of work beside the old one), a Live tab change on all groups
+at once 1 to 14, only Sparkle on all groups 30. Auto mode 0.3, up to 29 at a bar
+line. Prepared states: 109 MB at most (limit 120), the process grew by 161 MB.
+
+**Gliding tempo stays exact.** One path for each block was tried on 120 made-up
+shows: the beam differs by 0.011 degrees at most and the large pan jumps inside
+blocks drop from 2618 to 2077, but 6 of 13,056 sections of a head got a jump
+more than today. That was the condition, so it was dropped. It is not needed:
+only the end of a block moves on the curve, so the path is chosen again only when
+that reaches the next sample. A frame costs 0.7 ms then (all measured on the
+Ryzen 7 at low load). Movements shorter than one round are sampled anew in every
+frame: 5.8 ms if all heads do that.
+
+**Checked again with another generator** (2026-12-24): `scripts/random_rigs.py`
+makes up the rig as well (all definitions and modes, lamps in several groups,
+wrong patches, deleted universes, jumps exactly onto block edges, edits, Live
+tab, Auto mode). Four errors, all repaired and each with a test: a moved fixture
+without a definition left the grid of its lane as it was; the pan/tilt limit
+started again from the new aim after a new patch; a paused look kept the old aim
+for up to 0.25 s after a change on the stage; and the first frame of a sparkle
+block took 10 to 16 ms, because its random numbers were not drawn before.
+Afterwards 3600 shows: 6 differ, all looked into:
+
+- Lamps that share channels (4). Two pixel bars without a dimmer on one address
+  follow the pattern of one or the other while a block fades. A channel that is
+  the pan of one lamp and the red of another fades like only one of them. Heads
+  that share an address with the pan/tilt limit on.
+- Two poses of a yoke that are exactly equally near (2): the last bit decides.
+  The beam is the same, the head may go the other way round.
+
+Where today's output is wrong and the table is not: while a look fades, today
+dims two lamps on one address twice.
+
+The recorded reference is genuine: the code from before the table (`effects/looks.py`
+and `utils/pan_track.py` of 8a012aa) gives all 219 cases to the last bit. The pan
+paths of 12,000 made-up curves are the same as before c9b19cc. The numbers on one
+path for each block were measured again with other shows: 3307 jumps become 2119,
+fewer in 110 of 2410 sections of a head, more in 24. The decision stands: heads
+would swing less, but it is a visible change of today's light, for another day.
+
+A 240 s song at 20 universes (Ryzen 7, load 23 to 26): the states reach their
+limit of 120 MB, the process grew by 170 MB. After the first frame (45 to 78 ms
+when nothing was prepared) no frame took more than 2 ms.
+
+### Connecting it
+
+1. In the arbiter: `FrameTable(config, fixture_maps, (pause look, playback slot,
+   Live layer))`, then `frame(now, ...)` instead of render, compose and
+   `_hardware_frame`. It returns the 3D view's frame and the lamps' frame.
+   `scripts/frame_referee_table.py` shows every step.
+2. After sending: `prepare(until)` with the time that is left. One step can take
+   8 ms longer than asked for (up to 17 ms in one go were measured, 27 to 46 on a
+   busy computer when the garbage collector ran in it), so stop early enough on a
+   slow computer.
+3. Report `blocks_changed(lane)` and `stage_changed()`. Lanes, targets, mutes,
+   marks, tempo and the Live tab need no report. A forgotten one is found by the
+   engine itself: at 20 universes and 5244 blocks within 7 frames for what is
+   playing, within 84 (2 s) anywhere else, 25 tries each.
+4. New patch, addresses or groups: a new table with `before=` the old one,
+   `prepare` it beside the running one, then swap.
+5. Live tab: give the `LiveEngine` a `LazyManager` (`busk.py`), or the first
+   shape or intensity on all groups of 20 universes takes 1 s and more, as it
+   does today.
+6. A layer that fails goes on with its own `render` for a second, then is tried
+   again (`failed`, and an error in the log).
+7. A full run of Python's garbage collector takes 45 to 100 ms at 20
+   universes (busy computer) and hits today's output as well. Try `gc.freeze()` after loading a project.
+
+Today's output aims two heads on one address wrong (it converts to the yoke
+twice). The table converts once; the program itself is not repaired.
+
 ## How we work on it
 
 Writing code can run in parallel. Measuring cannot: two measurements on one
@@ -531,8 +630,8 @@ computer disturb each other. So correctness is checked in every workspace at
 any time, and speed in one queue.
 
 **Round 0: the referee** (one workspace, first). Built:
-`scripts/frame_referee.py`, 127 cases with 22,555 frames, recorded in about
-20 s. Today's code matches itself to the last bit in a second run.
+`scripts/frame_referee.py`, at first 127 cases with 22,555 frames, recorded in
+about 20 s. Today's code matches itself to the last bit in a second run.
 Tests: `tests/unit/test_frame_referee.py`.
 
 Nothing can be compared before this exists.

@@ -1,0 +1,87 @@
+"""utils/frame_table for the referee (scripts/frame_referee.py):
+``--engine scripts.frame_referee_table:Table``. Wired like today's output,
+from the same arbiter, player and Live layer."""
+from __future__ import annotations
+
+import time
+
+from scripts.frame_referee import Today
+from utils.frame_table.busk import LazyManager
+from utils.frame_table.table import FrameTable
+
+
+class Table(Today):
+    #: Time to prepare what comes next, in each frame (seconds).
+    AHEAD_S = 0.004
+    #: False: edits are not told, it has to notice them itself.
+    TELL = True
+    #: False: a layer may fall back to its own render.
+    STRICT = True
+
+    def __init__(self, config, song: str):
+        super().__init__(config, song)
+        make = self.rig.engine._manager_factory
+        self.rig.engine._manager_factory = \
+            lambda *args: LazyManager(lambda: make(*args))
+        self.table = None
+        self._renew()
+
+    def _renew(self):
+        new = FrameTable(self.rig.config, self.rig.arbiter._fixture_maps,
+                         self._layers(), before=self.table)
+        end = time.perf_counter() + self.AHEAD_S
+        new.prepare(lambda: time.perf_counter() > end)
+        self.table = new
+
+    def _layers(self):
+        arbiter = self.rig.arbiter
+        return (arbiter._pause_look_layer, arbiter._playback_layer
+                or self.rig.player, arbiter._live_layer)
+
+    def edited(self, what, lane=None) -> None:
+        super().edited(what, lane)
+        if what == "rig":
+            self._renew()
+        elif self.TELL and what == "blocks":
+            self.table.blocks_changed(lane)
+        elif self.TELL and what == "stage":
+            self.table.stage_changed()
+
+    def frame(self, position, now):
+        rig, arbiter = self.rig, self.rig.arbiter
+        if position is None:
+            rig.player.stop_playback()
+        else:
+            rig.position = position
+            if arbiter.playback_slot_owner() is None:
+                rig.player.output_enabled = True
+                rig.player.start_playback()
+        layers = self._layers()
+        if [id(s.of) for s in self.table.sources] != [
+                id(layer) for layer in layers if layer is not None]:
+            self.table.set_layers(layers)
+        viewer, node = self.table.frame(
+            now, floor=bool(arbiter._floor) and not getattr(
+                arbiter._playback_layer, "hides_idle_look", False),
+            grandmaster=arbiter._grandmaster, dbo=arbiter._dbo,
+            blackout=arbiter._blackout, lit=arbiter._lit_fixtures,
+            dark=arbiter._dark)
+        failed = [s.of for s in self.table.sources if s.failed]
+        if failed and self.STRICT:
+            raise RuntimeError(f"calculated by itself: {failed}")
+        found = []
+        for frame in (node, viewer):
+            found.append({
+                wire: values for wire, values in (
+                    (arbiter._wire_universe(u), v) for u, v in frame.items())
+                if wire is not None})
+        return tuple(found)
+
+    def after(self) -> None:
+        """What the output does between two frames."""
+        end = time.perf_counter() + self.AHEAD_S
+        self.table.prepare(lambda: time.perf_counter() > end)
+
+
+class Silent(Table):
+    TELL = False

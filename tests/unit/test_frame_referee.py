@@ -129,6 +129,32 @@ def test_every_effect_and_demo_has_a_case():
         assert f"look/{look}" in names
 
 
+def test_what_a_faster_calculation_forgets_has_a_case():
+    names = set(referee.cases())
+    for shape in referee.MOVEMENT_REGISTRY:
+        assert f"crossfade/{shape}" in names
+    for look in [*referee.LOOK_REGISTRY, "text", "picture"]:
+        assert {f"look-block/{look}/one", f"look-block/{look}/two"} <= names
+    assert {"pool/text", "live/scenes", "pause/looks", "preflight/items",
+            "auto/loud", "speed/limit", "hold/paused", "edit/rig",
+            "rig/many-groups", "rig/no-definition",
+            "rig/two-on-one-address"} <= names
+
+
+@pytest.mark.parametrize("name", [
+    "auto/quiet", "pause/looks", "preflight/items", "live/scenes",
+    "edit/tempo", "pool/text"])
+def test_the_rare_layers_make_light(name):
+    case = referee.cases()[name]
+    config = case.build()
+    engine = referee.Today(config, case.song)
+    try:
+        viewer = referee.play(engine, case, config)["viewer"]
+    finally:
+        engine.close()
+    assert viewer.any() and (viewer != viewer[:1]).any()
+
+
 def test_times_come_from_the_middle_run():
     def run(ms):
         return {"wall": [ms] * 5, "cpu": [ms] * 5, "built": 1.0}

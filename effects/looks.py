@@ -161,8 +161,8 @@ def _sparkle(places: Places, beat: float, two: bool) -> Picture:
 def _checker(places: Places, beat: float, two: bool) -> Picture:
     """A chessboard that swaps on every beat. Counted along each row, so
     it also alternates where a row has fewer lamps than the others."""
-    return between(places, (
-        (places.row + places.nth + int(beat // 1)) % 2).astype(float), two)
+    return between(
+        places, (places.row + places.nth + beat // 1) % 2.0, two)
 
 
 def _gradient(places: Places, beat: float, two: bool) -> Picture:
