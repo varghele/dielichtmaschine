@@ -174,7 +174,7 @@ High, size S, stage 3. From: truss-9, setup-9, layers-7, truss-16, layers-8.
 
 ### 11. Nothing on the Stage tab can be undone
 
-**Partly done in stage 1 (2026-12-24):** Ctrl+Z outside the Timeline tab does nothing and says so.
+**Partly done in stage 1 (2026-12-24):** Ctrl+Z outside the Timeline tab does nothing and says so. On the morph screen it belongs to the patchbay.
 
 High, size L, stage 5. From: setup-3, truss-8, layers-3.
 

@@ -394,6 +394,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   it.
 - **Ctrl+Z away from the Timeline tab no longer takes back a timeline edit
   nobody sees.** It does nothing and says so.
+- **Ctrl+Z on the morph screen takes back the last patch** also when the
+  timeline has something to undo. The key did nothing then.
 - **The pinned row of the Live tab names the right song.** In SHOW mode it
   always named the first song of the project, now the one PLAY starts.
 - **Moving heads aim in the QLC+ export exactly where the app aims them.**

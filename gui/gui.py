@@ -917,14 +917,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         def refresh(*_):
             # Away from the timeline the action names no step and stays
-            # on, so that the key can say why nothing happens. (A window
-            # that is taken down still changes its pages.)
+            # on, so that the key can say why nothing happens. The morph
+            # screen has an undo of its own: two owners of one key and
+            # neither answers. (A window that is taken down still changes
+            # its pages.)
             if sip.isdeleted(self.undo_stack):
                 return
             here = self._timeline_is_shown()
             step_text = text() if here else ""
             action.setText(f"{prefix} {step_text}" if step_text else prefix)
-            action.setEnabled(can() or not here)
+            action.setEnabled(can() if here else self.page_stack.currentWidget()
+                              in (self.home_screen, self.tabWidget))
 
         refresh()
         for changed in (can_changed, text_changed,
