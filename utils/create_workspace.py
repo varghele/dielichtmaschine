@@ -3,7 +3,7 @@ import logging
 import xml.etree.ElementTree as ET
 import os
 from typing import Dict, Optional
-from config.models import Configuration
+from config.models import Configuration, atomic_write
 from utils import user_warnings
 from utils.export_memo import one_export
 from utils.to_xml.setup_to_xml import (create_universe_elements, create_fixture_elements,
@@ -176,11 +176,13 @@ def create_qlc_workspace(config: Configuration, vc_options: Optional[Dict[str, b
     simple_desk = ET.SubElement(engine, "SimpleDesk")
     ET.SubElement(simple_desk, "Engine")
 
-    # Write to file with proper formatting
-    with open(workspace_path, "w", encoding='UTF-8') as f:
+    # A character XML does not allow shows only while writing: the file
+    # of the last export stays then.
+    def write(f):
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n')
         f.write('<!DOCTYPE Workspace>\n')
         write_pretty(root, f.write)
+    atomic_write(workspace_path, write, encoding='UTF-8')
 
     _write_gdtf_companion_qxfs(models_in_config, os.path.dirname(workspace_path))
 

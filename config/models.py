@@ -2018,7 +2018,13 @@ _UMASK = _process_umask()
 
 
 def _atomic_write_yaml(filename: str, data) -> None:
-    """Dump ``data`` to ``filename`` atomically: temp file in the same
+    atomic_write(filename, lambda f: yaml.dump(
+        data, f, Dumper=_YAML_DUMPER, default_flow_style=False))
+
+
+def atomic_write(filename: str, write, encoding: Optional[str] = None
+                 ) -> None:
+    """``write(file)`` into ``filename`` atomically: temp file in the same
     directory, fsync, then os.replace. A crash or exception mid-dump
     leaves the previous file untouched (a plain open('w') truncates
     it first). Symlinks are followed so the link survives; an existing
@@ -2035,9 +2041,8 @@ def _atomic_write_yaml(filename: str, data) -> None:
         prefix='.' + os.path.basename(target) + '.', suffix='.tmp',
         dir=directory)
     try:
-        with os.fdopen(fd, 'w') as f:
-            yaml.dump(data, f, Dumper=_YAML_DUMPER,
-                      default_flow_style=False)
+        with os.fdopen(fd, 'w', encoding=encoding) as f:
+            write(f)
             f.flush()
             os.fsync(f.fileno())
         try:

@@ -81,6 +81,17 @@ def test_a_character_no_parser_reads_is_refused():
         write_pretty(root, io.StringIO().write)
 
 
+def test_a_failed_export_leaves_the_last_file_alone(tmp_path):
+    path = tmp_path / "a.qxw"
+    path.write_text("the last export")
+    config = build_large_show(1, bars=1)
+    next(iter(config.fixtures)).name = "bad \x0b name"
+    with pytest.raises(ValueError):
+        create_qlc_workspace(config, {"generate_vc": False}, str(path))
+    assert path.read_text() == "the last export"
+    assert [p.name for p in tmp_path.iterdir()] == ["a.qxw"]
+
+
 def test_an_export_reads_each_mode_only_a_few_times(tmp_path, monkeypatch):
     seen = []
     find = effects_utils._find_channels
