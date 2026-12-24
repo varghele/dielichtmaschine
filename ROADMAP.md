@@ -307,6 +307,19 @@ Split from v1.6b on 2026-12-23: text and still pictures are done, video is a job
 
 ---
 
+## v1.6d - Many universes
+
+20 full universes at 44 Hz on a NUC with an i3. Branch `many-universes`; measurements, decisions and what is open: `docs/profiling-plan.md`.
+
+- [x] **Correct output for many nodes.** Done 2026-12-24: each universe goes to its own node, the packets of a frame leave together, counters and a warning when an output broadcasts (`tests/unit/test_artnet_sender.py`)
+- [x] **The light as one table of the whole rig.** Done 2026-12-24: `utils/frame_table/`, on by default, the old way stays as the fallback. Tests: `tests/unit/test_frame_table.py`, `tests/e2e/test_same_light.py`, `scripts/frame_referee.py`
+- [x] **Faster QLC+ export.** Done 2026-12-24: the same files, 10 universes in 24 s instead of 83 s
+- [ ] **Faster 3D view as the default.** Built, off (Settings). Needs a look at a real screen and the numbers of the NUC
+- [ ] **Output in its own process as the default.** Built, off (`LM_OUTPUT_PROCESS=1`). Needs a green Windows CI, the NUC (`scripts/nuc_check.py`) and real nodes. Auto mode stays in the window
+- [ ] **After that, if the NUC needs it:** less memory, no late frames from 160 universes on, ArtSync, searching for nodes
+
+---
+
 ## v1.7 - Timeline ergonomics (post-morphing)
 
 Once morphing has settled the question of how shows are structured across rigs, the timeline ergonomics become worth the investment. Doing this before v1.5b risks redoing the work after the data model shifts.

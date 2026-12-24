@@ -114,10 +114,11 @@ hardware tests. **MIDI control of the Live tab is built** on branch
 on the user's APC mini mk2. **In progress: matrix effects (v1.6b)** on
 branch `v1.6b-matrix-effects` (from the MIDI branch), all six stages
 built, decisions in `docs/matrix-plan.md`; texts and pictures on the Live tab
-wait for a decision. **In progress: many universes** on branch
-`many-universes` (from the matrix branch; `docs/profiling-plan.md`, target 20
-universes at 44 Hz on an i3 NUC; the new light calculation is connected, open:
-the 3D view holds the output up). v1.6 stage
+wait for a decision. **Many universes: built, waits for the NUC** on branch `many-universes` (from the matrix branch;
+`docs/profiling-plan.md`, target 20 universes at 44 Hz on an i3 NUC). New light
+calculation on by default; the faster 3D view and the output in its own process
+(`LM_OUTPUT_PROCESS=1`) are off until `scripts/nuc_check.py` ran on the NUC and
+the Windows CI is green. v1.6 stage
 refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
@@ -317,10 +318,30 @@ misreporting state, so a green suite does not mean a working surface.
   (`utils/artnet/light_engine.py`, `utils/frame_table/`), which reads the
   STATE of the layers and does not call their `render`. `render`, `compose`
   and `_hardware_frame` are the classic way (`LM_LIGHT_ENGINE=classic`, and
-  after an error). A change of the light needs BOTH, and
-  `scripts/frame_referee.py check <folder> --engine
-  scripts.frame_referee_table:Program` compares them. Whatever the table
-  reads may change in the middle of a frame: iterate over copies.
+  after an error). Whatever the table reads may change in the middle of a
+  frame: iterate over copies.
+- **A changed or new effect has to be written twice:** a dimmer effect in
+  `effects/dimmer_effects.py` and in `KERNELS` of
+  `utils/frame_table/dimmers.py`, a movement shape in
+  `effects/movement_effects.py` and in `shape_at` of
+  `utils/frame_table/heads.py`. A look only once (`effects/looks.py`). A new
+  field of a block that changes the light belongs into
+  `utils/frame_table/lanes.py`, one of the Live tab into `busk.py` and into
+  `LIVE_FIELDS` of `utils/artnet/output_process.py`. An effect the table does
+  not know ends it for the WHOLE rig (Help > Warnings).
+- Reporting a change to the output: blocks through the edit lock above, places
+  and marks through `arbiter.stage_changed()`, the patch through
+  `MainWindow.on_groups_changed()`. A new way to edit gets a `do_` method in
+  `tests/e2e/twin.py`.
+- The referee after every change of the light, a few minutes:
+  `python scripts/frame_referee.py check <reference> --engine
+  scripts.frame_referee_table:Program`. The reference comes from
+  `... record <reference>` in a checkout from before the change; after an
+  intended change record it anew with the classic way.
+- `LM_OUTPUT_PROCESS=1` runs the output in its own process
+  (`utils/artnet/output_remote.py` is the window's side, README there). It has
+  only what the window sent it; a setter of the arbiter that is not passed on
+  through `_both` does nothing there.
 - Shutters: 255 is NOT always open and 0 is often closed. Take the value
   from `utils/shutter.py` (native: `FixtureChannelMap.shutter_open`,
   export: `shutter_values_to_export`), never write 255 yourself.

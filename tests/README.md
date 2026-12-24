@@ -88,11 +88,6 @@ Rules of thumb:
 `tests/desk` runs on a Linux PC, takes about two minutes and needs nobody to
 watch. It skips where a tool is missing (CI skips it). Once per computer:
 
-MIDI ports belong to the whole computer: two windows at once press each
-other's board. If `test_real_window.py` fails under `-n`, run it with
-`--dist loadfile`. With `LM_OUTPUT_PROCESS=1` in front the desk tests check the
-output process.
-
 ```bash
 sudo apt install bubblewrap xvfb
 python scripts/install_desk_tools.py    # QLC+ 4 and 5, into ~/.cache
@@ -109,6 +104,11 @@ Everything runs in a sandbox (`sandbox.py`) with its own home folder and no
 network, so it cannot reach a rig or the settings of the user. Playback is
 in real time, hence `-n`. Run it before a release and after changes to the
 export, the output or the 3D views.
+
+MIDI ports belong to the whole computer: two windows at once press each
+other's board. If `test_real_window.py` fails under `-n`, run it with
+`--dist loadfile`. With `LM_OUTPUT_PROCESS=1` in front the desk tests check the
+output process.
 
 ## Visual regression testing
 

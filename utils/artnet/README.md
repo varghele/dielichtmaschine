@@ -94,7 +94,7 @@ light.
 - Auto mode and the pre-flight are calculated in the window. The loop moves
   over for them and back afterwards (`_place`).
 - A process that ended or hangs for 5 s is replaced. More than 3 times in a
-  minute: the window sends by itself. When the window dies, the process sends
+  minute, or when none can be started: the window sends by itself. When the window dies, the process sends
   one dark frame and ends.
 - It loads no window and no OpenGL (tested): memory counts on a small computer.
 - `LM_ARTNET_LOOPBACK_ONLY=1` lets it send to 127.x only (tests).
@@ -120,6 +120,11 @@ controller.cleanup()
 ```
 
 ## How a frame happens (44 Hz)
+
+Usually the table of the whole rig (`light_engine.py`, `utils/frame_table/`)
+makes it from the state of the layers, without calling their `render`. The
+steps below are the classic way (`LM_LIGHT_ENGINE=classic`, and after an error
+in the table); both make the same light.
 
 1. The arbiter tick calls each active layer's `render(now)` under the
    arbiter lock.

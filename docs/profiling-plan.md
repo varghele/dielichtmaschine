@@ -1,11 +1,74 @@
 # Many universes: measurements and plan
 
-Status: measured 2026-12-23 on branch `profiling-universes` (from
-`v1.6b-matrix-effects`). Still planning, nothing is fixed. Target set by the
-user: **20 universes on a NUC**, a much weaker computer than the one measured.
-The console to beat is the ChamSys MagicQ MQ500M+ Stadium (400 universes).
+Target set by the user: **20 universes at 44 Hz on a NUC**, a much weaker
+computer than the one measured. The console to beat is the ChamSys MagicQ
+MQ500M+ Stadium (400 universes).
 
-## The answer
+## Where it stands (2026-12-24)
+
+Built on branch `many-universes` (from `v1.6b-matrix-effects`). The rest of
+this document is the way there: measured before the change ("The answer" to
+"Findings"), plan, trials, and what was built.
+
+| Step | State |
+|---|---|
+| Each universe to its own node, counters, broadcast warning (findings 2, 11) | built, always on |
+| Packets of a frame leave together (3) | built, always on; the Windows part never ran |
+| QLC+ export (8) | built, always on, the same files |
+| The rig as one table (4 to 7) | built, **on**; `LM_LIGHT_ENGINE=classic` is the old way, also the fallback after an error |
+| Faster 3D view (9) | built, **off**: Settings > "Faster 3D view (trial)" |
+| Output in its own process (1) | built, **off**: `LM_OUTPUT_PROCESS=1`; Auto mode and the pre-flight stay in the window |
+| Memory (10), ArtSync, searching for nodes (11) | not started |
+
+**What it brings,** measured by the last check. A frame: cluster (Ryzen 9
+9900X, load 5 percent), median / 99th percentile in ms, song, look, effects and
+movements on all lamps; "song" is the timeline alone.
+
+| Universes | everything, classic | new | song, classic | new |
+|---|---|---|---|---|
+| 20 | 32 / 57 | **1.0 / 1.4** | 13 / 35 | 0.7 / 0.8 |
+| 80 | 272 / 301 | 2.3 / 3.5 | 58 / 91 | 1.2 / 2.5 |
+| 160 | 847 / 938 | 3.6 / 41 | 118 / 218 | 1.7 / 41 |
+| 400 | not measured | 10 / 123 | 324 / 2462 | 4.3 / 166 |
+
+Up to 80 universes no measured frame was late (worst 5.7 ms). From 160 on single
+frames are late: the next blocks do not get ready between two frames (cause as
+found when it was built, see "The new calculation").
+
+The real program with a song and the 3D view, 20 universes, OpenGL in software,
+on a Ryzen 7 that others kept completely busy (load 50 to 100 on 16 threads, so
+all of this is too bad): packets a second (44 is all) / the worst gap in ms.
+
+| | all cores | 4 cores | 2 cores |
+|---|---|---|---|
+| classic, old 3D | 31 / 138 | 19 / 163 | 17 / 138 |
+| new, old 3D | 44 / 55 | 43 / 79 | 43 / 54 |
+| new, new 3D | 44 / 38 | 44 / 54 | 43 / 52 |
+| new + process, old 3D | 44 / 30 | 44 / 48 | 44 / 49 |
+| new + process, new 3D | 44 / 27 | 44 / 55 | 44 / 52 |
+
+One 3D picture took 200 to 350 ms the old way and 17 to 33 ms the new way.
+Export with 10 universes (cluster): 83 s before, 24 s now, memory 0.87 to
+0.34 GB, the same number of steps. The referee: 219 cases right, in the window
+and through the process.
+
+Memory of the window at 20 universes after all tabs were open and a song had
+played (`benchmark_window.py`, one run each, OpenGL in software, which keeps the
+3D data in this memory too): 2290 MB with the old calculation and old 3D view,
+1096 MB with both new, and with the process 1034 MB plus 143 MB for the process.
+Which of the two changes saves how much was not separated.
+
+**What is open**
+
+1. **The NUC:** `python scripts/nuc_check.py`, about five minutes on Linux or
+   Windows, sends only to 127.0.0.2 and writes `lichtmaschine-check.txt` to send
+   back. Then decide whether the process and the new 3D view become the default.
+2. **Windows:** nothing of this ran there. What the CI has to show stands under
+   "What Windows has to show".
+3. A real screen, a graphics chip and real Art-Net nodes.
+4. Late single frames from 160 universes on, and Auto mode in the process.
+
+## The answer (before the change)
 
 **What happens with 10 to 20 universes?** The light still moves, but not
 smoothly, and the window becomes slow.
@@ -665,7 +728,9 @@ Not the same, and left so:
 Playback alone does not leak: 600 s at 20 universes stay at 377 MB (classic
 345) without 3D. **Changing tabs all the time during a song** at 20 universes is
 the one phase in which the table sends less often than the old code: 26 packets
-a second against 32 (Ryzen 7, load 4 to 8, two runs each). Not looked into.
+a second against 32 (Ryzen 7, load 4 to 8, two runs each). Not looked into. A later run with the
+faster 3D view as well did not show it (one run each, computer busy with other
+work): 44 packets a second, 27 with the old calculation and the old view.
 
 Still open: a full run of Python's garbage collector (45 to 100 ms at 20
 universes); `gc.freeze()` after loading a project was not tried.
@@ -679,6 +744,15 @@ universes); `gc.freeze()` after loading a project was not tried.
   masters and blackout, timecode, MIDI boards (they work the Live tab), a target
   for each node, the packets for the separate viewer. The 3D view of the window
   gets the newest frame through shared memory.
+- **Checked by somebody else** (2026-12-24): the process killed after half of all
+  steps of a random search, the window killed at 24 random moments (also while
+  the process starts), quick on and off with Auto in between, two programs at
+  once. The lamps went dark each time and nothing was left running. Repaired: the
+  next process sometimes got the "quit" of the one before (the pipe was closed
+  under its writer); a paused song was held at another moment by the next process
+  after a jump in the pause; no light when no process can be started; one
+  unreadable message ended the process. After a process died, Live effects and
+  looks start over, and a paused song takes in the edits made during the pause.
 - **In the window:** Auto mode and the pre-flight. They work, but gain nothing.
   Nothing had to be refused.
 - **Checked:** all 219 cases of the referee through the process
@@ -717,6 +791,25 @@ lines are from those runs too. The last line is the one phase in which a frame i
   PyInstaller does before our code.
 
 Not checked: Windows (only CI could), a real node, a graphics chip, the NUC.
+
+### What Windows has to show
+
+The CI (`tests/unit`, `tests/e2e`, then the packaged program) runs these there
+for the first time:
+
+- `test_artnet_sender.py` (`TestOnTheWire`): sending through `ws2_32`
+  (`fast_send.py`) arrives.
+- `test_output_process.py`: starting with "spawn", the named pipe, the shared
+  memory, dark lamps after the window died. The test with a hanging process is
+  skipped there.
+- `test_nuc_check.py`: the real window with the output in its own process, and
+  the memory figures.
+- `tests/visual`: the win32 goldens with the renderer changes.
+- By hand on the NUC: the packaged program with `LM_OUTPUT_PROCESS=1` (no second
+  window, no console, nothing in the task manager after closing), the firewall
+  dialog, and a frame every 22.7 ms: `time.sleep` is exact enough only from
+  Python 3.11 on. The Live effects still count with `time.monotonic`, which moves
+  in steps of 16 ms before Python 3.13, as it always did.
 
 ## How we work on it
 
@@ -786,8 +879,9 @@ on GitHub, the NUC, and the user's decisions and checks on the real rig.
 
 ## Still open for the user
 
-**Which NUC?** Model or processor, memory, and Windows or Linux.
-
-**Must the new calculation match to the last bit?** Other arithmetic can round
-a channel differently by 1 of 255. *Suggestion: allow 1, for 16 bit pan and
-tilt 1 of 65535, and nothing else.*
+1. Run `python scripts/nuc_check.py` on the NUC and send back the file.
+2. Look at the faster 3D view on a real screen, switching to and fro.
+3. After that: do the process and the faster 3D view become the default?
+4. A rounding difference of 1 of 255 (1 of 65535 for 16 bit pan and tilt) is
+   allowed between the old and the new calculation. 121 of 219 cases are the same
+   to the last bit. That was a suggestion here and is built this way.
