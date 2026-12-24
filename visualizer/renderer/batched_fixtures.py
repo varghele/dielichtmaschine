@@ -1076,10 +1076,12 @@ class BatchedFixtureManager:
                  for key, data in lamps.items()}
         if built == self._built_from and list(built) == list(self._built_from):
             return
-        # Another project: its lamps stay dark until its own DMX comes.
-        if self._built_from and not any(
-                key in built and _patch(data) == _patch(built[key])
-                for key, data in self._built_from.items()):
+        # Another project: its lamps stay dark until its own DMX comes. The
+        # two may well share a few ("PAR 1" on address 1).
+        same = sum(key in built and _patch(data) == _patch(built[key])
+                   for key, data in self._built_from.items())
+        if self._built_from and same * 2 < max(len(self._built_from),
+                                               len(built)):
             self._last.clear()
         self._gl_errors()                   # not ours
 

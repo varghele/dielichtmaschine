@@ -490,8 +490,10 @@ def test_another_project_starts_dark(draw, both):
     lamps.update_fixtures(moved)
     assert lamps._received.any(), "a moved lamp keeps its light"
     draw(lamps)
+    # One lamp is in both projects: same name, model and address.
     lamps.update_fixtures([dict(lamp, name="other " + lamp["name"])
-                           for lamp in rig(KINDS["spot"])])
+                           if number else lamp
+                           for number, lamp in enumerate(rig(KINDS["spot"]))])
     assert not lamps._received.any()
     assert draw(lamps).sum() < 0.8 * bright.sum()
 
