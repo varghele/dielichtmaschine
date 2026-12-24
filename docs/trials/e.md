@@ -131,6 +131,7 @@ DMX.
 
 ## Missing
 
+- No quiet run: the computer stayed busy until 01:33, then I stopped waiting.
 - Not run on a NUC, on Windows or on an Intel or Nvidia driver.
 - Not looked at in the real window on a real screen, only as pictures and on
   the virtual screen.
