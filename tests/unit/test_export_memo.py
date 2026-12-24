@@ -48,7 +48,8 @@ def _random_tree(rng, depth=0):
     text = ["", "a", 'x & y < "z" > \u00e4', "line\r\nend\rlast\n", None]
     element = ET.Element(rng.choice("AB"))
     for name in rng.sample(["ID", "Name", "Caption"], rng.randint(0, 3)):
-        element.set(name, (rng.choice(text) or "") + "\t'")
+        # No tab or line end here: minidom lost them before Python 3.13.
+        element.set(name, (rng.choice(text[:3]) or "") + "'")
     element.text = rng.choice(text)
     if depth < 3:
         for _ in range(rng.randint(0, 4)):
@@ -64,6 +65,13 @@ def test_the_writer_writes_what_minidom_wrote():
         out = io.StringIO()
         write_pretty(root, out.write)
         assert out.getvalue() == expected.split("\n", 1)[1], seed
+
+
+def test_tabs_and_line_ends_in_a_name_survive():
+    name = "a\tb\nc\r\nd"
+    out = io.StringIO()
+    write_pretty(ET.Element("A", Name=name), out.write)
+    assert ET.fromstring(out.getvalue()).get("Name") == name
 
 
 def test_a_character_no_parser_reads_is_refused():
