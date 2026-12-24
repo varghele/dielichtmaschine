@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stage 1 built on 2026-12-24, stages 2 to 4 decided and being built, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 and 2 built on 2026-12-24, stages 3 and 4 decided and being built, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -158,6 +158,8 @@ High, size M, stage 4. From: plot-2.
 
 ### 9. Rotating or shortening a truss leaves its lamps in the air
 
+**Done in stage 2 (2026-12-24).** The sign guessed below was wrong: yaw grows with the angle of the truss, checked against the 3D view.
+
 High, size M, stage 2. From: truss-7.
 
 - **Steps:** Hang lamps, rotate the truss by 45 degrees. The lamps stay in the old line but still count as docked. After shortening from 8 to 4 m a lamp hangs 1 m beyond the end.
@@ -165,6 +167,8 @@ High, size M, stage 2. From: truss-7.
 - **Fix:** Work out each lamp's place along the truss before the change and put it back there after it. Turn the lamps along. The sign of that turn is most likely the opposite of the truss angle. It is read from the code and must be checked in 3D (`docs/coordinate-frames-and-orientation.md`). For lamps beyond a new end see question 4.
 
 ### 10. The panel and the layer list keep old values
+
+**Partly done in stage 2 (2026-12-24):** the layer button and the list follow Truss Height.
 
 High, size S, stage 3. From: truss-9, setup-9, layers-7, truss-16, layers-8.
 
@@ -252,7 +256,7 @@ Medium, size M, stage 7. From: truss-5, truss-6, plot-8.
 
 ### 20. A truss, its lamps and its layer drift apart
 
-**Partly done in stage 1 (2026-12-24):** another layer takes a lamp off its truss, in the menu and the panel.
+**Done in stage 2 (2026-12-24).** In stage 1 already: another layer takes a lamp off its truss, in the menu and the panel.
 
 Medium, size M, stage 2. From: truss-17, layers-9, layers-17.
 
@@ -474,6 +478,8 @@ Medium, size S to M, stage 11. From: plot-20.
 
 ### 47. Truss and layer names differ, and a deleted truss leaves its layer
 
+**Done in stage 2 (2026-12-24).**
+
 Low, size S, stage 2. From: truss-18, truss-24, layers-22.
 
 - **Steps:** Name a truss "Front Truss": the layer stays "Truss 2". Rename the layer: the next truss is a second "Truss 1". Deleting a truss with lamps does not ask and leaves the layer.
@@ -614,6 +620,15 @@ Built on 2026-12-24. The crash is a commit of its own that also fits v1.5.6. Tes
 - **Also changed on many-universes:** `gui/gui.py`
 
 ### Stage 2: A truss and its lamps are one thing
+
+Built on 2026-12-24. The height is `StageElement.z_height`, schema 4 (`config/migrations.py`). Tests: `test_truss_and_lamps.py` (menus, the 3D direction with the matrix of the renderer, the matrix grid), `test_config_migrations.py`, `tests/desk/test_stage_window.py`. Settled on the way:
+
+- A lamp turned to an angle of another preset takes its name (a left wall mount turned by 90 degrees is one of the back wall). Otherwise the repair of old angles on loading would turn it back.
+- Truss Height moves the lamps that hang on the truss, not lamps put on its layer by hand. The layer shows the new height when it had the old one and no other truss is on it.
+- Another height for a layer still moves the lamps put on it by hand, and the trusses that hang at its height, with their lamps. A truss with a height of its own keeps it.
+- Truss and layer are renamed together while they have the same name. A name that another layer has is refused.
+- Deleting a truss removes its layer when nothing else is on it. Lamps that hung on it stay on the layer, so then it stays too.
+- Left for stage 4 (finding 6): the plan and the plot still draw a turned lamp in the old wrong direction, and a hanging bar not turned at all. The 3D view is right.
 
 - **Findings:** 9, 20, 47
 - **What:** Rotate, resize, change height or layer, rename, delete with a question.

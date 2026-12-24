@@ -49,7 +49,7 @@ class Mouse:
 def main(project, folder):
     from PyQt6.QtCore import QPoint, QPointF, QTimer
     from PyQt6.QtWidgets import (
-        QApplication, QDialogButtonBox, QDoubleSpinBox)
+        QApplication, QDialogButtonBox, QDoubleSpinBox, QMessageBox)
     from gui import MainWindow
     from gui.fonts import register_brand_fonts
     from gui.theme_manager import ThemeManager
@@ -126,6 +126,15 @@ def main(project, folder):
         yield from click(ok.mapToGlobal(
             QPoint(ok.width() // 2, ok.height() // 2)))
 
+    def reply(button):
+        """Answer the open question."""
+        box = app.activeModalWidget()
+        picture("question")
+        result["question"] = box.text()
+        chosen = box.button(button)
+        yield from click(chosen.mapToGlobal(
+            QPoint(chosen.width() // 2, chosen.height() // 2)))
+
     def click_around():
         for x_m in range(-4, 5, 2):
             for y_m in (1, 3):
@@ -188,6 +197,21 @@ def main(project, folder):
         yield 200
         result["ctrl+z"] = window.statusBar().currentMessage()
         picture("undo")
+        # The truss runs from the back left to the front right now, with
+        # PAR 2 near its back end.
+        result["turned along"] = lamp(2) + [window.config.fixtures[1].yaw]
+        yield from menu(at(2.0, -0.5), "Truss Length...")
+        yield from answer(3.0)
+        result["at the new end"] = lamp(2)
+        result["said"] = window.statusBar().currentMessage()
+        picture("shortened")
+        for button in (QMessageBox.StandardButton.No,
+                       QMessageBox.StandardButton.Yes):
+            yield from menu(at(0.5, 1.0), "Delete element")
+            yield from reply(button)
+            result[f"deleted after {button.name}"] = \
+                truss not in window.config.stage_elements
+        result["after the truss"] = lamp(2)
 
     def run():
         for _ in range(100):

@@ -122,6 +122,26 @@ def migrate_orientation_angles(mounting: str, yaw: float, pitch: float,
     return angles
 
 
+def turn_orientation(mounting: str, yaw: float, pitch: float, roll: float,
+                     degrees: float) -> Tuple[str, float, float, float]:
+    """The orientation (mounting, yaw, pitch, roll) after turning the
+    fixture by ``degrees`` about the vertical, clockwise as seen on the
+    stage plan: what a lamp does when its truss is turned.
+
+    Yaw is the outermost rotation, so it takes the whole turn, with the
+    same sign: +yaw takes stage +X to -Y, which is clockwise on the plan
+    (the audience is at the bottom). The mounting follows when the result
+    is a preset (a left wall mount turned by 90 faces the audience):
+    otherwise config load would take angles such as all zeros for ones a
+    broken version wrote and turn the lamp back."""
+    yaw, pitch, roll = migrate_orientation_angles(mounting, yaw, pitch, roll)
+    yaw = 180.0 - (180.0 - yaw - degrees) % 360.0       # -180 < yaw <= 180
+    for name, angles in MOUNTING_PRESET_ANGLES.items():
+        if _same_angles(angles, (yaw, pitch, roll)):
+            mounting = name
+    return mounting, yaw, pitch, roll
+
+
 def fixture_rotation_matrix(yaw: float, pitch: float,
                             roll: float) -> np.ndarray:
     """The fixture's absolute orientation as a 3x3 matrix in the scene

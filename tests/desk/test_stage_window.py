@@ -69,13 +69,27 @@ def test_a_truss_is_grabbed_between_lamps_and_does_not_jump(result):
 
 
 def test_a_dragged_lamp_hangs_unless_alt_is_held(result):
-    assert result["hung"] == [-2.5, 0.5, 4.0, "Truss 3", True]
+    assert result["hung"] == [-2.5, 0.5, 4.0, "Truss 1", True]
     assert result["passed with Alt"] == [-0.5, 0.5, 0.5, "", False]
     assert result["carried"][1] == 1.5 and result["not carried"][1] == 0.5
 
 
 def test_the_menu_is_for_the_thing_under_the_mouse(result):
     assert result["truss turned"] == 45
+
+
+def test_a_truss_takes_its_lamps_along(result):
+    """Turned and shortened from its menu."""
+    assert result["turned along"] == [-1.77, 3.27, 4.0, "Truss 1", True, 45.0]
+    assert result["at the new end"] == [-1.06, 2.56, 4.0, "Truss 1", True]
+    assert result["said"] == "1 fixture(s) moved to the end of the truss."
+
+
+def test_a_truss_with_lamps_asks_before_it_goes(result):
+    assert "carries 1 fixture(s)" in result["question"]
+    assert result["deleted after No"] is False
+    assert result["deleted after Yes"] is True
+    assert result["after the truss"] == [-1.06, 2.56, 4.0, "Truss 1", False]
 
 
 def test_undo_says_that_it_works_on_the_timeline_only(result):

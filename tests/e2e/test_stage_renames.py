@@ -179,13 +179,16 @@ class TestTrussLayer:
         monkeypatch.setattr(stage, "_layer_dialog",
                             lambda *a, **k: ("Front", 5.0))
         stage._edit_layer()
+        assert truss.label == "Front"
         assert self._drop(window) == ("Front", 5.0)
         assert [e.layer for e in save(window, message_boxes).stage_elements] \
             == ["Front"]
 
-    def test_a_removed_layer_is_not_referred_to(self, window):
+    def test_a_removed_layer_is_not_referred_to(self, window, monkeypatch):
         """A later layer of the same name is another layer."""
         stage, truss = self._with_truss(window)
+        monkeypatch.setattr(QMessageBox, "question",
+                            lambda *a, **k: QMessageBox.StandardButton.Yes)
         stage._remove_layer()
         assert truss.layer == ""
-        assert self._drop(window) == ("", 3.0)     # the group height
+        assert self._drop(window) == ("", 4.0)  # the height of the truss

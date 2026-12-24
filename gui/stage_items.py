@@ -831,7 +831,8 @@ class StageElementItem(_Draggable, QGraphicsItem):
     def set_geometry(self, **values) -> None:
         """Change what boundingRect reads from the element (rotation,
         width, depth, label). The only place that may: the scene has to
-        hear of the change before it happens (see _Geometry)."""
+        hear of the change before it happens (see _Geometry). The lamps on
+        a truss do not go along here, that is the view's part."""
         self.prepareGeometryChange()
         for name, value in values.items():
             setattr(self.element, name, value)
@@ -872,7 +873,7 @@ class StageElementItem(_Draggable, QGraphicsItem):
                 self.element.depth, 0.1, 100.0, 2)
             if not ok:
                 return False
-        self.set_size(length, depth)
+        self.scene().views()[0].resize_stage_element(self, length, depth)
         return True
 
     def contextMenuEvent(self, event):
@@ -906,25 +907,21 @@ class StageElementItem(_Draggable, QGraphicsItem):
 
         chosen = menu.exec(event.screenPos())
         if chosen is rotate_left:
-            self.set_geometry(rotation=(self.element.rotation - 45) % 360)
+            view.turn_stage_element(self, -45)
         elif chosen is rotate_right:
-            self.set_geometry(rotation=(self.element.rotation + 45) % 360)
+            view.turn_stage_element(self, 45)
         elif chosen is size_action:
             if not self._edit_size():
                 event.accept()
                 return
         elif height_action is not None and chosen is height_action:
-            config = getattr(view, "config", None)
-            layer = (config.get_stage_layer(self.element.layer)
-                     if config and self.element.layer else None)
-            current = layer.z_height if layer is not None else 4.0
             value, ok = QInputDialog.getDouble(
                 None, QCoreApplication.translate("StageItems", "Truss Height"),
                 QCoreApplication.translate(
                     "StageItems",
-                    "Hang height (m) - moves every fixture on this truss's layer:"),
-                current, 0.0, 30.0, 1)
-            if ok and hasattr(view, "set_truss_height"):
+                    "Hang height (m), for the truss and the fixtures on it:"),
+                self.element.z_height, 0.0, 30.0, 2)
+            if ok:
                 view.set_truss_height(self.element, value)
             event.accept()
             return
@@ -935,14 +932,13 @@ class StageElementItem(_Draggable, QGraphicsItem):
                 QCoreApplication.translate("StageItems", "Label:"),
                 text=self.element.label)
             if ok:
-                self.set_geometry(label=text)
+                view.rename_stage_element(self, text)
         elif chosen is clear_action:
-            self.element.layer = ""
+            view.set_element_layer(self, "")
         elif chosen in layer_actions:
-            self.element.layer = layer_actions[chosen]
+            view.set_element_layer(self, layer_actions[chosen])
         elif chosen is remove:
-            if hasattr(view, "remove_stage_element"):
-                view.remove_stage_element(self)
+            view.delete_stage_element(self)
             event.accept()
             return
         else:

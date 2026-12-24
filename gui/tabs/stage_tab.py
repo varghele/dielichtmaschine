@@ -46,6 +46,7 @@ from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication,
                           pyqtSignal)
 
 from utils.app_settings import app_settings
+from utils.stage_element_catalog import is_truss
 from config.models import Configuration, primary_group_name
 from .base_tab import BaseTab
 from gui.dialog_buttons import dialog_buttons
@@ -1375,6 +1376,9 @@ class StageTab(BaseTab):
         # palette clicks and palette drops alike.
         self.stage_view.stage_element_added.connect(
             lambda _element: self._refresh_layer_list())
+        self.stage_view.layers_changed.connect(self._refresh_layer_list)
+        self.stage_view.layers_changed.connect(self._refresh_group_rows)
+        self.stage_view.notice.connect(self._show_status)
 
         # Marks: list managed like the layers list (add / delete / rename,
         # Delete key and a right-click menu on the list).
@@ -2456,8 +2460,9 @@ class StageTab(BaseTab):
     def _edit_layer(self):
         """Rename a layer and/or move it to another height.
 
-        Moving the layer moves everything on it: all assigned fixtures
-        get the new height (the truss goes up, the lamps go with it).
+        Another height is for the fixtures put on it by hand and for the
+        trusses that hang at the height of the layer, with their lamps. A
+        truss at another height keeps it.
         """
         layer = self._selected_layer()
         if layer is None:
@@ -2476,21 +2481,20 @@ class StageTab(BaseTab):
             )
             return
 
-        old_name = layer.name
-        z_changed = new_z != layer.z_height
-        layer.name = new_name
-        layer.z_height = new_z
-        for fixture in self.config.fixtures:
-            if fixture.layer == old_name:
-                fixture.layer = new_name
-                if z_changed:
+        if new_name != layer.name:
+            self.stage_view.rename_layer(layer.name, new_name)
+        if new_z != layer.z_height:
+            going = {""}        # what a fixture that goes along hangs on
+            for element in self.config.stage_elements:
+                if is_truss(element.kind) and element.layer == layer.name \
+                        and element.z_height == layer.z_height:
+                    element.z_height = new_z
+                    going.add(element.element_id)
+            for fixture in self.config.fixtures:
+                if fixture.layer == layer.name and fixture.docked_to in going:
                     fixture.z = new_z
                     fixture.z_uses_group_default = False
-        for element in self.config.stage_elements:
-            if element.layer == old_name:
-                element.layer = new_name
-        if self.stage_view.active_layer == old_name:
-            self.stage_view.active_layer = new_name
+            layer.z_height = new_z
 
         self._refresh_layer_list()
         self._refresh_group_rows()
@@ -2499,20 +2503,23 @@ class StageTab(BaseTab):
         self._broadcast_visualizer_refresh()
 
     def _remove_layer(self):
-        """Delete a layer. Fixtures on it lose the assignment but keep
-        their current height."""
+        """Delete a layer. What is on it loses the assignment but keeps
+        its height; lamps go on hanging on their truss."""
         layer = self._selected_layer()
         if layer is None:
             return
-        assigned = sum(1 for f in self.config.fixtures if f.layer == layer.name)
-        if assigned:
+        assigned, elements = (
+            sum(thing.layer == layer.name for thing in things) for things in
+            (self.config.fixtures, self.config.stage_elements))
+        if assigned or elements:
             reply = QtWidgets.QMessageBox.question(
                 self, QCoreApplication.translate("StageTab", "Delete layer?"),
                 QCoreApplication.translate(
                     "StageTab",
-                    "'{0}' has {1} fixture(s) assigned.\n"
-                    "\nDelete the layer? The fixtures keep their height but "
-                    "lose the layer assignment.").format(layer.name, assigned),
+                    "'{0}' has {1} fixture(s) and {2} stage element(s).\n"
+                    "\nDelete the layer? They keep their place and height "
+                    "and are on no layer then.").format(
+                        layer.name, assigned, elements),
                 QtWidgets.QMessageBox.StandardButton.Yes |
                 QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No

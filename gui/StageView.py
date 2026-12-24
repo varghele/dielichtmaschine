@@ -7,6 +7,8 @@ from gui.group_palette import NO_GROUP_COLOR
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
 from gui.theme_tokens import PAINTED
 from config.models import Spot, primary_group, primary_group_name
+from utils.orientation import turn_orientation
+from utils.stage_element_catalog import is_truss, make_element
 
 
 # Fallback colours used only when QSS hasn't supplied a value yet (e.g.
@@ -53,6 +55,10 @@ def _write_changed(target, **values):
 class StageView(QtWidgets.QGraphicsView):
     # Signal emitted when fixture positions/rotations/heights change
     fixtures_changed = QtCore.pyqtSignal()
+    # A stage layer was renamed, removed or changed its height here
+    layers_changed = QtCore.pyqtSignal()
+    # Something to tell the user in the status bar
+    notice = QtCore.pyqtSignal(str)
 
     # Signal emitted when user requests to set orientation for selected fixtures
     set_orientation_requested = QtCore.pyqtSignal(list)  # List of FixtureItem
@@ -479,25 +485,24 @@ class StageView(QtWidgets.QGraphicsView):
     def add_stage_element_at(self, kind, x_m=0.0, y_m=0.0):
         """Place a catalog element at (x_m, y_m); returns the model.
 
-        Trusses are their own layer: placing one auto-creates a
-        StageLayer (unique "Truss N" name, default hang height 4 m)
-        that the truss defines; docked fixtures join that layer and
-        its z_height is the hang height.
+        Placing a truss makes a layer of the same unique name "Truss N"
+        for it, which docked fixtures join.
 
         Any other element joins the layer currently being edited (if
         any), so a placed element is never born ghosted.
         """
         from config.models import StageLayer
-        from utils.stage_element_catalog import is_truss, make_element
         element = make_element(kind, x=float(x_m), y=float(y_m))
         if not hasattr(self.config, 'stage_elements') or self.config.stage_elements is None:
             self.config.stage_elements = []
 
         if is_truss(kind):
             n = 1
-            while self.config.get_stage_layer(f"Truss {n}") is not None:
+            taken = {layer.name for layer in self.config.stage_layers} | {
+                other.label for other in self.config.stage_elements}
+            while f"Truss {n}" in taken:
                 n += 1
-            layer = StageLayer(name=f"Truss {n}", z_height=4.0)
+            layer = StageLayer(name=f"Truss {n}", z_height=element.z_height)
             self.config.stage_layers.append(layer)
             element.layer = layer.name
             element.label = layer.name
@@ -549,12 +554,32 @@ class StageView(QtWidgets.QGraphicsView):
         self.add_stage_element_at(kind, x_m, y_m)
         event.acceptProposedAction()
 
+    def delete_stage_element(self, item):
+        """The user deletes an element; asks first when lamps hang on it."""
+        element = item.element
+        hung = len(self._docked_items(element))
+        if hung:
+            yes = QtWidgets.QMessageBox.StandardButton.Yes
+            if QtWidgets.QMessageBox.question(
+                    self, QCoreApplication.translate(
+                        "StageView", "Delete Truss?"),
+                    QCoreApplication.translate(
+                        "StageView",
+                        "{0} carries {1} fixture(s).\n"
+                        "\nDelete the truss anyway? They stay where they "
+                        "are, but hang on nothing.").format(
+                            element.label or "Truss", hung),
+                    yes | QtWidgets.QMessageBox.StandardButton.No,
+                    QtWidgets.QMessageBox.StandardButton.No) != yes:
+                return
+        self.remove_stage_element(item)
+
     def remove_stage_element(self, item):
         """Remove an element item and its model from the config.
 
         Removing a truss undocks its fixtures (they keep their layer,
-        position and Z); the truss's layer itself stays - remove it via
-        the layers panel if unwanted."""
+        position and Z). Its own layer, the one of its name, goes with it
+        unless something else is on it."""
         element = item.element
         if element.element_id:
             for fixture in getattr(self.config, 'fixtures', []) or []:
@@ -570,7 +595,71 @@ class StageView(QtWidgets.QGraphicsView):
         except (AttributeError, ValueError):
             pass
         self.scene.removeItem(item)
+        layer = self.config.get_stage_layer(element.layer)
+        if (layer is not None and self._names_its_layer(element)
+                and not any(thing.layer == layer.name for thing in
+                            [*self.config.fixtures,
+                             *self.config.stage_elements])):
+            self.config.stage_layers.remove(layer)
+            self.apply_layer_visibility()
+            self.layers_changed.emit()
         self.fixtures_changed.emit()
+
+    # ── Names and layers of elements ──────────────────────────────────
+
+    @staticmethod
+    def _names_its_layer(element) -> bool:
+        """A truss and the layer made for it have one name, until one of
+        them is given another."""
+        return bool(is_truss(element.kind) and element.layer
+                    and element.label == element.layer)
+
+    def rename_stage_element(self, item, label):
+        """Set an element's label, and with a truss the name of its layer.
+        Refused with a message when another layer has that name."""
+        element, label = item.element, label.strip()
+        if label == element.label:
+            return
+        if label and self._names_its_layer(element) \
+                and self.config.get_stage_layer(element.layer) is not None:
+            if self.config.get_stage_layer(label) is not None:
+                QtWidgets.QMessageBox.warning(
+                    self, QCoreApplication.translate(
+                        "StageView", "Layer Exists"),
+                    QCoreApplication.translate(
+                        "StageView",
+                        "A layer named '{0}' already exists. The truss and "
+                        "its layer keep their name.").format(label))
+                return
+            self.rename_layer(element.layer, label)
+            self.layers_changed.emit()
+        item.set_geometry(label=label)
+        item.update()
+
+    def rename_layer(self, old_name, new_name):
+        """Rename a stage layer with everything that refers to it, and
+        the truss it was made for."""
+        self.config.get_stage_layer(old_name).name = new_name
+        for item in self.stage_element_items:
+            if self._names_its_layer(item.element) \
+                    and item.element.label == old_name:
+                item.set_geometry(label=new_name)
+        for thing in [*self.config.fixtures, *self.fixtures.values(),
+                      *self.config.stage_elements]:
+            if thing.layer == old_name:
+                thing.layer = new_name
+        for fixture_item in self.fixtures.values():
+            fixture_item.update()       # the name is in its text
+        if self.active_layer == old_name:
+            self.active_layer = new_name
+
+    def set_element_layer(self, item, layer_name):
+        """Put an element on a layer ("" = none); the lamps that hang on
+        a truss go along. The heights stay."""
+        item.element.layer = layer_name
+        for fixture_item in self._docked_items(item.element):
+            fixture_item.layer = layer_name
+            fixture_item.update()
 
     # ── Truss docking ─────────────────────────────────────────────────
 
@@ -579,10 +668,15 @@ class StageView(QtWidgets.QGraphicsView):
             (e for e in (getattr(self.config, 'stage_elements', []) or [])
              if e.element_id == element_id), None)
 
+    def _docked_items(self, element):
+        """The lamps that hang on a truss."""
+        return [item for item in self.fixtures.values()
+                if element.element_id
+                and item.docked_to == element.element_id]
+
     def _truss_items_at(self, scene_pos):
         """The truss element items whose (rotated, padded) footprint
         contains the scene position."""
-        from utils.stage_element_catalog import is_truss
         pad_px = 0.3 * self.pixels_per_meter
         found = []
         for item in self.stage_element_items:
@@ -604,7 +698,7 @@ class StageView(QtWidgets.QGraphicsView):
 
     def handle_fixture_drop(self, fixture_item, pass_trusses=False):
         """Dock/undock at the end of a drag: released over a truss -> dock
-        to it (join its layer, snap Z to the hang height, snap onto the
+        to it (take its layer and its height, snap onto the
         truss axis for straight trusses); released elsewhere while docked
         -> undock (clear docking AND the truss's layer; position and Z
         stay). Manually assigned non-truss layers are never touched.
@@ -624,12 +718,10 @@ class StageView(QtWidgets.QGraphicsView):
 
         if truss_item is not None:
             element = truss_item.element
-            layer = self.config.get_stage_layer(element.layer)
             fixture_item.docked_to = element.element_id
-            if layer is not None:
-                fixture_item.layer = layer.name
-                fixture_item.z_height = layer.z_height
-                fixture_item.z_uses_group_default = False
+            fixture_item.layer = element.layer
+            fixture_item.z_height = element.z_height
+            fixture_item.z_uses_group_default = False
             if element.kind == "truss-straight":
                 fixture_item.setPos(self._project_onto_truss(
                     truss_item, fixture_item.pos()))
@@ -662,30 +754,69 @@ class StageView(QtWidgets.QGraphicsView):
     def move_docked_fixtures(self, element, delta):
         """Carry docked fixtures along with their truss (delta in
         scene px). Called live from the truss item's drag."""
-        if not element.element_id:
-            return
-        for fixture_item in self.fixtures.values():
-            if getattr(fixture_item, 'docked_to', "") == element.element_id:
-                fixture_item.setPos(fixture_item.pos() + delta)
+        for fixture_item in self._docked_items(element):
+            fixture_item.setPos(fixture_item.pos() + delta)
+
+    def turn_stage_element(self, item, degrees):
+        """Turn an element clockwise about its centre. The lamps that hang
+        on it keep their places on it and turn along."""
+        element = item.element
+        item.set_geometry(rotation=(element.rotation + degrees) % 360)
+        turn, centre = QtGui.QTransform().rotate(degrees), item.pos()
+        for lamp in self._docked_items(element):
+            lamp.setPos(centre + turn.map(lamp.pos() - centre))
+            lamp.mounting, lamp.rotation_angle, lamp.pitch, lamp.roll = \
+                turn_orientation(lamp.mounting, lamp.rotation_angle,
+                                 lamp.pitch, lamp.roll, degrees)
+            lamp.orientation_uses_group_default = False
+            lamp.update()
+
+    def resize_stage_element(self, item, width_m, depth_m):
+        """Resize an element. Lamps that would hang beyond an end of the
+        shorter truss move to that end, and the app says how many. All
+        others stay where they are."""
+        element = item.element
+        before = element.width, element.depth
+        item.set_size(width_m, depth_m)
+        # Across a straight truss a lamp is on its line anyway.
+        limits = [now * self.pixels_per_meter / 2 if now < old
+                  else float("inf") for old, now in
+                  zip(before, (element.width, element.depth))]
+        if element.kind == "truss-straight":
+            limits[1] = float("inf")
+        turn, centre = QtGui.QTransform().rotate(element.rotation), item.pos()
+        moved = 0
+        for lamp in self._docked_items(element):
+            place = turn.inverted()[0].map(lamp.pos() - centre)
+            kept = QtCore.QPointF(*(
+                max(-limit, min(limit, value)) for value, limit in
+                zip((place.x(), place.y()), limits)))
+            if (kept - place).manhattanLength() > 0.01:
+                lamp.setPos(centre + turn.map(kept))
+                moved += 1
+        if moved:
+            self.notice.emit(QCoreApplication.translate(
+                "StageView",
+                "{0} fixture(s) moved to the end of the truss.").format(
+                    moved))
 
     def set_truss_height(self, element, z_m):
-        """Change a truss's hang height: updates its layer and snaps
-        every fixture on that layer (docked or manually assigned)."""
+        """Change a truss's hang height; the lamps that hang on it go
+        along. Its layer keeps showing the height as long as it was the
+        same and no other truss is on it."""
         layer = self.config.get_stage_layer(element.layer)
-        if layer is None:
-            return
-        layer.z_height = z_m
-        for fixture in getattr(self.config, 'fixtures', []) or []:
-            if fixture.layer == layer.name:
-                fixture.z = z_m
-                fixture.z_uses_group_default = False
-        for fixture_item in self.fixtures.values():
-            if getattr(fixture_item, 'layer', "") == layer.name:
-                fixture_item.z_height = z_m
-                fixture_item.z_uses_group_default = False
-                fixture_item.update()
+        if (layer is not None and layer.z_height == element.z_height
+                and not any(other is not element and is_truss(other.kind)
+                            and other.layer == layer.name
+                            for other in self.config.stage_elements)):
+            layer.z_height = z_m
+            self.layers_changed.emit()
+        element.z_height = z_m
+        for fixture_item in self._docked_items(element):
+            fixture_item.z_height = z_m
+            fixture_item.z_uses_group_default = False
+            fixture_item.update()
         self.save_positions_to_config()
-        self.fixtures_changed.emit()
 
     def assign_selected_to_layer(self, layer_name):
         """Assign the selected fixtures to a stage layer ('' clears).
@@ -693,7 +824,8 @@ class StageView(QtWidgets.QGraphicsView):
         A layer is a Z-plane: assignment snaps the fixture's Z to the
         layer's height (as an explicit per-fixture value). Clearing the
         assignment leaves Z untouched. A docked fixture that gets another
-        layer than its truss no longer hangs on that truss.
+        layer than its truss no longer hangs on that truss; one that gets
+        the layer of its truss keeps hanging, at the height of the truss.
         """
         layer = self.config.get_stage_layer(layer_name) if (self.config and layer_name) else None
         for fixture_item in self.get_selected_fixtures():
@@ -701,8 +833,10 @@ class StageView(QtWidgets.QGraphicsView):
             truss = self.get_stage_element(fixture_item.docked_to)
             if truss is None or truss.layer != fixture_item.layer:
                 fixture_item.docked_to = ""
-            if layer is not None:
-                fixture_item.z_height = layer.z_height
+                truss = None
+            hangs_at = truss or layer
+            if hangs_at is not None:
+                fixture_item.z_height = hangs_at.z_height
                 fixture_item.z_uses_group_default = False
             fixture_item.update()
         self.save_positions_to_config()

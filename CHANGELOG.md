@@ -392,6 +392,19 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Switching Snap to grid on moves nothing.** It counts from the next drag.
 - **A lamp put on another layer comes off its truss** instead of moving on with
   it.
+- **A truss and its lamps stay together.** Rotating a truss takes the lamps
+  along and turns them with it. When it gets shorter, lamps beyond the new end
+  move there and the app says how many. Another layer for the truss is one for
+  its lamps too.
+- **A truss has its own height** and keeps it without a layer. Truss Height did
+  nothing then. It moves the truss and the lamps that hang on it, no longer
+  lamps that were only put on its layer. Projects from before keep every
+  height; the project file has a new field for it (schema 4), which an older
+  version of the app ignores.
+- **A truss and its layer have one name.** Renaming one renames the other, as
+  long as they are the same. Deleting a truss with lamps asks first, and an
+  empty layer of the truss goes with it. The question before deleting a layer
+  counts stage elements too.
 - **Ctrl+Z away from the Timeline tab no longer takes back a timeline edit
   nobody sees.** It does nothing and says so.
 - **Ctrl+Z on the morph screen takes back the last patch** also when the

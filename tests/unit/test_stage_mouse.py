@@ -128,6 +128,8 @@ def menus(monkeypatch):
     def run(menu, *_):
         actions = [a for a in menu.actions() if not a.isSeparator()]
         opened.append([a.text() for a in actions if a.isEnabled()])
+        for action in list(actions):
+            actions += action.menu().actions() if action.menu() else []
         return next((a for a in actions if a.text() == opened.pick), None)
 
     monkeypatch.setattr(QMenu, "exec", run)

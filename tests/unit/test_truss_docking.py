@@ -4,7 +4,8 @@ Placing a truss auto-creates a StageLayer; fixtures dock by dropping
 onto the truss (join its layer, Z snaps to the hang height, position
 projects onto a straight truss's axis), follow the truss when it
 moves, and undock by dragging off. Removing the truss undocks its
-fixtures but keeps the layer.
+fixtures, which stay on the layer. What else a truss does with its
+lamps: test_truss_and_lamps.py.
 """
 
 import os
