@@ -155,6 +155,28 @@ class TestAClickChangesNothing:
         assert lamp.docked_to == ""
         assert (lamp.x, lamp.y, lamp.z, lamp.layer) == before
 
+    @pytest.mark.parametrize("snap", [True, False])
+    def test_a_wobble_beside_the_grid(self, plan, snap):
+        """Neither the grid nor the mouse may pull at anything before the
+        drag distance, also not in the click after a real drag."""
+        plan.view.set_snap_to_grid(snap)
+        truss = plan.truss(y_m=0.1)
+        plan.view.add_spot(3.1, 2.1)
+        lamp, mark = plan.lamp("PAR 2"), plan.config.spots["Spot1"]
+        lamp.x, lamp.y = -2.1, 0.1
+        plan.view.update_from_config()
+        for name, grab, drop in (("PAR 6", (2.0, -2.0), (2.0, -1.0)),
+                                 ("mark", (3.1, 2.1), (4.1, 2.1)),
+                                 ("truss", (3.0, 0.1), (3.0, -0.4))):
+            for _ in range(2):      # before a drag, and after it
+                before = [(o.x, o.y) for o in (lamp, mark, truss)]
+                plan.click(-2.1, 0.1, wobble=5)
+                plan.click(*grab, wobble=5)
+                assert [(o.x, o.y) for o in (lamp, mark, truss)] == before
+                assert lamp.docked_to == "", name
+                plan.drag(grab, drop)
+                grab = drop
+
     def test_a_docked_lamp_stays_docked_when_its_truss_was_turned(self, plan):
         truss = plan.truss()
         plan.drag((1.0, -2.0), (1.0, 1.0))
