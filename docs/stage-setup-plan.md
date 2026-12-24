@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: proposal of 2026-12-24, not decided. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 decided on 2026-12-24 and being built, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -9,6 +9,13 @@ Status: proposal of 2026-12-24, not decided. Four walks through the running app 
 3. The printed plot can mislead a venue: wrong heights, side lamps pointing outwards, lamps in front of the stage missing, and "Exported" when no file was written.
 4. The largest gaps are undo, moving several lamps at once, and spreading lamps along a truss. Undo comes first, because the other two change many lamps in one go.
 5. Proposal: 12 stages, each committed with tests. After stages 1 to 4 the setup can be trusted. Stages 5 to 7 make it quick. The rest is comfort and paper.
+
+## Decided by the user (2026-12-24)
+
+1. A lamp of another layer is hung on a truss when it is really dragged there. Holding Alt lets it pass. While a layer is active, only the trusses of that layer catch lamps.
+2. A truss has its own height. The layer is only for showing and hiding. Old projects take the height from the layer.
+3. The plot leaves out hidden layers and names them in a line such as "Not shown: Front Truss (16 lamps)". A tick box "Include hidden layers" prints them.
+4. When a truss gets shorter, lamps that no longer fit move to the new end, and the app says how many.
 
 ## Findings
 
