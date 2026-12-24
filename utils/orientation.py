@@ -2,6 +2,8 @@
 # Orientation utilities for fixture rotation matrices and pan/tilt calculations
 
 import math
+from functools import lru_cache
+
 import numpy as np
 from typing import Tuple
 
@@ -163,6 +165,47 @@ def fixture_rotation_matrix(yaw: float, pitch: float,
                    [math.sin(r), math.cos(r), 0],
                    [0, 0, 1]])
     return Ry @ Rx @ Rz
+
+
+def plan_axes(yaw: float, pitch: float, roll: float) -> np.ndarray:
+    """The axes of the body as the stage plan and the plot show them: one
+    row each for local X (the length of a bar), Y and Z (the side the
+    light leaves; of a moving head the side away from its base), with the
+    columns right on the page, down the page (to the audience) and up,
+    towards the reader."""
+    scene = fixture_rotation_matrix(yaw, pitch, roll)
+    return np.stack([scene[0], -scene[2], scene[1]], axis=1)
+
+
+#: Below this share of its length an axis counts as vertical (3 degrees).
+PLAN_VERTICAL = 0.05
+
+
+@lru_cache(maxsize=4096)     # the plan asks at every repaint
+def plan_symbol_angle(yaw: float, pitch: float, roll: float,
+                      bar: bool = False) -> float:
+    """The angle (degrees, clockwise) a fixture symbol is turned by on the
+    stage plan and the plot, from the orientation the 3D view uses.
+
+    The front of a symbol, its tick, is its local +X and shows where the
+    light goes. A hanging or standing lamp sends it straight down or up:
+    its tick is the side that comes to the front when the lamp is tilted
+    up to a wall mount of the same yaw, so it still shows how the lamp is
+    turned. A ``bar`` lies along local X and has its front at the top
+    (-Y). An upright one has no length on the plan and lies across its
+    front."""
+    along, _, front = plan_axes(yaw, pitch, roll)
+    length = math.degrees(math.atan2(along[1], along[0]))
+    if math.hypot(front[0], front[1]) < PLAN_VERTICAL:
+        return length if bar else length - 90.0
+    facing = math.degrees(math.atan2(front[1], front[0]))
+    if not bar:
+        return facing
+    if math.hypot(along[0], along[1]) < PLAN_VERTICAL:
+        return facing + 90.0
+    if math.cos(math.radians(length - 90.0 - facing)) < 0:
+        length += 180.0     # the light leaves at the other long side
+    return length
 
 
 def calculate_pan_tilt(

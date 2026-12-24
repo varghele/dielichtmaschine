@@ -219,6 +219,8 @@ Set a property on a widget that is already visible, and it needs
 | Nothing there yet | a label with role `hint-box` that says what to do | none |
 | A fact, an explanation | role `hint-info`, `hint-accent` | none |
 | Something is missing in a view on purpose (hidden layers) | a note in every view: `hint-info` above the 3D view, on the stage plan a badge with an `info` border, which takes the place of the caption when both do not fit | `test_stage_shows_truth.py` |
+| The front of a lamp on plan and plot | the tick of its symbol, turned by `plan_symbol_angle`; on the plan a wall mount has a bar at its back | `test_plot_truth.py` |
+| Something is missing on the stage plot | bold in the title row: "Not shown: Front Truss (16 lamps)" | `test_plot_truth.py` |
 | A length in metres in a panel | `MetreSpinBox`: takes 8.5 and 8,5, shows 12 without zeros | `test_stage_shows_truth.py` |
 | A caption above a group of controls | `MicroLabel`; as a strip in a `section-caption` | none |
 | Caption and value | `stat-tile` with `stat-caption` and `stat-value` | none |

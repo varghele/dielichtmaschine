@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 3 built on 2026-12-24, stage 4 decided and being built, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -126,6 +126,8 @@ High, size S, stage 1. From: setup-18, truss-12, layers-13.
 
 ### 5. The plot says "Exported" although no file was written
 
+**Done in stage 4 (2026-12-24).**
+
 High, size S, stage 4. From: plot-1.
 
 - **Steps:** Save the plot to a folder that cannot be written. The app reports success, but there is no file. Over a write-protected old PDF it also reports success and the old plot stays. With a simulated full disk the PDF is cut off and unreadable.
@@ -133,6 +135,8 @@ High, size S, stage 4. From: plot-1.
 - **Fix:** Check that `begin()` is True. Paint into memory, write the bytes to a temporary file, then swap it in. Checking `end()` alone is not enough, it said True for the cut-off file. The branch many-universes has an `atomic_write` in `config/models.py`. It is for text today and could learn bytes.
 
 ### 6. Side lamps point away from the stage, on the plot and on the plan
+
+**Done in stage 4 (2026-12-24).**
 
 High, size S, stage 4. From: plot-6.
 
@@ -142,6 +146,8 @@ High, size S, stage 4. From: plot-6.
 
 ### 7. Heights are missing on the plot, and some are wrong
 
+**Done in stage 4 (2026-12-24).**
+
 High, size M, stage 4. From: plot-3.
 
 - **Steps:** Plot any demo: no lamp has a height. Put a lamp of the layer "Front Truss (2.6 m)" to 4.5 m: the paper still says L1, so 2.6 m.
@@ -149,6 +155,8 @@ High, size M, stage 4. From: plot-3.
 - **Fix:** Print "H 4.5 m" at each lamp that hangs free or differs from its layer, and the height beside each truss.
 
 ### 8. Lamps in front of or beside the stage are missing on the plot, but counted
+
+**Done in stage 4 (2026-12-24).**
 
 High, size M, stage 4. From: plot-2.
 
@@ -319,6 +327,8 @@ Medium, size M, stage 3. From: layers-6.
 - **Fix:** A struck-out button and row, and a note on the plan and the 3D previews: "1 layer hidden, 4 lamps. DMX goes on."
 
 ### 27. The plot prints lamps of hidden layers without their truss
+
+**Done in stage 4 (2026-12-24).**
 
 Medium, size S, stage 4. From: plot-9, layers-5.
 
@@ -667,6 +677,17 @@ Built on 2026-12-24. Tests: `test_stage_shows_truth.py`, `tests/e2e/test_home_st
 - **Also changed on many-universes:** `gui/gui.py`, `gui/widgets/embedded_visualizer.py`
 
 ### Stage 4: The plot tells the truth
+
+Built on 2026-12-24. Tests: `test_plot_truth.py`, `test_fixture_direction.py` (pinned the wrong formula, corrected). Settled on the way:
+
+- One function turns the symbols of plan and plot, `utils/orientation.plan_symbol_angle`, from the matrix of the 3D view. The tests compare both with it for all mountings and yaws.
+- A hanging or standing lamp shines straight down or up. Its tick stays the side that shows how the lamp is turned. Telling both apart is finding 41 (stage 11).
+- The tick of a bar stands on its long side now. It came out of the end. An upright bar lies across its front, so that its tick is right; its real size is finding 42 (stage 11).
+- On the plan the green bar of a wall mount stands on the side of the wall, and "Show orientation axes" draws the axes as they lie in 3D. Both ignored the turn before.
+- A height is printed unless the legend gives it for the layer. A truss has it beside it, along the truss, in a gap between the lamps.
+- The page fits the stage and all printed lamps and elements. A far FOH desk makes everything smaller. Marks do not: one that is off the page is named in the title row.
+- Layers that are left out are in the title row, or their sum when the names do not fit. "Fixtures", groups and layers count what is printed ("24 of 40 fixtures").
+- The finished page is made in memory and then swapped in (`config.models.atomic_write`, written like the one on many-universes, plus bytes).
 
 - **Findings:** 5, 6, 7, 8, 27
 - **What:** No lost lamps, right heights, right directions, honest message.

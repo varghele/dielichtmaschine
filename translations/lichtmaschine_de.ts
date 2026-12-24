@@ -8907,93 +8907,93 @@ Alles gerendert!</translation>
   <context>
     <name>StageItems</name>
     <message>
-      <location filename="..\gui\stage_items.py" line="855" />
+      <location filename="..\gui\stage_items.py" line="776" />
       <source>Truss Length</source>
       <translation>Truss-Länge</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="871" />
-      <location filename="..\gui\stage_items.py" line="857" />
+      <location filename="..\gui\stage_items.py" line="792" />
+      <location filename="..\gui\stage_items.py" line="778" />
       <source>Element Size</source>
       <translation>Elementgröße</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="859" />
+      <location filename="..\gui\stage_items.py" line="780" />
       <source>Length (m):</source>
       <translation>Länge (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="861" />
+      <location filename="..\gui\stage_items.py" line="782" />
       <source>Width (m):</source>
       <translation>Breite (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="872" />
+      <location filename="..\gui\stage_items.py" line="793" />
       <source>Depth (m):</source>
       <translation>Tiefe (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="887" />
+      <location filename="..\gui\stage_items.py" line="808" />
       <source>Rotate -45°</source>
       <translation>Um -45° drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="888" />
+      <location filename="..\gui\stage_items.py" line="809" />
       <source>Rotate +45°</source>
       <translation>Um +45° drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="889" />
+      <location filename="..\gui\stage_items.py" line="810" />
       <source>Set Label...</source>
       <translation>Beschriften...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="891" />
+      <location filename="..\gui\stage_items.py" line="812" />
       <source>Truss Length...</source>
       <translation>Truss-Länge...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="893" />
+      <location filename="..\gui\stage_items.py" line="814" />
       <source>Element Size...</source>
       <translation>Elementgröße...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="896" />
+      <location filename="..\gui\stage_items.py" line="817" />
       <source>Truss Height...</source>
       <translation>Truss-Höhe...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="899" />
+      <location filename="..\gui\stage_items.py" line="820" />
       <source>Assign to Layer</source>
       <translation>Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="901" />
+      <location filename="..\gui\stage_items.py" line="822" />
       <source>(none)</source>
       <translation>(keine)</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="906" />
+      <location filename="..\gui\stage_items.py" line="827" />
       <source>Delete element</source>
       <translation>Element löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="919" />
+      <location filename="..\gui\stage_items.py" line="840" />
       <source>Truss Height</source>
       <translation>Truss-Höhe</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="920" />
+      <location filename="..\gui\stage_items.py" line="841" />
       <source>Hang height (m), for the truss and the fixtures on it:</source>
       <translation>Höhe (m) für die Truss und ihre Fixtures:</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="931" />
+      <location filename="..\gui\stage_items.py" line="852" />
       <source>Element Label</source>
       <translation>Elementbeschriftung</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="932" />
+      <location filename="..\gui\stage_items.py" line="853" />
       <source>Label:</source>
       <translation>Beschriftung:</translation>
     </message>
@@ -9237,7 +9237,7 @@ Doppelklick (oder L zum Durchschalten) bearbeitet nur
 diesen Layer; alles andere ist blass und gesperrt.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2459" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2469" />
       <location filename="..\gui\tabs\stage_tab.py" line="829" />
       <source>Editing: all layers</source>
       <translation>Bearbeitung: alle Layer</translation>
@@ -9382,7 +9382,7 @@ Bedienung:
       <translation>3D-Vorschau einklappen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2745" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2755" />
       <location filename="..\gui\tabs\stage_tab.py" line="1282" />
       <source>No fixture selected</source>
       <translation>Kein Fixture ausgewählt</translation>
@@ -9574,7 +9574,7 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
       <translation>Zuerst Fixtures anlegen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2070" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2080" />
       <location filename="..\gui\tabs\stage_tab.py" line="2040" />
       <source>Export Stage Plot</source>
       <translation>Bühnenplan exportieren</translation>
@@ -9595,145 +9595,155 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
       <translation>PNG-Auflösung (dpi):</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2072" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2059" />
+      <source>Include hidden layers</source>
+      <translation>Ausgeblendete Layer mitdrucken</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2062" />
+      <source>Otherwise the plot leaves them out and names them.</source>
+      <translation>Sonst lässt der Plot sie weg und nennt sie.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2082" />
       <source>PDF (*.pdf);;PNG (*.png)</source>
       <translation>PDF (*.pdf);;PNG (*.png)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2087" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2097" />
       <source>Export Failed</source>
       <translation>Export fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2088" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2098" />
       <source>Could not export the stage plot:
 {0}</source>
       <translation>Bühnenplan konnte nicht exportiert werden:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2095" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2105" />
       <source>Exported</source>
       <translation>Exportiert</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2096" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2106" />
       <source>Stage plot exported as {0}:
 {1}</source>
       <translation>Bühnenplan als {0} exportiert:
 {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2164" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2174" />
       <source>Select the fixtures of '{0}' on the plan</source>
       <translation>Fixtures von '{0}' auf dem Plan auswählen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2725" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2205" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2735" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2215" />
       <source>No layer</source>
       <translation>Kein Layer</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2207" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2217" />
       <source>Not selected, layer hidden or locked: {0} fixture(s) ({1})</source>
       <translation>Nicht ausgewählt, Layer ausgeblendet oder gesperrt: {0} Fixture(s) ({1})</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2259" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2269" />
       <source>Rename Mark</source>
       <translation>Marker umbenennen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2535" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2260" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2545" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2270" />
       <source>Name:</source>
       <translation>Name:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2276" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2286" />
       <source>Rename...</source>
       <translation>Umbenennen...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2375" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2278" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2385" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2288" />
       <source>Delete</source>
       <translation>Löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2370" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2380" />
       <source>Hide layer</source>
       <translation>Layer ausblenden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2371" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2381" />
       <source>Show layer</source>
       <translation>Layer einblenden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2373" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2383" />
       <source>Edit...</source>
       <translation>Bearbeiten...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2457" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2467" />
       <source>Editing: {0} only</source>
       <translation>Bearbeitung: nur {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2488" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2498" />
       <source>'{0}' is hidden, its DMX goes on. Click to show it and edit only it.
 Right-click for visibility / edit / remove.</source>
       <translation>'{0}' ist ausgeblendet, das DMX läuft weiter. Ein Klick blendet ihn ein und bearbeitet nur ihn.
 Rechtsklick: ein-/ausblenden, bearbeiten, löschen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2492" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2502" />
       <source>Edit only '{0}' (others ghost to a locked reference).
 Right-click for visibility / edit / remove.</source>
       <translation>Nur '{0}' bearbeiten (andere sind blass und gesperrt).
 Rechtsklick: ein-/ausblenden, bearbeiten, löschen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2533" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2543" />
       <source>e.g. Top truss</source>
       <translation>z. B. obere Truss</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2542" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2552" />
       <source>Height (m):</source>
       <translation>Höhe (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2557" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2567" />
       <source>Add Stage Layer</source>
       <translation>Bühnen-Layer hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2596" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2564" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2606" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2574" />
       <source>Layer Exists</source>
       <translation>Layer existiert bereits</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2597" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2565" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2607" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2575" />
       <source>A layer named '{0}' already exists.</source>
       <translation>Es gibt schon einen Layer namens '{0}'.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2589" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2599" />
       <source>Edit Stage Layer</source>
       <translation>Bühnen-Layer bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2638" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2648" />
       <source>Delete layer?</source>
       <translation>Layer löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2639" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2649" />
       <source>'{0}' has {1} fixture(s) and {2} stage element(s).
 
 Delete the layer? They keep their place and height and are on no layer then.</source>
@@ -9742,7 +9752,7 @@ Delete the layer? They keep their place and height and are on no layer then.</so
 Layer löschen? Platz und Höhe bleiben, sie sind dann auf keinem Layer.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2750" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2760" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
     </message>

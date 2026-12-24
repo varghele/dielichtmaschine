@@ -1,16 +1,15 @@
 """Fixture beam/direction follows the stage-Y flip (display-only).
 
 The 2D plan and printable plot render the audience/front (negative
-stage-Y) at the BOTTOM. The flip mirrored fixture POSITION only, so the
-drawn beam/orientation must be mirrored too, or a front-aimed moving
-head still points upstage. The mirror is a negation of the rotation the
-symbol is drawn with (a vertical reflection composed with rotate(a)
-equals rotate(-a) for a facing along the horizontal local +X axis).
+stage-Y) at the BOTTOM, so the drawn direction is mirrored like the
+position. Until 2026-12-24 these tests pinned yaw + 90 negated, which is
+right only at yaw 0 and 180: side lamps pointed away from the stage. The
+comparison with the 3D view is in test_plot_truth.py.
 
 These tests pin that:
   1. a front-aimed fixture's 2D beam points to the LOWER half and a
      back-aimed one to the UPPER half,
-  2. the printable plot's orientation angle matches the Stage tab's,
+  2. yaw turns the symbol clockwise, as it turns a truss,
   3. stored orientation values are untouched by a placement round trip.
 """
 
@@ -59,43 +58,13 @@ class TestBeamFollowsFlip:
         item.rotation_angle = 0.0
         assert _beam_screen_dir(item).y() < 0.0
 
-    def test_flip_is_pure_negation(self, qapp):
-        """The drawn rotation is exactly the negation of the un-mirrored
-        facing (yaw + 90 for a non-bar) - no residual offset."""
+    def test_yaw_turns_clockwise(self, qapp):
         from gui.stage_items import FixtureItem
         item = FixtureItem("MH 1", "MH", "#ffffff")
         for yaw in (0.0, 45.0, 90.0, 137.0, 180.0, 270.0):
             item.rotation_angle = yaw
-            assert item._paint_rotation() == pytest.approx(-(yaw + 90.0))
-
-
-class TestPlotMatchesPlan:
-    @pytest.mark.parametrize("ftype,yaw,pitch,roll", [
-        ("MH", 0.0, 0.0, 0.0),
-        ("MH", 180.0, 0.0, 0.0),
-        ("PAR", 42.0, 0.0, 0.0),
-        ("BAR", 30.0, 10.0, 5.0),
-        ("PIXELBAR", 200.0, 0.0, 0.0),
-    ])
-    def test_plot_angle_equals_item_rotation(self, qapp, ftype, yaw, pitch, roll):
-        """The printable plot draws each fixture at the same screen angle
-        the Stage tab's FixtureItem uses, so the two views agree."""
-        from gui.stage_items import FixtureItem
-        from gui.stage_plot import plot_fixture_angle
-
-        item = FixtureItem("F", ftype, "#ffffff")
-        item.rotation_angle = yaw
-        item.pitch = pitch
-        item.roll = roll
-        assert (plot_fixture_angle(ftype, yaw, pitch, roll)
-                == pytest.approx(item._paint_rotation()))
-
-    def test_plot_front_aimed_points_down(self, qapp):
-        """The plot's front-aimed beam (yaw 180) also faces the bottom."""
-        from gui.stage_plot import plot_fixture_angle
-        t = QTransform()
-        t.rotate(plot_fixture_angle("MH", 180.0, 0.0, 0.0))
-        assert t.map(QPointF(1.0, 0.0)).y() > 0.0
+            turn = item._paint_rotation() - (yaw - 90.0)
+            assert (turn + 180.0) % 360.0 == pytest.approx(180.0)
 
 
 class TestOrientationValuesUnchanged:

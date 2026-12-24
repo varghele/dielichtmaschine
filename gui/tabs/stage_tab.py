@@ -2054,13 +2054,23 @@ class StageTab(BaseTab):
         layout.addRow(QCoreApplication.translate(
             "StageTab", "PNG resolution (dpi):"), dpi_combo)
 
+        # Off again each time: the plot is what the plan shows. Without
+        # anything hidden there is nothing to include.
+        hidden_check = QtWidgets.QCheckBox(QCoreApplication.translate(
+            "StageTab", "Include hidden layers"))
+        hidden_check.setEnabled(bool(StagePlotRenderer(self.config).not_shown()))
+        hidden_check.setToolTip(QCoreApplication.translate(
+            "StageTab", "Otherwise the plot leaves them out and names them."))
+        layout.addRow(hidden_check)
+
         buttons = dialog_buttons(dialog)
         layout.addRow(buttons)
 
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
             return
 
-        renderer = StagePlotRenderer(self.config)
+        renderer = StagePlotRenderer(
+            self.config, include_hidden=hidden_check.isChecked())
         loaded_from = getattr(self.config, '_loaded_from', None)
         default_dir = os.path.dirname(loaded_from) if loaded_from else ""
         default_name = f"{renderer.title}_stage_plot.pdf"

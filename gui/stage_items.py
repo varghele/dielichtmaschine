@@ -2,9 +2,10 @@ from PyQt6.QtWidgets import QApplication, QGraphicsItem
 from PyQt6.QtCore import QCoreApplication, Qt, QRectF, QPointF
 from PyQt6.QtGui import (
     QPen, QBrush, QColor, QPainter, QPainterPath, QFontMetrics, QTransform)
-from math import sin, cos, radians, atan2, sqrt
+from math import atan2, cos, degrees, radians, sin
 
 from utils.fixture_capabilities import chassis_from_legacy_type
+from utils.orientation import PLAN_VERTICAL, plan_axes, plan_symbol_angle
 from gui.theme_style import active_tokens
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
@@ -13,43 +14,8 @@ from gui.widgets.fixture_icons import (
 )
 
 
-def projected_bar_angle_2d(yaw: float, pitch: float, roll: float) -> float:
-    """2D top-down rotation (degrees) of a bar fixture's length axis.
-
-    Projects the fixture's local X-axis through the full yaw/pitch/roll
-    orientation onto the floor plane. Shared by the Stage tab's
-    FixtureItem and the stage-plot exporter so both draw bars at the
-    same apparent angle. Returns ``yaw + 90`` when the length axis is
-    near-vertical (no meaningful floor projection).
-
-    Coordinate systems:
-    - 3D World: X = stage right, Y = up (height), Z = toward audience (depth)
-    - 2D Stage view (top-down): X = stage right, Y = toward audience (maps to 3D Z)
-    """
-    yaw_rad = radians(yaw)
-    pitch_rad = radians(pitch)
-    roll_rad = radians(roll)
-
-    # Where does the local X unit vector (the bar's length) end up in
-    # world space after Yaw (Y) -> Pitch (X) -> Roll (Z)?
-    x1, y1, z1 = cos(yaw_rad), 0.0, -sin(yaw_rad)
-
-    x2 = x1
-    y2 = y1 * cos(pitch_rad) - z1 * sin(pitch_rad)
-    z2 = y1 * sin(pitch_rad) + z1 * cos(pitch_rad)
-
-    x3 = x2 * cos(roll_rad) - y2 * sin(roll_rad)
-    z3 = z2  # Z unchanged by roll around Z
-
-    # Project onto the floor plane. Near-vertical bars have no useful
-    # projection; show them rotated 90° from yaw like FixtureItem did.
-    proj_length = sqrt(x3 * x3 + z3 * z3)
-    if proj_length < 0.01:
-        return yaw + 90
-
-    # atan2(z, x) measures from +X toward +Z; positive Z (toward the
-    # audience) is negative screen-Y, hence the negation.
-    return atan2(-z3, x3) * 180.0 / 3.14159265359
+#: Fixture types drawn as a bar, twice as long as the other symbols.
+BAR_TYPES = ("BAR", "PIXELBAR", "SUNSTRIP")
 
 
 class _Geometry:
@@ -123,6 +89,8 @@ class FixtureItem(_Draggable, QGraphicsItem):
     # FixtureItem draws its XYZ axes on top of the fixture symbol.
     show_orientation_axes = False
 
+    WALL_MARK = 4       # px, the bar at the back of a wall mount
+
     fixture_type = _Geometry()
     rotation_angle = _Geometry()
     pitch = _Geometry()
@@ -167,13 +135,14 @@ class FixtureItem(_Draggable, QGraphicsItem):
         text_width = max(self.size * 3, 100)  # At least 100px wide for text
 
         # For bar-type fixtures, account for the rotated extent
-        if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
-            rotation_2d = self._get_2d_rotation_angle()
+        if self.fixture_type in BAR_TYPES:
+            rotation_2d = self._paint_rotation()
             # Bar symbol dimensions: width = size*2; the vertical extent
             # covers the SVG bar body plus its beam tick (tick top sits
             # 0.583*size above center) and the selection ring.
             bar_half_width = self.size  # half of bar_width
-            bar_half_height = self.size * 0.62
+            bar_half_height = max(self.size * 0.62,
+                                  self.size / 2 + self.WALL_MARK)
             # Calculate the extent after rotation
             angle_rad = radians(rotation_2d)
             horizontal_extent = abs(bar_half_width * cos(angle_rad)) + abs(bar_half_height * sin(angle_rad))
@@ -185,14 +154,15 @@ class FixtureItem(_Draggable, QGraphicsItem):
 
         # The symbol turns inside paint(), its corners reach further then.
         angle = radians(self._paint_rotation())
-        half = self.size / 2 * (abs(cos(angle)) + abs(sin(angle)))
+        half = ((self.size / 2 + self.WALL_MARK)
+                * (abs(cos(angle)) + abs(sin(angle))))
         bottom = max(half, self.size / 2 + self.text_height)
         return QRectF(-text_width / 2, -half, text_width, half + bottom)
 
     def _symbol_rect(self):
         """The box of the symbol, before it is turned."""
         half_w = half_h = self.size / 2
-        if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
+        if self.fixture_type in BAR_TYPES:
             half_w, half_h = self.size, self.size * 0.62
         return QRectF(-half_w, -half_h, 2 * half_w, 2 * half_h)
 
@@ -248,10 +218,6 @@ class FixtureItem(_Draggable, QGraphicsItem):
 
         # Apply rotation transformation
         painter.translate(0, 0)  # Translate to center point
-        # The drawn direction (beam tick / orientation) is the vertical
-        # mirror of the stored orientation, because the plan renders the
-        # audience/front (negative stage-Y) at the BOTTOM - see
-        # _paint_rotation for why that is a negation.
         painter.rotate(self._paint_rotation())
 
         # Set smaller font size
@@ -311,8 +277,8 @@ class FixtureItem(_Draggable, QGraphicsItem):
 
         # Calculate the vertical offset for text based on fixture type and rotation
         # For bar-type fixtures, account for the rotated extent
-        if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
-            rotation_2d = self._get_2d_rotation_angle()
+        if self.fixture_type in BAR_TYPES:
+            rotation_2d = self._paint_rotation()
             # Must match boundingRect's bar extents (symbol body + beam
             # tick + selection ring) so labels clear the artwork.
             bar_half_width = self.size  # half of bar_width
@@ -414,25 +380,17 @@ class FixtureItem(_Draggable, QGraphicsItem):
         is_custom = self._is_custom_orientation()
 
         if self.mounting in ("wall_left", "wall_right", "wall_back", "wall_front"):
-            # Draw a bar on the wall side
+            # Draw a bar on the wall side: behind the lamp, whose front is
+            # the top of a bar symbol and the right of all others.
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(color))
-
-            bar_width = 4
-            bar_length = self.size * 0.6
-
-            if self.mounting == "wall_back":
-                # Bar at the back (top in 2D view after rotation compensation)
-                painter.drawRect(QRectF(-bar_length/2, -self.size/2 - bar_width, bar_length, bar_width))
-            elif self.mounting == "wall_front":
-                # Bar at the front (bottom in 2D view)
-                painter.drawRect(QRectF(-bar_length/2, self.size/2, bar_length, bar_width))
-            elif self.mounting == "wall_left":
-                # Bar on the left
-                painter.drawRect(QRectF(-self.size/2 - bar_width, -bar_length/2, bar_width, bar_length))
-            elif self.mounting == "wall_right":
-                # Bar on the right
-                painter.drawRect(QRectF(self.size/2, -bar_length/2, bar_width, bar_length))
+            width, length = self.WALL_MARK, self.size * 0.6
+            if self.fixture_type in BAR_TYPES:
+                painter.drawRect(QRectF(-length / 2, self.size / 2,
+                                        length, width))
+            else:
+                painter.drawRect(QRectF(-self.size / 2 - width, -length / 2,
+                                        width, length))
         else:
             # Draw a dot/ring in the center for hanging/standing
             painter.setPen(Qt.PenStyle.NoPen)
@@ -461,25 +419,11 @@ class FixtureItem(_Draggable, QGraphicsItem):
         return (abs(self.pitch - preset_pitch) > 0.1
                 or abs(self.roll - preset_roll) > 0.1)
 
-    def _get_2d_rotation_angle(self) -> float:
-        """2D rotation for the top-down view — see projected_bar_angle_2d."""
-        return projected_bar_angle_2d(self.rotation_angle, self.pitch, self.roll)
-
     def _paint_rotation(self) -> float:
-        """Screen rotation (degrees) the symbol is drawn with so its
-        beam/direction points the correct way on the plan.
-
-        The plan mirrors stage-Y vertically (audience/front at the
-        BOTTOM). The flip mirrored fixture POSITION only, so the drawn
-        direction must be mirrored too or a front-aimed beam still points
-        upstage. A vertical reflection composed with rotate(a) equals
-        rotate(-a) for a facing along the horizontal (local +X) axis - so
-        we negate the un-mirrored facing angle. Bars project their full
-        orientation; everything else faces yaw + 90 (the icon's beam tick
-        sits on local +X)."""
-        if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
-            return -self._get_2d_rotation_angle()
-        return -(self.rotation_angle + 90)
+        """Screen rotation (degrees) of the symbol, the same as on the
+        plot and from the same matrix as the 3D view."""
+        return plan_symbol_angle(self.rotation_angle, self.pitch, self.roll,
+                                 bar=self.fixture_type in BAR_TYPES)
 
     def _theme_text_color(self):
         """Return the theme-driven label colour from the parent
@@ -515,60 +459,37 @@ class FixtureItem(_Draggable, QGraphicsItem):
         return QColor(active_tokens()["plan_label_fallback"])
 
     def _draw_orientation_axes(self, painter):
-        """Draw orientation coordinate axes for the fixture.
-
-        Shows the fixture's local coordinate system in 2D:
-        - X axis (red): Solid arrow in viewing plane
-        - Y axis (green): Solid arrow in viewing plane
-        - Z axis (blue): Circle indicator (⊙ for out of page, ⊗ for into page)
-        """
+        """Draw the axes of the body as they lie in the 3D view, seen from
+        above: X red, Y green, Z blue. An axis that is tilted is shorter,
+        one that points up is a circle with a dot (out of the page), one
+        that points down a circle with a cross."""
         axis_length = self.size * 0.6
         arrow_size = 4
-
-        # Since we're in a 2D top-down view after yaw rotation has been applied:
-        # - X axis points to the right (red)
-        # - Y axis points up in the view (green)
-        # - Z axis points out of/into the page (blue)
-
         tokens = active_tokens()
-        # Draw X axis (red) - pointing right
-        painter.setPen(QPen(QColor(tokens["plan_axis_red"]), 2))
-        painter.drawLine(QPointF(0, 0), QPointF(axis_length, 0))
-        # Arrow head
-        painter.drawLine(QPointF(axis_length, 0), QPointF(axis_length - arrow_size, -arrow_size/2))
-        painter.drawLine(QPointF(axis_length, 0), QPointF(axis_length - arrow_size, arrow_size/2))
-
-        # Draw Y axis (green) - pointing up (which is negative Y in Qt coordinates)
-        painter.setPen(QPen(QColor(tokens["plan_axis_green"]), 2))
-        painter.drawLine(QPointF(0, 0), QPointF(0, -axis_length))
-        # Arrow head
-        painter.drawLine(QPointF(0, -axis_length), QPointF(-arrow_size/2, -axis_length + arrow_size))
-        painter.drawLine(QPointF(0, -axis_length), QPointF(arrow_size/2, -axis_length + arrow_size))
-
-        # Draw Z axis indicator (blue circle with dot or X)
-        z_indicator_size = 8
-        z_offset = axis_length * 0.4  # Position slightly offset from center
-
-        painter.setPen(QPen(QColor(tokens["plan_axis_blue"]), 2))
-
-        # Determine Z direction based on mounting
-        if self.mounting == "hanging":
-            # Beam points down: Z into page (⊗)
-            painter.drawEllipse(QRectF(z_offset - z_indicator_size/2, z_offset - z_indicator_size/2,
-                                       z_indicator_size, z_indicator_size))
-            # Draw X inside
-            cross_size = z_indicator_size * 0.3
-            painter.drawLine(QPointF(z_offset - cross_size, z_offset - cross_size),
-                           QPointF(z_offset + cross_size, z_offset + cross_size))
-            painter.drawLine(QPointF(z_offset - cross_size, z_offset + cross_size),
-                           QPointF(z_offset + cross_size, z_offset - cross_size))
-        else:
-            # Beam points up or horizontal: Z out of page (⊙)
-            painter.drawEllipse(QRectF(z_offset - z_indicator_size/2, z_offset - z_indicator_size/2,
-                                       z_indicator_size, z_indicator_size))
-            # Draw dot inside
-            painter.setBrush(QBrush(QColor(tokens["plan_axis_blue"])))
-            painter.drawEllipse(QRectF(z_offset - 2, z_offset - 2, 4, 4))
+        axes = plan_axes(self.rotation_angle, self.pitch, self.roll)
+        for (x, y, up), token in zip(axes, (
+                "plan_axis_red", "plan_axis_green", "plan_axis_blue")):
+            color = QColor(tokens[token])
+            painter.save()
+            painter.setPen(QPen(color, 2))
+            if x * x + y * y >= PLAN_VERTICAL ** 2:
+                tip = QPointF(x, y) * axis_length
+                painter.drawLine(QPointF(0, 0), tip)
+                painter.translate(tip)
+                painter.rotate(degrees(atan2(y, x)))
+                for side in (-1, 1):
+                    painter.drawLine(QPointF(0, 0), QPointF(
+                        -arrow_size, side * arrow_size / 2))
+            else:
+                painter.translate(axis_length * 0.4, axis_length * 0.4)
+                painter.drawEllipse(QRectF(-4, -4, 8, 8))
+                if up > 0:
+                    painter.setBrush(QBrush(color))
+                    painter.drawEllipse(QRectF(-2, -2, 4, 4))
+                else:
+                    painter.drawLine(QPointF(-2.4, -2.4), QPointF(2.4, 2.4))
+                    painter.drawLine(QPointF(-2.4, 2.4), QPointF(2.4, -2.4))
+            painter.restore()
 
 
 class SpotItem(_Draggable, QGraphicsItem):

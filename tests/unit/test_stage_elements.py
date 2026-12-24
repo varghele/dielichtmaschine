@@ -190,8 +190,8 @@ class TestDeletedItemsLeaveTheScene:
 
     @pytest.mark.parametrize("upright, change", [
         ({"rotation_angle": 90.0}, {"rotation_angle": 0.0}),
-        ({"rotation_angle": 90.0}, {"pitch": 90.0}),
-        ({"roll": 90.0}, {"roll": 0.0}),
+        ({"pitch": 90.0, "roll": 90.0}, {"pitch": 0.0}),
+        ({"pitch": 90.0, "roll": 90.0}, {"roll": 0.0}),
         ({"rotation_angle": 90.0}, {"fixture_type": "PAR"})])
     def test_a_turned_bar(self, crowded, upright, change):
         """``upright`` makes the outline tall, ``change`` flat again."""
@@ -274,7 +274,9 @@ class TestStagePlot:
         import numpy as np
         a = qimage_to_array(QImage(hidden_path)).astype(int)
         b = qimage_to_array(QImage(empty_path)).astype(int)
-        assert not (np.abs(a - b) > 20).any(), (
+        # Below the title block, which names what is not shown.
+        below = round(21 * 100 / 25.4)
+        assert not (np.abs(a - b)[below:] > 20).any(), (
             "hidden-layer element painted on the plot")
 
 

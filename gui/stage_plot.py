@@ -7,12 +7,16 @@ StageView (no selection chrome, no theme colors, print-friendly white
 background).
 
 Contents: title block (config name, date, stage dims, scale, fixture
-count), the stage rectangle with grid + meter labels + AUDIENCE edge
-marker, every fixture as its chassis symbol in group color with an
-orientation tick and a name + universe.address(+layer) label, stage
-marks (spots), and a legend column listing groups, stage layers, and a
-scale bar. Labels avoid each other and the symbols via a greedy
-candidate-position search (choose_label_rect).
+count, what is not shown), the stage rectangle with grid + meter labels +
+AUDIENCE edge marker, every fixture as its chassis symbol in group color
+with an orientation tick and a name + universe.address(+layer)(+height)
+label, trusses with their height, stage marks (spots), and a legend column
+listing groups, stage layers, and a scale bar. Labels avoid each other and
+the symbols via a greedy candidate-position search (choose_label_rect).
+
+What the page promises: everything that is counted is on it, however far
+from the stage it stands; a height is printed wherever the layer does not
+give it; hidden layers are left out and named (or printed on request).
 
 Orientation matches the Stage tab's 2D view: negative stage-Y (the
 audience side) is the bottom edge of the plot.
@@ -21,18 +25,23 @@ audience side) is the bottom edge of the plot.
 from __future__ import annotations
 
 import datetime
+import math
 import os
-from typing import List
+from typing import List, NamedTuple
 
-from PyQt6.QtCore import QMarginsF, QRectF, Qt
+from PyQt6.QtCore import (
+    QBuffer, QIODevice, QLineF, QMarginsF, QPointF, QRectF, Qt,
+)
 from PyQt6.QtGui import (
-    QBrush, QColor, QFont, QImage, QPageLayout, QPageSize, QPainter,
-    QPdfWriter, QPen,
+    QBrush, QColor, QFont, QFontMetricsF, QImage, QPageLayout, QPageSize,
+    QPainter, QPdfWriter, QPen, QPolygonF, QTransform,
 )
 
-from config.models import primary_group
+from config.models import atomic_write, primary_group
 from utils.fixture_capabilities import chassis_from_legacy_type
-from gui.stage_items import projected_bar_angle_2d
+from utils.orientation import plan_symbol_angle
+from utils.stage_element_catalog import is_truss, symbol_path
+from gui.stage_items import BAR_TYPES
 from gui.theme_tokens import STAGE_PLOT
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
@@ -47,27 +56,9 @@ PAPER_PRESETS = {
     "A2": (594.0, 420.0, QPageSize.PageSizeId.A2),
 }
 
-_BAR_TYPES = ("BAR", "PIXELBAR", "SUNSTRIP")
-
-
-def plot_fixture_angle(fixture_type: str, yaw: float, pitch: float,
-                       roll: float) -> float:
-    """Screen rotation (degrees) a fixture symbol's facing/beam is drawn
-    with on the plot.
-
-    Matches the Stage tab's FixtureItem._paint_rotation. The plot renders
-    the audience/front (negative stage-Y) at the BOTTOM, and only fixture
-    POSITION was mirrored by that flip; the drawn direction must be
-    mirrored too or a front-aimed beam points upstage. A vertical
-    reflection composed with rotate(a) equals rotate(-a) for a facing
-    along the horizontal (local +X) axis, so we negate the un-mirrored
-    facing angle. Bars project their full orientation via
-    projected_bar_angle_2d; everything else faces yaw + 90 (the icon's
-    beam tick sits on local +X)."""
-    is_bar = fixture_type in _BAR_TYPES
-    base = (projected_bar_angle_2d(yaw, pitch, roll) if is_bar
-            else yaw + 90)
-    return -base
+#: The size of a lamp symbol on paper, whatever the scale. Bars are twice
+#: as wide.
+SYMBOL_MM = 5.5
 
 
 def choose_label_rect(anchor: QRectF, label_w: float, label_h: float,
@@ -97,6 +88,11 @@ def choose_label_rect(anchor: QRectF, label_w: float, label_h: float,
     return below
 
 
+def _metres(value: float) -> str:
+    """4 m, 2.6 m, 3.25 m."""
+    return f"{round(value, 2) + 0.0:g} m"
+
+
 def nice_label_step(ppm: float, min_px: float) -> float:
     """Smallest step from {1, 2, 5, 10, ...} meters whose spacing on
     paper is at least ``min_px``."""
@@ -106,16 +102,106 @@ def nice_label_step(ppm: float, min_px: float) -> float:
     return step
 
 
+class _Symbol(NamedTuple):
+    """A lamp on the page: centre, angle, the box of the symbol and the
+    tick that shows where the light goes."""
+    at: QPointF
+    angle: float
+    box: QRectF
+    tick: QLineF
+
+    def tick_box(self, pen: float = 0.0) -> QRectF:
+        return QRectF(self.tick.p1(), self.tick.p2()).normalized().adjusted(
+            -pen, -pen, pen, pen)
+
+    def label_anchor(self) -> QRectF:
+        """What the label stays clear of: the symbol and its own tick. As
+        wide on both sides, so that the label stays centred."""
+        box = self.box.united(self.tick_box())
+        half = max(self.at.x() - box.left(), box.right() - self.at.x())
+        return QRectF(self.at.x() - half, box.top(), 2 * half, box.height())
+
+
 class StagePlotRenderer:
     """Renders a Configuration as a printable stage plot."""
 
-    def __init__(self, config, title: str = ""):
+    def __init__(self, config, title: str = "", include_hidden: bool = False):
         self.config = config
+        self.include_hidden = include_hidden
+        self._occupied: List[QRectF] = []   # texts the lamp labels avoid
         if not title:
             loaded_from = getattr(config, '_loaded_from', None)
             title = (os.path.splitext(os.path.basename(loaded_from))[0]
                      if loaded_from else "Stage Plot")
         self.title = title
+
+    # ── What is on the page ───────────────────────────────────────────
+
+    def is_shown(self, thing) -> bool:
+        """Whether a fixture or stage element is printed: one rule for
+        both, that of the plan (hidden layers are left out)."""
+        return self.include_hidden or self.config.is_fixture_visible(thing)
+
+    def fixtures(self) -> list:
+        return [f for f in self.config.fixtures if self.is_shown(f)]
+
+    def elements(self) -> list:
+        return [e for e in self.config.stage_elements if self.is_shown(e)]
+
+    def not_shown(self, short: bool = False) -> str:
+        """The line that names what the page leaves out, "" for nothing:
+        "Not shown: Front Truss (16 lamps)". ``short`` gives the sums."""
+        hidden = {}
+        for things, column in ((self.config.fixtures, 0),
+                               (self.config.stage_elements, 1)):
+            for thing in things:
+                if not self.is_shown(thing):
+                    hidden.setdefault(thing.layer, ([], []))[column].append(
+                        thing)
+
+        def amount(lamps, elements):
+            # The truss of a layer of lamps goes without saying.
+            others = [e for e in elements if not is_truss(e.kind)]
+            words = [(len(lamps), "lamp"),
+                     (len(others), "element"),
+                     (0 if lamps else len(elements) - len(others), "truss")]
+            return ", ".join(
+                f"{n} {word}{'' if n == 1 else 'es' if word == 'truss' else 's'}"
+                for n, word in words if n)
+
+        if not hidden:
+            return ""
+        if short and len(hidden) > 1:
+            lamps, elements = (sum((h[i] for h in hidden.values()), [])
+                               for i in (0, 1))
+            return (f"Not shown: {len(hidden)} layers "
+                    f"({amount(lamps, elements)})")
+        return "Not shown: " + ", ".join(
+            f"{layer.name} ({amount(*hidden[layer.name])})"
+            for layer in self.config.stage_layers if layer.name in hidden)
+
+    def height_text(self, fixture) -> str:
+        """"H 4.5 m", or "" for a lamp at the height the legend gives for
+        its layer."""
+        z = fixture.get_effective_z(primary_group(self.config, fixture))
+        layer = self.config.get_stage_layer(fixture.layer)
+        if layer is not None and abs(layer.z_height - z) < 0.005:
+            return ""
+        return f"H {_metres(z)}"
+
+    def bounds(self) -> QRectF:
+        """The stage with everything that is printed, in metres, x to the
+        right and y down the page (towards the audience)."""
+        w = float(self.config.stage_width or 10.0)
+        d = float(self.config.stage_height or 6.0)
+        box = QRectF(-w / 2, -d / 2, w, d)
+        for f in self.fixtures():
+            box = box.united(QRectF(f.x - 0.05, -f.y - 0.05, 0.1, 0.1))
+        for e in self.elements():
+            turned = QTransform().rotate(e.rotation).mapRect(
+                QRectF(-e.width / 2, -e.depth / 2, e.width, e.depth))
+            box = box.united(turned.translated(e.x, -e.y))
+        return box
 
     # ── Entry points ──────────────────────────────────────────────────
 
@@ -133,19 +219,18 @@ class StagePlotRenderer:
 
     def render_pdf(self, path: str, paper: str = "A4") -> None:
         w_mm, h_mm, page_id = PAPER_PRESETS[paper]
-        writer = QPdfWriter(path)
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        writer = QPdfWriter(buffer)
         writer.setTitle(self.title)
         writer.setResolution(300)
         writer.setPageSize(QPageSize(page_id))
         writer.setPageOrientation(QPageLayout.Orientation.Landscape)
         writer.setPageMargins(QMarginsF(0, 0, 0, 0))
 
-        painter = QPainter(writer)
-        try:
-            px_per_mm = 300 / 25.4
-            self._paint(painter, w_mm * px_per_mm, h_mm * px_per_mm, px_per_mm)
-        finally:
-            painter.end()
+        px_per_mm = 300 / 25.4
+        self._paint_on(writer, w_mm * px_per_mm, h_mm * px_per_mm, px_per_mm)
+        self._save(path, buffer)
 
     def render_png(self, path: str, paper: str = "A4", dpi: int = 300) -> None:
         w_mm, h_mm, _ = PAPER_PRESETS[paper]
@@ -153,15 +238,35 @@ class StagePlotRenderer:
         image = QImage(int(w_mm * px_per_mm), int(h_mm * px_per_mm),
                        QImage.Format.Format_ARGB32)
         image.fill(QColor(STAGE_PLOT["paper"]))
+        self._paint_on(image, image.width(), image.height(), px_per_mm)
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        if not image.save(buffer, "PNG"):
+            raise OSError("The picture could not be made.")
+        self._save(path, buffer)
 
-        painter = QPainter(image)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    def _paint_on(self, device, page_w: float, page_h: float,
+                  px_per_mm: float) -> None:
+        painter = QPainter()
+        # Qt reports a device it cannot paint on only here.
+        if not painter.begin(device):
+            raise OSError("The page could not be drawn.")
         try:
-            self._paint(painter, image.width(), image.height(), px_per_mm)
+            if isinstance(device, QImage):
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            self._paint(painter, page_w, page_h, px_per_mm)
         finally:
             painter.end()
-        if not image.save(path):
-            raise IOError(f"Could not write {path}")
+
+    @staticmethod
+    def _save(path: str, buffer: QBuffer) -> None:
+        """The finished page into ``path``, whole or not at all. Writing
+        to the file from Qt fails without a word: a folder that cannot be
+        written, a full disk."""
+        data = bytes(buffer.data())
+        if not data:
+            raise OSError("The page could not be drawn.")
+        atomic_write(path, lambda f: f.write(data), binary=True)
 
     # ── Layout + drawing ──────────────────────────────────────────────
 
@@ -195,44 +300,48 @@ class StagePlotRenderer:
             legend_w, page_h - 2 * margin - title_h,
         )
 
-        # Stage-to-paper scale: fit stage (plus breathing room for the
-        # meter labels) into the plot area.
+        # Stage-to-paper scale: fit the stage and everything printed
+        # around it (plus breathing room for the meter labels) into the
+        # plot area.
         stage_w = float(self.config.stage_width or 10.0)
         stage_d = float(self.config.stage_height or 6.0)
         pad = 9 * mm
+        box = self.bounds()
         ppm = min(
-            (plot_rect.width() - 2 * pad) / stage_w,
-            (plot_rect.height() - 2 * pad) / stage_d,
+            (plot_rect.width() - 2 * pad) / box.width(),
+            (plot_rect.height() - 2 * pad) / box.height(),
         )
         scale_den = max(1, round(1000.0 / (ppm / mm)))
 
+        origin_x = plot_rect.center().x() - box.center().x() * ppm
+        origin_y = plot_rect.center().y() - box.center().y() * ppm
+        self._occupied = []
+        notes = [self.not_shown()]
+        # A mark far out in the house must not shrink the whole rig.
+        marks = {name: spot for name, spot in self.config.spots.items()
+                 if plot_rect.contains(origin_x + spot.x * ppm,
+                                       origin_y - spot.y * ppm)}
+        lost = [name for name in self.config.spots if name not in marks]
+        if lost:
+            notes.append(f"Marks off the page: {', '.join(lost)}")
         self._draw_title_block(painter, page_w, margin, title_h, mm,
-                               stage_w, stage_d, scale_den, black, gray)
-        origin_x = plot_rect.center().x()
-        origin_y = plot_rect.center().y()
+                               stage_w, stage_d, scale_den, black, gray,
+                               [n for n in notes if n])
         self._draw_stage(painter, origin_x, origin_y, stage_w, stage_d,
                          ppm, mm, black, gray)
         self._draw_stage_elements(painter, origin_x, origin_y, ppm, mm, gray)
         occupied = self._draw_fixtures(painter, origin_x, origin_y, ppm, mm, black)
-        self._draw_spots(painter, origin_x, origin_y, ppm, mm, black, occupied)
+        self._draw_spots(painter, origin_x, origin_y, ppm, mm, marks, occupied)
         self._draw_legend(painter, legend_rect, mm, ppm, black, gray)
 
     def _draw_stage_elements(self, painter, ox, oy, ppm, mm, gray) -> None:
         """Static stage elements (risers, wedges, truss shapes, ...)
         under the fixtures: SVG symbol at its real footprint, plus the
-        user label if set. Hidden-layer elements are skipped like
-        hidden-layer fixtures."""
-        elements = getattr(self.config, "stage_elements", None) or []
-        if not elements:
-            return
+        user label if set and the height of a truss. Hidden layers are
+        skipped like those of the fixtures."""
         from PyQt6.QtSvg import QSvgRenderer
-        from utils.stage_element_catalog import symbol_path
 
-        for element in elements:
-            if element.layer:
-                layer = self.config.get_stage_layer(element.layer)
-                if layer is not None and not layer.visible:
-                    continue
+        for element in self.elements():
             x = ox + element.x * ppm
             y = oy - element.y * ppm
             w = element.width * ppm
@@ -251,7 +360,10 @@ class StagePlotRenderer:
                 painter.drawRect(body)
             painter.restore()
 
-            if element.label:
+            if is_truss(element.kind):
+                self._draw_truss_text(painter, element, x, y, w, d, ox, oy,
+                                      ppm, mm)
+            elif element.label:
                 painter.setPen(QPen(gray, 0.2 * mm))
                 painter.setFont(self._font(2.2, mm))
                 painter.drawText(
@@ -259,8 +371,47 @@ class StagePlotRenderer:
                     Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
                     element.label)
 
+    def _draw_truss_text(self, painter, truss, x, y, w, d, ox, oy, ppm,
+                         mm) -> None:
+        """Label and height of a truss, along it, in the first gap between
+        its lamps: above it first, their own labels go below."""
+        text = f"H {_metres(truss.z_height)}"
+        if truss.label:
+            text = f"{truss.label} · {text}"
+        font = self._font(2.2, mm)
+        text_w = QFontMetricsF(font).horizontalAdvance(text) + 1 * mm
+        text_h = 3 * mm
+        # The same line, read from the left (or from below when upright).
+        angle = (truss.rotation + 90.0) % 180.0 - 90.0
+        taken = self._lamp_boxes(ox, oy, ppm, mm) + self._occupied
+        room = max(0.0, (w - text_w) / 2)
+
+        def place(side, share):
+            turn = QTransform().translate(x, y).rotate(angle)
+            turn.translate(share * room, side * (d + text_h + 0.6 * mm) / 2)
+            return turn
+
+        box = QRectF(-text_w / 2, -text_h / 2, text_w, text_h)
+        places = [place(side, share) for side in (-1, 1)
+                  for share in (0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, 1)]
+        turn = next((p for p in places
+                     if not any(p.map(QPolygonF(box)).intersects(QPolygonF(o))
+                                for o in taken)), places[0])
+        painter.save()
+        painter.setTransform(turn, True)
+        painter.setFont(font)
+        painter.setPen(QPen(QColor(STAGE_PLOT["subtitle"]), 0.2 * mm))
+        painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), text)
+        painter.restore()
+        steps = max(1, math.ceil(text_w / text_h))
+        for i in range(steps):
+            part = QRectF(box.left() + i * text_w / steps, box.top(),
+                          text_w / steps, text_h)
+            self._occupied.append(turn.mapRect(part))
+
     def _draw_title_block(self, painter, page_w, margin, title_h, mm,
-                          stage_w, stage_d, scale_den, black, gray) -> None:
+                          stage_w, stage_d, scale_den, black, gray,
+                          notes: List[str]) -> None:
         painter.setPen(QPen(black, 0.3 * mm))
         painter.setFont(self._font(4.5, mm, bold=True))
         painter.drawText(
@@ -270,10 +421,12 @@ class StagePlotRenderer:
         )
         painter.setFont(self._font(2.6, mm))
         painter.setPen(QPen(QColor(STAGE_PLOT["subtitle"]), 0.2 * mm))
+        shown, total = len(self.fixtures()), len(self.config.fixtures)
+        count = str(total) if shown == total else f"{shown} of {total}"
         subtitle = (
             f"Stage {stage_w:g} m × {stage_d:g} m    "
             f"Scale ≈ 1:{scale_den}    "
-            f"{len(self.config.fixtures)} fixtures    "
+            f"{count} fixtures    "
             f"{datetime.date.today().isoformat()}"
         )
         painter.drawText(
@@ -281,6 +434,25 @@ class StagePlotRenderer:
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
             subtitle,
         )
+        if notes:
+            # What is missing, in the same row and set off from it.
+            left = (margin + 6 * mm
+                    + QFontMetricsF(painter.font()).horizontalAdvance(subtitle))
+            row = QRectF(left, margin + 6 * mm, page_w - margin - left, 5 * mm)
+            font = self._font(2.6, mm, bold=True)
+            fits = QFontMetricsF(font)
+            text = "    ".join(notes)
+            if fits.horizontalAdvance(text) > row.width():
+                text = "    ".join([self.not_shown(short=True)]
+                                   + [n for n in notes
+                                      if not n.startswith("Not shown")])
+            painter.setFont(font)
+            painter.setPen(QPen(black, 0.2 * mm))
+            painter.drawText(
+                row,
+                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                fits.elidedText(text.strip(), Qt.TextElideMode.ElideRight,
+                                row.width()))
         painter.setPen(QPen(gray, 0.2 * mm))
         painter.drawLine(
             int(margin), int(margin + title_h - 1.5 * mm),
@@ -348,11 +520,24 @@ class StagePlotRenderer:
         # bottom band on its own.
         painter.setFont(self._font(2.8, mm, bold=True))
         painter.setPen(QPen(QColor(STAGE_PLOT["audience"]), 0.2 * mm))
-        painter.drawText(
-            self._audience_marker_rect(stage_rect, mm),
-            int(Qt.AlignmentFlag.AlignCenter),
-            "▼  AUDIENCE  ▼",
-        )
+        # A lamp in front of the stage pushes it aside, a full row of them
+        # below everything and its labels.
+        text = "▼  AUDIENCE  ▼"
+        width = QFontMetricsF(painter.font()).horizontalAdvance(text) + 2 * mm
+        band = self._audience_marker_rect(stage_rect, mm)
+        room = max(0.0, (band.width() - width) / 2)
+        places = [QRectF(band.center().x() + share * room - width / 2,
+                         band.top(), width, band.height())
+                  for share in (0, -0.2, 0.2, -0.4, 0.4, -0.6, 0.6, -0.8, 0.8,
+                                -1, 1)]
+        front = oy + self.bounds().bottom() * ppm
+        places.append(places[0].translated(
+            0, max(0.0, front + 9.5 * mm - band.top())))
+        lamps = self._lamp_boxes(ox, oy, ppm, mm)
+        marker = next((p for p in places
+                       if not any(p.intersects(o) for o in lamps)), places[-1])
+        painter.drawText(marker, int(Qt.AlignmentFlag.AlignCenter), text)
+        self._occupied.append(marker)
 
     @staticmethod
     def _audience_marker_rect(stage_rect: QRectF, mm: float) -> QRectF:
@@ -370,28 +555,48 @@ class StagePlotRenderer:
             for i, layer in enumerate(getattr(self.config, 'stage_layers', []))
         }
 
+    def _place_symbol(self, fixture, ox, oy, ppm, mm) -> _Symbol:
+        """Where the symbol and its tick are on the page. A symbol has a
+        size on paper, not on the stage."""
+        is_bar = fixture.type in BAR_TYPES
+        size = SYMBOL_MM * mm
+        half = size * (1.0 if is_bar else 0.5)
+        at = QPointF(ox + fixture.x * ppm, oy - fixture.y * ppm)
+        angle = plan_symbol_angle(*fixture.get_effective_orientation(
+            primary_group(self.config, fixture))[1:], bar=is_bar)
+        # Orientation tick: short line out of the symbol to where the light
+        # goes, the right of the symbol, of a bar its top.
+        start, way = ((QPointF(0, -size / 4), QPointF(0, -1.8 * mm)) if is_bar
+                      else (QPointF(half, 0), QPointF(1.8 * mm, 0)))
+        turn = QTransform().translate(at.x(), at.y()).rotate(angle)
+        return _Symbol(
+            at, angle, QRectF(at.x() - half, at.y() - half, 2 * half, 2 * half),
+            QLineF(turn.map(start), turn.map(start + way)))
+
+    def _lamp_boxes(self, ox, oy, ppm, mm) -> List[QRectF]:
+        """The page the symbols of all printed lamps take, with ticks."""
+        boxes = []
+        for fixture in self.fixtures():
+            symbol = self._place_symbol(fixture, ox, oy, ppm, mm)
+            boxes += [symbol.box, symbol.tick_box(0.3 * mm)]
+        return boxes
+
     def _draw_fixtures(self, painter, ox, oy, ppm, mm, black) -> List[QRectF]:
         """Draw symbols first, then labels (so no symbol paints over a
         label). Returns the occupied rects for the spot pass to respect."""
         layer_marker = self._layer_index()
-        symbol_size = 5.5 * mm
-        occupied: List[QRectF] = []
+        symbol_size = SYMBOL_MM * mm
+        occupied = self._occupied + self._lamp_boxes(ox, oy, ppm, mm)
         label_jobs = []
 
-        for fixture in self.config.fixtures:
+        for fixture in self.fixtures():
             group = primary_group(self.config, fixture)
             group_color = QColor(group.color) if group else QColor(160, 160, 160)
-            _, yaw, pitch, roll = fixture.get_effective_orientation(group)
-
-            x = ox + fixture.x * ppm
-            y = oy - fixture.y * ppm
-
-            is_bar = fixture.type in _BAR_TYPES
-            angle = plot_fixture_angle(fixture.type, yaw, pitch, roll)
+            symbol = self._place_symbol(fixture, ox, oy, ppm, mm)
 
             painter.save()
-            painter.translate(x, y)
-            painter.rotate(angle)
+            painter.translate(symbol.at)
+            painter.rotate(symbol.angle)
             painter.setPen(QPen(black, 0.25 * mm))
             painter.setBrush(group_color)
             chassis = chassis_from_legacy_type(fixture.type)
@@ -402,30 +607,29 @@ class StagePlotRenderer:
             # only applies there).
             paint_fixture_icon(painter, chassis, symbol_size, accent=accent,
                                fixture_type=fixture.type)
-            # Orientation tick: short line out of the symbol along the
-            # facing direction (+X in the rotated frame).
-            tick_from = symbol_size * (1.0 if is_bar else 0.5)
-            painter.drawLine(int(tick_from), 0, int(tick_from + 1.8 * mm), 0)
             painter.restore()
-
-            half = symbol_size * (1.0 if is_bar else 0.5)
-            occupied.append(QRectF(x - half, y - half, 2 * half, 2 * half))
+            painter.setPen(QPen(black, 0.25 * mm))
+            painter.drawLine(symbol.tick)
 
             line1 = fixture.name
             line2 = f"U{fixture.universe}.{fixture.address}"
             if fixture.layer and fixture.layer in layer_marker:
                 line2 += f"  {layer_marker[fixture.layer]}"
-            label_jobs.append((x, y, half, line1, line2))
+            height = self.height_text(fixture)
+            if height:
+                line2 += f"  {height}"
+            label_jobs.append((symbol.label_anchor(), line1, line2))
 
         painter.setPen(QPen(black, 0.2 * mm))
         name_font = self._font(2.2, mm, bold=True)
         addr_font = self._font(2.0, mm)
-        name_metrics_w = 0.62 * name_font.pixelSize()  # rough per-char width
+        name_metrics = QFontMetricsF(name_font)
+        addr_metrics = QFontMetricsF(addr_font)
 
-        for x, y, half, line1, line2 in label_jobs:
-            label_w = max(len(line1), len(line2) + 1) * name_metrics_w
+        for anchor, line1, line2 in label_jobs:
+            label_w = max(name_metrics.horizontalAdvance(line1),
+                          addr_metrics.horizontalAdvance(line2)) + 1 * mm
             label_h = 2 * 1.25 * name_font.pixelSize()
-            anchor = QRectF(x - half, y - half, 2 * half, 2 * half)
             rect = choose_label_rect(anchor, label_w, label_h, occupied, gap=0.8 * mm)
             occupied.append(rect)
 
@@ -441,7 +645,7 @@ class StagePlotRenderer:
             )
         return occupied
 
-    def _draw_spots(self, painter, ox, oy, ppm, mm, black,
+    def _draw_spots(self, painter, ox, oy, ppm, mm, spots: dict,
                     occupied: List[QRectF]) -> None:
         from gui.widgets.fixture_icons import _paint_symbol_icon
 
@@ -453,7 +657,7 @@ class StagePlotRenderer:
         painter.setFont(self._font(2.0, mm))
         size = 1.6 * mm
         box = 4.4 * mm  # spike-mark symbol box (bigger than the old X)
-        for name, spot in getattr(self.config, 'spots', {}).items():
+        for name, spot in spots.items():
             x = ox + spot.x * ppm
             y = oy - spot.y * ppm
             # The spike-mark symbol (screen 04 asset); primitive X as
@@ -507,21 +711,34 @@ class StagePlotRenderer:
                              text)
             y += row_h
 
-        if self.config.groups:
+        fixtures = self.fixtures()
+        groups = []
+        for name, group in self.config.groups.items():
+            count = sum(1 for f in fixtures if name in f.groups)
+            if count or not any(name in f.groups
+                                for f in self.config.fixtures):
+                groups.append((name, group, count))
+        if groups:
             heading("Groups")
-            for name, group in self.config.groups.items():
-                count = len(group.fixtures)
+            for name, group, count in groups:
                 role = f", {group.lighting_role}" if group.lighting_role else ""
                 row(f"{name} ({count}{role})", color=group.color)
             y += 2 * mm
 
-        layers = getattr(self.config, 'stage_layers', [])
+        layers = [layer for layer in self.config.stage_layers
+                  if layer.visible or self.include_hidden]
         if layers:
             heading("Layers")
             marker = self._layer_index()
             for layer in layers:
-                count = sum(1 for f in self.config.fixtures if f.layer == layer.name)
-                row(f"{marker[layer.name]} = {layer.name} ({layer.z_height:g} m, {count})")
+                count = sum(1 for f in fixtures if f.layer == layer.name)
+                row(f"{marker[layer.name]} = {layer.name} "
+                    f"({_metres(layer.z_height)}, {count})")
+            y += 2 * mm
+
+        if (any(self.height_text(f) for f in fixtures)
+                or any(is_truss(e.kind) for e in self.elements())):
+            row("H = height above the stage floor")
             y += 2 * mm
 
         # Scale bar: as many whole meters as fit in ~35 mm.

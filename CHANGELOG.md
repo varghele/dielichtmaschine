@@ -420,6 +420,20 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   fixtures stand outside the stage.
 - **The grid on the plan is the grid lamps snap to**, also at 0.25 m or on a
   stage of 11 m. The 3D previews follow a new grid size at once.
+- **The stage plot says "Exported" only when the file is there.** A folder that
+  cannot be written, a protected old plot or a full disk now give an error, and
+  the old file stays whole.
+- **Lamps point the right way on the plan and the plot**, the way the 3D view
+  shows them. Side lamps pointed away from the stage, and a hanging bar that was
+  turned was drawn as if it was not. The mark of a wall mount and the
+  orientation axes on the plan follow too.
+- **The plot has the heights**: at every lamp that does not hang at the height
+  of its layer, and beside every truss.
+- **Lamps and elements around the stage are on the plot.** Those in front of or
+  beside it could fall off the page but were counted.
+- **The plot leaves out hidden layers and names them**, as in "Not shown: Front
+  Truss (16 lamps)". It printed their lamps without the truss. "Include hidden
+  layers" in the export dialog prints them. The counts are those of the page.
 - **The steps on the start screen always open their tab**, also the one that
   was open last. The same goes for Ctrl+L.
 - **Ctrl+Z away from the Timeline tab no longer takes back a timeline edit
