@@ -3,16 +3,24 @@
 Night of 2026-12-23 to 24, branch `trial/d-process`. Today's calculation,
 unchanged. Off by default, `LM_OUTPUT_PROCESS=1` switches it on.
 
+> **Corrected 2026-12-24, 04:00.** The first version said 27 Hz become 44 Hz
+> and the window still hangs for 0.23 s because of its own painting. Both came
+> from the benchmark: its window had grown to 5104 x 3452 pixels, eleven times
+> the area. It is now held at 1600 x 1000, and the results were measured again.
+
 ## The answer
 
-- **Does the light keep its rate when the window is busy? Yes.** Real window,
-  20 universes, timeline open: 27 Hz become 44 Hz (4 cores) and 26 Hz become
-  42 Hz (2 cores). The packets are the same as today's.
-- **Does the window stop hanging? No, only partly.** At 20 universes the hang
-  goes from 0.40 to 0.26 s. With the output switched off it is still 0.23 s:
-  that rest is the window's own work, not the output. On the Live tab the
-  usual hang goes from 28 to 11 ms.
-- **What stays tight:** one frame still takes 15 ms (p95 21 to 28 ms) on these
+- **Does the light keep its rate when the window is busy? Yes.** The more the
+  window has to do, the larger the gain. The packets are the same as today's.
+  - Timeline without the 3D view, quiet fast computer: small, 42.3 to 43.9 Hz
+    at 20 universes. Today's program is already close there.
+  - While blocks are moved: 38.6 to 43.7 Hz, the worst gap 344 to 50 ms.
+  - With the 3D view, loaded computer: about 23 to 41 Hz.
+- **Does the window stop hanging? Without the 3D view yes.** The hang (p95)
+  goes from 30 to 18 ms, as short as with the output switched off (21 ms).
+  Finding 1 of the plan is right. With the 3D view the drawing of the picture
+  remains, which the processor does here instead of a graphics card.
+- **What stays tight:** one frame still takes 15 ms (p95 21 to 23 ms) on these
   fast computers. On a NUC the process alone would probably not hold 44 Hz.
   It needs the faster calculation as well.
 
@@ -55,10 +63,12 @@ python scripts/frame_referee.py check REFERENCE --tolerance 0 \
 OUT=/some/folder scripts/compare_output_process.sh 3 20 10
 # with a virtual screen and the 3D view: run with 0 and with 1
 LM_OUTPUT_PROCESS=1 python scripts/benchmark_window.py --universes 20
+# as the program does it by itself, with a window that grows
+OUT=/some/other/folder WINDOW=free scripts/compare_output_process.sh 2 20
 # no window, beside a program that never pauses
 python scripts/benchmark_output_process.py --universes 10 20
 # tests
-python -m pytest tests/unit/test_output_process.py -n 2
+python -m pytest tests/unit/test_output_process.py tests/unit/test_benchmark_window.py -n 2
 ```
 
 ## Results
@@ -66,36 +76,50 @@ python -m pytest tests/unit/test_output_process.py -n 2
 **The same light:** 127 of 127 cases to the last bit, all of them calculated
 in the other process, none by today's path.
 
-**The real window, undisturbed.** Cluster node (Ryzen 9 9900X, load 0 to 3
-percent), 3 rounds in turns, medians, mixed rig. Qt without a screen: the
-timeline is painted, there is **no 3D view**. Times in ms, p95 / worst.
+**The real window, undisturbed, 1600 x 1000.** Cluster node (Ryzen 9 9900X,
+load 0 to 3 percent), 3 rounds in turns, medians, mixed rig. Qt without a
+screen: the timeline is painted, there is **no 3D view**. Times in ms, p95 /
+worst.
 
 | Universes, cores | What runs | Rate before | after | Gap before | after | Hang before | after | Hang, output off |
 |---|---|---|---|---|---|---|---|---|
-| 20, 4 | song, timeline | 27.3 | **43.8** | 51 / 72 | 29 / 31 | 398 / 433 | 257 / 275 | 226 / 228 |
-| 20, 4 | the same, moving blocks | 24.5 | **43.6** | 58 / 307 | 29 / 68 | 413 / 447 | 262 / 400 | |
-| 20, 4 | song and look, Live tab | 40.3 | **43.6** | 29 / 359 | 26 / 33 | 28 / 342 | 11 / 217 | |
-| 20, 4 | song, Setup tab | 43.5 | 43.4 | 27 / 88 | 26 / 85 | 26 / 57 | 11 / 19 | |
-| 20, 2 | song, timeline | 26.3 | **41.5** | 59 / 82 | 34 / 41 | 398 / 425 | 371 / 377 | 233 / 247 |
-| 20, 2 | the same, moving blocks | 24.1 | **39.9** | 65 / 261 | 34 / 97 | 421 / 446 | 386 / 988 | |
-| 20, 2 | song and look, Live tab | 39.9 | **41.9** | 30 / 300 | 31 / 47 | 27 / 285 | 12 / 136 | |
-| 10, 4 | song, timeline | 40.2 | **44.0** | 37 / 46 | 25 / 28 | 83 / 90 | 54 / 71 | 53 / 60 |
-| 10, 2 | song, timeline | 39.4 | **44.0** | 37 / 49 | 26 / 29 | 81 / 94 | 68 / 75 | 54 / 62 |
+| 20, 4 | song, timeline | 42.3 | **43.9** | 36 / 38 | 26 / 33 | 30 / 45 | 18 / 25 | 21 / 26 |
+| 20, 4 | the same, moving blocks | 38.6 | **43.7** | 37 / 344 | 27 / 50 | 37 / 157 | 17 / 242 | |
+| 20, 4 | song and look, Live tab | 40.5 | **43.4** | 25 / 340 | 26 / 67 | 27 / 305 | 11 / 198 | |
+| 20, 4 | song, Setup tab | 43.5 | 43.3 | 27 / 88 | 26 / 86 | 26 / 88 | 11 / 18 | |
+| 20, 2 | song, timeline | 42.3 | **43.7** | 36 / 40 | 30 / 32 | 30 / 41 | 24 / 27 | 21 / 25 |
+| 20, 2 | the same, moving blocks | 38.7 | **42.0** | 37 / 224 | 34 / 56 | 37 / 219 | 26 / 160 | |
+| 20, 2 | song and look, Live tab | 40.4 | **42.5** | 26 / 301 | 28 / 68 | 27 / 257 | 11 / 111 | |
+| 10, 4 | song, timeline | 43.3 | 44.0 | 33 / 37 | 25 / 28 | 25 / 38 | 18 / 23 | 21 / 22 |
+| 10, 2 | song, timeline | 43.4 | 44.0 | 32 / 39 | 27 / 29 | 24 / 35 | 21 / 27 | 21 / 25 |
 
-**With the 3D view:** only on the local computer, which was never quiet (other
-projects used 40 to 98 percent of it). Virtual screen, 20 universes, 6 rounds
-in turns, medians:
+An independent check fixed the size only after the tabs were opened and got
+40.1 to 40.4 Hz before and 42.9 to 43.0 Hz after (4 cores, timeline), with
+hangs of 45 to 47 and 16 ms.
 
-| What runs | Rate before | after | Gap before | after | Hang before | after |
+**The same with a window left to grow** (`WINDOW=free`, same jobs, 2 rounds,
+20 universes, song and timeline). This is what the first version reported:
+
+| Cores | Window | Rate before | after | Hang before | after | Hang, output off |
 |---|---|---|---|---|---|---|
-| song, timeline and 3D | 21.9 | 40.6 | 152 / 220 | 33 / 44 | 1937 / 1971 | 1068 / 1074 |
-| song, timeline without 3D | 15.3 | 35.9 | 140 / 234 | 36 / 107 | 1923 / 1980 | 606 / 664 |
+| 4 | 5104 x 3452 | 27.9 | 43.9 | 406 / 437 | 247 / 254 | 228 / 228 |
+| 2 | 5104 x 3452 | 25.6 | 41.4 | 402 / 418 | 369 / 371 | 236 / 246 |
 
-The rate was higher with the process in all 6 rounds. The hangs depend mostly
-on the load. Pinned to 4 cores (`taskset -c 0-3`) there is only one pair per
-size, disturbed unequally (load 8 before, 100 after). It shows nothing: 24.0
-and 26.7 Hz at 20 universes, 38.0 and 35.3 Hz at 10. The table above with 4
-and 2 cores answers that question.
+**With the 3D view, 1600 x 1000:** only on the local computer, on a virtual
+screen, in turns, medians. It was **loaded by others** in nearly all rounds
+(2 to 100 percent just before a run). The processor draws the picture; with a
+graphics card the hangs with 3D should be shorter, not measured.
+
+| Cores, rounds | What runs | Rate before | after | Gap before | after | Hang before | after | Hang, output off |
+|---|---|---|---|---|---|---|---|---|
+| all, 8 | timeline and 3D | 23.2 | **41.2** | 85 / 214 | 31 / 127 | 1249 / 1280 | 329 / 343 | 300 / 306 |
+| all, 8 | timeline without 3D | 29.9 | **41.8** | 50 / 85 | 32 / 42 | 158 / 205 | 58 / 92 | |
+| 4 (`taskset -c 0-3`), 4 | timeline and 3D | 24.6 | **43.1** | 103 / 183 | 27 / 88 | 934 / 994 | 243 / 245 | 281 / 288 |
+| 4 (`taskset -c 0-3`), 4 | timeline without 3D | 32.6 | **43.0** | 46 / 79 | 29 / 47 | 155 / 176 | 49 / 80 | |
+
+With 3D the rate was higher with the process in all 12 rounds. Without 3D it
+was lower in 2 of 12: 34.5 against 35.6 Hz, and with 4 cores 18.4 against
+37.3 Hz. Other programs were running then; the cause was not examined.
 
 **Beside a program that never pauses** (no window, cluster, 5 rounds, median):
 
@@ -106,12 +130,13 @@ and 2 cores answers that question.
 | 10, 4 | 10.2 | 43.8 | 122 / 179 | 24 / 61 |
 | 10, 2 | 10.3 | 43.6 | 110 / 173 | 23 / 84 |
 
-**A moved block, 20 universes,** from the change to the first frame with it:
-33 ms median in the real window with 4 cores (21 edits, worst 46), 47 to 60 ms
-with 2 cores (14 edits, worst 413). The window spends 10 to 14 ms on the first
-change of a drag, because it looks through all lanes.
+**A moved block, 20 universes,** from the change to the first frame with it,
+three rounds in the real window at 1600 x 1000: 37 to 39 ms median with 4 cores
+(127 edits, worst 106), 42 to 45 ms with 2 cores (113 edits, worst 248). The
+window spends 10 to 14 ms on the first change of a drag, because it looks
+through all lanes.
 
-**Memory:** 46 MB more at 10 universes, 54 to 61 MB at 20 (shared pages in
+**Memory:** 46 MB more at 10 universes, 54 to 58 MB at 20 (shared pages in
 part). The window does not get smaller: it still keeps its own channel maps
 for Auto mode.
 
@@ -131,7 +156,6 @@ Size: S small, M several modules, L changes the structure.
 | Log of the process | goes to the console only, not to the log file | S |
 | Packaged program | `freeze_support()` is in `main.py`, **not built or tried** | S to M |
 | Windows | only "spawn" and portable parts were used, **not run there** | M |
-| The window's remaining hang | painting the timeline, see below | M |
 
 With `LM_OUTPUT_PROCESS=1` the unit and e2e tests pass except 7: those look
 into the Live engine of the window, which has nothing to do then. (For these
@@ -141,11 +165,20 @@ the packets.) So a Live pattern that keeps its beat through a rig change is
 
 ## Noted for the plan
 
-- **Finding 1 is only half right.** It says the window hangs because of the
-  output and not because of its painting (16 ms with the output off). Here it
-  still hangs for 230 ms at 20 universes with the output off. The samples of
-  one run (on a loaded computer) are nearly all in Qt and in the painting of
-  the timeline blocks. That needs a repair of its own.
+- **Finding 1 stands.** With the output off a window of normal size hangs for
+  21 ms (p95), and with the process for 18. Painting the timeline needs no
+  repair of its own because of this.
+- **A fault of the program itself: the window grows with the project.** A tab
+  that was opened once raises the smallest size of the window. At 20 universes
+  it is 5104 x 3452, at 10 universes 2668 x 1915, at 3 it stays as it was. Two
+  places have no scroll bar: the list of groups on the Fixtures tab (height,
+  `GroupsPanel` in `gui/tabs/fixtures_tab.py`) and the submasters on the Live
+  tab (width, `LiveSubmasterBank` in `gui/tabs/live_tab.py`). **Not repaired
+  here.** How a real desktop treats such a window was not tried. If it allows
+  the size, the large hangs above are what the user gets.
+- **The table "The real window" in the plan** was measured by the same script
+  without a fixed size, so its rows for 10 and 20 universes most likely show
+  the grown window. Measure them again (`benchmark_window.py` of this branch).
 - **Finding 3** (sending packet by packet) is no longer needed with this: all
   20 universes leave within 0.2 ms even beside a busy program.
 - **It fits the other trials.** The process calls `tick_once`. A faster
