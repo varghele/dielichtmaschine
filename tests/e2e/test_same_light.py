@@ -19,13 +19,14 @@ OVERLAPS = bool(os.environ.get("LM_TWIN_OVERLAPS"))
 ONLY = [n for n in os.environ.get("LM_TWIN_ONLY", "").split(",") if n]
 
 
-def light_of(engine, qapp, modals, monkeypatch, seed, kind=Twin, **more):
+def light_of(engine, qapp, modals, monkeypatch, seed, kind=Twin,
+             steps=STEPS, **more):
     with monkeypatch.context() as patch, \
             open_main_window(qapp, patch) as window:
         twin = kind(window, modals, engine, patch, UNIVERSES, seed,
                     overlaps=OVERLAPS, **more)
         try:
-            found = twin.run(STEPS)
+            found = twin.run(steps)
             lights = twin.arbiter._engine
             if lights is not None:
                 assert lights.error is None, repr(lights.error)
@@ -52,9 +53,16 @@ def test_the_same_light_while_timecode_plays(qapp, modals, monkeypatch, seed):
     compare(qapp, modals, monkeypatch, seed, kind=ChaseTwin)
 
 
-def compare(*args, **more):
-    classic = light_of("classic", *args, only=ONLY, **more)
-    table = light_of("table", *args, only=ONLY, **more)
+@pytest.mark.parametrize("seed", (1, 2))
+def test_a_repair_in_the_preflight_counts_at_once(
+        qapp, modals, monkeypatch, seed):
+    """Whoever turns a head there stands in front of it."""
+    compare(qapp, modals, monkeypatch, seed, only=["preflight"], steps=5)
+
+
+def compare(*args, only=ONLY, **more):
+    classic = light_of("classic", *args, only=only, **more)
+    table = light_of("table", *args, only=only, **more)
     if os.environ.get("LM_TWIN_SHOW"):
         print("\n".join(said for said, _ in table))
     assert any(any(data) for _, frames in classic for f in frames

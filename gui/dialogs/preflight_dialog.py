@@ -595,6 +595,13 @@ class PreflightDialog(QtWidgets.QDialog):
             group.default_pitch = values["pitch"]
             group.default_roll = values["roll"]
             group.default_z_height = values["z_height"]
+        if self.layer.attached:
+            self.layer.stage_changed()
+        elif self._arbiter_provider is not None:
+            # Nothing is tested just now, but the output may be on.
+            arbiter = self._arbiter_provider()
+            if arbiter is not None:
+                arbiter.stage_changed()
 
     def _show_guidance(self, item) -> None:
         QtWidgets.QMessageBox.information(

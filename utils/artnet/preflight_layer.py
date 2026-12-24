@@ -127,6 +127,11 @@ class PreflightRigLayer:
         arbiter.release_playback_slot(SLOT_OWNER)
         arbiter.release_loop(SLOT_OWNER)
 
+    def stage_changed(self) -> None:
+        """Fixtures hang in another way now: the light follows at once."""
+        if self._arbiter is not None:
+            self._arbiter.stage_changed()
+
     @property
     def attached(self) -> bool:
         return self._arbiter is not None

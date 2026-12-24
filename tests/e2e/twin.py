@@ -19,7 +19,7 @@ from audio.realtime_spectral import LiveFeatureFrame
 from config.models import (
     Fixture, PauseLook, Riff, RiffColourBlock, RiffDimmerBlock,
     RiffMovementBlock, SavedLook, Scene, Setlist, SetlistEntry, SongTrigger,
-    Spot, StageElement)
+    Spot, StageElement, StageLayer)
 from demos.generate_large_rig import build_large_show
 from scripts.frame_referee_cases import CONTENT
 from tests.e2e.conftest import TAB_FIXTURES, TAB_SHOWS, TAB_STAGE, goto_tab
@@ -415,6 +415,20 @@ class Twin:
             self.frames(2)      # one frame late: it needs a new table
         return values
 
+    def do_layer(self):
+        """Lamps on a truss, and the truss at another height."""
+        goto_tab(self.window, TAB_STAGE)
+        view = self.window.stage_tab.stage_view
+        if not self.config.stage_layers:
+            self.config.stage_layers.append(StageLayer("Truss", 4.0))
+        for item in view.fixtures.values():
+            item.setSelected(self.choose.random() < 0.1)
+        view.assign_selected_to_layer("Truss")
+        height = self.choose.uniform(1, 8)
+        if self.choose.random() < 0.7:
+            view.set_truss_height(SimpleNamespace(layer="Truss"), height)
+        return height
+
     def do_stage_size(self):
         goto_tab(self.window, TAB_STAGE)
         tab = self.window.stage_tab
@@ -696,6 +710,15 @@ class Twin:
                 self.between += self.frames(2)
                 dialog._on_next_step()
                 self.between += self.frames(2)
+                dialog.apply_orientation_values(
+                    self.choose.choice(list(self.config.groups)), {
+                        "mounting": "hanging", "pitch": 90.0, "roll": 0.0,
+                        "yaw": self.choose.uniform(-90, 90),
+                        "z_height": self.choose.uniform(1, 8),
+                        "invert_pan": self.choose.random() < 0.5,
+                        "apply_to_group": self.choose.random() < 0.5})
+                self.frames(2)
+                self.between += self.frames(2)
             dialog.done(0)
             return 0
         self.modals.dialogs.on("PreflightDialog", check)
@@ -726,7 +749,7 @@ class AutoTwin(Twin):
     """Auto plays instead of the song."""
 
     #: Of the others, what has a meaning here.
-    SHARED = ("move_lamp", "turn_lamp", "stage_size", "patch", "mode",
+    SHARED = ("move_lamp", "turn_lamp", "layer", "stage_size", "patch", "mode",
               "rename_lamp", "remove_lamp", "membership", "delete_group",
               "group_order", "matrix", "universe", "same_address", "live_touch",
               "live_level", "live_blackout", "live_release", "let_it_run",
