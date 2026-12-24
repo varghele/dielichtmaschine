@@ -493,7 +493,7 @@ arbiter.set_target_ip(NODE)
 arbiter.set_fixture_maps(_maps(config), config)
 arbiter.start("test")
 print(arbiter._link.process.pid, flush=True)
-sys.stdin.read()
+time.sleep(60)      # reading stdin here would stop the new process on Windows
 """
 
 
@@ -502,7 +502,7 @@ def test_the_lamps_go_dark_when_the_window_dies(node):
     window = subprocess.Popen(
         [sys.executable, "-W", "ignore", "-c", WINDOW,
          str(node.getsockname()[1])], cwd=get_project_root(),
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
     output = int(window.stdout.readline())
     assert any(values_of(node.recv(1024))[1])   # the idle look
     window.kill()

@@ -141,9 +141,10 @@ class StackSampler(threading.Thread):
             frame, stack = sys._current_frames().get(self.watched), []
             while frame is not None:
                 code = frame.f_code
+                # No relpath: on Windows a file can be on another drive.
+                name = code.co_filename.removeprefix(REPO_ROOT + os.sep)
                 stack.append(f"{code.co_qualname} "
-                             f"({os.path.relpath(code.co_filename, REPO_ROOT)}"
-                             f":{frame.f_lineno})")
+                             f"({name.replace(os.sep, '/')}:{frame.f_lineno})")
                 frame = frame.f_back
             self.counts[";".join(reversed(stack))] += 1
 
