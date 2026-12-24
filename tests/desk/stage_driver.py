@@ -180,6 +180,11 @@ def main(project, folder):
         result["below the truss"] = lamp(7)
         yield from drag(at(-2.5, -2.0), at(-2.5, 0.5))
         result["hung"] = lamp(2)
+        tab = window.stage_tab
+        result["panel"] = [
+            tab.stat_x.text(), tab.stat_y.text(), tab.stat_z.text(),
+            tab.layer_combo.currentText(),
+            tab.orientation_panel.z_spin.value()]
         yield from drag(at(-0.5, -2.0), at(-0.5, 0.5), hold=ALT)
         result["passed with Alt"] = lamp(4)
         picture("hung")
@@ -222,6 +227,7 @@ def main(project, folder):
         yield 1000
         window.activateWindow()
         yield 200
+        result["3D preview"] = window.stage_tab._right_splitter.sizes()
         yield from delete_changed_trusses()
         yield from touch_things()
 

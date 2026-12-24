@@ -769,6 +769,11 @@ QPushButton[role="segment"]:checked {
 QPushButton[role="segment"][divider="true"] {
     border-left: 1px solid $border$;
 }
+/* What the segment stands for is switched off (a hidden stage layer). */
+QPushButton[role="segment"][struck="true"] {
+    color: $text_disabled$;
+    text-decoration: line-through;
+}
 
 /* Accent-bordered field (the reference's active LAYER combo). */
 QComboBox[role="accent-field"] {

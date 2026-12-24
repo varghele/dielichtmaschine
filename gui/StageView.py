@@ -733,6 +733,7 @@ class StageView(QtWidgets.QGraphicsView):
             if truss is not None and fixture_item.layer == truss.layer:
                 fixture_item.layer = ""
 
+        fixture_item.update()   # its text, also when it did not move
         self.save_positions_to_config()
         self.apply_layer_visibility()
 
@@ -1005,38 +1006,26 @@ class StageView(QtWidgets.QGraphicsView):
         """
         super().drawBackground(painter, rect)
 
-        # Convert stage dimensions to pixels and ensure they're integers
-        width_px = int(self.stage_width_m * self.pixels_per_meter)
-        depth_px = int(self.stage_depth_m * self.pixels_per_meter)
-
-        # Calculate center position in pixels
-        center_x_px = self.padding + width_px / 2
-        center_y_px = self.padding + depth_px / 2
+        width_px = self.stage_width_m * self.pixels_per_meter
+        depth_px = self.stage_depth_m * self.pixels_per_meter
+        stage = QtCore.QRectF(self.padding, self.padding, width_px, depth_px)
+        center_x_px, center_y_px = stage.center().x(), stage.center().y()
 
         # Draw stage outline with padding
         painter.setPen(QtGui.QPen(self._stage_outline_color, 2))
         painter.setBrush(QtGui.QBrush(self._stage_fill_color))
-        painter.drawRect(
-            self.padding,
-            self.padding,
-            width_px,
-            depth_px
-        )
+        painter.drawRect(stage)
 
         # Draw grid if enabled
         if self.grid_visible:
-            grid_size_px = int(self.grid_size_m * self.pixels_per_meter)
-
-            # Draw regular grid lines (theme-aware secondary tone)
+            # Theme-aware secondary tone
             painter.setPen(QtGui.QPen(self._stage_grid_color, 1))
-
-            # Draw vertical grid lines
-            for x in range(self.padding, width_px + self.padding + 1, grid_size_px):
-                painter.drawLine(x, self.padding, x, depth_px + self.padding)
-
-            # Draw horizontal grid lines
-            for y in range(self.padding, depth_px + self.padding + 1, grid_size_px):
-                painter.drawLine(self.padding, y, width_px + self.padding, y)
+            for x in self._grid_lines(center_x_px, width_px):
+                painter.drawLine(QtCore.QLineF(
+                    x, stage.top(), x, stage.bottom()))
+            for y in self._grid_lines(center_y_px, depth_px):
+                painter.drawLine(QtCore.QLineF(
+                    stage.left(), y, stage.right(), y))
 
             # Centre axes. Hues still match the 3D visualizer's X=red /
             # Y=blue so the two views stay cross-readable, but per the
@@ -1046,13 +1035,15 @@ class StageView(QtWidgets.QGraphicsView):
             x_axis.setAlpha(90)
             pen = QtGui.QPen(x_axis, 1, QtCore.Qt.PenStyle.DashLine)
             painter.setPen(pen)
-            painter.drawLine(self.padding, int(center_y_px), width_px + self.padding, int(center_y_px))
+            painter.drawLine(QtCore.QLineF(
+                stage.left(), center_y_px, stage.right(), center_y_px))
 
             y_axis = QtGui.QColor(PAINTED["plan_axis_blue"])
             y_axis.setAlpha(90)
             pen = QtGui.QPen(y_axis, 1, QtCore.Qt.PenStyle.DashLine)
             painter.setPen(pen)
-            painter.drawLine(int(center_x_px), self.padding, int(center_x_px), depth_px + self.padding)
+            painter.drawLine(QtCore.QLineF(
+                center_x_px, stage.top(), center_x_px, stage.bottom()))
 
         # AUDIENCE marker at the front edge, drawn along the BOTTOM band
         # of the plan (negative Y = front now maps to the bottom).
@@ -1063,14 +1054,23 @@ class StageView(QtWidgets.QGraphicsView):
             pass
         painter.setPen(QtGui.QPen(self._stage_label_color, 1))
         painter.drawText(
-            QtCore.QRect(self.padding, depth_px + self.padding + 4,
-                         width_px, self.padding - 4),
+            QtCore.QRectF(stage.left(), stage.bottom() + 4,
+                          width_px, self.padding - 4),
             QtCore.Qt.AlignmentFlag.AlignHCenter |
             QtCore.Qt.AlignmentFlag.AlignBottom,
             QCoreApplication.translate("StageView", "A U D I E N C E"))
 
         # Draw dimension labels
         self._draw_dimension_labels(painter, width_px, depth_px, center_x_px, center_y_px)
+
+    def _grid_lines(self, centre_px, length_px):
+        """Where the grid lines cross an edge of the stage: from its
+        centre outwards, as snap_to_grid_position counts."""
+        step = self.grid_size_m * self.pixels_per_meter
+        if step <= 0:
+            return []
+        reach = int(length_px / 2 / step + 1e-6)
+        return [centre_px + n * step for n in range(-reach, reach + 1)]
 
     def _draw_dimension_labels(self, painter, width_px, depth_px, center_x_px, center_y_px):
         """Draw dimension labels at the edges of the stage"""

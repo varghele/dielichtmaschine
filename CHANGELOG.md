@@ -405,6 +405,23 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   long as they are the same. Deleting a truss with lamps asks first, and an
   empty layer of the truss goes with it. The question before deleting a layer
   counts stage elements too.
+- **The panel of the Stage tab shows what is on the plan.** Place, height and
+  layer of a lamp follow while it is dragged, and so does the layer in the row
+  of its group. They kept the old values, and one step of Z-Height then threw a
+  lamp off its truss back to the floor.
+- **Hidden layers can be seen.** Their button and rows are struck out, and a
+  note on the plan and above every 3D preview says how many fixtures are
+  missing and that their DMX goes on. A click on a group says how many of its
+  fixtures it could not select.
+- **The 3D preview of the Stage tab opens at a useful height**, not as a thin
+  strip.
+- **Stage width and depth take half metres**, with a point or a comma: 8.5
+  became 85, and a saved 10.5 was shown as 10. The panel says how many
+  fixtures stand outside the stage.
+- **The grid on the plan is the grid lamps snap to**, also at 0.25 m or on a
+  stage of 11 m. The 3D previews follow a new grid size at once.
+- **The steps on the start screen always open their tab**, also the one that
+  was open last. The same goes for Ctrl+L.
 - **Ctrl+Z away from the Timeline tab no longer takes back a timeline edit
   nobody sees.** It does nothing and says so.
 - **Ctrl+Z on the morph screen takes back the last patch** also when the

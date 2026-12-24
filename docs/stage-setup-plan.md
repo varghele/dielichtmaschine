@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 and 2 built on 2026-12-24, stages 3 and 4 decided and being built, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 3 built on 2026-12-24, stage 4 decided and being built, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -168,7 +168,7 @@ High, size M, stage 2. From: truss-7.
 
 ### 10. The panel and the layer list keep old values
 
-**Partly done in stage 2 (2026-12-24):** the layer button and the list follow Truss Height.
+**Done in stages 2 and 3 (2026-12-24).**
 
 High, size S, stage 3. From: truss-9, setup-9, layers-7, truss-16, layers-8.
 
@@ -310,6 +310,8 @@ Medium, size M, stage 8. From: truss-14, layers-14, layers-15.
 
 ### 26. Nothing shows that a layer is hidden
 
+**Done in stage 3 (2026-12-24).** Not in the separate 3D window.
+
 Medium, size M, stage 3. From: layers-6.
 
 - **Steps:** Hide a layer. Its button looks as before. In the 3D view of the Timeline the lamps are missing without a word. A click on their group selects nothing and says nothing. DMX goes on, but no text says so.
@@ -350,6 +352,8 @@ Medium, size M, stage 10. From: setup-11.
 
 ### 31. The 3D preview opens as a thin strip
 
+**Done in stage 3 (2026-12-24).**
+
 Medium, size S, stage 3. From: setup-7, layers-24.
 
 - **Steps:** Start with fresh settings. About 20 px of the 3D view can be seen. Dragging the divider once repairs it for good.
@@ -357,6 +361,8 @@ Medium, size S, stage 3. From: setup-7, layers-24.
 - **Fix:** About 40 percent of the column at the first start, at least 220 px where the window allows it. Check it at 1280x720.
 
 ### 32. The first step on the start screen does nothing
+
+**Done in stage 3 (2026-12-24).**
 
 Medium, size S, stage 3. From: setup-8.
 
@@ -374,6 +380,8 @@ Medium, size S, stage 10. From: setup-20.
 
 ### 34. Typing 8.5 as stage width gives 85 m
 
+**Done in stage 3 (2026-12-24).**
+
 Medium, size S, stage 3. From: setup-15.
 
 - **Steps:** Type 8.5: the point is swallowed. A saved width of 10.5 is shown as 10, though the plan is right. When the stage gets smaller, lamps end up outside without a word.
@@ -381,6 +389,8 @@ Medium, size S, stage 3. From: setup-15.
 - **Fix:** Decimal fields for width and depth, and a hint such as "10 lamps are outside the stage".
 
 ### 35. The drawn grid is not the grid lamps snap to
+
+**Done in stage 3 (2026-12-24).**
 
 Medium, size S, stage 3. From: setup-16.
 
@@ -638,6 +648,16 @@ Built on 2026-12-24. The height is `StageElement.z_height`, schema 4 (`config/mi
 - **Also changed on many-universes:** `config/models.py`
 
 ### Stage 3: The window tells the truth
+
+Built on 2026-12-24. Tests: `test_stage_shows_truth.py`, `tests/e2e/test_home_steps.py`, `tests/desk/test_stage_window.py`. Settled on the way:
+
+- One refresh of the panel takes 0.4 ms with a project of 1 MB (480 lamps, 72 groups). It runs at most every 50 ms, during a drag too. A field you are typing in is left alone.
+- The note counts: "Hidden layers: 1 · Fixtures: 4 · DMX goes on". A 3D view shows it only when lamps are missing there. The separate 3D window (POP OUT) has no note yet, it is not told about hidden lamps.
+- A click on a group says how many of its lamps were left out, on hidden and on locked layers.
+- The 3D preview is never lower than 220 px. The chevron still closes it.
+- On a German system Qt swallows the point also in the fields that can hold decimals. Width, depth and grid take point and comma now (`gui/widgets/metre_spin_box.py`). The dialogs for truss length, truss height and layer height do not yet.
+- "Fixtures outside the stage: 10" stands below the size as long as it is true, also for lamps that are there on purpose.
+- The 3D views take over a new grid size at once.
 
 - **Findings:** 10, 26, 31, 32, 34, 35
 - **What:** Panel, layer list, hidden layers, grid, stage size, start sizes.

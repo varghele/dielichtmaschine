@@ -50,6 +50,7 @@ from utils.stage_element_catalog import is_truss
 from config.models import Configuration, primary_group_name
 from .base_tab import BaseTab
 from gui.dialog_buttons import dialog_buttons
+from gui.hidden_layers import hidden_layer_names, hidden_layers_note
 from gui.theme_style import active_tokens, bind_style, unbind_style
 from gui.ui_metrics import (
     ACTION_STRIP_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
@@ -58,12 +59,15 @@ from gui.StageView import StageView
 from gui.stage_items import FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
+from gui.widgets.metre_spin_box import MetreSpinBox
 
 logger = logging.getLogger(__name__)
 
 # Reference column widths.
 LIBRARY_WIDTH = 260
 RIGHT_COLUMN_WIDTH = 448
+# The least height of the 3D preview, with its own row of buttons.
+PREVIEW_MIN_HEIGHT = 220
 
 #: clicking within this radius (metres) of an existing mark selects it
 #: instead of stacking a near-duplicate on top of it
@@ -314,6 +318,12 @@ class StageTab(BaseTab):
         """Build the reference screen: action strip, library panel, plan
         with overlay chrome, 3D preview + inspector column."""
         self._tokens = active_tokens()
+
+        # Collects the changes of a drag for the panel and the lists.
+        self._panel_timer = QTimer(self)
+        self._panel_timer.setSingleShot(True)
+        self._panel_timer.setInterval(50)
+        self._panel_timer.timeout.connect(self._refresh_panel)
 
         outer_layout = QtWidgets.QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
@@ -676,18 +686,18 @@ class StageTab(BaseTab):
         dims_row = QtWidgets.QHBoxLayout()
         dims_row.setSpacing(6)
 
-        self.stage_width = QtWidgets.QSpinBox()
+        self.stage_width = MetreSpinBox()
         self.stage_width.setRange(1, 1000)
         self.stage_width.setValue(10)  # Default 10 meters
         self.stage_width.setFont(mono_font(10))
 
-        self.stage_height = QtWidgets.QSpinBox()
+        self.stage_height = MetreSpinBox()
         self.stage_height.setRange(1, 1000)
         self.stage_height.setValue(6)  # Default 6 meters
         self.stage_height.setFont(mono_font(10))
 
         # No "Update Stage" button — the spinboxes' valueChanged signal
-        # already drives _update_stage live, matching how the grid-size
+        # already drives _set_stage_size live, matching how the grid-size
         # spinbox below works.
         for label_text, spin in ((QCoreApplication.translate(
             "StageTab", "Width / m"), self.stage_width),
@@ -701,13 +711,19 @@ class StageTab(BaseTab):
             dims_row.addLayout(col)
         stage_section.addLayout(dims_row)
 
+        self.outside_hint = QtWidgets.QLabel()
+        self.outside_hint.setProperty("role", "hint-info")
+        self.outside_hint.setWordWrap(True)
+        self.outside_hint.setVisible(False)
+        stage_section.addWidget(self.outside_hint)
+
         # Grid: 0.5 m default, snap on. Kept in the same STAGE section as
         # the dimensions (a "Grid" micro-caption separates it).
         stage_section.addSpacing(4)
         stage_section.addWidget(self._caption(QCoreApplication.translate(
             "StageTab", "Grid")))
 
-        self.grid_size = QtWidgets.QDoubleSpinBox()
+        self.grid_size = MetreSpinBox(short=False)
         self.grid_size.setRange(0.1, 50)
         self.grid_size.setValue(0.5)  # Default 0.5m grid
         self.grid_size.setSingleStep(0.1)
@@ -953,18 +969,23 @@ class StageTab(BaseTab):
             MicroLabel(QCoreApplication.translate(
                 "StageTab", "Stage plan"), point_size=8, tracking_em=0.12))
 
-        self.active_layer_badge = overlay(QtWidgets.QLabel(""))
-        self.active_layer_badge.setObjectName("StagePlanBadge")
-        self.active_layer_badge.setAttribute(
-            Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.active_layer_badge.setFont(mono_font(7, tracking_em=0.1))
-        bind_style(self.active_layer_badge, lambda t: (
-            "#StagePlanBadge {"
-            f" background-color: {t['raised']};"
-            f" border: 1px solid {t['accent']};"
-            f" color: {t['accent_line']};"
-            " padding: 4px 10px; }"))
-        self.active_layer_badge.setVisible(False)
+        def badge(border, ink):
+            label = overlay(QtWidgets.QLabel(""))
+            label.setObjectName("StagePlanBadge")
+            label.setAttribute(
+                Qt.WidgetAttribute.WA_StyledBackground, True)
+            label.setFont(mono_font(7, tracking_em=0.1))
+            bind_style(label, lambda t: (
+                "#StagePlanBadge {"
+                f" background-color: {t['raised']};"
+                f" border: 1px solid {t[border]};"
+                f" color: {t[ink]};"
+                " padding: 4px 10px; }"))
+            label.setVisible(False)
+            return label
+
+        self.hidden_note = badge("info", "text")
+        self.active_layer_badge = badge("accent", "accent_line")
 
         self.plan_legend = overlay(self._build_legend())
         self.title_block = overlay(self._build_title_block())
@@ -1060,11 +1081,18 @@ class StageTab(BaseTab):
         width = self.stage_view.width()
         height = self.stage_view.height()
         for widget in (self.plan_caption, self.active_layer_badge,
-                       self.plan_legend, self.title_block):
+                       self.hidden_note, self.plan_legend, self.title_block):
             widget.adjustSize()
         self.plan_caption.move(14, 10)
         self.active_layer_badge.move(
             max(14, width - self.active_layer_badge.width() - 14), 8)
+        # Beside the caption where there is room, else below it.
+        right = (self.active_layer_badge.x() - 8
+                 if self.active_layer_badge.isVisibleTo(self.stage_view)
+                 else width - 14)
+        x = right - self.hidden_note.width()
+        beside = x > self.plan_caption.geometry().right() + 8
+        self.hidden_note.move(x if beside else 14, 8 if beside else 32)
         self.plan_legend.move(
             14, max(0, height - self.plan_legend.height() - 12))
         self.title_block.move(
@@ -1096,6 +1124,8 @@ class StageTab(BaseTab):
             self.legend_active_label.setText(QCoreApplication.translate(
                 "StageTab", "ALL LAYERS"))
 
+        self._refresh_hidden_note()
+
         loaded_from = getattr(self.config, "_loaded_from", None)
         name = (os.path.splitext(os.path.basename(loaded_from))[0]
                 if loaded_from else "") or QCoreApplication.translate(
@@ -1108,6 +1138,14 @@ class StageTab(BaseTab):
             f"{self.config.stage_width:g}x{self.config.stage_height:g} m")
         self.title_date.setText(datetime.date.today().isoformat())
         self._position_plan_overlays()
+
+    def _refresh_hidden_note(self) -> None:
+        """The note on the plan that hidden layers are missing there."""
+        text = hidden_layers_note(self.config)
+        if text != self.hidden_note.text():
+            self.hidden_note.setText(text)
+            self.hidden_note.setVisible(bool(text))
+            self._position_plan_overlays()
 
     # -- right column: 3D preview + inspector ----------------------------
 
@@ -1168,6 +1206,7 @@ class StageTab(BaseTab):
         self.embedded_visualizer.set_preview_mode("build")
         # The pane header carries POP-OUT (reference 04); don't offer it twice.
         self.embedded_visualizer.set_inner_pop_out_visible(False)
+        self.embedded_visualizer.setMinimumHeight(PREVIEW_MIN_HEIGHT)
 
         inspector_scroll = QtWidgets.QScrollArea()
         inspector_scroll.setWidgetResizable(True)
@@ -1181,6 +1220,9 @@ class StageTab(BaseTab):
         right_splitter.addWidget(inspector_scroll)
         right_splitter.setStretchFactor(0, 4)
         right_splitter.setStretchFactor(1, 6)
+        # Shut with the chevron, not by dragging it to a strip.
+        right_splitter.setCollapsible(0, False)
+        right_splitter.setSizes([400, 600])     # 40 percent, first start
         self._right_splitter = right_splitter
 
         settings = app_settings()
@@ -1353,8 +1395,10 @@ class StageTab(BaseTab):
     def connect_signals(self):
         """Connect widget signals to handlers"""
         # Stage dimension controls - auto-update on change.
-        self.stage_width.valueChanged.connect(self._update_stage)
-        self.stage_height.valueChanged.connect(self._update_stage)
+        self.stage_width.valueChanged.connect(
+            lambda metres: self._set_stage_size("stage_width", metres))
+        self.stage_height.valueChanged.connect(
+            lambda metres: self._set_stage_size("stage_height", metres))
 
         # Grid controls
         self.grid_toggle.stateChanged.connect(
@@ -1370,6 +1414,7 @@ class StageTab(BaseTab):
         # Shows, Live) so the 3D previews on other tabs follow 2D edits.
         self.stage_view.fixtures_changed.connect(self._notify_tcp_update)
         self.stage_view.fixtures_changed.connect(self._broadcast_visualizer_refresh)
+        self.stage_view.fixtures_changed.connect(self._queue_panel_refresh)
 
         # A placed element may have created a stage layer (trusses do),
         # so the layer list / chips / combo need a rebuild. Fires for
@@ -1602,8 +1647,8 @@ class StageTab(BaseTab):
             self.stage_height.blockSignals(True)
             self.grid_size.blockSignals(True)
 
-            self.stage_width.setValue(int(self.config.stage_width))
-            self.stage_height.setValue(int(self.config.stage_height))
+            self.stage_width.setValue(float(self.config.stage_width))
+            self.stage_height.setValue(float(self.config.stage_height))
             if hasattr(self.config, 'grid_size'):
                 self.grid_size.setValue(self.config.grid_size)
 
@@ -1635,6 +1680,7 @@ class StageTab(BaseTab):
             self._refresh_layer_list()
             self._refresh_group_rows()
             self._refresh_marks_list()
+            self._refresh_outside_hint()
 
         self._refresh_plan_overlays()
         self._refresh_embedded_visualizer()
@@ -1644,24 +1690,19 @@ class StageTab(BaseTab):
         if self.stage_view:
             self.stage_view.save_positions_to_config()
 
-    def _update_stage(self):
-        """Update stage dimensions from spin box values"""
-        width = self.stage_width.value()
-        height = self.stage_height.value()
-
-        # Update StageView
-        self.stage_view.updateStage(width, height)
+    def _set_stage_size(self, side: str, metres: float):
+        """``side`` is the field of the configuration. The other side
+        keeps what the project says, which may be finer than its field."""
+        setattr(self.config, side, metres)
+        self.stage_view.updateStage(float(self.config.stage_width),
+                                    float(self.config.stage_height))
         self.stage_view.update_from_config()
 
-        # Update Configuration for TCP sync
-        if self.config:
-            self.config.stage_width = float(width)
-            self.config.stage_height = float(height)
-
-            # Notify TCP server if running (for live visualizer updates)
-            self._notify_tcp_update()
+        # Notify TCP server if running (for live visualizer updates)
+        self._notify_tcp_update()
 
         self._refresh_plan_overlays()
+        self._refresh_outside_hint()
 
         # Push the new dimensions to every embedded 3D preview (Stage's
         # own + Shows + Live). Without this the Shows/Live previews
@@ -1670,6 +1711,33 @@ class StageTab(BaseTab):
         # repaint without an explicit refresh because updateStage on
         # its own doesn't emit fixtures_changed.
         self._broadcast_visualizer_refresh()
+
+    def _refresh_outside_hint(self) -> None:
+        """Say how many fixtures stand outside the stage. Some do so on
+        purpose; after making the stage smaller they do not."""
+        half_width = self.config.stage_width / 2 + 0.001
+        half_depth = self.config.stage_height / 2 + 0.001
+        outside = sum(abs(f.x) > half_width or abs(f.y) > half_depth
+                      for f in self.config.fixtures)
+        self.outside_hint.setText(QCoreApplication.translate(
+            "StageTab", "Fixtures outside the stage: {0}").format(outside))
+        self.outside_hint.setVisible(outside > 0)
+
+    # ── The panel follows the plan ────────────────────────────────────
+
+    def _queue_panel_refresh(self) -> None:
+        """Something moved on the plan: show it soon. Not on every step of
+        the mouse, but during a long drag too."""
+        if not self._panel_timer.isActive():
+            self._panel_timer.start()
+
+    def _refresh_panel(self) -> None:
+        """Bring everything beside the plan up to date with it."""
+        self._update_selection_inspector(self._selected_fixture_items())
+        self.orientation_panel.refresh()
+        self._refresh_group_readouts()
+        self._refresh_hidden_note()
+        self._refresh_outside_hint()
 
     def _update_grid_size(self, value: float):
         """Update grid size from spin box value"""
@@ -1682,6 +1750,7 @@ class StageTab(BaseTab):
 
             # Notify TCP server if running (for live visualizer updates)
             self._notify_tcp_update()
+            self._broadcast_visualizer_refresh()
 
         self._refresh_plan_overlays()
 
@@ -2066,6 +2135,7 @@ class StageTab(BaseTab):
             if widget is not None:
                 widget.deleteLater()
 
+        self._group_readouts = {}
         names = list(self.config.groups.keys()) if self.config else []
         self.groups_empty_hint.setVisible(not names)
         for name in names:
@@ -2106,13 +2176,36 @@ class StageTab(BaseTab):
                              tracking_em=0.08)
         readout.setMinimumWidth(1)
         layout.addWidget(readout)
+        self._group_readouts[name] = readout
 
         row.clicked.connect(self._on_group_row_clicked)
         return row
 
+    def _refresh_group_readouts(self) -> None:
+        """Count and layer in the group rows, without building them anew."""
+        members = {name: [] for name in self._group_readouts}
+        for fixture in self.config.fixtures:
+            for name in fixture.groups:
+                if name in members:
+                    members[name].append(fixture)
+        for name, readout in self._group_readouts.items():
+            readout.setText(group_row_readout(members[name]))
+
     def _on_group_row_clicked(self, name: str):
-        """Select that group's fixtures on the 2D plan."""
-        self.stage_view.select_group_fixtures(name)
+        """Select that group's fixtures on the 2D plan, and say which
+        cannot be selected."""
+        selected = {id(item.fixture)
+                    for item in self.stage_view.select_group_fixtures(name)}
+        left_out = [f for f in self._fixtures_of_group(name)
+                    if id(f) not in selected]
+        if left_out:
+            layers = dict.fromkeys(
+                f.layer or QCoreApplication.translate("StageTab", "No layer")
+                for f in left_out)
+            self._show_status(QCoreApplication.translate(
+                "StageTab",
+                "Not selected, layer hidden or locked: {0} fixture(s) "
+                "({1})").format(len(left_out), ", ".join(layers)))
 
     # ── Stage layers ──────────────────────────────────────────────────
 
@@ -2218,6 +2311,7 @@ class StageTab(BaseTab):
             if widget is not None:
                 widget.deleteLater()
 
+        self._layer_row_labels = {}
         for layer in self.config.stage_layers:
             row = QtWidgets.QWidget()
             row.setObjectName("GroupRow")  # theme hairline
@@ -2226,12 +2320,11 @@ class StageTab(BaseTab):
             row_layout.setContentsMargins(0, 6, 0, 6)
             name_label = QtWidgets.QLabel(layer.name)
             name_label.setFont(mono_font(9))
-            bind_style(name_label, lambda t: f"color: {t['text_secondary']};")
             row_layout.addWidget(name_label, 1)
             height_label = QtWidgets.QLabel(f"H {layer.z_height:g} m")
             height_label.setFont(mono_font(9))
-            bind_style(height_label, lambda t: f"color: {t['text']};")
             row_layout.addWidget(height_label)
+            self._layer_row_labels[layer.name] = (name_label, height_label)
             self._layer_rows_layout.addWidget(row)
 
     # ── Layer chip row ────────────────────────────────────────────────
@@ -2254,13 +2347,6 @@ class StageTab(BaseTab):
             chip = QtWidgets.QPushButton(self._chip_text(layer))
             chip.setCheckable(True)
             self._style_segment(chip)
-            chip.setToolTip(
-                QCoreApplication.translate(
-                    "StageTab",
-                    "Edit only '{0}' (others ghost to a locked reference).\n"
-                    "Right-click for visibility / edit / remove.").format(
-                        layer.name)
-            )
             chip.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             chip.clicked.connect(
                 lambda _=False, n=layer.name: self._set_active_layer(n))
@@ -2376,8 +2462,10 @@ class StageTab(BaseTab):
             item = self.layer_list.item(i)
             font = item.font()
             font.setBold(item.data(Qt.ItemDataRole.UserRole) == active)
+            font.setStrikeOut(item.checkState() == Qt.CheckState.Unchecked)
             item.setFont(font)
         self.layer_list.blockSignals(False)
+        self._mark_hidden_layers()
 
         # Chips: checked = accent fill (exclusive group unchecks the
         # rest). Programmatic setChecked doesn't emit clicked, so no
@@ -2389,6 +2477,34 @@ class StageTab(BaseTab):
         self.define_layer_chip.setEnabled(bool(self.config.stage_layers))
         self._refresh_plan_overlays()
 
+    def _mark_hidden_layers(self) -> None:
+        """Strike out the chip and the row of every hidden layer."""
+        hidden = set(hidden_layer_names(self.config))
+        for name, chip in self.layer_chips.items():
+            off = name in hidden
+            chip.setToolTip((QCoreApplication.translate(
+                "StageTab",
+                "'{0}' is hidden, its DMX goes on. Click to show it and "
+                "edit only it.\nRight-click for visibility / edit / "
+                "remove.") if off else QCoreApplication.translate(
+                    "StageTab",
+                    "Edit only '{0}' (others ghost to a locked reference).\n"
+                    "Right-click for visibility / edit / remove.")).format(
+                        name))
+            value = "true" if off else "false"
+            if chip.property("struck") != value:
+                chip.setProperty("struck", value)
+                chip.style().unpolish(chip)
+                chip.style().polish(chip)
+        for name, labels in self._layer_row_labels.items():
+            off = name in hidden
+            for label, token in zip(labels, ("text_secondary", "text")):
+                font = label.font()
+                font.setStrikeOut(off)
+                label.setFont(font)
+                bind_style(label, lambda t, token=token, off=off: (
+                    f"color: {t['text_disabled' if off else token]};"))
+
     def _on_layer_item_changed(self, item):
         """Checkbox toggle — flip the layer's visible flag everywhere."""
         layer = self.config.get_stage_layer(item.data(Qt.ItemDataRole.UserRole))
@@ -2399,7 +2515,7 @@ class StageTab(BaseTab):
             # Hiding the layer being edited ends the editing session —
             # you can't place fixtures you can't see.
             self.stage_view.set_active_layer(None)
-            self._update_active_layer_ui()
+        self._update_active_layer_ui()
         self.stage_view.apply_layer_visibility()
         self._notify_tcp_update()
         self._broadcast_visualizer_refresh()

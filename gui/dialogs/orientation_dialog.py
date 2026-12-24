@@ -2345,6 +2345,19 @@ class OrientationPanel(QWidget):
         if fixtures:
             self._load_initial_values()
 
+    def refresh(self) -> None:
+        """Show the values of the bound fixtures again, after they were
+        changed elsewhere (dragged onto a truss). Nothing is touched while
+        the fields are right: the user may be typing in one."""
+        if not self.fixtures:
+            return
+        spins = (self.yaw_spin, self.pitch_spin, self.roll_spin, self.z_spin)
+        for spin, value in zip(spins, self._values_of(self.fixtures[0])):
+            value = min(max(value, spin.minimum()), spin.maximum())
+            if abs(value - spin.value()) > 0.006:   # two decimals are shown
+                self._load_initial_values()
+                return
+
     def _set_inputs_enabled(self, enabled: bool) -> None:
         """Toggle interactivity for every editing surface on the panel.
 
@@ -2423,6 +2436,23 @@ class OrientationPanel(QWidget):
 
         self._mark_changed("orientation")
 
+    def _values_of(self, fixture) -> tuple:
+        """Yaw, pitch, roll and height of a fixture as the panel shows
+        them."""
+        mounting = getattr(fixture, 'mounting', 'hanging')
+        yaw = getattr(fixture, 'rotation_angle', 0.0)  # rotation_angle is yaw in 2D view
+        pitch = getattr(fixture, 'pitch', 0.0)
+        roll = getattr(fixture, 'roll', 0.0)
+        z_height = getattr(fixture, 'z_height', 3.0)
+
+        # Backward compatibility: if yaw/pitch/roll are all zero and mounting is set,
+        # convert from old relative system to new absolute system
+        if yaw == 0.0 and pitch == 0.0 and roll == 0.0 and mounting in self.PRESET_VALUES:
+            preset_values = self.PRESET_VALUES.get(mounting)
+            if preset_values:
+                yaw, pitch, roll = preset_values
+        return yaw, pitch, roll, z_height
+
     def _load_initial_values(self):
         """Load initial values from the first fixture."""
         if not self.fixtures:
@@ -2446,19 +2476,7 @@ class OrientationPanel(QWidget):
         # Set fixture type with segment count
         self.preview_widget.set_fixture_type(fixture_type, segment_count)
 
-        # Get orientation values
-        mounting = getattr(fixture, 'mounting', 'hanging')
-        yaw = getattr(fixture, 'rotation_angle', 0.0)  # rotation_angle is yaw in 2D view
-        pitch = getattr(fixture, 'pitch', 0.0)
-        roll = getattr(fixture, 'roll', 0.0)
-        z_height = getattr(fixture, 'z_height', 3.0)
-
-        # Backward compatibility: if yaw/pitch/roll are all zero and mounting is set,
-        # convert from old relative system to new absolute system
-        if yaw == 0.0 and pitch == 0.0 and roll == 0.0 and mounting in self.PRESET_VALUES:
-            preset_values = self.PRESET_VALUES.get(mounting)
-            if preset_values:
-                yaw, pitch, roll = preset_values
+        yaw, pitch, roll, z_height = self._values_of(fixture)
 
         # Block signals while setting values
         self.yaw_spin.blockSignals(True)

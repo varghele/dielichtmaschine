@@ -200,6 +200,7 @@ Check: `test_timeline_looks.py`, `test_content_looks.py`.
 | On (checked) | accent outline and tint; `segment` and the mode chips fill; BO and DBO fill red | `test_button_states.py` |
 | Focus | accent border on fields; buttons show none | none |
 | Invalid input | `state="invalid"` on a `QLineEdit`: orange border, the old value stays | `test_structure_tab.py`, the start time |
+| Switched off, still there (a hidden layer) | struck out and `text_disabled`: `struck="true"` on a `segment`, a struck font on its rows | `test_stage_shows_truth.py` |
 | On or off of the engine | `status` or `state` property on the label, never a colour in code | `test_theme_lint.py` |
 
 A control that has nothing to act on is disabled, not silent. Undo and Redo
@@ -217,6 +218,8 @@ Set a property on a widget that is already visible, and it needs
 | Table cells with own colours | no `::item` rule in the theme (`docs/qt-gotchas.md` #1) | none |
 | Nothing there yet | a label with role `hint-box` that says what to do | none |
 | A fact, an explanation | role `hint-info`, `hint-accent` | none |
+| Something is missing in a view on purpose (hidden layers) | a note in every view: `hint-info` above the 3D view, on the stage plan a badge with an `info` border | `test_stage_shows_truth.py` |
+| A length in metres in a panel | `MetreSpinBox`: takes 8.5 and 8,5, shows 12 without zeros | `test_stage_shows_truth.py` |
 | A caption above a group of controls | `MicroLabel`; as a strip in a `section-caption` | none |
 | Caption and value | `stat-tile` with `stat-caption` and `stat-value` | none |
 | A small tag | `Chip` (neutral, warning, error, accent) | none |

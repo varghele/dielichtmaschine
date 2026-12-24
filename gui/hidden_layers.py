@@ -1,0 +1,28 @@
+"""What the hidden stage layers take off the plan and the 3D previews, in
+words. A hidden layer is only not drawn: its fixtures go on playing."""
+
+from PyQt6.QtCore import QCoreApplication
+
+
+def hidden_layer_names(config) -> list:
+    return [layer.name for layer in config.stage_layers if not layer.visible]
+
+
+def hidden_fixture_count(config) -> int:
+    hidden = set(hidden_layer_names(config))
+    return sum(f.layer in hidden for f in config.fixtures) if hidden else 0
+
+
+def hidden_layers_note(config) -> str:
+    """The note beside a view of the stage, "" while nothing is hidden."""
+    layers = len(hidden_layer_names(config))
+    if not layers:
+        return ""
+    fixtures = hidden_fixture_count(config)
+    if not fixtures:
+        return QCoreApplication.translate(
+            "HiddenLayers", "Hidden layers: {0}").format(layers)
+    return QCoreApplication.translate(
+        "HiddenLayers",
+        "Hidden layers: {0} · Fixtures: {1} · DMX goes on").format(
+            layers, fixtures)

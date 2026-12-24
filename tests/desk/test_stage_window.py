@@ -74,6 +74,16 @@ def test_a_dragged_lamp_hangs_unless_alt_is_held(result):
     assert result["carried"][1] == 1.5 and result["not carried"][1] == 0.5
 
 
+def test_the_panel_shows_where_the_lamp_went(result):
+    assert result["panel"] == ["-2.50", "0.50", "4.00", "Truss 1 · 4 m", 4.0]
+
+
+def test_the_3d_preview_is_no_strip_at_the_first_start(result):
+    preview, inspector = result["3D preview"]
+    assert preview >= 220
+    assert preview / (preview + inspector) == pytest.approx(0.4, abs=0.02)
+
+
 def test_the_menu_is_for_the_thing_under_the_mouse(result):
     assert result["truss turned"] == 45
 
