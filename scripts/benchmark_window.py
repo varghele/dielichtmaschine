@@ -14,7 +14,17 @@ sound file so that the song keeps real time. For each phase it prints
     fps     pictures of the 3D view (OpenGL in SOFTWARE here: a graphics
             card is faster, the work in Python is the same)
 
-and how long opening, saving, each tab and a change of the groups take.
+The window is held at 1600 x 1000. Left alone (--window free) it grows with
+the project: a tab that was opened once raises the smallest size it may have,
+to 5104 x 3452 at 20 universes, and painting that costs far more than the rest.
+
+It also prints how long opening, saving, each tab and a change of the groups
+take.
+
+With LM_OUTPUT_PROCESS=1 the output runs in its own process: tick is then what
+that process reports, "memory" counts both, and the phase
+"play, moving a block" says how long a change takes from the block in the
+window to the first frame on the wire that has it.
 """
 from __future__ import annotations
 
@@ -35,6 +45,15 @@ sys.path.insert(0, REPO_ROOT)
 TABS = ("universes", "fixtures", "stage", "structure", "timeline", "auto",
         "live", "midi")
 BENCHMARK = os.path.join(REPO_ROOT, "scripts", "benchmark_universes.py")
+
+
+def hold_size(window, size: str) -> None:
+    """``size``: "1600x1000", or "free" to let the window grow with what its
+    tabs ask for."""
+    if size == "free":
+        window.resize(1600, 1000)
+    else:
+        window.setFixedSize(*(int(part) for part in size.split("x")))
 
 
 class StackSampler(threading.Thread):
@@ -68,7 +87,7 @@ class StackSampler(threading.Thread):
 
 
 def inside(project: str, out: str, seconds: float, stacks: str,
-           only) -> None:
+           size: str, only) -> None:
     """Runs in the sandbox."""
     began = time.perf_counter()
     from PyQt6.QtCore import QPoint, QPointF, Qt, QTimer, QEvent
@@ -84,11 +103,22 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     result = {"times": {}, "phases": [], "memory mb": {}}
     times = result["times"]
 
-    def memory(name):
+    def memory(name, arbiter=None):
         with open("/proc/self/status") as file:
             kb = next(int(line.split()[1]) for line in file
                       if line.startswith("VmRSS"))
         result["memory mb"][name] = round(kb / 1024)
+        pids = {"window": "self"}
+        link = getattr(arbiter, "_link", None)
+        if link is not None:
+            pids["output"] = link.process.pid
+        for who, pid in pids.items():
+            with open(f"/proc/{pid}/smaps_rollup") as file:
+                kb = {line.split()[0]: int(line.split()[1])
+                      for line in file if line[:4] in ("Rss:", "Pss:")}
+            for kind, value in kb.items():
+                result["memory mb"][f"{name}, {who} {kind[:-1].lower()}"] = \
+                    round(value / 1024)
 
     def timed(name, work):
         start = time.perf_counter()
@@ -100,7 +130,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     register_brand_fonts()
     ThemeManager().apply(app, "dark")
     window = MainWindow()
-    window.resize(1600, 1000)
+    hold_size(window, size)
     window.show()
     app.processEvents()
     times["start"] = round(time.perf_counter() - began, 3)
@@ -129,7 +159,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     timed("save", lambda: window.save_configuration(quiet=True))
 
     # -- what the output thread and the window do meanwhile
-    ticks, answers, pictures = [], [], []
+    ticks, answers, pictures, delays = [], [], [], []
     tick = OutputArbiter._tick
 
     def timed_tick(self, *args):
@@ -166,8 +196,11 @@ def inside(project: str, out: str, seconds: float, stacks: str,
             [sys.executable, BENCHMARK, "_receive", "6454", str(seconds)],
             stdout=subprocess.PIPE, text=True)
         other.stdout.readline()
-        for figures in (ticks, answers, pictures):
-            figures.clear()
+        remote = getattr(window._output_arbiter, "frame_ms", None)
+        for figures in (ticks, answers, pictures, delays, remote):
+            if figures is not None:
+                figures.clear()
+        restarts = len(getattr(window._output_arbiter, "restarts", ()))
         start, step = time.perf_counter(), 0
         position = shows._get_current_position()
         sampler.active = True
@@ -179,8 +212,15 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         sampler.active = False
         took = time.perf_counter() - start
         song = shows._get_current_position() - position
+        QTest.qWait(150)
+        collect()
         gaps = [1000 * (b - a) for a, b in zip(answers, answers[1:])]
-        figures = {"phase": name, "tick": summary(ticks),
+        figures = {"phase": name,
+                   "window": f"{window.width()}x{window.height()}",
+                   "tick": summary(remote or ticks),
+                   "edit": summary(delays), "edits": len(delays),
+                   "restarts": len(getattr(
+                       window._output_arbiter, "restarts", ())) - restarts,
                    "stall": summary(gaps),
                    "fps": round(len(pictures) / took, 1),
                    "picture": summary(pictures),
@@ -218,6 +258,48 @@ def inside(project: str, out: str, seconds: float, stacks: str,
             window.config.fixtures[0].x += 0.01
             window._autosave_tick()
 
+    def move(step):
+        """A block of the first lane is moved; how long until it is sent."""
+        from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
+        arbiter = window._output_arbiter
+        if step % 6:
+            return
+        lane = shows.lane_widgets[step // 6 % len(shows.lane_widgets)].lane
+        block, by = lane.light_blocks[2], 0.01 if step // 6 % 2 else -0.01
+        with TIMELINE_EDIT_LOCK.of(lane):
+            block.start_time += by
+            block.end_time += by
+            for parts in (block.dimmer_blocks, block.colour_blocks,
+                          block.movement_blocks, block.special_blocks):
+                for part in parts:
+                    part.start_time += by
+                    part.end_time += by
+        if hasattr(arbiter, "tell"):
+            edited.append(time.monotonic())
+
+    # The timer of the window finds the change and sends it. A mark right
+    # behind it says when the first frame with it was out.
+    edited, on_the_way = [], []
+
+    def with_marks(link):
+        send = link.send
+
+        def sent(kind, *arguments):
+            send(kind, *arguments)
+            if edited and kind == "all" and any(
+                    message[0] == "lanes" for message in arguments[0]):
+                on_the_way.append(edited[0])
+                send("mark", edited[0])
+                edited.clear()
+        link.send = sent
+
+    def collect():
+        marks = getattr(window._output_arbiter, "marks", {})
+        for number in on_the_way:
+            if number in marks:
+                delays.append(1000 * (marks.pop(number) - number))
+        on_the_way.clear()
+
     def groups(step):
         if step % 40 == 0:
             # Another name counts as a change of the rig.
@@ -239,6 +321,9 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         widget = shows.lane_widgets[0].light_block_widgets[2]
         mouse(widget, QEvent.Type.MouseButtonRelease,
               QPoint(widget.width() // 2, 6), Qt.MouseButton.NoButton)
+    if getattr(window._output_arbiter, "_link", None) is not None:
+        with_marks(window._output_arbiter._link)
+    phase("play, moving a block", move)
     phase("play, autosave", edit_and_autosave)
     shows.embedded_visualizer.hide()
     phase("play, timeline without 3D")
@@ -249,12 +334,22 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     live.touch("look", "wave")
     phase("play and look, live tab")
     live.state.release_all()
+    if only and any("output off" in name for name in only):
+        # How long the window hangs when nothing calculates light.
+        window._toggle_artnet()
+        to("timeline")
+        phase("play, timeline and 3D, output off")
+        shows.embedded_visualizer.hide()
+        phase("play, timeline without 3D, output off")
+        shows.embedded_visualizer.show()
+        window._toggle_artnet()
     phase("play, changing tabs",
           lambda step: step % 20 or window.tabWidget.setCurrentIndex(
               step // 20 % len(TABS)))
     to("fixtures")
     phase("play, groups changed", groups)
-    memory("at the end")
+    to("timeline")
+    memory("at the end", window._output_arbiter)
     from utils import user_warnings
     result["warnings"] = [str(w) for w in user_warnings.get_log().entries()]
     with open(out, "w") as file:
@@ -264,8 +359,20 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     os._exit(0)             # nothing here is worth a question on closing
 
 
+def _spent():
+    """Seconds since the start: all cores, busy ones, our own processes."""
+    with open("/proc/stat") as file:
+        numbers = [int(n) for n in file.readline().split()[1:9]]
+    ours = os.times()
+    ticks = os.sysconf("SC_CLK_TCK")
+    return (sum(numbers) / ticks,
+            (sum(numbers) - numbers[3] - numbers[4]) / ticks,
+            ours.children_user + ours.children_system)
+
+
 def measure(universes: int, mix: str, seconds: float, only=(),
-            stacks=None, switch_ms: float = 5.0) -> dict:
+            stacks=None, switch_ms: float = 5.0,
+            offscreen: bool = False, size: str = "1600x1000") -> dict:
     """Runs the app in the sandbox. ``stacks``: a file for the samples of
     the window's thread."""
     from demos.generate_large_rig import SONG, build_large_show
@@ -281,29 +388,48 @@ def measure(universes: int, mix: str, seconds: float, only=(),
         project = os.path.join(folder, "large.lms")
         config.save(project)
         out = os.path.join(folder, "result.json")
-        done = sandbox.run(
-            ["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24 +extension GLX",
-             sys.executable, "-W", "ignore",
-             os.path.abspath(__file__), "_inside", project, out,
-             str(seconds), os.path.abspath(stacks) if stacks else "",
-             str(switch_ms), *only],
-            os.path.join(folder, "home"), timeout=900,
-            QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1",
-            LD_LIBRARY_PATH=sandbox.TOOL_LIBRARIES)
+        before = _spent()
+        command = [sys.executable, "-W", "ignore",
+                   os.path.abspath(__file__), "_inside", project, out,
+                   str(seconds), os.path.abspath(stacks) if stacks else "",
+                   str(switch_ms), size, *only]
+        home = os.path.join(folder, "home")
+        if offscreen:
+            # No sandbox where there is no bubblewrap: every address in the
+            # project is 127.x.
+            os.makedirs(home)
+            done = subprocess.run(
+                command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, timeout=900, cwd=REPO_ROOT, env={
+                    **os.environ, "HOME": home, "XDG_CONFIG_HOME": home,
+                    "XDG_DATA_HOME": home, "XDG_CACHE_HOME": home,
+                    "SDL_AUDIODRIVER": "dummy", "QT_QPA_PLATFORM": "offscreen",
+                    "LM_ARTNET_LOOPBACK_ONLY": "1"})
+        else:
+            done = sandbox.run(
+                ["xvfb-run", "-a", "-s",
+                 "-screen 0 1600x1000x24 +extension GLX", *command],
+                home, timeout=900, QT_QPA_PLATFORM="xcb",
+                LIBGL_ALWAYS_SOFTWARE="1",
+                LD_LIBRARY_PATH=sandbox.TOOL_LIBRARIES)
         if not os.path.exists(out):
             raise SystemExit(done.stdout[-4000:])
+        total, busy, ours = (b - a for a, b in zip(before, _spent()))
         with open(out) as file:
-            return json.load(file)
+            return {**json.load(file),
+                    "others": round(100 * max(0, busy - ours) / total)}
 
 
 def show(universes: int, result: dict) -> None:
-    print(f"\n{universes} universes, load {result['load']} percent")
+    print(f"\n{universes} universes, load {result['load']} percent, "
+          f"by others meanwhile {result['others']}")
     print("  " + "  ".join(f"{k} {v}" for k, v in result["times"].items()))
     print("  memory mb  " + "  ".join(
         f"{k} {v}" for k, v in result["memory mb"].items()))
     head = ("phase", "rate", "gap med", "p95", "p99", "worst", "tick med",
-            "p95", "worst", "stall p95", "worst", "fps", "picture", "song")
-    widths = (27, 5, 7, 6, 6, 6, 8, 6, 6, 9, 6, 5, 7, 5)
+            "p95", "worst", "stall p95", "worst", "fps", "picture", "song",
+            "window")
+    widths = (38, 5, 7, 6, 6, 6, 8, 6, 6, 9, 6, 5, 7, 5, 9)
 
     def row(cells):
         print("  ".join(str(c).rjust(w) for c, w in zip(cells, widths)))
@@ -315,7 +441,12 @@ def show(universes: int, result: dict) -> None:
                for k in ("median", "p95", "p99", "worst")),
              *(round(tick[k], 1) for k in ("median", "p95", "worst")),
              round(stall["p95"]), round(stall["worst"]), p["fps"],
-             round(p["picture"]["median"], 1), p["song speed"]))
+             round(p["picture"]["median"], 1), p["song speed"],
+             p["window"]))
+        if p.get("restarts"):
+            print("    THE OUTPUT PROCESS WAS RESTARTED", p["restarts"])
+        if p.get("edits"):
+            print("    edits to the wire:", p["edits"], p["edit"])
     for warning in result["warnings"]:
         print("  warning:", warning)
 
@@ -324,7 +455,8 @@ def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["_inside"]:
         sys.setswitchinterval(float(argv[5]) / 1000)
-        inside(argv[1], argv[2], float(argv[3]), argv[4], argv[6:])
+        inside(argv[1], argv[2], float(argv[3]), argv[4], argv[6],
+               argv[7:])
         return 0
     from scripts.benchmark_universes import load, machine
     from tests.desk import sandbox
@@ -341,9 +473,14 @@ def main(argv=None) -> int:
     parser.add_argument("--switch-ms", type=float, default=5.0,
                         help="how long a thread may keep Python to itself "
                              "(sys.setswitchinterval; Python has 5)")
+    parser.add_argument("--offscreen", action="store_true",
+                        help="without a virtual screen and a sandbox, so "
+                             "without a 3D picture (for the cluster)")
+    parser.add_argument("--window", default="1600x1000", metavar="SIZE",
+                        help="hold the window at this size, or 'free'")
     parser.add_argument("--json")
     args = parser.parse_args(argv)
-    reason = sandbox.missing("xvfb-run")
+    reason = None if args.offscreen else sandbox.missing("xvfb-run")
     if reason:
         print(reason)
         return 1
@@ -352,7 +489,8 @@ def main(argv=None) -> int:
     for universes in args.universes:
         before = load()
         result = measure(universes, args.mix, args.seconds, args.only,
-                         args.stacks, args.switch_ms)
+                         args.stacks, args.switch_ms, args.offscreen,
+                         args.window)
         result.update(universes=universes, mix=args.mix, load=before)
         results.append(result)
         show(universes, result)

@@ -95,10 +95,11 @@ class LoopbackSender(ArtNetSender):
 class Rig:
     """The output of the app without its window: arbiter, song playback and
     Live layer, wired as gui/gui.py and the Shows tab do. ``engine``: which
-    code makes the light (utils/artnet/light_engine.py)."""
+    code makes the light (utils/artnet/light_engine.py). ``remote``: it is
+    made in the output process (utils/artnet/output_remote.py)."""
 
     def __init__(self, config, port=ArtNetSender.ARTNET_PORT, song=SONG,
-                 engine=None):
+                 engine=None, remote=False):
         from gui.tabs.live_tab import COLOUR_SWATCHES, LiveState
         from riffs.riff_library import RiffLibrary
         from timeline.song_structure import SongStructure
@@ -117,8 +118,15 @@ class Rig:
             {(f.manufacturer, f.model) for f in config.fixtures})
         self.sender = LoopbackSender(NODE, port)
         self.mirror = LoopbackSender("127.0.0.1", port)
-        self.arbiter = arbiter_module.OutputArbiter(config, self.sender,
-                                                    engine=engine)
+        if remote:
+            from utils.artnet.output_remote import RemoteOutputArbiter
+            self.arbiter = RemoteOutputArbiter(config, lambda: config)
+            self.arbiter._sender.close()
+            self.arbiter._sender = self.sender
+            self.arbiter.set_target_ip(NODE)
+        else:
+            self.arbiter = arbiter_module.OutputArbiter(
+                config, self.sender, engine=engine)
         self.arbiter.set_broadcast_mirror(True, self.mirror)
 
         def manager(structure, config_override=None):
@@ -141,8 +149,14 @@ class Rig:
             shape_groups_provider=self.binders[1].active_groups,
             dimmer_groups_provider=self.binders[0].dimmer_groups)
         self.arbiter.set_live_layer(self.live)
+        if remote:
+            self.arbiter.attach_live(
+                self.state, COLOUR_SWATCHES, riffs.get,
+                lambda key: self.live._scene_provider
+                and self.live._scene_provider(key))
         self.frames_3d = 0
-        self.player = ShowsArtNetController(
+        self.player = getattr(
+            self.arbiter, "player_class", ShowsArtNetController)(
             config, definitions, structure, local_dmx_callback=self._hook,
             arbiter=self.arbiter)
         self.player.set_light_lanes(song.timeline_data.lanes)

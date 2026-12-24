@@ -13,7 +13,8 @@ faster? (docs/profiling-plan.md, "How we work on it")
 A variant is a class like ``Today`` below, named with
 ``--engine module:Class``; the prepared table of utils/frame_table alone is
 ``scripts.frame_referee_table:Table``, the output of the program with the
-table in it ``scripts.frame_referee_table:Program``. A variant that changes the program itself needs no
+table in it ``scripts.frame_referee_table:Program``, the same with the output
+in a process of its own ``scripts.frame_referee_table:InProcess``. A variant that changes the program itself needs no
 class: record in the untouched checkout, then check and score in the changed
 one with ``--against PATH``, the folder of the untouched one.
 
@@ -39,6 +40,7 @@ import subprocess
 import sys
 import threading
 import time
+from types import SimpleNamespace
 from typing import Callable, Dict, List, Optional, Tuple
 from unittest import mock
 
@@ -84,10 +86,12 @@ class Today:
 
     #: utils/artnet/light_engine.py
     ENGINE = "classic"
+    REMOTE = False
 
     def __init__(self, config: Configuration, song: str):
         from scripts.benchmark_universes import Rig
-        self.rig = Rig(config, song=song, engine=self.ENGINE)
+        self.rig = Rig(config, song=song, engine=self.ENGINE,
+                       remote=self.REMOTE)
         self.rig.arbiter.start = lambda owner="": None      # no loop here
         self.rig.live._scene_provider = scenes_of(config).get
         self.now, self.song = 0.0, song
@@ -167,7 +171,8 @@ class Today:
                 self.rig.config, self.rig.player.fixture_definitions,
                 self.rig.sender.target_ip, arbiter=self.rig.arbiter)
             self._auto.set_engine(auto_engine(self.rig.config, energy))
-        with mock.patch("auto.engine.time.monotonic", lambda: self.now):
+        with mock.patch("auto.engine.time",
+                        SimpleNamespace(monotonic=lambda: self.now)):
             if not self._auto.start():
                 raise RuntimeError("the song still plays")
 

@@ -1,6 +1,7 @@
 """utils/frame_table for the referee (scripts/frame_referee.py):
 ``--engine scripts.frame_referee_table:Table`` asks the table alone,
-``...:Program`` the output of the program with the table in it."""
+``...:Program`` the output of the program with the table in it,
+``...:InProcess`` the output process (LM_OUTPUT_PROCESS)."""
 from __future__ import annotations
 
 import time
@@ -105,3 +106,20 @@ class Program(Today):
     def after(self) -> None:
         end = time.perf_counter() + self.AHEAD_S
         self.rig.arbiter._engine.prepare(lambda: time.perf_counter() > end)
+
+
+class InProcess(Program):
+    """The window's side and the real output process: project, song, edits and
+    Live tab go through the same pipe and messages as in the program."""
+    REMOTE = True
+
+    def __init__(self, config, song: str):
+        from utils.artnet.output_remote import RemoteOutputArbiter
+        RemoteOutputArbiter.OPTIONS = {"by_hand": True}
+        RemoteOutputArbiter._loop = lambda self, stop: stop.wait()
+        super().__init__(config, song)
+        del self.rig.arbiter.start
+        self.rig.arbiter.start("referee")
+
+    def after(self) -> None:
+        """The process does it by itself."""
