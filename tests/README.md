@@ -71,7 +71,12 @@ Rules of thumb:
   `e2e/test_same_light.py` makes random edits in two windows, one for each
   calculation of the light, and compares the packets; its docstring says how to
   search longer. A new way to edit the light gets a `do_` method in
-  `e2e/twin.py`.
+  `e2e/twin.py`. The output process (`LM_OUTPUT_PROCESS=1`) is compared there
+  too.
+- `LM_OUTPUT_PROCESS=1 pytest tests/unit tests/e2e -n auto` runs the suite with
+  the output beside the window (as a thread, so that the replaced senders of
+  the tests are used). Tests that look into the calculation itself are skipped.
+  `unit/test_output_process.py` has the ones with a real process.
 - `integration/` - tests that touch sockets/devices (marked
   `integration`; deselect with `-m "not integration"`).
 - `desk/` - the checks that used to need somebody at the desk (see
@@ -82,6 +87,11 @@ Rules of thumb:
 
 `tests/desk` runs on a Linux PC, takes about two minutes and needs nobody to
 watch. It skips where a tool is missing (CI skips it). Once per computer:
+
+MIDI ports belong to the whole computer: two windows at once press each
+other's board. If `test_real_window.py` fails under `-n`, run it with
+`--dist loadfile`. With `LM_OUTPUT_PROCESS=1` in front the desk tests check the
+output process.
 
 ```bash
 sudo apt install bubblewrap xvfb

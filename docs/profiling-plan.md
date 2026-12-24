@@ -670,6 +670,54 @@ a second against 32 (Ryzen 7, load 4 to 8, two runs each). Not looked into.
 Still open: a full run of Python's garbage collector (45 to 100 ms at 20
 universes); `gc.freeze()` after loading a project was not tried.
 
+### The output in its own process (built 2026-12-24)
+
+`LM_OUTPUT_PROCESS=1`, off by default. How it is built stands in
+`utils/artnet/README.md`, section 5.
+
+- **In the process:** the song, the Live tab with looks and pool, the pause look,
+  masters and blackout, timecode, MIDI boards (they work the Live tab), a target
+  for each node, the packets for the separate viewer. The 3D view of the window
+  gets the newest frame through shared memory.
+- **In the window:** Auto mode and the pre-flight. They work, but gain nothing.
+  Nothing had to be refused.
+- **Checked:** all 219 cases of the referee through the process
+  (`scripts.frame_referee_table:InProcess`), 150 random searches in two real
+  windows (tests/e2e/test_same_light.py), the unit and e2e suites with the switch
+  on, the desk tests with the switch on, and a packaged build on Linux (starts,
+  sends, ends; `lichtmaschine.spec` needs no change).
+- **Found by the random searches and repaired:** after opening a smaller project
+  the process went on sending the universes of the old one, dark.
+
+**The real window at 20 universes**, song playing (Ryzen 7 9800X3D, tied to 4 or 2
+cores with `taskset`, OpenGL in software, two runs each, other work took 1 to 73
+percent of the computer). Packets a second for each universe (44 is all), and the
+longest gap between two packets in milliseconds:
+
+| | 4 cores, without | with | 2 cores, without | with |
+|---|---|---|---|---|
+| timeline and 3D | 26, 26 / 156, 280 | 44, 44 / 27, 30 | 22, 22 / 142, 238 | 44, 44 / 26, 27 |
+| the same, faster 3D | 44, 43 / 32, 67 | 44, 44 / 28, 26 | 44, 44 / 37, 42 | 44, 44 / 44, 29 |
+| dragging a block, faster 3D | 43, 42 / 48, 63 | 44, 44 / 37, 27 | 44, 42 / 48, 57 | 44, 44 / 31, 28 |
+| autosave, faster 3D | 38, 41 / 182, 113 | 44, 44 / 35, 34 | 42, 41 / 89, 150 | 44, 44 / 35, 35 |
+| timeline without 3D | 44, 44 / 31, 29 | 44, 44 / 26, 27 | 44, 44 / 57, 45 | 44, 44 / 28, 26 |
+| the rig told again every 0.8 s | 40, 41 / 170, 129 | 43, 44 / 74, 52 | 42, 43 / 131, 88 | 44, 43 / 55, 85 |
+
+"Faster 3D" is Settings > Faster 3D view (`LAMP_DRAWING=batched`); the last two
+lines are from those runs too. The last line is the one phase in which a frame is still late: a new patch means a new table.
+
+- **The window** hangs as long as before: a picture of the usual 3D view takes
+  some 200 ms here. A moved block reaches the lamps after 18 to 29 ms (median,
+  faster 3D), after 28 to 342 ms with the usual 3D view, because the window sends it
+  only when it has time.
+- **Memory** at 20 universes: the process 133 to 147 MB (its own share, 150 to 164
+  with shared libraries), the window 904 to 1037 with the faster 3D view and 2241 to
+  2371 with the usual one. In a packaged build the process has 57 MB with 3 universes. It
+  loads no OpenGL and no window; the packaged one loads QtCore, which
+  PyInstaller does before our code.
+
+Not checked: Windows (only CI could), a real node, a graphics chip, the NUC.
+
 ## How we work on it
 
 Writing code can run in parallel. Measuring cannot: two measurements on one

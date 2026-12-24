@@ -208,6 +208,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   frame may take 22.7). The light is the same. Should the new calculation ever
   have an error, the output goes on with the old one and Help > Warnings says so.
   `LM_LIGHT_ENGINE=classic` in the environment switches back by hand.
+- **Trial: the output in a process of its own,** off by default. With
+  `LM_OUTPUT_PROCESS=1` in the environment a busy window (3D view, autosave,
+  changing tabs) no longer makes the light stutter. The song, the Live tab and
+  the pause look are calculated there, Auto mode and the pre-flight still in the
+  window. It needs 60 to 150 MB more memory. A process that stops is started
+  again, and when the window dies the lamps go dark once.
 - **A busy window delays the light less,** because the ArtNet packets of a frame
   leave together. Each universe counts its packets from 1 to 255, as the
   specification says, so that a node can tell their order.

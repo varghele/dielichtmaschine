@@ -76,6 +76,29 @@ Timeline playback as an arbiter layer (adapter).
 - Creates a private arbiter unless a shared one is injected
   (`arbiter=` kwarg - phase 2 shares it with Auto)
 
+### 5. The output in its own process (output_remote.py, output_process.py)
+`LM_OUTPUT_PROCESS=1`, off by default. A busy window then cannot delay the
+light.
+
+- `RemoteOutputArbiter` (window) takes the place of `OutputArbiter`, with the
+  same methods. `OutputCore` (process) has a real `OutputArbiter`, a
+  `ShowsArtNetController` and a Live layer, and makes the light with the same
+  code.
+- The window sends what changed: `LaneFeed` one block, `RigFeed` one field of
+  one lamp or group, the Live state, the song position. The newest frame comes
+  back through shared memory (`FrameBoard`) for the 3D view.
+- **New state that the light depends on has to be sent too**: a setter of the
+  arbiter through `_both`, a field of `LiveState` through `LIVE_FIELDS`, a
+  field of the project goes by itself. `tests/e2e/test_same_light.py` finds
+  what was forgotten.
+- Auto mode and the pre-flight are calculated in the window. The loop moves
+  over for them and back afterwards (`_place`).
+- A process that ended or hangs for 5 s is replaced. More than 3 times in a
+  minute: the window sends by itself. When the window dies, the process sends
+  one dark frame and ends.
+- It loads no window and no OpenGL (tested): memory counts on a small computer.
+- `LM_ARTNET_LOOPBACK_ONLY=1` lets it send to 127.x only (tests).
+
 ## Integration Example
 
 ```python
