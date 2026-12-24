@@ -658,6 +658,8 @@ Not the same, and left so:
   whole song, the table goes on.
 - A paused Live shape on a head that is turned in the pre-flight: the old code
   holds the old aim until the dialog closes, the table follows at once.
+- A rig told again without a change: the old code lights bars without a dimmer
+  in full for one frame, because it forgets their brightness. The table does not.
 - A deleted dark universe is no longer sent, the old code sent zeros on.
 
 Playback alone does not leak: 600 s at 20 universes stay at 377 MB (classic
