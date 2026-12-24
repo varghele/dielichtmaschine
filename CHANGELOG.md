@@ -394,6 +394,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **Moving heads that share one address aim right again.** Pan and tilt were
+  converted for the real yoke once for each of them.
 - **QLC+ export with ten or more universes.** They were written in the order
   1, 10, 2, and QLC+ then left out universes 2 to 9 with their outputs, QLC+ 5
   even the whole show. They are now in the order of their numbers. Files with

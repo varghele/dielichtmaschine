@@ -717,6 +717,35 @@ class TestHardwareYokeConversion:
         assert mir_buf[5] == 90, "mirror keeps solver-convention pan"
         assert cb_buf[5] == 90, "local callback keeps solver-convention pan"
 
+    @pytest.mark.parametrize("invert", [False, True])
+    def test_heads_on_one_address_are_converted_once(
+            self, config_one_mover, mock_fixture_def, monkeypatch, invert):
+        """Two heads that follow each other get the bytes one would get."""
+        import copy
+        import utils.yoke as yoke
+        monkeypatch.setattr(yoke, "fixture_yoke", lambda *a: (True, True))
+        first = config_one_mover.fixtures[0]
+        first.invert_pan = invert
+        second = copy.deepcopy(first)
+        second.name = "MH2"
+
+        class Aim(StaticLayer):
+            def pan_references(self):
+                return {"MH1": (200.0, 40.0)}
+
+        def sent(*heads):
+            hw = StubSender()
+            arbiter = OutputArbiter(config=config_one_mover, sender=hw)
+            arbiter.set_fixture_maps({f.name: FixtureChannelMap(
+                f, mock_fixture_def, config_one_mover) for f in heads})
+            arbiter.set_playback_layer(Aim(frame(1, ch5=90, ch6=11, ch7=60)))
+            arbiter.tick_once(0.0)
+            return {u: d for u, d, _ in hw.sent}[0]
+
+        alone = sent(first)
+        assert alone[5] != 90
+        assert sent(first, second) == sent(second, first) == alone
+
     def test_non_gdtf_mover_is_not_converted(self, config_one_mover,
                                              mock_fixture_def, monkeypatch):
         import utils.yoke as yoke

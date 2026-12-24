@@ -898,10 +898,20 @@ class OutputArbiter:
         pose."""
         from utils.yoke import apply_yoke_to_universe, fixture_yoke
 
-        converted: Dict[int, bytearray] = {}
+        references = pan_references or {}
+        # Pan channel: its head. Heads on one address share the bytes, which
+        # are converted once, for the one a movement block drives.
+        heads: Dict[Tuple[int, int], str] = {}
         for key, fmap in fixture_maps.items():
-            if not (getattr(fmap, "pan_channels", None)
-                    and getattr(fmap, "tilt_channels", None)):
+            if getattr(fmap, "pan_channels", None):
+                where = fmap.get_absolute_address(fmap.pan_channels[0])
+                if where not in heads or key in references:
+                    heads[where] = key
+
+        converted: Dict[int, bytearray] = {}
+        for key in heads.values():
+            fmap = fixture_maps[key]
+            if not getattr(fmap, "tilt_channels", None):
                 continue
             fx = getattr(fmap, "fixture", None)
             if fx is None:
@@ -923,7 +933,7 @@ class OutputArbiter:
             apply_yoke_to_universe(
                 converted[universe], fmap, flipped, convert=uses_chain,
                 invert_pan=invert_pan, invert_tilt=invert_tilt,
-                pan_reference=(pan_references or {}).get(key))
+                pan_reference=references.get(key))
         if not converted:
             return merged
         return {u: converted.get(u, merged[u]) for u in merged}
