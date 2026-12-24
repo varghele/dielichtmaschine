@@ -28,7 +28,7 @@ from effects.movement_effects import MOVEMENT_REGISTRY  # noqa: E402
 from effects.spread import SPREADS  # noqa: E402
 from scripts.frame_referee import SONG, Case, Today, compare, play  # noqa: E402
 from scripts.frame_referee_cases import CONTENT, LOOKS  # noqa: E402
-from scripts.frame_referee_table import Silent, Table  # noqa: E402
+from scripts.frame_referee_table import Program, Silent, Table  # noqa: E402
 
 SWATCHES = ("white", "red", "red_cyan", "mag_amber", "blue")
 FRAMES, PER_SECOND = 170, 17
@@ -291,6 +291,8 @@ def main() -> int:
     parser.add_argument("first", type=int)
     parser.add_argument("last", type=int)
     parser.add_argument("--silent", action="store_true")
+    parser.add_argument("--program", action="store_true",
+                        help="the output of the program, not the table alone")
     parser.add_argument("--no-edits", action="store_true")
     args = parser.parse_args()
     from PyQt6.QtWidgets import QApplication
@@ -301,7 +303,8 @@ def main() -> int:
             found = difference(make_case(seed, until=HEALED // 2), Silent,
                                first=HEALED)
         else:
-            found = difference(make_case(seed, not args.no_edits))
+            found = difference(make_case(seed, not args.no_edits),
+                               Program if args.program else Table)
         if found is not None:
             wrong += 1
             print(f"{seed}: {found['frames']} frames, {found['first']}",

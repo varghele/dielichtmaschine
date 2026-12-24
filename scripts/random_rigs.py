@@ -43,7 +43,7 @@ from effects.movement_effects import MOVEMENT_REGISTRY  # noqa: E402
 from effects.spread import SPREADS  # noqa: E402
 from scripts.frame_referee import SONG, off_by  # noqa: E402
 from scripts.frame_referee_cases import CONTENT, LOOKS  # noqa: E402
-from scripts.frame_referee_table import Table  # noqa: E402
+from scripts.frame_referee_table import Program, Table  # noqa: E402
 from scripts.random_shows import SWATCHES  # noqa: E402
 from scripts.random_shows import Steady as _Steady  # noqa: E402
 from utils.artnet.arbiter import universe_mapping_from_config  # noqa: E402
@@ -744,6 +744,8 @@ def main() -> int:
     parser.add_argument("first", type=int)
     parser.add_argument("last", type=int)
     parser.add_argument("--silent", action="store_true")
+    parser.add_argument("--program", action="store_true",
+                        help="the output of the program, not the table alone")
     parser.add_argument("--auto", action="store_true", help="Auto mode")
     parser.add_argument("--only", default=",".join(ALL),
                         help="also: twins (lamps that share an address)")
@@ -757,7 +759,8 @@ def main() -> int:
         try:
             found = play_auto(seed) if args.auto else play(
                 seed, args.only.split(","), args.frames,
-                         args.silent, args.edits.split(","))
+                args.silent, args.edits.split(","),
+                Program if args.program else Table)
         except Exception as error:
             import traceback
             found = f"{type(error).__name__}: {error}\n" \
