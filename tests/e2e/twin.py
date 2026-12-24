@@ -7,6 +7,7 @@ from __future__ import annotations
 import random
 import time
 import traceback
+from dataclasses import replace
 from types import SimpleNamespace
 
 from PyQt6.QtCore import QPoint
@@ -17,7 +18,8 @@ from PyQt6.QtWidgets import (
 from audio.realtime_spectral import LiveFeatureFrame
 from config.models import (
     Fixture, PauseLook, Riff, RiffColourBlock, RiffDimmerBlock,
-    RiffMovementBlock, SavedLook, Scene, Spot, StageElement)
+    RiffMovementBlock, SavedLook, Scene, Setlist, SetlistEntry, SongTrigger,
+    Spot, StageElement)
 from demos.generate_large_rig import build_large_show
 from scripts.frame_referee_cases import CONTENT
 from tests.e2e.conftest import TAB_FIXTURES, TAB_SHOWS, TAB_STAGE, goto_tab
@@ -25,6 +27,7 @@ from tests.e2e.test_output_follows_rig import fake_audio_input, start_auto
 from tests.e2e.test_timeline_editing import at, drag
 from utils.artnet.arbiter import OutputArbiter
 from utils.dmx_conflicts import lint_dmx_addresses
+from utils.timecode import FPS_25
 
 TAB_LIVE = 6
 SUBLANES = ("dimmer", "colour", "movement", "special")
@@ -780,9 +783,58 @@ class AutoTwin(Twin):
         assert start_auto(self.window)
 
 
+class ChaseTwin(Twin):
+    """Incoming timecode plays the setlist: two songs with a look between
+    them."""
+
+    STARTS = (3600.0, 3620.0)
+    #: What the chase does itself, or what would end it.
+    LEFT_OUT = ("play", "pause", "stay_paused", "stop", "jump", "other_song",
+                "other_project", "pause_look", "preflight", "output_off_on",
+                "tempo")
+
+    def __init__(self, window, *args, **more):
+        super().__init__(window, *args, **more)
+        self.timecode = 3598.0
+        self.config.setlist = Setlist(sync_mode="smpte", entries=[
+            SetlistEntry(song=song, trigger=SongTrigger(
+                mode="smpte", timecode=f"01:00:{start - 3600:02.0f}:00"),
+                pause_after=PauseLook(mode="warm_white", level=60))
+            for song, start in zip(self.config.songs, self.STARTS)])
+        for song in self.config.songs.values():
+            song.parts = [replace(song.parts[0], num_bars=8)]
+        self.tab.update_from_config()
+        service = SimpleNamespace(
+            start=lambda: True, stop=lambda: None, state=lambda: "locked",
+            detected_rate=lambda: FPS_25, position=lambda: self.timecode)
+        window._ltc_service = service
+        window.ltc_service = lambda: service
+
+    def actions(self):
+        return {name: action for name, action in super().actions().items()
+                if name not in self.LEFT_OUT}
+
+    def start(self):
+        assert self.window.arm_ltc_chase()
+        self.window._ltc_timer.stop()
+
+    def frames(self, count=2):
+        found = []
+        for _ in range(count):
+            self.timecode += 0.15
+            if self.timecode > 3640:
+                self.timecode = 3598.0
+            self.window._ltc_tick()
+            started = [s for s in self.STARTS if s <= self.timecode]
+            self.position = self.timecode - (started or [self.timecode])[-1]
+            found += super().frames(1)
+        return found
+
+
 def differences(one, other, allowed=1):
-    """Lines about the frames that are not the same light."""
-    lines = []
+    """Lines about the frames that are not the same light. A universe that
+    is dark need not be sent any more."""
+    lines, last = [], ({}, {})
     for number, ((said, first), (also, second)) in enumerate(
             zip(one, other)):
         if said != also:
@@ -791,6 +843,11 @@ def differences(one, other, allowed=1):
         if len(first) != len(second):
             lines.append(f"{number}: {said}: {len(first)}/{len(second)}")
         for nth, (a, b) in enumerate(zip(first, second)):
+            for held, sent, other in ((last[0], a, b), (last[1], b, a)):
+                held.update(sent)
+                for key in other.keys() - sent.keys():
+                    if not any(held.get(key, b"")) and not any(other[key]):
+                        sent[key] = other[key]
             if a.keys() != b.keys():
                 lines.append(f"{number}.{nth}: {said}: other universes "
                              f"{sorted(a.keys() ^ b.keys())}")

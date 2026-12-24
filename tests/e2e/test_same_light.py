@@ -10,7 +10,7 @@ import os
 import pytest
 
 from tests.e2e.conftest import open_main_window
-from tests.e2e.twin import AutoTwin, Twin, differences
+from tests.e2e.twin import AutoTwin, ChaseTwin, Twin, differences
 
 STEPS = int(os.environ.get("LM_TWIN_STEPS", 25))
 UNIVERSES = int(os.environ.get("LM_TWIN_UNIVERSES", 3))
@@ -45,6 +45,11 @@ def test_the_same_light_after_every_edit(qapp, modals, monkeypatch, seed):
 @pytest.mark.parametrize("seed", range(int(FIRST), int(LAST or FIRST) + 1))
 def test_the_same_light_in_auto(qapp, modals, monkeypatch, seed):
     compare(qapp, modals, monkeypatch, seed, kind=AutoTwin)
+
+
+@pytest.mark.parametrize("seed", range(int(FIRST), int(LAST or FIRST) + 1))
+def test_the_same_light_while_timecode_plays(qapp, modals, monkeypatch, seed):
+    compare(qapp, modals, monkeypatch, seed, kind=ChaseTwin)
 
 
 def compare(*args, **more):
