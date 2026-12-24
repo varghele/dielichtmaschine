@@ -316,6 +316,31 @@ class TestAChangedRig:
         assert close(tick(rig, 0.2), tick(classic, 0.2))
         assert table_of(rig) is not table
 
+    def test_a_truss_that_takes_its_lamps_along(self, make, qapp):
+        """The Stage tab turns and raises a truss while the song plays."""
+        from gui.StageView import StageView
+        rig, classic, still = make(), make("classic"), make()
+        for each in (rig, classic, still):
+            tick(each, 0.0)
+        for each in (rig, classic):
+            view = StageView()
+            view.set_config(each.config)
+            truss = view.add_stage_element_at("truss-straight", 0.0, 0.0)
+            for fixture in each.config.fixtures:
+                if fixture.type == "MH":
+                    fixture.docked_to = truss.element_id
+            view.set_config(each.config)
+            item = next(i for i in view.stage_element_items
+                        if i.element is truss)
+            view.turn_stage_element(item, 45)
+            view.set_truss_height(truss, 7.5)
+            each.arbiter.stage_changed()
+        for at in (0.1, 0.2, 0.3, 1.0, 2.0):
+            now = tick(rig, at)
+            assert close(now, tick(classic, at)), at
+        assert rig.arbiter._engine.error is None
+        assert not close(now, tick(still, 2.0)), "the heads aim as before"
+
     def test_another_project(self, make):
         rig = make()
         tick(rig, 0.0)
