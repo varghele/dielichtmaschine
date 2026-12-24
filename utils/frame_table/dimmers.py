@@ -335,10 +335,11 @@ def _sparkle(c, b):
     return level
 
 
-def draw_ahead(c, b, until) -> bool:
-    """Draw what ``_sparkle`` needs next. False: no time left."""
+def draw_ahead(c, b, until, ahead=2) -> bool:
+    """Draw what ``_sparkle`` needs ``ahead`` steps from now, and some more.
+    False: no time left."""
     for block, first, last in c["blocks"]:
-        step = int(_sparkle_steps(b)[block]) + 2
+        step = int(_sparkle_steps(b)[block]) + ahead
         for later in range(step, step + 4):
             missing = c["table"].missing(c["row"][first:last], later)
             for some in range(0, len(missing), 50):

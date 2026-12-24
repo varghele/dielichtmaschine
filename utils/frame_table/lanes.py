@@ -307,6 +307,17 @@ class LaneSet:
         self._ahead = first, after
         return True
 
+    def draw_next(self, now: float, until) -> bool:
+        """The random numbers of the state that begins within a second.
+        False: no time left."""
+        at = bisect.bisect_right(self.edges, now)
+        if at + 1 >= len(self.edges) or self.edges[at] > now + 1.0:
+            return True
+        start, end = self.edges[at:at + 2]
+        program = self.programs.get(self._key(*self._running(
+            np.array([(start + end) / 2]))))
+        return program is None or program.draw_ahead(until, start)
+
     # -- layouts -------------------------------------------------------------
 
     def _lamps_of(self, lane, ordered: bool):

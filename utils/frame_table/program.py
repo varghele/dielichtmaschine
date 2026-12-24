@@ -700,9 +700,13 @@ class Program:
             moving["targets"], pairs[:, axis] * share, moving["count"])
             for axis in (0, 1)], axis=1)
 
-    def draw_ahead(self, until) -> bool:
-        """The random numbers of the next frames. False: no time left."""
-        return all(draw_ahead(columns, self.values, until)
+    def draw_ahead(self, until, start=None) -> bool:
+        """The random numbers of the next frames, or of the first ones when
+        this state begins at ``start``. False: no time left."""
+        values, ahead = self.values, 2
+        if start is not None:
+            values, ahead = {**values, "time": start - self.start}, 0
+        return all(draw_ahead(columns, values, until, ahead)
                    for _, _, columns in self.kernels if "blocks" in columns)
 
 

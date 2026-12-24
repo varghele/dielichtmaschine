@@ -365,8 +365,10 @@ class TimelineSource(_Lanes):
                 return time.perf_counter() > end or until()
             with self.of._render_lock, TIMELINE_EDIT_LOCK:
                 self._sync()
+                now = self.of.current_time
                 if (self._program is None or self._program.draw_ahead(pause)) \
-                        and self.lanes.prepare(self.of.current_time, pause):
+                        and self.lanes.draw_next(now, pause) \
+                        and self.lanes.prepare(now, pause):
                     return True
             time.sleep(0)
         return False

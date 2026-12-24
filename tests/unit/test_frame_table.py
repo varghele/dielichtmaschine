@@ -18,6 +18,7 @@ from scripts.frame_referee_table import Silent, Table
 from scripts.random_rigs import play, play_auto
 from scripts.random_shows import difference, make_case
 from utils.frame_table import lanes as lanes_module, sources
+from utils.frame_table.dimmers import Sparkles
 
 NOW = 1000.0
 
@@ -441,6 +442,26 @@ def test_it_works_ahead_a_little_at_a_time(engines):
     for number in range(1, 60):
         engine.frame(1.0 + number / 10, NOW + number / 10)
     assert set(lanes.programs) == known
+
+
+def test_a_sparkle_that_begins_was_drawn_before(engines, monkeypatch):
+    """Its first frame took ten times as long as the others."""
+    config = small_show([(first_groups(3), envelope(
+        dimmer=[DimmerBlock(2.0, 9.0, effect_type="sparkle")]))])
+    engine = engines(config)
+    engine.AHEAD_S = 0.2
+    late, draw = [], Sparkles.draw
+
+    def counted(self, rows, step):
+        late.extend(rows.tolist())
+        draw(self, rows, step)
+    for number in range(100):
+        with monkeypatch.context() as patch:
+            patch.setattr(Sparkles, "draw", counted)
+            engine.frame(1.0 + number / 44, NOW + number / 44)
+        engine.after()
+    assert engine.table.rig.sparkles._names
+    assert not late
 
 
 def test_the_memory_has_a_limit(engines, monkeypatch):
