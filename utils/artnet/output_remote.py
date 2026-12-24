@@ -630,6 +630,7 @@ class RemoteOutputArbiter(OutputArbiter):
     def forget_universes(self) -> None:
         super().forget_universes()
         self._patch = None
+        self._rig.forget()          # all of it is sent again
         for name in ("set_universe_mapping", "set_viewer_mapping",
                      "set_dark_universes"):
             self._told.pop(name, None)

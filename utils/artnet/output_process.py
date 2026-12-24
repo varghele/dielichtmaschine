@@ -228,9 +228,11 @@ class OutputCore:
 
     def on_arbiter(self, name, *arguments):
         """A setter of the arbiter."""
-        getattr(self.arbiter, name)(*arguments)
         if name == "forget_universes":
-            self._patch = None      # no more channel maps of the old project
+            # Nothing may learn them again from the old project.
+            self.arbiter.set_fixture_maps({})
+            self._patch = None
+        getattr(self.arbiter, name)(*arguments)
 
     def on_run(self, on: bool, blackout: bool = True):
         if on and not self.arbiter.on and self.arbiter._engine is not None:

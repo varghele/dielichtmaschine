@@ -189,6 +189,7 @@ def test_nothing_of_the_old_project_is_sent_on(monkeypatch):
     wire(("arbiter", ("forget_universes",)))
     config = build_large_show(1, "mixed")
     wire(("library", ({},)))
+    wire(("arbiter", ("set_universe_mapping", {1: 0})))
     wire(feed.changes(config))
     assert wire.core.arbiter._universes == {1}
 
