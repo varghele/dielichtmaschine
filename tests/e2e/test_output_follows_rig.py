@@ -1370,3 +1370,92 @@ class TestSeveralNodes:
         QTest.keyClick(tab.artnet_ip, Qt.Key.Key_Return)
         assert wait_for(lambda: ("10.0.0.33", 1) in wire.held)
         nodes.auto_tab._stop_btn.click()
+
+
+class TestTheFastCalculation:
+    """The table of the whole rig (utils/artnet/light_engine.py) in the
+    running window."""
+
+    @pytest.fixture
+    def playing(self, rig, wire, monkeypatch):
+        monkeypatch.setenv("LM_LIGHT_ENGINE", "table")
+        play(rig)
+        assert wait_for(lambda: wire.value(1) == LEVEL)
+        assert self.table(rig) is not None
+        return rig
+
+    @staticmethod
+    def table(window):
+        return window._output_arbiter._engine._table
+
+    def test_an_error_never_stops_the_output(
+            self, playing, wire, monkeypatch):
+        from utils import user_warnings
+        from utils.frame_table.table import FrameTable
+        user_warnings.get_log().clear()
+
+        def broken(*args, **kwargs):
+            raise RuntimeError("on purpose")
+        wire.seen.clear()
+        monkeypatch.setattr(FrameTable, "frame", broken)
+        assert settle(wire, 10)
+        assert self.table(playing) is None
+        assert all(frame[0] == LEVEL for ip, _u, frame in wire.seen
+                   if ip != MIRROR)
+        [entry] = user_warnings.get_log().entries()     # Help > Warnings
+        assert "calculation of the light" in entry.message
+        # Edits, STOP and PLAY work as before.
+        block = playing.shows_tab.lane_widgets[0].lane.light_blocks[0]
+        block.dimmer_blocks[0].intensity = 90
+        assert wait_for(lambda: wire.value(1) == 90)
+        user_warnings.get_log().clear()
+
+    def test_another_project_while_it_plays(self, playing, wire):
+        old = self.table(playing)
+        open_config(playing, make_config([par("Q1", 41)]))
+        assert self.table(playing) is not old
+        playing.shows_tab.artnet_enabled = True
+        play(playing)
+        assert wait_for(lambda: wire.value(41) == LEVEL)
+        assert wait_for(lambda: self.table(playing) is not None)
+        assert self.table(playing).config is playing.config
+        assert wire.lit() == {("255.255.255.255", 0, a) for a in (41, 42)}
+
+    def test_the_old_light_goes_on_while_a_new_table_is_made(
+            self, playing, wire, monkeypatch):
+        import threading
+        from utils.artnet.light_engine import TableEngine
+        go, build = threading.Event(), TableEngine._build
+
+        def slow(engine, args):
+            assert go.wait(10)
+            return build(engine, args)
+        monkeypatch.setattr(TableEngine, "_build", slow)
+        old = self.table(playing)
+        extra = par("P2", 21)
+        playing.config.fixtures.append(extra)
+        playing.config.groups["Pars"].fixtures.append(extra)
+        wire.seen.clear()
+        playing.on_groups_changed()
+        try:
+            assert settle(wire)
+            assert self.table(playing) is old
+            assert wire.value(1) == LEVEL and wire.value(21) == 0
+        finally:
+            go.set()
+        assert wait_for(lambda: wire.value(21) == LEVEL)
+        assert self.table(playing) is not old
+        assert all(frame[0] == LEVEL for ip, _u, frame in wire.seen
+                   if ip != MIRROR)
+
+    def test_the_classic_way(self, main_window, wire, monkeypatch):
+        monkeypatch.setenv("LM_LIGHT_ENGINE", "classic")
+        open_config(main_window, make_config([par("P1", 1)]))
+        main_window.shows_tab.artnet_enabled = True
+        goto_tab(main_window, TAB_SHOWS)
+        play(main_window)
+        try:
+            assert wait_for(lambda: wire.value(1) == LEVEL)
+            assert main_window._output_arbiter._engine is None
+        finally:
+            main_window._output_arbiter.shutdown()

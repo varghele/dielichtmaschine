@@ -45,7 +45,7 @@ class Rig:
         known = set(map(id, self.fixtures))
         self.fixtures += [f for f in config.fixtures if id(f) not in known]
         self.universes = sorted(
-            {int(u) for u in config.universes}
+            {int(u) for u in tuple(config.universes)}
             | {int(m.universe) for m in self.lamps}
             | {int(u) for u in universes}
             | set(universe_mapping_from_config(config)))

@@ -133,7 +133,7 @@ class Busk:
         writes, members = [], []
         scene_colour, scene_groups, scene_aims = scene or ("", (), {})
         aimed, groups = [], {}
-        for name, group in config.groups.items():
+        for name, group in tuple(config.groups.items()):
             swatch = state.colours.get(name)
             rainbow = name in state.colour_fx
             in_scene = scene_colour and name in scene_groups
@@ -175,9 +175,10 @@ class Busk:
         self._members = members
         rest = _Writes(self.rig)
         for name in patterns:
-            if name in groups or name not in config.groups:
+            group = config.groups.get(name)
+            if name in groups or group is None:
                 continue
-            for fixture in config.groups[name].fixtures:
+            for fixture in tuple(group.fixtures):
                 lamp = self.rig.lamp_of(fixture)
                 if lamp is not None:
                     rest.open_shutter(self.rig.lamps[lamp])
@@ -192,11 +193,11 @@ class Busk:
     def _stage_of(config):
         """What the presets and marks are made from."""
         return (config.stage_width, config.stage_height,
-                [(name, s.x, s.y, s.z) for name, s in config.spots.items()],
+                [(name, s.x, s.y, s.z) for name, s in tuple(config.spots.items())],
                 [(e.element_id, e.kind, e.x, e.y, e.layer)
-                 for e in config.stage_elements],
+                 for e in tuple(config.stage_elements)],
                 [(layer.name, layer.z_height)
-                 for layer in config.stage_layers])
+                 for layer in tuple(config.stage_layers)])
 
     def _plain_group(self, writes, group, first, second, effect, yields):
         rig = self.rig

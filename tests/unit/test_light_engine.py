@@ -10,6 +10,7 @@ import time
 
 import pytest
 
+from config.models import FixtureGroup, Spot
 from demos.generate_large_rig import build_large_show
 from scripts import benchmark_universes as benchmark
 from utils import user_warnings
@@ -340,3 +341,33 @@ class TestShortTurns:
                 assert sys.getswitchinterval() < usual
                 broken()
         assert sys.getswitchinterval() == usual
+
+
+def test_changes_from_the_window_while_it_runs(make):
+    """The window adds and removes groups, marks, effects and blocks while
+    frames are made. None of that may end the table."""
+    rig = make()
+    config, lanes = rig.config, rig.player.light_lanes
+    names = list(config.groups)
+    rig.arbiter.start("test")
+    end, number = time.monotonic() + 2.0, 0
+    while time.monotonic() < end:
+        number += 1
+        extra = f"extra {number % 40}"
+        if config.groups.pop(extra, None) is None:
+            config.groups[extra] = FixtureGroup(
+                extra, list(config.groups[names[0]].fixtures))
+        if config.spots.pop(extra, None) is None:
+            config.spots[extra] = Spot(name=extra, x=1.0, y=1.0)
+        rig.arbiter.stage_changed()
+        colours = rig.state.colours
+        if colours.pop(names[0], None) is None:
+            colours[names[0]] = rig.swatches[0]
+        lane = lanes[number % len(lanes)]
+        with TIMELINE_EDIT_LOCK.of(lane):
+            lane.light_blocks[0].end_time += 0.001
+        if number % 100 == 0:
+            rig.player.update_fixtures(force=True)
+        assert rig.arbiter._engine.error is None
+    assert rig.arbiter._frames_sent > 10
+    rig.arbiter.release_loop("test")
