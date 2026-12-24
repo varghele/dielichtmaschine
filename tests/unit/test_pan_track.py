@@ -12,7 +12,9 @@ the mover's pan channel. The export side (the same track per step) is
 pinned in tests/unit/test_export_live_parity.py (TestPanAliasPerBlock).
 """
 
+import itertools
 import math
+import random
 
 import pytest
 
@@ -23,6 +25,7 @@ from config.models import (
 from utils.artnet.arbiter import OutputArbiter, merge_pan_references
 from utils.artnet.dmx_manager import FixtureChannelMap
 from utils.artnet.shows_artnet_controller import ShowsArtNetController
+from utils import pan_track
 from utils.pan_track import (
     PanTrackCache, YokeReference, blend_references, build_pan_track,
     figure_key, pan_alias, track_reference, yoke_alias,
@@ -277,6 +280,37 @@ class TestBuildPanTrack:
         figure = lambda x: 150.0 + 100.0 * math.sin(2 * math.pi * x)
         track = build_pan_track(_principal(figure), 2.0, 270.0)
         assert all(v == pytest.approx(FIGURE_TILT) for v in track.vs)
+
+
+class TestManyJumps:
+    @pytest.mark.parametrize("seed", range(40))
+    def test_the_short_list_holds_the_best_curve(self, seed, monkeypatch):
+        """A curve with more than two free jumps is ranked from a short
+        list (_promising). Without the list the same one wins."""
+        draw = random.Random(seed)
+        waves = [(draw.choice((3, 5, 7, 11)), draw.uniform(0, 6.3),
+                  draw.uniform(10, 60)) for _ in range(6)]
+
+        def principal(x):
+            a, b = (sum(high * math.sin(2 * math.pi * x * k + at)
+                        for k, at, high in part)
+                    for part in (waves[:3], waves[3:]))
+            if seed % 2:                # through the axis itself
+                a, b = round(a / 15) * 15, round(b / 15) * 15
+            return (math.degrees(math.atan2(b, a)) if a or b else 0.0,
+                    -math.hypot(a, b))
+        cycles, asked = (0.6, 1.0, 2.3)[seed % 3], []
+        short = pan_track._promising
+
+        def everything(options, *rest):
+            asked.append(short(options, *rest))
+            return dict.fromkeys(itertools.product(
+                *(range(len(o)) for o in options)), range(-4, 5))
+        found = build_pan_track(principal, cycles, 270.0)
+        monkeypatch.setattr(pan_track, "_promising", everything)
+        assert build_pan_track(principal, cycles, 270.0) == found
+        if asked:
+            assert sum(map(len, asked[0].values())) < 200
 
 
 class TestPanTrackCache:

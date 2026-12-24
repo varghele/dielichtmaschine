@@ -50,6 +50,8 @@ import itertools
 import math
 from typing import Callable, Dict, NamedTuple, Optional, Tuple
 
+import numpy as np
+
 #: Samples per cycle before refinement.
 TRACK_SAMPLES = 32
 #: A sample interval whose pan moves more than this (degrees) is
@@ -166,6 +168,43 @@ def _refined_samples(principal_at: Callable[[float], Tuple[float, float]],
     return out
 
 
+def _promising(options, segments, first: float, last: float, cyclic: bool,
+               half_range: float) -> dict:
+    """{choice: its ks} that build_pan_track has to rank: all that share the
+    best of its first three criteria (net turns, travel outside the yoke, half
+    turns kept). With seven jumps it would have 19683 to go through. The
+    same operations as there, so the same numbers to the last bit.
+    ``first``, ``last``: the ends of the curve."""
+    counts = [len(o) for o in options]
+    choices = np.indices(counts).reshape(len(counts), -1).T
+    turns = np.zeros((len(choices), len(options) + 1))
+    halves = np.zeros(len(choices), int)
+    for n, opts in enumerate(options):
+        turns[:, n + 1] = np.array([o for o, _ in opts])[choices[:, n]]
+        halves += np.array([h for _, h in opts], int)[choices[:, n]]
+    offsets = np.cumsum(turns, axis=1)      # multiples of 180: exact
+    lows, highs = np.array(segments).T
+    lo = (lows + offsets).min(axis=1)
+    hi = (highs + offsets).max(axis=1)
+    keep = np.arange(len(choices))
+    if cyclic:
+        net = np.abs(np.rint((last + offsets[:, -1] - first) / 180.0))
+        keep = np.flatnonzero(net == net.min())
+    shifts = 180.0 * np.arange(-4, 5)
+    outside = (np.maximum(0.0, -half_range - (lo[keep, None] + shifts))
+               + np.maximum(0.0, hi[keep, None] + shifts - half_range))
+    least = round(float(outside.min()), 6)
+    near, which = np.nonzero(outside <= outside.min() + 2e-6)
+    same = np.array([round(v, 6) == least
+                     for v in outside[near, which].tolist()])
+    near, which = keep[near[same]], which[same]
+    best = halves[near] == halves[near].min()
+    found = {}
+    for number, k in zip(near[best].tolist(), which[best].tolist()):
+        found.setdefault(tuple(choices[number].tolist()), []).append(k - 4)
+    return found
+
+
 def build_pan_track(principal_at: Callable[[float], Tuple[float, float]],
                     total_cycles: float, half_range: float,
                     samples: int = TRACK_SAMPLES) -> PanTrack:
@@ -237,7 +276,13 @@ def build_pan_track(principal_at: Callable[[float], Tuple[float, float]],
     end_seg = bisect.bisect_right(cuts, end_i) - 1
     end_base = base[end_i]
     best = None
-    for choice in itertools.product(*(range(len(o)) for o in options)):
+    if len(free) > 2:
+        tries = _promising(options, segments, base[0], base[-1], cyclic,
+                           half_range)
+    else:
+        tries = dict.fromkeys(itertools.product(
+            *(range(len(o)) for o in options)), range(-4, 5))
+    for choice, ks in tries.items():
         offsets = [0.0]
         halves = 0
         for opts, c in zip(options, choice):
@@ -249,7 +294,7 @@ def build_pan_track(principal_at: Callable[[float], Tuple[float, float]],
         mid = (lo + hi) / 2.0
         net_turns = (abs(round((base[-1] + offsets[-1] - base[0]) / 180.0))
                      if cyclic else 0)
-        for k in range(-4, 5):
+        for k in ks:
             shift = 180.0 * k
             outside = (max(0.0, -half_range - (lo + shift))
                        + max(0.0, hi + shift - half_range))
