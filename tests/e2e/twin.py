@@ -18,7 +18,8 @@ from PyQt6.QtWidgets import (
 from audio.realtime_spectral import LiveFeatureFrame
 from config.models import (
     PauseLook, Riff, RiffColourBlock, RiffDimmerBlock, RiffMovementBlock,
-    SavedLook, Scene, Setlist, SetlistEntry, SongTrigger, Spot, StageElement, StageLayer)
+    SavedLook, Scene, Setlist, SetlistEntry, SongTrigger, Spot,
+    StageElement, StageLayer)
 from demos.generate_large_rig import build_large_show
 from scripts.frame_referee_cases import CONTENT
 from tests.e2e.conftest import TAB_FIXTURES, TAB_SHOWS, TAB_STAGE, goto_tab

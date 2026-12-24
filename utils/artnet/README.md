@@ -94,8 +94,8 @@ light.
 - Auto mode and the pre-flight are calculated in the window. The loop moves
   over for them and back afterwards (`_place`).
 - A process that ended or hangs for 5 s is replaced. More than 3 times in a
-  minute, or when none can be started: the window sends by itself. When the window dies, the process sends
-  one dark frame and ends.
+  minute, or when none can be started: the window sends by itself. When the
+  window dies, the process sends one dark frame and ends.
 - It loads no window and no OpenGL (tested): memory counts on a small computer.
 - `LM_ARTNET_LOOPBACK_ONLY=1` lets it send to 127.x only (tests).
 
