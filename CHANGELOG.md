@@ -329,6 +329,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **QLC+ export with ten or more universes.** They were written in the order
+  1, 10, 2. QLC+ 4 then lost the outputs of universes 2 to 9 and QLC+ 5
+  opened the file without its shows. Exports with fewer universes are
+  unchanged.
 - **The pinned row of the Live tab names the right song.** In SHOW mode it
   always named the first song of the project, now the one PLAY starts.
 - **Moving heads aim in the QLC+ export exactly where the app aims them.**
