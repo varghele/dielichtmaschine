@@ -36,18 +36,28 @@ frames are late: the next blocks do not get ready between two frames (cause as
 found when it was built, see "The new calculation").
 
 The real program with a song and the 3D view, 20 universes, OpenGL in software,
-on a Ryzen 7 that others kept completely busy (load 50 to 100 on 16 threads, so
-all of this is too bad): packets a second (44 is all) / the worst gap in ms.
+Ryzen 7 9800X3D tied to 2 or 4 cores, six runs each while others used 8 to 100
+percent of the computer. Packets a second (44 is all), lowest to highest run, and
+the worst gap of all runs in ms:
 
-| | all cores | 4 cores | 2 cores |
-|---|---|---|---|
-| classic, old 3D | 31 / 138 | 19 / 163 | 17 / 138 |
-| new, old 3D | 44 / 55 | 43 / 79 | 43 / 54 |
-| new, new 3D | 44 / 38 | 44 / 54 | 43 / 52 |
-| new + process, old 3D | 44 / 30 | 44 / 48 | 44 / 49 |
-| new + process, new 3D | 44 / 27 | 44 / 55 | 44 / 52 |
+| | 2 cores | 4 cores |
+|---|---|---|
+| classic, old 3D | 15 to 33, 262 | 17 to 26, 191 |
+| classic, new 3D | 13 to 37, 200 | 13 to 42, 161 |
+| **new, old 3D (as it is set now)** | **14 to 43, 299** | **16 to 44, 170** |
+| new, new 3D | 43 to 44, 65 | 43 to 44, 56 |
+| new + process, old 3D | 44, 49 | 44, 48 |
+| new + process, new 3D | 44, 78 | 44, 55 |
 
-One 3D picture took 200 to 350 ms the old way and 17 to 33 ms the new way.
+**So the new calculation alone is not enough while the 3D view is open.** In 5 of
+12 runs it sent only 14 to 27 packets a second, among them all three that began
+on a quiet computer (8 to 15 percent). The calculation took 2 ms in the
+median, but the longest frames lasted as long as a picture, so the output most
+likely waits for the picture. The faster 3D view or the process each prevent it. On a graphics chip the
+pictures may be short enough anyway, that is what the NUC has to show.
+
+One 3D picture took 140 to 490 ms the old way and 11 to 43 ms the new way (with
+the new calculation).
 Export with 10 universes (cluster): 83 s before, 24 s now, memory 0.87 to
 0.34 GB, the same number of steps. The referee: 219 cases right, in the window
 and through the process.
@@ -60,13 +70,15 @@ Which of the two changes saves how much was not separated.
 
 **What is open**
 
-1. **The NUC:** `python scripts/nuc_check.py`, about five minutes on Linux or
+1. **The default:** as it is set now, the output can stutter with the 3D view open
+   (table above). The faster 3D view or the process has to become the default.
+2. **The NUC:** `python scripts/nuc_check.py`, about five minutes on Linux or
    Windows, sends only to 127.0.0.2 and writes `lichtmaschine-check.txt` to send
-   back. Then decide whether the process and the new 3D view become the default.
-2. **Windows:** nothing of this ran there. What the CI has to show stands under
+   back. Then decide which of the two.
+3. **Windows:** nothing of this ran there. What the CI has to show stands under
    "What Windows has to show".
-3. A real screen, a graphics chip and real Art-Net nodes.
-4. Late single frames from 160 universes on, and Auto mode in the process.
+4. A real screen, a graphics chip and real Art-Net nodes.
+5. Late single frames from 160 universes on, and Auto mode in the process.
 
 ## The answer (before the change)
 

@@ -118,7 +118,8 @@ wait for a decision. **Many universes: built, waits for the NUC** on branch `man
 `docs/profiling-plan.md`, target 20 universes at 44 Hz on an i3 NUC). New light
 calculation on by default; the faster 3D view and the output in its own process
 (`LM_OUTPUT_PROCESS=1`) are off until `scripts/nuc_check.py` ran on the NUC and
-the Windows CI is green. v1.6 stage
+the Windows CI is green; without either of them the output can still drop to
+14 packets a second while the 3D view is open. v1.6 stage
 refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.

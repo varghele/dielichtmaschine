@@ -314,7 +314,7 @@ Split from v1.6b on 2026-12-23: text and still pictures are done, video is a job
 - [x] **Correct output for many nodes.** Done 2026-12-24: each universe goes to its own node, the packets of a frame leave together, counters and a warning when an output broadcasts (`tests/unit/test_artnet_sender.py`)
 - [x] **The light as one table of the whole rig.** Done 2026-12-24: `utils/frame_table/`, on by default, the old way stays as the fallback. Tests: `tests/unit/test_frame_table.py`, `tests/e2e/test_same_light.py`, `scripts/frame_referee.py`
 - [x] **Faster QLC+ export.** Done 2026-12-24: the same files, 10 universes in 24 s instead of 83 s
-- [ ] **Faster 3D view as the default.** Built, off (Settings). Needs a look at a real screen and the numbers of the NUC
+- [ ] **Faster 3D view as the default.** Built, off (Settings). Without it or the process the output can still drop to 14 packets a second while the 3D view is open. Needs a look at a real screen and the numbers of the NUC
 - [ ] **Output in its own process as the default.** Built, off (`LM_OUTPUT_PROCESS=1`). Needs a green Windows CI, the NUC (`scripts/nuc_check.py`) and real nodes. Auto mode stays in the window
 - [ ] **After that, if the NUC needs it:** less memory, no late frames from 160 universes on, ArtSync, searching for nodes
 

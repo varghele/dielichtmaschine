@@ -183,7 +183,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Faster 3D view, to try out.** Settings > "Faster 3D view (trial)" draws
   equal lamps together instead of one by one, which takes much less work with
   many lamps. The picture is meant to be the same; switch to and fro to
-  compare. Off by default. Lamps it cannot draw keep the drawing they had.
+  compare. Off by default. Lamps it cannot draw keep the drawing they had. Worth
+  turning on with large rigs: at 20 universes the usual 3D view can hold up the
+  light while it is open.
 
 ### Changed
 
