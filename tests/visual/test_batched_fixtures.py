@@ -446,9 +446,12 @@ def test_an_error_of_the_card_that_does_not_raise(draw, both, ctx, caplog,
 
     def draw_wrongly(self, part):
         real_draw(self, part)
-        ctx.enable_direct(0xFFFF)       # GL_INVALID_ENUM
+        if part == "beams" and self._batches[0].beams[0].lit:
+            ctx.enable_direct(0xFFFF)       # GL_INVALID_ENUM
     monkeypatch.setattr(BatchedFixtureManager, "_draw", draw_wrongly)
     both[1].update_fixtures(rig(KINDS["spot"]))
+    draw(both[1])
+    assert both[1]._batches, "dark: the beams were not drawn yet"
     both[1].update_dmx(1, b"\xff" * 512)
     seen = np.ptp(draw_ignoring_errors(ctx, draw, both[1]))
     assert seen > 100

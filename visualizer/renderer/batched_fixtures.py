@@ -24,8 +24,8 @@ no depth), then all bodies.
 Lamps this file cannot draw (no capabilities, an unknown chassis or emitter)
 keep their own renderer, the one of ``FixtureManager``. A type that raises
 while it is built, calculated or drawn gets it too, with a line in the log.
-After each change of the rig the card is asked for errors, because a refused
-draw call does not raise.
+The first time something is drawn the card is asked for errors, because a
+refused draw call does not raise.
 
 Only what every OpenGL 3.3 driver has: values per instance are vertex
 attributes (9 of at least 16), no uniform blocks with their size limits.
@@ -397,6 +397,7 @@ class _Draw:
     count: int
     light: Optional[_Values] = None     # skipped when all of it is dark
     lit: bool = True
+    checked: bool = False               # drawn once without an error
 
 
 class _Batch:
@@ -1047,7 +1048,6 @@ class BatchedFixtureManager:
         self._changed: set = set()          # rows since the last picture
         self._drawn = 0
         self._failed: set = set()           # types that are not drawn here
-        self._check = False                 # ask the card after a change
 
     def program(self, name: str):
         if name not in self._programs:
@@ -1082,7 +1082,6 @@ class BatchedFixtureManager:
                 for key, data in self._built_from.items()):
             self._last.clear()
         self._gl_errors()                   # not ours
-        self._check = True
 
         # A batch in which nothing changed is kept: moving one lamp builds
         # only the lamps of its type again.
@@ -1306,10 +1305,12 @@ class BatchedFixtureManager:
                 self._give_up_batch(batch, error)
 
     def render(self, mvp):
-        check, self._check = self._check, False
-        if check:
-            self._gl_errors()               # not ours
         self.prepare()
+        new = [draw for batch in self._batches
+               for draw in batch.beams + batch.bodies
+               if draw.lit and not draw.checked]
+        if new:
+            self._gl_errors()               # not ours
         view = np.array(mvp.to_list(), "f4").tobytes()
         for program in self._programs.values():
             program["view_projection"].write(view)
@@ -1327,7 +1328,9 @@ class BatchedFixtureManager:
         self._draw_own(mvp, light=True)
         self._draw("bodies")
         self._draw_own(mvp, light=False)
-        if check and self._look_for_errors():
+        for draw in new:
+            draw.checked = True
+        if new and self._look_for_errors():
             self._draw_own(mvp, light=True)
             self._draw_own(mvp, light=False)
 
