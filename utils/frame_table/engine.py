@@ -70,18 +70,27 @@ class PreparedEngine:
         """All lanes as they are now (a lane added, muted, retargeted)."""
         self._shown = []
         lanes = []
-        for lane in audible_lanes(
-                self.config.songs[self.song].timeline_data.lanes):
-            fixtures = resolve_targets_unique(
-                list(lane.fixture_targets or []), self.config)
+        self._heard = self._lanes_and_targets()
+        for lane, targets in self._heard:
+            fixtures = resolve_targets_unique(targets, self.config)
             if fixtures:
                 self._shown.append(lane)
                 lanes.append(Lane(fixtures, lane.light_blocks))
         self.lanes.set_lanes(
             lanes, lambda _lane, at: self.structure.get_bpm_at_time(at))
 
+    def _lanes_and_targets(self):
+        return [(lane, list(lane.fixture_targets or []))
+                for lane in audible_lanes(
+                    self.config.songs[self.song].timeline_data.lanes)]
+
     def lane_changed(self, lane) -> None:
         """Blocks of one lane changed: only those become new pieces."""
+        heard = self._lanes_and_targets()
+        if len(heard) != len(self._heard) or any(
+                a is not b or now != before for (a, now), (b, before)
+                in zip(heard, self._heard)):
+            return self.take_lanes()    # it was more than its blocks
         number = next((n for n, one in enumerate(self._shown)
                        if one is lane), None)
         if number is None \

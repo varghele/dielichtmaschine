@@ -32,6 +32,8 @@ SCALE, LERP, SNAP = 0, 1, 2
 TYPES = tuple(SUBLANE_ATTRS)
 #: Memory for prepared states of the song, in bytes.
 PROGRAM_BYTES = 200e6
+#: This close to an edge (seconds) rounding decides which side a frame is on.
+NEAR = 1e-9
 
 
 class Lane:
@@ -67,7 +69,7 @@ class LaneSet:
         self.is_song = is_song
         self.lanes = []
         self.stacks = []                # by lane, then TYPES
-        self._pieces = {}               # (lane, block) -> (state, Piece)
+        self._pieces = {}               # (blocks, block, lamps) -> (state, Piece)
         self._layouts = {}
         self._programs = OrderedDict()
         self._tracks = {}
@@ -109,6 +111,7 @@ class LaneSet:
 
     def _stacks_of(self, number, lane, used):
         stacks = []
+        lamps = tuple(map(id, lane.fixtures))
         for attr in TYPES:
             blocks = [sub for envelope in tuple(lane.light_blocks)
                       for sub in tuple(getattr(envelope, attr, None) or ())]
@@ -118,7 +121,7 @@ class LaneSet:
             entries, pieces = [], []
             for entry in LaneSublanePlan(blocks).entries:
                 block = entry.block
-                key = id(lane.light_blocks), id(block)
+                key = id(lane.light_blocks), id(block), lamps
                 state = _state(block)
                 known = used.get(key) or self._pieces.get(key)
                 if known is None or known[0] != state \
@@ -482,10 +485,13 @@ class LaneSet:
         else:
             self._programs.move_to_end(key)
         if len(times) == 1:
+            # On an edge itself the state may count for this frame only: half
+            # of a fade can round to just under 0.5.
             at = bisect.bisect_right(self.edges, times[0])
-            self._epoch = (
-                self.edges[at - 1] if at else -np.inf,
-                self.edges[at] if at < len(self.edges) else np.inf, program)
+            low = self.edges[at - 1] + NEAR if at else -np.inf
+            high = self.edges[at] - NEAR if at < len(self.edges) else np.inf
+            self._epoch = (low, high, program) if low <= times[0] < high \
+                else None
         return program
 
     def prepare(self, until=lambda: False) -> int:
@@ -605,7 +611,7 @@ class Program:
         for stack, shown in self._layers:
             if stack.attr == "dimmer_blocks":
                 for piece, _, block in shown:
-                    if piece.kinds:
+                    if piece.kinds and piece.rows:
                         by_kind.setdefault(piece.kinds, []).append(
                             (piece, block))
         at = 1

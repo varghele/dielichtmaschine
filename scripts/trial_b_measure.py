@@ -66,8 +66,15 @@ def edits(config) -> None:
     def dragged(run):
         block = heads.light_blocks[1].dimmer_blocks[0]
         block.start_time += 0.05
+    old = list(heads.fixture_targets)
+    other = next(lane.fixture_targets for lane in lanes
+                 if lane is not heads and lane.light_blocks[1].movement_blocks
+                 and lane.fixture_targets != old)
+
+    def targets(run):
+        heads.fixture_targets = list((other, old)[run % 2])
     for name, change in (("dimmer effect", dimmer), ("aim", movement),
-                         ("dragged", dragged)):
+                         ("dragged", dragged), ("new targets", targets)):
         taken, after, usual = [], [], []
         for run in range(RUNS):
             change(run)

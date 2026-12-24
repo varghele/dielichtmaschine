@@ -190,3 +190,142 @@ def test_only_the_changed_block_is_worked_out_again(qapp):
     new = [key for key, (_, piece) in engine.lanes._pieces.items()
            if pieces[key][1] is not piece]
     assert len(new) == 1 and len(engine.lanes._pieces) == len(pieces)
+
+
+def small_show(lanes, bpm=120.0, config=None):
+    """One universe; ``lanes``: [(targets, a block with its sublanes)]."""
+    config = config or build_large_rig(1)
+    config.songs[SONG] = Song(name=SONG, parts=[
+        ShowPart("A", "#4477cc", "4/4", bpm, 16, "instant")],
+        timeline_data=TimelineData(lanes=[
+            LightLane(f"L{n}", targets, light_blocks=[block])
+            for n, (targets, block) in enumerate(lanes)]))
+    return config
+
+
+def bright(engine, config, names, at):
+    """The sum of all channels of each group."""
+    _, viewer = engine.frame(at, 1000.0 + at)
+    first = min(viewer)
+    return [sum(viewer[first + f.universe - 1][f.address - 1]
+                for f in config.groups[name].fixtures) for name in names]
+
+
+@pytest.mark.parametrize("take_over", ("take_lanes", "lane_changed", "muted"))
+def test_new_targets_light_the_new_lamps_and_leave_the_old(qapp, take_over):
+    config = small_show([])
+    old, new = list(config.groups)[1:3]
+    small_show([([old], LightBlock(
+        start_time=0, end_time=9, effect_name="",
+        dimmer_blocks=[DimmerBlock(0.0, 9.0)],
+        colour_blocks=[ColourBlock(0.0, 9.0, red=255.0)],
+        movement_blocks=[MovementBlock(0.0, 9.0)]))], config=config)
+    engine, today = PreparedEngine(config, SONG), Today(config, SONG)
+    before = engine.frame(1.0, 1001.0)
+    assert before == today.frame(1.0, 1001.0)
+    lane = config.songs[SONG].timeline_data.lanes[0]
+    lane.fixture_targets = [new]
+    if take_over == "muted":
+        lane.muted = True
+    if take_over == "take_lanes":
+        engine.take_lanes()
+    else:
+        engine.lane_changed(lane)
+    after = engine.frame(1.1, 1001.1)
+    assert after != before
+    assert after == today.frame(1.1, 1001.1)
+    assert after == PreparedEngine(config, SONG).frame(1.1, 1001.1)
+    today.close()
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_new_targets_in_a_made_up_song(qapp, seed):
+    config, draw = random_show(seed)
+    engine = PreparedEngine(config, SONG)
+    lanes = config.songs[SONG].timeline_data.lanes
+    for number in range(12):
+        at = number * 0.7
+        engine.frame(at, 1000.0 + at)
+        lane = draw.choice(lanes)
+        lane.fixture_targets = draw.sample(list(config.groups), 2)
+        engine.lane_changed(lane)
+        fresh = PreparedEngine(config, SONG, prepare=False)
+        # Colours may follow the frame before, so both play two.
+        for later in (0.02, 0.04):
+            got = engine.frame(at + later, 1000.0 + at + later)
+            expected = fresh.frame(at + later, 1000.0 + at + later)
+        assert got == expected
+
+
+@pytest.mark.parametrize("bpm", (100.0, 128.0, 140.0))
+def test_a_jump_to_the_middle_of_a_fade_and_on_from_there(qapp, bpm):
+    """Half of a fade can round to just under 0.5. That state must not stay
+    for the frames after it (gobo and wheel switch there)."""
+    beat = 60 / bpm
+    for start in (1, 2, 4):
+        for ramp in (1, 2, 4):
+            for name in ("ramp_in", "ramp_out"):
+                config = small_show([], bpm)
+                first = ColourBlock(0.0, 40 * beat, color_mode="Wheel",
+                                    color_wheel_position=200)
+                second = ColourBlock(
+                    start * beat, (start + 9) * beat, color_mode="Wheel",
+                    color_wheel_position=90, **{name: ramp * beat})
+                small_show([([group], LightBlock(
+                    start_time=0, end_time=60, effect_name="",
+                    dimmer_blocks=[DimmerBlock(0.0, 40 * beat)],
+                    colour_blocks=[first, second])) for group in
+                    config.groups], bpm, config)
+                middle = (start + ramp / 2 if name == "ramp_in"
+                          else start + 9 - ramp / 2) * beat
+                case = Case(None, [0.3 * beat] + [
+                    middle + n / 44 for n in range(8)])
+                assert difference(config, case) is None, (start, ramp, name)
+
+
+@pytest.mark.parametrize("effect", sorted(DIMMER_REGISTRY))
+@pytest.mark.parametrize("beside", ("static", None))
+def test_lamps_without_a_definition_stay_dark_and_the_rest_plays(
+        qapp, effect, beside):
+    """``beside``: what the other groups run, None for the same effect."""
+    config = build_large_rig(1)
+    *_, unknown = config.groups
+    for fixture in config.groups[unknown].fixtures:
+        fixture.model = "Not in the library"
+    small_show([([name], LightBlock(
+        start_time=0, end_time=9, effect_name="", dimmer_blocks=[DimmerBlock(
+            0.0, 9.0, effect_type=effect if name == unknown
+            else beside or effect)],
+        colour_blocks=[ColourBlock(0.0, 9.0, red=255.0)],
+        movement_blocks=[MovementBlock(0.0, 9.0, effect_type="circle")],
+        special_blocks=[SpecialBlock(0.0, 9.0, gobo_index=3)]))
+        for name in config.groups], config=config)
+    everywhere = dict.fromkeys(config.groups, "circle")
+    case = Case(None, [1.0, 1.1, 1.7, 2.3], live={
+        2: lambda _config: {"shapes": everywhere, "looks": dict.fromkeys(
+            config.groups, "wave")}})
+    assert difference(config, case) is None
+
+
+def test_two_heads_on_one_address_are_aimed_like_one(qapp):
+    """Today's output runs the yoke conversion once for each of them, so
+    the aim is wrong there. Before the conversion both are the same."""
+    config = build_large_rig(1, "heads")
+    name, group = next(iter(config.groups.items()))
+    small_show([([name], LightBlock(
+        start_time=0, end_time=9, effect_name="",
+        movement_blocks=[MovementBlock(0.0, 9.0, effect_type="static",
+                                       pan=127.5, tilt=100.0)]))],
+               config=config)
+    first, second = group.fixtures[:2]
+    alone = PreparedEngine(config, SONG).frame(1.0, 1001.0)[0]
+    second.universe, second.address = first.universe, first.address
+    second.x, second.y, second.z = first.x, first.y, first.z
+    engine, today = PreparedEngine(config, SONG), Today(config, SONG)
+    node, viewer = engine.frame(1.0, 1001.0)
+    assert viewer == today.frame(1.0, 1001.0)[1]
+    today.close()
+    lamp = engine.rig.lamps[engine.rig.lamp_of(first)]
+    for offset in (*lamp.pan_channels, *lamp.tilt_channels):
+        channel = lamp.base_address + offset
+        assert node[min(node)][channel] == alone[min(alone)][channel]
