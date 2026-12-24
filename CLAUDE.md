@@ -297,6 +297,11 @@ misreporting state, so a green suite does not mean a working surface.
   top; Live composites write `state.intensities` + `state.shapes`
   (there is no effect engine slot in production). Native output is
   ArtNet only.
+- Each universe has its own node (`arbiter.artnet_targets_from_config`,
+  `set_targets`), without an address it is broadcast. ArtNet numbers are
+  unique per node, not per project; where everything goes to one address (the
+  viewer, Auto mode's own address) ask `universe_mapping_from_config` with
+  `one_node=True`. Packets leave through `utils/artnet/fast_send.py`.
 - `get_channels_by_property` matches preset OR group, so RGB channels
   land in `color_wheel_channels` (documented in
   `tests/unit/test_dmx_masks.py`).

@@ -500,7 +500,16 @@ block, so that a gliding tempo gets cheap in B, as long as the difference cannot
 be seen. The NUC, from memory: an i3, Windows now, probably Linux later, 8 or
 16 GB of memory. D is built as well, off by default until the NUC was measured.
 
-Reported by the trials, not checked: the window grows to 5104x3452 at 20
+**Step 1 is built** (branch `build/small`, 2026-12-24). Export: 3 universes
+25.7 to 7.4 s, 10 universes 97.8 to 26 s, memory 1.52 to 0.37 GB, the same file
+(cluster, load 4 to 5). Each universe goes to its own node, one without an
+address is broadcast and named in the Universes tab. Finding 3 is repaired as
+well (`utils/artnet/fast_send.py`): beside a busy Python thread 20 universes
+with a song arrive 31 to 33 times a second instead of 5 (cluster, load 0 to 5).
+On Windows this has not run yet. ArtSync and searching for nodes stay open.
+Both faults below were real and are repaired.
+
+Reported by the trials: the window grows to 5104x3452 at 20
 universes (two lists without a scroll bar; this also made older window numbers
 too bad), and two moving heads on one address aim wrong.
 
