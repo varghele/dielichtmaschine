@@ -98,7 +98,8 @@ python scripts/install_desk_tools.py    # QLC+ 4 and 5, into ~/.cache
   Its docstring lists what is left out of the comparison.
 - `test_real_window.py` opens the real window on a virtual screen, clicks
   through the tabs, plays a song, and checks the 3D view and the DMX. Use
-  `DESK_PICTURES=<folder>` to keep its screenshots.
+  `DESK_PICTURES=<folder>` to keep its screenshots. Under `-n` the workers
+  share one run of the window, and the window sees only its own MIDI board.
 
 Everything runs in a sandbox (`sandbox.py`) with its own home folder and no
 network, so it cannot reach a rig or the settings of the user. Playback is

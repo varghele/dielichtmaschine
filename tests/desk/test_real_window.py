@@ -23,8 +23,24 @@ pytestmark = [pytest.mark.desk,
 
 
 @pytest.fixture(scope="module")
-def result(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("window")
+def result(tmp_path_factory, worker_id):
+    """What the window did. Under ``-n`` the workers share one run: six
+    windows with 3D at the same time slow each other down until they miss
+    their times."""
+    if worker_id == "master":
+        return _run_window(tmp_path_factory.mktemp("window"))
+    import fcntl
+    shared = tmp_path_factory.getbasetemp().parent
+    with open(shared / "window.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path = shared / "window.json"
+        if not path.exists():
+            path.write_text(json.dumps(
+                _run_window(tmp_path_factory.mktemp("window"))))
+        return json.loads(path.read_text())
+
+
+def _run_window(folder):
     config = Configuration.load(os.path.join(
         sandbox.REPO_ROOT, "demos", "shows", "club_band.lms"))
     for universe in config.universes.values():
