@@ -88,6 +88,23 @@ def test_auto_mode_played_with(qapp, seed):
     assert play_auto(seed) == ""
 
 
+@pytest.mark.parametrize("effect", sorted(DIMMER_REGISTRY))
+def test_every_dimmer_effect_is_in_the_table(engines, effect):
+    """One that is only in the registry would end the table for the whole
+    rig: it belongs into KERNELS of utils/frame_table/dimmers.py too."""
+    config = small_show([(first_groups(3), envelope(dimmer=[
+        DimmerBlock(0.0, 30.0, effect_type=effect, effect_speed="1/2")]))])
+    table, today = engines(config), engines(config, Today)
+    seen = set()
+    for step in range(12):
+        moment = 2.0 + step * 0.37
+        one, other = (engine.frame(moment, NOW + moment)
+                      for engine in (table, today))
+        assert alike(one, other)
+        seen.add(str(one))
+    assert len(seen) > 1 or effect == "static"
+
+
 @pytest.mark.parametrize("shape", sorted(MOVEMENT_REGISTRY))
 def test_heads_while_the_tempo_glides(qapp, shape):
     """The way round changes with the tempo: always the one of today's
