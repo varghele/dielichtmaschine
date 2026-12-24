@@ -1323,7 +1323,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.actionGotoAuto = QAction(QCoreApplication.translate("MainWindow", "Auto Mode"), self)
         self.actionGotoAuto.setShortcut("Ctrl+L")
         self.actionGotoAuto.triggered.connect(
-            lambda: self.tabWidget.setCurrentIndex(5)
+            lambda: self._go_to_tab(5)
         )
         self.addAction(self.actionGotoAuto)
 
@@ -1337,10 +1337,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.home_screen.new_from_template_requested.connect(self.new_from_template)
         self.home_screen.open_requested.connect(self.load_configuration)
         self.home_screen.recent_requested.connect(self.open_recent_config)
-        self.home_screen.go_to_screen.connect(self.tabWidget.setCurrentIndex)
+        self.home_screen.go_to_screen.connect(self._go_to_tab)
         from utils.app_settings import recent_configs
         self.home_screen.refresh(recent_configs())
         self.home_screen.refresh_checklist(self.config)
+
+    def _go_to_tab(self, index):
+        """Show a tab, from Home or the morph screen too. With the tab
+        that was open last the index does not change, and the shell would
+        not hear of it."""
+        self.tabWidget.setCurrentIndex(index)
+        self.show_pages()
 
     def _on_tab_changed(self, index):
         """Handle tab change - notify tabs of activation/deactivation."""
