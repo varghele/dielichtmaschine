@@ -60,6 +60,41 @@ def beside_a_busy_thread(kind, config, scene: str) -> list:
     return times[2:]
 
 
+def crossfade_movements(config) -> int:
+    """Pulls every movement half a second over the one before, as dragging
+    it there does. How many there are."""
+    count = 0
+    for lane in config.songs[SONG].timeline_data.lanes:
+        blocks = sorted((b for e in lane.light_blocks
+                         for b in e.movement_blocks),
+                        key=lambda b: b.start_time)
+        for before, block in zip(blocks, blocks[1:]):
+            block.start_time = before.end_time - 0.5
+            block.crossfade = True
+            count += 1
+    return count
+
+
+def all_heads_crossfade(universes: int) -> None:
+    config = build_large_show(universes, bars=16)
+    count = crossfade_movements(config)
+    lanes = config.songs[SONG].timeline_data.lanes
+    starts = sorted(b.start_time for lane in lanes for e in lane.light_blocks
+                    for b in e.movement_blocks if b.crossfade)
+    at = max(starts, key=starts.count)
+    print(f"{count} movements crossfade, {starts.count(at)} of them "
+          f"from {at:.2f} s on")
+    for name, kind in (("table", TableEngine), ("today", Today)):
+        engine = kind(config, SONG)
+        for n in range(3):
+            engine.frame(at - 0.6 + n / 44, 999.0 + n / 44)
+        for what, start in (("half a second before", at - 0.5),
+                            ("while they crossfade", at)):
+            tell(f"{name}: {what}", [spent(lambda: engine.frame(
+                start + n / 44, 1000.0 + n / 44)) for n in range(22)])
+        engine.close()
+
+
 def main() -> None:
     universes = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     config = build_large_show(universes, bars=16)
@@ -125,6 +160,8 @@ def main() -> None:
         today.rig.player.update_fixtures(force=True),
         today.frame(3.6, 1000.2))) for _ in range(5)])
     today.close()
+
+    all_heads_crossfade(universes)
 
     # The Live tab: everything on at once, then one group touched.
     groups = list(config.groups)
