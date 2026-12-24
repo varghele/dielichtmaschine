@@ -32,7 +32,7 @@ def _flag_new_overlaps(lane_widget, kinds_before):
     crossfades (plan D4); returns them as flag-only undo entries and
     repaints the lane's blocks when any was set."""
     from utils import sublane_edit
-    with TIMELINE_EDIT_LOCK:
+    with TIMELINE_EDIT_LOCK.of(lane_widget.lane):
         flags = sublane_edit.flag_changes(
             list(lane_widget.lane.light_blocks), kinds_before)
     if flags:
@@ -57,7 +57,7 @@ def add_pasted_effects(results, undo_stack) -> None:
         undo_stack.beginMacro(macro)
     for lane_widget, new_block in results:
         kinds_before = _overlap_kinds(lane_widget.lane)
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(lane_widget.lane):
             lane_widget.lane.light_blocks.append(new_block)
         lane_widget.create_light_block_widget(new_block)
         flags = _flag_new_overlaps(lane_widget, kinds_before)
@@ -612,7 +612,7 @@ class LightLaneWidget(QFrame):
 
         # Create the light block with sublane blocks (the lane list
         # changes under the edit lock: playback reads it)
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             block = self.lane.add_light_block_with_sublanes(
                 start_time=start_time,
                 end_time=end_time,
@@ -664,7 +664,8 @@ class LightLaneWidget(QFrame):
             shows_tab = self._get_shows_tab()
             if shows_tab is not None:
                 shows_tab.selection_manager.remove_block(block_widget)
-            self.lane.remove_light_block(block)
+            with TIMELINE_EDIT_LOCK.of(self.lane):
+                self.lane.remove_light_block(block)
             self.light_block_widgets.remove(block_widget)
             block_widget.deleteLater()
             self.block_edited.emit()
@@ -898,7 +899,7 @@ class LightLaneWidget(QFrame):
         kinds_before = _overlap_kinds(self.lane)
 
         # Add to lane data
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             self.lane.light_blocks.append(new_block)
 
         # Create widget for the new block
@@ -1035,7 +1036,8 @@ class LightLaneWidget(QFrame):
         else:
             # Fallback: direct manipulation without undo
             self._remove_overlapping_blocks(new_block.start_time, new_block.end_time)
-            self.lane.light_blocks.append(new_block)
+            with TIMELINE_EDIT_LOCK.of(self.lane):
+                self.lane.light_blocks.append(new_block)
             self.create_light_block_widget(new_block)
 
         # Emit block edited signal for auto-save
@@ -1109,7 +1111,8 @@ class LightLaneWidget(QFrame):
                 widget_to_remove.deleteLater()
 
             # Remove from lane data (by identity)
-            self.lane.remove_light_block(block)
+            with TIMELINE_EDIT_LOCK.of(self.lane):
+                self.lane.remove_light_block(block)
 
     def get_blocks_in_time_range(self, start_time: float, end_time: float) -> list:
         """Get block widgets that intersect with the given time range.

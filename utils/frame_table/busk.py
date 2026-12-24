@@ -35,11 +35,10 @@ RED, GREEN, BLUE, WHITE, CYAN, MAGENTA, YELLOW, DARK, WHEEL = range(9)
 
 
 class Busk:
-    """``live``: the LiveBuskLayer of today; its state, its engine and what
-    it asks are used, only not its ``render``. ``before``: the Busk of the
-    rig as it was."""
+    """``live``: the LiveBuskLayer; its state, its engine, what it asks and
+    how far its looks have run are used, only not its ``render``."""
 
-    def __init__(self, rig, live: LiveBuskLayer, before=None):
+    def __init__(self, rig, live: LiveBuskLayer):
         self.rig, self.live = rig, live
         self.lanes = LaneSet(rig, None, tracks=False, idle=False)
         self._records = []
@@ -49,8 +48,6 @@ class Busk:
         self._members = []              # of each number in the levels
         self._claims = {}
         self._look_plans = {}
-        self.look_beats = dict(before.look_beats) if before else {}
-        self.looks_at = before.looks_at if before else None
 
     # -- running effects and shapes ------------------------------------------
 
@@ -272,14 +269,7 @@ class Busk:
         """(values, claims) of the Live layer, None when nothing is on."""
         state = BuskStateSnapshot(self.live._state)
         running = self._run_engine(now)
-        last, self.looks_at = self.looks_at, now
-        beats = max(0.0, now - (now if last is None else last)) \
-            * state.bpm / 60.0
-        self.look_beats = {
-            look: self.look_beats[look]
-            + (0.0 if look in state.paused_looks else beats)
-            if look in self.look_beats else 0.0
-            for look in set(state.looks.values())}
+        self.live._run_looks(state, now)
         self._look_at_state(state)
         if not self._passes:
             return None if running is None else running[1][:2]
@@ -311,7 +301,7 @@ class Busk:
     def _beat_of(self, state):
         def beat(name):
             key = state.looks[name]
-            return self.look_beats[key] \
+            return self.live._look_beats[key] \
                 * self.live._look_of(self.rig.config, key)[1]
         return beat
 

@@ -144,6 +144,9 @@ class TestLaneListWritesHoldTheEditLock:
             def __exit__(self, *exc):
                 state["held"] = False
 
+            def of(self, lane):
+                return self
+
         class RecordingList(list):
             def append(self, item):
                 state["writes"].append(("append", state["held"]))

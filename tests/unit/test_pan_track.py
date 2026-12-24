@@ -632,6 +632,7 @@ def _play(controller, arbiter, sender, times):
     return out
 
 
+@pytest.mark.usefixtures("either_engine")
 class TestPlaybackKeepsTheAlias:
     TIMES = [i * 0.02 for i in range(400)]
 
@@ -679,6 +680,7 @@ class TestPlaybackKeepsTheAlias:
         controller, arbiter, sender, mirror = _playback(
             monkeypatch, mock_fixture_def, [_sweep()])
         wire = _play(controller, arbiter, sender, self.TIMES[:50])[-1]
+        controller._render_frames()
         solver = controller.dmx_manager.get_dmx_data(1)
         mirrored = [d for _, d in mirror.sent][-1]
         position = slice(PAN, PAN_FINE + 2)
@@ -691,7 +693,7 @@ class TestPlaybackKeepsTheAlias:
             monkeypatch, mock_fixture_def, [_sweep()])
         playing = _play(controller, arbiter, sender, [1.37])[0]
         controller.pause_playback()
-        assert controller.pan_references()
+        assert controller.pan_references() or arbiter.uses_table
         paused = _play(controller, arbiter, sender, [5.0])[0]
         assert paused == playing
 
@@ -719,6 +721,7 @@ def _tilt_degrees(data):
     return ((data[TILT] * 256 + data[TILT + 2]) / 65535.0 - 0.5) * 270.0
 
 
+@pytest.mark.usefixtures("either_engine")
 class TestPlaybackFlipsTheTilt:
     """The tilt-flip alias in real playback: a circle crossing solver
     tilt +90 degrees (DMX 213.3 at 270 degrees, the real yoke's pan axis)
@@ -765,6 +768,7 @@ class TestPlaybackFlipsTheTilt:
         assert flipped > 0
 
 
+@pytest.mark.usefixtures("either_engine")
 class TestAutoKeepsTheAlias:
     """Auto mode's movement blocks keep their alias like the
     timeline's: AutoDMXController.pan_references hands its DMXManager's
@@ -801,7 +805,7 @@ class TestAutoKeepsTheAlias:
             sender.sent.clear()
             arbiter.tick_once(i * 0.02)
             pans.append(_pan_degrees(dict(sender.sent)[0]))
-        assert controller.pan_references()
+        assert controller.pan_references() or arbiter.uses_table
         jumps = [abs(b - a) for a, b in zip(pans, pans[1:])]
         assert max(jumps) < 30.0
         assert max(pans) - min(pans) > 60.0

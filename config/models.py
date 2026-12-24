@@ -1699,19 +1699,19 @@ class Song:
         updated = 0
         if not self.timeline_data:
             return updated
-        for lane in self.timeline_data.lanes:
-            for block in lane.light_blocks:
-                for cb in block.colour_blocks:
-                    first = cb.palette_role and self.palette.get(
-                        cb.palette_role)
-                    second = cb.second_role and self.palette.get(
-                        cb.second_role)
-                    if first:
-                        cb.red, cb.green, cb.blue = (
-                            float(first[0]), float(first[1]), float(first[2]))
-                    if second:
-                        cb.second_color = [float(v) for v in second[:3]]
-                    updated += bool(first or second)
+        blocks = [cb for lane in self.timeline_data.lanes
+                  for block in lane.light_blocks for cb in block.colour_blocks]
+        # Playback reads them on its own thread.
+        with TIMELINE_EDIT_LOCK:
+            for cb in blocks:
+                first = cb.palette_role and self.palette.get(cb.palette_role)
+                second = cb.second_role and self.palette.get(cb.second_role)
+                if first:
+                    cb.red, cb.green, cb.blue = (
+                        float(first[0]), float(first[1]), float(first[2]))
+                if second:
+                    cb.second_color = [float(v) for v in second[:3]]
+                updated += bool(first or second)
         return updated
 
     def to_dict(self) -> Dict:

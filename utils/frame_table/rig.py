@@ -11,7 +11,7 @@ from utils.artnet.arbiter import (
 from utils.orientation import fixture_rotation_matrix
 from utils.timeline_sampling import (
     CHANNEL_CLASSES, DEFAULT_CLASS, LERP, SCALE, SNAP)
-from utils.yoke import fixture_yoke
+from utils import yoke
 
 from .dimmers import Sparkles
 
@@ -56,6 +56,10 @@ class Rig:
         self.sparkles = Sparkles()
         #: Counts the changes of ``look_again``.
         self.version = 0
+        #: A lamp turned into another kind: a new Rig is needed.
+        self.outdated = False
+        #: A lamp became another one: this rig is of no use any more.
+        self.outdated = False
         self._build_segments()
         self._build_masks()
         self._build_heads()
@@ -147,13 +151,14 @@ class Rig:
         self.has_track = np.zeros(count, bool)
         wire = []           # rows of the lamps the hardware pass rewrites
         self._seen = [None] * len(self.fixtures)
+        self._kinds = [self._kind_of(n) for n in range(count)]
         for n in range(len(self.fixtures)):
             self.look_again(n)
         for n, lamp in enumerate(self.lamps):
             fixture = lamp.fixture
             if not (lamp.pan_channels and lamp.tilt_channels):
                 continue
-            self.converts[n], self.flipped[n] = fixture_yoke(
+            self.converts[n], self.flipped[n] = yoke.fixture_yoke(
                 fixture.manufacturer, fixture.model, lamp.mode_name)
             self.has_track[n] = self.converts[n] \
                 and lamp.pan_range / 2.0 >= 180.0
@@ -165,9 +170,19 @@ class Rig:
               bool(self.lamps[n].fixture.invert_tilt)) for n in wire],
             bool).reshape(len(wire), 2)
 
+    def _kind_of(self, n: int):
+        """What this rig is built from and the program changes in place."""
+        fixture = self.fixtures[n]
+        return (fixture.type, bool(fixture.invert_pan),
+                bool(fixture.invert_tilt), yoke.fixture_yoke(
+                    fixture.manufacturer, fixture.model,
+                    self.lamps[n].mode_name))
+
     def look_again(self, n: int) -> bool:
         """Take over where a fixture hangs and how. True when that
         changed."""
+        if n < len(self.lamps) and self._kind_of(n) != self._kinds[n]:
+            self.outdated = True
         fixture = self.fixtures[n]
         group = primary_group(self.config, fixture)
         matrix = [group.matrix and (group.matrix.rows_from, tuple(

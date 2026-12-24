@@ -74,7 +74,7 @@ SCENES = {
     "show+look": (True, "look", False, 0, 80),
     "all": (True, "look", True, 0, 80),
 }
-PARTS = ("playback", "live", "merge", "references", "yoke", "send",
+PARTS = ("table", "playback", "live", "merge", "references", "yoke", "send",
          "mirror", "3d hook")
 
 
@@ -94,9 +94,11 @@ class LoopbackSender(ArtNetSender):
 
 class Rig:
     """The output of the app without its window: arbiter, song playback and
-    Live layer, wired as gui/gui.py and the Shows tab do."""
+    Live layer, wired as gui/gui.py and the Shows tab do. ``engine``: which
+    code makes the light (utils/artnet/light_engine.py)."""
 
-    def __init__(self, config, port=ArtNetSender.ARTNET_PORT, song=SONG):
+    def __init__(self, config, port=ArtNetSender.ARTNET_PORT, song=SONG,
+                 engine=None):
         from gui.tabs.live_tab import COLOUR_SWATCHES, LiveState
         from riffs.riff_library import RiffLibrary
         from timeline.song_structure import SongStructure
@@ -115,7 +117,8 @@ class Rig:
             {(f.manufacturer, f.model) for f in config.fixtures})
         self.sender = LoopbackSender(NODE, port)
         self.mirror = LoopbackSender("127.0.0.1", port)
-        self.arbiter = arbiter_module.OutputArbiter(config, self.sender)
+        self.arbiter = arbiter_module.OutputArbiter(config, self.sender,
+                                                    engine=engine)
         self.arbiter.set_broadcast_mirror(True, self.mirror)
 
         def manager(structure, config_override=None):
@@ -124,7 +127,7 @@ class Rig:
 
         self.state = LiveState()
         self.state.update_from_config(config.groups)    # the submasters
-        self.engine = LiveEngine(manager)
+        self.engine = LiveEngine(manager, lazy=self.arbiter.uses_table)
         riffs = self.riffs = RiffLibrary().riffs
         self.swatches = [swatch[0] for swatch in COLOUR_SWATCHES]
         self.binders = (
@@ -199,6 +202,7 @@ class Stopwatch:
         self.now = dict.fromkeys(PARTS, 0.0)
         self._undo = []
         for part, owner, name in (
+                ("table", rig.arbiter, "_table_frames"),
                 ("playback", rig.player, "render"),
                 ("live", rig.live, "render"),
                 ("merge", arbiter_module, "compose"),

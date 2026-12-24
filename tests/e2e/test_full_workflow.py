@@ -269,15 +269,13 @@ def render_at(controller, t):
     layer render + merge + dispatch). The 44 Hz loop that
     enable_output started is stopped first so frames are driven
     synchronously and deterministically; the returned buffer is the
-    playback LAYER's render (pre-merge), which is what these
-    assertions have always pinned.
+    frame the 3D view gets.
     """
     if controller.arbiter.running:
         controller.arbiter.stop(blackout=False)
     controller.start_playback()   # idempotent; needs enable_output first
     controller.current_time = t
-    controller.arbiter.tick_once(t)
-    return controller.dmx_manager.get_dmx_data(1)
+    return controller.arbiter.tick_once(t)[1]
 
 
 # ===========================================================================

@@ -1,8 +1,6 @@
 """The light of the whole rig, one frame at a time."""
 from __future__ import annotations
 
-from collections import deque
-
 import numpy as np
 
 from .heads import Wire
@@ -15,65 +13,84 @@ PLACES_PER_FRAME = 8
 
 class FrameTable:
     """For one rig: after a change of its lamps, addresses or groups make a
-    new one, with ``before`` the old one, ``prepare`` it for a moment and use
-    it from then on. The old one can go on playing meanwhile.
+    new one, ``prepare`` it for a moment, let it ``follow`` the old one and
+    use it from then on. The old one can go on playing until then.
 
     ``layers``: the layers of the arbiter from the bottom to the top (pause
-    look, song or Auto mode, Live tab), None where there is none."""
+    look, song or Auto mode, Live tab), None where there is none.
+    ``waiting``: one that has no light yet but soon may; it is only
+    prepared."""
 
-    def __init__(self, config, fixture_maps, layers=(), before=None,
+    def __init__(self, config, fixture_maps, layers=(), waiting=None,
                  universes=()):
         self.config, self.maps = config, fixture_maps
-        self.rig = Rig(config, fixture_maps, universes)
-        self.wire = Wire(self.rig)
-        self._reports = deque()
+        self._use_rig(Rig(config, fixture_maps, universes))
         self._look_at = 0
-        self._claims = {}
-        self.sources = []
-        if before is not None:
-            self.sources = [source_of(self.rig, s.of, s)
-                            for s in before.sources]
-        self.set_layers(layers or [s.of for s in self.sources])
+        self.set_layers(layers, waiting)
 
-    def set_layers(self, layers) -> None:
+    def _use_rig(self, rig) -> None:
+        self.rig, self.wire = rig, Wire(rig)
+        self.sources, self._waiting = [], []
+        self._layers = None
+
+    def set_layers(self, layers, waiting=None) -> None:
         """Those that stay keep what they have prepared."""
-        known = {id(source.of): source for source in self.sources}
-        self.sources = [
-            known.get(id(layer)) or source_of(self.rig, layer)
-            for layer in layers if layer is not None]
+        layers = [layer for layer in layers if layer is not None]
+        wanted = [*map(id, layers)], id(waiting)
+        if wanted == self._layers:
+            return
+        known = {id(source.of): source for source in self._all_sources()}
+
+        def source(layer):
+            return known.get(id(layer)) or source_of(self.rig, layer)
+        self.sources = [*map(source, layers)]
+        self._waiting = [] if waiting is None or id(waiting) in wanted[0] \
+            else [source(waiting)]
+        self._layers = wanted
+
+    def _all_sources(self):
+        return self.sources + self._waiting
+
+    def follow(self, before=None) -> None:
+        """Go on where ``before`` stopped (None: the layers' own render)."""
+        if before is not None:
+            for source in before._all_sources():
+                source.hand_over()
+        for source in self._all_sources():
+            source.take_over()
+
+    def give_back(self) -> None:
+        """The layers' own render makes the next frame."""
+        for source in self._all_sources():
+            source.give_back()
+
+    @property
+    def outdated(self) -> bool:
+        """Something changed that needs a new table."""
+        return self.rig.outdated
 
     # -- edits ---------------------------------------------------------------
 
-    # From any thread; they count from the next frame. Nothing has to be told
-    # of new, muted or moved lanes, new targets, marks, the tempo and the Live
-    # tab. What is forgotten here is found by itself after a second or so.
-
-    def blocks_changed(self, lane=None) -> None:
-        """Blocks of this lane (None: of any) were changed, moved, added or
-        removed."""
-        self._reports.append(lane)
+    # Nothing has to be told of new, muted or moved lanes, new targets, marks,
+    # the tempo and the Live tab; of blocks TIMELINE_EDIT_LOCK tells. What is
+    # forgotten is found by itself after a second or so.
 
     def stage_changed(self) -> None:
-        """Fixtures or marks are somewhere else, or hang in another way."""
+        """Fixtures or marks are somewhere else, or hang in another way. From
+        any thread, it counts from the next frame."""
         self._look_at = None
 
     def _take_reports(self) -> None:
-        lanes = {}                      # each only once
-        while self._reports:
-            lane = self._reports.popleft()
-            lanes[id(lane)] = lane
         first, count = self._look_at, len(self.rig.fixtures)
         places = range(count) if first is None else range(
             first, min(count, first + PLACES_PER_FRAME))
         self._look_at = places.stop if places.stop < count else 0
         moved = [n for n in places if self.rig.look_again(n)]
-        for source in self.sources:
+        for source in self._all_sources():
             if first is None:
                 source.stage_changed()
             if moved:
                 source.fixtures_moved(moved)
-            for lane in lanes.values():
-                source.blocks_changed(lane)
 
     # -- a frame -------------------------------------------------------------
 
@@ -105,8 +122,14 @@ class FrameTable:
             strange = {int(u) for u in frame} - set(self.rig.universes)
             if not strange:
                 raise
-            self.__init__(self.config, self.maps, before=self,
-                          universes=strange | set(self.rig.universes))
+            layers = [s.of for s in self.sources]
+            waiting = [s.of for s in self._waiting]
+            for each in self._all_sources():
+                each.hand_over()
+            self._use_rig(Rig(self.config, self.maps,
+                              strange | set(self.rig.universes)))
+            self.set_layers(layers, *waiting)
+            self.follow()
             return self.sources[number].layer(now)
 
     def _merge(self, layers, floor):
@@ -152,4 +175,4 @@ class FrameTable:
     def prepare(self, until) -> bool:
         """Work ahead while ``until()`` is False: after a frame, in the time
         that is left before the next. False: there is more to do."""
-        return all([source.prepare(until) for source in self.sources])
+        return all([source.prepare(until) for source in self._all_sources()])

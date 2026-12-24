@@ -93,7 +93,7 @@ class ShowsArtNetController(QObject):
         # Kept for introspection/back-compat (the arbiter owns it).
         self.artnet_sender = arbiter._sender
 
-        self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
+        self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps, config)
         self._local_dmx_callback = local_dmx_callback
         if self.arbiter.playback_slot_owner() in (None, SLOT_OWNER):
             self.arbiter.set_local_dmx_callback(local_dmx_callback)
@@ -132,6 +132,7 @@ class ShowsArtNetController(QObject):
         # Track fixture fingerprint to avoid redundant rebuilds
         self._last_fixture_fingerprint = rig_fingerprint(config)
 
+        self.arbiter.expect_playback_layer(self)
         logger.info("ShowsArtNet Controller initialized (arbiter layer)")
 
     # -- wiring ------------------------------------------------------------
@@ -193,7 +194,8 @@ class ShowsArtNetController(QObject):
             self.dmx_manager.clear_active_blocks()
             if self._state == _PAUSED:
                 self._last_frames = self._render_frames()
-        self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
+        self.arbiter.set_fixture_maps(self.dmx_manager.fixture_maps,
+                                      self.config)
         logger.debug(f"ShowsArtNet: Fixture mappings updated ({len(self.config.fixtures)} fixtures)")
 
     def _refresh_stage_planes(self):
@@ -330,6 +332,7 @@ class ShowsArtNetController(QObject):
             self._state = _STOPPED
             self._last_frames = {}
         self.output_enabled = False
+        self.arbiter.forget_playback_layer(self)
         # The loop first, as in disable_output.
         if self._owns_arbiter:
             self.arbiter.shutdown()
@@ -377,7 +380,7 @@ class ShowsArtNetController(QObject):
             # Block intervals are read here and again in update_dmx; the
             # timeline UI shifts them under the same lock, so a frame
             # never sees a half-applied drag (utils/timeline_edit_lock).
-            with TIMELINE_EDIT_LOCK:
+            with TIMELINE_EDIT_LOCK.reading():
                 self._process_lane_blocks(now_t)
                 self.dmx_manager.update_dmx(now_t)
 

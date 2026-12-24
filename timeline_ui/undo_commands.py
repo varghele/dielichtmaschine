@@ -87,7 +87,7 @@ class _BlockCommand(QUndoCommand):
         (playback reads it), the widgets follow outside it."""
         blocks = self.lane.light_blocks
         removed, added = [], []
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             for block in remove:
                 for i, candidate in enumerate(blocks):
                     if candidate is block:
@@ -210,7 +210,7 @@ class MoveBlockCommand(_BlockCommand):
         if self._skip_first_redo:
             self._skip_first_redo = False
             return
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             self.block.start_time = self.new_start
             self.block.end_time = self.new_end
             self._update_sublane_times(self.old_start, self.new_start)
@@ -218,7 +218,7 @@ class MoveBlockCommand(_BlockCommand):
 
     def undo(self):
         """Revert the move."""
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             self.block.start_time = self.old_start
             self.block.end_time = self.old_end
             self._update_sublane_times(self.new_start, self.old_start)
@@ -270,12 +270,12 @@ class EnvelopeEditCommand(_BlockCommand):
         if self._skip_first_redo:
             self._skip_first_redo = False
             return
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             self.after.restore(self.block)
         self._update_block_widget()
 
     def undo(self):
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             self.before.restore(self.block)
         self._update_block_widget()
 
@@ -314,14 +314,14 @@ class ResizeBlockCommand(_BlockCommand):
 
     def redo(self):
         """Apply the resize."""
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             self.block.start_time = self.new_start
             self.block.end_time = self.new_end
         self._update_block_widget()
 
     def undo(self):
         """Revert the resize."""
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             self.block.start_time = self.old_start
             self.block.end_time = self.old_end
         self._update_block_widget()
@@ -451,7 +451,7 @@ class SublaneEditCommand(_BlockCommand):
 
     def _apply(self, which: str):
         from utils.sublane_edit import apply_changes
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             apply_changes(self.changes, which)
         for widget in getattr(self._lane_widget(), "light_block_widgets", []):
             widget.update_position()
@@ -484,7 +484,7 @@ class AddSublaneBlockCommand(_BlockCommand):
             self._skip_first_redo = False
             return
         from utils.sublane_edit import apply_changes
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             blocks = getattr(self.envelope, self.attr)
             if not any(b is self.block for b in blocks):
                 blocks.append(self.block)
@@ -494,7 +494,7 @@ class AddSublaneBlockCommand(_BlockCommand):
 
     def undo(self):
         from utils.sublane_edit import apply_changes
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.of(self.lane):
             apply_changes(self.flags, "before")
             setattr(self.envelope, self.attr,
                     [b for b in getattr(self.envelope, self.attr)

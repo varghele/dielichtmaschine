@@ -1973,7 +1973,7 @@ class LightBlockWidget(QWidget):
 
             # Move entire effect (envelope + all sublane blocks) by the
             # same delta, as one step for the playback thread.
-            with TIMELINE_EDIT_LOCK:
+            with self._editing():
                 if actual_delta != 0:
                     # Move envelope
                     self.block.end_time += actual_delta
@@ -2008,7 +2008,7 @@ class LightBlockWidget(QWidget):
             if self.snap_to_grid:
                 new_time = self.timeline_widget.find_nearest_beat_time(new_time)
             stretch = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
-            with TIMELINE_EDIT_LOCK:
+            with self._editing():
                 envelope_edit.apply(self.block, state, edge, new_time, stretch)
             self._envelope_drag_stretch = stretch
             self.update_position()
@@ -2027,7 +2027,7 @@ class LightBlockWidget(QWidget):
 
                 # Don't allow shrinking below minimum duration
                 if new_start >= 0 and (self.drag_start_sublane_end - new_start) >= 0.1:
-                    with TIMELINE_EDIT_LOCK:
+                    with self._editing():
                         sublane_block.start_time = new_start
                         # Update envelope bounds
                         self.block.update_envelope_bounds()
@@ -2044,7 +2044,7 @@ class LightBlockWidget(QWidget):
 
                 # Don't allow shrinking below minimum duration
                 if (new_end - self.drag_start_sublane_start) >= 0.1:
-                    with TIMELINE_EDIT_LOCK:
+                    with self._editing():
                         sublane_block.end_time = new_end
                         # Update envelope bounds
                         self.block.update_envelope_bounds()
@@ -2068,7 +2068,7 @@ class LightBlockWidget(QWidget):
 
             # Don't allow negative start time
             if new_start >= 0:
-                with TIMELINE_EDIT_LOCK:
+                with self._editing():
                     sublane_block.start_time = new_start
                     sublane_block.end_time = new_end
                     # Update envelope bounds
@@ -2086,7 +2086,7 @@ class LightBlockWidget(QWidget):
                 t = self.timeline_widget.find_nearest_beat_time(t)
             seconds = (t - sublane_block.start_time if which == "in"
                        else sublane_block.end_time - t)
-            with TIMELINE_EDIT_LOCK:
+            with self._editing():
                 sublane_edit.set_ramp(sublane_block, which, seconds)
             self.update()
 
@@ -2142,7 +2142,8 @@ class LightBlockWidget(QWidget):
             new_intensity = max(0.0, min(255.0, new_intensity))
 
             # Update intensity
-            self.dragging_intensity_handle.intensity = new_intensity
+            with self._editing():
+                self.dragging_intensity_handle.intensity = new_intensity
 
             # Mark block as modified
             self._mark_hand_edit()
@@ -2250,7 +2251,7 @@ class LightBlockWidget(QWidget):
         # new block over an earlier one makes (plan D4) as ONE change for
         # the playback thread, then ONE undo step for all of it.
         bounds_before = (self.block.start_time, self.block.end_time)
-        with TIMELINE_EDIT_LOCK:
+        with self._editing():
             getattr(self.block, attr).append(new_block)
             self.block.update_envelope_bounds()
             flags = sublane_edit.flag_changes(envelopes, kinds_before)
@@ -2298,7 +2299,7 @@ class LightBlockWidget(QWidget):
                              - self.drag_start_pos.x())
                 dragged = (travel >= self.DRAG_COPY_THRESHOLD
                            and new_start_time != self.drag_start_time)
-                with TIMELINE_EDIT_LOCK:
+                with self._editing():
                     # Reset original block to its starting position
                     self.block.start_time = self.drag_start_time
                     self.block.end_time = self.drag_start_time + self.drag_start_duration
@@ -2399,6 +2400,10 @@ class LightBlockWidget(QWidget):
 
     # ── v1.7 sublane edit undo and the automatic crossfade flag ────────
 
+    def _editing(self):
+        """The edit lock, with the lane this block is on."""
+        return TIMELINE_EDIT_LOCK.of(getattr(self.lane_widget, "lane", None))
+
     def _undo_stack(self):
         if hasattr(self.lane_widget, "_get_undo_stack"):
             return self.lane_widget._get_undo_stack()
@@ -2424,7 +2429,7 @@ class LightBlockWidget(QWidget):
         before = self._overlap_kinds_before
         if before is None:
             return []
-        with TIMELINE_EDIT_LOCK:
+        with self._editing():
             changes = sublane_edit.flag_changes(self._lane_envelopes(), before)
         if changes:
             self._repaint_all_block_widgets()
@@ -2456,7 +2461,7 @@ class LightBlockWidget(QWidget):
             return
         envelopes = self._lane_envelopes()
         kinds_before = self._overlap_kinds_before or {}
-        with TIMELINE_EDIT_LOCK:
+        with self._editing():
             flagged = sublane_edit.flag_new_overlaps(envelopes, kinds_before)
         changes = sublane_edit.diff(before, sublane_edit.capture(envelopes))
         if not changes:
@@ -2517,7 +2522,7 @@ class LightBlockWidget(QWidget):
             return False
         envelopes = self._lane_envelopes()
         changes = []
-        with TIMELINE_EDIT_LOCK:
+        with self._editing():
             for block in targets:
                 if bool(getattr(block, "crossfade", False)) == enabled:
                     continue
@@ -2926,7 +2931,8 @@ class LightBlockWidget(QWidget):
             block_list = self.block.special_blocks
 
         if block_list and sublane_block in block_list:
-            block_list.remove(sublane_block)
+            with self._editing():
+                block_list.remove(sublane_block)
             # Clear selection if deleted block was selected
             if self.selected_sublane_block == sublane_block:
                 self.selected_sublane_block = None
@@ -3012,7 +3018,8 @@ class LightBlockWidget(QWidget):
         for sublane_type, sb in hits:
             self._delete_sublane_block(sublane_type, sb)
         # Update envelope bounds in case deletions shrank the effect.
-        self.block.update_envelope_bounds()
+        with self._editing():
+            self.block.update_envelope_bounds()
         self.update_position()
         self.update()
         self.block_edited.emit()

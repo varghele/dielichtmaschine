@@ -376,30 +376,6 @@ def test_a_moved_fixture_without_a_definition_moves_the_others_places(
 
 # -- the rare layers ---------------------------------------------------------
 
-def test_a_layer_that_fails_goes_on_by_itself_and_comes_back(
-        engines, monkeypatch, caplog):
-    [group] = first_groups(1)
-    config = lit(group)
-    engine, today = engines(config), engines(config, Today)
-    engine.frame(1.0, NOW)
-    source = engine.table.sources[0]
-    good = source._at
-    monkeypatch.setattr(source, "_at", lambda at: 1 / 0)
-
-    engine.STRICT = False
-
-    def same_light(at):
-        return engine.frame(1.0 + at, NOW + at) \
-            == today.frame(1.0 + at, NOW + at)
-    assert same_light(0.1)
-    assert source.failed and "goes on without it" in caplog.text
-    monkeypatch.setattr(source, "_at", good)
-    assert same_light(0.2)
-    assert source.failed                # not tried in every frame
-    assert same_light(0.2 + sources.RETRY_S)
-    assert not source.failed
-
-
 def test_the_other_layers_stay_fast_beside_a_rare_one(engines):
     config = make_case(1, edits=False, live=False).build()
     engine, today = engines(config), engines(config, Today)

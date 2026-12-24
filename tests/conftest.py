@@ -323,3 +323,11 @@ def _no_blocking_modals(monkeypatch):
                                 staticmethod(_blocked_static(
                                     f"{cls.__name__}.{method}()")),
                                 raising=False)
+
+
+@pytest.fixture(params=["table", "classic"])
+def either_engine(request, monkeypatch):
+    """The test runs with both calculations of the light
+    (utils/artnet/light_engine.py)."""
+    monkeypatch.setenv("LM_LIGHT_ENGINE", request.param)
+    return request.param

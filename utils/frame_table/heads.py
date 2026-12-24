@@ -230,8 +230,13 @@ class Wire:
                                                       f"{name}_channels")):
                     for column, value in zip(targets, (where, head, part)):
                         column.append(value)
-        self.where, head, part = (np.array(c, int) for c in targets)
-        self.take = head * 4 + part
+        self.where, self._head, part = (np.array(c, int) for c in targets)
+        self.take = self._head * 4 + part
+        # Heads on one address share the bytes.
+        same = {}
+        for head, where in enumerate(self.pan_claim.tolist()):
+            same.setdefault(where, []).append(head)
+        self._same = [heads for heads in same.values() if len(heads) > 1]
 
     def apply(self, frame, references, known):
         """``frame`` (uint8) with the bytes the lamps get. ``references``
@@ -255,8 +260,17 @@ class Wire:
         sent = np.where(self.rig.inverted, 65535 - sent, sent)
         parts = np.stack([sent[:, 0] >> 8, sent[:, 0] & 255,
                           sent[:, 1] >> 8, sent[:, 1] & 255], axis=1)
-        out = frame.copy()
-        out[self.where] = parts.reshape(-1)[self.take]
+        out, where, take = frame.copy(), self.where, self.take
+        if self._same:
+            # One of them counts: the last that a movement drives.
+            counts = np.ones(len(known), bool)
+            for heads in self._same:
+                driven = [h for h in heads if known[h]]
+                counts[heads] = False
+                counts[driven[-1] if driven else heads[0]] = True
+            counts = counts[self._head]
+            where, take = where[counts], take[counts]
+        out[where] = parts.reshape(-1)[take]
         return out
 
 

@@ -21,20 +21,25 @@ A frame is `{config_universe_id: (values512, mask512)}` - the mask is
 the claim mask from DMXManager.get_frame (1 = deliberately driven,
 a written 0 is a claim to zero). Unclaimed channels fall through.
 
-The loop runs at the ArtNet ceiling (44 Hz) and PULLS: each tick
-calls every active layer's `render(now)` under the arbiter lock, so a
-layer that raises only loses its own frame. Sends are forced past the
+The loop runs at the ArtNet ceiling (44 Hz) and PULLS: each tick asks
+the table of the whole rig for the frame (light_engine.py,
+utils/frame_table), which reads the state of the layers. Without one
+("classic") it calls every active layer's `render(now)` and merges the
+frames; a layer that raises then only loses its own frame. Both under
+the arbiter lock, both the same light. Sends are forced past the
 sender's own rate limit - the loop is the rate limiter.
 """
 
 import logging
 import threading
 import time
+from contextlib import nullcontext
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from utils import user_warnings
 
 from .dmx_manager import channel_map_of
+from .light_engine import TABLE, TableEngine, light_engine, short_turns
 from .sender import ArtNetSender
 
 logger = logging.getLogger(__name__)
@@ -426,7 +431,8 @@ class OutputArbiter:
 
     def __init__(self, config=None, sender: Optional[ArtNetSender] = None,
                  target_ip: str = BROADCAST_IP,
-                 tick_hz: int = TICK_HZ):
+                 tick_hz: int = TICK_HZ, engine: Optional[str] = None):
+        """``engine``: light_engine.TABLE or CLASSIC, None = the user's."""
         self._lock = threading.RLock()
         self._sender = sender if sender is not None \
             else ArtNetSender(target_ip=target_ip)
@@ -449,6 +455,12 @@ class OutputArbiter:
         self._playback_owner: Optional[str] = None
         self._live_layer = None
         self._pause_look_layer = None
+        # A producer that is ready to take the playback slot.
+        self._next_playback_layer = None
+
+        self._config = config
+        self._engine = TableEngine(self._layers) \
+            if (engine or light_engine()) == TABLE else None
 
         # Optional broadcast mirror (Auto mode's visualizer path,
         # generalised): a second sender that repeats every frame to
@@ -487,13 +499,38 @@ class OutputArbiter:
 
     # -- configuration ---------------------------------------------------
 
-    def set_fixture_maps(self, fixture_maps) -> None:
+    @property
+    def uses_table(self) -> bool:
+        """Whether utils/frame_table calculates the light."""
+        return self._engine is not None
+
+    def _layers(self):
+        """For the table: the layers bottom up, and who may play next."""
+        return ((self._pause_look_layer, self._playback_layer,
+                 self._live_layer), self._next_playback_layer)
+
+    def _tell_engine(self) -> None:
+        if self._engine is not None and self._config is not None \
+                and self._fixture_maps:
+            self._engine.set_rig(self._config, self._fixture_maps,
+                                 self._universes)
+
+    def stage_changed(self) -> None:
+        """Fixtures, marks or the rows of a matrix are somewhere else (the
+        table would find out by itself, but only after a second or so)."""
+        if self._engine is not None:
+            self._engine.stage_changed()
+
+    def set_fixture_maps(self, fixture_maps, config=None) -> None:
         """Adopt the fixture channel maps (from the playback layer's
         DMXManager): rebuilds the HTP/grandmaster class masks and the
         idle floor, learns any universes the maps introduce, and
         forwards the maps to map-less layers (the Live busk layer and
-        the future pause look render through the same maps)."""
+        the future pause look render through the same maps). ``config``:
+        the project they belong to, None = as before."""
         with self._lock:
+            if config is not None:
+                self._config = config
             self._fixture_maps = dict(fixture_maps)
             self._htp_masks, self._gm_masks = \
                 build_channel_class_masks(self._fixture_maps)
@@ -507,6 +544,7 @@ class OutputArbiter:
                             self._universe_mapping[universe] = wire
             self._rebuild_floor()
             self._forward_fixture_maps()
+            self._tell_engine()
 
     def _forward_fixture_maps(self) -> None:
         for layer in (self._live_layer, self._pause_look_layer):
@@ -536,9 +574,12 @@ class OutputArbiter:
         blackout: its node would hold the last frame forever."""
         with self._lock:
             node, viewer = self._routes(), self._viewer_universes()
+            before = self._universes
             self._universe_mapping = dict(mapping)
             self._universes = {int(u) for u in mapping} | {
                 int(m.universe) for m in self._fixture_maps.values()}
+            if self._universes - before:
+                self._tell_engine()
             node -= self._routes()
             viewer -= self._viewer_universes()
         if (node or viewer) and self.running:
@@ -575,6 +616,8 @@ class OutputArbiter:
             self._universe_mapping = {}
             self._viewer_mapping = None
             self._dark = set()
+            if self._engine is not None:
+                self._engine.forget()
 
     def _route(self, universe: int) -> Optional[Tuple[str, int]]:
         """(address, ArtNet universe) ``universe`` is sent to, or None."""
@@ -698,6 +741,17 @@ class OutputArbiter:
             if layer is None:
                 self._playback_owner = None
 
+    def expect_playback_layer(self, layer) -> None:
+        """``layer`` may ask for the playback slot soon: its light is
+        prepared, so that its first frame is not late."""
+        with self._lock:
+            self._next_playback_layer = layer
+
+    def forget_playback_layer(self, layer) -> None:
+        with self._lock:
+            if self._next_playback_layer is layer:
+                self._next_playback_layer = None
+
     def acquire_playback_slot(self, layer, owner: str) -> bool:
         """Claim the EXCLUSIVE playback slot (timeline XOR auto, user
         decision 2026-07-11). Returns False when another owner holds
@@ -750,6 +804,8 @@ class OutputArbiter:
             self._loop_owners.add(owner)
             if self.running:
                 return
+            if self._engine is not None:
+                self._engine.retry()
             self._stop_event = threading.Event()
             self._thread = threading.Thread(
                 target=self._loop, args=(self._stop_event,),
@@ -813,9 +869,13 @@ class OutputArbiter:
                 logger.exception("OutputArbiter tick failed")
             # From when the frame was due: a sleep always lasts a little too
             # long. What a frame that took too long lost is not caught up.
-            now = time.perf_counter()
-            due = max(due + self._tick_interval, now)
-            time.sleep(due - now)
+            due = max(due + self._tick_interval, time.perf_counter())
+            if self._engine is not None:
+                # One step can take longer than the time given.
+                enough = due - self._tick_interval / 2
+                self._engine.prepare(lambda: stop_event.is_set()
+                                     or time.perf_counter() > enough)
+            time.sleep(max(0.0, due - time.perf_counter()))
 
     def tick_once(self, now: float) -> Dict[int, bytearray]:
         """Render, merge and send exactly one frame. Public so tests
@@ -827,43 +887,89 @@ class OutputArbiter:
               stop_event: Optional[threading.Event]) -> Dict[int, bytearray]:
         """tick_once's body. The send loop passes its run's stop event:
         a frame whose run was stopped while it rendered is not sent."""
-        with self._lock:
-            frames: List[Frame] = []
-            rendered = []
-            # Bottom-up: pause look, playback, live.
-            for layer in (self._pause_look_layer, self._playback_layer,
-                          self._live_layer):
-                if layer is None:
-                    continue
+        # Outside the lock: the first table takes a moment.
+        table = self._engine is not None \
+            and self._engine.ready(wait=stop_event is None)
+        with short_turns() if table else nullcontext():
+            with self._lock:
+                callback = self._local_dmx_callback
+                mirror = self._mirror_sender if self._mirror_enabled else None
+                frames = self._table_frames(now) if table else None
+                if frames is None:
+                    merged, references, fixture_maps = \
+                        self._classic_frame(now)
+            # Hardware gets the real-yoke conversion (utils/yoke); the mirror
+            # and local callback keep the solver-convention frame because
+            # the visualizer converts in its own renderer. So the rig and
+            # the 3D view agree. Every mover with a definition is converted.
+            if frames is not None:
+                merged, hw = frames
+            else:
+                hw = self._hardware_frame(merged, fixture_maps, references)
+            if not self._send(merged, hw, mirror, stop_event):
+                return merged       # stopped mid-render: never after blackout
+        # The local visualizer hook runs outside the send lock (a slow
+        # callback must not hold up stop()'s blackout), same stop gate.
+        if callback is not None and not (
+                stop_event is not None and stop_event.is_set()):
+            for universe in sorted(merged):
                 try:
-                    frame = layer.render(now) or {}
+                    callback(universe, bytes(merged[universe]))
                 except Exception:
-                    logger.exception("output layer render failed: %r", layer)
-                    frame = {}
-                frames.append(frame)
-                rendered.append((layer, frame))
-            floor = {} if getattr(self._playback_layer, "hides_idle_look",
-                                  False) else self._floor
-            merged = compose(self._universes, floor, frames,
-                             self._htp_masks, self._grandmaster, self._dbo,
-                             self._gm_masks, self._blackout,
-                             self._lit_masks())
-            for universe in self._dark & merged.keys():
-                merged[universe] = bytearray(512)
-            callback = self._local_dmx_callback
-            mirror = self._mirror_sender if self._mirror_enabled else None
-            fixture_maps = dict(self._fixture_maps)
-            references = merge_pan_references(rendered, fixture_maps)
+                    logger.exception("local DMX callback failed")
+        self._frames_sent += 1
+        return merged
 
-        # Hardware gets the real-yoke conversion (utils/yoke); the mirror
-        # and local callback keep the solver-convention frame because
-        # the visualizer converts in its own renderer. So the rig and
-        # the 3D view agree. Every mover with a definition is converted.
-        hw = self._hardware_frame(merged, fixture_maps, references)
+    def _table_frames(self, now: float):
+        """(merged, the same for the lamps) from the table, None: it has
+        none (under the arbiter lock)."""
+        player = self._playback_layer
+        frames = self._engine.frame(
+            now, floor=bool(self._floor) and not getattr(
+                player, "hides_idle_look", False),
+            grandmaster=self._grandmaster, dbo=self._dbo,
+            blackout=self._blackout, lit=self._lit_fixtures, dark=self._dark)
+        if frames is None or player is not None:
+            return frames
+        # Universes of the project that nobody drives and nobody mapped.
+        unused = frames[0].keys() - self._universes - self._floor.keys()
+        return tuple({u: v for u, v in frame.items() if u not in unused}
+                     for frame in frames) if unused else frames
 
+    def _classic_frame(self, now: float):
+        """(merged frame, yoke references, channel maps) by the layers' own
+        render (under the arbiter lock)."""
+        frames: List[Frame] = []
+        rendered = []
+        # Bottom-up: pause look, playback, live.
+        for layer in self._layers()[0]:
+            if layer is None:
+                continue
+            try:
+                frame = layer.render(now) or {}
+            except Exception:
+                logger.exception("output layer render failed: %r", layer)
+                frame = {}
+            frames.append(frame)
+            rendered.append((layer, frame))
+        floor = {} if getattr(self._playback_layer, "hides_idle_look",
+                              False) else self._floor
+        merged = compose(self._universes, floor, frames,
+                         self._htp_masks, self._grandmaster, self._dbo,
+                         self._gm_masks, self._blackout,
+                         self._lit_masks())
+        for universe in self._dark & merged.keys():
+            merged[universe] = bytearray(512)
+        fixture_maps = dict(self._fixture_maps)
+        return merged, merge_pan_references(rendered, fixture_maps), \
+            fixture_maps
+
+    def _send(self, merged, hw, mirror, stop_event) -> bool:
+        """One frame to the nodes and the mirror. False: the loop was
+        stopped meanwhile, nothing was sent."""
         with self._send_lock:
             if stop_event is not None and stop_event.is_set():
-                return merged   # stopped mid-render: never after blackout
+                return False
             # Read here, not above: a universe retired while this frame
             # rendered must not be lit again after its blackout.
             for universe in sorted(merged):
@@ -878,17 +984,7 @@ class OutputArbiter:
                                         force=True)
                     except Exception:
                         logger.exception("broadcast mirror send failed")
-        # The local visualizer hook runs outside the send lock (a slow
-        # callback must not hold up stop()'s blackout), same stop gate.
-        if callback is not None and not (
-                stop_event is not None and stop_event.is_set()):
-            for universe in sorted(merged):
-                try:
-                    callback(universe, bytes(merged[universe]))
-                except Exception:
-                    logger.exception("local DMX callback failed")
-        self._frames_sent += 1
-        return merged
+        return True
 
     def _hardware_frame(self, merged: Dict[int, bytearray],
                         fixture_maps: Dict,

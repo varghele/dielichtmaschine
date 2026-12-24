@@ -76,15 +76,15 @@ def test_the_same_file_every_time_and_it_loads(tmp_path):
     assert len({lane.lane_id for lane in lanes}) == len(lanes)
 
 
-@pytest.fixture
-def rig(monkeypatch):
+@pytest.fixture(params=["table", "classic"])
+def rig(monkeypatch, request):
     """Three universes whose packets are kept instead of sent."""
     sent = []
     monkeypatch.setattr(
         benchmark.LoopbackSender, "send_dmx",
         lambda self, universe, values, force=False:
         sent.append((self.target_ip, universe, bytes(values))))
-    rig = benchmark.Rig(build_large_show(3, bars=16))
+    rig = benchmark.Rig(build_large_show(3, bars=16), engine=request.param)
     rig.sent = sent
     yield rig
     rig.close()
@@ -95,7 +95,8 @@ def rig(monkeypatch):
 def test_a_scene_lights_every_universe(rig, scene, busy):
     figures = benchmark.measure_ticks(rig, scene, ticks=6)
     assert figures["ticks"] == 6
-    assert figures["parts"][busy] > 0
+    assert figures["parts"][
+        "table" if rig.arbiter.uses_table else busy] > 0
     assert 0 < figures["median"] <= figures["p95"] <= figures["worst"]
     last = {u: values for ip, u, values in rig.sent if ip == benchmark.NODE}
     assert sorted(last) == [0, 1, 2]

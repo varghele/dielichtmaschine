@@ -89,10 +89,18 @@ class LiveEngine:
     and MUST pass ``emit_safe_idle=False``; tests inject stubs. A
     fresh manager per stage() keeps the claims exactly as wide as the
     staged lanes and follows config changes naturally.
+
+    ``lazy``: the prepared table (utils/frame_table/busk.py) calculates the
+    slots and needs no managers; one is only made if ``render`` is called.
     """
 
-    def __init__(self, manager_factory: Callable) -> None:
-        self._manager_factory = manager_factory
+    def __init__(self, manager_factory: Callable, lazy: bool = False) -> None:
+        if lazy:
+            from utils.frame_table.busk import LazyManager
+            self._manager_factory = lambda *args: LazyManager(
+                lambda: manager_factory(*args))
+        else:
+            self._manager_factory = manager_factory
         self._slots: Dict[str, _Slot] = {}
         self._bpm = 120.0
 

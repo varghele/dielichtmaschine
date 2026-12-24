@@ -1,6 +1,6 @@
 """utils/frame_table for the referee (scripts/frame_referee.py):
-``--engine scripts.frame_referee_table:Table``. Wired like today's output,
-from the same arbiter, player and Live layer."""
+``--engine scripts.frame_referee_table:Table`` asks the table alone,
+``...:Program`` the output of the program with the table in it."""
 from __future__ import annotations
 
 import time
@@ -8,6 +8,7 @@ import time
 from scripts.frame_referee import Today
 from utils.frame_table.busk import LazyManager
 from utils.frame_table.table import FrameTable
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 
 
 class Table(Today):
@@ -15,9 +16,6 @@ class Table(Today):
     AHEAD_S = 0.004
     #: False: edits are not told, it has to notice them itself.
     TELL = True
-    #: False: a layer may fall back to its own render.
-    STRICT = True
-
     def __init__(self, config, song: str):
         super().__init__(config, song)
         make = self.rig.engine._manager_factory
@@ -28,9 +26,10 @@ class Table(Today):
 
     def _renew(self):
         new = FrameTable(self.rig.config, self.rig.arbiter._fixture_maps,
-                         self._layers(), before=self.table)
+                         self._layers())
         end = time.perf_counter() + self.AHEAD_S
         new.prepare(lambda: time.perf_counter() > end)
+        new.follow(self.table)
         self.table = new
 
     def _layers(self):
@@ -43,7 +42,8 @@ class Table(Today):
         if what == "rig":
             self._renew()
         elif self.TELL and what == "blocks":
-            self.table.blocks_changed(lane)
+            with TIMELINE_EDIT_LOCK.of(lane):
+                pass
         elif self.TELL and what == "stage":
             self.table.stage_changed()
 
@@ -56,19 +56,13 @@ class Table(Today):
             if arbiter.playback_slot_owner() is None:
                 rig.player.output_enabled = True
                 rig.player.start_playback()
-        layers = self._layers()
-        if [id(s.of) for s in self.table.sources] != [
-                id(layer) for layer in layers if layer is not None]:
-            self.table.set_layers(layers)
+        self.table.set_layers(self._layers())
         viewer, node = self.table.frame(
             now, floor=bool(arbiter._floor) and not getattr(
                 arbiter._playback_layer, "hides_idle_look", False),
             grandmaster=arbiter._grandmaster, dbo=arbiter._dbo,
             blackout=arbiter._blackout, lit=arbiter._lit_fixtures,
             dark=arbiter._dark)
-        failed = [s.of for s in self.table.sources if s.failed]
-        if failed and self.STRICT:
-            raise RuntimeError(f"calculated by itself: {failed}")
         found = []
         for frame in (node, viewer):
             found.append({
@@ -85,3 +79,29 @@ class Table(Today):
 
 class Silent(Table):
     TELL = False
+
+
+class Program(Today):
+    """The output as the program makes it: the table behind the arbiter, told
+    of edits the way the window does, the packets taken where they leave."""
+    ENGINE = "table"
+    AHEAD_S = 0.004
+
+    def edited(self, what, lane=None) -> None:
+        if what == "blocks":
+            with TIMELINE_EDIT_LOCK.of(lane):
+                pass
+        super().edited(what, lane)
+        if what == "stage":
+            self.rig.arbiter.stage_changed()
+
+    def frame(self, position, now):
+        found = super().frame(position, now)
+        error = self.rig.arbiter._engine.error
+        if error is not None:
+            raise RuntimeError("the table had an error") from error
+        return found
+
+    def after(self) -> None:
+        end = time.perf_counter() + self.AHEAD_S
+        self.rig.arbiter._engine.prepare(lambda: time.perf_counter() > end)

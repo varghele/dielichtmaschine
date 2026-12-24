@@ -11,9 +11,12 @@ from PyQt6.QtCore import QEvent
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from tests.e2e.conftest import TAB_SHOWS, TAB_STRUCTURE, goto_tab
+from tests.e2e.edit_watch import every_edit_is_told  # noqa: F401 (fixture)
 from tests.e2e.test_project_file_safety import project  # noqa: F401 (fixture)
 from tests.e2e.test_shows_tab_sync import (  # noqa: F401
     add_block, lane, lanes, songs)
+
+pytestmark = pytest.mark.usefixtures("every_edit_is_told")
 
 
 @pytest.fixture(autouse=True)

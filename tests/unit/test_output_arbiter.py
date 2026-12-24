@@ -717,7 +717,8 @@ class TestHardwareYokeConversion:
                                          mock_fixture_def, config_one_mover)}
         hw, mirror = StubSender(), StubSender()
         seen = []
-        arbiter = OutputArbiter(config=config_one_mover, sender=hw)
+        arbiter = OutputArbiter(config=config_one_mover, sender=hw,
+                                engine="classic")
         arbiter.set_broadcast_mirror(True, sender=mirror)
         arbiter.set_local_dmx_callback(lambda u, d: seen.append((u, d)))
         arbiter.set_fixture_maps(maps)

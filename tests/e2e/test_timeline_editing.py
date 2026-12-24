@@ -13,12 +13,15 @@ from PyQt6.QtWidgets import QApplication
 from config.models import (ColourBlock, DimmerBlock, FixtureGroup,
                            FixtureMode, MovementBlock, Riff, SpecialBlock)
 from tests.e2e.conftest import TAB_SHOWS, goto_tab
+from tests.e2e.edit_watch import every_edit_is_told  # noqa: F401 (fixture)
 from tests.e2e.test_output_follows_rig import head, par
 from tests.e2e.test_project_file_safety import project  # noqa: F401 (fixture)
 from tests.e2e.test_shows_tab_sync import songs  # noqa: F401 (fixture)
 from tests.e2e.test_timeline_undo_e2e import (  # noqa: F401 (fixtures)
     in_sync, slot_errors, tab)
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 
+pytestmark = pytest.mark.usefixtures("every_edit_is_told")
 LEFT = Qt.MouseButton.LeftButton
 SHIFT = Qt.KeyboardModifier.ShiftModifier
 PLAIN = Qt.KeyboardModifier.NoModifier
@@ -49,11 +52,12 @@ def effect(songs, tab):  # noqa: F811
     to 5 s on every sublane."""
     (widget,) = tab.lane_widgets[0].light_block_widgets
     block = widget.block
-    block.start_time, block.end_time = 2.0, 6.0
-    block.dimmer_blocks = [DimmerBlock(3.0, 5.0)]
-    block.colour_blocks = [ColourBlock(3.0, 5.0)]
-    block.movement_blocks = [MovementBlock(3.0, 5.0)]
-    block.special_blocks = [SpecialBlock(3.0, 5.0)]
+    with TIMELINE_EDIT_LOCK:
+        block.start_time, block.end_time = 2.0, 6.0
+        block.dimmer_blocks = [DimmerBlock(3.0, 5.0)]
+        block.colour_blocks = [ColourBlock(3.0, 5.0)]
+        block.movement_blocks = [MovementBlock(3.0, 5.0)]
+        block.special_blocks = [SpecialBlock(3.0, 5.0)]
     widget.update_position()
     return widget
 
@@ -99,7 +103,8 @@ class TestSnapChip:
         assert effect.block.start_time == pytest.approx(2.0 + moved)
 
     def test_trim_effect(self, effect, moved):
-        effect.block.end_time = 5.0
+        with TIMELINE_EDIT_LOCK:
+            effect.block.end_time = 5.0
         effect.update_position()
         drag(effect, QPoint(effect.width() - 2, 4), -self.DX)
         assert effect.block.end_time == pytest.approx(5.0 - moved)
@@ -192,7 +197,8 @@ class TestLaneTargets:
         lane = two_lanes.lane_widgets[0]
         (effect,) = lane.light_block_widgets
         lane.on_targets_changed(["Movers"])
-        effect.block.end_time = 6.0
+        with TIMELINE_EDIT_LOCK:
+            effect.block.end_time = 6.0
         effect.update_position()
         point = at(effect, "movement", 1.0)
         assert effect.rect().contains(point)
@@ -373,10 +379,11 @@ class TestColourDialog:
     def _edit(lane, dialogs, colour, change=lambda dialog: None):
         """Double-click ``colour``, ``change`` the dialog and press OK."""
         (effect,) = lane.light_block_widgets
-        effect.block.modified = False
-        effect.block.provenance = "morphed:e1"
-        effect.block.end_time = 4.0
-        effect.block.colour_blocks = [colour]
+        with TIMELINE_EDIT_LOCK:
+            effect.block.modified = False
+            effect.block.provenance = "morphed:e1"
+            effect.block.end_time = 4.0
+            effect.block.colour_blocks = [colour]
         effect.update_position()
 
         def ok(dialog):
@@ -489,13 +496,14 @@ class TestSaveAsRiff:
     def test_every_field_comes_back(self, songs, tab, effect, library,  # noqa: F811
                                     dialogs, message_boxes):
         time = dict(start_time=3.0, end_time=5.0)
-        effect.block.dimmer_blocks = [filled(DimmerBlock, **time)]
-        effect.block.colour_blocks = [filled(
-            ColourBlock, **time, second_color=[1.0, 2.0, 3.0])]
-        effect.block.movement_blocks = [filled(
-            MovementBlock, **time, target_spot_name="Mark 1",
-            target_plane_name="Wall", target_point=[1.0, 2.0, 3.0])]
-        effect.block.special_blocks = [filled(SpecialBlock, **time)]
+        with TIMELINE_EDIT_LOCK:
+            effect.block.dimmer_blocks = [filled(DimmerBlock, **time)]
+            effect.block.colour_blocks = [filled(
+                ColourBlock, **time, second_color=[1.0, 2.0, 3.0])]
+            effect.block.movement_blocks = [filled(
+                MovementBlock, **time, target_spot_name="Mark 1",
+                target_plane_name="Wall", target_point=[1.0, 2.0, 3.0])]
+            effect.block.special_blocks = [filled(SpecialBlock, **time)]
         self._save(effect, dialogs, message_boxes)
         library.refresh()                               # read from the file
 
@@ -563,8 +571,9 @@ class TestUntouchedFieldsOfTheBlockDialogs:
         name = type(block).__name__
         sublane = name.removesuffix("Block").lower()
         setattr(effect.block, f"{sublane}_blocks", [block])
-        effect.block.modified = False
-        effect.block.provenance = "morphed:e1"
+        with TIMELINE_EDIT_LOCK:
+            effect.block.modified = False
+            effect.block.provenance = "morphed:e1"
 
         def ok(dialog):
             change(dialog)

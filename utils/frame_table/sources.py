@@ -2,8 +2,8 @@
 and any other layer of the output (pause look, pre-flight).
 
 Each source belongs to one of the arbiter's layers and reads its state; only
-its ``render`` is replaced. When a calculation here fails, that one layer is
-calculated by its own ``render`` for a while and the others stay fast."""
+its ``render`` is replaced. An error here ends the table for now, see
+utils/artnet/light_engine.py."""
 from __future__ import annotations
 
 import logging
@@ -26,8 +26,6 @@ from .lanes import TYPES, Lane, LaneSet, blocks_of, state_of
 
 logger = logging.getLogger(__name__)
 
-#: After an error a layer is calculated by its own render for so long.
-RETRY_S = 1.0
 #: A layer that stands still is asked again after so long.
 STILL_S = 0.25
 #: The locks are held for so long when it works ahead.
@@ -51,43 +49,25 @@ class Source:
     _SETTINGS = ("_look", "_drive_state", "_rgb_step", "_special_step",
                  "_focus", "_zoom")
 
-    def __init__(self, rig, layer, before=None):
+    def __init__(self, rig, layer):
         self.rig, self.of = rig, layer
-        self._retry_at = None
         self._frame = self._references = self._layer = None
         self._asked = None
 
-    @property
-    def failed(self) -> bool:
-        """Whether its own render has to do for now."""
-        return self._retry_at is not None
-
     def layer(self, now: float) -> Optional[Layer]:
-        if self._retry_at is None or now >= self._retry_at:
-            try:
-                found = self.fast(now)
-                self._retry_at = None
-                return found
-            except Exception:
-                logger.exception("frame table: %r goes on without it",
-                                 self.of)
-                self._retry_at = now + RETRY_S
-        return self.slow(now)
-
-    def fast(self, now):
         settings = [getattr(self.of, name) for name in self._SETTINGS
                     if hasattr(self.of, name)]
         if not settings:
-            return self.slow(now)
+            return self._rendered(now)
         settings = [dict(v) if isinstance(v, dict) else
                     (v, dict(vars(v))) if hasattr(v, "__dict__") else v
                     for v in settings]
         if self._asked is None or self._asked[0] != settings \
                 or not 0 <= now - self._asked[1] < STILL_S:
-            self._asked = settings, now, self.slow(now)
+            self._asked = settings, now, self._rendered(now)
         return self._asked[2]
 
-    def slow(self, now):
+    def _rendered(self, now):
         frame = self.of.render(now) or {}
         ask = getattr(self.of, "pan_references", None)
         references = dict(ask() or {}) if ask is not None else {}
@@ -114,6 +94,19 @@ class Source:
         """Somebody told of a change on the stage."""
         self._asked = None
 
+    # Its layer keeps what goes on when another table or its own ``render``
+    # is next. From the output's thread, like ``layer``.
+
+    def hand_over(self) -> None:
+        """Leave it with the layer."""
+
+    def take_over(self) -> None:
+        """Go on from there."""
+
+    def give_back(self) -> None:
+        """Its own ``render`` makes the next frame."""
+        self.hand_over()
+
     # What only some have.
 
     def fixtures_moved(self, fixtures) -> None:
@@ -127,10 +120,9 @@ class Source:
 
 
 class SpeedLimit:
-    """DMXManager._limit_movement_speed for all heads. ``before``: that of
-    the rig as it was; its heads go on from where they are."""
+    """DMXManager._limit_movement_speed for all heads."""
 
-    def __init__(self, rig, before=None):
+    def __init__(self, rig):
         self._ranges = rig.ranges.reshape(-1)
         self._coarse, self._fine = [], []
         where, axis_of, byte = [], [], []
@@ -152,13 +144,8 @@ class SpeedLimit:
         self._before = np.full(len(self._coarse), np.nan)
         self._at = None
         #: The names of the lamps, as in DMXManager._prev_aim.
-        self._lamps = list(rig.maps)
-        if before is not None:
-            self._at = before._at
-            known = dict(zip(before._lamps, before._before.reshape(-1, 2)))
-            for n, name in enumerate(self._lamps):
-                if name in known:
-                    self._before[2 * n:2 * n + 2] = known[name]
+        self._names = [(name, axis) for name in rig.maps
+                       for axis in ("pan", "tilt")]
 
     def apply(self, values, claims, speed: float, now: float):
         """``values`` changed in place; ``now`` as update_dmx gets it."""
@@ -182,16 +169,34 @@ class SpeedLimit:
         self._before[:] = np.nan
         self._at = None
 
+    def hand_over(self, manager) -> None:
+        manager._prev_aim = {
+            name: value for name, value
+            in zip(self._names, self._before.tolist()) if value == value}
+        manager._prev_aim_time = self._at
+
+    def take_over(self, manager) -> None:
+        aims = manager._prev_aim
+        self._before = np.array([aims.get(name, np.nan)
+                                 for name in self._names], float)
+        self._at = manager._prev_aim_time
+
 
 class _Lanes(Source):
     """What the song and Auto mode have in common: a DMXManager."""
 
-    def __init__(self, rig, layer, before=None, held=False):
+    def __init__(self, rig, layer, held=False):
         super().__init__(rig, layer)
         self.manager = layer.dmx_manager
         self.lanes = LaneSet(rig, self._bpm_at, held=held)
-        self.limit = SpeedLimit(rig, before and before.limit)
+        self.limit = SpeedLimit(rig)
         self._planes = self._program = None
+
+    def hand_over(self) -> None:
+        self.limit.hand_over(self.manager)
+
+    def take_over(self) -> None:
+        self.limit.take_over(self.manager)
 
     def _bpm_at(self, at):
         return get_bpm(self.manager.song_structure, at)
@@ -226,12 +231,13 @@ class _Lanes(Source):
 
 class TimelineSource(_Lanes):
     """The song (ShowsArtNetController). Lanes, targets, mutes, marks and the
-    tempo are looked at in every frame, ``blocks_changed`` tells of the rest.
-    A few blocks are compared with what was calculated in every frame, so a
-    change nobody told of is found too, only later."""
+    tempo are looked at in every frame, TIMELINE_EDIT_LOCK tells of edited
+    blocks. A few blocks are compared with what was calculated in every frame,
+    so a change nobody told of is found too, only later."""
 
-    def __init__(self, rig, player, before=None):
-        super().__init__(rig, player, before)
+    def __init__(self, rig, player):
+        super().__init__(rig, player)
+        self._edits = TIMELINE_EDIT_LOCK.edits
         self._heard = None
         self._shown = []                # the lane of each number
         self._held = self._held_for = None
@@ -259,8 +265,28 @@ class TimelineSource(_Lanes):
             self._heard = heard
             self._running = self._all = None
         self._take_planes()
-
         self._look_at_stage()
+        self._look_at_edits()
+
+    def _look_at_edits(self) -> None:
+        before, self._edits = self._edits, TIMELINE_EDIT_LOCK.edits
+        if before == self._edits:
+            return
+        lanes = TIMELINE_EDIT_LOCK.edited_since(before)
+        if lanes is None:           # any of them: compare every block
+            for number in {n for n in self._walk_all() if n is not None}:
+                self.blocks_changed(self._shown[number])
+        else:
+            for lane in lanes:
+                self.blocks_changed(lane)
+
+    def give_back(self) -> None:
+        super().give_back()
+        player = self.of
+        with player._render_lock:
+            if player._state == "paused":
+                # Its own render only repeats the last frame it made.
+                player._last_frames = player._render_frames()
 
     def _look_at_stage(self) -> None:
         spots = {name: (s.x, s.y, s.z)
@@ -281,7 +307,7 @@ class TimelineSource(_Lanes):
         for number, shown in enumerate(self._shown):
             if lane is None or shown is lane:
                 self.lanes.update_lane(number)
-        self._running = self._all = None
+                self._running = self._all = None
 
     # -- changes nobody told of ----------------------------------------------
 
@@ -326,7 +352,7 @@ class TimelineSource(_Lanes):
 
     # -- a frame -------------------------------------------------------------
 
-    def fast(self, now):
+    def layer(self, now):
         """As ShowsArtNetController.render."""
         player = self.of
         with player._render_lock:
@@ -350,7 +376,7 @@ class TimelineSource(_Lanes):
             return self._held
 
     def _at(self, at) -> Layer:
-        with TIMELINE_EDIT_LOCK:
+        with TIMELINE_EDIT_LOCK.reading():
             self._sync()
             self._watch()
             return self._run(at)
@@ -363,7 +389,7 @@ class TimelineSource(_Lanes):
 
             def pause():
                 return time.perf_counter() > end or until()
-            with self.of._render_lock, TIMELINE_EDIT_LOCK:
+            with self.of._render_lock, TIMELINE_EDIT_LOCK.reading():
                 self._sync()
                 now = self.of.current_time
                 if (self._program is None or self._program.draw_ahead(pause)) \
@@ -378,11 +404,11 @@ class AutoSource(_Lanes):
     """Auto mode (AutoDMXController): the blocks its engine started run until
     it ends them."""
 
-    def __init__(self, rig, auto, before=None):
-        super().__init__(rig, auto, before, held=True)
+    def __init__(self, rig, auto):
+        super().__init__(rig, auto, held=True)
         self._playing = None
 
-    def fast(self, now):
+    def layer(self, now):
         auto = self.of
         if not auto._running:
             return None
@@ -422,12 +448,11 @@ class AutoSource(_Lanes):
 class LiveSource(Source):
     """The Live tab (LiveBuskLayer)."""
 
-    def __init__(self, rig, live, before=None):
+    def __init__(self, rig, live):
         super().__init__(rig, live)
-        self.busk = Busk(rig, live, before.busk if isinstance(
-            before, LiveSource) else None)
+        self.busk = Busk(rig, live)
 
-    def fast(self, now):
+    def layer(self, now):
         found = self.busk.frame(now)
         return found and Layer(*found)
 
@@ -438,8 +463,7 @@ class LiveSource(Source):
         return self.busk.prepare(until)
 
 
-def source_of(rig, layer, before=None) -> Source:
-    """``before``: the source of the same layer on the rig as it was."""
+def source_of(rig, layer) -> Source:
     if isinstance(layer, LiveBuskLayer):
         kind = LiveSource
     elif hasattr(layer, "light_lanes"):
@@ -448,4 +472,4 @@ def source_of(rig, layer, before=None) -> Source:
         kind = AutoSource
     else:
         kind = Source
-    return kind(rig, layer, before)
+    return kind(rig, layer)

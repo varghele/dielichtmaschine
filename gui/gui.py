@@ -328,7 +328,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 return DMXManager(config, definitions, structure,
                                   emit_safe_idle=False)
 
-            self._live_engine = LiveEngine(_live_manager_factory)
+            self._live_engine = LiveEngine(
+                _live_manager_factory, lazy=arbiter.uses_table)
             # Intensity FX: a per-group binder on its own slot family
             # ("intensity:<group>"), fed from LiveState.intensities -
             # each group's dimmer pattern runs under its colour riff
@@ -466,7 +467,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         try:
             from utils.artnet.dmx_manager import DMXManager
             self._output_arbiter.set_fixture_maps(
-                DMXManager.build_fixture_maps(self.config))
+                DMXManager.build_fixture_maps(self.config), self.config)
         except Exception as e:
             from utils import user_warnings
             user_warnings.warn(
@@ -507,8 +508,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self._live_movement_binder.restage()
 
     def _sync_live_shapes(self):
-        """Running Live shapes follow what moved on the stage plan."""
+        """The output and running Live shapes follow what moved on the stage
+        plan."""
         if getattr(self, "_output_arbiter", None) is not None:
+            self._output_arbiter.stage_changed()
             self._live_movement_binder.follow_stage()
 
     def _push_live_masters(self):

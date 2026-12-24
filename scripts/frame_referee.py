@@ -11,8 +11,9 @@ faster? (docs/profiling-plan.md, "How we work on it")
                         what that means for 400 universes
 
 A variant is a class like ``Today`` below, named with
-``--engine module:Class``; the prepared table of utils/frame_table is
-``scripts.frame_referee_table:Table``. A variant that changes the program itself needs no
+``--engine module:Class``; the prepared table of utils/frame_table alone is
+``scripts.frame_referee_table:Table``, the output of the program with the
+table in it ``scripts.frame_referee_table:Program``. A variant that changes the program itself needs no
 class: record in the untouched checkout, then check and score in the changed
 one with ``--against PATH``, the folder of the untouched one.
 
@@ -72,16 +73,21 @@ Universes = Dict[int, bytes]
 # -- the interface -----------------------------------------------------------
 
 class Today:
-    """The output as it is, and the interface every variant has to offer.
+    """The classic calculation, layer by layer and lamp by lamp
+    (LM_LIGHT_ENGINE=classic), and the interface every variant has to offer.
+    What the program does by itself is ``scripts.frame_referee_table:Program``.
 
     Built once for a project and a song (that may take its time). Then
     ``live`` whenever something changes on the Live tab, and ``frame`` for
     each frame, in order. One that works ahead between two frames has a
     method ``after`` for that."""
 
+    #: utils/artnet/light_engine.py
+    ENGINE = "classic"
+
     def __init__(self, config: Configuration, song: str):
         from scripts.benchmark_universes import Rig
-        self.rig = Rig(config, song=song)
+        self.rig = Rig(config, song=song, engine=self.ENGINE)
         self.rig.arbiter.start = lambda owner="": None      # no loop here
         self.rig.live._scene_provider = scenes_of(config).get
         self.now, self.song = 0.0, song

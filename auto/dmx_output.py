@@ -126,7 +126,8 @@ class AutoDMXController:
             arbiter.set_universe_mapping(self._universe_mapping)
         if self._mirror is not None:
             arbiter.set_broadcast_mirror(self._mirror)
-        arbiter.set_fixture_maps(self.dmx_manager.fixture_maps)
+        arbiter.set_fixture_maps(self.dmx_manager.fixture_maps,
+                                 self.dmx_manager.config)
         arbiter.set_local_dmx_callback(self._local_dmx_callback)
 
     def update_fixtures(self) -> None:
