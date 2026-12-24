@@ -3,13 +3,14 @@ table has to be the light of today, also for shows nobody wrote by hand."""
 
 import random
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from config.models import (
-    ColourBlock, DimmerBlock, LightBlock, LightLane, MovementBlock, ShowPart,
-    Song, SpecialBlock, Spot, TimelineData)
+    ColourBlock, Configuration, DimmerBlock, LightBlock, LightLane,
+    MovementBlock, ShowPart, Song, SpecialBlock, Spot, TimelineData)
 from demos.generate_large_rig import SONG, build_large_rig
 from effects.dimmer_effects import DIMMER_REGISTRY
 from effects.looks import LOOK_REGISTRY
@@ -18,6 +19,7 @@ from effects.spread import SPREADS
 from scripts import frame_referee as referee
 from utils.artnet.group_table.engine import TableEngine
 
+CROSSFADE = Path(__file__).parents[1] / "fixtures" / "ramps_crossfade.lms"
 SPEEDS = ("1/4", "1/2", "1", "2", "4")
 
 
@@ -25,9 +27,11 @@ def random_block(draw: random.Random, start: float, end: float) -> LightBlock:
     """One envelope with whatever fits into it."""
     envelope = LightBlock(start_time=start, end_time=end, effect_name="")
 
-    def when(fades=True):
+    def when(fades=True, crossfades=False):
         a = draw.uniform(start, (start + end) / 2)
         found = {"start_time": a, "end_time": draw.uniform(a + 0.05, end)}
+        if crossfades:
+            found["crossfade"] = draw.random() < 0.7
         if fades and draw.random() < 0.5:
             found.update(ramp_in=draw.uniform(0, 1.5),
                          ramp_out=draw.uniform(0, 1.5),
@@ -58,7 +62,7 @@ def random_block(draw: random.Random, start: float, end: float) -> LightBlock:
             {"target_spot_name": "Mark"},
             {"target_spot_name": "Gone", "target_point": [1.0, 2.0, 0.0]}))
         envelope.movement_blocks.append(MovementBlock(
-            **when(False), pan=draw.uniform(0, 255), tilt=draw.uniform(0, 255),
+            **when(False, crossfades=True), pan=draw.uniform(0, 255), tilt=draw.uniform(0, 255),
             effect_type=draw.choice([*MOVEMENT_REGISTRY, "unknown"]),
             effect_speed=draw.choice(SPEEDS),
             pan_amplitude=draw.uniform(0, 127),
@@ -108,6 +112,30 @@ def random_show(seed: int):
     return config
 
 
+def stacked_show(seed: int):
+    """Blocks of every kind that fade over each other on one lane, up to
+    three at a time, as dragging them over each other in the timeline does."""
+    draw = random.Random(500 + seed)
+    config = random_show(seed)
+    for lane in config.songs[SONG].timeline_data.lanes:
+        lane.muted = False
+        loose = [random_block(draw, 0.0, 12.0) for _ in range(8)]
+        for kind in ("dimmer_blocks", "colour_blocks", "movement_blocks"):
+            blocks = [b for e in loose for b in getattr(e, kind)][:5]
+            start = draw.uniform(0, 1)
+            for block in blocks:
+                block.start_time = start
+                block.end_time = start + draw.uniform(3.0, 5.0)
+                block.crossfade = True
+                start += draw.uniform(1.0, 2.0)
+            for envelope in loose:
+                setattr(envelope, kind, [])
+            for envelope, block in zip(loose, blocks):
+                setattr(envelope, kind, [block])
+        lane.light_blocks = loose
+    return config
+
+
 def random_touch(draw: random.Random, config) -> dict:
     from riffs.riff_library import RiffLibrary
     riffs = [r for r in RiffLibrary().riffs if r.startswith("intensity/")]
@@ -131,18 +159,22 @@ def random_touch(draw: random.Random, config) -> dict:
         "submasters": {g: draw.randint(0, 100) for g in config.groups}}
 
 
-def differences(seed: int, live: bool) -> str:
+def differences(seed: int, live: bool, show=random_show) -> str:
     """What is wrong first with the light of a random show, "" if nothing."""
     draw = random.Random(1000 + seed)
-    config = random_show(seed)
+    config = show(seed)
     positions = [None if live and n % 90 > 75 else (n / 9.0) % 13
                  for n in range(120)]
     touches = {n: random_touch(draw, config)
                for n in range(0, 120, 24)} if live else {}
-    case = referee.Case(None, positions, live={
-        n: lambda _config, t=t: t for n, t in touches.items()})
-    today = referee.Today(config, SONG)
-    table = TableEngine(config, SONG)
+    return compared(config, SONG, referee.Case(None, positions, live={
+        n: lambda _config, t=t: t for n, t in touches.items()}))
+
+
+def compared(config, song: str, case) -> str:
+    positions = case.positions
+    today = referee.Today(config, song)
+    table = TableEngine(config, song)
     assert table.fallback_reason is None
     try:
         expected = referee.play(today, case, config)
@@ -164,6 +196,28 @@ def test_a_random_song(seed):
 @pytest.mark.parametrize("seed", range(3))
 def test_a_random_song_with_the_live_tab(seed):
     assert differences(seed, live=True) == ""
+
+
+@pytest.mark.parametrize("live", (False, True))
+@pytest.mark.parametrize("seed", range(3))
+def test_blocks_that_fade_over_each_other(seed, live):
+    assert differences(seed, live, stacked_show) == ""
+
+
+def test_two_movements_that_crossfade():
+    """Every frame of a real project with the crossfade the timeline sets
+    when a movement is dragged over the one before."""
+    config = Configuration.load(str(CROSSFADE))
+    (song, first, second), *_more = [
+        (name, a, b) for name, song in config.songs.items()
+        for lane in song.timeline_data.lanes for e in lane.light_blocks
+        for a, b in zip(e.movement_blocks, e.movement_blocks[1:])
+        if b.crossfade and b.start_time < a.end_time]
+    case = referee.Case(None, [
+        n / 44 for n in range(int(44 * second.start_time) - 5,
+                              int(44 * first.end_time) + 6)])
+    assert len(case.positions) > 80
+    assert compared(config, song, case) == ""
 
 
 def _same_as_new(engine, config) -> None:
@@ -192,6 +246,25 @@ def test_a_changed_block_is_taken_over():
                 engine.block_changed(lane, *envelope.dimmer_blocks)
                 changed += 1
     assert changed and engine.frame(4.0, 1.0) != before
+    _same_as_new(engine, config)
+
+
+def test_a_crossfade_drawn_while_playing_is_taken_over():
+    config = stacked_show(1)
+    lanes = [lane for lane in config.songs[SONG].timeline_data.lanes
+             if any(e.movement_blocks for e in lane.light_blocks)]
+    blocks = {id(lane): [b for e in lane.light_blocks
+                         for b in e.movement_blocks] for lane in lanes}
+    for lane in lanes:
+        for block in blocks[id(lane)]:
+            block.crossfade = False
+    engine = TableEngine(config, SONG)
+    before = engine.frame(4.0, 1.0)
+    for lane in lanes:
+        for block in blocks[id(lane)]:
+            block.crossfade = True
+        engine.block_changed(lane, *blocks[id(lane)])
+    assert engine.frame(4.0, 1.0) != before
     _same_as_new(engine, config)
 
 

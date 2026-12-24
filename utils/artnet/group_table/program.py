@@ -13,7 +13,8 @@ from. A frame is then: the effects, the fades, and one write of all channels.
 
     [0] always 1   [1 ...] the pixel levels of the last frame
     [...] levels of the running dimmer effects   [...] faded values
-    [...] pan, pan fine, tilt, tilt fine of the running movements
+    [...] pan, pan fine, tilt, tilt fine of the running movements, then of
+          the heads whose movements fade over each other
 
 A channel is then ``factor * v[from]``, cut to a whole number.
 """
@@ -575,6 +576,44 @@ class Folds:
         v[self.first:self.first + self.count] = total
 
 
+class HeadFolds:
+    """Movements that fade over each other (DMXManager.
+    _apply_movement_layers): each head goes from the aim of the lower block to
+    that of the upper one. The results are rows of their own, after the ones
+    of the blocks."""
+
+    def __init__(self):
+        self.steps: List[list] = []
+        self.count = 0
+
+    def add(self, rows, layers) -> int:
+        """``rows``: the rows of the same heads in each block, bottom up.
+        Returns the first row of the result, counted from 0."""
+        first, count = self.count, len(rows[0])
+        for depth, (row, layer) in enumerate(zip(rows, layers)):
+            while len(self.steps) <= depth:
+                self.steps.append([])
+            self.steps[depth].append((np.arange(first, first + count), row,
+                                      np.full(count, layer)))
+        self.count += count
+        return first
+
+    def close(self) -> None:
+        self.steps = [tuple(_join(c) for c in zip(*step))
+                      for step in self.steps]
+        self.rows = _join((row for _at, row, _layer in self.steps), np.int64)
+
+    def run(self, values, weights) -> np.ndarray:
+        total = np.empty(self.count)
+        for depth, (at, row, layer) in enumerate(self.steps):
+            if depth:
+                w = weights[layer]
+                total[at] = total[at] * (1.0 - w) + values[row] * w
+            else:
+                total[at] = values[row]
+        return total
+
+
 class Epoch:
     def __init__(self, program: "Program", times: Dict[Clock, float]):
         self.program = program
@@ -611,8 +650,9 @@ class Epoch:
                             by_effect.setdefault(part.effect, []).append(
                                 (part, clock))
                 elif kind == "movement":
-                    by_shape.setdefault(parts[0].shape, []).append(
-                        (parts[0], clock))
+                    for part in parts:
+                        by_shape.setdefault(part.shape, []).append(
+                            (part, clock))
 
         # The levels, the same effects side by side.
         at = 1 + level_total
@@ -665,9 +705,10 @@ class Epoch:
         # The writes in their order.
         pixels = Folds(whole=False)
         faded = Folds(whole=True)
+        self.head_folds = HeadFolds()
         self.layers: List[tuple] = []
         channel, source, factor = [], [], []
-        head = []       # (place in these lists, rows, parts of the writes)
+        head = []       # (place in these lists, rows, pan or tilt)
         self.row_of_mover = np.full(rig.movers.count, -1, dtype=np.int64)
         later = []      # places in ``source`` that take faded values
         for lane, kind, clock, layers, parts in running:
@@ -676,15 +717,22 @@ class Epoch:
             if kind == "movement":
                 if part.count:
                     layout = lane.layout("movement")
+                    begin = row_at[id(part)]
+                    if len(layers) > 1:
+                        begin = self.rows + self.head_folds.add(
+                            [row_at[id(p)] + np.arange(p.count)
+                             for p in parts],
+                            [len(self.layers) + n
+                             for n in range(len(layers))])
+                        self.layers += [(*e[1:], clock) for e, _w in layers]
                     channel.append(layout.channel)
                     factor.append(np.ones(layout.count))
-                    head.append((len(source), row_at[id(part)] + part.row
-                                 + self.rows * layout.what))
+                    head.append((len(source), begin + part.row, layout.what))
                     source.append(None)
-                    self.row_of_mover[part.mover[part.mover >= 0]] = -1
                     known = part.referenced & (part.mover >= 0)
+                    self.row_of_mover[part.mover[part.mover >= 0]] = -1
                     self.row_of_mover[part.mover[known]] = \
-                        row_at[id(part)] + np.flatnonzero(known)
+                        begin + np.flatnonzero(known)
                 continue
             if kind == "special":
                 layout = lane.layout("special")
@@ -757,9 +805,11 @@ class Epoch:
         self.heads_at = at
         for n in later:
             source[n] = source[n] + faded_at
-        for n, part in head:
-            source[n] = part + self.heads_at
-        self.v = np.zeros(at + 4 * self.rows)
+        self.head_folds.close()
+        self.all_rows = self.rows + self.head_folds.count
+        for n, rows, what in head:
+            source[n] = self.heads_at + rows + self.all_rows * what
+        self.v = np.zeros(at + 4 * self.all_rows)
         self.v[0] = 1.0
 
         def settle(sources):
@@ -796,6 +846,12 @@ class Epoch:
         self._tempo = None
         self.referenced = np.flatnonzero(self.row_of_mover >= 0)
         self.reference_rows = self.row_of_mover[self.referenced]
+        # The rows whose tracks are read: also those of a fold's blocks.
+        self.track_rows = self.reference_rows
+        if self.head_folds.count:
+            self.track_rows = np.concatenate([
+                self.reference_rows[self.reference_rows < self.rows],
+                self.head_folds.rows])
 
     def _different(self, faded, layers, parts, sources, numbers):
         """Layers that do not write the same channels (a colour wheel set by
@@ -881,6 +937,7 @@ class Epoch:
             levels.random_stroke(line, t, float(beat[clock]), part.start,
                                  part.speed)
             v[a:b] = line[numbers["place"].astype(np.int64)]
+        weights = None
         if self.layers:
             start, end, ins, fade_in, outs, fade_out, clock = self.fades
             t = now[clock]
@@ -890,7 +947,7 @@ class Epoch:
             self.pixels.run(v, weights)
             self.faded.run(v, weights)
         if self.rows:
-            self._move(now)
+            self._move(now, weights)
         if program.level_total:
             before[:] = v[self.kept_levels]
         values = v[self.source] * self.factor
@@ -898,7 +955,7 @@ class Epoch:
         np.minimum(values, 255.0, out=values)
         self.row[self.channel] = values.astype(np.uint8)
 
-    def _move(self, now) -> None:
+    def _move(self, now, weights) -> None:
         r = self.numbers
         self.progress = progress = (now[self.row_clock] - r["start"]) \
             / r["length"]
@@ -907,7 +964,11 @@ class Epoch:
             pan[a:b], tilt[a:b] = shape(progress[a:b], self.row_cycles[a:b],
                                         some)
         pan, tilt = moves.finish(pan, tilt, r, self.planes)
-        n, at = self.rows, self.heads_at
+        self.weights = weights
+        if self.head_folds.count:
+            pan, tilt = (np.concatenate([p, self.head_folds.run(p, weights)])
+                         for p in (pan, tilt))
+        n, at = self.all_rows, self.heads_at
         for place, value in ((0, pan), (2, tilt)):
             coarse, fine = moves.split(value)
             self.v[at + place * n:at + (place + 1) * n] = coarse
@@ -917,8 +978,8 @@ class Epoch:
         """(pan, tilt) of the track of each mover, NaN without one."""
         count = len(self.row_of_mover)
         pan, tilt = np.full(count, np.nan), np.full(count, np.nan)
-        rows = self.reference_rows
-        if not len(rows):
+        rows = self.track_rows
+        if not len(self.referenced):
             return pan, tilt
         x = self.progress[rows] * self.row_cycles[rows]
         x = np.where(self.row_cyclic[rows], x % 1.0,
@@ -931,8 +992,13 @@ class Epoch:
         share = np.where(width > 0, (x - a) / np.where(width > 0, width, 1.0),
                          0.0)
         for out, track in ((pan, self.track_pan), (tilt, self.track_tilt)):
-            out[self.referenced] = track[i] + share * (track[i + 1]
-                                                       - track[i])
+            found = track[i] + share * (track[i + 1] - track[i])
+            if self.head_folds.count:
+                of_blocks = np.empty(self.rows)
+                of_blocks[rows] = found
+                found = np.concatenate([of_blocks, self.head_folds.run(
+                    of_blocks, self.weights)])[self.reference_rows]
+            out[self.referenced] = found
         return pan, tilt
 
 
