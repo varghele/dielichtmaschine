@@ -45,7 +45,7 @@ def keep_turn(sock):
             return None
     except (AttributeError, OSError):
         return None
-    known = {}      # (ip, port): sockaddr_in, None for a host name
+    known = {}      # (ip, port): sockaddr_in, None: not four numbers
 
     def send(packet: bytearray, address) -> bool:
         if address not in known:

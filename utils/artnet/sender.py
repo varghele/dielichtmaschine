@@ -4,8 +4,9 @@
 import logging
 import socket
 import struct
+import threading
 import time
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 from utils import user_warnings
 
@@ -38,6 +39,9 @@ class ArtNetSender:
     ARTNET_PROTOCOL_VERSION = 0x000e
     ARTNET_PORT = 6454
 
+    # How long a host name that was not found is left alone
+    LOOK_UP_AGAIN_S = 10.0
+
     # Rate limiting
     MAX_SEND_RATE_HZ = 44
     MIN_SEND_INTERVAL = 1.0 / MAX_SEND_RATE_HZ  # ~22.7ms
@@ -62,6 +66,10 @@ class ArtNetSender:
         self.socket.settimeout(0.1)
         self._send_now = keep_turn(self.socket)
 
+        # Address as typed in: the number to send to, None while a host
+        # name is looked up or was not found.
+        self._numbers: Dict[str, Optional[str]] = {}
+
         # (address, universe): its packet, written over for every frame.
         self._packets: Dict[Tuple[str, int], bytearray] = {}
 
@@ -69,6 +77,34 @@ class ArtNetSender:
         self.last_send_time: Dict[Tuple[str, int], float] = {}
 
         logger.info(f"ArtNet sender initialized: {target_ip}:{target_port}")
+
+    def _number(self) -> Optional[str]:
+        """``target_ip`` as four numbers. A host name, or half an address, is
+        looked up beside the send loop: that can take seconds, and all other
+        nodes would get nothing meanwhile."""
+        ip = self.target_ip
+        if ip not in self._numbers:
+            parts = ip.split(".")
+            if len(parts) == 4 and all(
+                    p.isascii() and p.isdigit() and int(p) < 256
+                    for p in parts):
+                # 002.000.000.010 is .10: the system reads 010 as octal.
+                self._numbers[ip] = ".".join(str(int(p)) for p in parts)
+            else:
+                self._numbers[ip] = None
+                threading.Thread(target=self._look_up, args=(ip,),
+                                 name="ArtNet address", daemon=True).start()
+        return self._numbers[ip]
+
+    def _look_up(self, name: str) -> None:
+        try:
+            self._numbers[name] = socket.gethostbyname(name)
+        except (OSError, UnicodeError) as error:
+            user_warnings.warn(
+                f"ArtNet address {name} not found: {error}",
+                category="output", once_key=f"artnet-address:{name}")
+            time.sleep(self.LOOK_UP_AGAIN_S)
+            self._numbers.pop(name, None)
 
     def create_dmx_packet(self, universe: int, dmx_data: bytes) -> bytearray:
         """
@@ -109,7 +145,8 @@ class ArtNetSender:
             force: If True, bypass rate limiting
 
         Returns:
-            True if packet was sent, False if rate-limited
+            True if packet was sent, False if rate-limited or without a
+            known address
         """
         current_time = time.time()
 
@@ -123,11 +160,15 @@ class ArtNetSender:
                 # Rate limited - too soon since last send
                 return False
 
+        ip = self._number()
+        if ip is None:
+            return False
+
         # Create and send packet
         packet = self.create_dmx_packet(universe, dmx_data)
 
         try:
-            address = (self.target_ip, self.target_port)
+            address = (ip, self.target_port)
             if self._send_now is None or not self._send_now(packet, address):
                 self.socket.sendto(packet, address)
             self.last_send_time[self.target_ip, universe] = current_time

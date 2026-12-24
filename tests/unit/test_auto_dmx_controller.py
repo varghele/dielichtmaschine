@@ -125,7 +125,7 @@ class TestAutoAdapter:
         assert arbiter.status()["targets"] == {1: "10.0.0.7", 2: "10.0.0.7"}
         controller.set_target_ip("")
         assert arbiter.status()["targets"] == {
-            1: "255.255.255.255", 2: "10.0.0.2"}
+            1: "10.0.0.2", 2: "10.0.0.2"}   # 1 has no address to enter
 
     def test_universe_mapping_equivalence(self, defs):
         # Pre-arbiter behaviour: default mapping 1-based -> 0-based;

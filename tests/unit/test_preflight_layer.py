@@ -284,7 +284,7 @@ class TestArbiterAttachment:
             "ip": "10.0.0.9", "universe": "1"}}
         layer.attach(arbiter)
         assert arbiter.status()["targets"] == {
-            1: "255.255.255.255", 2: "10.0.0.9"}
+            1: "10.0.0.9", 2: "10.0.0.9"}
         layer.detach()
 
     def test_attach_refused_while_a_show_plays(self, qapp,

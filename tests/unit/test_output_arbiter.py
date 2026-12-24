@@ -534,10 +534,24 @@ class TestEachUniverseToItsNode:
         config = _patched((self.A, 0), (" ", 1), None, (self.ALL, 3),
                           (self.B, 4))
         assert artnet_targets_from_config(config) == {
-            1: self.A, 4: self.ALL, 5: self.B}
-        assert broadcast_universes(config) == [2, 3, 4]
+            1: self.A, 3: self.A, 4: self.ALL, 5: self.B}
+        assert broadcast_universes(config) == [2, 4]
         assert universe_list([2, 3, 4, 7, 9, 10]) == "U2-U4, U7, U9-U10"
         assert artnet_targets_from_config(Configuration()) == {}
+
+    def test_e131_universes_stay_with_the_only_node(self):
+        """"Add universe" made E1.31 ones; they went to the node, too, and
+        broadcast may leave through another network interface."""
+        from utils.artnet.arbiter import (
+            artnet_targets_from_config, broadcast_universes)
+        config = _patched((self.A, 0), None, None)
+        assert set(artnet_targets_from_config(config).values()) == {self.A}
+        assert broadcast_universes(config) == []
+        arbiter, sender = self._arbiter(config)
+        arbiter.tick_once(0.0)
+        assert sender.got == {
+            (self.A, 0): 11, (self.A, 1): 12, (self.A, 2): 13}
+        assert broadcast_universes(_patched(None, (self.ALL, 1))) == [1, 2]
 
     def test_the_packets(self):
         arbiter, sender = self._arbiter(

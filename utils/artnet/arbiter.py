@@ -66,15 +66,21 @@ def artnet_targets_from_config(config) -> Dict[int, str]:
     """{config universe id: address} of the universes with a "Target IP" in
     the Setup tab. The others are broadcast (user decision 2026-12-23),
     which leaves through ONE network interface and does not reach a node
-    on another one."""
-    targets = {}
+    on another one. A universe set to E1.31 or DMX USB, which the app sends
+    as ArtNet too, has no address to enter: it goes to the first node, as
+    all of them did before each had its own."""
+    targets, others = {}, []
     for uid, universe in (getattr(config, "universes", None) or {}).items():
         output = getattr(universe, "output", None) or {}
         if output.get("plugin") != "ArtNet":
+            others.append(int(uid))
             continue
         ip = ((output.get("parameters") or {}).get("ip") or "").strip()
         if ip:
             targets[int(uid)] = ip
+    nodes = [uid for uid in sorted(targets) if targets[uid] != BROADCAST_IP]
+    if nodes:
+        targets.update(dict.fromkeys(others, targets[nodes[0]]))
     return targets
 
 

@@ -483,8 +483,7 @@ class TestReferenceChrome:
         tab = _make_tab(qapp, ("ArtNet", "DMX USB"))
         try:
             # ArtNet has an ip; the USB universe has no device yet.
-            assert tab.status_line.text() == "2 UNIVERSES · 1 CONFIGURED" \
-                " · U2 BROADCAST TO THE WHOLE NETWORK"
+            assert tab.status_line.text() == "2 UNIVERSES · 1 CONFIGURED"
         finally:
             tab.deleteLater()
 
@@ -518,6 +517,10 @@ class TestReferenceChrome:
             tab._on_protocol_selected("E1.31")
             tab._on_protocol_selected("ArtNet")
             assert output["parameters"]["ip"] == "10.0.0.1"
+            output["parameters"]["ip"] = "255.255.255.255"
+            tab._add_universe()     # broadcast is not taken over
+            assert tab.config.universes[3].output["parameters"]["ip"] == \
+                "10.0.0.1"
         finally:
             tab.deleteLater()
 

@@ -4,9 +4,11 @@
 import socket
 import struct
 import sys
+import threading
+import time
 import pytest
 from unittest.mock import patch, MagicMock
-from utils.artnet import fast_send
+from utils.artnet import fast_send, sender as sender_module
 from utils.artnet.sender import ArtNetSender
 
 
@@ -180,14 +182,49 @@ class TestOnTheWire:
                 b"\x05\x00\x02\x00"
             assert packet[18:] == bytes([value]) * 512
 
-    def test_an_address_that_is_none_is_reported(self):
-        sender = ArtNetSender("127.0.0.1")
-        with patch.object(sender, "socket") as slow:
-            slow.sendto.side_effect = OSError("no such host")
-            sender.target_ip = "not an address"
-            assert sender.send_dmx(0, bytes(512), force=True) is False
-            slow.sendto.assert_called_once()
-        sender.close()
+    def test_a_name_never_holds_up_the_other_nodes(self, nodes, monkeypatch):
+        """Looking it up takes seconds without a network. It is done beside
+        the send loop, once, and reported when nothing is found."""
+        asked, answer, said = [], threading.Event(), []
+
+        def look_up(name):
+            asked.append(name)
+            answer.wait(5)
+            if name == "nobody":
+                raise OSError("no such host")
+            return "127.0.0.2"
+        monkeypatch.setattr(sender_module.socket, "gethostbyname", look_up)
+        monkeypatch.setattr(sender_module.user_warnings, "warn",
+                            lambda text, **_: said.append(text))
+        first, second = nodes
+        sender = ArtNetSender("127.0.0.1", first.getsockname()[1])
+        try:
+            began = time.monotonic()
+            for ip in ("node.local", "nobody", "127.0.0.1") * 3:
+                sender.target_ip = ip
+                assert sender.send_dmx(0, bytes(512), True) == (
+                    ip == "127.0.0.1")
+            assert time.monotonic() - began < 2
+            assert len(first.recv(600)) == 530
+            answer.set()
+            sender.target_ip = "node.local"
+            while not sender.send_dmx(0, bytes(512), True):
+                assert time.monotonic() - began < 5
+                time.sleep(0.005)
+            assert len(second.recv(600)) == 530
+            while not said:
+                assert time.monotonic() - began < 5
+                time.sleep(0.005)
+            assert "nobody" in said[0]
+            assert sorted(asked) == ["nobody", "node.local"]
+        finally:
+            answer.set()
+            sender.close()
+
+    def test_zeros_in_front_do_not_make_it_octal(self, sender):
+        """The system reads 010 as 8: somebody else's address."""
+        sender.target_ip = "002.000.000.010"
+        assert sender._number() == "2.0.0.10"
 
     def test_no_system_call_after_close(self):
         sender = ArtNetSender("127.0.0.1")

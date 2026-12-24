@@ -2704,13 +2704,16 @@ class Configuration:
 
     def node_for_new_universe(self, universe_id) -> str:
         """The ArtNet address of the universe before this one ("" when no
-        universe has one): most likely the next output of the same node."""
+        universe has one): most likely the next output of the same node.
+        Broadcast only where there is no node at all."""
         nodes = {}
         for uid, universe in self.universes.items():
             output = universe.output or {}
             ip = ((output.get('parameters') or {}).get('ip') or '').strip()
             if output.get('plugin') == 'ArtNet' and ip:
                 nodes[uid] = ip
+        nodes = {uid: ip for uid, ip in nodes.items()
+                 if ip != '255.255.255.255'} or nodes
         before = [uid for uid in nodes if uid < universe_id]
         return nodes[max(before) if before else min(nodes)] if nodes else ''
 
