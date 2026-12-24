@@ -1,6 +1,6 @@
-"""The same edits in two real windows, one with the prepared table and one
-with the classic calculation: after every edit both must send the same
-light, and at once. Edits are chosen by a random generator and made the way
+"""The same edits in two real windows, one with the classic calculation and
+one with the prepared table, or with that one in the output process: after
+every edit both must send the same light, and at once. Edits are chosen by a random generator and made the way
 a user makes them (mouse, dialogs, the handlers behind the buttons)."""
 from __future__ import annotations
 
@@ -61,6 +61,15 @@ class Twin:
     def __init__(self, window, modals, engine, monkeypatch, universes=3,
                  seed=1, only=None,
                  overlaps=False):
+        if engine == "process":     # the table, in the output process
+            from utils.artnet import output_remote
+            monkeypatch.setenv("LM_OUTPUT_PROCESS", "1")
+            monkeypatch.setattr(output_remote.RemoteOutputArbiter,
+                                "OPTIONS", {"by_hand": True})
+            monkeypatch.setattr(output_remote, "SILENT_S", float("inf"))
+            engine = "table"
+        else:
+            monkeypatch.delenv("LM_OUTPUT_PROCESS", raising=False)
         monkeypatch.setenv("LM_LIGHT_ENGINE", engine)
         self.window, self.modals = window, modals
         self.rng = random.Random(seed)

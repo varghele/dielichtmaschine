@@ -2516,7 +2516,11 @@ class ShowsTab(BaseTab):
                 shared_arbiter = window.output_arbiter() \
                     if hasattr(window, "output_arbiter") else None
 
-                self.artnet_controller = ShowsArtNetController(
+                # An arbiter whose output runs in its own process has a
+                # playback of its own (utils/artnet/output_remote.py).
+                controller_class = getattr(
+                    shared_arbiter, "player_class", ShowsArtNetController)
+                self.artnet_controller = controller_class(
                     config=self.config,
                     fixture_definitions=fixture_defs,
                     song_structure=self.song_structure,
@@ -2533,6 +2537,9 @@ class ShowsTab(BaseTab):
                 # Set position callback for sample-accurate sync
                 # This allows ArtNet to get fresh audio position on each DMX update
                 self.artnet_controller.set_position_callback(self._get_current_position)
+                self.artnet_controller.exact_clock = lambda: bool(
+                    self._owns_audio()
+                    and self.simple_audio_player.is_playing())
 
                 logger.info("ArtNet controller initialized")
 

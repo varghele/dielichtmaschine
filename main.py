@@ -1,5 +1,12 @@
 import sys
 
+# The output process of the packaged program (LM_OUTPUT_PROCESS,
+# utils/artnet/output_process.py) starts here and does not come back. From
+# source it imports this file as __mp_main__, see below.
+if __name__ == '__main__':
+    import multiprocessing
+    multiprocessing.freeze_support()
+
 # Increase recursion limit for loading large YAML configuration files
 # PyYAML uses recursive descent parsing which can exceed Python's default limit (1000)
 # for deeply nested structures like timeline data with many light blocks
@@ -53,13 +60,14 @@ if len(sys.argv) > 1 and sys.argv[1] == 'morph':
     from utils.morph_cli import run_morph_cli
     sys.exit(run_morph_cli(sys.argv[2:]))
 
-from PyQt6 import QtWidgets
-from PyQt6.QtGui import QIcon
-from gui import MainWindow
+if __name__ != '__mp_main__':       # the output process has no window
+    from PyQt6 import QtWidgets
+    from PyQt6.QtGui import QIcon
+    from gui import MainWindow
 from utils.paths import get_project_root
 
 # Performance profiling - enable with --profile flag
-PROFILING_ENABLED = '--profile' in sys.argv
+PROFILING_ENABLED = '--profile' in sys.argv and __name__ != '__mp_main__'
 if PROFILING_ENABLED:
     from profiling import profile_playback
     profile_playback.install_all_patches()

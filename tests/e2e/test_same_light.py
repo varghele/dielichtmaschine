@@ -60,9 +60,24 @@ def test_a_repair_in_the_preflight_counts_at_once(
     compare(qapp, modals, monkeypatch, seed, only=["preflight"], steps=5)
 
 
-def compare(*args, only=ONLY, **more):
-    classic = light_of("classic", *args, only=only, **more)
-    table = light_of("table", *args, only=only, **more)
+#: Three searches in the output process: the song, Auto mode, timecode.
+@pytest.mark.parametrize("kind", (Twin, AutoTwin, ChaseTwin))
+@pytest.mark.parametrize("seed", range(int(FIRST), int(LAST or FIRST) + 1))
+def test_the_same_light_from_the_output_process(
+        output_in_the_window, qapp, modals, monkeypatch, seed, kind):
+    compare(qapp, modals, monkeypatch, seed, kind=kind,
+            engines=("table", "process"))
+
+
+def test_the_preflight_with_the_output_process(
+        output_in_the_window, qapp, modals, monkeypatch):
+    compare(qapp, modals, monkeypatch, 1, only=["preflight"], steps=4,
+            engines=("table", "process"))
+
+
+def compare(*args, only=ONLY, engines=("classic", "table"), **more):
+    classic, table = (light_of(engine, *args, only=only, **more)
+                      for engine in engines)
     if os.environ.get("LM_TWIN_SHOW"):
         print("\n".join(said for said, _ in table))
     assert any(any(data) for _, frames in classic for f in frames

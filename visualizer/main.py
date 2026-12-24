@@ -31,7 +31,7 @@ from utils.app_identity import APP_NAME, APP_WORDMARK, app_icon_path
 # Import visualizer modules
 from visualizer.tcp import VisualizerTCPClient
 from visualizer.artnet import ArtNetListener
-from visualizer.renderer import RenderEngine
+from visualizer.renderer.engine import RenderEngine
 from visualizer.build_mode import build_mode_buffers
 
 logger = logging.getLogger("visualizer.main")

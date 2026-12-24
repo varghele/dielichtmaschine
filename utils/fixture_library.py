@@ -478,11 +478,28 @@ _path_index: Dict[Tuple[str, str], Optional[str]] = {}
 _scanned_paths: Set[str] = set()
 _full_scan_done = False
 _definition_cache: Dict[Tuple[str, str], Optional[FixtureDefinition]] = {}
+_generation = 0
+
+
+def generation() -> int:
+    """Another number whenever the fixture files may have changed."""
+    return _generation
+
+
+def use_only(definitions: Dict[Tuple[str, str],
+                               Optional[FixtureDefinition]]) -> None:
+    """These are all definitions there are; no file is looked at. For the
+    output process, which gets them from the window."""
+    global _full_scan_done
+    invalidate_fixture_caches()
+    _definition_cache.update(definitions)
+    _full_scan_done = True
 
 
 def clear_library_cache() -> None:
     """Drop all discovery and parse caches (after fixture files change)."""
-    global _full_scan_done
+    global _full_scan_done, _generation
+    _generation += 1
     _path_index.clear()
     _scanned_paths.clear()
     _definition_cache.clear()

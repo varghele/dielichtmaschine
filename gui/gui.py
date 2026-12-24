@@ -307,7 +307,13 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             )
             from gui.tabs.live_tab import COLOUR_SWATCHES
 
-            arbiter = OutputArbiter(config=self.config)
+            # LM_OUTPUT_PROCESS=1: the same output in a process of its own.
+            from utils.artnet.output_remote import (
+                RemoteOutputArbiter, output_process_wanted)
+            remote = output_process_wanted()
+            arbiter = RemoteOutputArbiter(
+                self.config, lambda: self.config) if remote \
+                else OutputArbiter(config=self.config)
 
             # The Live engine replays staged riffs on a looping beat
             # clock through private DMXManagers (emit_safe_idle=False:
@@ -378,6 +384,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     self._live_intensity_binder.dimmer_groups),
             )
             arbiter.set_live_layer(self._live_busk_layer)
+            if remote:
+                arbiter.attach_live(
+                    self.live_tab.state, COLOUR_SWATCHES,
+                    self.live_tab.riff_for_key, self.live_tab.scene_for_key)
 
             # The Live tab's GRAND fader and DBO drive the arbiter's
             # post-merge master stage, capping playback too.

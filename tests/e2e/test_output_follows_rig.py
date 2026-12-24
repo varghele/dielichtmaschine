@@ -548,7 +548,8 @@ class TestRigEditsReachTheOutput:
         assert wire.value(1) == LEVEL
         assert all(a <= 6 for _i, _u, a in wire.lit())
 
-    def test_live_pattern_follows_the_address_in_phase(self, rig, wire):
+    def test_live_pattern_follows_the_address_in_phase(
+            self, output_in_the_window, rig, wire):
         rig._toggle_artnet()
         goto_tab(rig, TAB_LIVE)
         state = rig.live_tab.state
@@ -1381,7 +1382,7 @@ class TestTheFastCalculation:
     running window."""
 
     @pytest.fixture
-    def playing(self, rig, wire, monkeypatch):
+    def playing(self, output_in_the_window, rig, wire, monkeypatch):
         monkeypatch.setenv("LM_LIGHT_ENGINE", "table")
         play(rig)
         assert wait_for(lambda: wire.value(1) == LEVEL)

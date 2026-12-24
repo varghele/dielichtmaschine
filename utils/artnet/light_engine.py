@@ -143,6 +143,14 @@ class TableEngine:
             self._number += 1
             self.error = self._late_error = None
 
+    def put_away(self) -> None:
+        """Nobody asks for frames for a while: free the table. The next
+        frame makes a new one."""
+        with self._lock:
+            self._table = self._next = None
+            self._number += 1
+            self._late_error = None
+
     def stage_changed(self) -> None:
         with self._lock:
             tables = self._table, self._next

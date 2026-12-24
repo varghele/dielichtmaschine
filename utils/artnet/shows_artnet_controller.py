@@ -5,7 +5,6 @@
 
 import logging
 import threading
-from PyQt6.QtCore import QObject
 from typing import Optional, Dict, Tuple, List, Callable
 
 from config.models import Configuration, audible_lanes
@@ -33,7 +32,7 @@ _PLAYING = "playing"
 _PAUSED = "paused"
 
 
-class ShowsArtNetController(QObject):
+class ShowsArtNetController:
     """
     Timeline playback producer for the Shows tab.
 
@@ -68,8 +67,6 @@ class ShowsArtNetController(QObject):
                 private one is created (owning its own ArtNetSender at
                 ``target_ip``).
         """
-        super().__init__()
-
         self.config = config
         self.fixture_definitions = fixture_definitions
 
