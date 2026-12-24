@@ -322,7 +322,7 @@ def receive(port: int, seconds: float) -> None:
                 whole, rest = struct.unpack("qq", extra[0][2][:16])
                 at = whole + rest * 1e-9
             else:
-                data, at = node.recv(1024), time.time()
+                data, at = node.recv(1024), time.perf_counter()
         except socket.timeout:
             continue
         arrived.append((at, struct.unpack("<H", data[14:16])[0], data[12]))

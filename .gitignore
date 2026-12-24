@@ -113,3 +113,6 @@ tests/visual/failures/
 # Compiled translations (scripts/update_translations.py, release.yml)
 translations/*.qm
 translations/*.csv
+
+# Result of scripts/nuc_check.py
+/lichtmaschine-check.txt

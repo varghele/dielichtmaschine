@@ -73,6 +73,56 @@ def proc_name(pid: int) -> str:
     raise ValueError(f"no process {pid}")
 
 
+def memory_mb(pid=None) -> dict:
+    """Of this process or a child: "rss" with everything it shares, "pss"
+    with its part of that (Windows: what belongs to it alone)."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD),
+                        *((name, ctypes.c_size_t) for name in (
+                            "peak", "rss", "a", "b", "c", "d", "paged",
+                            "peak_paged", "private"))]
+        kernel = ctypes.WinDLL("kernel32")
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.K32GetProcessMemoryInfo.argtypes = (
+            wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD)
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel.OpenProcess(0x1000, False, pid or os.getpid())
+        found = Counters(cb=ctypes.sizeof(Counters))
+        kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(found), found.cb)
+        kernel.CloseHandle(handle)
+        return {"rss": round(found.rss / 2 ** 20),
+                "pss": round(found.private / 2 ** 20)}
+    try:
+        with open(f"/proc/{proc_name(pid) if pid else 'self'}"
+                  "/smaps_rollup") as file:
+            kb = {line.split()[0]: int(line.split()[1])
+                  for line in file if line[:4] in ("Rss:", "Pss:")}
+    except OSError:
+        return {"rss": 0, "pss": 0}
+    return {kind[:-1].lower(): round(value / 1024)
+            for kind, value in kb.items()}
+
+
+def keep_apart(folder: str) -> None:
+    """The settings, backups and log of the user stay as they are, and no
+    packet leaves this computer."""
+    from PyQt6.QtCore import QSettings
+    from utils import app_settings
+    from utils.artnet.sender import ArtNetSender
+    app_settings._settings_format = QSettings.Format.IniFormat
+    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope,
+                      folder)
+    os.environ.update(QLC_AUTOSAVE_DIR=folder, QLC_LOG_DIR=folder,
+                      LM_ARTNET_LOOPBACK_ONLY="1")
+    send = ArtNetSender.send_dmx
+    ArtNetSender.send_dmx = lambda self, *args, **named: \
+        str(self.target_ip).startswith("127.") and send(self, *args, **named)
+
+
 class StackSampler(threading.Thread):
     """Notes every 10 ms where the window's thread is. Works inside the
     sandbox, where py-spy may not look into another process."""
@@ -104,9 +154,11 @@ class StackSampler(threading.Thread):
 
 
 def inside(project: str, out: str, seconds: float, stacks: str,
-           size: str, only) -> None:
-    """Runs in the sandbox."""
+           size: str, only, tour: bool = True) -> None:
+    """Runs in the sandbox, or for scripts/nuc_check.py on the real screen.
+    ``tour``: open every tab first."""
     began = time.perf_counter()
+    keep_apart(os.path.dirname(out))
     from PyQt6.QtCore import QPoint, QPointF, Qt, QTimer, QEvent
     from PyQt6.QtGui import QMouseEvent
     from PyQt6.QtTest import QTest
@@ -121,21 +173,14 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     times = result["times"]
 
     def memory(name, arbiter=None):
-        with open("/proc/self/status") as file:
-            kb = next(int(line.split()[1]) for line in file
-                      if line.startswith("VmRSS"))
-        result["memory mb"][name] = round(kb / 1024)
-        pids = {"window": "self"}
         link = getattr(arbiter, "_link", None)
-        if link is not None:
-            pids["output"] = proc_name(link.process.pid)
-        for who, pid in pids.items():
-            with open(f"/proc/{pid}/smaps_rollup") as file:
-                kb = {line.split()[0]: int(line.split()[1])
-                      for line in file if line[:4] in ("Rss:", "Pss:")}
-            for kind, value in kb.items():
-                result["memory mb"][f"{name}, {who} {kind[:-1].lower()}"] = \
-                    round(value / 1024)
+        for who, pid in (("window", None), ("output", link
+                                            and link.process.pid)):
+            if who == "window" or pid:
+                for kind, mb in memory_mb(pid).items():
+                    result["memory mb"][f"{name}, {who} {kind}"] = mb
+        result["memory mb"][name] = \
+            result["memory mb"][f"{name}, window rss"]
 
     def timed(name, work):
         start = time.perf_counter()
@@ -163,14 +208,15 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         QTest.qWait(50)
     QTest.qWait(300)
     memory("project open")
-    for visit in ("first", "again"):
+    for visit in ("first", "again") if tour else ():
         for index, name in enumerate(TABS):
             timed(f"tab {name} {visit}",
                   lambda i=index: window.tabWidget.setCurrentIndex(i))
             QTest.qWait(150)
             if visit == "first":
                 memory(f"{name} seen")
-    memory("all tabs seen")
+    if tour:
+        memory("all tabs seen")
     timed("groups changed", window.on_groups_changed)
     timed("fingerprint", window._config_fingerprint)
     timed("save", lambda: window.save_configuration(quiet=True))
@@ -333,6 +379,14 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     phase("play, setup tab")
     to("timeline")
     phase("play, timeline and 3D")
+    if "play, timeline and faster 3D" in only:
+        usual = os.environ.get("LAMP_DRAWING", "")
+        os.environ["LAMP_DRAWING"] = "batched"
+        shows.embedded_visualizer.rebuild_lamps()
+        QTest.qWait(500)
+        phase("play, timeline and faster 3D")
+        os.environ["LAMP_DRAWING"] = usual
+        shows.embedded_visualizer.rebuild_lamps()
     phase("play, dragging a block", drag)
     if not only or "play, dragging a block" in only:
         widget = shows.lane_widgets[0].light_block_widgets[2]
@@ -368,6 +422,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     to("timeline")
     memory("at the end", window._output_arbiter)
     from utils import user_warnings
+    result["graphics"] = engine.ctx.info["GL_RENDERER"] if engine.ctx else ""
     result["warnings"] = [str(w) for w in user_warnings.get_log().entries()]
     with open(out, "w") as file:
         json.dump(result, file)
@@ -470,6 +525,10 @@ def show(universes: int, result: dict) -> None:
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["_quick"]:          # scripts/nuc_check.py
+        project, out, seconds, *only = argv[1:]
+        inside(project, out, float(seconds), "", "1600x1000", only, False)
+        return 0
     if argv[:1] == ["_inside"]:
         sys.setswitchinterval(float(argv[5]) / 1000)
         inside(argv[1], argv[2], float(argv[3]), argv[4], argv[6],
