@@ -11,7 +11,8 @@ faster? (docs/profiling-plan.md, "How we work on it")
                         what that means for 400 universes
 
 A variant is a class like ``Today`` below, named with
-``--engine module:Class``. A variant that changes the program itself needs no
+``--engine module:Class``; the prepared table of utils/frame_table is
+``scripts.frame_referee_table:Table``. A variant that changes the program itself needs no
 class: record in the untouched checkout, then check and score in the changed
 one with ``--against PATH``, the folder of the untouched one.
 
@@ -29,6 +30,7 @@ import argparse
 import dataclasses
 import fnmatch
 import importlib
+import itertools
 import json
 import os
 import queue
@@ -37,6 +39,7 @@ import sys
 import threading
 import time
 from typing import Callable, Dict, List, Optional, Tuple
+from unittest import mock
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, REPO_ROOT)
@@ -45,7 +48,7 @@ import numpy as np  # noqa: E402
 
 from config.models import (  # noqa: E402
     ColourBlock, Configuration, DimmerBlock, LightBlock, LightLane,
-    MovementBlock, ShowPart, Song, TimelineData,
+    MovementBlock, Scene, ShowPart, Song, TimelineData,
 )
 from demos.generate_large_rig import (  # noqa: E402
     SONG, build_large_rig, build_large_show,
@@ -78,6 +81,10 @@ class Today:
     def __init__(self, config: Configuration, song: str):
         from scripts.benchmark_universes import Rig
         self.rig = Rig(config, song=song)
+        self.rig.arbiter.start = lambda owner="": None      # no loop here
+        self.rig.live._scene_provider = scenes_of(config).get
+        self.now, self.song = 0.0, song
+        self._auto = self._checklist = self._pause = None
         self.node: Universes = {}
         self.viewer: Universes = {}
         self.rig.sender.send_dmx = self._keep(self.node)
@@ -102,6 +109,72 @@ class Today:
         rig.arbiter.set_dbo(rig.state.dbo)
         rig.arbiter.set_blackout(rig.state.blackout, [
             f for g in rig.state.flash for f in rig.config.groups[g].fixtures])
+
+    # What else can reach the lamps. ``now``: the clock time of the frame
+    # that follows.
+
+    def hold(self, on: bool) -> None:
+        """The song is paused, or goes on."""
+        (self.rig.player.pause_playback if on
+         else self.rig.player.start_playback)()
+
+    def speed_limit(self, degrees: float) -> None:
+        for player in (self.rig.player, self._auto):
+            if player is not None:
+                player.dmx_manager.set_max_pan_tilt_speed(degrees)
+
+    def pause_look(self, look) -> None:
+        """The light between two songs (config.models.PauseLook or None)."""
+        if self._pause is None:
+            from utils.artnet.pause_layer import PauseLookLayer
+            self._pause = PauseLookLayer(
+                lambda: self.rig.config, scenes_of(self.rig.config).get)
+            self.rig.arbiter.set_pause_look_layer(self._pause)
+        self._pause.activate(look)
+
+    def preflight(self, state: Optional[dict], rgb=0, special=0, focus=None,
+                  zoom=None) -> None:
+        """An item of the pre-flight checklist; None: closed."""
+        from utils.artnet.preflight_layer import PreflightRigLayer
+        if self._checklist is None:
+            self._checklist = PreflightRigLayer(
+                lambda: self.rig.config, self.rig.player.dmx_manager
+                .fixture_maps)
+        layer = self._checklist
+        if state is None:
+            return layer.detach()
+        if not layer.attach(self.rig.arbiter):
+            raise RuntimeError("the song still plays")
+        layer.arm(state)
+        layer.set_rgb_step(rgb)
+        layer.set_special_step(special)
+        layer.set_capture_levels(focus, zoom)
+
+    def auto(self, energy: Optional[float]) -> None:
+        """Auto mode, hearing music of that energy; None: off."""
+        from auto.dmx_output import AutoDMXController
+        if energy is None:
+            return self._auto.stop()
+        if self._auto is None:
+            self._auto = AutoDMXController(
+                self.rig.config, self.rig.player.fixture_definitions,
+                self.rig.sender.target_ip, arbiter=self.rig.arbiter)
+            self._auto.set_engine(auto_engine(self.rig.config, energy))
+        with mock.patch("auto.engine.time.monotonic", lambda: self.now):
+            if not self._auto.start():
+                raise RuntimeError("the song still plays")
+
+    def edited(self, what: str, lane=None) -> None:
+        """The project was changed: "blocks" or "targets" of a lane, "lanes",
+        "tempo", "stage" (marks, fixtures moved) or "rig"."""
+        player = self.rig.player
+        if what == "tempo":
+            player.dmx_manager.song_structure.load_from_show_parts(
+                self.rig.config.songs[self.song].parts)
+        elif what in ("stage", "rig"):
+            player.update_fixtures(force=True)
+            for binder in self.rig.binders:
+                binder.restage()
 
     def frame(self, position: Optional[float], now: float
               ) -> Tuple[Universes, Universes]:
@@ -139,6 +212,31 @@ class Today:
         self.rig.close()
 
 
+def scenes_of(config) -> Dict[str, Scene]:
+    """Scenes for the Live tab and the pause: a colour, an aim, both."""
+    groups = list(config.groups)
+    aims = dict(zip(groups, itertools.cycle(
+        ("preset:centre", "preset:cross", "mark:Mark", "preset:fanout"))))
+    return {f"test/{scene.name}": scene for scene in (
+        Scene("Amber", color="#FF8800", groups=groups[::2]),
+        Scene("White", color="#FFFFFF", groups=groups),
+        Scene("Aim", positions=aims),
+        Scene("Both", color="#2040FF", groups=groups[1:], positions=aims))}
+
+
+def auto_engine(config, energy: float):
+    """Auto mode's engine after some seconds of the same music."""
+    from audio.realtime_spectral import LiveFeatureFrame
+    from auto.engine import AutoShowEngine
+    engine = AutoShowEngine(config, {})
+    for number in range(400):
+        beat = (number % 43) / 43
+        engine.on_feature_frame(LiveFeatureFrame(
+            number / 86, energy * (1 - beat), 0.5, energy, 0.3, 0.4,
+            energy * (1 - beat / 3), 0.5, 1500.0 + 3000 * energy))
+    return engine
+
+
 def load_engine(name: str):
     module, _, attribute = name.partition(":")
     return getattr(importlib.import_module(module), attribute)
@@ -149,12 +247,16 @@ def load_engine(name: str):
 @dataclasses.dataclass
 class Case:
     """``positions`` in the song, one for each frame. ``live``: number of the
-    frame -> function(config) -> what changes on the Live tab before it."""
+    frame -> function(config) -> what changes on the Live tab before it.
+    ``acts``: the same for everything else, function(engine, config).
+    ``node``: compare what goes to the lamps too, not only to the 3D view."""
     build: Callable[[], Configuration]
     positions: List[Optional[float]]
     song: str = SONG
     live: Dict[int, Callable] = dataclasses.field(default_factory=dict)
     step: float = 1 / FPS
+    acts: Dict[int, Callable] = dataclasses.field(default_factory=dict)
+    node: bool = True
 
 
 def _run(start: float, end: float, fps: float = FPS) -> List[float]:
@@ -315,6 +417,8 @@ def cases() -> Dict[str, Case]:
     found["transport/jumps"] = Case(
         _with_song(), _run(3.5, 4.5) + [None] * 10 + _run(4.5, 5)
         + _run(20, 20.5) + _run(7.9, 8.4) + _run(31.8, 32.4) + _run(0, 0.5))
+    from scripts.frame_referee_cases import more_cases
+    found.update(more_cases())
     return found
 
 
@@ -325,11 +429,13 @@ def play(engine, case: Case, config) -> dict:
     and the universes of both}."""
     kept = ([], [])
     for number, position in enumerate(case.positions):
+        engine.now = now = 1000.0 + number * case.step
+        if number in case.acts:
+            case.acts[number](engine, config)
         if number in case.live:
             engine.live(**case.live[number](config))
-        for frames, frame in zip(kept, engine.frame(
-                position, 1000.0 + number * case.step)):
-            frames.append(frame)
+        for frames, frame in zip(kept, engine.frame(position, now)):
+            frames.append(frame if case.node or frames is kept[1] else {})
     result = {}
     for name, frames in zip(("node", "viewer"), kept):
         universes = sorted(set().union(*frames))
@@ -368,8 +474,8 @@ def record_case(folder: str, name: str) -> dict:
                             for p in case.positions]), **frames)
     os.replace(path + ".tmp.npz", path)
     return {"case": name, "frames": len(case.positions),
-            "lit": bool(frames["node"].any()),
-            "moves": bool((frames["node"] != frames["node"][:1]).any())}
+            "lit": bool(frames["viewer"].any()),
+            "moves": bool((frames["viewer"] != frames["viewer"][:1]).any())}
 
 
 def off_by(expected, found, pairs, universes, tolerance: int):
@@ -837,6 +943,10 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        # Auto mode walks over sets: the same order in every process.
+        os.execve(sys.executable, [sys.executable, *sys.argv],
+                  {**os.environ, "PYTHONHASHSEED": "0"})
     # The classes a variant imports from here must be the same ones.
     from scripts.frame_referee import main as run
     sys.exit(run())

@@ -152,11 +152,13 @@ class Rig:
     def sync_live(self) -> None:
         """What the Live tab does after a change. A name nobody knows would
         only stay dark there; here it would falsify a measurement."""
+        from effects.content import POOL_PREFIX
         from effects.looks import LOOK_REGISTRY
         from effects.movement_effects import MOVEMENT_REGISTRY
         for names, known in (
                 (self.state.colours, self.swatches),
-                (self.state.looks, LOOK_REGISTRY),
+                (self.state.looks, {*LOOK_REGISTRY, *(
+                    POOL_PREFIX + name for name in self.config.look_pool)}),
                 (self.state.intensities, self.riffs),
                 (self.state.shapes, MOVEMENT_REGISTRY)):
             unknown = set(names.values()) - set(known)
