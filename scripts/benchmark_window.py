@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import glob
 import json
 import os
 import subprocess
@@ -54,6 +55,22 @@ def hold_size(window, size: str) -> None:
         window.resize(1600, 1000)
     else:
         window.setFixedSize(*(int(part) for part in size.split("x")))
+
+
+def proc_name(pid: int) -> str:
+    """The folder in /proc of a child of ours. The sandbox counts the
+    processes for itself, /proc is the one of the computer."""
+    own = os.path.basename(os.path.realpath("/proc/self"))
+    for path in glob.glob("/proc/[0-9]*/status"):
+        try:
+            with open(path) as file:
+                fields = dict(line.split(":", 1) for line in file)
+        except OSError:
+            continue            # it has ended meanwhile
+        if fields["PPid"].strip() == own \
+                and fields["NSpid"].split()[-1] == str(pid):
+            return path.split("/")[2]
+    raise ValueError(f"no process {pid}")
 
 
 class StackSampler(threading.Thread):
@@ -111,7 +128,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
         pids = {"window": "self"}
         link = getattr(arbiter, "_link", None)
         if link is not None:
-            pids["output"] = link.process.pid
+            pids["output"] = proc_name(link.process.pid)
         for who, pid in pids.items():
             with open(f"/proc/{pid}/smaps_rollup") as file:
                 kb = {line.split()[0]: int(line.split()[1])
