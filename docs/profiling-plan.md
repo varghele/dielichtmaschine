@@ -526,8 +526,8 @@ too bad), and two moving heads on one address aim wrong.
 
 ## The new calculation (stage 3, built 2026-12-24)
 
-`utils/frame_table/` is trial B as a complete engine. It is **not connected to
-the program yet**; the app still calculates as before.
+`utils/frame_table/` is trial B as a complete engine. The program uses it (see
+"In the program" below).
 
 **The same light.** Now 219 referee cases (41,478 frames), with looks, texts and
 pictures in blocks, crossfaded movements, saved looks, scenes, pause look,
@@ -596,32 +596,48 @@ A 240 s song at 20 universes (Ryzen 7, load 23 to 26): the states reach their
 limit of 120 MB, the process grew by 170 MB. After the first frame (45 to 78 ms
 when nothing was prepared) no frame took more than 2 ms.
 
-### Connecting it
+### In the program (built 2026-12-24)
 
-1. In the arbiter: `FrameTable(config, fixture_maps, (pause look, playback slot,
-   Live layer))`, then `frame(now, ...)` instead of render, compose and
-   `_hardware_frame`. It returns the 3D view's frame and the lamps' frame.
-   `scripts/frame_referee_table.py` shows every step.
-2. After sending: `prepare(until)` with the time that is left. One step can take
-   8 ms longer than asked for (up to 17 ms in one go were measured, 27 to 46 on a
-   busy computer when the garbage collector ran in it), so stop early enough on a
-   slow computer.
-3. Report `blocks_changed(lane)` and `stage_changed()`. Lanes, targets, mutes,
-   marks, tempo and the Live tab need no report. A forgotten one is found by the
-   engine itself: at 20 universes and 5244 blocks within 7 frames for what is
-   playing, within 84 (2 s) anywhere else, 25 tries each.
-4. New patch, addresses or groups: a new table with `before=` the old one,
-   `prepare` it beside the running one, then swap.
-5. Live tab: give the `LiveEngine` a `LazyManager` (`busk.py`), or the first
-   shape or intensity on all groups of 20 universes takes 1 s and more, as it
-   does today.
-6. A layer that fails goes on with its own `render` for a second, then is tried
-   again (`failed`, and an error in the log).
-7. A full run of Python's garbage collector takes 45 to 100 ms at 20
-   universes (busy computer) and hits today's output as well. Try `gc.freeze()` after loading a project.
+`utils/artnet/light_engine.py` puts the table behind the one OutputArbiter.
+Playback, Live tab, pause look, Auto mode and pre-flight all go through it. The
+arbiter keeps its rules (claims, slot, masters, dark universes, yoke for the
+lamps only) and its sending.
 
-Today's output aims two heads on one address wrong (it converts to the yoke
-twice). The table converts once; the program itself is not repaired.
+- **Switch:** `LM_LIGHT_ENGINE=classic` is the code from before. Default is the
+  table.
+- **After an error** the same frame is made the classic way, and so are all
+  after it until the rig changes or the output starts. Help > Warnings has one
+  entry, the log the details.
+- **A changed rig** gets a new table in a thread of its own; the old light goes
+  on meanwhile. The first table is made by the first frame.
+- **Edits:** TIMELINE_EDIT_LOCK itself remembers which lane was edited
+  (`with TIMELINE_EDIT_LOCK.of(lane):`), so playback asks and nobody has to
+  report. `tests/e2e/edit_watch.py` looks in the editing tests of the real window
+  that no edit goes without it. Stage changes: `arbiter.stage_changed()`.
+- **Short turns:** the switch interval is 20 us while a frame is made and sent.
+- **Live tab:** no DMXManager for each running effect any more.
+- **Referee:** `Today` is the classic code, `scripts.frame_referee_table:Program`
+  the output of the program. All 219 cases are right.
+
+**The real window at 20 universes** (Ryzen 7, load 8 to 40 of other work, one run
+each, `scripts/benchmark_window.py`), milliseconds, median / 95th percentile:
+
+| | classic | table, usual turns | table, short turns |
+|---|---|---|---|
+| a frame, Live tab in front | 22.5 / 28.0 | 2.2 / 3.7 | 1.4 / 1.9 |
+| a frame, timeline without 3D | 17.9 / 24.3 | 1.9 / 25.7 | 1.5 / 11.1 |
+| between two packets, timeline without 3D | 22.7 / 27.2 | 22.6 / 48.0 | 22.7 / 28.7 |
+| between two packets, timeline and 3D | 24.3 / 166 | 26.1 / 244 | 36.0 / 129 |
+| frames a second, timeline and 3D | 16.9 | 17.4 | 18.3 |
+
+**With the 3D view open the light still stutters.** The calculation is no longer
+the reason: one picture takes 150 to 220 ms here. Short turns do not help
+against that, so most likely single OpenGL calls keep Python to themselves (not
+looked into). OpenGL runs in SOFTWARE in this measurement; how it is with a
+graphics chip is not measured.
+
+Still open: a full run of Python's garbage collector (45 to 100 ms at 20
+universes); `gc.freeze()` after loading a project was not tried.
 
 ## How we work on it
 

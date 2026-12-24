@@ -116,7 +116,8 @@ branch `v1.6b-matrix-effects` (from the MIDI branch), all six stages
 built, decisions in `docs/matrix-plan.md`; texts and pictures on the Live tab
 wait for a decision. **In progress: many universes** on branch
 `many-universes` (from the matrix branch; `docs/profiling-plan.md`, target 20
-universes at 44 Hz on an i3 NUC). v1.6 stage
+universes at 44 Hz on an i3 NUC; the new light calculation is connected, open:
+the 3D view holds the output up). v1.6 stage
 refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
@@ -309,7 +310,17 @@ misreporting state, so a green suite does not mean a working surface.
   `tests/unit/test_dmx_masks.py`).
 - Timeline edits during playback: one
   `utils/timeline_edit_lock.TIMELINE_EDIT_LOCK`; never take the
-  controller's `_render_lock` inside it.
+  controller's `_render_lock` inside it. EVERY change of a block goes
+  `with TIMELINE_EDIT_LOCK.of(lane):` (the runtime lane): that is also how
+  the output hears of it. `tests/e2e/edit_watch.py` checks it.
+- The light is calculated by the table of the whole rig
+  (`utils/artnet/light_engine.py`, `utils/frame_table/`), which reads the
+  STATE of the layers and does not call their `render`. `render`, `compose`
+  and `_hardware_frame` are the classic way (`LM_LIGHT_ENGINE=classic`, and
+  after an error). A change of the light needs BOTH, and
+  `scripts/frame_referee.py check <folder> --engine
+  scripts.frame_referee_table:Program` compares them. Whatever the table
+  reads may change in the middle of a frame: iterate over copies.
 - Shutters: 255 is NOT always open and 0 is often closed. Take the value
   from `utils/shutter.py` (native: `FixtureChannelMap.shutter_open`,
   export: `shutter_values_to_export`), never write 255 yourself.
