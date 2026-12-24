@@ -643,3 +643,24 @@ def test_asio_hint_visible_when_drivers_registered_but_not_loaded(
         finally:
             tab.cleanup()
             tab.deleteLater()
+
+
+def test_numbers_follow_where_the_universes_go(qapp):
+    """Two nodes may use the same ArtNet numbers, but not when everything
+    goes to the one address typed into the Auto tab."""
+    from config.models import Configuration, Universe
+    from gui.tabs import AutoTab
+    tab = AutoTab(Configuration(universes={
+        uid: Universe(id=uid, name="", output={
+            "plugin": "ArtNet", "parameters": {
+                "ip": f"10.0.0.{uid}", "universe": "0"}})
+        for uid in (1, 2)}), parent=None)
+    try:
+        tab._ip_input.setText("10.0.0.7")
+        tab._on_ip_changed()
+        assert tab._get_universe_mapping() == {1: 0, 2: 1}
+        tab._ip_input.setText("")
+        tab._on_ip_changed()
+        assert tab._get_universe_mapping() == {1: 0, 2: 0}
+    finally:
+        tab.deleteLater()

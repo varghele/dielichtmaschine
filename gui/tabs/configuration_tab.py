@@ -22,6 +22,7 @@ from config.models import Configuration, Universe
 from gui.theme_style import active_tokens
 from gui.theme_tokens import PAINTED
 from gui.ui_metrics import ACTION_STRIP_HEIGHT
+from utils.artnet.arbiter import broadcast_universes, universe_list
 from utils.dmx_device_detection import (
     get_device_display_names, get_device_port_by_display_name,
 )
@@ -555,12 +556,12 @@ class ConfigurationTab(BaseTab):
 
     def _build_status_strip(self) -> QtWidgets.QWidget:
         """Mono footer: universe count + how many have a destination."""
-        from gui.typography import MicroLabel
+        from gui.typography import StatusLabel
 
         strip = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(strip)
         row.setContentsMargins(0, 0, 0, 0)
-        self.status_line = MicroLabel("", point_size=8, tracking_em=0.1)
+        self.status_line = StatusLabel()
         row.addWidget(self.status_line)
         row.addStretch(1)
         return strip
@@ -581,7 +582,18 @@ class ConfigurationTab(BaseTab):
                 "ConfigurationTab",
                 "{0} DELETED, ITS FIXTURES HAVE NO OUTPUT UNTIL YOU ADD IT "
                 "AGAIN").format(f"U{dark[0]}")
+        broadcast = broadcast_universes(self.config)
+        if broadcast:
+            text += " · " + QCoreApplication.translate(
+                "ConfigurationTab",
+                "{0} BROADCAST TO THE WHOLE NETWORK").format(
+                    universe_list(broadcast))
         self.status_line.setText(text)
+        self.status_line.setToolTip(text + "\n\n" + QCoreApplication.translate(
+            "ConfigurationTab",
+            "The app sends a universe without an ArtNet Target IP to every "
+            "device in the network. Enter the address of its node to send it "
+            "only there.") if broadcast else text)
 
     def connect_signals(self):
         self.add_universe_btn.clicked.connect(self._add_universe)
@@ -722,12 +734,14 @@ class ConfigurationTab(BaseTab):
         if universe is None:
             return
         if universe.output.get("plugin") != protocol:
+            node = self.config.node_for_new_universe(universe.id)
             universe.output["plugin"] = protocol
             params = universe.output.setdefault("parameters", {})
             params.clear()
             params.update(_PROTOCOL_DEFAULTS[protocol])
             if protocol == "ArtNet":
                 params["universe"] = str(max(0, universe.id - 1))
+                params["ip"] = node or params["ip"]
         self._load_inspector()
         self._refresh_cards()
 
@@ -814,10 +828,16 @@ class ConfigurationTab(BaseTab):
         dark = self.config.dark_universes()
         existing = list(self.config.universes.keys()) or [0]
         universe_id = min(dark) if dark else max(existing) + 1
+        node = self.config.node_for_new_universe(universe_id)
         self.config.universes[universe_id] = Universe(
             id=universe_id,
             name=f"Universe {universe_id}",
             output={
+                'plugin': 'ArtNet',
+                'line': '0',
+                'parameters': {**_PROTOCOL_DEFAULTS["ArtNet"], 'ip': node,
+                               'universe': str(universe_id - 1)},
+            } if node else {
                 'plugin': 'E1.31',
                 'line': '0',
                 'parameters': {

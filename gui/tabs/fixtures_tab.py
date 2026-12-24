@@ -488,7 +488,7 @@ class FixturesTab(BaseTab):
     def setup_ui(self):
         """Build the reference screen: action strip, groups panel,
         display table, inspector, status strip."""
-        from gui.typography import MicroLabel, display_font
+        from gui.typography import MicroLabel, StatusLabel, display_font
         from gui.widgets.chip import Chip
 
         self._tokens = active_tokens()
@@ -547,8 +547,7 @@ class FixturesTab(BaseTab):
         status_row.setSpacing(24)
         self.summary_label = MicroLabel("", point_size=8, tracking_em=0.1)
         status_row.addWidget(self.summary_label)
-        self.universe_usage_label = MicroLabel("", point_size=8,
-                                               tracking_em=0.1)
+        self.universe_usage_label = StatusLabel()
         status_row.addWidget(self.universe_usage_label)
         status_row.addStretch()
         main_layout.addWidget(status)
@@ -590,8 +589,19 @@ class FixturesTab(BaseTab):
         self._groups_layout = QtWidgets.QVBoxLayout(self._groups_container)
         self._groups_layout.setContentsMargins(0, 0, 0, 0)
         self._groups_layout.setSpacing(0)
-        layout.addWidget(self._groups_container)
-        layout.addStretch(1)
+        self._groups_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        # Scrolls: with many groups the list would set the smallest height
+        # of the window.
+        self.groups_scroller = QtWidgets.QScrollArea()
+        self.groups_scroller.setWidgetResizable(True)
+        self.groups_scroller.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.groups_scroller.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.groups_scroller.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget "
+            "{ background: transparent; }")
+        self.groups_scroller.setWidget(self._groups_container)
+        layout.addWidget(self.groups_scroller, 1)
 
         # Dashed hint box (reference bottom of the groups column).
         # Widget-local styling: the dashed-border label has no theme
@@ -1653,10 +1663,12 @@ class FixturesTab(BaseTab):
             for uid in universe_ids)
         dark = sorted(self.config.dark_universes())
         if dark:
-            usage += " · " + QCoreApplication.translate(
+            # In front: with many universes the end is cut off.
+            usage = QCoreApplication.translate(
                 "FixturesTab", "NO OUTPUT: {0} (deleted in Setup)").format(
-                    ", ".join(f"U{uid}" for uid in dark))
+                    ", ".join(f"U{uid}" for uid in dark)) + " · " + usage
         self.universe_usage_label.setText(usage)
+        self.universe_usage_label.setToolTip(usage)
 
     # ------------------------------------------------------------------
     # Fixture CRUD

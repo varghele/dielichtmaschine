@@ -75,6 +75,7 @@ from gui.group_palette import NO_GROUP_COLOR, group_color
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.theme_style import active_tokens, ink_on
 from effects.content import POOL_PREFIX, TEXT, TEXT_MIN_ROWS
+from utils.artnet.arbiter import BROADCAST_IP
 from utils.artnet.live_layer import level_local
 from utils.matrix_grid import group_grid
 from utils.position_presets import (
@@ -1031,6 +1032,8 @@ class _SelectTile(QWidget):
         self.setObjectName("LiveSelectTile")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed,
+                           QSizePolicy.Policy.Preferred)
 
         layout = QVBoxLayout(self)
         # 4px vertical margins (were 7): the third line (running
@@ -1212,6 +1215,48 @@ class _CellScroller(QScrollArea):
             column += 1 if is_cell else self.columns
         for index in range(2):
             self._grid.setColumnStretch(index, int(index < self.columns))
+
+
+class _TileStrip(QScrollArea):
+    """The SELECT tiles in one row: as wide as they are while there is
+    room, scrolling where there is not."""
+
+    def __init__(self, tiles: QHBoxLayout):
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum,
+                           QSizePolicy.Policy.Fixed)
+        self.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget "
+            "{ background: transparent; }")
+        host = QWidget()
+        tiles.setContentsMargins(0, 0, 0, 0)
+        host.setLayout(tiles)
+        self.setWidget(host)
+
+    def sizeHint(self) -> QSize:
+        size = self.widget().sizeHint()
+        if self.width() < size.width():
+            size.setHeight(size.height()
+                           + self.horizontalScrollBar().sizeHint().height())
+        return size
+
+    def minimumSizeHint(self) -> QSize:
+        wide = self.sizeHint()
+        return QSize(min(wide.width(), 120), wide.height())
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.updateGeometry()
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.widget() \
+                and event.type() == QEvent.Type.LayoutRequest:
+            self.updateGeometry()
+        return super().eventFilter(watched, event)
 
 
 class _RowList(QScrollArea):
@@ -1575,7 +1620,8 @@ class LiveTab(BaseTab):
         # The group tiles are rebuilt from the config here.
         self._tiles_host = QHBoxLayout()
         self._tiles_host.setSpacing(6)
-        hbox.addLayout(self._tiles_host)
+        self._tile_strip = _TileStrip(self._tiles_host)
+        hbox.addWidget(self._tile_strip)
 
         self._groups_empty_hint = MicroLabel(QCoreApplication.translate(
             "LiveTab", "No fixture groups yet"),
@@ -1973,13 +2019,15 @@ class LiveTab(BaseTab):
         # hollow if the loop stalls (counter frozen).
         active = frames != self._last_frames_sent
         self._last_frames_sent = frames
-        mapping = status["universe_mapping"]
+        mapping, targets = status["universe_mapping"], status["targets"]
         mixed = any(p != "ArtNet" for p in plugins.values())
         dot = "●" if active else "○"
         chip.setText(f"{dot} ARTNET · {len(mapping)}U"
                      + ("*" if mixed else ""))
         lines = [QCoreApplication.translate(
-            "LiveTab", "U{0} -> ArtNet universe {1}").format(uid, wire)
+            "LiveTab", "U{0} -> {1}, ArtNet universe {2}").format(
+                uid, QCoreApplication.translate("LiveTab", "whole network")
+                if targets[uid] == BROADCAST_IP else targets[uid], wire)
                  + (QCoreApplication.translate(
                      "LiveTab", " · configured {0}").format(plugins[uid])
                     if plugins.get(uid, "ArtNet") != "ArtNet" else "")
@@ -3202,7 +3250,24 @@ class LiveTab(BaseTab):
                                            point_size=8, tracking_em=0.1)
         self._bank_empty_hint.setMinimumWidth(1)
         self._bank_layout.addWidget(self._bank_empty_hint)
-        self._bank_layout.addStretch(1)
+
+        # GRAND stays, the groups scroll: with many of them the bank would
+        # set the smallest width of the window.
+        groups_host = QWidget()
+        self._bank_groups_layout = QHBoxLayout(groups_host)
+        self._bank_groups_layout.setContentsMargins(0, 0, 0, 0)
+        self._bank_groups_layout.setSpacing(8)
+        self._bank_scroller = QScrollArea()
+        self._bank_scroller.setWidgetResizable(True)
+        self._bank_scroller.setFrameShape(QFrame.Shape.NoFrame)
+        self._bank_scroller.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._bank_scroller.setMinimumWidth(60)
+        self._bank_scroller.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget "
+            "{ background: transparent; }")
+        self._bank_scroller.setWidget(groups_host)
+        self._bank_layout.addWidget(self._bank_scroller, 1)
         layout.addWidget(self._bank_host, 1)
         return panel
 
@@ -3374,13 +3439,19 @@ class LiveTab(BaseTab):
             tile.clicked.connect(self.state.toggle_group)
             self._tiles_host.addWidget(tile)
             self._select_tiles[name] = tile
+        self._tile_strip.setVisible(bool(group_names))
         self._groups_empty_hint.setVisible(not group_names)
 
     def _rebuild_submaster_bank(self, group_names) -> None:
         while self._bank_layout.count():
             item = self._bank_layout.takeAt(0)
             widget = item.widget()
-            if widget is not None and widget is not self._bank_empty_hint:
+            if widget is not None and widget not in (
+                    self._bank_empty_hint, self._bank_scroller):
+                widget.deleteLater()
+        while self._bank_groups_layout.count():
+            widget = self._bank_groups_layout.takeAt(0).widget()
+            if widget is not None:
                 widget.deleteLater()
         self._submaster_faders = {}
         self._flash_buttons = {}
@@ -3391,9 +3462,10 @@ class LiveTab(BaseTab):
         self._bank_layout.addWidget(self._make_bank_divider())
         self._bank_layout.addWidget(self._bank_empty_hint)
         for name in group_names:
-            self._bank_layout.addWidget(
+            self._bank_groups_layout.addWidget(
                 self._make_submaster_column(name, self._group_colors[name]))
-        self._bank_layout.addStretch(1)
+        self._bank_groups_layout.addStretch(1)
+        self._bank_layout.addWidget(self._bank_scroller, 1)
         self._bank_empty_hint.setVisible(not group_names)
 
     # -- state -> widgets (single source of truth) -----------------------

@@ -10,12 +10,12 @@ import xml.etree.ElementTree as ET
 from typing import List, Dict, Any, Optional, Tuple
 from config.models import primary_group
 from utils.effects_utils import get_channels_by_property, find_closest_color_dmx
+from utils.export_memo import kept
 from utils.matrix_grid import (
     head_grid, lane_grid, lane_surface, segment_channels,
 )
 from utils.shutter import shutter_values_to_export
 from utils.to_xml.sequence_loop import MIN_STEP_DURATION_MS, find_loop
-from utils.to_xml.step_compaction import compact_step_values
 from utils.to_xml.step_fades import collapse_linear_runs
 from utils.pan_track import blend_references
 from utils.timeline_sampling import (
@@ -342,6 +342,11 @@ DIMMER_CHANNEL_KEYS = ("IntensityMasterDimmer", "IntensityDimmer",
 def dimmer_channels(channels_dict) -> List[dict]:
     """Every dimmer channel of a fixture, in native order, each channel
     once: the export drives all of them, like native playback."""
+    return kept("dimmers", (channels_dict,), (),
+                lambda: _find_dimmer_channels(channels_dict))
+
+
+def _find_dimmer_channels(channels_dict) -> List[dict]:
     seen, out = set(), []
     for key in DIMMER_CHANNEL_KEYS:
         for ch in channels_dict.get(key, ()):
@@ -502,6 +507,15 @@ def sample_dimmer_at_time(
 
 def _solver_aim(config, fixture, target, ranges=None,
                 fine=(False, False)):
+    """:func:`_find_solver_aim`, once per lamp and target. A lamp on a
+    plane has a new target in every step, so those are not kept."""
+    return kept("aim", (config, fixture), (target, ranges, fine),
+                lambda: _find_solver_aim(config, fixture, target, ranges,
+                                         fine))
+
+
+def _find_solver_aim(config, fixture, target, ranges=None,
+                     fine=(False, False)):
     """Solver-convention aim at a world target, real ranges (``ranges``
     from the definition dict, see movement_wire): the whole 8-bit byte,
     the 16-bit encode on an axis whose mode has the fine channel
@@ -568,8 +582,24 @@ def movement_pan_reference(time_s: float, active_block, fixture_idx: int,
     built by the same utils/pan_track code from this module's solver
     positions. None where native has none: no fixture, no yoke chain,
     not both pan and tilt channels, or a pan travel under 360 degrees."""
+    from utils.pan_track import cycle_position, track_reference
+    track = kept("pan track", (active_block, config, fixture, fixture_def,
+                               channels_dict),
+                 (fixture_idx, total_fixtures, bpm),
+                 lambda: _movement_pan_track(
+                     active_block, fixture_idx, total_fixtures, bpm, config,
+                     fixture, fixture_def, channels_dict))
+    if track is None:
+        return None
+    return track_reference(track, cycle_position(
+        *movement_phase(time_s, active_block, bpm)))
+
+
+def _movement_pan_track(active_block, fixture_idx, total_fixtures, bpm,
+                        config, fixture, fixture_def, channels_dict):
+    """The block's whole track for one fixture, or None."""
     global _PAN_TRACKS
-    from utils.pan_track import PanTrackCache, cycle_position, figure_key
+    from utils.pan_track import PanTrackCache, figure_key
     from utils.yoke import (
         _physical_ranges, fixture_yoke, solver_wire_pose)
     if fixture is None:
@@ -590,7 +620,8 @@ def movement_pan_reference(time_s: float, active_block, fixture_idx: int,
     if _PAN_TRACKS is None:
         _PAN_TRACKS = PanTrackCache()
     fine = _wire_fine(channels_dict)
-    progress, total_cycles = movement_phase(time_s, active_block, bpm)
+    _, total_cycles = movement_phase(active_block.start_time, active_block,
+                                     bpm)
     plane = None
     if getattr(active_block, 'target_plane_name', None) and config:
         plane = _stage_planes_for(config).get(active_block.target_plane_name)
@@ -606,9 +637,8 @@ def movement_pan_reference(time_s: float, active_block, fixture_idx: int,
         return solver_wire_pose(pan, tilt, fine, ranges[0], ranges[1],
                                 flipped)
 
-    return _PAN_TRACKS.reference(
-        key, principal_at, total_cycles,
-        cycle_position(progress, total_cycles), half_range,
+    return _PAN_TRACKS.track(
+        key, principal_at, total_cycles, half_range,
         static=active_block.effect_type == "static")
 
 
@@ -872,8 +902,8 @@ def movement_solver_at(progress: float, total_cycles: float, active_block,
             + u_offset * amplitude_meters * plane.u_axis[i]
             + v_offset * amplitude_meters * plane.v_axis[i]
             for i in range(3))
-        pan, tilt = (float(v) for v in _solver_aim(config, fixture, target,
-                                                   ranges, fine))
+        pan, tilt = (float(v) for v in _find_solver_aim(
+            config, fixture, target, ranges, fine))
     else:
         pan, tilt = _solver_shape_position(
             t, progress, total_cycles, active_block,
@@ -982,6 +1012,15 @@ _ALL_PRESETS = [
     "SpeedPanTiltSlowFast", "SpeedPanTiltFastSlow"
 ]
 
+
+def _all_channels(fixture_def, mode_name) -> Dict[str, List[dict]]:
+    """``get_channels_by_property`` for ``_ALL_PRESETS``. Kept once more by
+    itself: the general memo would hash the 36 names for each question."""
+    return kept("all", (fixture_def,), (mode_name,),
+                lambda: get_channels_by_property(fixture_def, mode_name,
+                                                 _ALL_PRESETS))
+
+
 # Sentinel: "derive it from the blocks" (vs an explicit None override).
 _DERIVE = object()
 
@@ -996,9 +1035,9 @@ def _look_layers(config, fixtures: List, fixture_definitions: Dict,
         return None
     from utils.artnet.dmx_manager import FixtureChannelMap, add_channel_map
     from utils.artnet.look_writer import lane_look_plan
-    kept = _SEQUENCE_PLANES.get()
+    held = _SEQUENCE_PLANES.get()
     key = ("look", id(fixtures))
-    plan = (kept or {}).get(key)
+    plan = (held or {}).get(key)
     if plan is None:
         maps: Dict[str, Any] = {}
         for fixture in fixtures:
@@ -1008,8 +1047,8 @@ def _look_layers(config, fixtures: List, fixture_definitions: Dict,
                 add_channel_map(maps, FixtureChannelMap(
                     fixture, fixture_def, config))
         plan = lane_look_plan(config, fixtures, maps)
-        if kept is not None:
-            kept[key] = plan
+        if held is not None:
+            held[key] = plan
     return plan, [(plan.sample_block(block, time_s, bpm)
                    if block.look else None, weight)
                   for block, weight in layers]
@@ -1031,6 +1070,144 @@ def _dim_by_look(dimmer: List[Tuple[int, int]], looks, number: int,
     light = plan.fixture_light(shown, number)
     return [(channel, round_half_up(value * light.get(channel, 1.0)))
             for channel, value in dimmer if channel not in colour]
+
+
+def _active_block(blocks: List, time_s: float):
+    """The first block playing at ``time_s``, or None."""
+    for block in blocks:
+        if block.start_time <= time_s < block.end_time:
+            return block
+    return None
+
+
+def _colour_channels(block, channels_dict, fixture_def):
+    """([(channel, value, number among its colour)], [(wheel channel,
+    value)]) of a colour block on one kind of fixture, the values as the
+    block stores them."""
+    colour_values = sample_colour_at_time(block.start_time, [block])
+    emitters, wheel = [], []
+    has_rgb_channels = any(
+        preset in channels_dict for preset in ["IntensityRed", "IntensityGreen", "IntensityBlue"]
+    )
+    # Check for color wheel - can be ColorMacro, ColorWheel preset, or Colour group
+    has_color_wheel = any(
+        preset in channels_dict for preset in ["ColorMacro", "ColorWheel", "Colour"]
+    )
+
+    # Apply RGB channels if fixture has them
+    if has_rgb_channels:
+        # Check if fixture has a white channel
+        has_white_channel = "IntensityWhite" in channels_dict
+
+        # Get base color values
+        red_val = colour_values.get('red', 0)
+        green_val = colour_values.get('green', 0)
+        blue_val = colour_values.get('blue', 0)
+        white_val = colour_values.get('white', 0)
+
+        # RGBW to RGB conversion: if fixture has no white channel,
+        # add the white value to R, G, B to approximate the color
+        if not has_white_channel and white_val > 0:
+            red_val = min(255, red_val + white_val)
+            green_val = min(255, green_val + white_val)
+            blue_val = min(255, blue_val + white_val)
+            white_val = 0  # Clear white since we've converted it
+
+        color_mappings = [
+            ("IntensityRed", red_val),
+            ("IntensityGreen", green_val),
+            ("IntensityBlue", blue_val),
+            ("IntensityWhite", white_val),
+            ("IntensityAmber", colour_values.get('amber', 0)),
+            ("IntensityCyan", colour_values.get('cyan', 0)),
+            ("IntensityMagenta", colour_values.get('magenta', 0)),
+            ("IntensityYellow", colour_values.get('yellow', 0)),
+            ("IntensityUV", colour_values.get('uv', 0)),
+            ("IntensityLime", colour_values.get('lime', 0)),
+        ]
+
+        for preset, value in color_mappings:
+            for segment, ch in enumerate(channels_dict.get(preset, ())):
+                emitters.append((ch['channel'], value, segment))
+
+    # Color wheel - for fixtures with color wheel channel
+    if has_color_wheel:
+        color_wheel = colour_values.get('color_wheel', 0)
+
+        # If fixture has color wheel but no RGB, convert RGB to color wheel position
+        # using the fixture's actual color capabilities
+        if not has_rgb_channels and color_wheel == 0:
+            # Convert RGB values to hex color string
+            r = int(colour_values.get('red', 255))
+            g = int(colour_values.get('green', 255))
+            b = int(colour_values.get('blue', 255))
+            hex_color = f"#{r:02X}{g:02X}{b:02X}"
+
+            # Use fixture-specific color wheel mapping
+            matched_color = kept(
+                "wheel", (channels_dict, fixture_def), (hex_color,),
+                lambda: find_closest_color_dmx(channels_dict, hex_color,
+                                               fixture_def))
+            if matched_color is not None:
+                color_wheel = matched_color
+            else:
+                # Fall back to generic mapping if fixture has no color capabilities
+                color_wheel = _map_rgb_to_color_wheel(r, g, b)
+
+        color_channels_set = set()  # Track which channels we've already set
+        for preset in ["ColorMacro", "ColorWheel", "Colour"]:
+            if preset in channels_dict:
+                for ch in channels_dict[preset]:
+                    ch_num = ch['channel']
+                    if ch_num not in color_channels_set:
+                        wheel.append((ch_num, color_wheel))
+                        color_channels_set.add(ch_num)
+                break
+    return emitters, wheel
+
+
+def _special_channels(block, channels_dict):
+    """[(channel, value)] of a special block on one kind of fixture."""
+    special_values = sample_special_at_time(block.start_time, [block])
+    pairs = []
+    # Gobo
+    gobo_value = min(255, special_values.get('gobo_index', 0) * 25)
+    for preset in ["GoboWheel", "Gobo", "GoboIndex"]:
+        if preset in channels_dict:
+            for ch in channels_dict[preset]:
+                pairs.append((ch['channel'], gobo_value))
+            break
+
+    # Gobo rotation
+    gobo_rot = special_values.get('gobo_rotation', 0)
+    for preset in ["GoboWheelRotation", "GoboRotation"]:
+        if preset in channels_dict:
+            for ch in channels_dict[preset]:
+                pairs.append((ch['channel'], gobo_rot))
+            break
+
+    # Focus
+    focus = special_values.get('focus', 127)
+    for preset in ["BeamFocusNearFar", "BeamFocusFarNear"]:
+        if preset in channels_dict:
+            for ch in channels_dict[preset]:
+                pairs.append((ch['channel'], focus))
+            break
+
+    # Zoom
+    zoom = special_values.get('zoom', 127)
+    for preset in ["BeamZoomSmallBig", "BeamZoomBigSmall"]:
+        if preset in channels_dict:
+            for ch in channels_dict[preset]:
+                pairs.append((ch['channel'], zoom))
+            break
+
+    # Prism
+    prism_value = 128 if special_values.get('prism_enabled', False) else 0
+    if "Prism" in channels_dict:
+        for ch in channels_dict["Prism"]:
+            pairs.append((ch['channel'], prism_value))
+    return pairs
 
 
 def _fixture_parts(
@@ -1062,27 +1239,15 @@ def _fixture_parts(
              "colour": [], "special": []}
 
     # Sample all effect types at this time
-    # Use global_fixture_idx and total_fixtures_for_effects for cross-group effects
-    dimmer_value = sample_dimmer_at_time(time_s, dimmer_blocks, global_fixture_idx, total_fixtures_for_effects, step_idx, total_steps, bpm, max_intensity=max_intensity, fixture_name=fixture.name, grid=grid)
     if movement_values is _DERIVE:
         movement_values = sample_movement_wire(
             time_s, movement_blocks, global_fixture_idx,
             total_fixtures_for_effects, bpm, config=config,
             fixture=fixture, fixture_def=fixture_def,
             channels_dict=channels_dict, grid=heads)
-    colour_values = sample_colour_at_time(time_s, colour_blocks)
-    special_values = sample_special_at_time(time_s, special_blocks)
 
     # Find the active dimmer block to check for twinkle effect
-    active_dimmer_block = None
-    for block in dimmer_blocks:
-        if block.start_time <= time_s < block.end_time:
-            active_dimmer_block = block
-            break
-
-    # Set default values if no block is active
-    if dimmer_value is None:
-        dimmer_value = 0  # Default to off
+    active_dimmer_block = _active_block(dimmer_blocks, time_s)
 
     # No colour block: no colour channels, so a dimmer alone leaves an
     # RGB fixture dark, like native playback (decision 2026-10-13;
@@ -1113,7 +1278,18 @@ def _fixture_parts(
         segment_factors = derived_factors
 
     # Dimmer: every dimmer channel, in native order (dimmer_channels).
-    for seg_idx, ch in enumerate(dimmer_channels(channels_dict)):
+    dimmers = dimmer_channels(channels_dict)
+    dimmer_value = None
+    if dimmer_per_channel is None and master_override is None:
+        # Also without a dimmer channel: a look needs the level then.
+        # Use global_fixture_idx and total_fixtures_for_effects for
+        # cross-group effects. No block: off.
+        dimmer_value = sample_dimmer_at_time(
+            time_s, dimmer_blocks, global_fixture_idx,
+            total_fixtures_for_effects, step_idx, total_steps, bpm,
+            max_intensity=max_intensity, fixture_name=fixture.name,
+            grid=grid) or 0
+    for seg_idx, ch in enumerate(dimmers):
         if dimmer_per_channel is not None:
             dimmer_to_use = (dimmer_per_channel[seg_idx]
                              if seg_idx < len(dimmer_per_channel) else 0)
@@ -1131,6 +1307,7 @@ def _fixture_parts(
             derived_factors)
 
     # Color channels
+    colour_block = _active_block(colour_blocks, time_s)
     if looks is not None:
         plan, shown = looks
         number = global_fixture_idx
@@ -1139,137 +1316,26 @@ def _fixture_parts(
             if number in plan.undimmed else segment_factors)
         parts["colour"] = [(ch, round_half_up(v)) for ch, v in colour.items()]
         parts["dimmer"] = _dim_by_look(parts["dimmer"], looks, number, colour)
-    elif colour_values:
-        has_rgb_channels = any(
-            preset in channels_dict for preset in ["IntensityRed", "IntensityGreen", "IntensityBlue"]
-        )
-        # Check for color wheel - can be ColorMacro, ColorWheel preset, or Colour group
-        has_color_wheel = any(
-            preset in channels_dict for preset in ["ColorMacro", "ColorWheel", "Colour"]
-        )
+    elif colour_block is not None:
+        # Per emitter: (channel, value at full, number of its segment).
+        emitters, wheel = kept(
+            "colour", (colour_block, channels_dict, fixture_def), (),
+            lambda: _colour_channels(colour_block, channels_dict,
+                                     fixture_def))
+        # Colour-segmented bars: each segment's colour is scaled by its
+        # intensity from the shared effect (see the plan above).
+        factors = segment_factors or ()
+        count = len(factors)
+        parts["colour"] = [
+            (ch, int(value * factors[segment]) if segment < count
+             else int(value)) for ch, value, segment in emitters]
+        parts["colour"] += wheel
 
-        # Apply RGB channels if fixture has them
-        if has_rgb_channels:
-            # Check if fixture has a white channel
-            has_white_channel = "IntensityWhite" in channels_dict
-
-            # Get base color values
-            red_val = colour_values.get('red', 0)
-            green_val = colour_values.get('green', 0)
-            blue_val = colour_values.get('blue', 0)
-            white_val = colour_values.get('white', 0)
-
-            # RGBW to RGB conversion: if fixture has no white channel,
-            # add the white value to R, G, B to approximate the color
-            if not has_white_channel and white_val > 0:
-                red_val = min(255, red_val + white_val)
-                green_val = min(255, green_val + white_val)
-                blue_val = min(255, blue_val + white_val)
-                white_val = 0  # Clear white since we've converted it
-
-            color_mappings = [
-                ("IntensityRed", red_val),
-                ("IntensityGreen", green_val),
-                ("IntensityBlue", blue_val),
-                ("IntensityWhite", white_val),
-                ("IntensityAmber", colour_values.get('amber', 0)),
-                ("IntensityCyan", colour_values.get('cyan', 0)),
-                ("IntensityMagenta", colour_values.get('magenta', 0)),
-                ("IntensityYellow", colour_values.get('yellow', 0)),
-                ("IntensityUV", colour_values.get('uv', 0)),
-                ("IntensityLime", colour_values.get('lime', 0)),
-            ]
-
-            # Colour-segmented bars: each segment's colour is scaled by
-            # its intensity from the shared effect (see the plan above).
-            if segment_factors is not None:
-                segment_intensities = segment_factors
-
-                # Scale every segment's colour by its intensity
-                for preset, base_value in color_mappings:
-                    if preset in channels_dict:
-                        for seg_idx, ch in enumerate(channels_dict[preset]):
-                            factor = segment_intensities[seg_idx] if seg_idx < len(segment_intensities) else 1.0
-                            scaled_value = int(base_value * factor)
-                            parts["colour"].append((ch['channel'], scaled_value))
-
-            else:
-                # No twinkle/waterfall or single segment - apply uniform values
-                for preset, value in color_mappings:
-                    if preset in channels_dict:
-                        for ch in channels_dict[preset]:
-                            parts["colour"].append((ch['channel'], int(value)))
-
-        # Color wheel - for fixtures with color wheel channel
-        if has_color_wheel:
-            color_wheel = colour_values.get('color_wheel', 0)
-
-            # If fixture has color wheel but no RGB, convert RGB to color wheel position
-            # using the fixture's actual color capabilities
-            if not has_rgb_channels and color_wheel == 0:
-                # Convert RGB values to hex color string
-                r = int(colour_values.get('red', 255))
-                g = int(colour_values.get('green', 255))
-                b = int(colour_values.get('blue', 255))
-                hex_color = f"#{r:02X}{g:02X}{b:02X}"
-
-                # Use fixture-specific color wheel mapping
-                matched_color = find_closest_color_dmx(channels_dict, hex_color, fixture_def)
-                if matched_color is not None:
-                    color_wheel = matched_color
-                else:
-                    # Fall back to generic mapping if fixture has no color capabilities
-                    color_wheel = _map_rgb_to_color_wheel(r, g, b)
-
-            color_channels_set = set()  # Track which channels we've already set
-            for preset in ["ColorMacro", "ColorWheel", "Colour"]:
-                if preset in channels_dict:
-                    for ch in channels_dict[preset]:
-                        ch_num = ch['channel']
-                        if ch_num not in color_channels_set:
-                            parts["colour"].append((ch_num, color_wheel))
-                            color_channels_set.add(ch_num)
-                    break
-
-    # Special effects
-    if special_values:
-        # Gobo
-        gobo_value = min(255, special_values.get('gobo_index', 0) * 25)
-        for preset in ["GoboWheel", "Gobo", "GoboIndex"]:
-            if preset in channels_dict:
-                for ch in channels_dict[preset]:
-                    parts["special"].append((ch['channel'], gobo_value))
-                break
-
-        # Gobo rotation
-        gobo_rot = special_values.get('gobo_rotation', 0)
-        for preset in ["GoboWheelRotation", "GoboRotation"]:
-            if preset in channels_dict:
-                for ch in channels_dict[preset]:
-                    parts["special"].append((ch['channel'], gobo_rot))
-                break
-
-        # Focus
-        focus = special_values.get('focus', 127)
-        for preset in ["BeamFocusNearFar", "BeamFocusFarNear"]:
-            if preset in channels_dict:
-                for ch in channels_dict[preset]:
-                    parts["special"].append((ch['channel'], focus))
-                break
-
-        # Zoom
-        zoom = special_values.get('zoom', 127)
-        for preset in ["BeamZoomSmallBig", "BeamZoomBigSmall"]:
-            if preset in channels_dict:
-                for ch in channels_dict[preset]:
-                    parts["special"].append((ch['channel'], zoom))
-                break
-
-        # Prism
-        prism_value = 128 if special_values.get('prism_enabled', False) else 0
-        if "Prism" in channels_dict:
-            for ch in channels_dict["Prism"]:
-                parts["special"].append((ch['channel'], prism_value))
+    special_block = _active_block(special_blocks, time_s)
+    if special_block is not None:
+        parts["special"] = kept(
+            "special", (special_block, channels_dict), (),
+            lambda: _special_channels(special_block, channels_dict))
 
     return parts, segment_factors
 
@@ -1286,13 +1352,21 @@ def _new_step(step_idx: int, hold_ms: int) -> ET.Element:
     return step
 
 
-def _finish_step(step: ET.Element, values: List[str]) -> ET.Element:
+def _finish_step(step: ET.Element, values: List[Tuple[int, List]]
+                 ) -> ET.Element:
+    """``values``: (fixture id, [(channel, value)]) of each fixture."""
     # Drop zero-valued channels to match QLC+'s native saver convention
     # (engine/src/chaserstep.cpp:293). Absent channels render as 0 in the
-    # scene, so playback is byte-identical and the file is ~30% smaller.
-    compacted_values, nonzero_count = compact_step_values(values)
-    step.set("Values", str(nonzero_count))
-    step.text = ":".join(compacted_values)
+    # scene, so playback is byte-identical and the file is ~30% smaller
+    # (utils/to_xml/step_compaction.py has the details).
+    chunks, count = [], 0
+    for fixture_id, pairs in values:
+        texts = [f"{ch},{value}" for ch, value in pairs if str(value) != "0"]
+        if texts:
+            chunks.append(f"{fixture_id}:{','.join(texts)}")
+            count += len(texts)
+    step.set("Values", str(count))
+    step.text = ":".join(chunks)
     return step
 
 
@@ -1372,9 +1446,8 @@ def build_unified_step(
         if not fixture_def:
             continue
 
-        channels_dict = get_channels_by_property(fixture_def, fixture.current_mode, _ALL_PRESETS)
+        channels_dict = _all_channels(fixture_def, fixture.current_mode)
         if not channels_dict:
-            values.append(f"{fixture_id}:")
             continue
 
         # Get global fixture index for cross-group effects (ping-pong, waterfall)
@@ -1386,14 +1459,8 @@ def build_unified_step(
             dimmer_blocks, colour_blocks, movement_blocks, special_blocks,
             step_idx, total_steps, bpm, signature, config, _max_intensity,
             grid=grid, looks=looks, heads=heads)
-        channel_values = [f"{ch},{value}" for part in _PART_ORDER
-                          for ch, value in parts[part]]
-
-        # Build fixture value string
-        if channel_values:
-            values.append(f"{fixture_id}:{','.join(channel_values)}")
-        else:
-            values.append(f"{fixture_id}:")
+        values.append((fixture_id, [pair for part in _PART_ORDER
+                                    for pair in parts[part]]))
 
     return _finish_step(step, values)
 
@@ -1969,13 +2036,12 @@ def build_blended_step(
             f"{fixture.manufacturer}_{fixture.model}")
         if not fixture_def:
             continue
-        channels_dict = get_channels_by_property(
-            fixture_def, fixture.current_mode, _ALL_PRESETS)
+        channels_dict = _all_channels(fixture_def, fixture.current_mode)
         if not channels_dict:
-            values.append(f"{fixture_id}:")
             continue
         gidx = global_idx.get(id(fixture), fixture_idx)
-        classes = _blend_class_table(channels_dict)
+        classes = kept("classes", (channels_dict,), (),
+                       lambda: _blend_class_table(channels_dict))
 
         def parts_for(dimmer=(), colour=(), movement=(), special=(), **kw):
             return _fixture_parts(
@@ -2051,17 +2117,11 @@ def build_blended_step(
             special_pairs = parts_for(
                 special=[special_layers[-1][0]])[0]["special"]
 
-        channel_values = (
-            [f"{ch},{v}" for ch, v in movement_pairs]
-            + [f"{ch},{v}" for ch, v in dimmer.items()]
-            + [f"{ch},{v}" for ch, v in shutter_values_to_export(
-                fixture_def, fixture.current_mode).items()]
-            + [f"{ch},{v}" for ch, v in colour.items()]
-            + [f"{ch},{v}" for ch, v in special_pairs])
-        if channel_values:
-            values.append(f"{fixture_id}:{','.join(channel_values)}")
-        else:
-            values.append(f"{fixture_id}:")
+        values.append((fixture_id, [
+            *movement_pairs, *dimmer.items(),
+            *shutter_values_to_export(fixture_def,
+                                      fixture.current_mode).items(),
+            *colour.items(), *special_pairs]))
     return _finish_step(step, values)
 
 

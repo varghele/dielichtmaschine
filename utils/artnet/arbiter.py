@@ -62,27 +62,46 @@ BROADCAST_IP = "255.255.255.255"
 MAX_ARTNET_UNIVERSE = 32767
 
 
-def artnet_target_from_config(config) -> str:
-    """The native output's ArtNet destination, from the configured
-    universes: the first ArtNet-plugin universe (by id) with a target
-    IP set. Falls back to limited broadcast when nothing is configured.
-
-    Before 2026-07-13 the universe's "Target IP" was only honoured by
-    the .qxw export - native output always broadcast, which on a
-    multi-homed machine leaves via ONE interface (the default route)
-    and never reaches a node on a secondary NIC (the classic 2.x.x.x
-    ArtNet network). Unicast to the configured node fixes that; the
-    arbiter's broadcast mirror keeps the local visualizer fed.
-    """
-    universes = getattr(config, "universes", {}) or {}
-    for _uid, universe in sorted(universes.items()):
+def artnet_targets_from_config(config) -> Dict[int, str]:
+    """{config universe id: address} of the universes with a "Target IP" in
+    the Setup tab. The others are broadcast (user decision 2026-12-23),
+    which leaves through ONE network interface and does not reach a node
+    on another one."""
+    targets = {}
+    for uid, universe in (getattr(config, "universes", None) or {}).items():
         output = getattr(universe, "output", None) or {}
         if output.get("plugin") != "ArtNet":
             continue
         ip = ((output.get("parameters") or {}).get("ip") or "").strip()
         if ip:
-            return ip
-    return BROADCAST_IP
+            targets[int(uid)] = ip
+    return targets
+
+
+def _universe_ids(config) -> set:
+    """Every universe that is sent: declared, or with a fixture on it."""
+    ids = {int(u) for u in getattr(config, "universes", None) or {}}
+    ids |= {int(f.universe) for f in getattr(config, "fixtures", None) or []}
+    return ids - dark_universes_from_config(config)
+
+
+def broadcast_universes(config) -> List[int]:
+    """The universes that go to the whole network, with or without the
+    user choosing it."""
+    targets = artnet_targets_from_config(config)
+    return sorted(uid for uid in _universe_ids(config)
+                  if targets.get(uid, BROADCAST_IP) == BROADCAST_IP)
+
+
+def universe_list(uids: Iterable[int]) -> str:
+    """"U1-U4, U7" for the user."""
+    runs: List[List[int]] = []
+    for uid in sorted(uids):
+        if runs and uid == runs[-1][1] + 1:
+            runs[-1][1] = uid
+        else:
+            runs.append([uid, uid])
+    return ", ".join(f"U{a}" if a == b else f"U{a}-U{b}" for a, b in runs)
 
 
 def _configured_wire_universe(universe) -> Optional[int]:
@@ -111,41 +130,55 @@ def dark_universes_from_config(config) -> set:
     return dark() if dark is not None else set()
 
 
-def universe_mapping_from_config(config) -> Dict[int, int]:
+def universe_mapping_from_config(config,
+                                 one_node: bool = False) -> Dict[int, int]:
     """{config universe id: 0-based ArtNet universe} for every universe
     the config declares or patches a fixture in, without the dark ones.
 
     The number set in the Setup tab counts; without one it is the id
-    minus one. Two universes never share a number (their frames would
-    alternate on the wire): the lowest id keeps it, another one gets the
-    id minus one as well, or the next free number."""
-    declared = {int(u): universe for u, universe
-                in (getattr(config, "universes", None) or {}).items()}
-    ids = set(declared) | {int(f.universe) for f in
-                           getattr(config, "fixtures", None) or []}
-    ids -= dark_universes_from_config(config)
+    minus one. Two universes that reach the same node never share a number
+    (their frames would alternate on the wire): the lowest id keeps it,
+    another one gets the id minus one as well, or the next free number.
+    ``one_node``: everything goes to one address, whatever the project says
+    (the viewer; Auto mode with an address of its own)."""
+    declared = getattr(config, "universes", None) or {}
+    targets = {} if one_node else artnet_targets_from_config(config)
     mapping: Dict[int, int] = {}
-    taken = set()
+    taken: Dict[int, set] = {}          # number: the addresses that get it
     left_over = []
-    for uid in sorted(ids):
-        wire = _configured_wire_universe(declared.get(uid))
-        if wire is None or wire in taken:
-            left_over.append((uid, wire))
-            continue
+
+    def free(uid, wire):
+        there = taken.get(wire, set())
+        ip = targets.get(uid, BROADCAST_IP)
+        return not there or not (
+            ip in there or any(map(_reaches_many, {ip} | there)))
+
+    def take(uid, wire):
         mapping[uid] = wire
-        taken.add(wire)
+        taken.setdefault(wire, set()).add(targets.get(uid, BROADCAST_IP))
+
+    for uid in sorted(_universe_ids(config)):
+        wire = _configured_wire_universe(declared.get(uid))
+        if wire is None or not free(uid, wire):
+            left_over.append((uid, wire))
+        else:
+            take(uid, wire)
     for uid, clash in left_over:
         wire = uid - 1
-        while wire in taken:
+        while not free(uid, wire):
             wire += 1
-        mapping[uid] = wire
-        taken.add(wire)
-        if clash is not None:
+        take(uid, wire)
+        if clash is not None and not one_node:
             user_warnings.warn(
                 f"ArtNet universe {clash} is set for more than one "
                 f"universe; universe {uid} is sent as {wire} instead",
                 category="output", once_key=f"artnet-universe:{uid}:{clash}")
     return mapping
+
+
+def _reaches_many(ip: str) -> bool:
+    """Broadcast, also that of one network (2.255.255.255)."""
+    return ip.endswith(".255")
 
 
 # set_fixtures_visible() equivalents for the visible floor (values by
@@ -386,13 +419,16 @@ class OutputArbiter:
     """
 
     def __init__(self, config=None, sender: Optional[ArtNetSender] = None,
-                 target_ip: str = "255.255.255.255",
+                 target_ip: str = BROADCAST_IP,
                  tick_hz: int = TICK_HZ):
         self._lock = threading.RLock()
         self._sender = sender if sender is not None \
             else ArtNetSender(target_ip=target_ip)
         self._tick_interval = 1.0 / float(tick_hz)
 
+        # ({config universe id: address}, the address of all others).
+        self._targets: Tuple[Dict[int, str], str] = (
+            {}, getattr(self._sender, "target_ip", target_ip))
         # config universe id -> ArtNet universe number (0-based wire).
         self._universe_mapping: Dict[int, int] = \
             universe_mapping_from_config(config)
@@ -493,11 +529,11 @@ class OutputArbiter:
         stream, an ArtNet universe that is no longer sent gets one
         blackout: its node would hold the last frame forever."""
         with self._lock:
-            node, viewer = self._wire_universes(), self._viewer_universes()
+            node, viewer = self._routes(), self._viewer_universes()
             self._universe_mapping = dict(mapping)
             self._universes = {int(u) for u in mapping} | {
                 int(m.universe) for m in self._fixture_maps.values()}
-            node -= self._wire_universes()
+            node -= self._routes()
             viewer -= self._viewer_universes()
         if (node or viewer) and self.running:
             self._send_blackout(node, viewer)
@@ -518,9 +554,9 @@ class OutputArbiter:
         Their node gets one blackout while frames stream and nothing
         after it; the previews get them dark."""
         with self._lock:
-            node, viewer = self._wire_universes(), self._viewer_universes()
+            node, viewer = self._routes(), self._viewer_universes()
             self._dark = {int(u) for u in universes}
-            node -= self._wire_universes()
+            node -= self._routes()
             viewer -= self._viewer_universes()
         if (node or viewer) and self.running:
             self._send_blackout(node, viewer)
@@ -534,11 +570,23 @@ class OutputArbiter:
             self._viewer_mapping = None
             self._dark = set()
 
-    def _wire_universes(self) -> set:
-        """The ArtNet universes the loop sends to."""
+    def _route(self, universe: int) -> Optional[Tuple[str, int]]:
+        """(address, ArtNet universe) ``universe`` is sent to, or None."""
+        wire = self._wire_universe(universe)
+        if wire is None:
+            return None
+        targets, other = self._targets
+        return targets.get(universe, other), wire
+
+    def _routes(self) -> set:
+        """Every (address, ArtNet universe) the loop sends to."""
         with self._lock:
-            wires = {self._wire_universe(u) for u in self._universes}
-            return wires - {None}
+            return {self._route(u) for u in self._universes} - {None}
+
+    def _send_to(self, route: Tuple[str, int], values) -> None:
+        """One universe to its node (under the send lock)."""
+        self._sender.target_ip, wire = route
+        self._sender.send_dmx(wire, values, force=True)
 
     def _viewer_universes(self) -> set:
         """The ArtNet universes the mirror sends to."""
@@ -563,17 +611,23 @@ class OutputArbiter:
         return None if universe - 1 in mapping.values() else universe - 1
 
     def set_target_ip(self, ip: str) -> None:
-        """Send to another node. While frames stream, the old node gets
-        one blackout first (it would hold the last frame forever)."""
-        if ip == getattr(self._sender, "target_ip", None):
-            return
-        wire_universes = self._wire_universes()
-        with self._send_lock:
-            if self.running:
-                for wire_universe in wire_universes:
-                    self._sender.send_dmx(wire_universe, bytearray(512),
-                                          force=True)
-            self._sender.target_ip = ip
+        """Send every universe to one node."""
+        self._set_targets({}, ip)
+
+    def set_targets(self, targets: Dict[int, str]) -> None:
+        """{config universe id: address}, each universe to its own node;
+        those without an address are broadcast."""
+        self._set_targets(dict(targets), BROADCAST_IP)
+
+    def _set_targets(self, targets: Dict[int, str], other: str) -> None:
+        """While frames stream, a node that no longer gets a universe gets
+        one blackout for it (it would hold the last frame forever)."""
+        with self._lock:
+            node = self._routes()
+            self._targets = (targets, other)
+            node -= self._routes()
+        if node and self.running:
+            self._send_blackout(node, ())
 
     def set_local_dmx_callback(
             self, callback: Optional[Callable[[int, bytes], None]]) -> None:
@@ -745,16 +799,17 @@ class OutputArbiter:
                 self._mirror_sender.close()
 
     def _loop(self, stop_event: threading.Event) -> None:
+        due = time.perf_counter()
         while not stop_event.is_set():
-            frame_start = time.perf_counter()
             try:
                 self._tick(time.monotonic(), stop_event)
             except Exception:
                 logger.exception("OutputArbiter tick failed")
-            elapsed = time.perf_counter() - frame_start
-            sleep_time = self._tick_interval - elapsed
-            if sleep_time > 0:
-                time.sleep(sleep_time)
+            # From when the frame was due: a sleep always lasts a little too
+            # long. What a frame that took too long lost is not caught up.
+            now = time.perf_counter()
+            due = max(due + self._tick_interval, now)
+            time.sleep(due - now)
 
     def tick_once(self, now: float) -> Dict[int, bytearray]:
         """Render, merge and send exactly one frame. Public so tests
@@ -806,10 +861,9 @@ class OutputArbiter:
             # Read here, not above: a universe retired while this frame
             # rendered must not be lit again after its blackout.
             for universe in sorted(merged):
-                wire_universe = self._wire_universe(universe)
-                if wire_universe is not None:
-                    self._sender.send_dmx(wire_universe, hw[universe],
-                                          force=True)
+                route = self._route(universe)
+                if route is not None:
+                    self._send_to(route, hw[universe])
                 viewer_universe = self._wire_universe(
                     universe, self._viewer_mapping)
                 if mirror is not None and viewer_universe is not None:
@@ -845,10 +899,20 @@ class OutputArbiter:
         pose."""
         from utils.yoke import apply_yoke_to_universe, fixture_yoke
 
-        converted: Dict[int, bytearray] = {}
+        references = pan_references or {}
+        # Pan channel: its head. Heads on one address share the bytes, which
+        # are converted once, for the one a movement block drives.
+        heads: Dict[Tuple[int, int], str] = {}
         for key, fmap in fixture_maps.items():
-            if not (getattr(fmap, "pan_channels", None)
-                    and getattr(fmap, "tilt_channels", None)):
+            if getattr(fmap, "pan_channels", None):
+                where = fmap.get_absolute_address(fmap.pan_channels[0])
+                if where not in heads or key in references:
+                    heads[where] = key
+
+        converted: Dict[int, bytearray] = {}
+        for key in heads.values():
+            fmap = fixture_maps[key]
+            if not getattr(fmap, "tilt_channels", None):
                 continue
             fx = getattr(fmap, "fixture", None)
             if fx is None:
@@ -870,7 +934,7 @@ class OutputArbiter:
             apply_yoke_to_universe(
                 converted[universe], fmap, flipped, convert=uses_chain,
                 invert_pan=invert_pan, invert_tilt=invert_tilt,
-                pan_reference=(pan_references or {}).get(key))
+                pan_reference=references.get(key))
         if not converted:
             return merged
         return {u: converted.get(u, merged[u]) for u in merged}
@@ -884,14 +948,16 @@ class OutputArbiter:
                 "running": self.running,
                 "frames_sent": self._frames_sent,
                 "universe_mapping": dict(self._universe_mapping),
+                "targets": {u: self._targets[0].get(u, self._targets[1])
+                            for u in self._universe_mapping},
             }
 
     def _send_blackout(self, node=None, viewer=None) -> None:
-        """One zero frame to these ArtNet universes of the node and of
-        the mirror (default: all)."""
+        """One zero frame to these (address, ArtNet universe) of the nodes
+        and these ArtNet universes of the mirror (default: all)."""
         with self._lock:
             if node is None:
-                node = self._wire_universes()
+                node = self._routes()
             if viewer is None:
                 viewer = self._viewer_universes()
             # The mirror gets the blackout even when currently disabled:
@@ -900,12 +966,13 @@ class OutputArbiter:
             mirror = self._mirror_sender
         blackout = bytearray(512)
         with self._send_lock:
-            for sender, universes in ((self._sender, node),
-                                      (mirror, viewer)):
-                if sender is None:
-                    continue
-                for wire_universe in universes:
-                    try:
-                        sender.send_dmx(wire_universe, blackout, force=True)
-                    except Exception:
-                        logger.exception("blackout send failed")
+            for route in node:
+                try:
+                    self._send_to(route, blackout)
+                except Exception:
+                    logger.exception("blackout send failed")
+            for wire_universe in viewer if mirror is not None else ():
+                try:
+                    mirror.send_dmx(wire_universe, blackout, force=True)
+                except Exception:
+                    logger.exception("blackout send failed")

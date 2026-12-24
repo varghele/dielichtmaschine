@@ -96,7 +96,8 @@ controller.cleanup()
 
 - **Protocol**: ArtNet (Art-Net 4) over UDP
 - **Port**: 6454 (standard)
-- **Default target**: `255.255.255.255` (broadcast)
+- **Target**: the Target IP of each universe (Setup > Universes), without one
+  `255.255.255.255` (broadcast)
 - **Send rate**: 44Hz max
 - **Bandwidth**: ~28 KB/s per universe (512 bytes x 44Hz)
 

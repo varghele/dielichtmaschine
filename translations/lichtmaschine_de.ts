@@ -734,6 +734,16 @@ Der vollständige Traceback steht in der Konsole.</translation>
       <source>Config</source>
       <translation type="vanished">Konfiguration</translation>
     </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1" />
+      <source>From the project</source>
+      <translation>Aus dem Projekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\auto_tab.py" line="1" />
+      <source>Sends all universes to this address. Leave it empty to send each one to its Target IP from Setup &gt; Universes.</source>
+      <translation>Schickt alle Universen an diese Adresse. Leer lassen, um jedes an seine Ziel-IP aus Setup &gt; Universes zu schicken.</translation>
+    </message>
   </context>
   <context>
     <name>AutogenDialog</name>
@@ -1687,6 +1697,16 @@ Trotzdem entfernen?</translation>
     <message>
       <source>Remove universe</source>
       <translation type="vanished">Universum entfernen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="1" />
+      <source>{0} BROADCAST TO THE WHOLE NETWORK</source>
+      <translation>{0} BROADCAST AN DAS GANZE NETZWERK</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\configuration_tab.py" line="1" />
+      <source>The app sends a universe without an ArtNet Target IP to every device in the network. Enter the address of its node to send it only there.</source>
+      <translation>Ein Universum ohne ArtNet-Ziel-IP geht an jedes Gerät im Netzwerk. Mit der Adresse seines Nodes geht es nur dorthin.</translation>
     </message>
   </context>
   <context>
@@ -3683,11 +3703,6 @@ wie eine atmende Welle über die Gruppe</translation>
       <translation>Es wird kein DMX gesendet · oben OUTPUT einschalten, um den Look an Rig und Visualizer zu senden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\live_tab.py" line="1981" />
-      <source>U{0} -&gt; ArtNet universe {1}</source>
-      <translation>U{0} -&gt; ArtNet-Universum {1}</translation>
-    </message>
-    <message>
       <location filename="..\gui\tabs\live_tab.py" line="1983" />
       <source> · configured {0}</source>
       <translation> · konfiguriert {0}</translation>
@@ -4275,6 +4290,16 @@ wie eine atmende Welle über die Gruppe</translation>
     <message>
       <source>Latch the current look (block the show from taking it back)</source>
       <translation type="vanished">Aktuellen Look einrasten (verhindert, dass die Show ihn zurückholt)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1" />
+      <source>U{0} -&gt; {1}, ArtNet universe {2}</source>
+      <translation>U{0} -&gt; {1}, ArtNet-Universum {2}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\live_tab.py" line="1" />
+      <source>whole network</source>
+      <translation>ganzes Netzwerk</translation>
     </message>
   </context>
   <context>

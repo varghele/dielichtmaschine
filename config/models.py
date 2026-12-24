@@ -2702,13 +2702,25 @@ class Configuration:
                 }
             )
 
+    def node_for_new_universe(self, universe_id) -> str:
+        """The ArtNet address of the universe before this one ("" when no
+        universe has one): most likely the next output of the same node."""
+        nodes = {}
+        for uid, universe in self.universes.items():
+            output = universe.output or {}
+            ip = ((output.get('parameters') or {}).get('ip') or '').strip()
+            if output.get('plugin') == 'ArtNet' and ip:
+                nodes[uid] = ip
+        before = [uid for uid in nodes if uid < universe_id]
+        return nodes[max(before) if before else min(nodes)] if nodes else ''
+
     def ensure_universes_for_fixtures(self):
         """
         Ensure universes exist for all fixtures.
 
         Creates universes automatically based on fixture assignments,
         never one that was deleted with fixtures on it (dark_universes).
-        Uses ArtNet broadcast output for visualizer compatibility.
+        They go to the ArtNet node of the project, or are broadcast.
 
         Returns:
             bool: True if any universes were created, False if all already existed
@@ -2741,7 +2753,8 @@ class Configuration:
                     'plugin': 'ArtNet',
                     'line': '0',
                     'parameters': {
-                        'ip': '255.255.255.255',  # Broadcast for visualizer
+                        'ip': self.node_for_new_universe(universe_id)
+                        or '255.255.255.255',
                         'port': '6454',
                         'subnet': '0',
                         'universe': str(max(0, universe_id - 1))  # 0-based

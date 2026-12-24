@@ -101,7 +101,7 @@ scale may be written as a plain number. A named size is imported.
 |---|---|
 | Strips, pane headers and tables take the shared heights | `test_ui_metrics.py`, `test_stage_layers.py` |
 | New spacing and fixed button heights come from the scales | `test_guide_lint.py` [spacing] |
-| Every tab fits a 1280x720 window; a column that does not fit scrolls, it does not squash its controls | `test_720p_layout.py`, in German `test_720p_german.py`: the tabs as they open, and LIVE with playbacks and a queue |
+| Every tab fits a 1280x720 window; a column that does not fit scrolls, it does not squash its controls | `test_720p_layout.py`, in German `test_720p_german.py`: the tabs as they open, and LIVE with playbacks and a queue. `test_large_rig_layout.py`: with 20 universes and 59 groups |
 | A note beside a title is shown whole or not at all | `test_720p_layout.py::test_a_note_beside_a_pool_title_is_whole_or_absent`, Live |
 
 ## Type
@@ -215,6 +215,7 @@ Set a property on a widget that is already visible, and it needs
 | Nothing there yet | a label with role `hint-box` that says what to do | none |
 | A fact, an explanation | role `hint-info`, `hint-accent` | none |
 | A caption above a group of controls | `MicroLabel`; as a strip in a `section-caption` | none |
+| A status line at the bottom of a tab | `StatusLabel`: ends in "…" where the window ends, the whole text in the tooltip, what is wrong in front | `test_large_rig_layout.py` |
 | Caption and value | `stat-tile` with `stat-caption` and `stat-value` | none |
 | A small tag | `Chip` (neutral, warning, error, accent) | none |
 

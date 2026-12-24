@@ -1882,7 +1882,9 @@ class _StubStatusArbiter:
 
     def status(self):
         return {"running": self.running, "frames_sent": self.frames,
-                "universe_mapping": dict(self.mapping)}
+                "universe_mapping": dict(self.mapping),
+                "targets": {uid: "2.0.0.1" if uid == 1
+                            else "255.255.255.255" for uid in self.mapping}}
 
 
 class TestOutputIndicators:
@@ -1913,7 +1915,9 @@ class TestOutputIndicators:
         live_tab._refresh_output_status()
         assert live_tab._out_chip.text() == "● ARTNET · 2U"
         assert live_tab._out_chip.property("state") == "on"
-        assert "U1 -> ArtNet universe 0" in live_tab._out_chip.toolTip()
+        assert live_tab._out_chip.toolTip().splitlines() == [
+            "U1 -> 2.0.0.1, ArtNet universe 0",
+            "U2 -> whole network, ArtNet universe 1"]
 
     def test_stalled_loop_hollows_the_dot(self, live_tab):
         arbiter = _StubStatusArbiter(frames=10)

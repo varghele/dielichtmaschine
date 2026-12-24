@@ -183,6 +183,21 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Changed
 
+- **Each universe goes to its own ArtNet node.** So far everything went to the
+  Target IP of the first universe, and further nodes got nothing. Now the
+  Target IP of each universe counts (Setup > Universes). **Check the addresses
+  of all universes once**, an old or wrong one was never noticed before. Two
+  nodes may use the same universe numbers. A universe without an address is
+  still sent to the whole network (broadcast): the line at the bottom of the
+  Universes tab names those, the OUT display of the Live tab shows where each
+  one goes, and Help > Warnings lists it. A new universe gets the address of
+  the one before it. Auto mode keeps its own address for everything; with an
+  empty field it uses those of the project.
+- **A busy window delays the light less,** because the ArtNet packets of a frame
+  leave together. Each universe counts its packets from 1 to 255, as the
+  specification says, so that a node can tell their order.
+- **The QLC+ export is several times faster and needs far less memory.** The
+  exported files stay the same.
 - **Bars that stand are drawn and played standing.** Where a definition lists
   its pixels in one line across but the body is much higher than wide
   (Varghele LED BAR, Chauvet Freedom Stick, Equinox Quad Pix Batten), the
@@ -379,6 +394,17 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The window no longer grows with the rig.** With 20 universes and 59 groups
+  it could not be made smaller than 5104 x 3452. The groups on the Fixtures
+  tab, the SELECT tiles and the submasters on the Live tab now scroll (GRAND
+  stays where it is), and long status lines end in "…" with the whole text in
+  the tooltip.
+- **Moving heads that share one address aim right again.** Pan and tilt were
+  converted for the real yoke once for each of them.
+- **QLC+ export with ten or more universes.** They were written in the order
+  1, 10, 2, and QLC+ then left out universes 2 to 9 with their outputs, QLC+ 5
+  even the whole show. They are now in the order of their numbers. Files with
+  up to nine universes stay the same.
 - **The pinned row of the Live tab names the right song.** In SHOW mode it
   always named the first song of the project, now the one PLAY starts.
 - **Moving heads aim in the QLC+ export exactly where the app aims them.**

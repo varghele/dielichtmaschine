@@ -68,7 +68,7 @@ def _output_section(main_window) -> list:
             return "idle (loop not running)"
         mapping = status["universe_mapping"]
         universes = ", ".join(
-            f"{k}->{v}" for k, v in sorted(mapping.items())) or "none"
+            f"{k}->{status['targets'][k]}:{v}" for k, v in sorted(mapping.items())) or "none"
         return (f"streaming · {status['frames_sent']} frames sent · "
                 f"universes {universes}")
 

@@ -117,10 +117,15 @@ class TestAutoAdapter:
         merged = arbiter.tick_once(0.0)
         assert merged[1][0] == 255            # visible floor untouched
 
-    def test_target_ip_reaches_the_sender(self, defs):
+    def test_one_address_for_everything_or_those_of_the_project(self, defs):
         config = _config()
+        config.universes[2].output = {"plugin": "ArtNet", "parameters": {
+            "ip": "10.0.0.2", "universe": "1"}}
         controller, arbiter, sender = _controller(config, defs)
-        assert sender.target_ip == "10.0.0.7"
+        assert arbiter.status()["targets"] == {1: "10.0.0.7", 2: "10.0.0.7"}
+        controller.set_target_ip("")
+        assert arbiter.status()["targets"] == {
+            1: "255.255.255.255", 2: "10.0.0.2"}
 
     def test_universe_mapping_equivalence(self, defs):
         # Pre-arbiter behaviour: default mapping 1-based -> 0-based;

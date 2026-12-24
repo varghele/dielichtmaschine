@@ -687,7 +687,7 @@ class VisualizerProtocol:
         # The standalone TCP visualizer consumes only the legacy fields.
         # ``artnet_universe`` is the number the fixture's DMX arrives on.
         from utils.artnet.arbiter import universe_mapping_from_config
-        wires = universe_mapping_from_config(config)
+        wires = universe_mapping_from_config(config, one_node=True)
         payload = VisualizerProtocol.build_fixtures_payload(config)
         json_payload = [
             {**{k: v for k, v in fx.items() if k != 'capabilities'},

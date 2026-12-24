@@ -12,7 +12,7 @@ from demos.generate_large_rig import (
 )
 from scripts import benchmark_universes as benchmark
 from utils.artnet.arbiter import (
-    artnet_target_from_config, universe_mapping_from_config,
+    artnet_targets_from_config, universe_mapping_from_config,
 )
 
 
@@ -50,7 +50,7 @@ def test_it_only_ever_addresses_this_computer():
                for u in range(1, 21)]
     assert sorted(set(targets)) == [f"127.0.0.{n}" for n in (2, 3, 4, 5)]
     assert all(targets.count(ip) == 5 for ip in set(targets))
-    assert artnet_target_from_config(config).startswith("127.")
+    assert list(artnet_targets_from_config(config).values()) == targets
 
 
 @pytest.mark.parametrize("ip", ["255.255.255.255", "2.0.0.1", "192.168.1.5"])
