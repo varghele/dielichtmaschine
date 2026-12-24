@@ -9,8 +9,8 @@ from .heads import Wire
 from .rig import Rig
 from .sources import source_of
 
-#: Lamps in each frame that are looked at for a new place.
-LAMPS_PER_FRAME = 8
+#: Fixtures in each frame that are looked at for a new place.
+PLACES_PER_FRAME = 8
 
 
 class FrameTable:
@@ -54,7 +54,7 @@ class FrameTable:
         self._reports.append(lane)
 
     def stage_changed(self) -> None:
-        """Fixtures hang somewhere else or in another way."""
+        """Fixtures or marks are somewhere else, or hang in another way."""
         self._look_at = None
 
     def _take_reports(self) -> None:
@@ -62,14 +62,16 @@ class FrameTable:
         while self._reports:
             lane = self._reports.popleft()
             lanes[id(lane)] = lane
-        first, count = self._look_at, len(self.rig.lamps)
-        lamps = range(count) if first is None else range(
-            first, min(count, first + LAMPS_PER_FRAME))
-        self._look_at = lamps.stop if lamps.stop < count else 0
-        moved = [n for n in lamps if self.rig.look_again(n)]
+        first, count = self._look_at, len(self.rig.fixtures)
+        places = range(count) if first is None else range(
+            first, min(count, first + PLACES_PER_FRAME))
+        self._look_at = places.stop if places.stop < count else 0
+        moved = [n for n in places if self.rig.look_again(n)]
         for source in self.sources:
+            if first is None:
+                source.stage_changed()
             if moved:
-                source.lamps_moved(moved)
+                source.fixtures_moved(moved)
             for lane in lanes.values():
                 source.blocks_changed(lane)
 

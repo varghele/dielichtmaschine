@@ -110,9 +110,13 @@ class Source:
                     poses[n], known[n] = references[key], True
         return Layer(values, claims, poses, known)
 
+    def stage_changed(self) -> None:
+        """Somebody told of a change on the stage."""
+        self._asked = None
+
     # What only some have.
 
-    def lamps_moved(self, lamps) -> None:
+    def fixtures_moved(self, fixtures) -> None:
         """They hang somewhere else or in another way."""
 
     def blocks_changed(self, lane) -> None:
@@ -123,9 +127,10 @@ class Source:
 
 
 class SpeedLimit:
-    """DMXManager._limit_movement_speed for all heads."""
+    """DMXManager._limit_movement_speed for all heads. ``before``: that of
+    the rig as it was; its heads go on from where they are."""
 
-    def __init__(self, rig):
+    def __init__(self, rig, before=None):
         self._ranges = rig.ranges.reshape(-1)
         self._coarse, self._fine = [], []
         where, axis_of, byte = [], [], []
@@ -146,6 +151,14 @@ class SpeedLimit:
             np.array(c, int) for c in (where, axis_of, byte))
         self._before = np.full(len(self._coarse), np.nan)
         self._at = None
+        #: The names of the lamps, as in DMXManager._prev_aim.
+        self._lamps = list(rig.maps)
+        if before is not None:
+            self._at = before._at
+            known = dict(zip(before._lamps, before._before.reshape(-1, 2)))
+            for n, name in enumerate(self._lamps):
+                if name in known:
+                    self._before[2 * n:2 * n + 2] = known[name]
 
     def apply(self, values, claims, speed: float, now: float):
         """``values`` changed in place; ``now`` as update_dmx gets it."""
@@ -177,7 +190,7 @@ class _Lanes(Source):
         super().__init__(rig, layer)
         self.manager = layer.dmx_manager
         self.lanes = LaneSet(rig, self._bpm_at, held=held)
-        self.limit = SpeedLimit(rig)
+        self.limit = SpeedLimit(rig, before and before.limit)
         self._planes = self._program = None
 
     def _bpm_at(self, at):
@@ -192,8 +205,8 @@ class _Lanes(Source):
                 self.lanes.forget(
                     movements=lambda block: block.target_plane_name)
 
-    def lamps_moved(self, lamps) -> None:
-        self.lanes.forget(lamps)
+    def fixtures_moved(self, fixtures) -> None:
+        self.lanes.forget(fixtures)
 
     def _run(self, at: float) -> Layer:
         times, bpms = np.array([at], float), np.array([self._bpm_at(at)])
@@ -218,7 +231,7 @@ class TimelineSource(_Lanes):
     change nobody told of is found too, only later."""
 
     def __init__(self, rig, player, before=None):
-        super().__init__(rig, player)
+        super().__init__(rig, player, before)
         self._heard = None
         self._shown = []                # the lane of each number
         self._held = self._held_for = None
@@ -364,7 +377,7 @@ class AutoSource(_Lanes):
     it ends them."""
 
     def __init__(self, rig, auto, before=None):
-        super().__init__(rig, auto, held=True)
+        super().__init__(rig, auto, before, held=True)
         self._playing = None
 
     def fast(self, now):
@@ -416,8 +429,8 @@ class LiveSource(Source):
         found = self.busk.frame(now)
         return found and Layer(*found)
 
-    def lamps_moved(self, lamps) -> None:
-        self.busk.lanes.forget(lamps)
+    def fixtures_moved(self, fixtures) -> None:
+        self.busk.lanes.forget(fixtures)
 
     def prepare(self, until) -> bool:
         return self.busk.prepare(until)

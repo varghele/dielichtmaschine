@@ -143,9 +143,10 @@ class LaneSet:
                                               self.stacks[number])
         self._changed()
 
-    def forget(self, lamps=(), movements=lambda block: False) -> None:
-        """Work out again what these lamps do, and these movements."""
-        fixtures = {id(self.rig.lamps[n].fixture) for n in lamps}
+    def forget(self, fixtures=(), movements=lambda block: False) -> None:
+        """Work out again what these fixtures (their numbers in the rig) do,
+        and these movements."""
+        fixtures = {id(self.rig.fixtures[n]) for n in fixtures}
         for lane, stacks in zip(self.lanes, self.stacks):
             touched = not fixtures.isdisjoint(lane.key)
             for stack in stacks:

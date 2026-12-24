@@ -1,7 +1,7 @@
 """The prepared table (utils/frame_table) makes the light of today's output:
 made-up shows with random edits, and what is hard to get there by chance.
-More shows: scripts/random_shows.py. All cases of the referee:
-scripts/frame_referee.py check --engine scripts.frame_referee_table:Table."""
+More shows: scripts/random_shows.py and random_rigs.py. All cases of the
+referee: scripts/frame_referee.py check --engine scripts.frame_referee_table:Table."""
 
 import random
 
@@ -15,6 +15,7 @@ from effects.dimmer_effects import DIMMER_REGISTRY
 from effects.movement_effects import MOVEMENT_REGISTRY
 from scripts.frame_referee import Case, Today
 from scripts.frame_referee_table import Silent, Table
+from scripts.random_rigs import play, play_auto
 from scripts.random_shows import difference, make_case
 from utils.frame_table import lanes as lanes_module, sources
 
@@ -61,11 +62,29 @@ def first_groups(count):
     return list(build_large_rig(1).groups)[:count]
 
 
+def alike(frames, others):
+    """Whether no channel of the two frames differs by more than 1."""
+    return all(abs(a - b) <= 1 for one, other in zip(frames, others)
+               for universe in other
+               for a, b in zip(one[universe], other[universe]))
+
+
 # -- the same light ----------------------------------------------------------
 
 @pytest.mark.parametrize("seed", range(3))
 def test_a_made_up_show_with_edits(qapp, seed):
     assert difference(make_case(seed)) is None
+
+
+@pytest.mark.parametrize("silent", (False, True))
+@pytest.mark.parametrize("seed", (1, 6, 7))
+def test_a_made_up_rig_with_edits_and_touches(qapp, seed, silent):
+    assert play(seed, silent=silent) == ""
+
+
+@pytest.mark.parametrize("seed", (1, 2))
+def test_auto_mode_played_with(qapp, seed):
+    assert play_auto(seed) == ""
 
 
 @pytest.mark.parametrize("shape", sorted(MOVEMENT_REGISTRY))
@@ -295,6 +314,63 @@ def test_a_new_rig_takes_over_without_a_jump(engines):
         at = number / 44
         assert engine.frame(2.0 + at, NOW + at)[1] == \
             today.frame(2.0 + at, NOW + at)[1]
+
+
+def test_heads_go_on_from_where_they_are_after_a_new_rig(engines):
+    """With a speed limit; it started again from the new aim."""
+    config = build_large_rig(1, "heads")
+    small_show([(list(config.groups), envelope(movement=[
+        MovementBlock(0.0, 2.0, pan=20.0, tilt=60.0),
+        MovementBlock(2.0, 30.0, pan=230.0, tilt=200.0)]))], config)
+    engine, today = engines(config), engines(config, Today)
+    for one in (engine, today):
+        one.rig.player.dmx_manager.set_max_pan_tilt_speed(45.0)
+    shown = []
+    for number in range(20):
+        at = number / 44
+        if number == 12:
+            config.fixtures[-1].address += 60
+            engine.edited("rig")
+            today.edited("rig")
+        shown.append(engine.frame(1.9 + at, NOW + at))
+        assert alike(shown[-1], today.frame(1.9 + at, NOW + at)), number
+    assert shown[13] != shown[12]
+
+
+def test_a_pause_look_aims_again_at_once_after_a_change_on_the_stage(
+        engines):
+    config = small_show(config=build_large_rig(1, "heads"))
+    engine, today = engines(config), engines(config, Today)
+    for one in (engine, today):
+        one.pause_look(PauseLook(mode="scene", scene="test/Aim"))
+    before = engine.frame(None, NOW)
+    for fixture in config.fixtures:
+        fixture.x += 3.0
+    for one in (engine, today):
+        one.edited("stage")
+    right = today.frame(None, NOW + 0.02)
+    assert not alike(right, before)
+    assert alike(engine.frame(None, NOW + 0.02), right)
+
+
+def test_a_moved_fixture_without_a_definition_moves_the_others_places(
+        engines):
+    """It is dark, but has its place in the grid of a look."""
+    config = build_large_rig(1)
+    name = max(config.groups, key=lambda n: len(config.groups[n].fixtures))
+    small_show([([name], envelope(
+        dimmer=[DimmerBlock(0.0, 30.0)],
+        colour=[ColourBlock(0.0, 30.0, red=255.0, look="rainbow",
+                            second_color=[0.0, 0.0, 255.0])]))], config)
+    unknown = config.groups[name].fixtures[0]
+    unknown.model = "Not in the library"
+    engine = engines(config)
+    before = engine.frame(2.1, NOW)
+    unknown.x, unknown.z = unknown.x + 40.0, unknown.z + 9.0
+    engine.edited("stage")
+    right = engines(config, Today).frame(2.1, NOW)
+    assert right != before
+    assert engine.frame(2.1, NOW) == right
 
 
 # -- the rare layers ---------------------------------------------------------

@@ -39,6 +39,11 @@ class Rig:
         self.maps = maps
         self.lamps = list(self.maps.values())
         self.number = {id(m): n for n, m in enumerate(self.lamps)}
+        #: Those of the lamps, then the ones without a definition: they stay
+        #: dark, but have a place among the others in a grid.
+        self.fixtures = [m.fixture for m in self.lamps]
+        known = set(map(id, self.fixtures))
+        self.fixtures += [f for f in config.fixtures if id(f) not in known]
         self.universes = sorted(
             {int(u) for u in config.universes}
             | {int(m.universe) for m in self.lamps}
@@ -141,10 +146,11 @@ class Rig:
         self.flipped = np.zeros(count, bool)
         self.has_track = np.zeros(count, bool)
         wire = []           # rows of the lamps the hardware pass rewrites
-        self._seen = [None] * count
+        self._seen = [None] * len(self.fixtures)
+        for n in range(len(self.fixtures)):
+            self.look_again(n)
         for n, lamp in enumerate(self.lamps):
             fixture = lamp.fixture
-            self.look_again(n)
             if not (lamp.pan_channels and lamp.tilt_channels):
                 continue
             self.converts[n], self.flipped[n] = fixture_yoke(
@@ -160,8 +166,9 @@ class Rig:
             bool).reshape(len(wire), 2)
 
     def look_again(self, n: int) -> bool:
-        """Take over where a lamp hangs and how. True when that changed."""
-        fixture = self.lamps[n].fixture
+        """Take over where a fixture hangs and how. True when that
+        changed."""
+        fixture = self.fixtures[n]
         group = primary_group(self.config, fixture)
         matrix = [group.matrix and (group.matrix.rows_from, tuple(
                       group.matrix.rows.items()))
@@ -173,6 +180,8 @@ class Rig:
             return False
         self._seen[n] = now
         self.version += 1
+        if n >= len(self.lamps):
+            return True
         self.xyz[n] = now[:3]
         _, *angles = now[3]
         self.to_local[n] = fixture_rotation_matrix(*angles).T
