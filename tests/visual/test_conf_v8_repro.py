@@ -25,6 +25,7 @@ import pytest
 from config.models import Configuration
 from utils.fixture_capabilities import clear_capabilities_cache
 from utils.tcp.protocol import VisualizerProtocol
+from visualizer.lamp_drawing import create_fixture_manager
 from visualizer.renderer.camera import OrbitCamera
 
 
@@ -177,7 +178,7 @@ def _render(ctx, fbo, config: Configuration, dmx: bytes, *, with_hdr: bool):
     from visualizer.renderer import fixtures as fixtures_module
     importlib.reload(fixtures_module)
 
-    fm = fixtures_module.FixtureManager(ctx)
+    fm = create_fixture_manager(ctx)
     clear_capabilities_cache()
     payload = VisualizerProtocol.build_fixtures_payload(config)
     fm.update_fixtures(payload)

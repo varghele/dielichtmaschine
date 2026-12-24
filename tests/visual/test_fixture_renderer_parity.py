@@ -57,6 +57,7 @@ from config.models import (
 )
 from utils.fixture_capabilities import clear_capabilities_cache
 from utils.tcp.protocol import VisualizerProtocol
+from visualizer.lamp_drawing import create_fixture_manager
 from visualizer.renderer.camera import OrbitCamera
 
 
@@ -159,7 +160,7 @@ def _render_with_mode(
     camera.set_stage_size(config.stage_width, config.stage_height)
     mvp = camera.get_view_projection_matrix()
 
-    fm = fixtures_module.FixtureManager(ctx)
+    fm = create_fixture_manager(ctx)
 
     # Make sure capabilities cache isn't holding stale data across fixtures.
     clear_capabilities_cache()

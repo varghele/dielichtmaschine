@@ -46,6 +46,7 @@ from config.models import (
 )
 from utils.fixture_capabilities import clear_capabilities_cache
 from utils.tcp.protocol import VisualizerProtocol
+from visualizer.lamp_drawing import create_fixture_manager
 from visualizer.renderer.camera import OrbitCamera
 
 
@@ -256,7 +257,7 @@ def _render_ldr(
 ) -> np.ndarray:
     """Render straight to the LDR FBO. No HDR / tonemap."""
     fixtures_module = _force_composable_and_reload()
-    fm = fixtures_module.FixtureManager(ctx)
+    fm = create_fixture_manager(ctx)
     clear_capabilities_cache()
     payload = VisualizerProtocol.build_fixtures_payload(config)
     fm.update_fixtures(payload)
@@ -290,7 +291,7 @@ def _render_hdr(
     from visualizer.renderer.hdr import HDRPipeline
 
     fixtures_module = _force_composable_and_reload()
-    fm = fixtures_module.FixtureManager(ctx)
+    fm = create_fixture_manager(ctx)
     clear_capabilities_cache()
     payload = VisualizerProtocol.build_fixtures_payload(config)
     fm.update_fixtures(payload)
@@ -536,7 +537,7 @@ def _floor_scene_camera() -> OrbitCamera:
 def _render_ldr_floor_scene(ctx, fbo, config, dmx):
     """Same as _render_ldr but with the floor-scene camera."""
     fixtures_module = _force_composable_and_reload()
-    fm = fixtures_module.FixtureManager(ctx)
+    fm = create_fixture_manager(ctx)
     clear_capabilities_cache()
     payload = VisualizerProtocol.build_fixtures_payload(config)
     fm.update_fixtures(payload)

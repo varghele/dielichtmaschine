@@ -146,7 +146,7 @@ def test_recreated_context_replays_the_last_state(engine, monkeypatch):
         return make
 
     for name in ("StageRenderer", "StagePlaneHighlight", "CoordinateGizmo",
-                 "FixtureManager", "HDRPipeline"):
+                 "create_fixture_manager", "HDRPipeline"):
         monkeypatch.setattr(engine_mod, name, factory(name))
     monkeypatch.setattr(engine_mod.moderngl, "create_context",
                         lambda **kw: MagicMock(name="ctx"))
@@ -166,11 +166,36 @@ def test_recreated_context_replays_the_last_state(engine, monkeypatch):
     assert engine.fixture_manager is None
     engine.initializeGL()
 
-    fixtures = built["FixtureManager"][-1]
-    assert len(built["FixtureManager"]) == 2
+    fixtures = built["create_fixture_manager"][-1]
+    assert len(built["create_fixture_manager"]) == 2
     fixtures.update_fixtures.assert_called_once_with(payload)
     fixtures.update_dmx.assert_called_once_with(0, b"\x07" * 512)
     built["StageRenderer"][-1].set_grid_size.assert_called_once_with(0.5)
     planes = built["StagePlaneHighlight"][-1]
     planes.set_rig_height.assert_called_once_with(4.0)
     planes.set_highlight.assert_called_once_with("Floor")
+
+
+def test_changing_the_way_to_draw_keeps_lamps_and_light(engine, monkeypatch):
+    """Settings > Faster 3D view: the old lamps go with the context
+    current, the new ones get what the engine was given last."""
+    import visualizer.renderer.engine as engine_mod
+
+    engine.rebuild_lamps()      # never shown: nothing to do
+    assert engine.fixture_manager is None
+
+    order = []
+    old, new = MagicMock(name="old"), MagicMock(name="new")
+    engine.makeCurrent = lambda: order.append("current")
+    engine.doneCurrent = lambda: order.append("done")
+    old.release.side_effect = lambda: order.append("release")
+    new.update_fixtures.side_effect = lambda _lamps: order.append("lamps")
+    engine.fixture_manager = old
+    engine.update_dmx(2, b"\x07" * 512)
+    engine._last_fixtures = [{"name": "f1"}]
+    monkeypatch.setattr(engine_mod, "create_fixture_manager", lambda _ctx: new)
+    engine.rebuild_lamps()
+    assert order == ["current", "release", "lamps", "done"]
+    assert engine.fixture_manager is new
+    new.update_fixtures.assert_called_once_with([{"name": "f1"}])
+    new.update_dmx.assert_called_once_with(2, b"\x07" * 512)

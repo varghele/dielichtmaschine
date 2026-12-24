@@ -1276,6 +1276,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 "timeline/show_sublane_labels", True, type=bool))
         self.actionShowSublaneLabels.toggled.connect(
             self._on_toggle_sublane_labels)
+        from visualizer import lamp_drawing
+        self.actionFasterLamps.setChecked(lamp_drawing.together())
+        # The environment (LAMP_DRAWING) goes before the setting.
+        self.actionFasterLamps.setEnabled(lamp_drawing.forced() is None)
+        self.actionFasterLamps.toggled.connect(self._on_toggle_faster_lamps)
 
         # View menu actions
         self.actionToggleFullscreen.triggered.connect(self._toggle_fullscreen)
@@ -2816,6 +2821,18 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         app_settings().setValue("timeline/show_sublane_labels", checked)
         if hasattr(self, "shows_tab") and self.shows_tab is not None:
             self.shows_tab.refresh_sublane_labels_setting()
+
+    def _on_toggle_faster_lamps(self, checked):
+        """Keep the choice and draw with it at once, so that both ways can
+        be compared by switching to and fro."""
+        from utils.app_settings import app_settings
+        from visualizer.lamp_drawing import SETTING
+        app_settings().setValue(SETTING, checked)
+        for tab in (self.stage_tab, self.shows_tab, self.auto_tab):
+            tab.embedded_visualizer.rebuild_lamps()
+        self.statusBar().showMessage(QCoreApplication.translate(
+            "MainWindow", "The 3D views are redrawn. A separate visualizer "
+            "window follows when it is opened again."), 8000)
 
     def open_library_paths(self):
         """Settings > Fixture Libraries: the user's own GDTF / .qxf
