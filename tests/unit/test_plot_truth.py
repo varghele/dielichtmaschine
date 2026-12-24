@@ -190,6 +190,28 @@ class TestDirections:
             QPointF(wall[0], wall[1]) * (item.size / 2 + 4))
 
 
+    @pytest.mark.parametrize("turn", (0, 30, -45))
+    @pytest.mark.parametrize("kind", ["MH", "BAR"])
+    def test_the_name_is_not_on_the_wall_mark(self, qapp, kind, turn):
+        """A wall in front is below the lamp, where its name stands."""
+        class Notes(QPainter):
+            texts = ()
+
+            def drawText(self, rect, flags, text):
+                self.texts += (QRectF(rect),)
+
+        item = plan_item(posed(kind, "wall_front", turn))
+        image = QImage(80, 80, QImage.Format.Format_ARGB32)
+        painter = Notes(image)
+        item.paint(painter, None, None)
+        painter.end()
+        mark = QTransform().rotate(item._paint_rotation()).mapRect(
+            item._wall_mark())
+        name, height = painter.texts
+        assert name.top() >= mark.bottom() - 0.5
+        assert item.boundingRect().contains(name.united(height))
+
+
 class TestHeights:
     """Finding 7."""
 
@@ -239,6 +261,22 @@ class TestHeights:
         angle = math.radians(rotation)
         beside = abs(way.y() * math.cos(angle) - way.x() * math.sin(angle))
         assert 0.15 * metre + 1.5 * MM < beside < 0.15 * metre + 3 * MM
+
+    def test_a_height_does_not_stand_on_another_truss(self, qapp):
+        """There it reads as the height of that one."""
+        config = Configuration(
+            fixtures=[lamp("A", 0, 0), lamp("B", 0, 2)],
+            stage_elements=[
+                StageElement("truss-circle", 0, 0, width=2.4, depth=2.4,
+                             z_height=4.0),
+                StageElement("truss-straight", 0, 1.45, width=8.0, depth=0.3,
+                             z_height=5.0)])
+        sheet = page(config)
+        a, b = (line.y1() + 2.75 * MM for line in sheet.lines)
+        metre = (a - b) / 2
+        text = sheet.texts["H 4 m"]
+        assert (text.top() > a - 1.3 * metre
+                or text.bottom() < a - 1.6 * metre)
 
     def test_without_heights_no_explanation(self, qapp):
         config = Configuration(
@@ -290,6 +328,25 @@ class TestNothingIsLost:
             marker = sheet.texts["▼  AUDIENCE  ▼"]
             for tick in sheet.lines:
                 assert not marker.contains(tick.p1())
+
+    @pytest.mark.parametrize("paper", PAPER_PRESETS)
+    @pytest.mark.parametrize("desk", (-7, -12))
+    def test_audience_is_not_printed_on_a_front_truss(
+            self, qapp, paper, desk):
+        """Nor on its lamps, nor below the desk."""
+        config = Configuration(
+            fixtures=[lamp("Truss", 0, -3.7), lamp("Middle", 0, 0)],
+            stage_elements=[
+                StageElement("truss-straight", 0, -3.7, width=10.0, depth=0.3),
+                StageElement("foh", 0, desk, width=2.0, depth=1.0)])
+        sheet = page(config, paper)
+        marker = sheet.texts["▼  AUDIENCE  ▼"]
+        hung, middle = (line.y1() + 2.75 * MM for line in sheet.lines)
+        metre = (hung - middle) / 3.7
+        assert (marker.top() > hung + 0.15 * metre
+                or marker.bottom() < hung - 0.15 * metre)
+        assert marker.bottom() < middle + (-desk - 0.5) * metre
+        assert not marker.intersects(sheet.texts["Truss"])
 
     def test_a_mark_in_the_house_is_named_not_lost(self, qapp):
         """It does not shrink the rig."""
@@ -407,8 +464,9 @@ class TestTheFile:
             raise OSError(errno.ENOSPC, "No space left on device")
 
         monkeypatch.setattr("config.models.os.fsync", full)
-        with pytest.raises(OSError, match="No space"):
+        with pytest.raises(OSError, match="No space") as error:
             renderer.render(str(path), dpi=72)
+        assert error.value.filename == str(path)    # not the temporary one
         assert path.read_bytes() == b"old"
         assert [p.name for p in path.parent.iterdir()] == [path.name]
 

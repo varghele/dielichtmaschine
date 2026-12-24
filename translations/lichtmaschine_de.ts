@@ -8907,93 +8907,93 @@ Alles gerendert!</translation>
   <context>
     <name>StageItems</name>
     <message>
-      <location filename="..\gui\stage_items.py" line="776" />
+      <location filename="..\gui\stage_items.py" line="785" />
       <source>Truss Length</source>
       <translation>Truss-Länge</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="792" />
-      <location filename="..\gui\stage_items.py" line="778" />
+      <location filename="..\gui\stage_items.py" line="801" />
+      <location filename="..\gui\stage_items.py" line="787" />
       <source>Element Size</source>
       <translation>Elementgröße</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="780" />
+      <location filename="..\gui\stage_items.py" line="789" />
       <source>Length (m):</source>
       <translation>Länge (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="782" />
+      <location filename="..\gui\stage_items.py" line="791" />
       <source>Width (m):</source>
       <translation>Breite (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="793" />
+      <location filename="..\gui\stage_items.py" line="802" />
       <source>Depth (m):</source>
       <translation>Tiefe (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="808" />
+      <location filename="..\gui\stage_items.py" line="817" />
       <source>Rotate -45°</source>
       <translation>Um -45° drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="809" />
+      <location filename="..\gui\stage_items.py" line="818" />
       <source>Rotate +45°</source>
       <translation>Um +45° drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="810" />
+      <location filename="..\gui\stage_items.py" line="819" />
       <source>Set Label...</source>
       <translation>Beschriften...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="812" />
+      <location filename="..\gui\stage_items.py" line="821" />
       <source>Truss Length...</source>
       <translation>Truss-Länge...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="814" />
+      <location filename="..\gui\stage_items.py" line="823" />
       <source>Element Size...</source>
       <translation>Elementgröße...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="817" />
+      <location filename="..\gui\stage_items.py" line="826" />
       <source>Truss Height...</source>
       <translation>Truss-Höhe...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="820" />
+      <location filename="..\gui\stage_items.py" line="829" />
       <source>Assign to Layer</source>
       <translation>Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="822" />
+      <location filename="..\gui\stage_items.py" line="831" />
       <source>(none)</source>
       <translation>(keine)</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="827" />
+      <location filename="..\gui\stage_items.py" line="836" />
       <source>Delete element</source>
       <translation>Element löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="840" />
+      <location filename="..\gui\stage_items.py" line="849" />
       <source>Truss Height</source>
       <translation>Truss-Höhe</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="841" />
+      <location filename="..\gui\stage_items.py" line="850" />
       <source>Hang height (m), for the truss and the fixtures on it:</source>
       <translation>Höhe (m) für die Truss und ihre Fixtures:</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="852" />
+      <location filename="..\gui\stage_items.py" line="861" />
       <source>Element Label</source>
       <translation>Elementbeschriftung</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="853" />
+      <location filename="..\gui\stage_items.py" line="862" />
       <source>Label:</source>
       <translation>Beschriftung:</translation>
     </message>
@@ -9602,7 +9602,7 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2062" />
       <source>Otherwise the plot leaves them out and names them.</source>
-      <translation>Sonst lässt der Plot sie weg und nennt sie.</translation>
+      <translation>Sonst lässt der Bühnenplan sie weg und nennt sie.</translation>
     </message>
     <message>
       <location filename="..\gui\tabs\stage_tab.py" line="2082" />

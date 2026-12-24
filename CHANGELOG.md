@@ -430,7 +430,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **The plot has the heights**: at every lamp that does not hang at the height
   of its layer, and beside every truss.
 - **Lamps and elements around the stage are on the plot.** Those in front of or
-  beside it could fall off the page but were counted.
+  beside it could fall off the page but were counted. AUDIENCE makes room for
+  them and for a front truss.
 - **The plot leaves out hidden layers and names them**, as in "Not shown: Front
   Truss (16 lamps)". It printed their lamps without the truss. "Include hidden
   layers" in the export dialog prints them. The counts are those of the page.

@@ -156,7 +156,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
         angle = radians(self._paint_rotation())
         half = ((self.size / 2 + self.WALL_MARK)
                 * (abs(cos(angle)) + abs(sin(angle))))
-        bottom = max(half, self.size / 2 + self.text_height)
+        bottom = half + self.text_height
         return QRectF(-text_width / 2, -half, text_width, half + bottom)
 
     def _symbol_rect(self):
@@ -290,6 +290,10 @@ class FixtureItem(_Draggable, QGraphicsItem):
             text_y_offset = vertical_extent + 3  # 3px padding
         else:
             text_y_offset = self.size / 2
+            mark = self._wall_mark()
+            if mark is not None:    # the bar of a wall in front is below
+                text_y_offset = max(text_y_offset, QTransform().rotate(
+                    self._paint_rotation()).mapRect(mark).bottom())
 
         # Draw fixture name (regular font). Text colour comes from
         # the parent StageView's ``fixtureTextColor`` qproperty, which
@@ -356,6 +360,18 @@ class FixtureItem(_Draggable, QGraphicsItem):
             # Pass to parent for default handling
             event.ignore()
 
+    def _wall_mark(self):
+        """The bar on the wall side of a wall mount, before it is turned,
+        or None: behind the lamp, whose front is the top of a bar symbol
+        and the right of all others."""
+        if self.mounting not in (
+                "wall_left", "wall_right", "wall_back", "wall_front"):
+            return None
+        width, length = self.WALL_MARK, self.size * 0.6
+        if self.fixture_type in BAR_TYPES:
+            return QRectF(-length / 2, self.size / 2, length, width)
+        return QRectF(-self.size / 2 - width, -length / 2, width, length)
+
     def _draw_mounting_indicator(self, painter):
         """Draw mounting indicator based on mounting type.
 
@@ -379,18 +395,11 @@ class FixtureItem(_Draggable, QGraphicsItem):
         # Check if this is a custom orientation (non-preset values)
         is_custom = self._is_custom_orientation()
 
-        if self.mounting in ("wall_left", "wall_right", "wall_back", "wall_front"):
-            # Draw a bar on the wall side: behind the lamp, whose front is
-            # the top of a bar symbol and the right of all others.
+        mark = self._wall_mark()
+        if mark is not None:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(color))
-            width, length = self.WALL_MARK, self.size * 0.6
-            if self.fixture_type in BAR_TYPES:
-                painter.drawRect(QRectF(-length / 2, self.size / 2,
-                                        length, width))
-            else:
-                painter.drawRect(QRectF(-self.size / 2 - width, -length / 2,
-                                        width, length))
+            painter.drawRect(mark)
         else:
             # Draw a dot/ring in the center for hanging/standing
             painter.setPen(Qt.PenStyle.NoPen)

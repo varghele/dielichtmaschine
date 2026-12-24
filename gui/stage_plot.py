@@ -266,7 +266,11 @@ class StagePlotRenderer:
         data = bytes(buffer.data())
         if not data:
             raise OSError("The page could not be drawn.")
-        atomic_write(path, lambda f: f.write(data), binary=True)
+        try:
+            atomic_write(path, lambda f: f.write(data), binary=True)
+        except OSError as error:
+            # It names its temporary file, which nobody has asked for.
+            raise OSError(error.errno, error.strerror, path) from error
 
     # ── Layout + drawing ──────────────────────────────────────────────
 
@@ -334,6 +338,14 @@ class StagePlotRenderer:
         self._draw_spots(painter, origin_x, origin_y, ppm, mm, marks, occupied)
         self._draw_legend(painter, legend_rect, mm, ppm, black, gray)
 
+    @staticmethod
+    def _element_shape(element, ox, oy, ppm) -> QPolygonF:
+        """The outline of a stage element on the page."""
+        turn = QTransform().translate(
+            ox + element.x * ppm, oy - element.y * ppm).rotate(element.rotation)
+        w, d = element.width * ppm, element.depth * ppm
+        return turn.map(QPolygonF(QRectF(-w / 2, -d / 2, w, d)))
+
     def _draw_stage_elements(self, painter, ox, oy, ppm, mm, gray) -> None:
         """Static stage elements (risers, wedges, truss shapes, ...)
         under the fixtures: SVG symbol at its real footprint, plus the
@@ -383,7 +395,11 @@ class StagePlotRenderer:
         text_h = 3 * mm
         # The same line, read from the left (or from below when upright).
         angle = (truss.rotation + 90.0) % 180.0 - 90.0
-        taken = self._lamp_boxes(ox, oy, ppm, mm) + self._occupied
+        # Not on another truss either: it would read as the height of that.
+        taken = [QPolygonF(o) for o in
+                 self._lamp_boxes(ox, oy, ppm, mm) + self._occupied]
+        taken += [self._element_shape(e, ox, oy, ppm) for e in self.elements()
+                  if is_truss(e.kind) and e is not truss]
         room = max(0.0, (w - text_w) / 2)
 
         def place(side, share):
@@ -395,7 +411,7 @@ class StagePlotRenderer:
         places = [place(side, share) for side in (-1, 1)
                   for share in (0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, 1)]
         turn = next((p for p in places
-                     if not any(p.map(QPolygonF(box)).intersects(QPolygonF(o))
+                     if not any(p.map(QPolygonF(box)).intersects(o)
                                 for o in taken)), places[0])
         painter.save()
         painter.setTransform(turn, True)
@@ -520,8 +536,9 @@ class StagePlotRenderer:
         # bottom band on its own.
         painter.setFont(self._font(2.8, mm, bold=True))
         painter.setPen(QPen(QColor(STAGE_PLOT["audience"]), 0.2 * mm))
-        # A lamp in front of the stage pushes it aside, a full row of them
-        # below everything and its labels.
+        # A lamp or an element in front of the stage pushes it aside, a full
+        # row of them or a truss down to the next free place, at the worst
+        # below everything. Lower down it leaves room for labels above it.
         text = "▼  AUDIENCE  ▼"
         width = QFontMetricsF(painter.font()).horizontalAdvance(text) + 2 * mm
         band = self._audience_marker_rect(stage_rect, mm)
@@ -530,12 +547,22 @@ class StagePlotRenderer:
                          band.top(), width, band.height())
                   for share in (0, -0.2, 0.2, -0.4, 0.4, -0.6, 0.6, -0.8, 0.8,
                                 -1, 1)]
+        middle = places[0]
         front = oy + self.bounds().bottom() * ppm
-        places.append(places[0].translated(
-            0, max(0.0, front + 9.5 * mm - band.top())))
-        lamps = self._lamp_boxes(ox, oy, ppm, mm)
-        marker = next((p for p in places
-                       if not any(p.intersects(o) for o in lamps)), places[-1])
+        lowest = max(0.0, front + 9.5 * mm - band.top())
+        taken = [QPolygonF(o) for o in self._lamp_boxes(ox, oy, ppm, mm)]
+        taken += [self._element_shape(e, ox, oy, ppm) for e in self.elements()]
+
+        def free(place, above=0.0):
+            box = QPolygonF(place.adjusted(0, -above, 0, 0))
+            return not any(box.intersects(o) for o in taken)
+
+        marker = next((p for p in places if free(p)), None)
+        if marker is None:
+            lower = (middle.translated(0, step * mm)
+                     for step in range(1, int(lowest / mm) + 1))
+            marker = next((p for p in lower if free(p, above=7 * mm)),
+                          middle.translated(0, lowest))
         painter.drawText(marker, int(Qt.AlignmentFlag.AlignCenter), text)
         self._occupied.append(marker)
 

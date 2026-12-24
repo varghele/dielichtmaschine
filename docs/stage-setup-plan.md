@@ -686,6 +686,7 @@ Built on 2026-12-24. Tests: `test_plot_truth.py`, `test_fixture_direction.py` (p
 - On the plan the green bar of a wall mount stands on the side of the wall, and "Show orientation axes" draws the axes as they lie in 3D. Both ignored the turn before.
 - A height is printed unless the legend gives it for the layer. A truss has it beside it, along the truss, in a gap between the lamps.
 - The page fits the stage and all printed lamps and elements. A far FOH desk makes everything smaller. Marks do not: one that is off the page is named in the title row.
+- AUDIENCE keeps off lamps and elements: aside first, then further down. The height of a truss keeps off the other trusses, where it would read as theirs.
 - Layers that are left out are in the title row, or their sum when the names do not fit. "Fixtures", groups and layers count what is printed ("24 of 40 fixtures").
 - The finished page is made in memory and then swapped in (`config.models.atomic_write`, written like the one on many-universes, plus bytes).
 
