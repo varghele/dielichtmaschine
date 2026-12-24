@@ -217,6 +217,8 @@ def inside(project: str, out: str, seconds: float, stacks: str,
                 memory(f"{name} seen")
     if tour:
         memory("all tabs seen")
+    else:
+        window._autosave_timer.stop()   # it would hit one phase or another
     timed("groups changed", window.on_groups_changed)
     timed("fingerprint", window._config_fingerprint)
     timed("save", lambda: window.save_configuration(quiet=True))

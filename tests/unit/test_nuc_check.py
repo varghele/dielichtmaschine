@@ -23,6 +23,16 @@ def test_the_memory_of_this_program_and_of_a_child():
         child.communicate(b"\n")
 
 
+def test_a_project_is_never_opened_twice(monkeypatch):
+    """The program would ask about the autosave of the first time and wait."""
+    opened = []
+    monkeypatch.setattr(nuc_check, "run", lambda arguments, *_: (
+        opened.append(arguments[2]) or ("", "stopped")))
+    for _ in range(2):
+        assert nuc_check.one_window(1, "new", 1.0) == (["stopped"], None)
+    assert len(set(opened)) == 2
+
+
 @pytest.mark.timeout(300)
 def test_the_whole_check_with_a_small_rig(tmp_path, monkeypatch, capsys):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:

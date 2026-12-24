@@ -42,7 +42,7 @@ def environment(**more) -> dict:
             "LM_ARTNET_LOOPBACK_ONLY": "1", **more}
 
 
-def run(arguments, env, minutes: float = 5):
+def run(arguments, env, minutes: float):
     """(what it printed, what went wrong)"""
     try:
         done = subprocess.run(
@@ -91,7 +91,7 @@ def one_frame(universes: int, way: str) -> str:
         else "scripts.frame_referee_table:Program"
     said, wrong = run([os.path.join("scripts", "frame_referee.py"), "_time",
                        engine, str(universes), "mixed", "all"],
-                      environment(QT_QPA_PLATFORM="offscreen"))
+                      environment(QT_QPA_PLATFORM="offscreen"), 2)
     if wrong:
         return wrong
     ms = sorted(json.loads(said.splitlines()[-1])["wall"])
@@ -107,19 +107,21 @@ def make_project(folder: str, universes: int) -> str:
         file.setparams((1, 2, 8000, 0, "NONE", ""))
         file.writeframes(bytes(2 * 8000 * 200))
     config.songs[SONG].timeline_data.audio_file_path = sound
-    project = os.path.join(folder, f"large{universes}.lms")
+    project = os.path.join(folder, "large.lms")
     config.save(project)
     return project
 
 
-def one_window(project: str, way: str, seconds: float):
+def one_window(universes: int, way: str, seconds: float):
     """The real program: (rows of the table, result or None)"""
+    # A project of its own each time: beside one that was open before lies an
+    # autosave, and the program would ask about it.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         out = os.path.join(folder, "result.json")
         _said, wrong = run(
             [os.path.join("scripts", "benchmark_window.py"), "_quick",
-             project, out, str(seconds), *PHASES.values()],
-            environment(**WAYS[way]))
+             make_project(folder, universes), out, str(seconds),
+             *PHASES.values()], environment(**WAYS[way]), 3)
         if not os.path.exists(out):
             return [wrong or "no result"], None
         with open(out) as file:
@@ -179,16 +181,14 @@ def main(argv=None) -> int:
     say("universes  way            view      rate gap 99%   worst   frame   "
         "worst     fps picture    hang  window process")
     graphics, warnings = "", {}
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        for universes in args.universes:
-            project = make_project(folder, universes)
-            for way in WAYS:
-                rows, result = one_window(project, way, args.seconds)
-                for row in rows:
-                    say(f"{universes:9}  {way:<14} {row}")
-                if result:
-                    graphics = result["graphics"] or graphics
-                    warnings.update(dict.fromkeys(result["warnings"]))
+    for universes in args.universes:
+        for way in WAYS:
+            rows, result = one_window(universes, way, args.seconds)
+            for row in rows:
+                say(f"{universes:9}  {way:<14} {row}")
+            if result:
+                graphics = result["graphics"] or graphics
+                warnings.update(dict.fromkeys(result["warnings"]))
     say()
     say(f"graphics: {graphics or 'NONE, the 3D view did not start'}")
     say(f"counting {counting()} ms at the end, "
