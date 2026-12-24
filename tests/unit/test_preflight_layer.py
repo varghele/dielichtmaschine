@@ -271,6 +271,22 @@ class TestArbiterAttachment:
         layer.detach()
         assert arbiter.playback_slot_owner() is None
 
+    def test_a_venue_file_brings_its_own_nodes(self, qapp,
+                                               mock_fixture_def):
+        layer, config, _ = _setup(mock_fixture_def)
+        config.universes[2] = Universe(id=2, name="U2", output={})
+        arbiter = self._arbiter(config)
+        arbiter.set_targets({1: "10.0.0.1", 2: "10.0.0.2"})
+        layer.attach(arbiter)               # names none: those stay
+        assert arbiter.status()["targets"] == {1: "10.0.0.1", 2: "10.0.0.2"}
+        layer.detach()
+        config.universes[2].output = {"plugin": "ArtNet", "parameters": {
+            "ip": "10.0.0.9", "universe": "1"}}
+        layer.attach(arbiter)
+        assert arbiter.status()["targets"] == {
+            1: "255.255.255.255", 2: "10.0.0.9"}
+        layer.detach()
+
     def test_attach_refused_while_a_show_plays(self, qapp,
                                                mock_fixture_def):
         layer, config, _ = _setup(mock_fixture_def)

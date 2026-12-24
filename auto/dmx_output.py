@@ -12,7 +12,9 @@ are arbiter features now instead of a second private sender.
 
 from typing import Optional, Dict, Callable, Tuple
 
-from utils.artnet.arbiter import Frame, IDLE_BLACKOUT, OutputArbiter
+from utils.artnet.arbiter import (
+    Frame, IDLE_BLACKOUT, OutputArbiter, artnet_targets_from_config,
+)
 from utils.artnet.dmx_manager import DMXManager
 from utils.artnet.sender import ArtNetSender
 from config.models import Configuration
@@ -33,7 +35,8 @@ class AutoDMXController:
         Args:
             config: Fixture configuration from the main app
             fixture_definitions: QLC+ fixture definition dicts
-            target_ip: ArtNet target IP address
+            target_ip: ArtNet node for every universe; empty: each
+                universe goes to its own from the project
             local_dmx_callback: Optional ``(universe, dmx_bytes)`` hook
                 invoked with each post-merge frame (embedded
                 visualizer).
@@ -82,7 +85,7 @@ class AutoDMXController:
         engine.set_dmx_manager(self.dmx_manager)
 
     def set_target_ip(self, ip: str):
-        """Change ArtNet target IP at runtime."""
+        """Change ArtNet target IP at runtime (empty: see __init__)."""
         self._target_ip = ip
         self._apply_routing()
 
@@ -114,7 +117,11 @@ class AutoDMXController:
         arbiter = self.arbiter
         if arbiter.playback_slot_owner() not in (None, SLOT_OWNER):
             return
-        arbiter.set_target_ip(self._target_ip)
+        if self._target_ip:
+            arbiter.set_target_ip(self._target_ip)
+        else:
+            arbiter.set_targets(
+                artnet_targets_from_config(self.dmx_manager.config))
         if self._universe_mapping is not None:
             arbiter.set_universe_mapping(self._universe_mapping)
         if self._mirror is not None:

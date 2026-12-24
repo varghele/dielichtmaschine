@@ -483,7 +483,41 @@ class TestReferenceChrome:
         tab = _make_tab(qapp, ("ArtNet", "DMX USB"))
         try:
             # ArtNet has an ip; the USB universe has no device yet.
-            assert tab.status_line.text() == "2 UNIVERSES · 1 CONFIGURED"
+            assert tab.status_line.text() == "2 UNIVERSES · 1 CONFIGURED" \
+                " · U2 BROADCAST TO THE WHOLE NETWORK"
+        finally:
+            tab.deleteLater()
+
+    def test_the_strip_names_what_goes_to_the_whole_network(self, qapp):
+        tab = _make_tab(qapp, ("ArtNet",) * 5)
+        try:
+            assert "BROADCAST" not in tab.status_line.text()
+            for uid in (1, 2, 3, 5):
+                tab._on_card_clicked(uid)
+                tab._on_param_edited("ip", "")
+            assert "U1-U3, U5 BROADCAST" in tab.status_line.text()
+            assert "Target IP" in tab.status_line.toolTip()
+            for uid in (1, 2, 3, 5):
+                tab._on_card_clicked(uid)
+                tab._on_param_edited("ip", "10.0.0.1")
+            assert "BROADCAST" not in tab.status_line.text()
+            assert tab.status_line.toolTip() == ""
+        finally:
+            tab.deleteLater()
+
+    def test_a_new_universe_goes_to_the_node_before_it(self, qapp):
+        """It used to: one address got everything."""
+        tab = _make_tab(qapp, ("ArtNet",))
+        try:
+            tab.config.universes[1].output["parameters"]["ip"] = "10.0.0.1"
+            tab._add_universe()
+            output = tab.config.universes[2].output
+            assert (output["plugin"], output["parameters"]["ip"],
+                    output["parameters"]["universe"]) == (
+                        "ArtNet", "10.0.0.1", "1")
+            tab._on_protocol_selected("E1.31")
+            tab._on_protocol_selected("ArtNet")
+            assert output["parameters"]["ip"] == "10.0.0.1"
         finally:
             tab.deleteLater()
 

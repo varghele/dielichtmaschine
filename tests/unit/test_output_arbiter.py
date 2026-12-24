@@ -491,53 +491,107 @@ class TestBroadcastMirror:
         assert all(data == bytes(512) for _, data, _ in mirror.sent)
 
 
-class TestArtnetTargetFromConfig:
-    """The native output's destination comes from the configured
-    universes (before 2026-07-13 the universe's Target IP was export-
-    only and native output always broadcast, which never reaches a
-    node on a secondary NIC)."""
+def _patched(*outputs):
+    """Universes 1, 2, ... as (address, ArtNet number); None: E1.31."""
+    config = Configuration()
+    config.universes = {
+        uid: Universe(id=uid, name="", output={
+            "plugin": "E1.31", "parameters": {"ip": "239.255.0.1"}}
+            if out is None else {"plugin": "ArtNet", "parameters": {
+                "ip": out[0], "subnet": "0", "universe": str(out[1])}})
+        for uid, out in enumerate(outputs, start=1)}
+    return config
 
-    def _config(self, *universes):
-        config = Configuration()
-        config.universes = {u.id: u for u in universes}
-        return config
 
-    def test_picks_the_first_artnet_universe_ip(self):
-        from utils.artnet.arbiter import artnet_target_from_config
-        config = self._config(
-            Universe(id=1, name="U1", output={
-                "plugin": "ArtNet", "line": "0",
-                "parameters": {"ip": "2.0.0.1", "subnet": "0",
-                               "universe": "0"}}),
-            Universe(id=2, name="U2", output={
-                "plugin": "ArtNet", "line": "0",
-                "parameters": {"ip": "10.0.0.9", "subnet": "0",
-                               "universe": "1"}}),
-        )
-        assert artnet_target_from_config(config) == "2.0.0.1"
+class AddressSender(StubSender):
+    """Keeps {(address, ArtNet universe): last first channel}."""
 
-    def test_skips_non_artnet_universes(self):
-        from utils.artnet.arbiter import artnet_target_from_config
-        config = self._config(
-            Universe(id=1, name="U1", output={
-                "plugin": "E1.31", "line": "0",
-                "parameters": {"ip": "239.255.0.1", "universe": "1"}}),
-            Universe(id=2, name="U2", output={
-                "plugin": "ArtNet", "line": "0",
-                "parameters": {"ip": "2.0.0.1", "subnet": "0",
-                               "universe": "1"}}),
-        )
-        assert artnet_target_from_config(config) == "2.0.0.1"
+    def __init__(self):
+        super().__init__()
+        self.got = {}
 
-    def test_broadcast_when_nothing_configured(self):
+    def send_dmx(self, universe, dmx_data, force=False):
+        self.got[self.target_ip, universe] = dmx_data[0]
+        return super().send_dmx(universe, dmx_data, force)
+
+
+class TestEachUniverseToItsNode:
+    A, B, ALL = "10.0.0.1", "10.0.0.2", "255.255.255.255"
+
+    def _arbiter(self, config):
+        from utils.artnet import arbiter as module
+        sender = AddressSender()
+        arbiter = OutputArbiter(config=config, sender=sender)
+        arbiter.set_targets(module.artnet_targets_from_config(config))
+        arbiter.set_playback_layer(StaticLayer(
+            {u: pair for uid in config.universes
+             for u, pair in frame(uid, ch0=10 + uid).items()}))
+        return arbiter, sender
+
+    def test_what_is_configured(self):
         from utils.artnet.arbiter import (
-            BROADCAST_IP, artnet_target_from_config,
-        )
-        empty_ip = self._config(Universe(id=1, name="U1", output={
-            "plugin": "ArtNet", "line": "0",
-            "parameters": {"ip": "", "subnet": "0", "universe": "0"}}))
-        assert artnet_target_from_config(empty_ip) == BROADCAST_IP
-        assert artnet_target_from_config(Configuration()) == BROADCAST_IP
+            artnet_targets_from_config, broadcast_universes, universe_list)
+        config = _patched((self.A, 0), (" ", 1), None, (self.ALL, 3),
+                          (self.B, 4))
+        assert artnet_targets_from_config(config) == {
+            1: self.A, 4: self.ALL, 5: self.B}
+        assert broadcast_universes(config) == [2, 3, 4]
+        assert universe_list([2, 3, 4, 7, 9, 10]) == "U2-U4, U7, U9-U10"
+        assert artnet_targets_from_config(Configuration()) == {}
+
+    def test_the_packets(self):
+        arbiter, sender = self._arbiter(
+            _patched((self.A, 0), (self.B, 1), ("", 2)))
+        arbiter.tick_once(0.0)
+        assert sender.got == {
+            (self.A, 0): 11, (self.B, 1): 12, (self.ALL, 2): 13}
+
+    def test_two_nodes_may_use_the_same_numbers(self):
+        """Each node counts from 0; the viewer still tells them apart."""
+        from utils.artnet.arbiter import universe_mapping_from_config
+        config = _patched((self.A, 0), (self.A, 1), (self.B, 0), (self.B, 1))
+        assert universe_mapping_from_config(config) == {1: 0, 2: 1, 3: 0, 4: 1}
+        viewer = universe_mapping_from_config(config, one_node=True)
+        assert sorted(viewer.values()) == [0, 1, 2, 3]
+        arbiter, sender = self._arbiter(config)
+        mirror = StubSender()
+        arbiter.set_viewer_mapping(viewer)
+        arbiter.set_broadcast_mirror(True, mirror)
+        arbiter.tick_once(0.0)
+        assert sender.got == {(self.A, 0): 11, (self.A, 1): 12,
+                              (self.B, 0): 13, (self.B, 1): 14}
+        assert sorted((u, d[0]) for u, d, _ in mirror.sent) == sorted(
+            (viewer[uid], 10 + uid) for uid in viewer)
+
+    @pytest.mark.parametrize("other", ["", "255.255.255.255", "10.255.255.255",
+                                       "10.0.0.1"])
+    def test_a_number_that_reaches_one_node_twice_is_moved(self, other):
+        from utils.artnet.arbiter import universe_mapping_from_config
+        assert universe_mapping_from_config(
+            _patched((self.A, 0), (other, 0))) == {1: 0, 2: 1}
+        assert universe_mapping_from_config(
+            _patched((other, 0), (self.A, 0))) == {1: 0, 2: 1}
+
+    def test_only_what_a_node_loses_goes_dark(self, monkeypatch):
+        arbiter, sender = self._arbiter(_patched((self.A, 0), (self.A, 1)))
+        monkeypatch.setattr(OutputArbiter, "running", True)
+        arbiter.tick_once(0.0)
+        sender.sent.clear()
+        arbiter.set_targets({1: self.A, 2: self.B})
+        assert sender.got == {(self.A, 0): 11, (self.A, 1): 0}
+        assert len(sender.sent) == 1
+        arbiter.set_targets({1: self.A, 2: self.B})
+        assert len(sender.sent) == 1
+        arbiter.tick_once(0.0)
+        assert sender.got[self.B, 1] == 12
+
+    def test_the_last_blackout_reaches_every_node(self):
+        arbiter, sender = self._arbiter(
+            _patched((self.A, 0), (self.B, 0), ("", 5)))
+        arbiter.tick_once(0.0)
+        arbiter.stop()
+        assert sender.got == {
+            (self.A, 0): 0, (self.B, 0): 0, (self.ALL, 5): 0}
 
 
 class TestUniverseMappingFromConfig:

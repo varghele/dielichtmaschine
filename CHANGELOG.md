@@ -183,6 +183,19 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Changed
 
+- **Each universe goes to its own ArtNet node.** So far everything went to the
+  Target IP of the first universe, and further nodes got nothing. Now the
+  Target IP of each universe counts (Setup > Universes). **Check the addresses
+  of all universes once**, an old or wrong one was never noticed before. Two
+  nodes may use the same universe numbers. A universe without an address is
+  still sent to the whole network (broadcast): the line at the bottom of the
+  Universes tab names those, the OUT display of the Live tab shows where each
+  one goes, and Help > Warnings lists it. A new universe gets the address of
+  the one before it. Auto mode keeps its own address for everything; with an
+  empty field it uses those of the project.
+- **A busy window delays the light less,** because the ArtNet packets of a frame
+  leave together. Each universe counts its packets from 1 to 255, as the
+  specification says, so that a node can tell their order.
 - **The QLC+ export is several times faster and needs far less memory.** The
   exported files stay the same.
 - **Bars that stand are drawn and played standing.** Where a definition lists

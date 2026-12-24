@@ -300,8 +300,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         arbitrate across features. Created lazily - most sessions
         never enable output."""
         from utils.artnet.arbiter import (
-            OutputArbiter, artnet_target_from_config,
-            universe_mapping_from_config,
+            OutputArbiter, artnet_targets_from_config, broadcast_universes,
+            universe_list, universe_mapping_from_config,
         )
         if getattr(self, "_output_arbiter", None) is None:
             from utils.artnet.live_layer import LiveBuskLayer
@@ -310,9 +310,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             )
             from gui.tabs.live_tab import COLOUR_SWATCHES
 
-            arbiter = OutputArbiter(
-                config=self.config,
-                target_ip=artnet_target_from_config(self.config))
+            arbiter = OutputArbiter(config=self.config)
 
             # The Live engine replays staged riffs on a looping beat
             # clock through private DMXManagers (emit_safe_idle=False:
@@ -397,8 +395,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # The Live tab's OUT chip polls this arbiter's status.
             self.live_tab.set_status_arbiter(arbiter)
 
-        # Re-resolve the ArtNet destination on EVERY access (OUTPUT
-        # toggle, PLAY): the user edits the universe's Target IP in the
+        # Re-resolve the ArtNet destinations on EVERY access (OUTPUT
+        # toggle, PLAY): the user edits a universe's Target IP in the
         # Setup tab and expects the wire to follow without a restart.
         # The loopback mirror is ALWAYS on so the local standalone
         # visualizer receives every frame regardless of the universe
@@ -408,11 +406,19 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # and mapping; stopping it calls here again.
         self._output_arbiter.set_dark_universes(self.config.dark_universes())
         if not self._auto_holds_output():
-            self._output_arbiter.set_target_ip(
-                artnet_target_from_config(self.config))
+            self._output_arbiter.set_targets(
+                artnet_targets_from_config(self.config))
             self._output_arbiter.set_universe_mapping(
                 universe_mapping_from_config(self.config))
             self._output_arbiter.set_broadcast_mirror(True)
+            from utils import user_warnings
+            broadcast = broadcast_universes(self.config)
+            if broadcast:
+                names = universe_list(broadcast)
+                user_warnings.warn(
+                    f"No ArtNet Target IP: {names} go to the whole network "
+                    f"(broadcast)",
+                    category="output", once_key=f"artnet-broadcast:{names}")
         self._sync_viewer_numbers()
 
         self._register_output_maps()
@@ -426,7 +432,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if arbiter is None:
             return
         from utils.artnet.arbiter import universe_mapping_from_config
-        numbers = universe_mapping_from_config(self.config)
+        numbers = universe_mapping_from_config(self.config, one_node=True)
         arbiter.set_viewer_mapping(numbers)
         if numbers != getattr(self, "_viewer_numbers", None):
             self._viewer_numbers = numbers

@@ -1252,7 +1252,8 @@ class TestDeletedUniverse:
         tab.insp_universe.setValue(2)
         assert wait_for(lambda: not wire.lit())
         assert set(rig.config.universes) == {1}
-        assert not rig._output_arbiter._wire_universes() - {0}
+        assert not rig._output_arbiter._routes() - {
+            ("255.255.255.255", 0)}
         # Everything moved off it: a universe like any other again.
         for row in (0, 1):
             tab.table.selectRow(row)

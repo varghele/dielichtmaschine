@@ -23,6 +23,7 @@ class FakeMainWindow:
             "running": running,
             "frames_sent": 4242,
             "universe_mapping": {1: 0, 2: 1},
+            "targets": {1: "2.0.0.1", 2: "2.0.0.2"},
         })
 
     def output_arbiter(self):
@@ -52,7 +53,7 @@ class TestGather:
         assert rows["OpenGL"] == "FakeGL 4.6"
         assert rows["Host APIs"] == "WASAPI, MME"
         assert "4242 frames sent" in rows["ArtNet output"]
-        assert "1->0, 2->1" in rows["ArtNet output"]
+        assert "1->2.0.0.1:0, 2->2.0.0.2:1" in rows["ArtNet output"]
         assert rows["Configured universes"] == "2"
         assert rows["Project"] == "C:/shows/tour.lms"
 

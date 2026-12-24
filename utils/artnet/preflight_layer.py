@@ -43,7 +43,7 @@ from config.models import primary_group
 from utils.orientation import calculate_pan_tilt, pan_tilt_to_dmx16
 
 from .arbiter import (
-    BROADCAST_IP, Frame, artnet_target_from_config,
+    BROADCAST_IP, Frame, artnet_targets_from_config,
     dark_universes_from_config, universe_mapping_from_config,
 )
 from .dmx_manager import channel_map_of, rgb_to_color_wheel
@@ -104,12 +104,13 @@ class PreflightRigLayer:
         if not arbiter.acquire_playback_slot(self, SLOT_OWNER):
             return False
         self._arbiter = arbiter
-        # A venue file that is not the open project names its own node
-        # and universe numbers; the caller hands the output back.
+        # A venue file that is not the open project names its own nodes
+        # and universe numbers; the caller hands the output back. One
+        # without any address keeps the nodes of the project.
         config = self._config_provider()
-        target_ip = artnet_target_from_config(config)
-        if target_ip != BROADCAST_IP:
-            arbiter.set_target_ip(target_ip)
+        targets = artnet_targets_from_config(config)
+        if set(targets.values()) - {BROADCAST_IP}:
+            arbiter.set_targets(targets)
         arbiter.set_dark_universes(dark_universes_from_config(config))
         arbiter.set_universe_mapping(universe_mapping_from_config(config))
         arbiter.start(SLOT_OWNER)

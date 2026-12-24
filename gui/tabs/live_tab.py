@@ -75,6 +75,7 @@ from gui.group_palette import NO_GROUP_COLOR, group_color
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.theme_style import active_tokens, ink_on
 from effects.content import POOL_PREFIX, TEXT, TEXT_MIN_ROWS
+from utils.artnet.arbiter import BROADCAST_IP
 from utils.artnet.live_layer import level_local
 from utils.matrix_grid import group_grid
 from utils.position_presets import (
@@ -1973,13 +1974,15 @@ class LiveTab(BaseTab):
         # hollow if the loop stalls (counter frozen).
         active = frames != self._last_frames_sent
         self._last_frames_sent = frames
-        mapping = status["universe_mapping"]
+        mapping, targets = status["universe_mapping"], status["targets"]
         mixed = any(p != "ArtNet" for p in plugins.values())
         dot = "●" if active else "○"
         chip.setText(f"{dot} ARTNET · {len(mapping)}U"
                      + ("*" if mixed else ""))
         lines = [QCoreApplication.translate(
-            "LiveTab", "U{0} -> ArtNet universe {1}").format(uid, wire)
+            "LiveTab", "U{0} -> {1}, ArtNet universe {2}").format(
+                uid, QCoreApplication.translate("LiveTab", "whole network")
+                if targets[uid] == BROADCAST_IP else targets[uid], wire)
                  + (QCoreApplication.translate(
                      "LiveTab", " · configured {0}").format(plugins[uid])
                     if plugins.get(uid, "ArtNet") != "ArtNet" else "")

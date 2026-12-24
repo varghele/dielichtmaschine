@@ -21,6 +21,9 @@ merges the stack and sends. Nobody else touches a socket.
 Low-level ArtNet packet generator and UDP sender.
 
 - Generates ArtNet OpDmx packets according to specification
+- Writes over one packet per universe, counted 1 to 255 for each
+- Sends without giving up Python's lock where it can (fast_send.py), so a
+  busy window does not stretch a frame
 - Rate-limited to 44 Hz per universe (the arbiter forces past this -
   its loop IS the rate limiter)
 - Supports broadcast or unicast transmission
@@ -53,6 +56,10 @@ The merge stage and send loop.
   channels (dimmer where one exists, else the colour channels)
 - Idle floor policy: `set_idle_policy("visible")` for editor contexts
   (rig lit for authoring), `"blackout"` for live contexts
+- `set_targets({universe: address})` sends each universe to its node,
+  those without an address as broadcast (`artnet_targets_from_config`);
+  `set_target_ip` sends all to one. Two nodes may share ArtNet numbers;
+  the viewer gets numbers of its own (`one_node=True`)
 - Universe remapping (`set_universe_mapping`) for venue-specific
   wiring, e.g. `{1: 0, 2: 1}` for an Enttec ODE
 - `set_local_dmx_callback` feeds the embedded visualizer the

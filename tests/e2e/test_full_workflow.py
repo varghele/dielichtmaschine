@@ -995,13 +995,13 @@ class TestOutputShellWiring:
             "parameters": {"ip": "2.0.0.1", "subnet": "0",
                            "universe": "0"}})
         assert window.output_arbiter() is arbiter   # same instance
-        assert arbiter._sender.target_ip == "2.0.0.1"
+        assert arbiter.status()["targets"][1] == "2.0.0.1"
         assert arbiter._mirror_enabled
 
         # Clearing the IP falls back to broadcast; the mirror STAYS on.
         window.config.universes[1].output["parameters"]["ip"] = ""
         window.output_arbiter()
-        assert arbiter._sender.target_ip == "255.255.255.255"
+        assert arbiter.status()["targets"][1] == "255.255.255.255"
         assert arbiter._mirror_enabled
 
 

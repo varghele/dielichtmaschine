@@ -1094,7 +1094,12 @@ class AutoTab(BaseTab):
         ip_row = QHBoxLayout()
         ip_row.addWidget(QLabel(QCoreApplication.translate("AutoTab", "Target IP:")))
         self._ip_input = QLineEdit(self._settings.target_ip)
-        self._ip_input.setPlaceholderText("192.168.1.151")
+        self._ip_input.setPlaceholderText(QCoreApplication.translate(
+            "AutoTab", "From the project"))
+        self._ip_input.setToolTip(QCoreApplication.translate(
+            "AutoTab",
+            "Sends all universes to this address. Leave it empty to send "
+            "each one to its Target IP from Setup > Universes."))
         self._ip_input.editingFinished.connect(self._on_ip_changed)
         ip_row.addWidget(self._ip_input)
         artnet_layout.addLayout(ip_row)
@@ -1860,11 +1865,17 @@ class AutoTab(BaseTab):
         finally:
             self._plane_combo.blockSignals(False)
 
+    def _configured_numbers(self) -> dict:
+        """The numbers of the Setup tab. Two nodes may have the same ones,
+        but not when all universes go to the address typed in here."""
+        return universe_mapping_from_config(
+            self.config, one_node=bool(self._ip_input.text().strip()))
+
     def _populate_universe_table(self):
         """One row per universe: the number set in the Setup tab, or the
         user's own for Auto mode."""
         universes = list(self.config.universes.keys())
-        configured = universe_mapping_from_config(self.config)
+        configured = self._configured_numbers()
         self._universe_table.blockSignals(True)
         try:
             self._universe_table.setRowCount(len(universes))
@@ -1903,12 +1914,12 @@ class AutoTab(BaseTab):
         if self._dmx_controller is None or table is None:
             return
         self._dmx_controller.set_universe_mapping(
-            {**universe_mapping_from_config(self.config), **table})
+            {**self._configured_numbers(), **table})
 
     def _on_universe_mapping_edited(self, _item) -> None:
         mapping = self._get_universe_mapping()
         if mapping is not None:
-            configured = universe_mapping_from_config(self.config)
+            configured = self._configured_numbers()
             for uid, wire in mapping.items():
                 if wire == configured.get(uid):
                     self._universe_overrides.pop(uid, None)
@@ -2037,7 +2048,7 @@ class AutoTab(BaseTab):
                 r, g, b = self._color_wheel.get_color()
                 self._engine.set_color_override((r, g, b))
 
-            target_ip = self._ip_input.text().strip() or "192.168.1.151"
+            target_ip = self._ip_input.text().strip()
 
             def _feed_embedded(universe: int, dmx_bytes: bytes) -> None:
                 vis = getattr(self, "embedded_visualizer", None)
@@ -2278,10 +2289,10 @@ class AutoTab(BaseTab):
             self._engine.set_energy_sensitivity(value)
 
     def _on_ip_changed(self):
+        self._populate_universe_table()
         if self._dmx_controller:
-            self._dmx_controller.set_target_ip(
-                self._ip_input.text().strip() or "192.168.1.151"
-            )
+            self._dmx_controller.set_target_ip(self._ip_input.text().strip())
+            self._send_universe_mapping()
 
     def _on_mirror_toggled(self, checked: bool):
         if self._dmx_controller:
@@ -2491,7 +2502,7 @@ class AutoTab(BaseTab):
                           else self._settings.input_host_api)
 
         self._settings = auto_settings.AutoModeSettings(
-            target_ip=self._ip_input.text().strip() or "192.168.1.151",
+            target_ip=self._ip_input.text().strip(),
             universe_overrides=dict(self._universe_overrides),
             mirror_to_visualizer=self._mirror_checkbox.isChecked(),
             input_device_name=device_name,
