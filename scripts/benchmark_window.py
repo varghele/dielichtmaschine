@@ -14,7 +14,12 @@ sound file so that the song keeps real time. For each phase it prints
     fps     pictures of the 3D view (OpenGL in SOFTWARE here: a graphics
             card is faster, the work in Python is the same)
 
-and how long opening, saving, each tab and a change of the groups take.
+The window is held at 1600 x 1000. Left alone (--window free) it grows with
+the project: a tab that was opened once raises the smallest size it may have,
+to 5104 x 3452 at 20 universes, and painting that costs far more than the rest.
+
+It also prints how long opening, saving, each tab and a change of the groups
+take.
 
 With LM_OUTPUT_PROCESS=1 the output runs in its own process (docs/trials/d.md):
 tick is then what that process reports, "memory" counts both, and the phase
@@ -40,6 +45,15 @@ sys.path.insert(0, REPO_ROOT)
 TABS = ("universes", "fixtures", "stage", "structure", "timeline", "auto",
         "live", "midi")
 BENCHMARK = os.path.join(REPO_ROOT, "scripts", "benchmark_universes.py")
+
+
+def hold_size(window, size: str) -> None:
+    """``size``: "1600x1000", or "free" to let the window grow with what its
+    tabs ask for."""
+    if size == "free":
+        window.resize(1600, 1000)
+    else:
+        window.setFixedSize(*(int(part) for part in size.split("x")))
 
 
 class StackSampler(threading.Thread):
@@ -73,7 +87,7 @@ class StackSampler(threading.Thread):
 
 
 def inside(project: str, out: str, seconds: float, stacks: str,
-           only) -> None:
+           size: str, only) -> None:
     """Runs in the sandbox."""
     began = time.perf_counter()
     from PyQt6.QtCore import QPoint, QPointF, Qt, QTimer, QEvent
@@ -114,7 +128,7 @@ def inside(project: str, out: str, seconds: float, stacks: str,
     register_brand_fonts()
     ThemeManager().apply(app, "dark")
     window = MainWindow()
-    window.resize(1600, 1000)
+    hold_size(window, size)
     window.show()
     app.processEvents()
     times["start"] = round(time.perf_counter() - began, 3)
@@ -200,7 +214,9 @@ def inside(project: str, out: str, seconds: float, stacks: str,
             QTest.qWait(150)
             collect()
         gaps = [1000 * (b - a) for a, b in zip(answers, answers[1:])]
-        figures = {"phase": name, "tick": summary(remote or ticks),
+        figures = {"phase": name,
+                   "window": f"{window.width()}x{window.height()}",
+                   "tick": summary(remote or ticks),
                    "edit": summary(delays), "edits": len(delays),
                    "restarts": getattr(window._output_arbiter, "restarts",
                                        0) - restarts,
@@ -356,7 +372,7 @@ def _spent():
 
 def measure(universes: int, mix: str, seconds: float, only=(),
             stacks=None, switch_ms: float = 5.0,
-            offscreen: bool = False) -> dict:
+            offscreen: bool = False, size: str = "1600x1000") -> dict:
     """Runs the app in the sandbox. ``stacks``: a file for the samples of
     the window's thread."""
     from demos.generate_large_rig import SONG, build_large_show
@@ -376,7 +392,7 @@ def measure(universes: int, mix: str, seconds: float, only=(),
         command = [sys.executable, "-W", "ignore",
                    os.path.abspath(__file__), "_inside", project, out,
                    str(seconds), os.path.abspath(stacks) if stacks else "",
-                   str(switch_ms), *only]
+                   str(switch_ms), size, *only]
         home = os.path.join(folder, "home")
         if offscreen:
             # No sandbox where there is no bubblewrap: every address in the
@@ -411,8 +427,9 @@ def show(universes: int, result: dict) -> None:
     print("  memory mb  " + "  ".join(
         f"{k} {v}" for k, v in result["memory mb"].items()))
     head = ("phase", "rate", "gap med", "p95", "p99", "worst", "tick med",
-            "p95", "worst", "stall p95", "worst", "fps", "picture", "song")
-    widths = (38, 5, 7, 6, 6, 6, 8, 6, 6, 9, 6, 5, 7, 5)
+            "p95", "worst", "stall p95", "worst", "fps", "picture", "song",
+            "window")
+    widths = (38, 5, 7, 6, 6, 6, 8, 6, 6, 9, 6, 5, 7, 5, 9)
 
     def row(cells):
         print("  ".join(str(c).rjust(w) for c, w in zip(cells, widths)))
@@ -424,7 +441,8 @@ def show(universes: int, result: dict) -> None:
                for k in ("median", "p95", "p99", "worst")),
              *(round(tick[k], 1) for k in ("median", "p95", "worst")),
              round(stall["p95"]), round(stall["worst"]), p["fps"],
-             round(p["picture"]["median"], 1), p["song speed"]))
+             round(p["picture"]["median"], 1), p["song speed"],
+             p["window"]))
         if p.get("restarts"):
             print("    THE OUTPUT PROCESS WAS RESTARTED", p["restarts"])
         if p.get("edits"):
@@ -437,7 +455,8 @@ def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["_inside"]:
         sys.setswitchinterval(float(argv[5]) / 1000)
-        inside(argv[1], argv[2], float(argv[3]), argv[4], argv[6:])
+        inside(argv[1], argv[2], float(argv[3]), argv[4], argv[6],
+               argv[7:])
         return 0
     from scripts.benchmark_universes import load, machine
     from tests.desk import sandbox
@@ -457,6 +476,8 @@ def main(argv=None) -> int:
     parser.add_argument("--offscreen", action="store_true",
                         help="without a virtual screen and a sandbox, so "
                              "without a 3D picture (for the cluster)")
+    parser.add_argument("--window", default="1600x1000", metavar="SIZE",
+                        help="hold the window at this size, or 'free'")
     parser.add_argument("--json")
     args = parser.parse_args(argv)
     reason = None if args.offscreen else sandbox.missing("xvfb-run")
@@ -468,7 +489,8 @@ def main(argv=None) -> int:
     for universes in args.universes:
         before = load()
         result = measure(universes, args.mix, args.seconds, args.only,
-                         args.stacks, args.switch_ms, args.offscreen)
+                         args.stacks, args.switch_ms, args.offscreen,
+                         args.window)
         result.update(universes=universes, mix=args.mix, load=before)
         results.append(result)
         show(universes, result)
