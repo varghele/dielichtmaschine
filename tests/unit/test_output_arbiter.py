@@ -764,6 +764,36 @@ class TestHardwareYokeConversion:
         assert {u: d for u, d, _ in hw.sent}[0][5] == 90
 
 
+class TestPace:
+    def test_the_loop_keeps_44_a_second_and_never_catches_up(
+            self, monkeypatch):
+        import threading
+        from types import SimpleNamespace
+        from utils.artnet import arbiter as module
+        clock, stop, starts = [100.0], threading.Event(), []
+
+        def sleep(seconds):
+            assert seconds >= 0
+            clock[0] += seconds + 0.001         # always a little late
+
+        monkeypatch.setattr(module, "time", SimpleNamespace(
+            perf_counter=lambda: clock[0], monotonic=lambda: clock[0],
+            sleep=sleep))
+        arbiter = OutputArbiter(sender=StubSender())
+
+        def tick(now, stop_event):
+            starts.append(clock[0])
+            clock[0] += 0.200 if len(starts) == 45 else 0.005
+            if len(starts) == 90:
+                stop.set()
+
+        monkeypatch.setattr(arbiter, "_tick", tick)
+        arbiter._loop(stop)
+        assert starts[44] - starts[0] == pytest.approx(1.0, abs=0.002)
+        gaps = [b - a for a, b in zip(starts[45:], starts[46:])]
+        assert min(gaps) > 0.021
+
+
 class TestLocalMirrorTarget:
     def test_default_mirror_goes_to_loopback(self, arbiter_config,
                                              monkeypatch):

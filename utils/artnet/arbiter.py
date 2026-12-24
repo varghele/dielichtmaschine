@@ -799,16 +799,17 @@ class OutputArbiter:
                 self._mirror_sender.close()
 
     def _loop(self, stop_event: threading.Event) -> None:
+        due = time.perf_counter()
         while not stop_event.is_set():
-            frame_start = time.perf_counter()
             try:
                 self._tick(time.monotonic(), stop_event)
             except Exception:
                 logger.exception("OutputArbiter tick failed")
-            elapsed = time.perf_counter() - frame_start
-            sleep_time = self._tick_interval - elapsed
-            if sleep_time > 0:
-                time.sleep(sleep_time)
+            # From when the frame was due: a sleep always lasts a little too
+            # long. What a frame that took too long lost is not caught up.
+            now = time.perf_counter()
+            due = max(due + self._tick_interval, now)
+            time.sleep(due - now)
 
     def tick_once(self, now: float) -> Dict[int, bytearray]:
         """Render, merge and send exactly one frame. Public so tests
