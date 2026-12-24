@@ -1667,6 +1667,10 @@ class AutoTab(BaseTab):
         self._send_universe_mapping()
         self._dmx_controller.update_fixtures()
 
+    def follow_addresses(self) -> None:
+        """An address or number was changed in the Setup tab."""
+        self._on_ip_changed()
+
     # -- Lazy fixture definitions -------------------------------------------
 
     def _load_fixture_definitions(self):

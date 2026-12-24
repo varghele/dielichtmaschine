@@ -299,10 +299,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         into it, so the exclusive playback slot and the merge actually
         arbitrate across features. Created lazily - most sessions
         never enable output."""
-        from utils.artnet.arbiter import (
-            OutputArbiter, artnet_targets_from_config, broadcast_universes,
-            universe_list, universe_mapping_from_config,
-        )
+        from utils.artnet.arbiter import OutputArbiter
         if getattr(self, "_output_arbiter", None) is None:
             from utils.artnet.live_layer import LiveBuskLayer
             from utils.artnet.live_engine import (
@@ -395,9 +392,21 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # The Live tab's OUT chip polls this arbiter's status.
             self.live_tab.set_status_arbiter(arbiter)
 
-        # Re-resolve the ArtNet destinations on EVERY access (OUTPUT
-        # toggle, PLAY): the user edits a universe's Target IP in the
-        # Setup tab and expects the wire to follow without a restart.
+        self.route_output()
+
+        self._register_output_maps()
+        return self._output_arbiter
+
+    def route_output(self):
+        """Every universe to the node and number of the Setup tab: on every
+        access to the output (OUTPUT toggle, PLAY), and when an address was
+        typed in while it runs. A no-op while there is no output."""
+        if getattr(self, "_output_arbiter", None) is None:
+            return
+        from utils.artnet.arbiter import (
+            artnet_targets_from_config, broadcast_universes, universe_list,
+            universe_mapping_from_config,
+        )
         # The loopback mirror is ALWAYS on so the local standalone
         # visualizer receives every frame regardless of the universe
         # IPs (a unicast primary would otherwise starve it, and a
@@ -421,8 +430,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     category="output", once_key=f"artnet-broadcast:{names}")
         self._sync_viewer_numbers()
 
-        self._register_output_maps()
-        return self._output_arbiter
+    def follow_output_addresses(self):
+        """An address or number was changed in the Setup tab."""
+        self.route_output()
+        self.auto_tab.follow_addresses()
 
     def _sync_viewer_numbers(self):
         """The mirror sends on the project's ArtNet numbers, and the
@@ -470,7 +481,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         no output, and when nothing the output uses has changed."""
         if getattr(self, "_output_arbiter", None) is None:
             return
-        from utils.artnet.arbiter import universe_mapping_from_config
+        from utils.artnet.arbiter import (
+            artnet_targets_from_config, universe_mapping_from_config)
         from utils.artnet.dmx_manager import rig_fingerprint
         fingerprint = rig_fingerprint(self.config)
         if fingerprint == getattr(self, "_output_rig", None):
@@ -479,7 +491,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # First, while the arbiter still knows the numbers they went out on.
         self._output_arbiter.set_dark_universes(self.config.dark_universes())
         if not self._auto_holds_output():
-            # A universe that came with the edit has a number of its own.
+            # A universe that came with the edit has a node and a number of
+            # its own.
+            self._output_arbiter.set_targets(
+                artnet_targets_from_config(self.config))
             self._output_arbiter.set_universe_mapping(
                 universe_mapping_from_config(self.config))
         self._sync_viewer_numbers()

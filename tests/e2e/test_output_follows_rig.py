@@ -9,6 +9,7 @@ from __future__ import annotations
 import time
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
@@ -1308,3 +1309,64 @@ class TestDeletedUniverse:
         assert rig.config.fixtures[-1].universe == 3
         goto_tab(rig, 0)
         assert 2 not in rig.config.universes
+
+
+class TestSeveralNodes:
+    """Each universe has a node; the running output follows the Setup tab."""
+
+    A, B = "10.0.0.1", "10.0.0.2"
+
+    @pytest.fixture
+    def nodes(self, rig, wire):
+        config = make_config([par("P1", 1), par("P2", 1, universe=2)], self.A)
+        config.universes[2].output["parameters"]["ip"] = self.B
+        open_config(rig, config)
+        rig.shows_tab.artnet_enabled = True
+        goto_tab(rig, TAB_SHOWS)
+        play(rig)
+        assert wait_for(lambda: wire.value(1, 0, self.A) == LEVEL
+                        and wire.value(1, 1, self.B) == LEVEL)
+        return rig
+
+    def test_a_universe_added_during_a_song_goes_to_its_node(
+            self, nodes, wire):
+        nodes.config_tab._add_universe()
+        assert wait_for(lambda: (self.B, 2) in wire.held)
+        assert settle(wire)
+        assert {f[0] for f in wire.seen} == {self.A, self.B, MIRROR}
+
+    def test_an_address_changed_during_a_song(self, nodes, wire):
+        """The old node goes dark, the new one gets the light, once the
+        address is typed completely."""
+        tab = nodes.config_tab
+        tab._on_card_clicked(2)
+        wire.seen.clear()
+        tab.artnet_ip.clear()
+        QTest.keyClicks(tab.artnet_ip, "10.0.0.33")
+        assert settle(wire)
+        assert {f[0] for f in wire.seen} == {self.A, self.B, MIRROR}
+        QTest.keyClick(tab.artnet_ip, Qt.Key.Key_Return)
+        assert wait_for(lambda: wire.value(1, 1, "10.0.0.33") == LEVEL)
+        assert wait_for(lambda: wire.value(1, 1, self.B) == 0)
+        assert wire.value(1, 0, self.A) == LEVEL
+        assert nodes.shows_tab.is_playing
+
+        QTest.keyClick(tab.artnet_universe, Qt.Key.Key_A,
+                       Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClicks(tab.artnet_universe, "7")
+        QTest.keyClick(tab.artnet_universe, Qt.Key.Key_Return)
+        assert wait_for(lambda: wire.value(1, 7, "10.0.0.33") == LEVEL)
+        assert wait_for(lambda: wire.value(1, 1, "10.0.0.33") == 0)
+        assert wait_for(lambda: wire.value(1, 7, MIRROR) == LEVEL)
+
+    def test_auto_without_an_address_follows_too(
+            self, nodes, wire, audio_input):
+        nodes.shows_tab.stop_btn.click()
+        assert start_auto(nodes, ip="")
+        tab = nodes.config_tab
+        tab._on_card_clicked(2)
+        tab.artnet_ip.clear()
+        QTest.keyClicks(tab.artnet_ip, "10.0.0.33")
+        QTest.keyClick(tab.artnet_ip, Qt.Key.Key_Return)
+        assert wait_for(lambda: ("10.0.0.33", 1) in wire.held)
+        nodes.auto_tab._stop_btn.click()

@@ -477,6 +477,8 @@ class ConfigurationTab(BaseTab):
                           (self.artnet_universe, "universe")):
             edit.textEdited.connect(
                 lambda text, k=key: self._on_param_edited(k, text))
+            # Not while typing: half an address may be somebody else's.
+            edit.editingFinished.connect(self._sync_addresses)
         self.artnet_ip.textEdited.connect(
             lambda _: self._sync_broadcast_checkbox())
         self.param_stack.addWidget(artnet_page)
@@ -744,6 +746,7 @@ class ConfigurationTab(BaseTab):
                 params["ip"] = node or params["ip"]
         self._load_inspector()
         self._refresh_cards()
+        self._sync_addresses()
 
     def _on_param_edited(self, key: str, text: str):
         universe = self._selected_universe()
@@ -780,6 +783,7 @@ class ConfigurationTab(BaseTab):
         self._set_text_silent(self.artnet_ip, params.get("ip", ""))
         self.artnet_ip.setEnabled(not checked)
         self._refresh_cards()
+        self._sync_addresses()
 
     def _sync_broadcast_checkbox(self):
         """Keep the toggle honest when the IP is typed by hand."""
@@ -857,6 +861,12 @@ class ConfigurationTab(BaseTab):
         sync = getattr(self.window(), "sync_output_rig", None)
         if sync is not None:
             sync()
+
+    def _sync_addresses(self):
+        """The running output follows a changed address or number."""
+        follow = getattr(self.window(), "follow_output_addresses", None)
+        if follow is not None:
+            follow()
 
     def _remove_universe(self):
         """The inspector's Remove button: drops the selected universe."""
