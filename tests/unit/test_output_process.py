@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from dataclasses import fields
+from types import SimpleNamespace
 
 import pytest
 
@@ -400,6 +401,30 @@ def test_the_window_sends_when_it_dies_again_and_again(shell, node):
     assert any(values_of(node.recv(1024))[1])
     assert any("in its own process" in e.message
                for e in user_warnings.get_log().entries())
+
+
+def test_nothing_for_the_old_process_reaches_the_next_one(monkeypatch):
+    """Closing the pipe under its writer frees its number for the next pipe."""
+    class Pipe:
+        closed = False
+        late = []
+
+        def send_bytes(self, _data):
+            time.sleep(0.2)
+            self.late.append(self.closed)
+
+        def close(self):
+            self.closed = True
+
+    ended = SimpleNamespace(join=lambda _seconds: None,
+                            is_alive=lambda: False)
+    monkeypatch.setattr(output_remote.OutputProcess, "_start",
+                        staticmethod(lambda *_: ended))
+    link = output_remote.OutputProcess()
+    link._connection.close()
+    link._connection = Pipe()
+    assert link.close()
+    assert Pipe.late == [False] and link._connection.closed
 
 
 @apart

@@ -112,7 +112,11 @@ class OutputProcess:
         if not ended:
             self.process.kill()
             self.process.join(1.0)
-        self._connection.close()
+        # Closed under a writer, the number of the pipe may already belong to
+        # the next process, which then got the "quit" of this one.
+        self._writer.join(1.0)
+        if not self._writer.is_alive():
+            self._connection.close()
         return ended
 
 
