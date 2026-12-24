@@ -4,8 +4,8 @@ the prepared table (utils/frame_table) must make the same light.
     python scripts/random_shows.py 0 200 [--silent]
 
 plays the shows with the seeds 0 to 199 and names those that differ.
-``--silent``: edits are not told, so the light may be the old one until the
-table has noticed. tests/unit/test_frame_table.py plays a few of them."""
+``--silent``: nobody tells of the edits, and some time after the last of them
+the light must be right again. tests/unit/test_frame_table.py plays a few."""
 from __future__ import annotations
 
 import argparse
@@ -32,6 +32,7 @@ from scripts.frame_referee_table import Silent, Table  # noqa: E402
 
 SWATCHES = ("white", "red", "red_cyan", "mag_amber", "blue")
 FRAMES, PER_SECOND = 170, 17
+HEALED = 120                    # --silent: compared from this frame on
 
 
 class Maker:
@@ -229,7 +230,8 @@ class Maker:
         engine.edited("stage")
 
 
-def make_case(seed: int, edits: bool = True, live: bool = True) -> Case:
+def make_case(seed: int, edits: bool = True, live: bool = True,
+              until: int = FRAMES) -> Case:
     """The same one every time. Edits draw from a source of their own, for
     each engine from the start."""
     def build():
@@ -238,7 +240,7 @@ def make_case(seed: int, edits: bool = True, live: bool = True) -> Case:
         case.live = {n: (lambda _config, state=maker.touch(config): state)
                      for n in (0, 40, 70, 110, 140)} if live else {}
         changes = Maker(seed + 1_000_000)
-        case.acts = {n: changes.edit for n in range(8, FRAMES, 9)} \
+        case.acts = {n: changes.edit for n in range(8, until, 9)} \
             if edits else {}
         return config
     case = Case(build, [None if live and n % 90 > 70 else n / PER_SECOND
@@ -261,8 +263,9 @@ class Steady(Today):
                 setattr(manager.fixture_maps[key], name, levels)
 
 
-def difference(case: Case, engine=Table, tolerance: int = 1):
-    """What the referee says about the first wrong frame, None if right."""
+def difference(case: Case, engine=Table, tolerance: int = 1, first=0):
+    """What the referee says about the first wrong frame from ``first`` on,
+    None if all are right."""
     played = []
     for make in (Steady, engine):
         config = case.build()
@@ -274,7 +277,12 @@ def difference(case: Case, engine=Table, tolerance: int = 1):
             one.close()
     expected = {**played[0], "pairs": pairs, "positions": np.array(
         [np.nan if p is None else p for p in case.positions])}
-    verdict = compare(expected, played[1], tolerance)
+    found = played[1]
+    for name in ("node", "viewer"):
+        expected[name], found[name] = expected[name][first:], \
+            found[name][first:]
+    expected["positions"] = expected["positions"][first:]
+    verdict = compare(expected, found, tolerance)
     return None if verdict["correct"] else verdict
 
 
@@ -289,8 +297,11 @@ def main() -> int:
     app = QApplication([])
     wrong = 0
     for seed in range(args.first, args.last):
-        found = difference(make_case(seed, not args.no_edits),
-                           Silent if args.silent else Table)
+        if args.silent:
+            found = difference(make_case(seed, until=HEALED // 2), Silent,
+                               first=HEALED)
+        else:
+            found = difference(make_case(seed, not args.no_edits))
         if found is not None:
             wrong += 1
             print(f"{seed}: {found['frames']} frames, {found['first']}",

@@ -677,6 +677,8 @@ def time_once(engine_name: str, universes: int, mix: str, scene: str,
         if number:      # the first one builds what is kept
             cpu.append(1000 * (time.thread_time() - worked))
             wall.append(1000 * (time.perf_counter() - begun))
+        if hasattr(engine, "after"):    # not part of the frame
+            engine.after()
     engine.close()
     return {"wall": wall, "cpu": cpu, "built": built}
 
