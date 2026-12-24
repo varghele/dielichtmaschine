@@ -9,8 +9,8 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import pytest
 
-from config.models import (ColourBlock, DimmerBlock, LightBlock, LightLane,
-                           MovementBlock)
+from config.models import (ColourBlock, Configuration, DimmerBlock,
+                           LightBlock, LightLane, MovementBlock)
 from demos.generate_large_rig import build_large_show
 from effects import DIMMER_REGISTRY, MOVEMENT_REGISTRY
 from effects.content import CONTENT_LOOKS
@@ -155,3 +155,16 @@ def test_the_memo_does_not_change_the_file(tmp_path):
                                      str(without))
     assert with_memo.read_bytes() == without.read_bytes()
     assert with_memo.stat().st_size > 100_000
+
+
+def test_the_universes_are_written_in_the_order_of_their_numbers(tmp_path):
+    """After a gap QLC+ skips every universe with a lower number, with its
+    outputs. A saved project holds them as text: 1, 10, 11, 2."""
+    path = tmp_path / "big.lms"
+    build_large_show(12, bars=1).save(str(path))
+    config = Configuration.load(str(path))
+    create_qlc_workspace(config, {"generate_vc": False},
+                         str(tmp_path / "a.qxw"))
+    written = [e.get("ID") for e in ET.parse(tmp_path / "a.qxw").iter()
+               if e.tag.endswith("Universe") and e.get("ID")]
+    assert written == [str(n) for n in range(12)]
