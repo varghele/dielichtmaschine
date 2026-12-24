@@ -778,11 +778,11 @@ class StageView(QtWidgets.QGraphicsView):
         element = item.element
         before = element.width, element.depth
         item.set_size(width_m, depth_m)
-        # Across a straight truss a lamp is on its line anyway.
         limits = [now * self.pixels_per_meter / 2 if now < old
                   else float("inf") for old, now in
                   zip(before, (element.width, element.depth))]
-        if element.kind == "truss-straight":
+        straight = element.kind == "truss-straight"
+        if straight:        # the profile is the line, no lamp leaves it
             limits[1] = float("inf")
         turn, centre = QtGui.QTransform().rotate(element.rotation), item.pos()
         moved = 0
@@ -792,6 +792,8 @@ class StageView(QtWidgets.QGraphicsView):
                 max(-limit, min(limit, value)) for value, limit in
                 zip((place.x(), place.y()), limits)))
             if (kept - place).manhattanLength() > 0.01:
+                if straight:
+                    kept.setY(0)    # old projects have lamps beside it
                 lamp.setPos(centre + turn.map(kept))
                 moved += 1
         if moved:

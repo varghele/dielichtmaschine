@@ -217,6 +217,22 @@ class TestResizing:
         assert plan.place("PAR 2") == pytest.approx((c, 1 - c), abs=.01)
         assert said == ["1 fixture(s) moved to the end of the truss."]
 
+    def test_a_lamp_beside_the_truss_moves_onto_its_end(
+            self, plan, choose, ask, said):
+        """A project from before v1.6: the truss was turned, its lamps
+        stayed in the old line."""
+        truss = plan.truss()
+        hang(plan, -3.0, 0.0)
+        truss.rotation = 90.0
+        plan.view.update_from_config()
+        ask.number = 4.0
+        plan.lamp("PAR 1").y = 4.0      # 3 m along the truss, 3 m beside it
+        plan.view.update_from_config()
+        choose("Truss Length...", 0.0, 0.0)
+        assert plan.place("PAR 1") == pytest.approx((0.0, 3.0), abs=.01)
+        assert plan.place("PAR 2") == pytest.approx((0.0, 1.0), abs=.01)
+        assert said == ["1 fixture(s) moved to the end of the truss."]
+
     @pytest.mark.parametrize("length", [8.0, 12.0, 7.0])
     def test_nobody_moves_while_there_is_room(
             self, plan, choose, ask, said, length):
@@ -426,6 +442,19 @@ class TestTheTab:
         assert [truss.z_height, config.fixtures[0].z, config.fixtures[1].z,
                 config.stage_layers[0].z_height] == expected
         assert truss.label == truss.layer == config.fixtures[0].layer == "High"
+
+    @pytest.mark.parametrize("own, expected", [(4.0, 6.0), (5.0, 4.0)])
+    def test_a_lamp_of_another_layer_goes_with_its_truss(
+            self, tab, monkeypatch, own, expected):
+        """A project from before v1.6: putting a docked lamp on another
+        layer left it hanging on the truss."""
+        tab.config.stage_elements[0].z_height = own
+        tab.config.fixtures[0].layer = ""
+        monkeypatch.setattr(tab, "_layer_dialog",
+                            lambda *a, **k: ("Truss 1", 6.0))
+        tab._edit_layer()
+        assert tab.config.fixtures[0].z == expected
+        assert tab.config.fixtures[0].layer == ""
 
     def test_deleting_the_layer_counts_and_keeps_the_truss(self, tab, ask):
         truss, (one, two, _) = tab.config.stage_elements[0], tab.config.fixtures

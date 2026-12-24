@@ -9369,7 +9369,7 @@ Bedienung:
       <translation>3D-Vorschau einklappen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2623" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2626" />
       <location filename="..\gui\tabs\stage_tab.py" line="1237" />
       <source>No fixture selected</source>
       <translation>Kein Fixture ausgewählt</translation>
@@ -9692,12 +9692,12 @@ Rechtsklick: ein-/ausblenden, bearbeiten, löschen.</translation>
       <translation>Bühnen-Layer bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2516" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2519" />
       <source>Delete layer?</source>
       <translation>Layer löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2517" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2520" />
       <source>'{0}' has {1} fixture(s) and {2} stage element(s).
 
 Delete the layer? They keep their place and height and are on no layer then.</source>
@@ -9706,12 +9706,12 @@ Delete the layer? They keep their place and height and are on no layer then.</so
 Layer löschen? Platz und Höhe bleiben, sie sind dann auf keinem Layer.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2603" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2606" />
       <source>No layer</source>
       <translation>Kein Layer</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2628" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2631" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
     </message>
@@ -9806,7 +9806,7 @@ Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
 Delete the truss anyway? They stay where they are, but hang on nothing.</source>
       <translation>An {0} hängen {1} Fixture(s).
 
-Truss trotzdem löschen? Sie bleiben, wo sie sind, hängen aber an nichts mehr.</translation>
+Truss trotzdem löschen? Die Fixtures bleiben, wo sie sind, hängen aber an nichts mehr.</translation>
     </message>
     <message>
       <location filename="..\gui\StageView.py" line="627" />
@@ -9819,17 +9819,17 @@ Truss trotzdem löschen? Sie bleiben, wo sie sind, hängen aber an nichts mehr.<
       <translation>Einen Layer '{0}' gibt es schon. Truss und Layer behalten ihren Namen.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="798" />
+      <location filename="..\gui\StageView.py" line="800" />
       <source>{0} fixture(s) moved to the end of the truss.</source>
       <translation>{0} Fixture(s) ans Ende der Truss verschoben.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="904" />
+      <location filename="..\gui\StageView.py" line="906" />
       <source>Delete Mark?</source>
       <translation>Marker löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="906" />
+      <location filename="..\gui\StageView.py" line="908" />
       <source>{0} movement block(s) in the songs aim at {1}.
 
 Delete anyway? They then use the position stored in the block instead.</source>
@@ -9838,32 +9838,32 @@ Delete anyway? They then use the position stored in the block instead.</source>
 Trotzdem löschen? Sie nutzen dann die im Block gespeicherte Position.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1068" />
+      <location filename="..\gui\StageView.py" line="1070" />
       <source>A U D I E N C E</source>
       <translation>P U B L I K U M</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1354" />
+      <location filename="..\gui\StageView.py" line="1356" />
       <source>Set Orientation...</source>
       <translation>Ausrichtung festlegen...</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1361" />
+      <location filename="..\gui\StageView.py" line="1363" />
       <source>Assign to Layer</source>
       <translation>Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1367" />
+      <location filename="..\gui\StageView.py" line="1369" />
       <source>None</source>
       <translation>Keine</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1373" />
+      <location filename="..\gui\StageView.py" line="1375" />
       <source>Select All Fixtures</source>
       <translation>Alle Fixtures auswählen</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1377" />
+      <location filename="..\gui\StageView.py" line="1379" />
       <source>Deselect All</source>
       <translation>Auswahl aufheben</translation>
     </message>

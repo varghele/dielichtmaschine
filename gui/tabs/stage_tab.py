@@ -2484,14 +2484,17 @@ class StageTab(BaseTab):
         if new_name != layer.name:
             self.stage_view.rename_layer(layer.name, new_name)
         if new_z != layer.z_height:
-            going = {""}        # what a fixture that goes along hangs on
+            going = set()       # the trusses that go along
             for element in self.config.stage_elements:
                 if is_truss(element.kind) and element.layer == layer.name \
                         and element.z_height == layer.z_height:
                     element.z_height = new_z
                     going.add(element.element_id)
             for fixture in self.config.fixtures:
-                if fixture.layer == layer.name and fixture.docked_to in going:
+                # In a project from before v1.6 a lamp can hang on a truss
+                # of another layer than its own.
+                if (fixture.docked_to in going if fixture.docked_to
+                        else fixture.layer == layer.name):
                     fixture.z = new_z
                     fixture.z_uses_group_default = False
             layer.z_height = new_z

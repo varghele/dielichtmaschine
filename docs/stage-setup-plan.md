@@ -628,6 +628,7 @@ Built on 2026-12-24. The height is `StageElement.z_height`, schema 4 (`config/mi
 - Another height for a layer still moves the lamps put on it by hand, and the trusses that hang at its height, with their lamps. A truss with a height of its own keeps it.
 - Truss and layer are renamed together while they have the same name. A name that another layer has is refused.
 - Deleting a truss removes its layer when nothing else is on it. Lamps that hung on it stay on the layer, so then it stays too.
+- Repaired in the review, both in projects from before v1.6: a lamp that hangs on a truss but is on another layer rises with its truss when the layer of the truss gets another height, and a lamp left beside a turned truss lands on the end of the truss, not beside it, when the truss gets shorter.
 - Left for stage 4 (finding 6): the plan and the plot still draw a turned lamp in the old wrong direction, and a hanging bar not turned at all. The 3D view is right.
 
 - **Findings:** 9, 20, 47
