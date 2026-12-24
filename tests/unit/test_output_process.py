@@ -180,6 +180,19 @@ def test_a_change_of_the_rig_sends_only_what_changed(monkeypatch):
     the_same()
 
 
+def test_nothing_of_the_old_project_is_sent_on(monkeypatch):
+    wire, feed = Wire(monkeypatch), RigFeed()
+    monkeypatch.undo()          # on_library counts here
+    monkeypatch.setattr(fixture_library, "use_only", lambda _: None)
+    wire(feed.changes(build_large_show(3, "mixed")))
+    assert wire.core.arbiter._universes == {1, 2, 3}
+    wire(("arbiter", ("forget_universes",)))
+    config = build_large_show(1, "mixed")
+    wire(("library", ({},)))
+    wire(feed.changes(config))
+    assert wire.core.arbiter._universes == {1}
+
+
 def test_the_process_reads_no_fixture_files(monkeypatch):
     config = build_large_show(1, "mixed")
     kind, (definitions,) = RigFeed().library(config)

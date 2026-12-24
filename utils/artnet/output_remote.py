@@ -695,7 +695,7 @@ class RemoteShowsController(ShowsArtNetController):
             else self.current_time
 
     def _tell_clock(self, jump: bool = False) -> None:
-        self.arbiter.tell("clock", self.position(), time.monotonic(),
+        self.arbiter.tell("clock", self.position(), time.perf_counter(),
                           bool(self.exact_clock()), jump)
 
     def set_light_lanes(self, lanes: list):

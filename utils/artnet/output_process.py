@@ -82,8 +82,9 @@ class FrameBoard:
 class SongClock:
     """The song position between two messages of the window.
 
-    Each message says "position P at the time T" (time.monotonic, which all
-    processes of a computer share). The clock runs on by itself, so the light
+    Each message says "position P at the time T" (time.perf_counter, which all
+    processes of a computer share; time.monotonic counts in steps of 16 ms on
+    Windows before Python 3.13). The clock runs on by itself, so the light
     also goes on while the window hangs. Small differences are evened out,
     large ones are a jump in the song."""
 
@@ -110,7 +111,7 @@ class SongClock:
     def position(self, now: float = None) -> float:
         if self._offset is None:
             return 0.0
-        now = time.monotonic() if now is None else now
+        now = time.perf_counter() if now is None else now
         if not self._exact:     # a song without sound: the window counts
             now = min(now, self._last_at + self.WAIT)
         self._shown = max(self._shown, now + self._offset)
@@ -228,6 +229,8 @@ class OutputCore:
     def on_arbiter(self, name, *arguments):
         """A setter of the arbiter."""
         getattr(self.arbiter, name)(*arguments)
+        if name == "forget_universes":
+            self._patch = None      # no more channel maps of the old project
 
     def on_run(self, on: bool, blackout: bool = True):
         if on and not self.arbiter.on and self.arbiter._engine is not None:
@@ -566,25 +569,25 @@ def run(connection, shared, options) -> None:
     if apart:       # as a thread (tests) it shares the log of the window
         user_warnings.get_log().add_listener(warned)
     step = 1.0 / TICK_HZ
-    due = time.monotonic()
+    due = time.perf_counter()
     try:
         while not core.done:
             ticking = core.arbiter.on and not by_hand
             if ticking:
-                due = max(due + step, time.monotonic())
-                core.prepare(lambda: time.monotonic() > due - step / 2)
-                time.sleep(max(0.0, due - time.monotonic()))
+                due = max(due + step, time.perf_counter())
+                core.prepare(lambda: time.perf_counter() > due - step / 2)
+                time.sleep(max(0.0, due - time.perf_counter()))
             else:
                 connection.poll(None)
-                due = time.monotonic()
-            until = time.monotonic() + MESSAGE_SECONDS
+                due = time.perf_counter()
+            until = time.perf_counter() + MESSAGE_SECONDS
             while not core.done and connection.poll(0):
                 kind, arguments = pickle.loads(connection.recv_bytes())
                 try:
                     core.handle(kind, arguments)
                 except Exception:
                     logger.exception("output process: %r failed", kind)
-                if time.monotonic() > until:
+                if time.perf_counter() > until:
                     break
             if ticking and core.arbiter.on and not core.done:
                 try:
