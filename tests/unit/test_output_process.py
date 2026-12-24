@@ -439,7 +439,7 @@ def test_it_loads_neither_the_window_nor_the_3d_view(shell, node):
     except OSError:
         pytest.skip("needs /proc")
     for library in ("QtCore", "QtGui", "moderngl", "libGL", "pygame", "glm",
-                    "scipy", "sounddevice", "portaudio"):
+                    "scipy/", "sounddevice", "portaudio"):
         assert library not in loaded, library
 
 

@@ -12,11 +12,6 @@ widgets to ``gui/widgets/auto/``, the waveform widget to
 
 A subprocess installs a meta-path finder that refuses every PyQt6
 module, then imports each core package and every submodule in it.
-
-One known exception: ``auto.dmx_output`` imports ``utils.artnet``,
-whose ``__init__`` eagerly imports the Qt-based
-``ShowsArtNetController``. utils/ is outside this move, so that module
-is excluded here (and pinned as the only exclusion).
 """
 
 import json
@@ -30,9 +25,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(
 CORE_PACKAGES = ["audio", "auto", "timeline", "autogen", "config",
                  "effects", "riffs", "rudiments", "scenes"]
 
-#: Submodules that still need Qt, for reasons outside the core package.
-KNOWN_QT_DEPENDENT = {"auto.dmx_output"}   # via utils.artnet.__init__
-
 _PROBE = r"""
 import importlib, json, pkgutil, sys
 
@@ -42,7 +34,7 @@ class _BlockQt:
             raise ImportError("PyQt6 is blocked: " + name)
 
 sys.meta_path.insert(0, _BlockQt())
-packages, skip = json.loads(sys.argv[1]), set(json.loads(sys.argv[2]))
+packages = json.loads(sys.argv[1])
 imported, failed = [], {}
 for pkg in packages:
     try:
@@ -52,8 +44,6 @@ for pkg in packages:
         continue
     imported.append(pkg)
     for info in pkgutil.walk_packages(module.__path__, pkg + "."):
-        if info.name in skip:
-            continue
         try:
             importlib.import_module(info.name)
             imported.append(info.name)
@@ -64,17 +54,16 @@ print(json.dumps({"imported": imported, "failed": failed, "qt": qt}))
 """
 
 
-def _run_probe(packages, skip=()):
+def _run_probe(packages):
     out = subprocess.run(
-        [sys.executable, "-c", _PROBE, json.dumps(packages),
-         json.dumps(sorted(skip))],
+        [sys.executable, "-c", _PROBE, json.dumps(packages)],
         cwd=REPO, capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
 def test_core_packages_import_with_pyqt6_blocked():
-    result = _run_probe(CORE_PACKAGES, KNOWN_QT_DEPENDENT)
+    result = _run_probe(CORE_PACKAGES)
     assert result["failed"] == {}
     assert result["qt"] == []
     imported = set(result["imported"])
@@ -96,10 +85,3 @@ def test_the_moved_qt_modules_are_gone_from_core():
                  "audio/audio_waveform_widget.py",
                  "audio/live_feature_bridge.py"):
         assert not os.path.exists(os.path.join(REPO, path)), path
-
-
-def test_known_exclusion_still_needs_qt():
-    """If utils.artnet stops importing Qt eagerly, drop the exclusion
-    so auto.dmx_output is covered too."""
-    result = _run_probe(["auto"])
-    assert set(result["failed"]) == KNOWN_QT_DEPENDENT

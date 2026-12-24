@@ -555,7 +555,8 @@ def run(connection, shared, options) -> None:
     if apart:
         signal.signal(signal.SIGINT, signal.SIG_IGN)    # Ctrl+C: the window's
         signal.signal(signal.SIGTERM, _ask_to_end)
-        logging.basicConfig(level=logging.INFO, handlers=[_LogToWindow(reply)])
+        logging.basicConfig(level=logging.INFO, format="%(message)s",
+                            handlers=[_LogToWindow(reply)])
 
     def warned(entry):
         reply("warning", entry.message, entry.category)
