@@ -450,6 +450,57 @@ To investigate:
 - Write equal blocks only once. Nothing is lost; how much it saves depends on
   the show.
 
+## Results of the trials (night of 2026-12-24)
+
+Each trial sits on its own branch `trial/...` with a report in
+`docs/trials/`. Each was built by one agent, checked by a second and repaired
+where needed (A, B and D: see their reports); a last one measured all of them again. Nothing is connected to the app,
+and **nothing was measured on a NUC**.
+
+### One frame, everything on, median (99th percentile) in ms
+
+Cluster, processor time, 3 rounds of 110 frames; today from "How the time grows".
+
+| Universes | Today | A: NumPy by group | B: NumPy, song prepared | C: Rust |
+|---|---|---|---|---|
+| 20 | 32 (69) | 0.86 (4.1) | 0.60 (0.8) | 0.21 (0.6) |
+| 80 | 499 (1154) | 2.7 (9.4) | 1.4 (2.1) | 0.92 (1.3) |
+| 160 | 1409 (1759) | 5.6 (21) | 2.4 (3.8) | 2.1 (2.9) |
+| 400 | about 5300, a guess | 14 (49) | **5.8 (10.2)** | **7.0 (11.5)** |
+| Growth at the end | n^1.5 | n^1.0 | n^1.0 | n^1.3 |
+
+Only the calculation: sending 400 universes, the window and the 3D view are not
+in it. B needs 9 s to get ready at 400 universes, C 2 s.
+
+### Verdict
+
+| Trial | Verdict |
+|---|---|
+| A | Dropped: slower than B, single frames of 32 to 51 ms within a song at 20 universes. |
+| B | **Recommended.** Right in all 127 cases and all random shows. Weak: gliding tempo (11.4 ms a frame at 20 universes), and 122 ms a frame beside a busy Python thread unless the switch interval is short (then about 5 ms with sending). |
+| C | Reserve. Best at gliding tempo (0.65 ms), new rigs and edits; sends by itself at 44 Hz whatever the window does. Price: every effect in two languages, Rust in CI and release. |
+| D | Keep, last step. With today's calculation too little (about 32 Hz under load with 3D); with B inside 44.0 Hz. |
+| E | Keep. 0.6 instead of about 15 ms of Python for a 3D picture with 509 lamps. Needs a look on a real screen and Windows. |
+| F | Merge `589a87f` (3.5 to 3.8 times faster, same file) and `f428230` (**bug: with 10 or more universes QLC+ loses 2 to 9**). `--compact` later, `--effects-only` not: duplicate function numbers in some shows. |
+
+### Order
+
+1. F (both commits) and G (a target for each node).
+2. Crossfading movements in the referee (it had no such case, and A crashed on
+   one); the random shows with edits as a permanent test.
+3. E, off by default until seen on a real screen.
+4. B behind the output, today's code as a switch and as the fallback on errors.
+   Main danger: an edit that is not reported to the engine leaves old light.
+5. Measure on the NUC: today, B, B + E, C.
+6. D with B inside, if the NUC needs it. C if B misses the goal there.
+
+To decide: choose the pan path once per block, so that a gliding tempo gets
+cheap in B. It changes the light slightly.
+
+Reported by the trials, not checked: the window grows to 5104x3452 at 20
+universes (two lists without a scroll bar; this also made older window numbers
+too bad), and two moving heads on one address aim wrong.
+
 ## How we work on it
 
 Writing code can run in parallel. Measuring cannot: two measurements on one
