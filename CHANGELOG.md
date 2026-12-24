@@ -194,8 +194,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   nodes may use the same universe numbers. A universe without an address is
   still sent to the whole network (broadcast): the line at the bottom of the
   Universes tab names those, the OUT display of the Live tab shows where each
-  one goes, and Help > Warnings lists it. A new universe gets the address of
-  the one before it. Auto mode keeps its own address for everything; with an
+  one goes, and Help > Warnings lists it. A universe set to E1.31 or DMX USB,
+  which the app sends as ArtNet too, still goes to the first node. A new
+  universe gets the address of the one before it. An address or number changed
+  while the output runs counts at once, no longer from the next PLAY: the old
+  node goes dark, the new one gets the light. An address that cannot be found
+  no longer holds up the others. Auto mode keeps its own address for everything; with an
   empty field it uses those of the project.
 - **A busy window delays the light less,** because the ArtNet packets of a frame
   leave together. Each universe counts its packets from 1 to 255, as the

@@ -513,7 +513,11 @@ be seen. The NUC, from memory: an i3, Windows now, probably Linux later, 8 or
 address is broadcast and named in the Universes tab. Finding 3 is repaired as
 well (`utils/artnet/fast_send.py`): beside a busy Python thread 20 universes
 with a song arrive 31 to 33 times a second instead of 5 (cluster, load 0 to 5).
-On Windows this has not run yet. ArtSync and searching for nodes stay open.
+On Windows this has not run yet. The check afterwards (branch
+`many-universes`) repaired: a universe added during a song was broadcast
+instead of going to its node, E1.31 universes had left the only node, and one
+address the system had to look up could stop the light of all. 393 random shows
+export the same file as before. ArtSync and searching for nodes stay open.
 Both faults below were real and are repaired.
 
 Reported by the trials: the window grows to 5104x3452 at 20

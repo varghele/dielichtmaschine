@@ -298,7 +298,9 @@ misreporting state, so a green suite does not mean a working surface.
   (there is no effect engine slot in production). Native output is
   ArtNet only.
 - Each universe has its own node (`arbiter.artnet_targets_from_config`,
-  `set_targets`), without an address it is broadcast. ArtNet numbers are
+  `set_targets`), without an address it is broadcast; E1.31 and USB ones go to
+  the first node. Setup edits reach a running output through
+  `MainWindow.follow_output_addresses()`. ArtNet numbers are
   unique per node, not per project; where everything goes to one address (the
   viewer, Auto mode's own address) ask `universe_mapping_from_config` with
   `one_node=True`. Packets leave through `utils/artnet/fast_send.py`.
