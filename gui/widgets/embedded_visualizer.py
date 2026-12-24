@@ -27,6 +27,7 @@ from PyQt6.QtWidgets import (
 # The build-look table and synthesizer live in visualizer/build_mode.py,
 # shared with the standalone viewer's BUILD chip so the two looks can
 # never drift apart.
+from gui.hidden_layers import hidden_fixture_count, hidden_layers_note
 from gui.typography import mono_font
 from visualizer.build_mode import build_mode_buffers
 
@@ -82,6 +83,13 @@ class EmbeddedVisualizer(QWidget):
 
         layout.addLayout(toolbar)
 
+        # Says why fixtures are missing below.
+        self._hidden_note = QLabel()
+        self._hidden_note.setProperty("role", "hint-info")
+        self._hidden_note.setWordWrap(True)
+        self._hidden_note.setVisible(False)
+        layout.addWidget(self._hidden_note)
+
         # The actual GL surface.
         self._engine = RenderEngine(self)
         layout.addWidget(self._engine, 1)
@@ -123,6 +131,9 @@ class EmbeddedVisualizer(QWidget):
 
         payload = VisualizerProtocol.build_fixtures_payload(config)
         self._engine.update_fixtures(payload)
+
+        self._hidden_note.setText(hidden_layers_note(config))
+        self._hidden_note.setVisible(hidden_fixture_count(config) > 0)
 
         # Re-push the build-mode buffer so newly-added fixtures light up.
         if self._preview_mode == "build":

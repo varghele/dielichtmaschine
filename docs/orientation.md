@@ -67,7 +67,8 @@ Supports single and multi-fixture editing.
 The 2D stage plot shows orientation visually:
 - **Blue dot**: Hanging (beam down)
 - **Orange dot**: Standing (beam up)
-- **Green bar on edge**: Wall mount
+- **Tick of the symbol**: the front, turned as in the 3D view (`utils/orientation.plan_symbol_angle`, shared with the printed plot)
+- **Green bar on edge**: Wall mount, on the side of the wall
 - **Hollow ring**: Custom orientation (non-preset pitch/roll values)
 - **Optional coordinate axes**: Toggle via "Show orientation axes" checkbox
 

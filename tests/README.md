@@ -100,6 +100,10 @@ python scripts/install_desk_tools.py    # QLC+ 4 and 5, into ~/.cache
   through the tabs, plays a song, and checks the 3D view and the DMX. Use
   `DESK_PICTURES=<folder>` to keep its screenshots. Under `-n` the workers
   share one run of the window, and the window sees only its own MIDI board.
+- `test_stage_window.py` works the Stage tab with the mouse of the virtual
+  screen (XTest): clicks, drags, right-click menus, turning and
+  shortening a truss with a lamp on it, and deleting trusses, which once
+  crashed inside Qt.
 
 Everything runs in a sandbox (`sandbox.py`) with its own home folder and no
 network, so it cannot reach a rig or the settings of the user. Playback is

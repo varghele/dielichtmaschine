@@ -4,7 +4,7 @@
 import logging
 import os
 import sys
-from PyQt6 import QtWidgets
+from PyQt6 import QtWidgets, sip
 from PyQt6.QtWidgets import QMainWindow, QFileDialog, QMessageBox
 from PyQt6.QtCore import QCoreApplication, QTimer, Qt
 from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
@@ -949,21 +949,44 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                           text_changed, step) -> QAction:
         action = QAction(prefix, self)
 
-        def set_text(step_text):
+        def refresh(*_):
+            # Away from the timeline the action names no step and stays
+            # on, so that the key can say why nothing happens. The morph
+            # screen has an undo of its own: two owners of one key and
+            # neither answers. (A window that is taken down still changes
+            # its pages.)
+            if sip.isdeleted(self.undo_stack):
+                return
+            here = self._timeline_is_shown()
+            step_text = text() if here else ""
             action.setText(f"{prefix} {step_text}" if step_text else prefix)
+            action.setEnabled(can() if here else self.page_stack.currentWidget()
+                              in (self.home_screen, self.tabWidget))
 
-        set_text(text())
-        action.setEnabled(can())
-        can_changed.connect(action.setEnabled)
-        text_changed.connect(set_text)
+        refresh()
+        for changed in (can_changed, text_changed,
+                        self.tabWidget.currentChanged,
+                        self.page_stack.currentChanged):
+            changed.connect(refresh)
         action.triggered.connect(lambda: self._step_history(step))
         return action
+
+    def _timeline_is_shown(self) -> bool:
+        shows_tab = getattr(self, "shows_tab", None)
+        return shows_tab is not None and shows_tab.isVisibleTo(self)
 
     def _step_history(self, step) -> None:
         """Undo or redo, unless the open song is locked. The stack only
         ever holds commands of the song open on the Shows tab (opening
-        another one clears it), and it stays as it is until the unlock."""
+        another one clears it), and it stays as it is until the unlock.
+        Elsewhere nothing happens: the step would be one nobody sees."""
         shows_tab = getattr(self, "shows_tab", None)
+        if not self._timeline_is_shown():
+            self.statusBar().showMessage(
+                QCoreApplication.translate(
+                    "MainWindow", "Undo and redo work on the Timeline tab "
+                    "only. Nothing was changed."), 6000)
+            return
         if shows_tab is not None and shows_tab.is_current_song_locked():
             self.statusBar().showMessage(
                 QCoreApplication.translate(
@@ -1339,7 +1362,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.actionGotoAuto = QAction(QCoreApplication.translate("MainWindow", "Auto Mode"), self)
         self.actionGotoAuto.setShortcut("Ctrl+L")
         self.actionGotoAuto.triggered.connect(
-            lambda: self.tabWidget.setCurrentIndex(5)
+            lambda: self._go_to_tab(5)
         )
         self.addAction(self.actionGotoAuto)
 
@@ -1353,10 +1376,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.home_screen.new_from_template_requested.connect(self.new_from_template)
         self.home_screen.open_requested.connect(self.load_configuration)
         self.home_screen.recent_requested.connect(self.open_recent_config)
-        self.home_screen.go_to_screen.connect(self.tabWidget.setCurrentIndex)
+        self.home_screen.go_to_screen.connect(self._go_to_tab)
         from utils.app_settings import recent_configs
         self.home_screen.refresh(recent_configs())
         self.home_screen.refresh_checklist(self.config)
+
+    def _go_to_tab(self, index):
+        """Show a tab, from Home or the morph screen too. With the tab
+        that was open last the index does not change, and the shell would
+        not hear of it."""
+        self.tabWidget.setCurrentIndex(index)
+        self.show_pages()
 
     def _on_tab_changed(self, index):
         """Handle tab change - notify tabs of activation/deactivation."""

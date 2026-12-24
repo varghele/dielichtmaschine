@@ -200,9 +200,13 @@ Check: `test_timeline_looks.py`, `test_content_looks.py`.
 | On (checked) | accent outline and tint; `segment` and the mode chips fill; BO and DBO fill red | `test_button_states.py` |
 | Focus | accent border on fields; buttons show none | none |
 | Invalid input | `state="invalid"` on a `QLineEdit`: orange border, the old value stays | `test_structure_tab.py`, the start time |
+| Switched off, still there (a hidden layer) | struck out and `text_disabled`: `struck="true"` on a `segment`, a struck font on its rows | `test_stage_shows_truth.py` |
 | On or off of the engine | `status` or `state` property on the label, never a colour in code | `test_theme_lint.py` |
 
-A control that has nothing to act on is disabled, not silent.
+A control that has nothing to act on is disabled, not silent. Undo and Redo
+stay on away from the Timeline tab, so that the key can say why nothing
+happens (`test_timeline_undo_e2e.py`). Only on the morph screen they are off:
+it has its own Undo on the same key (`test_morph_screen_shell.py`).
 Set a property on a widget that is already visible, and it needs
 `style().unpolish(w); style().polish(w)`.
 
@@ -214,6 +218,10 @@ Set a property on a widget that is already visible, and it needs
 | Table cells with own colours | no `::item` rule in the theme (`docs/qt-gotchas.md` #1) | none |
 | Nothing there yet | a label with role `hint-box` that says what to do | none |
 | A fact, an explanation | role `hint-info`, `hint-accent` | none |
+| Something is missing in a view on purpose (hidden layers) | a note in every view: `hint-info` above the 3D view, on the stage plan a badge with an `info` border, which takes the place of the caption when both do not fit | `test_stage_shows_truth.py` |
+| The front of a lamp on plan and plot | the tick of its symbol, turned by `plan_symbol_angle`; on the plan a wall mount has a bar at its back | `test_plot_truth.py` |
+| Something is missing on the stage plot | bold in the title row: "Not shown: Front Truss (16 lamps)" | `test_plot_truth.py` |
+| A length in metres in a panel | `MetreSpinBox`: takes 8.5 and 8,5, shows 12 without zeros | `test_stage_shows_truth.py` |
 | A caption above a group of controls | `MicroLabel`; as a strip in a `section-caption` | none |
 | A status line at the bottom of a tab | `StatusLabel`: ends in "…" where the window ends, the whole text in the tooltip, what is wrong in front | `test_large_rig_layout.py` |
 | Caption and value | `stat-tile` with `stat-caption` and `stat-value` | none |

@@ -31,6 +31,13 @@ bug in this document.
 - `+Y` upstage / away from the crowd. **The audience is at negative Y.**
 - `+Z` up
 - Right-handed.
+- The plan of the Stage tab is this frame seen from above, audience at the
+  bottom. `StageElement.rotation` is clockwise there, and so is a growing yaw:
+  both take `+X` to `-Y`. A lamp on a truss turned by +45 gets yaw +45
+  (`utils/orientation.turn_orientation`).
+- Symbols on the plan and the plot are turned by one function,
+  `utils/orientation.plan_symbol_angle`, out of the rotation matrix below. The
+  front of a lamp is local `+Z`, the length of a bar local `+X`.
 
 This is what `Fixture.x/y/z`, `Spot`, `StageElement` and
 `utils/position_presets.py` all speak. Note that `autogen/spatial.py`

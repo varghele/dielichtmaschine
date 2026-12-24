@@ -1,9 +1,11 @@
-from PyQt6.QtWidgets import QGraphicsItem
+from PyQt6.QtWidgets import QApplication, QGraphicsItem
 from PyQt6.QtCore import QCoreApplication, Qt, QRectF, QPointF
-from PyQt6.QtGui import QPen, QBrush, QColor, QPainter, QFontMetrics
-from math import sin, cos, radians, atan2, sqrt
+from PyQt6.QtGui import (
+    QPen, QBrush, QColor, QPainter, QPainterPath, QFontMetrics, QTransform)
+from math import atan2, cos, degrees, radians, sin
 
 from utils.fixture_capabilities import chassis_from_legacy_type
+from utils.orientation import PLAN_VERTICAL, plan_axes, plan_symbol_angle
 from gui.theme_style import active_tokens
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
@@ -12,50 +14,87 @@ from gui.widgets.fixture_icons import (
 )
 
 
-def projected_bar_angle_2d(yaw: float, pitch: float, roll: float) -> float:
-    """2D top-down rotation (degrees) of a bar fixture's length axis.
-
-    Projects the fixture's local X-axis through the full yaw/pitch/roll
-    orientation onto the floor plane. Shared by the Stage tab's
-    FixtureItem and the stage-plot exporter so both draw bars at the
-    same apparent angle. Returns ``yaw + 90`` when the length axis is
-    near-vertical (no meaningful floor projection).
-
-    Coordinate systems:
-    - 3D World: X = stage right, Y = up (height), Z = toward audience (depth)
-    - 2D Stage view (top-down): X = stage right, Y = toward audience (maps to 3D Z)
-    """
-    yaw_rad = radians(yaw)
-    pitch_rad = radians(pitch)
-    roll_rad = radians(roll)
-
-    # Where does the local X unit vector (the bar's length) end up in
-    # world space after Yaw (Y) -> Pitch (X) -> Roll (Z)?
-    x1, y1, z1 = cos(yaw_rad), 0.0, -sin(yaw_rad)
-
-    x2 = x1
-    y2 = y1 * cos(pitch_rad) - z1 * sin(pitch_rad)
-    z2 = y1 * sin(pitch_rad) + z1 * cos(pitch_rad)
-
-    x3 = x2 * cos(roll_rad) - y2 * sin(roll_rad)
-    z3 = z2  # Z unchanged by roll around Z
-
-    # Project onto the floor plane. Near-vertical bars have no useful
-    # projection; show them rotated 90° from yaw like FixtureItem did.
-    proj_length = sqrt(x3 * x3 + z3 * z3)
-    if proj_length < 0.01:
-        return yaw + 90
-
-    # atan2(z, x) measures from +X toward +Z; positive Z (toward the
-    # audience) is negative screen-Y, hence the negation.
-    return atan2(-z3, x3) * 180.0 / 3.14159265359
+#: Fixture types drawn as a bar, twice as long as the other symbols.
+BAR_TYPES = ("BAR", "PIXELBAR", "SUNSTRIP")
 
 
-class FixtureItem(QGraphicsItem):
+class _Geometry:
+    """An attribute of a graphics item that its boundingRect reads.
+
+    Setting it announces the change first. Announced afterwards, or not at
+    all, the scene looks for the item where it is now, does not find the
+    old entries, and keeps them after the item is deleted: the next click
+    crashes the app (docs/qt-gotchas.md #10)."""
+
+    def __set_name__(self, owner, name):
+        self._slot = "_" + name
+
+    def __get__(self, item, owner=None):
+        return self if item is None else getattr(item, self._slot)
+
+    def __set__(self, item, value):
+        if getattr(item, self._slot, None) != value:
+            item.prepareGeometryChange()
+            setattr(item, self._slot, value)
+
+
+def _outline(rect: QRectF, angle: float = 0.0) -> QPainterPath:
+    """The shape of an item: ``rect`` turned by ``angle`` degrees."""
+    path = QPainterPath()
+    path.addRect(rect)
+    return QTransform().rotate(angle).map(path)
+
+
+class _Draggable:
+    """Moving with the mouse, one way for lamps, elements and marks.
+
+    A press without the usual drag distance is a click and moves nothing.
+    From there on the item keeps the distance to the mouse it was grabbed
+    with, and with Snap to grid its centre goes from grid point to grid
+    point."""
+
+    _grab = QPointF()   # from the mouse to the centre, at the press
+    _dragging = False   # the drag distance is passed
+    _moved = False      # and the item has left its place since the press
+
+    def mousePressEvent(self, event):
+        super().mousePressEvent(event)
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._grab = self.pos() - event.scenePos()
+            self._dragging = self._moved = False
+
+    def _is_drag(self, event) -> bool:
+        if not self._dragging:
+            way = (event.screenPos()
+                   - event.buttonDownScreenPos(Qt.MouseButton.LeftButton))
+            self._dragging = (way.manhattanLength()
+                              >= QApplication.startDragDistance())
+        return self._dragging
+
+    def _drag(self, event) -> QPointF:
+        """Follow the mouse; returns the way the item went just now."""
+        if not self._is_drag(event):
+            return QPointF()
+        before = self.pos()
+        view = self.scene().views()[0]
+        self.setPos(view.snap_to_grid_position(event.scenePos() + self._grab))
+        way = self.pos() - before
+        self._moved = self._moved or not way.isNull()
+        return way
+
+
+class FixtureItem(_Draggable, QGraphicsItem):
     # Class-level toggle for orientation-axis overlay (controlled by
     # stage_tab.py's "Show orientation axes" checkbox). When True every
     # FixtureItem draws its XYZ axes on top of the fixture symbol.
     show_orientation_axes = False
+
+    WALL_MARK = 4       # px, the bar at the back of a wall mount
+
+    fixture_type = _Geometry()
+    rotation_angle = _Geometry()
+    pitch = _Geometry()
+    roll = _Geometry()
 
     def __init__(self, fixture_name, fixture_type, channel_color, parent=None):
         super().__init__(parent)
@@ -96,13 +135,14 @@ class FixtureItem(QGraphicsItem):
         text_width = max(self.size * 3, 100)  # At least 100px wide for text
 
         # For bar-type fixtures, account for the rotated extent
-        if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
-            rotation_2d = self._get_2d_rotation_angle()
+        if self.fixture_type in BAR_TYPES:
+            rotation_2d = self._paint_rotation()
             # Bar symbol dimensions: width = size*2; the vertical extent
             # covers the SVG bar body plus its beam tick (tick top sits
             # 0.583*size above center) and the selection ring.
             bar_half_width = self.size  # half of bar_width
-            bar_half_height = self.size * 0.62
+            bar_half_height = max(self.size * 0.62,
+                                  self.size / 2 + self.WALL_MARK)
             # Calculate the extent after rotation
             angle_rad = radians(rotation_2d)
             horizontal_extent = abs(bar_half_width * cos(angle_rad)) + abs(bar_half_height * sin(angle_rad))
@@ -112,7 +152,24 @@ class FixtureItem(QGraphicsItem):
             total_height = vertical_extent + self.text_height + 3  # +3 for padding
             return QRectF(-total_width / 2, -vertical_extent, total_width, total_height + vertical_extent)
 
-        return QRectF(-text_width / 2, -self.size / 2, text_width, self.size + self.text_height)
+        # The symbol turns inside paint(), its corners reach further then.
+        angle = radians(self._paint_rotation())
+        half = ((self.size / 2 + self.WALL_MARK)
+                * (abs(cos(angle)) + abs(sin(angle))))
+        bottom = half + self.text_height
+        return QRectF(-text_width / 2, -half, text_width, half + bottom)
+
+    def _symbol_rect(self):
+        """The box of the symbol, before it is turned."""
+        half_w = half_h = self.size / 2
+        if self.fixture_type in BAR_TYPES:
+            half_w, half_h = self.size, self.size * 0.62
+        return QRectF(-half_w, -half_h, 2 * half_w, 2 * half_h)
+
+    def shape(self):
+        """What a click hits: the symbol, not the text below it. The text
+        is up to two metres wide and would cover the neighbours."""
+        return _outline(self._symbol_rect(), self._paint_rotation())
 
     def set_ghosted(self, ghosted: bool):
         """Ghost = barely visible + locked. Applied while another stage
@@ -136,50 +193,31 @@ class FixtureItem(QGraphicsItem):
             event.ignore()
             return
         if Qt.MouseButton.LeftButton & event.buttons():
-            # Get the view
-            view = self.scene().views()[0]
-
-            # Get the new position
-            new_pos = event.scenePos()
-
-            # If view has snapping enabled, snap to grid during movement
-            if hasattr(view, 'snap_enabled') and view.snap_enabled:
-                # Calculate the snapped position
-                snapped_pos = view.snap_to_grid_position(new_pos)
-                self.setPos(snapped_pos)
-            else:
-                self.setPos(new_pos)
-
-            # Update the configuration through the view
-            if hasattr(view, 'save_positions_to_config'):
-                view.save_positions_to_config()
-
+            if not self._drag(event).isNull():
+                self.scene().views()[0].save_positions_to_config()
             event.accept()
             return
 
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        """Drop = dock/undock check against truss elements (the view
-        owns the rules; see StageView.handle_fixture_drop)."""
+        """The end of a drag = dock/undock check against truss elements
+        (the view owns the rules; see StageView.handle_fixture_drop). A
+        mere click neither docks nor undocks."""
         super().mouseReleaseEvent(event)
-        if self.ghosted:
+        if (self.ghosted or not self._moved
+                or event.button() != Qt.MouseButton.LeftButton):
             return
-        scene = self.scene()
-        if scene is not None:
-            views = scene.views()
-            if views and hasattr(views[0], 'handle_fixture_drop'):
-                views[0].handle_fixture_drop(self)
+        self._moved = False
+        self.scene().views()[0].handle_fixture_drop(
+            self, pass_trusses=bool(
+                event.modifiers() & Qt.KeyboardModifier.AltModifier))
 
     def paint(self, painter, option, widget):
         painter.save()  # Save the current painter state
 
         # Apply rotation transformation
         painter.translate(0, 0)  # Translate to center point
-        # The drawn direction (beam tick / orientation) is the vertical
-        # mirror of the stored orientation, because the plan renders the
-        # audience/front (negative stage-Y) at the BOTTOM - see
-        # _paint_rotation for why that is a negation.
         painter.rotate(self._paint_rotation())
 
         # Set smaller font size
@@ -217,13 +255,7 @@ class FixtureItem(QGraphicsItem):
             # pen to outline (the legacy primitives got that for free), so
             # draw an explicit selection ring around the symbol box.
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
-                ring = QRectF(-self.size - 2, -self.size * 0.62 - 2,
-                              2 * self.size + 4, 2 * self.size * 0.62 + 4)
-            else:
-                ring = QRectF(-self.size / 2 - 2, -self.size / 2 - 2,
-                              self.size + 4, self.size + 4)
-            painter.drawRect(ring)
+            painter.drawRect(self._symbol_rect().adjusted(-2, -2, 2, 2))
 
         # Draw mounting indicator (colored dot/ring in center)
         self._draw_mounting_indicator(painter)
@@ -245,8 +277,8 @@ class FixtureItem(QGraphicsItem):
 
         # Calculate the vertical offset for text based on fixture type and rotation
         # For bar-type fixtures, account for the rotated extent
-        if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
-            rotation_2d = self._get_2d_rotation_angle()
+        if self.fixture_type in BAR_TYPES:
+            rotation_2d = self._paint_rotation()
             # Must match boundingRect's bar extents (symbol body + beam
             # tick + selection ring) so labels clear the artwork.
             bar_half_width = self.size  # half of bar_width
@@ -258,6 +290,10 @@ class FixtureItem(QGraphicsItem):
             text_y_offset = vertical_extent + 3  # 3px padding
         else:
             text_y_offset = self.size / 2
+            mark = self._wall_mark()
+            if mark is not None:    # the bar of a wall in front is below
+                text_y_offset = max(text_y_offset, QTransform().rotate(
+                    self._paint_rotation()).mapRect(mark).bottom())
 
         # Draw fixture name (regular font). Text colour comes from
         # the parent StageView's ``fixtureTextColor`` qproperty, which
@@ -324,6 +360,18 @@ class FixtureItem(QGraphicsItem):
             # Pass to parent for default handling
             event.ignore()
 
+    def _wall_mark(self):
+        """The bar on the wall side of a wall mount, before it is turned,
+        or None: behind the lamp, whose front is the top of a bar symbol
+        and the right of all others."""
+        if self.mounting not in (
+                "wall_left", "wall_right", "wall_back", "wall_front"):
+            return None
+        width, length = self.WALL_MARK, self.size * 0.6
+        if self.fixture_type in BAR_TYPES:
+            return QRectF(-length / 2, self.size / 2, length, width)
+        return QRectF(-self.size / 2 - width, -length / 2, width, length)
+
     def _draw_mounting_indicator(self, painter):
         """Draw mounting indicator based on mounting type.
 
@@ -347,26 +395,11 @@ class FixtureItem(QGraphicsItem):
         # Check if this is a custom orientation (non-preset values)
         is_custom = self._is_custom_orientation()
 
-        if self.mounting in ("wall_left", "wall_right", "wall_back", "wall_front"):
-            # Draw a bar on the wall side
+        mark = self._wall_mark()
+        if mark is not None:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(color))
-
-            bar_width = 4
-            bar_length = self.size * 0.6
-
-            if self.mounting == "wall_back":
-                # Bar at the back (top in 2D view after rotation compensation)
-                painter.drawRect(QRectF(-bar_length/2, -self.size/2 - bar_width, bar_length, bar_width))
-            elif self.mounting == "wall_front":
-                # Bar at the front (bottom in 2D view)
-                painter.drawRect(QRectF(-bar_length/2, self.size/2, bar_length, bar_width))
-            elif self.mounting == "wall_left":
-                # Bar on the left
-                painter.drawRect(QRectF(-self.size/2 - bar_width, -bar_length/2, bar_width, bar_length))
-            elif self.mounting == "wall_right":
-                # Bar on the right
-                painter.drawRect(QRectF(self.size/2, -bar_length/2, bar_width, bar_length))
+            painter.drawRect(mark)
         else:
             # Draw a dot/ring in the center for hanging/standing
             painter.setPen(Qt.PenStyle.NoPen)
@@ -395,25 +428,11 @@ class FixtureItem(QGraphicsItem):
         return (abs(self.pitch - preset_pitch) > 0.1
                 or abs(self.roll - preset_roll) > 0.1)
 
-    def _get_2d_rotation_angle(self) -> float:
-        """2D rotation for the top-down view — see projected_bar_angle_2d."""
-        return projected_bar_angle_2d(self.rotation_angle, self.pitch, self.roll)
-
     def _paint_rotation(self) -> float:
-        """Screen rotation (degrees) the symbol is drawn with so its
-        beam/direction points the correct way on the plan.
-
-        The plan mirrors stage-Y vertically (audience/front at the
-        BOTTOM). The flip mirrored fixture POSITION only, so the drawn
-        direction must be mirrored too or a front-aimed beam still points
-        upstage. A vertical reflection composed with rotate(a) equals
-        rotate(-a) for a facing along the horizontal (local +X) axis - so
-        we negate the un-mirrored facing angle. Bars project their full
-        orientation; everything else faces yaw + 90 (the icon's beam tick
-        sits on local +X)."""
-        if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
-            return -self._get_2d_rotation_angle()
-        return -(self.rotation_angle + 90)
+        """Screen rotation (degrees) of the symbol, the same as on the
+        plot and from the same matrix as the 3D view."""
+        return plan_symbol_angle(self.rotation_angle, self.pitch, self.roll,
+                                 bar=self.fixture_type in BAR_TYPES)
 
     def _theme_text_color(self):
         """Return the theme-driven label colour from the parent
@@ -449,69 +468,49 @@ class FixtureItem(QGraphicsItem):
         return QColor(active_tokens()["plan_label_fallback"])
 
     def _draw_orientation_axes(self, painter):
-        """Draw orientation coordinate axes for the fixture.
-
-        Shows the fixture's local coordinate system in 2D:
-        - X axis (red): Solid arrow in viewing plane
-        - Y axis (green): Solid arrow in viewing plane
-        - Z axis (blue): Circle indicator (⊙ for out of page, ⊗ for into page)
-        """
+        """Draw the axes of the body as they lie in the 3D view, seen from
+        above: X red, Y green, Z blue. An axis that is tilted is shorter,
+        one that points up is a circle with a dot (out of the page), one
+        that points down a circle with a cross."""
         axis_length = self.size * 0.6
         arrow_size = 4
-
-        # Since we're in a 2D top-down view after yaw rotation has been applied:
-        # - X axis points to the right (red)
-        # - Y axis points up in the view (green)
-        # - Z axis points out of/into the page (blue)
-
         tokens = active_tokens()
-        # Draw X axis (red) - pointing right
-        painter.setPen(QPen(QColor(tokens["plan_axis_red"]), 2))
-        painter.drawLine(QPointF(0, 0), QPointF(axis_length, 0))
-        # Arrow head
-        painter.drawLine(QPointF(axis_length, 0), QPointF(axis_length - arrow_size, -arrow_size/2))
-        painter.drawLine(QPointF(axis_length, 0), QPointF(axis_length - arrow_size, arrow_size/2))
-
-        # Draw Y axis (green) - pointing up (which is negative Y in Qt coordinates)
-        painter.setPen(QPen(QColor(tokens["plan_axis_green"]), 2))
-        painter.drawLine(QPointF(0, 0), QPointF(0, -axis_length))
-        # Arrow head
-        painter.drawLine(QPointF(0, -axis_length), QPointF(-arrow_size/2, -axis_length + arrow_size))
-        painter.drawLine(QPointF(0, -axis_length), QPointF(arrow_size/2, -axis_length + arrow_size))
-
-        # Draw Z axis indicator (blue circle with dot or X)
-        z_indicator_size = 8
-        z_offset = axis_length * 0.4  # Position slightly offset from center
-
-        painter.setPen(QPen(QColor(tokens["plan_axis_blue"]), 2))
-
-        # Determine Z direction based on mounting
-        if self.mounting == "hanging":
-            # Beam points down: Z into page (⊗)
-            painter.drawEllipse(QRectF(z_offset - z_indicator_size/2, z_offset - z_indicator_size/2,
-                                       z_indicator_size, z_indicator_size))
-            # Draw X inside
-            cross_size = z_indicator_size * 0.3
-            painter.drawLine(QPointF(z_offset - cross_size, z_offset - cross_size),
-                           QPointF(z_offset + cross_size, z_offset + cross_size))
-            painter.drawLine(QPointF(z_offset - cross_size, z_offset + cross_size),
-                           QPointF(z_offset + cross_size, z_offset - cross_size))
-        else:
-            # Beam points up or horizontal: Z out of page (⊙)
-            painter.drawEllipse(QRectF(z_offset - z_indicator_size/2, z_offset - z_indicator_size/2,
-                                       z_indicator_size, z_indicator_size))
-            # Draw dot inside
-            painter.setBrush(QBrush(QColor(tokens["plan_axis_blue"])))
-            painter.drawEllipse(QRectF(z_offset - 2, z_offset - 2, 4, 4))
+        axes = plan_axes(self.rotation_angle, self.pitch, self.roll)
+        for (x, y, up), token in zip(axes, (
+                "plan_axis_red", "plan_axis_green", "plan_axis_blue")):
+            color = QColor(tokens[token])
+            painter.save()
+            painter.setPen(QPen(color, 2))
+            if x * x + y * y >= PLAN_VERTICAL ** 2:
+                tip = QPointF(x, y) * axis_length
+                painter.drawLine(QPointF(0, 0), tip)
+                painter.translate(tip)
+                painter.rotate(degrees(atan2(y, x)))
+                for side in (-1, 1):
+                    painter.drawLine(QPointF(0, 0), QPointF(
+                        -arrow_size, side * arrow_size / 2))
+            else:
+                painter.translate(axis_length * 0.4, axis_length * 0.4)
+                painter.drawEllipse(QRectF(-4, -4, 8, 8))
+                if up > 0:
+                    painter.setBrush(QBrush(color))
+                    painter.drawEllipse(QRectF(-2, -2, 4, 4))
+                else:
+                    painter.drawLine(QPointF(-2.4, -2.4), QPointF(2.4, 2.4))
+                    painter.drawLine(QPointF(-2.4, 2.4), QPointF(2.4, -2.4))
+            painter.restore()
 
 
-class SpotItem(QGraphicsItem):
+class SpotItem(_Draggable, QGraphicsItem):
     """A spike mark: the taped stage position marker (screen 04 asset
     resources/stageplot/spike-mark.svg - X through a circle). Labels
     render in the brand mono voice, centered under the mark; colors
     come from the active theme tokens (accent when selected)."""
 
     SYMBOL = "spike-mark"
+
+    name = _Geometry()
+    z_height = _Geometry()
 
     def __init__(self, name: str, parent=None):
         super().__init__(parent)
@@ -521,7 +520,6 @@ class SpotItem(QGraphicsItem):
         self.size = 32  # Symbol box (the SVG spans the whole box)
         self.name = name
         self.z_height = 0.0  # Z height in meters (for 3D targeting)
-        self.last_pos = self.pos()  # Store last position for snapping
 
     def _label_fonts(self):
         from gui.typography import mono_font
@@ -540,24 +538,20 @@ class SpotItem(QGraphicsItem):
         return QRectF(-half_w, -self.size / 2 - 5,
                       half_w * 2, self.size + 10 + label_h)
 
+    def shape(self):
+        """What a click hits: the mark, not its label."""
+        return _outline(QRectF(-self.size / 2, -self.size / 2,
+                               self.size, self.size))
+
     def mouseMoveEvent(self, event):
-        view = self.scene().views()[0]  # Get the main view
+        view = self.scene().views()[0]
         if view.snap_enabled:
-            # Get current position in scene coordinates
-            new_pos = event.scenePos()
-
-            # Use view's snap_to_grid_position for center-based snapping
-            snapped_pos = view.snap_to_grid_position(new_pos)
-            self.setPos(snapped_pos)
+            self._drag(event)
+        elif self._is_drag(event):
+            super().mouseMoveEvent(event)   # moves the whole selection
         else:
-            super().mouseMoveEvent(event)
-
-        # Store new position
-        self.last_pos = self.pos()
-
-        # Auto-save to config after move
-        if hasattr(view, 'save_positions_to_config'):
-            view.save_positions_to_config()
+            return
+        view.save_positions_to_config()
 
     def wheelEvent(self, event):
         """Handle mouse wheel events for changing z-height (Shift+scroll)."""
@@ -639,7 +633,7 @@ class SpotItem(QGraphicsItem):
 
 
 
-class StageElementItem(QGraphicsItem):
+class StageElementItem(_Draggable, QGraphicsItem):
     """A static stage element (riser, wedge, amp, truss shape, ...) on
     the plan (StageElement model, utils/stage_element_catalog.py).
 
@@ -684,6 +678,12 @@ class StageElementItem(QGraphicsItem):
         label_h = 14 if self.element.label else 0
         return QRectF(-half_w - 4, -half_h - 4,
                       2 * half_w + 8, 2 * half_h + 8 + label_h)
+
+    def shape(self):
+        """What a click hits: the body where it is drawn and a few pixels
+        around it (a truss is thin), not the square a turned one spans."""
+        return _outline(self._body_rect().adjusted(-4, -4, 4, 4),
+                        self.element.rotation)
 
     def set_ghosted(self, ghosted: bool):
         if ghosted == self.ghosted:
@@ -747,29 +747,31 @@ class StageElementItem(QGraphicsItem):
             event.ignore()
             return
         if Qt.MouseButton.LeftButton & event.buttons():
-            view = self.scene().views()[0]
-            new_pos = event.scenePos()
-            if getattr(view, "snap_enabled", False):
-                new_pos = view.snap_to_grid_position(new_pos)
-            old_pos = self.pos()
-            self.setPos(new_pos)
-            # A truss carries its docked fixtures (truss = its own
-            # layer; the fixtures hang on it).
-            delta = self.pos() - old_pos
-            if not delta.isNull() and hasattr(view, "move_docked_fixtures"):
-                view.move_docked_fixtures(self.element, delta)
-            if hasattr(view, "save_positions_to_config"):
+            way = self._drag(event)
+            if not way.isNull():
+                # A truss carries its docked fixtures (truss = its own
+                # layer; the fixtures hang on it).
+                view = self.scene().views()[0]
+                view.move_docked_fixtures(self.element, way)
                 view.save_positions_to_config()
             event.accept()
             return
         super().mouseMoveEvent(event)
 
+    def set_geometry(self, **values) -> None:
+        """Change what boundingRect reads from the element (rotation,
+        width, depth, label). The only place that may: the scene has to
+        hear of the change before it happens (see _Geometry). The lamps on
+        a truss do not go along here, that is the view's part."""
+        self.prepareGeometryChange()
+        for name, value in values.items():
+            setattr(self.element, name, value)
+
     def set_size(self, width_m: float, depth_m: float) -> None:
         """Resize the element's footprint in metres (length x depth for a
-        straight truss). Bounds change, so callers must be inside a
-        prepareGeometryChange or call it via the context-menu path."""
-        self.element.width = max(0.1, float(width_m))
-        self.element.depth = max(0.1, float(depth_m))
+        straight truss)."""
+        self.set_geometry(width=max(0.1, float(width_m)),
+                          depth=max(0.1, float(depth_m)))
 
     def _edit_size(self) -> bool:
         """Prompt for the footprint. Straight trusses ask only for length
@@ -801,7 +803,7 @@ class StageElementItem(QGraphicsItem):
                 self.element.depth, 0.1, 100.0, 2)
             if not ok:
                 return False
-        self.set_size(length, depth)
+        self.scene().views()[0].resize_stage_element(self, length, depth)
         return True
 
     def contextMenuEvent(self, event):
@@ -835,25 +837,21 @@ class StageElementItem(QGraphicsItem):
 
         chosen = menu.exec(event.screenPos())
         if chosen is rotate_left:
-            self.element.rotation = (self.element.rotation - 45) % 360
+            view.turn_stage_element(self, -45)
         elif chosen is rotate_right:
-            self.element.rotation = (self.element.rotation + 45) % 360
+            view.turn_stage_element(self, 45)
         elif chosen is size_action:
             if not self._edit_size():
                 event.accept()
                 return
         elif height_action is not None and chosen is height_action:
-            config = getattr(view, "config", None)
-            layer = (config.get_stage_layer(self.element.layer)
-                     if config and self.element.layer else None)
-            current = layer.z_height if layer is not None else 4.0
             value, ok = QInputDialog.getDouble(
                 None, QCoreApplication.translate("StageItems", "Truss Height"),
                 QCoreApplication.translate(
                     "StageItems",
-                    "Hang height (m) - moves every fixture on this truss's layer:"),
-                current, 0.0, 30.0, 1)
-            if ok and hasattr(view, "set_truss_height"):
+                    "Hang height (m), for the truss and the fixtures on it:"),
+                self.element.z_height, 0.0, 30.0, 2)
+            if ok:
                 view.set_truss_height(self.element, value)
             event.accept()
             return
@@ -864,20 +862,18 @@ class StageElementItem(QGraphicsItem):
                 QCoreApplication.translate("StageItems", "Label:"),
                 text=self.element.label)
             if ok:
-                self.element.label = text
+                view.rename_stage_element(self, text)
         elif chosen is clear_action:
-            self.element.layer = ""
+            view.set_element_layer(self, "")
         elif chosen in layer_actions:
-            self.element.layer = layer_actions[chosen]
+            view.set_element_layer(self, layer_actions[chosen])
         elif chosen is remove:
-            if hasattr(view, "remove_stage_element"):
-                view.remove_stage_element(self)
+            view.delete_stage_element(self)
             event.accept()
             return
         else:
             event.accept()
             return
-        self.prepareGeometryChange()
         self.update()
         if hasattr(view, "save_positions_to_config"):
             view.save_positions_to_config()

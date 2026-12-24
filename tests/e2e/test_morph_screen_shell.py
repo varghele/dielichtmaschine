@@ -5,6 +5,12 @@ shell section, navigating away KEEPS the in-progress morph, re-opening
 resumes the SAME screen, closing tears it down, and a swapped project
 config (a load) discards the stale screen instead of resuming it."""
 
+import pytest
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QKeySequence, QUndoCommand
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
+
 from config.models import (Configuration, DimmerBlock, Fixture,
                            FixtureGroup, FixtureGroupCapabilities,
                            FixtureMode, LightBlock, LightLane, ShowPart,
@@ -105,6 +111,37 @@ class TestMorphScreenShell:
         assert main_window.page_stack.count() == stack_count - 1
         assert main_window.page_stack.currentWidget() is \
             main_window.tabWidget
+
+    @pytest.mark.parametrize("timeline_step", [False, True])
+    def test_ctrl_z_undoes_the_last_patch(self, main_window, timeline_step):
+        """The patchbay has its own history. The window's Undo must not
+        claim the same key there, or neither of them answers."""
+        lane = _add_song(main_window)
+        if timeline_step:
+            main_window.undo_stack.push(QUndoCommand("Move"))
+        main_window.open_morph_screen()
+        screen = main_window._morph_screen
+        screen.set_target_config(_target_config(), "venue.lms")
+        assert screen.patchbay.add_edge(
+            lane.fixture_targets[0], "dimmer", "WASH")
+        screen._go_next()           # the page with the wires
+        main_window.show()
+        main_window.activateWindow()
+        screen.patchbay._canvas.setFocus()
+        QApplication.processEvents()
+
+        def press(keys):
+            QTest.keySequence(QApplication.focusWidget(), keys)
+            QTest.keyClick(main_window, Qt.Key.Key_F35)  # lets go of Ctrl
+
+        press(QKeySequence.StandardKey.Undo)
+        assert screen.plan.edges == []
+        press(QKeySequence.StandardKey.Redo)
+        assert len(screen.plan.edges) == 1
+        assert main_window.undo_stack.index() == int(timeline_step)
+        # Back on the Stage tab the key answers again.
+        main_window.show_pages()
+        assert main_window.undo_action.isEnabled()
 
     def test_swapped_project_discards_the_stale_screen(self, main_window):
         lane = _add_song(main_window)

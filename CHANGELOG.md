@@ -428,6 +428,68 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   1, 10, 2, and QLC+ then left out universes 2 to 9 with their outputs, QLC+ 5
   even the whole show. They are now in the order of their numbers. Files with
   up to nine universes stay the same.
+- **Deleting a truss no longer crashes the app** after it was rotated or
+  shortened.
+- **The mouse on the Stage plan changes only what you touch.** A mere click
+  no longer hangs a lamp on the truss above it or takes it off; that takes a
+  real drag, and with Alt held a lamp passes the truss. Hidden trusses catch no
+  lamps, and while a layer is active only its own trusses do. A click hits the
+  symbol under the mouse, not the neighbour's text, so a truss can be grabbed
+  between its lamps, and nothing jumps to the mouse when it is grabbed. The
+  right-click menu belongs to the thing under the mouse, whatever was selected
+  before; a lamp of a locked layer has none.
+- **Switching Snap to grid on moves nothing.** It counts from the next drag.
+- **A lamp put on another layer comes off its truss** instead of moving on with
+  it.
+- **A truss and its lamps stay together.** Rotating a truss takes the lamps
+  along and turns them with it. When it gets shorter, lamps beyond the new end
+  move there and the app says how many. Another layer for the truss is one for
+  its lamps too.
+- **A truss has its own height** and keeps it without a layer. Truss Height did
+  nothing then. It moves the truss and the lamps that hang on it, no longer
+  lamps that were only put on its layer. Projects from before keep every
+  height; the project file has a new field for it (schema 4), which an older
+  version of the app ignores.
+- **A truss and its layer have one name.** Renaming one renames the other, as
+  long as they are the same. Deleting a truss with lamps asks first, and an
+  empty layer of the truss goes with it. The question before deleting a layer
+  counts stage elements too.
+- **The panel of the Stage tab shows what is on the plan.** Place, height and
+  layer of a lamp follow while it is dragged, and so does the layer in the row
+  of its group. They kept the old values, and one step of Z-Height then threw a
+  lamp off its truss back to the floor.
+- **Hidden layers can be seen.** Their button and rows are struck out, and a
+  note on the plan and above every 3D preview says how many fixtures are
+  missing and that their DMX goes on. A click on a group says how many of its
+  fixtures it could not select.
+- **The 3D preview of the Stage tab opens at a useful height**, not as a thin
+  strip.
+- **Stage width and depth take half metres**, with a point or a comma: 8.5
+  became 85, and a saved 10.5 was shown as 10. The panel says how many
+  fixtures stand outside the stage.
+- **The grid on the plan is the grid lamps snap to**, also at 0.25 m or on a
+  stage of 11 m. The 3D previews follow a new grid size at once.
+- **The stage plot says "Exported" only when the file is there.** A folder that
+  cannot be written, a protected old plot or a full disk now give an error, and
+  the old file stays whole.
+- **Lamps point the right way on the plan and the plot**, the way the 3D view
+  shows them. Side lamps pointed away from the stage, and a hanging bar that was
+  turned was drawn as if it was not. The mark of a wall mount and the
+  orientation axes on the plan follow too.
+- **The plot has the heights**: at every lamp that does not hang at the height
+  of its layer, and beside every truss.
+- **Lamps and elements around the stage are on the plot.** Those in front of or
+  beside it could fall off the page but were counted. AUDIENCE makes room for
+  them and for a front truss.
+- **The plot leaves out hidden layers and names them**, as in "Not shown: Front
+  Truss (16 lamps)". It printed their lamps without the truss. "Include hidden
+  layers" in the export dialog prints them. The counts are those of the page.
+- **The steps on the start screen always open their tab**, also the one that
+  was open last. The same goes for Ctrl+L.
+- **Ctrl+Z away from the Timeline tab no longer takes back a timeline edit
+  nobody sees.** It does nothing and says so.
+- **Ctrl+Z on the morph screen takes back the last patch** also when the
+  timeline has something to undo. The key did nothing then.
 - **The pinned row of the Live tab names the right song.** In SHOW mode it
   always named the first song of the project, now the one PLAY starts.
 - **Moving heads aim in the QLC+ export exactly where the app aims them.**

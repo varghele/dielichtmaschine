@@ -87,8 +87,9 @@ class Fixture:
     layer: str = ""
 
     # Truss docking: element_id of the truss StageElement this fixture
-    # hangs on ("" = not docked). A docked fixture lives on the truss's
-    # layer and follows the truss when it moves on the plan.
+    # hangs on ("" = not docked). A docked fixture is on the truss's
+    # layer and goes along when the truss is moved, turned, shortened or
+    # hung at another height.
     docked_to: str = ""
 
     # Definition provenance (GDTF plan Phase 2). "qxf" or "gdtf"; absent
@@ -179,10 +180,11 @@ class Spot:
 
 @dataclass
 class StageLayer:
-    """A named horizontal Z-plane of the rig (ground stack, mid-truss, ...).
+    """A named part of the rig (ground stack, mid-truss, ...) to show,
+    hide or edit alone.
 
     Fixtures opt in via Fixture.layer. Assigning a fixture to a layer snaps
-    its Z to z_height; a layer with visible=False is omitted from the 2D
+    its Z to z_height; a truss has its own height. A layer with visible=False is omitted from the 2D
     stage plot and every 3D preview (fixtures on it still exist, patch, and
     export normally).
     """
@@ -200,9 +202,8 @@ class StageElement:
     <kind>.svg, catalog in utils/stage_element_catalog.py). Purely
     visual/planning data: elements render on the 2D stage plan and the
     printable stage plot, participate in the layer system like
-    fixtures, and carry no DMX meaning. Truss docking (fixtures
-    attached to trusses) is future work; a truss placed today is just
-    a static shape.
+    fixtures, and carry no DMX meaning. Fixtures dock to trusses
+    (Fixture.docked_to).
     """
     kind: str
     x: float = 0.0          # stage coords, meters, element center
@@ -212,11 +213,16 @@ class StageElement:
     depth: float = 1.0
     label: str = ""         # optional user caption on the plan
     layer: str = ""         # StageLayer name; "" = unassigned.
-    #   For TRUSS kinds this is the layer the truss DEFINES (created
-    #   when the truss is placed): docked fixtures join it and the
-    #   layer's z_height is the truss hang height.
+    #   Placing a TRUSS makes a layer for it; docked fixtures join it.
     # Stable identity for docking references (Fixture.docked_to).
     element_id: str = ""
+    # Hang height in meters. Every truss has one, other kinds none.
+    z_height: Optional[float] = None
+
+    def __post_init__(self):
+        from utils.stage_element_catalog import TRUSS_HEIGHT_M, is_truss
+        if self.z_height is None and is_truss(self.kind):
+            self.z_height = TRUSS_HEIGHT_M
 
 
 @dataclass
@@ -2022,8 +2028,8 @@ def _atomic_write_yaml(filename: str, data) -> None:
         data, f, Dumper=_YAML_DUMPER, default_flow_style=False))
 
 
-def atomic_write(filename: str, write, encoding: Optional[str] = None
-                 ) -> None:
+def atomic_write(filename: str, write, encoding: Optional[str] = None,
+                 binary: bool = False) -> None:
     """``write(file)`` into ``filename`` atomically: temp file in the same
     directory, fsync, then os.replace. A crash or exception mid-dump
     leaves the previous file untouched (a plain open('w') truncates
@@ -2041,7 +2047,7 @@ def atomic_write(filename: str, write, encoding: Optional[str] = None
         prefix='.' + os.path.basename(target) + '.', suffix='.tmp',
         dir=directory)
     try:
-        with os.fdopen(fd, 'w', encoding=encoding) as f:
+        with os.fdopen(fd, 'wb' if binary else 'w', encoding=encoding) as f:
             write(f)
             f.flush()
             os.fsync(f.fileno())

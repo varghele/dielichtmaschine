@@ -133,6 +133,101 @@ class TestStageViewIntegration:
         assert not view.stage_element_items[0].isVisible()
 
 
+class TestDeletedItemsLeaveTheScene:
+    """An item whose outline changes has to tell the scene BEFORE the
+    change. Told afterwards, the scene keeps old entries that point at the
+    item: deleting it then crashed the app. The scene still finding the
+    deleted item here is that defect (the crash itself: tests/desk/
+    test_stage_window.py)."""
+
+    @pytest.fixture
+    def crowded(self, stage_view):
+        """Enough items for the scene to divide its area among them."""
+        from gui.stage_items import SpotItem
+        view, config = stage_view
+        for n in range(200):
+            item = SpotItem(f"M{n}")
+            item.setPos(20 * (n % 25), 40 * (n // 25))
+            view.scene.addItem(item)
+        return view
+
+    @staticmethod
+    def _found_after_removal(view, item, change, remove=None):
+        """Whether the scene still finds ``item`` once it is removed."""
+        area = view.scene.sceneRect().adjusted(-500, -500, 500, 500)
+        view.scene.items(area)      # the scene notes where everything is
+        change()
+        view.scene.items(area)
+        (remove or view.scene.removeItem)(item)
+        assert item.scene() is None
+        return item in view.scene.items(area)
+
+    @pytest.mark.parametrize("entry", ["Rotate +45\N{DEGREE SIGN}",
+                                       "Rotate -45\N{DEGREE SIGN}",
+                                       "Truss Length..."])
+    def test_a_truss_changed_in_its_menu(self, crowded, monkeypatch, entry):
+        from PyQt6.QtCore import QPoint
+        from PyQt6.QtWidgets import QInputDialog, QMenu
+        view = crowded
+        view.add_stage_element("truss-straight")
+        item = view.stage_element_items[-1]
+        item.set_size(12.0, 0.3)
+        monkeypatch.setattr(QMenu, "exec", lambda menu, *a: next(
+            action for action in menu.actions() if action.text() == entry))
+        monkeypatch.setattr(QInputDialog, "getDouble",
+                            lambda *a, **k: (1.0, True))
+        before = item.boundingRect()
+
+        class Event:
+            screenPos = staticmethod(QPoint)
+            accept = ignore = staticmethod(lambda: None)
+
+        found = self._found_after_removal(
+            view, item, lambda: item.contextMenuEvent(Event()),
+            view.remove_stage_element)
+        assert item.boundingRect() != before
+        assert not found
+
+    @pytest.mark.parametrize("upright, change", [
+        ({"rotation_angle": 90.0}, {"rotation_angle": 0.0}),
+        ({"pitch": 90.0, "roll": 90.0}, {"pitch": 0.0}),
+        ({"pitch": 90.0, "roll": 90.0}, {"roll": 0.0}),
+        ({"rotation_angle": 90.0}, {"fixture_type": "PAR"})])
+    def test_a_turned_bar(self, crowded, upright, change):
+        """``upright`` makes the outline tall, ``change`` flat again."""
+        from gui.stage_items import FixtureItem
+        view = crowded
+        bar = FixtureItem("Bar", "BAR", "#ffffff")
+        bar.size = 200      # as long as a truss, to reach many entries
+        for name, value in upright.items():
+            setattr(bar, name, value)
+        view.scene.addItem(bar)
+        before = bar.boundingRect()
+
+        def turn():
+            for name, value in change.items():
+                setattr(bar, name, value)
+
+        found = self._found_after_removal(view, bar, turn)
+        assert bar.boundingRect().bottom() < before.bottom() - 40
+        assert not found
+
+    def test_a_mark_with_a_shorter_label(self, crowded):
+        from gui.stage_items import SpotItem
+        view = crowded
+        for change in ({"name": "A"}, {"z_height": 0.0}):
+            mark = SpotItem("A" if "z_height" in change else "A" * 90)
+            mark.z_height = -1e90 if "z_height" in change else 0.0
+            mark.setPos(250, 150)
+            view.scene.addItem(mark)
+            before = mark.boundingRect()
+            found = self._found_after_removal(
+                view, mark, lambda: [setattr(mark, name, value)
+                                     for name, value in change.items()])
+            assert mark.boundingRect() != before
+            assert not found, change
+
+
 class TestStagePlot:
     def test_plot_renders_elements(self, qapp, tmp_path):
         from PyQt6.QtGui import QImage
@@ -179,7 +274,9 @@ class TestStagePlot:
         import numpy as np
         a = qimage_to_array(QImage(hidden_path)).astype(int)
         b = qimage_to_array(QImage(empty_path)).astype(int)
-        assert not (np.abs(a - b) > 20).any(), (
+        # Below the title block, which names what is not shown.
+        below = round(21 * 100 / 25.4)
+        assert not (np.abs(a - b)[below:] > 20).any(), (
             "hidden-layer element painted on the plot")
 
 

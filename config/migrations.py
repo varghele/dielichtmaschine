@@ -33,6 +33,7 @@ scope.
 """
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -149,14 +150,46 @@ def _v2_drop_interpolate_from_previous(data: Dict) -> None:
                 mb.pop(key, None)
 
 
+def _v3_truss_height(data: Dict) -> None:
+    """Version 3 -> 4: a truss has its own ``z_height``. It hung at the
+    height of its layer before. One without a layer takes the height most
+    of its lamps have; without lamps it gets the default of the model."""
+    layers = {layer.get('name'): layer.get('z_height', 3.0)
+              for layer in data.get('stage_layers') or []
+              if isinstance(layer, dict)}
+    groups = data.get('groups') or {}
+
+    def lamp_height(fixture):
+        group = groups.get(next(iter(fixture.get('groups') or []), None))
+        if fixture.get('z_uses_group_default', True) and group:
+            return group.get('default_z_height', 3.0)
+        return fixture.get('z', 0.0)
+
+    for element in data.get('stage_elements') or []:
+        if (not isinstance(element, dict)
+                or not str(element.get('kind')).startswith('truss-')
+                or element.get('z_height') is not None):
+            continue
+        height = layers.get(element.get('layer') or None)
+        truss_id = element.get('element_id')
+        if height is None and truss_id:
+            hung = Counter(lamp_height(f) for f in data.get('fixtures') or []
+                           if isinstance(f, dict)
+                           and f.get('docked_to') == truss_id)
+            height = hung.most_common(1)[0][0] if hung else None
+        if height is not None:
+            element['z_height'] = height
+
+
 STEPS: List[MigrationStep] = [
     MigrationStep(0, "v0_legacy_keys", _v0_legacy_keys),
     MigrationStep(1, "artnet_universe_numbers", _artnet_universe_numbers),
     MigrationStep(2, "v2_drop_interpolate_from_previous",
                   _v2_drop_interpolate_from_previous),
+    MigrationStep(3, "v3_truss_height", _v3_truss_height),
 ]
 
-CURRENT_SCHEMA_VERSION = 3
+CURRENT_SCHEMA_VERSION = 4
 
 
 def read_version(data: Dict) -> Tuple[int, Optional[str]]:

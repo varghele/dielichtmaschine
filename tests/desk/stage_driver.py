@@ -1,0 +1,255 @@
+"""Works on the Stage tab of the real app with the real mouse of a virtual
+screen (XTest), so the presses, the menus and the drags come as they do on a
+desktop.
+
+    stage_driver.py <project> <result folder>
+
+Runs inside the sandbox under xvfb-run. Writes ``stage.json``; when that is
+missing, the app died.
+"""
+
+import ctypes
+import faulthandler
+import json
+import os
+import sys
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))))
+
+LEFT, RIGHT = 1, 3
+ALT, CONTROL, Z = 0xffe9, 0xffe3, 0x7a      # key symbols of X11
+
+
+class Mouse:
+    """The pointer of the X server."""
+
+    def __init__(self):
+        self.x = ctypes.CDLL("libX11.so.6")
+        self.test = ctypes.CDLL("libXtst.so.6")
+        self.x.XOpenDisplay.restype = ctypes.c_void_p
+        self.display = ctypes.c_void_p(self.x.XOpenDisplay(None))
+
+    def move(self, point):
+        self.test.XTestFakeMotionEvent(
+            self.display, -1, point.x(), point.y(), 0)
+        self.x.XFlush(self.display)
+
+    def button(self, number, down):
+        self.test.XTestFakeButtonEvent(self.display, number, int(down), 0)
+        self.x.XFlush(self.display)
+
+    def key(self, symbol, down):
+        code = self.x.XKeysymToKeycode(self.display, ctypes.c_ulong(symbol))
+        self.test.XTestFakeKeyEvent(self.display, code, int(down), 0)
+        self.x.XFlush(self.display)
+
+
+def main(project, folder):
+    from PyQt6.QtCore import QPoint, QPointF, QTimer
+    from PyQt6.QtWidgets import (
+        QApplication, QDialogButtonBox, QDoubleSpinBox, QMessageBox)
+    from gui import MainWindow
+    from gui.fonts import register_brand_fonts
+    from gui.theme_manager import ThemeManager
+
+    faulthandler.enable()
+    app = QApplication([])
+    errors = []
+    sys.excepthook = lambda *error: errors.append(
+        "".join(traceback.format_exception(*error)))
+    register_brand_fonts()
+    ThemeManager().apply(app, "dark")
+    window = MainWindow()
+    window.resize(1600, 1000)
+    window.move(0, 0)
+    window.show()
+    window.open_project_on_launch(project)
+    view = window.stage_tab.stage_view
+    mouse = Mouse()
+    result = {"errors": errors}
+
+    # Everything below is a generator: it yields the milliseconds to wait,
+    # and a timer goes on with it, also inside the loop of a menu or dialog.
+
+    def at(x_m, y_m):
+        """The place on the screen of a point of the stage."""
+        return view.viewport().mapToGlobal(view.mapFromScene(
+            QPointF(*view.meters_to_pixels(x_m, y_m))))
+
+    def click(point, button=LEFT):
+        mouse.move(point)
+        yield 60
+        mouse.button(button, True)
+        mouse.button(button, False)
+        yield 250
+
+    def drag(start, end, hold=None):
+        """With the key ``hold`` pressed when it lets go."""
+        mouse.move(start)
+        yield 60
+        mouse.button(LEFT, True)
+        yield 60
+        for n in range(1, 9):
+            mouse.move(start + (end - start) * n / 8)
+            yield 30
+        if hold:
+            mouse.key(hold, True)
+            yield 60
+        mouse.button(LEFT, False)
+        yield 60
+        if hold:
+            mouse.key(hold, False)
+        yield 250
+
+    def picture(name):
+        app.primaryScreen().grabWindow(window.winId()).save(
+            os.path.join(folder, name + ".png"))
+
+    def menu(point, entry):
+        """Right-click a point and choose an entry of the menu."""
+        yield from click(point, RIGHT)
+        popup = app.activePopupWidget()
+        assert popup is not None, f"no menu for {entry}"
+        picture("menu")
+        action = next(a for a in popup.actions() if a.text() == entry)
+        yield from click(popup.mapToGlobal(
+            popup.actionGeometry(action).center()))
+
+    def answer(value):
+        """Type a number into the open dialog and accept it."""
+        dialog = app.activeModalWidget()
+        dialog.findChild(QDoubleSpinBox).setValue(value)
+        ok = dialog.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Ok)
+        yield from click(ok.mapToGlobal(
+            QPoint(ok.width() // 2, ok.height() // 2)))
+
+    def reply(button):
+        """Answer the open question."""
+        box = app.activeModalWidget()
+        picture("question")
+        result["question"] = box.text()
+        chosen = box.button(button)
+        yield from click(chosen.mapToGlobal(
+            QPoint(chosen.width() // 2, chosen.height() // 2)))
+
+    def click_around():
+        for x_m in range(-4, 5, 2):
+            for y_m in (1, 3):
+                yield from click(at(x_m, y_m))
+
+    def delete_changed_trusses():
+        for change in ("rotated", "shortened"):
+            element = view.add_stage_element_at("truss-straight", 0.0, 2.0)
+            view.stage_element_items[-1].set_size(8.0, 0.3)
+            view.scene.clearSelection()
+            yield 200
+            if change == "rotated":
+                yield from menu(at(2.5, 2.0), "Rotate +45\N{DEGREE SIGN}")
+                assert element.rotation == 45
+                yield from menu(at(1.5, 0.5), "Delete element")
+            else:
+                yield from menu(at(2.5, 2.0), "Truss Length...")
+                yield from answer(3.0)
+                assert element.width == 3.0
+                yield from menu(at(1.0, 2.0), "Delete element")
+            assert element not in window.config.stage_elements
+            yield from click_around()
+            result["deleted " + change] = True
+
+    def lamp(number):
+        """Place, height, layer of a PAR, and whether it hangs."""
+        fixture = window.config.fixtures[number - 1]
+        return [round(fixture.x, 2), round(fixture.y, 2), fixture.z,
+                fixture.layer, bool(fixture.docked_to)]
+
+    def touch_things():
+        """PAR 1 to 8 stand in a row a metre apart, below a truss."""
+        truss = view.add_stage_element_at("truss-straight", 0.0, -2.0)
+        view.stage_element_items[-1].set_size(8.0, 0.3)
+        view.scene.clearSelection()
+        yield 200
+        yield from click(at(-3.5, -2.0))
+        result["clicked"] = view.get_selected_fixtures()[0].fixture_name
+        result["click"] = lamp(1)
+        # Between PAR 7 and 8 is the truss; it goes to the back alone.
+        yield from drag(at(3.0, -2.0), at(3.0, 0.5))
+        result["truss"] = [truss.x, truss.y]
+        result["below the truss"] = lamp(7)
+        yield from drag(at(-2.5, -2.0), at(-2.5, 0.5))
+        result["hung"] = lamp(2)
+        tab = window.stage_tab
+        result["panel"] = [
+            tab.stat_x.text(), tab.stat_y.text(), tab.stat_z.text(),
+            tab.layer_combo.currentText(),
+            tab.orientation_panel.z_spin.value()]
+        yield from drag(at(-0.5, -2.0), at(-0.5, 0.5), hold=ALT)
+        result["passed with Alt"] = lamp(4)
+        picture("hung")
+        yield from drag(at(3.0, 0.5), at(3.0, 1.5))
+        result["carried"] = lamp(2)
+        result["not carried"] = lamp(4)
+        # PAR 1 is selected, the menu is for the truss all the same.
+        yield from click(at(-3.5, -2.0))
+        yield from menu(at(3.0, 1.5), "Rotate +45\N{DEGREE SIGN}")
+        result["truss turned"] = truss.rotation
+        mouse.key(CONTROL, True)
+        mouse.key(Z, True)
+        mouse.key(Z, False)
+        mouse.key(CONTROL, False)
+        yield 200
+        result["ctrl+z"] = window.statusBar().currentMessage()
+        picture("undo")
+        # The truss runs from the back left to the front right now, with
+        # PAR 2 near its back end.
+        result["turned along"] = lamp(2) + [window.config.fixtures[1].yaw]
+        yield from menu(at(2.0, -0.5), "Truss Length...")
+        yield from answer(3.0)
+        result["at the new end"] = lamp(2)
+        result["said"] = window.statusBar().currentMessage()
+        picture("shortened")
+        for button in (QMessageBox.StandardButton.No,
+                       QMessageBox.StandardButton.Yes):
+            yield from menu(at(0.5, 1.0), "Delete element")
+            yield from reply(button)
+            result[f"deleted after {button.name}"] = \
+                truss not in window.config.stage_elements
+        result["after the truss"] = lamp(2)
+
+    def run():
+        for _ in range(100):
+            if window.config.fixtures:
+                break
+            yield 100
+        window.tabWidget.setCurrentIndex(2)
+        yield 1000
+        window.activateWindow()
+        yield 200
+        result["3D preview"] = window.stage_tab._right_splitter.sizes()
+        yield from delete_changed_trusses()
+        yield from touch_things()
+
+    steps = run()
+
+    def step():
+        try:
+            pause = next(steps)
+        except (StopIteration, Exception) as error:
+            if not isinstance(error, StopIteration):
+                errors.append(traceback.format_exc())
+            app.primaryScreen().grabWindow(0).save(
+                os.path.join(folder, "stage.png"))
+            with open(os.path.join(folder, "stage.json"), "w") as f:
+                json.dump(result, f, indent=1)
+            sys.stdout.flush()
+            os._exit(0)
+        QTimer.singleShot(pause, step)
+
+    QTimer.singleShot(0, step)
+    app.exec()
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

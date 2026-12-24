@@ -345,7 +345,7 @@ def screen_hints():
         1: QCoreApplication.translate(
             "Shell", "Red cells mark DMX address conflicts · Ctrl+N new from template"),
         2: QCoreApplication.translate(
-            "Shell", "L cycles the active layer · hold Space to pan"),
+            "Shell", "L cycles the active layer · hold Space to pan · hold Alt to drag a lamp past a truss"),
         3: QCoreApplication.translate(
             "Shell", "Define parts, BPM and bars per song"),
         4: QCoreApplication.translate(

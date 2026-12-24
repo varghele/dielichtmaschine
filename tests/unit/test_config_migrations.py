@@ -19,6 +19,8 @@ Pins:
   templates and inline movement blocks; a version 1 file re-saves with
   only the key lines dropped and the stamp bumped; block and riff
   ``from_dict`` ignore the key silently, and no save writes it.
+- The version 3 -> 4 step gives every truss the height it hung at: that
+  of its layer, else that of its lamps.
 - Every legacy fixture and demo loads to the same model as its re-save.
 """
 
@@ -41,7 +43,7 @@ from config.migrations import (
 )
 from config.models import (
     Configuration, Fixture, FixtureGroup, FixtureMode, MovementBlock, Riff,
-    RiffMovementBlock, Universe,
+    RiffMovementBlock, StageElement, StageLayer, Universe,
 )
 from riffs.riff_library import RiffLibrary
 from utils import user_warnings
@@ -272,7 +274,7 @@ class TestV2DropInterpolateFromPrevious:
         resaved = tmp_path / V1_FIXTURE.name
         config.save(str(resaved))
         expected = [line.replace(f"{SCHEMA_VERSION_KEY}: 1",
-                                 f"{SCHEMA_VERSION_KEY}: 3")
+                                 f"{SCHEMA_VERSION_KEY}: {CURRENT_SCHEMA_VERSION}")
                     for line in original.splitlines()
                     if DEAD_KEY not in line]
         assert resaved.read_text().splitlines() == expected
@@ -309,6 +311,83 @@ class TestV2DropInterpolateFromPrevious:
         assert DEAD_KEY not in Path(path).read_text()
         assert Riff.from_dict(riff.to_dict()).movement_blocks == \
             riff.movement_blocks
+
+
+# ---------------------------------------------------------------------------
+# Version 3 -> 4: a truss has its own height
+# ---------------------------------------------------------------------------
+
+def _lamp(truss, z, **extra):
+    return dict({"name": "L", "docked_to": truss, "z": z,
+                 "z_uses_group_default": False, "groups": ["G"]}, **extra)
+
+
+class TestV3TrussHeight:
+
+    def _heights(self, elements, **data):
+        data = {SCHEMA_VERSION_KEY: 3, "stage_elements": elements, **data}
+        fixtures = [dict(f) for f in data.get("fixtures", [])]
+        migrate(data)
+        assert data.get("fixtures", []) == fixtures     # no lamp moves
+        return [element.get("z_height") for element in elements]
+
+    def test_from_the_layer(self):
+        layers = [{"name": "Front", "z_height": 5.5}, {"name": "Floor",
+                                                       "z_height": 0.0}]
+        assert self._heights([
+            {"kind": "truss-straight", "layer": "Front", "element_id": "a"},
+            {"kind": "truss-tower", "layer": "Floor", "element_id": "b"},
+            {"kind": "riser", "layer": "Front"},
+            {"kind": "truss-circle", "layer": "Front", "z_height": 2.0},
+        ], stage_layers=layers, fixtures=[_lamp("a", 3.0)]) == [
+            5.5, 0.0, None, 2.0]
+
+    def test_from_the_lamps_without_a_layer(self):
+        assert self._heights([
+            {"kind": "truss-straight", "layer": "", "element_id": "a"},
+            {"kind": "truss-straight", "layer": "Gone", "element_id": "b"},
+            {"kind": "truss-straight", "layer": "", "element_id": "c"},
+            {"kind": "truss-straight", "layer": None, "element_id": ""},
+        ], fixtures=[
+            _lamp("a", 6.0), _lamp("a", 2.0), _lamp("a", 6.0),
+            _lamp("b", 0.0, z_uses_group_default=True), _lamp("", 1.0)],
+            groups={"G": {"default_z_height": 7.0}}) == [6.0, 7.0, None, None]
+
+    def test_null_sections_are_fine(self):
+        for data in ({}, {"stage_elements": None}, {
+                "stage_elements": [{"kind": "truss-straight",
+                                    "element_id": "a"}],
+                "stage_layers": None, "fixtures": None, "groups": None}):
+            STEPS[3].apply(data)
+            STEPS[3].apply(data)
+
+    def test_an_old_project_keeps_every_height(self, tmp_path):
+        """Saved by this app, then put back to what version 3 wrote."""
+        config = _config()
+        front, wash = config.fixtures
+        front.z, front.z_uses_group_default = 5.5, False
+        front.docked_to, front.layer = "a", "Front"
+        wash.z = 1.0
+        config.stage_layers = [StageLayer("Front", 5.5)]
+        config.stage_elements = [
+            StageElement("truss-straight", layer="Front", element_id="a"),
+            StageElement("truss-straight", element_id="b")]
+        path = tmp_path / "old.lms"
+        config.save(str(path))
+        raw = _raw(path)
+        raw[SCHEMA_VERSION_KEY] = 3
+        for element in raw["stage_elements"]:
+            del element["z_height"]
+        path.write_text(yaml.safe_dump(raw))
+        loaded, messages = _load_messages(path)
+        assert messages == []
+        assert [e.z_height for e in loaded.stage_elements] == [5.5, 4.0]
+        assert [f.z for f in loaded.fixtures] == [5.5, 1.0]
+        assert loaded.stage_layers == config.stage_layers
+        resaved = tmp_path / "new.lms"
+        loaded.save(str(resaved))
+        assert _raw(resaved)["stage_elements"][0]["z_height"] == 5.5
+        assert _raw(resaved)[SCHEMA_VERSION_KEY] == CURRENT_SCHEMA_VERSION
 
 
 # ---------------------------------------------------------------------------

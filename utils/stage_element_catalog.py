@@ -7,9 +7,8 @@ the stage-plan canvas, and the printable plot all consume this one
 table, so adding an element is one line (plus the SVG, which the
 handoff already ships for all of these).
 
-Trusses are listed as STATIC shapes: placing one draws it on the plan
-but fixtures do not dock to it yet (that needs the truss data model,
-tracked in ROADMAP/plan docs).
+Fixtures dock to the trusses (gui/StageView.py). A truss has a height of
+its own, StageElement.z_height.
 """
 
 from dataclasses import dataclass
@@ -19,6 +18,9 @@ from utils.paths import get_project_root
 
 CATEGORY_STAGE = "Stage elements"
 CATEGORY_TRUSS = "Trusses (static)"
+
+#: Where a truss hangs until it is given another height.
+TRUSS_HEIGHT_M = 4.0
 
 
 @dataclass(frozen=True)
@@ -46,7 +48,7 @@ _SPECS = [
     ElementSpec("backdrop", "Backdrop", 6.0, 0.3, CATEGORY_STAGE),
     ElementSpec("stairs", "Stairs", 1.0, 0.8, CATEGORY_STAGE),
     ElementSpec("hazer", "Hazer", 0.5, 0.4, CATEGORY_STAGE),
-    # Truss shapes (static placement only, no docking yet)
+    # Truss shapes
     ElementSpec("truss-straight", "Truss straight", 3.0, 0.3, CATEGORY_TRUSS),
     ElementSpec("truss-tower", "Truss tower", 0.5, 0.5, CATEGORY_TRUSS),
     ElementSpec("truss-corner", "Truss corner", 1.0, 1.0, CATEGORY_TRUSS),
