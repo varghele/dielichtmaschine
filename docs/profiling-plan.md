@@ -636,6 +636,33 @@ against that, so most likely single OpenGL calls keep Python to themselves (not
 looked into). OpenGL runs in SOFTWARE in this measurement; how it is with a
 graphics chip is not measured.
 
+**Checked again in the window** (2026-12-24, by somebody else than the builder).
+`tests/e2e/test_same_light.py` makes the same random edits in two real windows,
+one with each calculation (mouse, dialogs, stage, patch, Live tab, Auto,
+timecode, pre-flight, another project), and compares every packet after each of
+them. Errors found and repaired, each with a test:
+
+- A paused song did not keep its light. A new table (a lamp turned, renamed or
+  patched) and a change back to the old code calculated it again, with all edits
+  made during the pause.
+- A head turned in the venue pre-flight kept the old aim for up to some seconds
+  at 20 universes: the dialog told nobody.
+
+Not the same, and left so:
+
+- An inverted axis counts one frame later, it needs a new table.
+- Two heads on one address of which a lane drives only one: the old code took the
+  pose of the yoke from the other one. The table takes the right one. With the
+  speed limit of Auto on, they differ for a moment after such a patch.
+- An effect speed of 0 (only in a file written by hand): the old code drops the
+  whole song, the table goes on.
+- A deleted dark universe is no longer sent, the old code sent zeros on.
+
+Playback alone does not leak: 600 s at 20 universes stay at 377 MB (classic
+345) without 3D. **Changing tabs all the time during a song** at 20 universes is
+the one phase in which the table sends less often than the old code: 26 packets
+a second against 32 (Ryzen 7, load 4 to 8, two runs each). Not looked into.
+
 Still open: a full run of Python's garbage collector (45 to 100 ms at 20
 universes); `gc.freeze()` after loading a project was not tried.
 

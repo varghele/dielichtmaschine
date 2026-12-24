@@ -68,6 +68,10 @@ Rules of thumb:
   the configuration model, never on pixels. `e2e/conftest.py` states the
   rules: only GL surfaces, sockets and hardware probes are stubbed, and
   every modal is guarded so none can block.
+  `e2e/test_same_light.py` makes random edits in two windows, one for each
+  calculation of the light, and compares the packets; its docstring says how to
+  search longer. A new way to edit the light gets a `do_` method in
+  `e2e/twin.py`.
 - `integration/` - tests that touch sockets/devices (marked
   `integration`; deselect with `-m "not integration"`).
 - `desk/` - the checks that used to need somebody at the desk (see

@@ -58,8 +58,6 @@ class Rig:
         self.version = 0
         #: A lamp turned into another kind: a new Rig is needed.
         self.outdated = False
-        #: A lamp became another one: this rig is of no use any more.
-        self.outdated = False
         self._build_segments()
         self._build_masks()
         self._build_heads()

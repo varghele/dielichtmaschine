@@ -273,6 +273,33 @@ class Twin:
         apply_fields(block, {"look_text": "", "look_picture": "", **content})
         return content["look"]
 
+    #: What an old or hand written project may hold. Not a speed of 0: the
+    #: old code drops the whole song then, the table does not.
+    ODD = {"effect_type": ("", "nonsense", "static"),
+           "effect_speed": ("", "abc", "16"),
+           "intensity": (0, -5.0, 300.0), "look": ("nonsense",),
+           "color_mode": ("", "nonsense"), "gobo_index": (-1, 99),
+           "red": (0,), "strobe_speed": (-1.0, 99.0),
+           "pan_amplitude": (0.0, -40.0, 900.0), "tilt": (-20.0, 400.0),
+           "lissajous_ratio": ("", "x", "3:2"),
+           "target_spot_name": ("Nobody",), "target_plane_name": ("",),
+           "fade_in": (-1.0, 99.0), "fade_out": (99.0,)}
+
+    def do_odd_value(self):
+        from utils.sublane_edit import apply_fields
+        effect = self._effect()
+        kind, block = self._part(effect)
+        names = [n for n in self.ODD if hasattr(block, n)]
+        if block is None:
+            return
+        if self.choose.random() < 0.15:
+            apply_fields(block, {"end_time": block.start_time})
+            return kind, "no length"
+        name = self.choose.choice(names)
+        value = self.choose.choice(self.ODD[name])
+        apply_fields(block, {name: value})
+        return kind, name, value
+
     def do_crossfade(self):
         effect = self._effect()
         for kind in SUBLANES:
