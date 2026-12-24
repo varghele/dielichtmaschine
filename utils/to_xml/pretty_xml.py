@@ -1,5 +1,6 @@
 """Writes an ElementTree the way ``minidom.toprettyxml(indent="  ")`` does,
-byte for byte, but straight into the file.
+byte for byte (Python 3.13; older ones differ in how they write a quotation
+mark in a text and a line end in an attribute), but straight into the file.
 
 minidom needs the whole text, a second tree and the whole result in memory
 at once: gigabytes for the workspace of a large rig.

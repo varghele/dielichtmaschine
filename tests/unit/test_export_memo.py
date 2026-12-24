@@ -50,7 +50,8 @@ def _random_tree(rng, depth=0):
     for name in rng.sample(["ID", "Name", "Caption"], rng.randint(0, 3)):
         # No tab or line end here: minidom lost them before Python 3.13.
         element.set(name, (rng.choice(text[:3]) or "") + "'")
-    element.text = rng.choice(text)
+    # Python 3.12 wrote " outside of attributes as &quot;, which reads the same.
+    element.text = (rng.choice(text) or "").replace('"', "'")
     if depth < 3:
         for _ in range(rng.randint(0, 4)):
             element.append(_random_tree(rng, depth + 1))
