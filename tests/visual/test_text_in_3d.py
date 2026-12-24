@@ -41,30 +41,96 @@ def _wall():
     return config
 
 
-def _picture(config, tmp_path):
-    song = Song("S", parts=[ShowPart("P", "#F0562E", "4/4", 120.0, 1,
+def _row(make, model, mode, count, step, channels, z):
+    """Lamps side by side on the back wall: 5x5 panels, upright bars."""
+    yaw, pitch, roll = MOUNTING_PRESET_ANGLES["wall_back"]
+    per_universe = 512 // channels
+    fixtures = [Fixture(
+        universe=1 + n // per_universe,
+        address=1 + channels * (n % per_universe), manufacturer=make,
+        model=model, name=f"F{n}", groups=["G"], current_mode=mode,
+        type="PIXELBAR", available_modes=[FixtureMode(mode, channels)],
+        x=step * (n - (count - 1) / 2), y=0.0, z=z, mounting="wall_back",
+        yaw=yaw, pitch=pitch, roll=roll, orientation_uses_group_default=False,
+        z_uses_group_default=False) for n in range(count)]
+    config = Configuration(
+        fixtures=fixtures, groups={"G": FixtureGroup("G", list(fixtures))},
+        universes={u: Universe(id=u, name=f"U{u}", output={})
+                   for u in {f.universe for f in fixtures}})
+    config.stage_width = config.stage_height = 4
+    return config
+
+
+def _panels():
+    return _row("Stairville", "LED Matrix Blinder 5x5", "26-Channel",
+                6, 0.62, 26, 1.5)
+
+
+def _bars():
+    return _row("Varghele", "LED BAR", "40 Channels Mode", 24, 0.15, 40, 1.5)
+
+
+def _song(words):
+    return Song("S", parts=[ShowPart("P", "#F0562E", "4/4", 120.0, 1,
                                      "instant")],
                 timeline_data=TimelineData(lanes=[LightLane(
                     "L", ["G"], light_blocks=[LightBlock(
                         0, 2, "", dimmer_blocks=[DimmerBlock(0, 2)],
                         colour_blocks=[ColourBlock(
                             0, 2, red=255, look="text",
-                            look_text=WORDS)])])]))
+                            look_text=words)])])]))
+
+
+def _pictures(config, tmp_path, words=WORDS, times=(0.5,)):
     renderer = OfflineRenderer(
-        config, song, {f"{MAKE}_{MODEL}": get_definition(
-            MAKE, MODEL).to_legacy_dict()}, "Front", width=1280, height=720,
+        config, _song(words), {f"{f.manufacturer}_{f.model}": get_definition(
+            f.manufacturer, f.model).to_legacy_dict()
+            for f in config.fixtures}, "Front", width=1280, height=720,
         show_gizmos=False)
-    path, = renderer.capture_stills([0.5], str(tmp_path))
-    return np.asarray(Image.open(path)).astype(int), renderer._setup_camera()
+    paths = renderer.capture_stills(list(times), str(tmp_path))
+    return ([np.asarray(Image.open(path)).astype(int) for path in paths],
+            renderer._setup_camera())
 
 
-def test_text_reads_from_left_to_right(tmp_path):
+@pytest.fixture
+def needs_gl():
     try:
         moderngl.create_standalone_context().release()
     except Exception as error:
         pytest.skip(f"no GL context: {error}")
+
+
+@pytest.mark.parametrize("wall", [_wall, _panels, _bars],
+                         ids=["sunstrips", "5x5 panels", "upright bars"])
+def test_a_running_text_looks_the_same_drawn_together(
+        wall, needs_gl, tmp_path, monkeypatch, caplog):
+    """visualizer/lamp_drawing.py: both ways, five moments of the text."""
+    pictures = {}
+    for way in ("single", "batched"):
+        monkeypatch.setenv("LAMP_DRAWING", way)
+        pictures[way], _ = _pictures(
+            wall(), tmp_path / way, "LÖWE 5 ist da",
+            (0.1, 0.5, 0.9, 1.3, 1.7))
+    assert "drawn one by one" not in caplog.text
+    folder = os.environ.get("TEXT_3D_PICTURES")
+    for number, (one, both) in enumerate(zip(*pictures.values(),
+                                             strict=True)):
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+            Image.fromarray(np.vstack([one, both]).astype(np.uint8)).save(
+                os.path.join(folder, f"{tmp_path.name}-{number}.png"))
+        gap = np.abs(one - both).max(axis=2)
+        assert (gap > 2).sum() <= 12, f"{(gap > 2).sum()} pixels differ"
+    first, *later = pictures["batched"]
+    assert (first > 200).any()
+    assert all((np.abs(first - image) > 100).any() for image in later)
+
+
+@pytest.mark.parametrize("way", ["single", "batched"])
+def test_text_reads_from_left_to_right(way, needs_gl, tmp_path, monkeypatch):
+    monkeypatch.setenv("LAMP_DRAWING", way)
     config = _wall()
-    image, view = _picture(config, tmp_path)
+    (image,), view = _pictures(config, tmp_path)
     folder = os.environ.get("TEXT_3D_PICTURES")
     if folder:
         os.makedirs(folder, exist_ok=True)

@@ -424,7 +424,7 @@ class Picture:
         import moderngl
         from utils.tcp.protocol import VisualizerProtocol
         from visualizer.renderer.camera import OrbitCamera
-        from visualizer.renderer.fixtures import FixtureManager
+        from visualizer.lamp_drawing import create_fixture_manager
 
         self.ctx = moderngl.create_context(standalone=True, backend="egl")
         size = (1280, 720)
@@ -437,7 +437,7 @@ class Picture:
         camera.set_aspect(size[0] / size[1])
         camera.set_stage_size(config.stage_width, config.stage_height)
         self.view = camera.get_view_projection_matrix()
-        self.lamps = FixtureManager(self.ctx)
+        self.lamps = create_fixture_manager(self.ctx)
         self.lamps.update_fixtures(
             VisualizerProtocol.build_fixtures_payload(config))
         self.ctx.finish()

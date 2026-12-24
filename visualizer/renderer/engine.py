@@ -4,7 +4,7 @@
 import logging
 import time
 import moderngl
-from typing import Optional
+from typing import Any, Optional
 
 logger = logging.getLogger("visualizer.engine")
 
@@ -17,7 +17,7 @@ from .camera import OrbitCamera
 from .stage import StageRenderer
 from .stage_planes import StagePlaneHighlight
 from .gizmo import CoordinateGizmo
-from .fixtures import FixtureManager
+from visualizer.lamp_drawing import create_fixture_manager
 from .hdr import HDRPipeline
 
 
@@ -55,7 +55,7 @@ class RenderEngine(QOpenGLWidget):
         self.stage_renderer: Optional[StageRenderer] = None
         self.stage_planes: Optional[StagePlaneHighlight] = None
         self.gizmo_renderer: Optional[CoordinateGizmo] = None
-        self.fixture_manager: Optional[FixtureManager] = None
+        self.fixture_manager: Optional[Any] = None
         self.hdr: Optional[HDRPipeline] = None
 
         # Stage dimensions
@@ -146,7 +146,7 @@ class RenderEngine(QOpenGLWidget):
             self.gizmo_renderer = CoordinateGizmo(self.ctx)
 
             # Create fixture manager
-            self.fixture_manager = FixtureManager(self.ctx)
+            self.fixture_manager = create_fixture_manager(self.ctx)
 
             # HDR offscreen + tonemap pass so additive beam contributions
             # don't clip the framebuffer to flat white. Sized lazily in
@@ -360,6 +360,18 @@ class RenderEngine(QOpenGLWidget):
         self._last_dmx[universe] = dmx_data
         if self.fixture_manager:
             self.fixture_manager.update_dmx(universe, dmx_data)
+
+    def rebuild_lamps(self):
+        """Draw the lamps in the way that is chosen now
+        (visualizer/lamp_drawing.py)."""
+        if self.fixture_manager is None:
+            return      # initializeGL asks for the way itself
+        self.makeCurrent()
+        self.fixture_manager.release()
+        self.fixture_manager = create_fixture_manager(self.ctx)
+        self._replay_state()
+        self.doneCurrent()
+        self.update()
 
     def _replay_state(self):
         """Push the last state the engine was given into freshly built

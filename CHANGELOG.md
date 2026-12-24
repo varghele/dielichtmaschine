@@ -180,6 +180,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   song). Still without undo: deleting blocks inside an effect, the
   Ctrl+wheel speed, Set Name and the palette editor. Export output is
   unchanged.
+- **Faster 3D view, to try out.** Settings > "Faster 3D view (trial)" draws
+  equal lamps together instead of one by one, which takes much less work with
+  many lamps. The picture is meant to be the same; switch to and fro to
+  compare. Off by default. Lamps it cannot draw keep the drawing they had.
 
 ### Changed
 

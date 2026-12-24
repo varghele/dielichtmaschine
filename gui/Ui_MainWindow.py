@@ -305,6 +305,12 @@ class Ui_MainWindow(object):
             QtCore.QCoreApplication.translate("Shell", "Show timeline sub-lane labels"), MainWindow)
         self.actionShowSublaneLabels.setCheckable(True)
         self.menuSettings.addAction(self.actionShowSublaneLabels)
+        # Equal lamps drawn together (visualizer/lamp_drawing.py), off by
+        # default until it was looked at on real screens.
+        self.actionFasterLamps = QAction(
+            QtCore.QCoreApplication.translate("Shell", "Faster 3D view (trial)"), MainWindow)
+        self.actionFasterLamps.setCheckable(True)
+        self.menuSettings.addAction(self.actionFasterLamps)
 
         # Help menu
         self.menuHelp = QtWidgets.QMenu(QtCore.QCoreApplication.translate("Shell", "Help"), parent=MainWindow)

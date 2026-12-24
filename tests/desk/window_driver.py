@@ -185,6 +185,24 @@ def main(project, folder):
         {data for _, data in node.frames[begun:]})
     live.state.release_all()
     QTest.qWait(300)
+
+    # Settings > Faster 3D view: same picture, there and back.
+    live.select_all()
+    live.touch("colour", "red")
+    QTest.qWait(500)
+    engine = shows.embedded_visualizer._engine
+    switch = window.actionFasterLamps
+    result["lamps drawn by"] = []
+    for name in ("before", "faster", "back"):
+        image = engine.grabFramebuffer()
+        image.save(os.path.join(folder, f"3d-{name}.png"))
+        result["lamps drawn by"].append(type(engine.fixture_manager).__name__)
+        switch.trigger()
+        QTest.qWait(500)
+    if switch.isChecked():
+        switch.trigger()
+    live.state.release_all()
+    QTest.qWait(300)
     result["frames"] = len(played)
     result["different frames"] = len({data for _, data in played})
     click(window.artnet_toggle_btn)

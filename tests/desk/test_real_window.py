@@ -10,7 +10,9 @@ import os
 import shutil
 import sys
 
+import numpy as np
 import pytest
+from PIL import Image
 
 from config.models import Configuration
 from tests.desk import sandbox
@@ -46,7 +48,7 @@ def result(tmp_path_factory):
     path = pictures / "result.json"
     assert path.exists(), done.stdout[-4000:]
     with open(path) as f:
-        return json.load(f)
+        return {**json.load(f), "pictures": str(pictures)}
 
 
 def test_it_ran_without_an_error(result):
@@ -77,6 +79,18 @@ def test_dmx_arrives_only_while_output_is_on(result):
 def test_a_look_moves_in_the_3d_view_and_on_the_wire(result):
     assert max(result["3d look"]) > min(result["3d look"]) + 200
     assert result["different look frames"] > 20
+
+
+def test_the_faster_3d_view_shows_the_same(result):
+    assert result["lamps drawn by"] == [
+        "FixtureManager", "BatchedFixtureManager", "FixtureManager"]
+    before, faster, back = (np.asarray(Image.open(os.path.join(
+        result["pictures"], f"3d-{name}.png")).convert("RGB")).astype(int)
+        for name in ("before", "faster", "back"))
+    assert (before[..., 0] > before[..., 2] + 25).sum() > 200, "no light"
+    for other in (faster, back):
+        gap = np.abs(before - other).max(axis=2)
+        assert (gap > 8).sum() <= 20, f"{(gap > 8).sum()} pixels differ"
 
 
 def test_a_midi_board_works_the_live_tab_and_lights_up(result):

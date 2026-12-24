@@ -134,6 +134,10 @@ class EmbeddedVisualizer(QWidget):
         hasn't initialized yet (inactive tab)."""
         self._engine.set_highlighted_plane(name, rig_height)
 
+    def rebuild_lamps(self) -> None:
+        """Draw the lamps in the way that is set now."""
+        self._engine.rebuild_lamps()
+
     def feed_dmx(self, universe: int, dmx_bytes: bytes) -> None:
         """Forward a DMX frame to the engine.
 

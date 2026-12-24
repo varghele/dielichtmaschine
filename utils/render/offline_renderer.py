@@ -329,7 +329,7 @@ class OfflineRenderer:
     def _init_renderers(self):
         """Initialize stage and fixture renderers using the headless context."""
         from visualizer.renderer.stage import StageRenderer
-        from visualizer.renderer.fixtures import FixtureManager
+        from visualizer.lamp_drawing import create_fixture_manager
 
         # Optionally suppress the debug coordinate-axis triads that some chassis
         # geometries draw for orientation. It's a class-level global, but this
@@ -356,7 +356,7 @@ class OfflineRenderer:
         fixtures_msg = VisualizerProtocol.create_fixtures_message(self.config)
         fixtures_data = json.loads(fixtures_msg.strip())['fixtures']
 
-        self._fixture_manager = FixtureManager(self._ctx)
+        self._fixture_manager = create_fixture_manager(self._ctx)
         self._fixture_manager.update_fixtures(fixtures_data)
 
     def _init_dmx(self, song_structure: SongStructure):
@@ -501,11 +501,10 @@ class OfflineRenderer:
     def _cleanup(self):
         """Release OpenGL resources."""
         if self._fixture_manager:
-            for fix in self._fixture_manager.fixtures.values():
-                try:
-                    fix.release()
-                except Exception:
-                    pass
+            try:
+                self._fixture_manager.release()
+            except Exception:
+                pass
 
         if self._stage_renderer:
             try:
