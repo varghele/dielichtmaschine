@@ -76,7 +76,8 @@ class Today:
 
     Built once for a project and a song (that may take its time). Then
     ``live`` whenever something changes on the Live tab, and ``frame`` for
-    each frame, in order."""
+    each frame, in order. One that works ahead between two frames has a
+    method ``after`` for that."""
 
     def __init__(self, config: Configuration, song: str):
         from scripts.benchmark_universes import Rig
@@ -436,6 +437,8 @@ def play(engine, case: Case, config) -> dict:
             engine.live(**case.live[number](config))
         for frames, frame in zip(kept, engine.frame(position, now)):
             frames.append(frame if case.node or frames is kept[1] else {})
+        if hasattr(engine, "after"):
+            engine.after()
     result = {}
     for name, frames in zip(("node", "viewer"), kept):
         universes = sorted(set().union(*frames))
