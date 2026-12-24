@@ -10,18 +10,20 @@ import os
 import pytest
 
 from tests.e2e.conftest import open_main_window
-from tests.e2e.twin import Twin, differences
+from tests.e2e.twin import AutoTwin, Twin, differences
 
 STEPS = int(os.environ.get("LM_TWIN_STEPS", 25))
 UNIVERSES = int(os.environ.get("LM_TWIN_UNIVERSES", 3))
 FIRST, _, LAST = os.environ.get("LM_TWIN_SEEDS", "1-3").partition("-")
+OVERLAPS = bool(os.environ.get("LM_TWIN_OVERLAPS"))
 ONLY = [n for n in os.environ.get("LM_TWIN_ONLY", "").split(",") if n]
 
 
-def light_of(engine, qapp, modals, monkeypatch, seed, **more):
+def light_of(engine, qapp, modals, monkeypatch, seed, kind=Twin, **more):
     with monkeypatch.context() as patch, \
             open_main_window(qapp, patch) as window:
-        twin = Twin(window, modals, engine, patch, UNIVERSES, seed, **more)
+        twin = kind(window, modals, engine, patch, UNIVERSES, seed,
+                    overlaps=OVERLAPS, **more)
         try:
             found = twin.run(STEPS)
             lights = twin.arbiter._engine
@@ -37,8 +39,17 @@ def light_of(engine, qapp, modals, monkeypatch, seed, **more):
 
 @pytest.mark.parametrize("seed", range(int(FIRST), int(LAST or FIRST) + 1))
 def test_the_same_light_after_every_edit(qapp, modals, monkeypatch, seed):
-    classic = light_of("classic", qapp, modals, monkeypatch, seed, only=ONLY)
-    table = light_of("table", qapp, modals, monkeypatch, seed, only=ONLY)
+    compare(qapp, modals, monkeypatch, seed)
+
+
+@pytest.mark.parametrize("seed", range(int(FIRST), int(LAST or FIRST) + 1))
+def test_the_same_light_in_auto(qapp, modals, monkeypatch, seed):
+    compare(qapp, modals, monkeypatch, seed, kind=AutoTwin)
+
+
+def compare(*args, **more):
+    classic = light_of("classic", *args, only=ONLY, **more)
+    table = light_of("table", *args, only=ONLY, **more)
     if os.environ.get("LM_TWIN_SHOW"):
         print("\n".join(said for said, _ in table))
     assert any(any(data) for _, frames in classic for f in frames

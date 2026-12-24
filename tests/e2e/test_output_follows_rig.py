@@ -150,6 +150,10 @@ def output_readout(window):
 
 @pytest.fixture
 def audio_input(monkeypatch):
+    fake_audio_input(monkeypatch)
+
+
+def fake_audio_input(monkeypatch):
     """An input device that opens, so START runs the real Auto engine."""
     from audio.ring_buffer import AudioRingBuffer
 

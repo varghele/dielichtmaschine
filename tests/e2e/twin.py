@@ -14,12 +14,14 @@ from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QSlider,
     QSpinBox)
 
+from audio.realtime_spectral import LiveFeatureFrame
 from config.models import (
     Fixture, PauseLook, Riff, RiffColourBlock, RiffDimmerBlock,
     RiffMovementBlock, SavedLook, Scene, Spot, StageElement)
 from demos.generate_large_rig import build_large_show
 from scripts.frame_referee_cases import CONTENT
 from tests.e2e.conftest import TAB_FIXTURES, TAB_SHOWS, TAB_STAGE, goto_tab
+from tests.e2e.test_output_follows_rig import fake_audio_input, start_auto
 from tests.e2e.test_timeline_editing import at, drag
 from utils.artnet.arbiter import OutputArbiter
 from utils.dmx_conflicts import lint_dmx_addresses
@@ -446,7 +448,11 @@ class Twin:
         return lamp.name, lamp.universe, lamp.address
 
     def do_same_address(self):
-        """Two lamps of a kind share one address, as many rigs do."""
+        """Two lamps of a kind share one address, as many rigs do. Heads that
+        do need not look the same: the old code takes the pose of the yoke
+        from one of them, also when a lane drives only the other."""
+        if not self.overlaps:
+            return
         tab, lamp = self._pick_lamp()
         others = [f for f in self.config.fixtures if f is not lamp
                   and f.model == lamp.model
@@ -697,17 +703,81 @@ class Twin:
 
     # -- both ----------------------------------------------------------------
 
+    def start(self):
+        self.tab.play_btn.click()
+
     def run(self, steps):
         """[(what was done, frames)]"""
         found = []
         self.between = []
-        self.tab.play_btn.click()
+        self.start()
         found.append(("play", self.frames(3)))
         for _ in range(steps):
             self.between = []
             said = self.step()
             found.append((said, self.between + self.frames(2)))
         return found
+
+
+class AutoTwin(Twin):
+    """Auto plays instead of the song."""
+
+    #: Of the others, what has a meaning here.
+    SHARED = ("move_lamp", "turn_lamp", "stage_size", "patch", "mode",
+              "rename_lamp", "remove_lamp", "membership", "delete_group",
+              "group_order", "matrix", "universe", "same_address", "live_touch",
+              "live_level", "live_blackout", "live_release", "let_it_run",
+              "move_mark", "mark_names")
+
+    def __init__(self, window, modals, engine, monkeypatch, *args, **more):
+        super().__init__(window, modals, engine, monkeypatch, *args, **more)
+        fake_audio_input(monkeypatch)
+        monkeypatch.setattr("auto.engine.time",
+                            SimpleNamespace(monotonic=lambda: self.now))
+        self.auto = window.auto_tab
+
+    def actions(self):
+        return {name: action for name, action in super().actions().items()
+                if name in self.SHARED or name.startswith("auto")}
+
+    def start(self):
+        assert start_auto(self.window)
+
+    def do_auto_listen(self):
+        for _ in range(20):
+            values = [self.choose.random() for _ in range(7)]
+            self.auto._on_feature_frame(LiveFeatureFrame(
+                self.now, *values, centroid_hz=self.choose.uniform(60, 6000)))
+
+    def do_auto_bar(self):
+        self.now += self.choose.uniform(0.5, 5.0)
+
+    def do_auto_fill(self):
+        self.auto._on_fill_now()
+
+    def do_auto_controls(self):
+        what = self.choose.randrange(6)
+        value = self.choose.random()
+        if what == 0:
+            self.auto._bpm_spinbox.setValue(round(80 + 80 * value))
+        elif what == 1:
+            self.auto._on_color_changed(*(
+                self.choose.randrange(256) for _ in range(3)))
+        elif what == 2:
+            self.auto._on_color_changed(0, 0, 0)
+        elif what == 3:
+            self.auto._energy_fader.set_value(value)
+        elif what == 4:
+            self.auto._engine.set_group_submaster(
+                self.choose.choice(list(self.config.groups)), value)
+        else:
+            self.auto._speed_slider.setValue(self.choose.randint(20, 400))
+        return what, value
+
+    def do_auto_restart(self):
+        self.auto._stop_btn.click()
+        self.between += self.frames(1)
+        assert start_auto(self.window)
 
 
 def differences(one, other, allowed=1):
