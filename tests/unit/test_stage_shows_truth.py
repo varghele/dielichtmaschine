@@ -29,8 +29,10 @@ def _config():
 
 @pytest.fixture
 def make_tab(qapp):
+    from gui.fonts import register_brand_fonts
     from gui.tabs.stage_tab import StageTab
     from gui.theme_manager import ThemeManager
+    register_brand_fonts()      # widths are measured: not in a system font
     ThemeManager().apply(qapp, "dark")
     for key in ("stage/section", "stage/right_splitter"):
         app_settings().remove(key)
