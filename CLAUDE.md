@@ -114,7 +114,9 @@ hardware tests. **MIDI control of the Live tab is built** on branch
 on the user's APC mini mk2. **In progress: matrix effects (v1.6b)** on
 branch `v1.6b-matrix-effects` (from the MIDI branch), all six stages
 built, decisions in `docs/matrix-plan.md`; texts and pictures on the Live tab
-wait for a decision. v1.6 stage
+wait for a decision. **In progress: many universes** on branch
+`many-universes` (from the matrix branch; `docs/profiling-plan.md`, target 20
+universes at 44 Hz on an i3 NUC). v1.6 stage
 refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.

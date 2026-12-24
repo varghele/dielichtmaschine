@@ -42,6 +42,20 @@ channel counts are read live from the `.qxf` files, so DMX addressing and
 `available_modes` stay correct automatically. The generator auto-rolls to a new
 universe at the 512-channel boundary.
 
+## Large rigs for measuring
+
+[`generate_large_rig.py`](generate_large_rig.py) makes a rig and a busy show of
+any size out of the same fixtures, every universe full. It is not kept in the
+repo and only addresses 127.x:
+
+```sh
+python -m demos.generate_large_rig 20 --out /some/folder/big.lms
+```
+
+`scripts/benchmark_universes.py` and `scripts/benchmark_window.py` measure with
+it; the results and the plan are in
+[`docs/profiling-plan.md`](../docs/profiling-plan.md).
+
 ---
 
 # Demo shows
