@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
-from utils.fixture_library import pixel_layout
+from utils.fixture_library import pixel_layout, stands
 
 
 QLC_NS = {'': 'http://www.qlcplus.org/FixtureDefinition'}
@@ -309,8 +309,8 @@ def detect_capabilities(
     mode_channels = _parse_mode_channels(mode_elem, channel_defs)
 
     # 4. Physical: fixture-level + mode-level merge (mode wins)
-    body_dims_m, layout, beam, focus_type, pan_max, tilt_max, power_w, lumens_qxf = \
-        _parse_physical(qxf_root, mode_elem)
+    body_dims_m, layout, beam, focus_type, pan_max, tilt_max, power_w, lumens_qxf, \
+        from_bottom = _parse_physical(qxf_root, mode_elem)
 
     # 5. Parse <Head> blocks and build the emitter first. Channels claimed by
     #    cells/heads belong to those scopes — they must be excluded from
@@ -322,6 +322,9 @@ def detect_capabilities(
         mode_channels=mode_channels,
         layout=layout,
     )
+    if from_bottom and isinstance(emitter, CellArray) \
+            and emitter.height == len(emitter.cells):
+        emitter.cells.reverse()     # they are listed from the top
     claimed = _claimed_channels(emitter)
     chassis_channels = [mc for mc in mode_channels if mc.index not in claimed]
 
@@ -486,7 +489,7 @@ def _parse_physical(
     """Merge fixture-level + mode-level ``<Physical>`` (mode wins per-field).
 
     Returns (body_dims_m, layout, beam, focus_type, pan_max, tilt_max,
-    power_w, lumens_from_qxf).
+    power_w, lumens_from_qxf, from_bottom).
     """
     body_dims_m = (0.3, 0.3, 0.2)
     layout = (1, 1)
@@ -538,8 +541,10 @@ def _parse_physical(
         if bulb is not None:
             lumens_qxf = _as_float(bulb.get('Lumens'), lumens_qxf)
 
+    from_bottom = stands(layout, *body_dims_m[:2])
     layout = pixel_layout(layout, *body_dims_m[:2])
-    return body_dims_m, layout, beam, focus_type, pan_max, tilt_max, power_w, lumens_qxf
+    return (body_dims_m, layout, beam, focus_type, pan_max, tilt_max,
+            power_w, lumens_qxf, from_bottom)
 
 
 # ---------------------------------------------------------------------------

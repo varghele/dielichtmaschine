@@ -181,6 +181,8 @@ def fixture_cells(definition: Optional[FixtureDefinition],
         cols, rows = (across, up) if matches else (len(cells), 1)
         placed = (cols, rows, tuple(
             (i % cols, i // cols) for i in range(len(cells))))
+        if matches and definition.from_bottom:
+            placed = (cols, rows, placed[2][::-1])
     cols, rows, places = placed
     width, height = _size_m(definition)
     return CellLayout(cols, rows, places, tuple(cells),

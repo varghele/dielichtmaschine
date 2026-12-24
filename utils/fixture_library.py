@@ -132,6 +132,7 @@ class FixtureDefinition:
     channels: List[ChannelDef] = field(default_factory=list)
     modes: List[ModeDef] = field(default_factory=list)
     root: Optional[ET.Element] = None
+    from_bottom: bool = False     # the pixels of a bar that stands (stands)
     source: str = 'qxf'           # 'qxf' | 'gdtf'
     gdtf_fixture_type_id: Optional[str] = None  # GDTF FixtureTypeID GUID
     gdtf: Optional['GdtfData'] = None
@@ -236,17 +237,22 @@ def parse_fixture_file(path: str) -> FixtureDefinition:
     return definition_from_qxf_root(ET.parse(path).getroot(), path)
 
 
+def stands(layout: Tuple[int, int], width: float, height: float) -> bool:
+    """Whether ``pixel_layout`` stands this ``<Layout>`` up. The first pixel
+    of such a bar is at the bottom, where the cable goes in (the user's own
+    bars, 2026-12-24, from memory); a roll of 180 degrees turns it round."""
+    columns, rows = layout
+    return rows == 1 and columns > 1 and height > 3 * width > 0
+
+
 def pixel_layout(layout: Tuple[int, int], width: float,
                  height: float) -> Tuple[int, int]:
     """The (columns, rows) of ``<Layout>``, stood up where the body says so.
 
     Definitions of upright bars often list their pixels in one line across
     (``10 x 1``) on a body of 5 x 100 cm. One line lies along the longer side
-    of its body, with the first pixel at the top."""
-    columns, rows = layout
-    if rows == 1 and columns > 1 and height > 3 * width > 0:
-        return rows, columns
-    return layout
+    of its body."""
+    return layout[::-1] if stands(layout, width, height) else layout
 
 
 def definition_from_qxf_root(root: ET.Element, path: str) -> FixtureDefinition:
@@ -304,7 +310,7 @@ def definition_from_qxf_root(root: ET.Element, path: str) -> FixtureDefinition:
         ]
         modes.append(ModeDef(name=mode.get('Name'), channels=refs, heads=heads))
 
-    layout = (1, 1)
+    layout, from_bottom = (1, 1), False
     pan_max = tilt_max = 0.0
     physical = _find(root, './/Physical')
     if physical is not None:
@@ -315,9 +321,10 @@ def definition_from_qxf_root(root: ET.Element, path: str) -> FixtureDefinition:
         size_el = _find(physical, 'Dimensions')
         if size_el is not None:
             try:
-                layout = pixel_layout(layout,
-                                      float(size_el.get('Width') or 0),
-                                      float(size_el.get('Height') or 0))
+                size = (float(size_el.get('Width') or 0),
+                        float(size_el.get('Height') or 0))
+                from_bottom = stands(layout, *size)
+                layout = pixel_layout(layout, *size)
             except ValueError:
                 pass
         focus_el = _find(physical, 'Focus')
@@ -340,6 +347,7 @@ def definition_from_qxf_root(root: ET.Element, path: str) -> FixtureDefinition:
         channels=channels,
         modes=modes,
         root=root,
+        from_bottom=from_bottom,
     )
 
 

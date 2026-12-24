@@ -51,7 +51,7 @@ class TestCells:
     def test_repeated_colours_are_pixels(self):
         layout = self.cells(*BAR)
         assert (layout.cols, layout.rows) == (1, 10)     # a body of 5 x 100 cm
-        assert layout.places[0] == (0, 0)
+        assert layout.places[0] == (0, 9)       # the first at the bottom
         assert sorted(layout.channels[0]) == [0, 1, 2, 3]
         assert sorted(layout.channels[9]) == [36, 37, 38, 39]
 
@@ -190,16 +190,21 @@ class TestRows:
 
 class TestPixelsInTheGrid:
     def test_bars_side_by_side(self):
-        """The bar stands: a wall of them, the first pixel on top."""
+        """The bar stands: a wall of them, the first pixel at the bottom."""
         grid = _grid(*(_fixture(f"b{n}", n, kind=BAR, mounting="wall_back",
                                 angles=(180.0, 0.0, 0.0)) for n in range(3)))
         assert (grid.rows, grid.cols) == (10, 3)
         assert [(c.row, c.col) for c in grid.cells] == [
-            (row, col) for col in range(3) for row in range(10)]
+            (row, col) for col in range(3) for row in range(9, -1, -1)]
+
+    def test_a_roll_turns_a_standing_bar_round(self):
+        grid = _grid(_fixture("b", kind=BAR, mounting="wall_back",
+                              angles=(180.0, 0.0, 180.0)))
+        assert [c.row for c in grid.cells] == list(range(10))
 
     @pytest.mark.parametrize("angles", [
-        (0.0, 90.0, 90.0),      # hanging, on its side
-        (180.0, 0.0, -90.0)])   # on the back wall
+        (0.0, 90.0, -90.0),     # hanging, on its side
+        (180.0, 0.0, 90.0)])    # on the back wall
     def test_standing_bars_on_their_side(self, angles):
         grid = _grid(*(_fixture(name, x, kind=BAR, angles=angles)
                        for name, x in (("l", -1), ("r", 1))))

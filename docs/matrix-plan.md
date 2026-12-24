@@ -201,7 +201,8 @@ Each stage is usable alone and ships with its tests.
    Done after the stage: the own LED BAR stands (the user, 2026-12-24). One
    line of pixels lies along the longer side of its body
    (`utils/fixture_library.pixel_layout`), for the grid and the 3D view alike,
-   first pixel on top. The 3D view draws all lamps of a 5x5 panel.
+   first pixel at the bottom (`stands`; the user, from memory: to be checked on
+   the real bars, a roll of 180 degrees turns them round). The 3D view draws all lamps of a 5x5 panel.
    Tests: `tests/unit/test_content_looks.py`, `tests/visual/test_text_in_3d.py`,
    and in the real QLC+ 4 and 5 `tests/desk/test_qlcplus_playback.py`.
 

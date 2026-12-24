@@ -39,7 +39,7 @@ class Lane:
                     f.available_modes[0].channels for f in self.fixtures),
                 manufacturer=make, model=model, name=f"F{i}", groups=["G"],
                 current_mode=mode, type=ftype, x=x, y=y, z=4.0,
-                pitch=90.0, roll=90.0 if kind is BAR else 0.0, orientation_uses_group_default=False,
+                pitch=90.0, roll=-90.0 if kind is BAR else 0.0, orientation_uses_group_default=False,
                 z_uses_group_default=False,
                 available_modes=[FixtureMode(name=mode, channels=channels)]))
         self.config = Configuration(

@@ -189,7 +189,8 @@ def test_varghele_led_bar_infers_cells_by_name():
     assert len(caps.emitter.cells) == 10
 
     # Verify each cell has its RGBW channels in mode-local index order
-    for cell_idx, cell in enumerate(caps.emitter.cells):
+    # Cells are listed from the top, the first pixel is at the bottom.
+    for cell_idx, cell in enumerate(reversed(caps.emitter.cells)):
         base = cell_idx * 4
         assert cell.red_channel == base
         assert cell.green_channel == base + 1

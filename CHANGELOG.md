@@ -186,8 +186,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Bars that stand are drawn and played standing.** Where a definition lists
   its pixels in one line across but the body is much higher than wide
   (Varghele LED BAR, Chauvet Freedom Stick, Equinox Quad Pix Batten), the
-  pixels now run from top to bottom, in the matrix grid and in the 3D view,
-  which squeezed them side by side before. A 5x5 panel shows all its 25 lamps
+  pixels now stand on top of each other, the first one at the bottom, in the
+  matrix grid and in the 3D view, which squeezed them side by side before. If
+  yours count from the top, give them a roll of 180 degrees. A 5x5 panel shows all its 25 lamps
   in the 3D view instead of one line of five, and the first row of a panel is
   the top one there too. Exports are unchanged.
 - **Matrix looks on the Live tab.** Rain and sparkle repeat after four bars,
