@@ -341,6 +341,12 @@ detail.)
   `visualizer/renderer/fixtures.py`. `QLC_GDTF_MESHES=0` disables GDTF
   meshes. `RenderEngine` replays its last state on every
   `initializeGL`.
+- Views get their lamps from `visualizer/lamp_drawing.create_fixture_manager`:
+  one by one, or equal lamps together (`renderer/batched_fixtures.py`, off by
+  default, Settings > "Faster 3D view (trial)" or `LAMP_DRAWING=batched`). A
+  change to the picture in `composable_fixtures.py`, `emitters.py`,
+  `chassis.py`, `components.py` or `floor_projection.py` belongs in both;
+  `tests/visual/test_batched_fixtures.py` compares them.
 
 ### Gig kit (machine-local, never committed)
 

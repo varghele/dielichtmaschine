@@ -326,6 +326,13 @@ structure. How long that takes is under "How we work on it".
   a second while a large rig plays.
 - **Size L for instancing, S for fewer pictures. Risk medium** (the picture
   has to stay the same, golden screenshots).
+- **Built 2026-12-24, off by default:** `visualizer/renderer/batched_fixtures.py`,
+  switched with Settings > "Faster 3D view (trial)" or `LAMP_DRAWING=batched`
+  (`single` for today's way; the variable goes before the setting). A lamp type
+  it cannot draw, an error in it or an error of the card gives those lamps
+  today's drawing and a line in the log. Check both ways with
+  `python scripts/compare_lamp_drawing.py pictures` (or `speed`). Before it
+  becomes the default: a look on a real screen, a run on Windows and on the NUC.
 
 ### 10. Memory
 
