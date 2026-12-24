@@ -141,7 +141,7 @@ class TableEngine:
         with self._lock:
             self._rig = self._args = self._table = self._next = None
             self._number += 1
-            self.error = None
+            self.error = self._late_error = None
 
     def stage_changed(self) -> None:
         with self._lock:
@@ -178,9 +178,12 @@ class TableEngine:
             with self._lock:
                 if number != self._number:
                     continue            # it changed again
-                if failure is not None:
-                    self._table = None  # that one has the old addresses
+                if failure is not None and self._table is None:
                     self._failed(failure)
+                elif failure is not None:
+                    # The old table has the old addresses. It ends with the
+                    # next frame: its layers take back what they left to it.
+                    self._late_error = failure
                 self._next = table
                 self._builder = None
                 self._built.notify_all()

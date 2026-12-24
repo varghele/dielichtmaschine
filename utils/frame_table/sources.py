@@ -100,8 +100,9 @@ class Source:
     def hand_over(self) -> None:
         """Leave it with the layer."""
 
-    def take_over(self) -> None:
-        """Go on from there."""
+    def take_over(self, before=None) -> None:
+        """Go on from there. ``before``: the source of the same layer in the
+        table that made the last frame."""
 
     def give_back(self) -> None:
         """Its own ``render`` makes the next frame."""
@@ -195,7 +196,7 @@ class _Lanes(Source):
     def hand_over(self) -> None:
         self.limit.hand_over(self.manager)
 
-    def take_over(self) -> None:
+    def take_over(self, before=None) -> None:
         self.limit.take_over(self.manager)
 
     def _bpm_at(self, at):
@@ -227,6 +228,14 @@ class _Lanes(Source):
         row = program.reference_row
         poses, known = moving
         return Layer(values, claims, poses[row], (row >= 0) & known[row])
+
+
+def same_patch(maps, others) -> bool:
+    """Whether both have the same lamps on the same channels."""
+    return [*maps] == [*others] and all(
+        a.fixture is b.fixture and a.universe == b.universe
+        and a.base_address == b.base_address and a.mode_name == b.mode_name
+        for a, b in zip(maps.values(), others.values()))
 
 
 class TimelineSource(_Lanes):
@@ -280,13 +289,30 @@ class TimelineSource(_Lanes):
             for lane in lanes:
                 self.blocks_changed(lane)
 
+    def take_over(self, before=None) -> None:
+        """A paused song keeps its light, also after edits."""
+        super().take_over(before)
+        if before is not None and before.rig.universes == self.rig.universes \
+                and same_patch(before.rig.maps, self.rig.maps):
+            self._held, self._held_for = before._held, before._held_for
+
     def give_back(self) -> None:
         super().give_back()
         player = self.of
         with player._render_lock:
-            if player._state == "paused":
-                # Its own render only repeats the last frame it made.
+            if player._state != "paused":
+                return
+            # Its own render only repeats the last frame it made.
+            held = self._held
+            if held is None or self._held_for is not player._last_frames:
                 player._last_frames = player._render_frames()
+                return
+            values, claims = (self.rig.universes_of(part.astype(np.uint8))
+                              for part in (held.values, held.claims))
+            player._last_frames = {u: (values[u], claims[u]) for u in values}
+            player._last_pan_refs = {} if held.poses is None else {
+                name: tuple(held.poses[n].tolist())
+                for n, name in enumerate(self.rig.maps) if held.known[n]}
 
     def _look_at_stage(self) -> None:
         spots = {name: (s.x, s.y, s.z)
@@ -363,7 +389,7 @@ class TimelineSource(_Lanes):
                 # A new list of frames: it holds another moment.
                 if self._held is None \
                         or self._held_for is not player._last_frames:
-                    self._held = self._at(player.current_time)
+                    self._held = self._paused()
                     self._held_for = player._last_frames
                 return self._held
             if player._position_callback:
@@ -374,6 +400,16 @@ class TimelineSource(_Lanes):
             self._held = self._at(player.current_time)
             self._held_for = player._last_frames
             return self._held
+
+    def _paused(self) -> Layer:
+        """What the player made itself for this moment, unless that was for
+        lamps this table does not know."""
+        player, frames = self.of, self.of._last_frames
+        if frames and same_patch(player.dmx_manager.fixture_maps,
+                                 self.rig.maps) \
+                and set(frames) <= set(self.rig.universes):
+            return self._as_arrays(frames, player._last_pan_refs)
+        return self._at(player.current_time)
 
     def _at(self, at) -> Layer:
         with TIMELINE_EDIT_LOCK.reading():

@@ -32,6 +32,7 @@ dialog's own accept()/write-back logic still runs.
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 
 import pytest
 
@@ -380,8 +381,8 @@ def _e2e_theme(qapp):
     ThemeManager().apply(qapp, "dark")
 
 
-@pytest.fixture
-def main_window(qapp, monkeypatch):
+@contextmanager
+def open_main_window(qapp, monkeypatch):
     """The real MainWindow, headless. Yields the window; cleans up hard.
 
     MainWindow.__init__ takes no config, so tests mutate ``window.config``
@@ -427,6 +428,12 @@ def main_window(qapp, monkeypatch):
         # ThemeManager.apply() repolishes half-dead widgets (native crash).
         QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
         QApplication.processEvents()
+
+
+@pytest.fixture
+def main_window(qapp, monkeypatch):
+    with open_main_window(qapp, monkeypatch) as window:
+        yield window
 
 
 # Tab indices, from MainWindow._on_tab_changed / Ui_MainWindow.addTab order.

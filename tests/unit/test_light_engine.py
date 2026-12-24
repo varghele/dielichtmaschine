@@ -162,6 +162,65 @@ class TestAfterAnError:
         assert any(before[1])
 
 
+class TestAPausedSongKeepsItsLight:
+    """It holds what it showed when it was paused, also after edits. Its
+    lanes are muted here meanwhile: calculated again, it would be dark."""
+
+    @pytest.fixture
+    def rigs(self, make):
+        rigs = make(scene="timeline"), make("classic", scene="timeline")
+        for rig in rigs:
+            tick(rig, 0.0)
+            rig.player.pause_playback()
+            tick(rig, 0.1)
+        return rigs
+
+    @staticmethod
+    def mute(rigs):
+        for rig in rigs:
+            for lane in rig.player.light_lanes:
+                lane.muted = True
+
+    @staticmethod
+    def same(rigs):
+        for at in (0.2, 0.3, 0.4):
+            table, classic = (tick(rig, at) for rig in rigs)
+            assert any(map(any, classic.values()))
+            assert close(table, classic)
+
+    def test_with_a_new_table(self, rigs):
+        self.mute(rigs)
+        rigs[0].arbiter._engine.rebuild()
+        self.same(rigs)
+
+    def test_with_a_new_patch_just_before(self, rigs):
+        for rig in rigs:
+            rig.config.fixtures[0].address += 1
+            remap(rig)
+        self.mute(rigs)
+        self.same(rigs)
+
+    def test_with_other_maps_of_the_same_patch(self, rigs):
+        for rig in rigs:
+            manager = DMXManager(rig.config, rig.player.fixture_definitions)
+            rig.config.groups["More"] = FixtureGroup("More", [])
+            rig.arbiter.set_fixture_maps(manager.fixture_maps, rig.config)
+        self.mute(rigs)
+        self.same(rigs)
+
+    def test_after_an_error(self, rigs, monkeypatch):
+        self.mute(rigs)
+        monkeypatch.setattr(FrameTable, "frame", broken)
+        self.same(rigs)
+
+    def test_when_no_new_table_can_be_made(self, rigs, monkeypatch, warned):
+        self.mute(rigs)
+        monkeypatch.setattr(FrameTable, "__init__", broken)
+        rigs[0].arbiter._engine.rebuild()
+        self.same(rigs)
+        assert table_of(rigs[0]) is None and len(warned()) == 1
+
+
 def test_an_arbiter_without_a_project_is_no_error(warned):
     arbiter = OutputArbiter(sender=object())
     arbiter.set_fixture_maps({})

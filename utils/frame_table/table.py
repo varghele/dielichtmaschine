@@ -53,11 +53,13 @@ class FrameTable:
 
     def follow(self, before=None) -> None:
         """Go on where ``before`` stopped (None: the layers' own render)."""
+        known = {}
         if before is not None:
             for source in before._all_sources():
                 source.hand_over()
+                known[id(source.of)] = source
         for source in self._all_sources():
-            source.take_over()
+            source.take_over(known.get(id(source.of)))
 
     def give_back(self) -> None:
         """The layers' own render makes the next frame."""
