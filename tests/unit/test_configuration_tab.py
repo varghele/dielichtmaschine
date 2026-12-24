@@ -501,7 +501,7 @@ class TestReferenceChrome:
                 tab._on_card_clicked(uid)
                 tab._on_param_edited("ip", "10.0.0.1")
             assert "BROADCAST" not in tab.status_line.text()
-            assert tab.status_line.toolTip() == ""
+            assert "Target IP" not in tab.status_line.toolTip()
         finally:
             tab.deleteLater()
 

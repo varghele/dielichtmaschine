@@ -556,12 +556,12 @@ class ConfigurationTab(BaseTab):
 
     def _build_status_strip(self) -> QtWidgets.QWidget:
         """Mono footer: universe count + how many have a destination."""
-        from gui.typography import MicroLabel
+        from gui.typography import StatusLabel
 
         strip = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(strip)
         row.setContentsMargins(0, 0, 0, 0)
-        self.status_line = MicroLabel("", point_size=8, tracking_em=0.1)
+        self.status_line = StatusLabel()
         row.addWidget(self.status_line)
         row.addStretch(1)
         return strip
@@ -589,11 +589,11 @@ class ConfigurationTab(BaseTab):
                 "{0} BROADCAST TO THE WHOLE NETWORK").format(
                     universe_list(broadcast))
         self.status_line.setText(text)
-        self.status_line.setToolTip(QCoreApplication.translate(
+        self.status_line.setToolTip(text + "\n\n" + QCoreApplication.translate(
             "ConfigurationTab",
             "The app sends a universe without an ArtNet Target IP to every "
             "device in the network. Enter the address of its node to send it "
-            "only there.") if broadcast else "")
+            "only there.") if broadcast else text)
 
     def connect_signals(self):
         self.add_universe_btn.clicked.connect(self._add_universe)

@@ -15,8 +15,9 @@ QFonts; the QSS template can hook the labels via their ``role``
 dynamic property (``display`` / ``micro``) for colors.
 """
 
-from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import QLabel
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFont, QPainter
+from PyQt6.QtWidgets import QLabel, QSizePolicy
 
 from gui.fonts import FONT_DISPLAY, FONT_MONO
 from gui.ui_metrics import TEXT_HEADLINE, TEXT_MICRO
@@ -77,3 +78,26 @@ class MicroLabel(_CapsLabel):
         self.setProperty("role", "micro")
         self.setFont(mono_font(point_size, weight, tracking_em))
         self.setText(text)
+
+
+class StatusLabel(MicroLabel):
+    """A status line that ends in "…" where the window ends, instead of
+    making the window as wide as its text. ``text()`` stays whole; put it
+    into the tooltip as well."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, point_size=8, tracking_em=0.1, parent=parent)
+        self.setMinimumWidth(1)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum,
+                           QSizePolicy.Policy.Preferred)
+
+    def paintEvent(self, event) -> None:  # noqa: N802 (Qt API)
+        if self.width() >= self.sizeHint().width():
+            super().paintEvent(event)
+            return
+        room = self.contentsRect()
+        cut = self.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, room.width())
+        self.style().drawItemText(
+            QPainter(self), room, int(self.alignment()), self.palette(),
+            self.isEnabled(), cut, self.foregroundRole())

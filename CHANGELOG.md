@@ -394,6 +394,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The window no longer grows with the rig.** With 20 universes and 59 groups
+  it could not be made smaller than 5104 x 3452. The groups on the Fixtures
+  tab, the SELECT tiles and the submasters on the Live tab now scroll (GRAND
+  stays where it is), and long status lines end in "…" with the whole text in
+  the tooltip.
 - **Moving heads that share one address aim right again.** Pan and tilt were
   converted for the real yoke once for each of them.
 - **QLC+ export with ten or more universes.** They were written in the order
