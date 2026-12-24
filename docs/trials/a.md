@@ -35,8 +35,8 @@ puts it back afterwards. This setting counts for the whole process.
   independent check found that such a crossfade stopped the engine: no light
   on the whole rig for as long as the overlap lasted, 88 of 1320 frames of
   `tests/fixtures/ramps_crossfade.lms`. The first version of this page, with
-  "198 of 200 right", did not know that. It is repaired, and both kinds of
-  tests now contain it:
+  "198 of 200 right", did not know that. It is repaired. The tests of this
+  trial now contain such crossfades, the referee still does not:
   - all 1320 frames of that project are right, and 88 frames of the large show
     with 20 universes and 60 crossfading movements;
   - 100 random shows and 100 shows in which up to three blocks of every kind
