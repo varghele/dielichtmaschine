@@ -113,9 +113,9 @@ hardware tests. **MIDI control of the Live tab is built** on branch
 `v1.9-midi-control` (from v1.7; `docs/midi-control-plan.md`), to be checked
 on the user's APC mini mk2. **In progress: matrix effects (v1.6b)** on
 branch `v1.6b-matrix-effects` (from the MIDI branch), all six stages
-built, decisions in `docs/matrix-plan.md`; texts and pictures on the Live tab
-wait for a decision. v1.6 stage
-refinement follows. The rig-blocked checks (bench pre-flight, INVERT DMX, the
+built, decisions in `docs/matrix-plan.md`. **In progress: v1.6 stage
+refinement** on branch `v1.6-stage-refinement` (from the matrix branch),
+stages 1 to 4 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
@@ -270,6 +270,9 @@ misreporting state, so a green suite does not mean a working surface.
   Text and pictures (`effects/content.py`) are looks with content, on the
   timeline only: `look_content` keeps what it built for a grid size and knows
   when a text repeats. The picture is inside the block, a PNG in base64.
+- A truss has its own height (`StageElement.z_height`, schema 4); the layer
+  only shows and hides, its height is for lamps put on it by hand. Symbols on
+  plan and plot turn only through `utils/orientation.plan_symbol_angle`.
 - Positions: ids are namespaced `preset:` / `preset:element:` /
   `mark:`. The Stage tab PLACES marks, the movement dialog PICKS one,
   the Live POSITION pool AIMS movers at one. Movement targets resolve
