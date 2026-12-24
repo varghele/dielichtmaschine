@@ -195,10 +195,10 @@ def inside(project: str, out: str, seconds: float, stacks: str,
             QTest.qWait(20)
         sampler.active = False
         took = time.perf_counter() - start
+        song = shows._get_current_position() - position
         if hasattr(window._output_arbiter, "tell"):
             QTest.qWait(150)
             collect()
-        song = shows._get_current_position() - position
         gaps = [1000 * (b - a) for a, b in zip(answers, answers[1:])]
         figures = {"phase": name, "tick": summary(remote or ticks),
                    "edit": summary(delays), "edits": len(delays),
@@ -355,7 +355,8 @@ def _spent():
 
 
 def measure(universes: int, mix: str, seconds: float, only=(),
-            stacks=None, switch_ms: float = 5.0) -> dict:
+            stacks=None, switch_ms: float = 5.0,
+            offscreen: bool = False) -> dict:
     """Runs the app in the sandbox. ``stacks``: a file for the samples of
     the window's thread."""
     from demos.generate_large_rig import SONG, build_large_show
@@ -372,15 +373,29 @@ def measure(universes: int, mix: str, seconds: float, only=(),
         config.save(project)
         out = os.path.join(folder, "result.json")
         before = _spent()
-        done = sandbox.run(
-            ["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24 +extension GLX",
-             sys.executable, "-W", "ignore",
-             os.path.abspath(__file__), "_inside", project, out,
-             str(seconds), os.path.abspath(stacks) if stacks else "",
-             str(switch_ms), *only],
-            os.path.join(folder, "home"), timeout=900,
-            QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1",
-            LD_LIBRARY_PATH=sandbox.TOOL_LIBRARIES)
+        command = [sys.executable, "-W", "ignore",
+                   os.path.abspath(__file__), "_inside", project, out,
+                   str(seconds), os.path.abspath(stacks) if stacks else "",
+                   str(switch_ms), *only]
+        home = os.path.join(folder, "home")
+        if offscreen:
+            # No sandbox where there is no bubblewrap: every address in the
+            # project is 127.x.
+            os.makedirs(home)
+            done = subprocess.run(
+                command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, timeout=900, cwd=REPO_ROOT, env={
+                    **os.environ, "HOME": home, "XDG_CONFIG_HOME": home,
+                    "XDG_DATA_HOME": home, "XDG_CACHE_HOME": home,
+                    "SDL_AUDIODRIVER": "dummy", "QT_QPA_PLATFORM": "offscreen",
+                    "LM_ARTNET_LOOPBACK_ONLY": "1"})
+        else:
+            done = sandbox.run(
+                ["xvfb-run", "-a", "-s",
+                 "-screen 0 1600x1000x24 +extension GLX", *command],
+                home, timeout=900, QT_QPA_PLATFORM="xcb",
+                LIBGL_ALWAYS_SOFTWARE="1",
+                LD_LIBRARY_PATH=sandbox.TOOL_LIBRARIES)
         if not os.path.exists(out):
             raise SystemExit(done.stdout[-4000:])
         total, busy, ours = (b - a for a, b in zip(before, _spent()))
@@ -439,9 +454,12 @@ def main(argv=None) -> int:
     parser.add_argument("--switch-ms", type=float, default=5.0,
                         help="how long a thread may keep Python to itself "
                              "(sys.setswitchinterval; Python has 5)")
+    parser.add_argument("--offscreen", action="store_true",
+                        help="without a virtual screen and a sandbox, so "
+                             "without a 3D picture (for the cluster)")
     parser.add_argument("--json")
     args = parser.parse_args(argv)
-    reason = sandbox.missing("xvfb-run")
+    reason = None if args.offscreen else sandbox.missing("xvfb-run")
     if reason:
         print(reason)
         return 1
@@ -450,7 +468,7 @@ def main(argv=None) -> int:
     for universes in args.universes:
         before = load()
         result = measure(universes, args.mix, args.seconds, args.only,
-                         args.stacks, args.switch_ms)
+                         args.stacks, args.switch_ms, args.offscreen)
         result.update(universes=universes, mix=args.mix, load=before)
         results.append(result)
         show(universes, result)
