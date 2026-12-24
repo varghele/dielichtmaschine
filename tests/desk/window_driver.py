@@ -41,15 +41,23 @@ class Node(threading.Thread):
 
 
 class Board:
-    """An APC mini mk2 made of virtual MIDI ports, where there is MIDI."""
+    """An APC mini mk2 made of virtual MIDI ports, where there is MIDI.
 
-    NAME = "APC mini mk2 APC mini mk2 Contr"
+    Every program sees the ports of all others, so the name carries the
+    process number and this window looks at no other board: drivers run side
+    by side under ``-n`` and would answer each other's keys."""
+
+    NAME = f"APC mini mk2 APC mini mk2 Contr {os.getpid()}"
 
     def __init__(self):
         self.lights = []
         self.out = None
         try:
             import rtmidi
+            from utils.midi.ports import RtMidiPorts
+            useful = RtMidiPorts._useful
+            RtMidiPorts._useful = staticmethod(
+                lambda names: [n for n in useful(names) if self.NAME in n])
             self.back = rtmidi.MidiIn(name=self.NAME)
             self.back.open_virtual_port(self.NAME)
             self.back.ignore_types(sysex=False)
