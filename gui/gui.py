@@ -4,7 +4,7 @@
 import logging
 import os
 import sys
-from PyQt6 import QtWidgets
+from PyQt6 import QtWidgets, sip
 from PyQt6.QtWidgets import QMainWindow, QFileDialog, QMessageBox
 from PyQt6.QtCore import QCoreApplication, QTimer, Qt
 from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
@@ -915,21 +915,41 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                           text_changed, step) -> QAction:
         action = QAction(prefix, self)
 
-        def set_text(step_text):
+        def refresh(*_):
+            # Away from the timeline the action names no step and stays
+            # on, so that the key can say why nothing happens. (A window
+            # that is taken down still changes its pages.)
+            if sip.isdeleted(self.undo_stack):
+                return
+            here = self._timeline_is_shown()
+            step_text = text() if here else ""
             action.setText(f"{prefix} {step_text}" if step_text else prefix)
+            action.setEnabled(can() or not here)
 
-        set_text(text())
-        action.setEnabled(can())
-        can_changed.connect(action.setEnabled)
-        text_changed.connect(set_text)
+        refresh()
+        for changed in (can_changed, text_changed,
+                        self.tabWidget.currentChanged,
+                        self.page_stack.currentChanged):
+            changed.connect(refresh)
         action.triggered.connect(lambda: self._step_history(step))
         return action
+
+    def _timeline_is_shown(self) -> bool:
+        shows_tab = getattr(self, "shows_tab", None)
+        return shows_tab is not None and shows_tab.isVisibleTo(self)
 
     def _step_history(self, step) -> None:
         """Undo or redo, unless the open song is locked. The stack only
         ever holds commands of the song open on the Shows tab (opening
-        another one clears it), and it stays as it is until the unlock."""
+        another one clears it), and it stays as it is until the unlock.
+        Elsewhere nothing happens: the step would be one nobody sees."""
         shows_tab = getattr(self, "shows_tab", None)
+        if not self._timeline_is_shown():
+            self.statusBar().showMessage(
+                QCoreApplication.translate(
+                    "MainWindow", "Undo and redo work on the Timeline tab "
+                    "only. Nothing was changed."), 6000)
+            return
         if shows_tab is not None and shows_tab.is_current_song_locked():
             self.statusBar().showMessage(
                 QCoreApplication.translate(

@@ -202,7 +202,9 @@ Check: `test_timeline_looks.py`, `test_content_looks.py`.
 | Invalid input | `state="invalid"` on a `QLineEdit`: orange border, the old value stays | `test_structure_tab.py`, the start time |
 | On or off of the engine | `status` or `state` property on the label, never a colour in code | `test_theme_lint.py` |
 
-A control that has nothing to act on is disabled, not silent.
+A control that has nothing to act on is disabled, not silent. Undo and Redo
+stay on away from the Timeline tab, so that the key can say why nothing
+happens (`test_timeline_undo_e2e.py`).
 Set a property on a widget that is already visible, and it needs
 `style().unpolish(w); style().polish(w)`.
 

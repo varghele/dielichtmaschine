@@ -10,7 +10,7 @@ import pytest
 from PyQt6.QtCore import QEvent
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from tests.e2e.conftest import TAB_SHOWS, TAB_STRUCTURE, goto_tab
+from tests.e2e.conftest import TAB_SHOWS, TAB_STAGE, TAB_STRUCTURE, goto_tab
 from tests.e2e.test_project_file_safety import project  # noqa: F401 (fixture)
 from tests.e2e.test_shows_tab_sync import (  # noqa: F401
     add_block, lane, lanes, songs)
@@ -208,9 +208,13 @@ class TestLockedSong:
             songs.statusBar().clearMessage()
             step(name)
             assert lanes() == (2, 2)
-            assert "locked" in songs.statusBar().currentMessage()
+            # Away from the timeline that comes first: no undo there.
+            assert {"shows": "locked", "structure": "Timeline tab"}[
+                lock_on] in songs.statusBar().currentMessage()
         lock_chip()
         assert not songs.config.songs["A"].locked
+        if lock_on == "structure":
+            return      # the way back loads the song again, without history
         step("redo")
         assert lanes() == (3, 3)
         step("undo")
@@ -224,6 +228,53 @@ class TestLockedSong:
         tab._load_show("B")
         assert songs.undo_stack.count() == 0
         assert len(songs.config.songs["A"].timeline_data.lanes) == 2
+
+
+class TestOnlyOnTheTimeline:
+    """Finding 11 of docs/stage-setup-plan.md: Ctrl+Z on another tab took
+    back a timeline edit that nobody saw. Now it says that it did nothing."""
+
+    @pytest.mark.parametrize("how", ["menu", "key"])
+    @pytest.mark.parametrize("place", ["stage", "home"])
+    def test_undo_and_redo_elsewhere(self, songs, tab, how,  # noqa: F811
+                                     place):
+        def step(name):
+            songs.statusBar().clearMessage()
+            if how == "menu":
+                getattr(songs, f"{name}_action").trigger()
+            else:
+                TestLockedSong._press(songs, name)
+            return songs.statusBar().currentMessage()
+
+        tab.add_lane_btn.click()
+        tab.add_lane_btn.click()
+        assert step("undo") == ""
+        count, index = len(tab.lane_widgets), songs.undo_stack.index()
+        if place == "stage":
+            goto_tab(songs, TAB_STAGE)
+        else:
+            songs.show_home()
+        for name in ("undo", "redo"):
+            action = getattr(songs, f"{name}_action")
+            assert action.text() == name.capitalize()   # names no step
+            assert "Timeline tab" in step(name)
+            assert songs.undo_stack.index() == index
+            assert len(tab.lane_widgets) == count
+
+        songs.show_pages()
+        goto_tab(songs, TAB_SHOWS)
+        assert songs.undo_action.text() == "Undo Add Lane"
+        assert step("undo") == ""
+        assert len(tab.lane_widgets) == count - 1
+
+    def test_the_key_answers_with_an_empty_history(
+            self, songs, tab):  # noqa: F811
+        assert not songs.undo_action.isEnabled()
+        goto_tab(songs, TAB_STAGE)
+        TestLockedSong._press(songs, "undo")
+        assert "Timeline tab" in songs.statusBar().currentMessage()
+        goto_tab(songs, TAB_SHOWS)
+        assert not songs.undo_action.isEnabled()
 
 
 class TestLaneOrder:

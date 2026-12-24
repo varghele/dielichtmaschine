@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 decided on 2026-12-24 and being built, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stage 1 built on 2026-12-24, stages 2 to 4 decided and being built, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -86,6 +86,8 @@ Worst first: 1 to 18 are high, 19 to 46 medium, 47 to 56 low. Size: S small, M m
 
 ### 1. Deleting a truss after rotating or shortening it crashes the app
 
+**Done in stage 1 (2026-12-24).**
+
 High, size S, stage 1. From: truss-1.
 
 - **Steps:** Truss of 8 m. Right-click, rotate by 45 degrees (or shorten to 3 m), then Delete element. The app dies at once or a moment later. Unsaved work is lost. Lengthening, or deleting an unchanged truss, is safe.
@@ -93,6 +95,8 @@ High, size S, stage 1. From: truss-1.
 - **Fix:** Call `prepareGeometryChange()` before every change of rotation, size or label, in one setter. The checker tried this for the rotation and the crash was gone. Upright and turned bars follow the same pattern (`gui/stage_items.py:94`, `gui/tabs/stage_tab.py:2689`). That part is read from the code, no crash was seen. A small offscreen test did not show the crash, so the test must check the scene index or use the desk tests.
 
 ### 2. A mere click hangs a lamp on the truss above it, or takes it off
+
+**Done in stage 1 (2026-12-24).**
 
 High, size S, stage 1. From: setup-5, truss-2, layers-1.
 
@@ -102,6 +106,8 @@ High, size S, stage 1. From: setup-5, truss-2, layers-1.
 
 ### 3. Hidden and locked trusses still catch lamps
 
+**Done in stage 1 (2026-12-24).**
+
 High, size S, stage 1. From: layers-2, truss-15.
 
 - **Steps:** Hide the layer Truss 1. Drag a lamp to where the truss is. The lamp docks to the invisible truss and vanishes from the plan. With Ground as the active layer, a click on a Ground lamp under the dimmed truss also moves it to the truss and locks it.
@@ -109,6 +115,8 @@ High, size S, stage 1. From: layers-2, truss-15.
 - **Fix:** Skip hidden and dimmed trusses. Do it together with 2 and 20. Otherwise a lamp that is still docked to a skipped truss would be undocked by the drop.
 
 ### 4. Right-click changes the selected lamp, not the thing under the mouse
+
+**Done in stage 1 (2026-12-24).**
 
 High, size S, stage 1. From: setup-18, truss-12, layers-13.
 
@@ -166,6 +174,8 @@ High, size S, stage 3. From: truss-9, setup-9, layers-7, truss-16, layers-8.
 
 ### 11. Nothing on the Stage tab can be undone
 
+**Partly done in stage 1 (2026-12-24):** Ctrl+Z outside the Timeline tab does nothing and says so.
+
 High, size L, stage 5. From: setup-3, truss-8, layers-3.
 
 - **Steps:** Move, rotate, dock or delete anything, press Ctrl+Z. Nothing comes back. Deleting on the Fixtures tab is the same. Worse: if the timeline has undo steps, Ctrl+Z on the Stage tab takes back a timeline edit that you do not see. The checker tried this with a stand-in step.
@@ -174,6 +184,8 @@ High, size L, stage 5. From: setup-3, truss-8, layers-3.
 
 ### 12. A click often hits the neighbour, and a truss with lamps cannot be grabbed
 
+**Done in stage 1 (2026-12-24).**
+
 High, size S, stage 1. From: setup-1, truss-3, layers-12.
 
 - **Steps:** Eight PARs 1 m apart. A click on the centre of PAR 1 picks PAR 2. With four lamps 2 m apart on an 8 m truss, no point of the truss can be hit. Dragging "the truss" pulls a lamp off.
@@ -181,6 +193,8 @@ High, size S, stage 1. From: setup-1, truss-3, layers-12.
 - **Fix:** Give lamps a `shape()` with the symbol only, following the angle of bars. Give elements a `shape()` with the rotated body plus a few pixels. This also repairs the wheel zoom over labels.
 
 ### 13. A truss or lamp jumps to the mouse when it is grabbed
+
+**Done in stage 1 (2026-12-24).**
 
 High, size S, stage 1. From: truss-4, setup-14.
 
@@ -238,6 +252,8 @@ Medium, size M, stage 7. From: truss-5, truss-6, plot-8.
 
 ### 20. A truss, its lamps and its layer drift apart
 
+**Partly done in stage 1 (2026-12-24):** another layer takes a lamp off its truss, in the menu and the panel.
+
 Medium, size M, stage 2. From: truss-17, layers-9, layers-17.
 
 - **Steps:** Set the layer of a truss to (none) or delete the layer. Truss Height then asks, takes a number and does nothing. A lamp dropped there gets no height. A docked lamp put on another layer keeps moving with the old truss.
@@ -246,6 +262,8 @@ Medium, size M, stage 2. From: truss-17, layers-9, layers-17.
 
 ### 21. Switching Snap to grid on moves all lamps
 
+**Done in stage 1 (2026-12-24).**
+
 Medium, size S, stage 1. From: setup-13, truss-22, layers-10 (part).
 
 - **Steps:** Untick and tick Snap to grid. Every lamp jumps to the next grid point, also locked ones and lamps on a slanted truss. No undo.
@@ -253,6 +271,8 @@ Medium, size S, stage 1. From: setup-13, truss-22, layers-10 (part).
 - **Fix:** The tick only affects the next drag. If wanted, a menu entry "Snap selection to grid" that leaves docked lamps out.
 
 ### 22. Locked lamps still react, and lamps above each other cannot be reached
+
+**Partly done in stage 1 (2026-12-24):** a locked lamp has no edit menu, and a right-click reaches the lamp below it.
 
 Medium, size M, stage 8. From: layers-10, layers-11.
 
@@ -584,6 +604,8 @@ Trusses in the 3D view stay in v1.12. They can use the bay count of stage 7.
 Each stage is one or more commits with tests. German texts come with every new text. An intended change of the look also changes `docs/design/GUIDE.md`.
 
 ### Stage 1: Safe clicks
+
+Built on 2026-12-24. The crash is a commit of its own that also fits v1.5.6. Tests: `test_stage_mouse.py`, `test_stage_elements.py`, `test_timeline_undo_e2e.py`, and `tests/desk/test_stage_window.py` with the mouse of a virtual screen. Settled on the way: Alt counts at the moment the lamp is let go, and also takes a hung lamp off; a right-click on the empty stage offers only Select All and Deselect All.
 
 - **Findings:** 1, 2, 3, 4, 12, 13, 21
 - **What:** What you touch is what changes, and nothing changes by a mere click. Also: Ctrl+Z no longer reaches into the timeline (part of 11), a locked lamp has no edit menu (part of 22), and another layer undocks a lamp (part of 20).

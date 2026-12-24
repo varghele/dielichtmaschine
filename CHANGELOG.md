@@ -379,6 +379,21 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **Deleting a truss no longer crashes the app** after it was rotated or
+  shortened.
+- **The mouse on the Stage plan changes only what you touch.** A mere click
+  no longer hangs a lamp on the truss above it or takes it off; that takes a
+  real drag, and with Alt held a lamp passes the truss. Hidden trusses catch no
+  lamps, and while a layer is active only its own trusses do. A click hits the
+  symbol under the mouse, not the neighbour's text, so a truss can be grabbed
+  between its lamps, and nothing jumps to the mouse when it is grabbed. The
+  right-click menu belongs to the thing under the mouse, whatever was selected
+  before; a lamp of a locked layer has none.
+- **Switching Snap to grid on moves nothing.** It counts from the next drag.
+- **A lamp put on another layer comes off its truss** instead of moving on with
+  it.
+- **Ctrl+Z away from the Timeline tab no longer takes back a timeline edit
+  nobody sees.** It does nothing and says so.
 - **The pinned row of the Live tab names the right song.** In SHOW mode it
   always named the first song of the project, now the one PLAY starts.
 - **Moving heads aim in the QLC+ export exactly where the app aims them.**

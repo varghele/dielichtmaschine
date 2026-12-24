@@ -4,7 +4,7 @@ from PyQt6 import QtWidgets, QtGui, QtCore
 from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
 from gui.group_palette import NO_GROUP_COLOR
-from gui.stage_items import FixtureItem, SpotItem
+from gui.stage_items import FixtureItem, SpotItem, StageElementItem
 from gui.theme_tokens import PAINTED
 from config.models import Spot, primary_group, primary_group_name
 
@@ -299,7 +299,6 @@ class StageView(QtWidgets.QGraphicsView):
         self.spot_counter = 1
 
         # Stage elements draw under fixtures (zValue -1 in the item)
-        from gui.stage_items import StageElementItem
         for element in getattr(self.config, 'stage_elements', []) or []:
             item = StageElementItem(element, self.pixels_per_meter)
             x_px, y_px = self.meters_to_pixels(element.x, element.y)
@@ -489,7 +488,6 @@ class StageView(QtWidgets.QGraphicsView):
         any), so a placed element is never born ghosted.
         """
         from config.models import StageLayer
-        from gui.stage_items import StageElementItem
         from utils.stage_element_catalog import is_truss, make_element
         element = make_element(kind, x=float(x_m), y=float(y_m))
         if not hasattr(self.config, 'stage_elements') or self.config.stage_elements is None:
@@ -581,11 +579,12 @@ class StageView(QtWidgets.QGraphicsView):
             (e for e in (getattr(self.config, 'stage_elements', []) or [])
              if e.element_id == element_id), None)
 
-    def _truss_item_at(self, scene_pos):
-        """The truss element item whose (rotated, padded) footprint
-        contains the scene position, or None."""
+    def _truss_items_at(self, scene_pos):
+        """The truss element items whose (rotated, padded) footprint
+        contains the scene position."""
         from utils.stage_element_catalog import is_truss
         pad_px = 0.3 * self.pixels_per_meter
+        found = []
         for item in self.stage_element_items:
             element = item.element
             if not is_truss(element.kind) or not element.element_id:
@@ -600,19 +599,28 @@ class StageView(QtWidgets.QGraphicsView):
             half_w = element.width * self.pixels_per_meter / 2 + pad_px
             half_d = element.depth * self.pixels_per_meter / 2 + pad_px
             if abs(lx) <= half_w and abs(ly) <= half_d:
-                return item
-        return None
+                found.append(item)
+        return found
 
-    def handle_fixture_drop(self, fixture_item):
-        """Dock/undock on drop: released over a truss -> dock to it
-        (join its layer, snap Z to the hang height, snap onto the truss
-        axis for straight trusses); released elsewhere while docked ->
-        undock (clear docking AND the truss's layer; position and Z
+    def handle_fixture_drop(self, fixture_item, pass_trusses=False):
+        """Dock/undock at the end of a drag: released over a truss -> dock
+        to it (join its layer, snap Z to the hang height, snap onto the
+        truss axis for straight trusses); released elsewhere while docked
+        -> undock (clear docking AND the truss's layer; position and Z
         stay). Manually assigned non-truss layers are never touched.
+
+        A hidden or locked truss catches nothing, so while a layer is
+        active only its own trusses do; a lamp that hangs on such a truss
+        and stays over it keeps hanging. ``pass_trusses`` (Alt) lets the
+        lamp pass all of them.
         """
-        from utils.stage_element_catalog import is_truss  # noqa: F401 (doc)
-        truss_item = self._truss_item_at(fixture_item.pos())
-        was_docked = getattr(fixture_item, 'docked_to', "")
+        trusses = ([] if pass_trusses
+                   else self._truss_items_at(fixture_item.pos()))
+        truss_item = next((item for item in trusses
+                           if item.isVisible() and not item.ghosted), None)
+        was_docked = fixture_item.docked_to
+        stays = any(item.element.element_id == was_docked
+                    for item in trusses)
 
         if truss_item is not None:
             element = truss_item.element
@@ -625,7 +633,7 @@ class StageView(QtWidgets.QGraphicsView):
             if element.kind == "truss-straight":
                 fixture_item.setPos(self._project_onto_truss(
                     truss_item, fixture_item.pos()))
-        elif was_docked:
+        elif was_docked and not stays:
             fixture_item.docked_to = ""
             truss = self.get_stage_element(was_docked)
             # Only clear the layer if it is still the truss's own layer
@@ -684,11 +692,15 @@ class StageView(QtWidgets.QGraphicsView):
 
         A layer is a Z-plane: assignment snaps the fixture's Z to the
         layer's height (as an explicit per-fixture value). Clearing the
-        assignment leaves Z untouched.
+        assignment leaves Z untouched. A docked fixture that gets another
+        layer than its truss no longer hangs on that truss.
         """
         layer = self.config.get_stage_layer(layer_name) if (self.config and layer_name) else None
         for fixture_item in self.get_selected_fixtures():
             fixture_item.layer = layer_name if layer is not None else ""
+            truss = self.get_stage_element(fixture_item.docked_to)
+            if truss is None or truss.layer != fixture_item.layer:
+                fixture_item.docked_to = ""
             if layer is not None:
                 fixture_item.z_height = layer.z_height
                 fixture_item.z_uses_group_default = False
@@ -697,10 +709,9 @@ class StageView(QtWidgets.QGraphicsView):
         self.apply_layer_visibility()
 
     def set_snap_to_grid(self, enabled):
-        """Enable or disable snap to grid"""
+        """Whether what is dragged or placed from now on goes to the
+        grid. Nothing moves by switching it."""
         self.snap_enabled = enabled
-        if enabled:
-            self.snap_all_fixtures_to_grid()
 
     def snap_to_grid_position(self, pos):
         """Convert a position to the nearest grid point if snapping is enabled"""
@@ -717,18 +728,6 @@ class StageView(QtWidgets.QGraphicsView):
         # Convert back to pixels
         x_px, y_px = self.meters_to_pixels(x_m, y_m)
         return QtCore.QPointF(x_px, y_px)
-
-    def snap_all_fixtures_to_grid(self):
-        """Snap all existing fixtures to the grid"""
-        if not self.snap_enabled:
-            return
-
-        for fixture in self.fixtures.values():
-            current_pos = fixture.pos()
-            snapped_pos = self.snap_to_grid_position(current_pos)
-            fixture.setPos(snapped_pos)
-
-        self.save_positions_to_config()
 
     def add_spot(self, x_m=0.0, y_m=0.0, z_m=0.0):
         """Add a new spot to the stage
@@ -1117,8 +1116,7 @@ class StageView(QtWidgets.QGraphicsView):
                         return
 
         elif event.button() == QtCore.Qt.MouseButton.RightButton:
-            # Show context menu
-            self._show_context_menu(event.pos())
+            # The menu comes with contextMenuEvent; the selection stays.
             event.accept()
             return
 
@@ -1189,38 +1187,43 @@ class StageView(QtWidgets.QGraphicsView):
         else:
             super().mouseReleaseEvent(event)
 
-    def _show_context_menu(self, pos):
-        """Show context menu for selected fixtures."""
-        # Get selected fixture items
-        selected_fixtures = [
-            item for item in self.scene.selectedItems()
-            if isinstance(item, FixtureItem)
-        ]
+    def contextMenuEvent(self, event):
+        """The menu of what is under the pointer, whatever was selected
+        before. One of several selected items keeps the selection, any
+        other is selected first. A locked item has no menu of its own:
+        what lies below it counts, or the empty stage. The menu key asks
+        for the selection."""
+        if event.reason() == event.Reason.Keyboard:
+            item = next(iter(self.get_selected_fixtures()), None)
+        else:
+            item = next((item for item in self.items(event.pos())
+                         if not getattr(item, "ghosted", False)), None)
+        if item is not None and not item.isSelected():
+            self.scene.clearSelection()
+            item.setSelected(True)
+        if isinstance(item, StageElementItem):
+            super().contextMenuEvent(event)     # its own menu
+        elif not isinstance(item, SpotItem):
+            self._show_context_menu(
+                event.globalPos(),
+                self.get_selected_fixtures() if item is not None else [])
+        event.accept()
 
-        if not selected_fixtures:
-            # Check if right-clicking on a fixture that's not selected
-            item_at_pos = self.itemAt(pos)
-            if isinstance(item_at_pos, FixtureItem):
-                # Select this fixture
-                self.scene.clearSelection()
-                item_at_pos.setSelected(True)
-                selected_fixtures = [item_at_pos]
-
-        if not selected_fixtures:
-            return  # No fixtures to show menu for
-
-        # Create context menu
+    def _show_context_menu(self, global_pos, selected_fixtures):
+        """The menu for the given fixtures, or without any that of the
+        empty stage."""
         menu = QtWidgets.QMenu(self)
 
         # Set Orientation action
-        orientation_action = menu.addAction(QCoreApplication.translate(
-            "StageView", "Set Orientation..."))
-        orientation_action.setEnabled(len(selected_fixtures) > 0)
+        orientation_action = None
+        if selected_fixtures:
+            orientation_action = menu.addAction(QCoreApplication.translate(
+                "StageView", "Set Orientation..."))
 
         # Assign to Layer submenu — only offered once layers exist.
         layer_actions = {}
         clear_layer_action = None
-        if self.config and self.config.stage_layers:
+        if selected_fixtures and self.config and self.config.stage_layers:
             layer_menu = menu.addMenu(QCoreApplication.translate(
                 "StageView", "Assign to Layer"))
             for layer in self.config.stage_layers:
@@ -1239,10 +1242,14 @@ class StageView(QtWidgets.QGraphicsView):
         # Deselect All action
         deselect_action = menu.addAction(QCoreApplication.translate(
             "StageView", "Deselect All"))
+        select_all_action.setEnabled(bool(self.fixtures))
+        deselect_action.setEnabled(bool(self.scene.selectedItems()))
 
         # Execute menu
-        action = menu.exec(self.mapToGlobal(pos))
+        action = menu.exec(global_pos)
 
+        if action is None:
+            return
         if action == orientation_action:
             # Emit signal to open orientation dialog
             self.set_orientation_requested.emit(selected_fixtures)

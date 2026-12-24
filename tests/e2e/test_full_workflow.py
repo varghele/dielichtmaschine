@@ -365,10 +365,14 @@ def _viewport_pos(view, item):
 
 
 def _right_click(view, item):
-    """Right-press on the view: StageView.mousePressEvent opens the fixture
-    context menu (QMenu.exec is patched to pick an action)."""
-    QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton,
+    """The press and the context menu event a right-click delivers
+    (QMenu.exec is patched to pick an action)."""
+    QTest.mousePress(view.viewport(), Qt.MouseButton.RightButton,
                      Qt.KeyboardModifier.NoModifier, _viewport_pos(view, item))
+    _item_context_menu(view, item)
+    QTest.mouseRelease(view.viewport(), Qt.MouseButton.RightButton,
+                       Qt.KeyboardModifier.NoModifier,
+                       _viewport_pos(view, item))
 
 
 def _item_context_menu(view, item):
@@ -1021,6 +1025,7 @@ class TestTimelineUndo:
             name="Undo Song",
             parts=[ShowPart(name="A", color="#888", signature="4/4",
                             bpm=120.0, num_bars=8, transition="cut")])
+        goto_tab(window, TAB_SHOWS)
         tab = window.shows_tab
         tab._populate_show_combo(select="Undo Song")
         tab._load_show("Undo Song")

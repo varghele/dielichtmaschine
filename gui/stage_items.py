@@ -1,6 +1,7 @@
-from PyQt6.QtWidgets import QGraphicsItem
+from PyQt6.QtWidgets import QApplication, QGraphicsItem
 from PyQt6.QtCore import QCoreApplication, Qt, QRectF, QPointF
-from PyQt6.QtGui import QPen, QBrush, QColor, QPainter, QFontMetrics
+from PyQt6.QtGui import (
+    QPen, QBrush, QColor, QPainter, QPainterPath, QFontMetrics, QTransform)
 from math import sin, cos, radians, atan2, sqrt
 
 from utils.fixture_capabilities import chassis_from_legacy_type
@@ -71,7 +72,52 @@ class _Geometry:
             setattr(item, self._slot, value)
 
 
-class FixtureItem(QGraphicsItem):
+def _outline(rect: QRectF, angle: float = 0.0) -> QPainterPath:
+    """The shape of an item: ``rect`` turned by ``angle`` degrees."""
+    path = QPainterPath()
+    path.addRect(rect)
+    return QTransform().rotate(angle).map(path)
+
+
+class _Draggable:
+    """Moving with the mouse, one way for lamps, elements and marks.
+
+    A press without the usual drag distance is a click and moves nothing.
+    From there on the item keeps the distance to the mouse it was grabbed
+    with, and with Snap to grid its centre goes from grid point to grid
+    point."""
+
+    _grab = QPointF()   # from the mouse to the centre, at the press
+    _dragging = False   # the drag distance is passed
+    _moved = False      # and the item has left its place since the press
+
+    def mousePressEvent(self, event):
+        super().mousePressEvent(event)
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._grab = self.pos() - event.scenePos()
+            self._dragging = self._moved = False
+
+    def _is_drag(self, event) -> bool:
+        if not self._dragging:
+            way = (event.screenPos()
+                   - event.buttonDownScreenPos(Qt.MouseButton.LeftButton))
+            self._dragging = (way.manhattanLength()
+                              >= QApplication.startDragDistance())
+        return self._dragging
+
+    def _drag(self, event) -> QPointF:
+        """Follow the mouse; returns the way the item went just now."""
+        if not self._is_drag(event):
+            return QPointF()
+        before = self.pos()
+        view = self.scene().views()[0]
+        self.setPos(view.snap_to_grid_position(event.scenePos() + self._grab))
+        way = self.pos() - before
+        self._moved = self._moved or not way.isNull()
+        return way
+
+
+class FixtureItem(_Draggable, QGraphicsItem):
     # Class-level toggle for orientation-axis overlay (controlled by
     # stage_tab.py's "Show orientation axes" checkbox). When True every
     # FixtureItem draws its XYZ axes on top of the fixture symbol.
@@ -137,7 +183,23 @@ class FixtureItem(QGraphicsItem):
             total_height = vertical_extent + self.text_height + 3  # +3 for padding
             return QRectF(-total_width / 2, -vertical_extent, total_width, total_height + vertical_extent)
 
-        return QRectF(-text_width / 2, -self.size / 2, text_width, self.size + self.text_height)
+        # The symbol turns inside paint(), its corners reach further then.
+        angle = radians(self._paint_rotation())
+        half = self.size / 2 * (abs(cos(angle)) + abs(sin(angle)))
+        bottom = max(half, self.size / 2 + self.text_height)
+        return QRectF(-text_width / 2, -half, text_width, half + bottom)
+
+    def _symbol_rect(self):
+        """The box of the symbol, before it is turned."""
+        half_w = half_h = self.size / 2
+        if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
+            half_w, half_h = self.size, self.size * 0.62
+        return QRectF(-half_w, -half_h, 2 * half_w, 2 * half_h)
+
+    def shape(self):
+        """What a click hits: the symbol, not the text below it. The text
+        is up to two metres wide and would cover the neighbours."""
+        return _outline(self._symbol_rect(), self._paint_rotation())
 
     def set_ghosted(self, ghosted: bool):
         """Ghost = barely visible + locked. Applied while another stage
@@ -161,40 +223,25 @@ class FixtureItem(QGraphicsItem):
             event.ignore()
             return
         if Qt.MouseButton.LeftButton & event.buttons():
-            # Get the view
-            view = self.scene().views()[0]
-
-            # Get the new position
-            new_pos = event.scenePos()
-
-            # If view has snapping enabled, snap to grid during movement
-            if hasattr(view, 'snap_enabled') and view.snap_enabled:
-                # Calculate the snapped position
-                snapped_pos = view.snap_to_grid_position(new_pos)
-                self.setPos(snapped_pos)
-            else:
-                self.setPos(new_pos)
-
-            # Update the configuration through the view
-            if hasattr(view, 'save_positions_to_config'):
-                view.save_positions_to_config()
-
+            if not self._drag(event).isNull():
+                self.scene().views()[0].save_positions_to_config()
             event.accept()
             return
 
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        """Drop = dock/undock check against truss elements (the view
-        owns the rules; see StageView.handle_fixture_drop)."""
+        """The end of a drag = dock/undock check against truss elements
+        (the view owns the rules; see StageView.handle_fixture_drop). A
+        mere click neither docks nor undocks."""
         super().mouseReleaseEvent(event)
-        if self.ghosted:
+        if (self.ghosted or not self._moved
+                or event.button() != Qt.MouseButton.LeftButton):
             return
-        scene = self.scene()
-        if scene is not None:
-            views = scene.views()
-            if views and hasattr(views[0], 'handle_fixture_drop'):
-                views[0].handle_fixture_drop(self)
+        self._moved = False
+        self.scene().views()[0].handle_fixture_drop(
+            self, pass_trusses=bool(
+                event.modifiers() & Qt.KeyboardModifier.AltModifier))
 
     def paint(self, painter, option, widget):
         painter.save()  # Save the current painter state
@@ -242,13 +289,7 @@ class FixtureItem(QGraphicsItem):
             # pen to outline (the legacy primitives got that for free), so
             # draw an explicit selection ring around the symbol box.
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            if self.fixture_type in ("BAR", "PIXELBAR", "SUNSTRIP"):
-                ring = QRectF(-self.size - 2, -self.size * 0.62 - 2,
-                              2 * self.size + 4, 2 * self.size * 0.62 + 4)
-            else:
-                ring = QRectF(-self.size / 2 - 2, -self.size / 2 - 2,
-                              self.size + 4, self.size + 4)
-            painter.drawRect(ring)
+            painter.drawRect(self._symbol_rect().adjusted(-2, -2, 2, 2))
 
         # Draw mounting indicator (colored dot/ring in center)
         self._draw_mounting_indicator(painter)
@@ -530,7 +571,7 @@ class FixtureItem(QGraphicsItem):
             painter.drawEllipse(QRectF(z_offset - 2, z_offset - 2, 4, 4))
 
 
-class SpotItem(QGraphicsItem):
+class SpotItem(_Draggable, QGraphicsItem):
     """A spike mark: the taped stage position marker (screen 04 asset
     resources/stageplot/spike-mark.svg - X through a circle). Labels
     render in the brand mono voice, centered under the mark; colors
@@ -549,7 +590,6 @@ class SpotItem(QGraphicsItem):
         self.size = 32  # Symbol box (the SVG spans the whole box)
         self.name = name
         self.z_height = 0.0  # Z height in meters (for 3D targeting)
-        self.last_pos = self.pos()  # Store last position for snapping
 
     def _label_fonts(self):
         from gui.typography import mono_font
@@ -568,24 +608,20 @@ class SpotItem(QGraphicsItem):
         return QRectF(-half_w, -self.size / 2 - 5,
                       half_w * 2, self.size + 10 + label_h)
 
+    def shape(self):
+        """What a click hits: the mark, not its label."""
+        return _outline(QRectF(-self.size / 2, -self.size / 2,
+                               self.size, self.size))
+
     def mouseMoveEvent(self, event):
-        view = self.scene().views()[0]  # Get the main view
+        view = self.scene().views()[0]
         if view.snap_enabled:
-            # Get current position in scene coordinates
-            new_pos = event.scenePos()
-
-            # Use view's snap_to_grid_position for center-based snapping
-            snapped_pos = view.snap_to_grid_position(new_pos)
-            self.setPos(snapped_pos)
+            self._drag(event)
+        elif self._is_drag(event):
+            super().mouseMoveEvent(event)   # moves the whole selection
         else:
-            super().mouseMoveEvent(event)
-
-        # Store new position
-        self.last_pos = self.pos()
-
-        # Auto-save to config after move
-        if hasattr(view, 'save_positions_to_config'):
-            view.save_positions_to_config()
+            return
+        view.save_positions_to_config()
 
     def wheelEvent(self, event):
         """Handle mouse wheel events for changing z-height (Shift+scroll)."""
@@ -667,7 +703,7 @@ class SpotItem(QGraphicsItem):
 
 
 
-class StageElementItem(QGraphicsItem):
+class StageElementItem(_Draggable, QGraphicsItem):
     """A static stage element (riser, wedge, amp, truss shape, ...) on
     the plan (StageElement model, utils/stage_element_catalog.py).
 
@@ -712,6 +748,12 @@ class StageElementItem(QGraphicsItem):
         label_h = 14 if self.element.label else 0
         return QRectF(-half_w - 4, -half_h - 4,
                       2 * half_w + 8, 2 * half_h + 8 + label_h)
+
+    def shape(self):
+        """What a click hits: the body where it is drawn and a few pixels
+        around it (a truss is thin), not the square a turned one spans."""
+        return _outline(self._body_rect().adjusted(-4, -4, 4, 4),
+                        self.element.rotation)
 
     def set_ghosted(self, ghosted: bool):
         if ghosted == self.ghosted:
@@ -775,18 +817,12 @@ class StageElementItem(QGraphicsItem):
             event.ignore()
             return
         if Qt.MouseButton.LeftButton & event.buttons():
-            view = self.scene().views()[0]
-            new_pos = event.scenePos()
-            if getattr(view, "snap_enabled", False):
-                new_pos = view.snap_to_grid_position(new_pos)
-            old_pos = self.pos()
-            self.setPos(new_pos)
-            # A truss carries its docked fixtures (truss = its own
-            # layer; the fixtures hang on it).
-            delta = self.pos() - old_pos
-            if not delta.isNull() and hasattr(view, "move_docked_fixtures"):
-                view.move_docked_fixtures(self.element, delta)
-            if hasattr(view, "save_positions_to_config"):
+            way = self._drag(event)
+            if not way.isNull():
+                # A truss carries its docked fixtures (truss = its own
+                # layer; the fixtures hang on it).
+                view = self.scene().views()[0]
+                view.move_docked_fixtures(self.element, way)
                 view.save_positions_to_config()
             event.accept()
             return

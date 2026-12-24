@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 
 LEFT, RIGHT = 1, 3
+ALT, CONTROL, Z = 0xffe9, 0xffe3, 0x7a      # key symbols of X11
 
 
 class Mouse:
@@ -37,6 +38,11 @@ class Mouse:
 
     def button(self, number, down):
         self.test.XTestFakeButtonEvent(self.display, number, int(down), 0)
+        self.x.XFlush(self.display)
+
+    def key(self, symbol, down):
+        code = self.x.XKeysymToKeycode(self.display, ctypes.c_ulong(symbol))
+        self.test.XTestFakeKeyEvent(self.display, code, int(down), 0)
         self.x.XFlush(self.display)
 
 
@@ -79,11 +85,34 @@ def main(project, folder):
         mouse.button(button, False)
         yield 250
 
+    def drag(start, end, hold=None):
+        """With the key ``hold`` pressed when it lets go."""
+        mouse.move(start)
+        yield 60
+        mouse.button(LEFT, True)
+        yield 60
+        for n in range(1, 9):
+            mouse.move(start + (end - start) * n / 8)
+            yield 30
+        if hold:
+            mouse.key(hold, True)
+            yield 60
+        mouse.button(LEFT, False)
+        yield 60
+        if hold:
+            mouse.key(hold, False)
+        yield 250
+
+    def picture(name):
+        app.primaryScreen().grabWindow(window.winId()).save(
+            os.path.join(folder, name + ".png"))
+
     def menu(point, entry):
         """Right-click a point and choose an entry of the menu."""
         yield from click(point, RIGHT)
         popup = app.activePopupWidget()
         assert popup is not None, f"no menu for {entry}"
+        picture("menu")
         action = next(a for a in popup.actions() if a.text() == entry)
         yield from click(popup.mapToGlobal(
             popup.actionGeometry(action).center()))
@@ -98,7 +127,7 @@ def main(project, folder):
             QPoint(ok.width() // 2, ok.height() // 2)))
 
     def click_around():
-        for x_m in range(-5, 6):
+        for x_m in range(-4, 5, 2):
             for y_m in (1, 3):
                 yield from click(at(x_m, y_m))
 
@@ -121,6 +150,45 @@ def main(project, folder):
             yield from click_around()
             result["deleted " + change] = True
 
+    def lamp(number):
+        """Place, height, layer of a PAR, and whether it hangs."""
+        fixture = window.config.fixtures[number - 1]
+        return [round(fixture.x, 2), round(fixture.y, 2), fixture.z,
+                fixture.layer, bool(fixture.docked_to)]
+
+    def touch_things():
+        """PAR 1 to 8 stand in a row a metre apart, below a truss."""
+        truss = view.add_stage_element_at("truss-straight", 0.0, -2.0)
+        view.stage_element_items[-1].set_size(8.0, 0.3)
+        view.scene.clearSelection()
+        yield 200
+        yield from click(at(-3.5, -2.0))
+        result["clicked"] = view.get_selected_fixtures()[0].fixture_name
+        result["click"] = lamp(1)
+        # Between PAR 7 and 8 is the truss; it goes to the back alone.
+        yield from drag(at(3.0, -2.0), at(3.0, 0.5))
+        result["truss"] = [truss.x, truss.y]
+        result["below the truss"] = lamp(7)
+        yield from drag(at(-2.5, -2.0), at(-2.5, 0.5))
+        result["hung"] = lamp(2)
+        yield from drag(at(-0.5, -2.0), at(-0.5, 0.5), hold=ALT)
+        result["passed with Alt"] = lamp(4)
+        picture("hung")
+        yield from drag(at(3.0, 0.5), at(3.0, 1.5))
+        result["carried"] = lamp(2)
+        result["not carried"] = lamp(4)
+        # PAR 1 is selected, the menu is for the truss all the same.
+        yield from click(at(-3.5, -2.0))
+        yield from menu(at(3.0, 1.5), "Rotate +45\N{DEGREE SIGN}")
+        result["truss turned"] = truss.rotation
+        mouse.key(CONTROL, True)
+        mouse.key(Z, True)
+        mouse.key(Z, False)
+        mouse.key(CONTROL, False)
+        yield 200
+        result["ctrl+z"] = window.statusBar().currentMessage()
+        picture("undo")
+
     def run():
         for _ in range(100):
             if window.config.fixtures:
@@ -131,6 +199,7 @@ def main(project, folder):
         window.activateWindow()
         yield 200
         yield from delete_changed_trusses()
+        yield from touch_things()
 
     steps = run()
 

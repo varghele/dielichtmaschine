@@ -1,8 +1,11 @@
 """The Stage tab of the real window, worked with the mouse of a virtual
-screen: what the offscreen tests cannot see, such as a crash inside Qt."""
+screen: what the offscreen tests cannot see, such as a crash inside Qt.
+
+Set ``DESK_PICTURES=<folder>`` to keep its pictures."""
 
 import json
 import os
+import shutil
 import sys
 
 import pytest
@@ -19,7 +22,7 @@ def _lamp(name, x, y):
     return Fixture(universe=1, address=1, manufacturer="M", model="X",
                    name=name, groups=["PARs"], current_mode="Std",
                    available_modes=[FixtureMode(name="Std", channels=4)],
-                   type="PAR", x=x, y=y)
+                   type="PAR", x=x, y=y, z=0.5, z_uses_group_default=False)
 
 
 @pytest.fixture(scope="module")
@@ -33,8 +36,11 @@ def result(tmp_path_factory):
         ["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24 +extension GLX",
          sys.executable, os.path.join(os.path.dirname(__file__),
                                       "stage_driver.py"), project, folder],
-        folder / "home", timeout=90, QT_QPA_PLATFORM="xcb",
+        folder / "home", timeout=110, QT_QPA_PLATFORM="xcb",
         LIBGL_ALWAYS_SOFTWARE="1", LD_LIBRARY_PATH=sandbox.TOOL_LIBRARIES)
+    if os.environ.get("DESK_PICTURES"):
+        for picture in folder.glob("*.png"):
+            shutil.copy(picture, os.environ["DESK_PICTURES"])
     path = folder / "stage.json"
     assert path.exists(), "the app died:\n" + done.stdout[-4000:]
     with open(path) as f:
@@ -48,3 +54,29 @@ def test_nothing_went_wrong(result):
 def test_a_changed_truss_can_be_deleted(result):
     """Rotated or shortened first, deleting it crashed the app."""
     assert result["deleted rotated"] and result["deleted shortened"]
+
+
+def test_a_click_selects_and_changes_nothing(result):
+    """Not even below a truss; it hung the lamp there, and mostly the
+    neighbour of the one that was clicked."""
+    assert result["clicked"] == "PAR 1"
+    assert result["click"] == [-3.5, -2.0, 0.5, "", False]
+
+
+def test_a_truss_is_grabbed_between_lamps_and_does_not_jump(result):
+    assert result["truss"] == pytest.approx([0.0, 0.5])
+    assert result["below the truss"] == [2.5, -2.0, 0.5, "", False]
+
+
+def test_a_dragged_lamp_hangs_unless_alt_is_held(result):
+    assert result["hung"] == [-2.5, 0.5, 4.0, "Truss 3", True]
+    assert result["passed with Alt"] == [-0.5, 0.5, 0.5, "", False]
+    assert result["carried"][1] == 1.5 and result["not carried"][1] == 0.5
+
+
+def test_the_menu_is_for_the_thing_under_the_mouse(result):
+    assert result["truss turned"] == 45
+
+
+def test_undo_says_that_it_works_on_the_timeline_only(result):
+    assert "Timeline tab" in result["ctrl+z"]
