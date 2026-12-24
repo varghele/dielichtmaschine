@@ -545,6 +545,37 @@ that reaches the next sample. A frame costs 0.7 ms then (all measured on the
 Ryzen 7 at low load). Movements shorter than one round are sampled anew in every
 frame: 5.8 ms if all heads do that.
 
+**Checked again with another generator** (2026-12-24): `scripts/random_rigs.py`
+makes up the rig as well (all definitions and modes, lamps in several groups,
+wrong patches, deleted universes, jumps exactly onto block edges, edits, Live
+tab, Auto mode). Four errors, all repaired and each with a test: a moved fixture
+without a definition left the grid of its lane as it was; the pan/tilt limit
+started again from the new aim after a new patch; a paused look kept the old aim
+for up to 0.25 s after a change on the stage; and the first frame of a sparkle
+block took 10 to 16 ms, because its random numbers were not drawn before.
+Afterwards 3600 shows: 6 differ, all looked into:
+
+- Lamps that share channels (4). Two pixel bars without a dimmer on one address
+  follow the pattern of one or the other while a block fades. A channel that is
+  the pan of one lamp and the red of another fades like only one of them. Heads
+  that share an address with the pan/tilt limit on.
+- Two poses of a yoke that are exactly equally near (2): the last bit decides.
+  The beam is the same, the head may go the other way round.
+
+Where today's output is wrong and the table is not: while a look fades, today
+dims two lamps on one address twice.
+
+The recorded reference is genuine: the code from before the table (`effects/looks.py`
+and `utils/pan_track.py` of 8a012aa) gives all 219 cases to the last bit. The pan
+paths of 12,000 made-up curves are the same as before c9b19cc. The numbers on one
+path for each block were measured again with other shows: 3307 jumps become 2119,
+fewer in 110 of 2410 sections of a head, more in 24. The decision stands: heads
+would swing less, but it is a visible change of today's light, for another day.
+
+A 240 s song at 20 universes (Ryzen 7, load 23 to 26): the states reach their
+limit of 120 MB, the process grew by 170 MB. After the first frame (45 to 78 ms
+when nothing was prepared) no frame took more than 2 ms.
+
 ### Connecting it
 
 1. In the arbiter: `FrameTable(config, fixture_maps, (pause look, playback slot,
@@ -552,8 +583,9 @@ frame: 5.8 ms if all heads do that.
    `_hardware_frame`. It returns the 3D view's frame and the lamps' frame.
    `scripts/frame_referee_table.py` shows every step.
 2. After sending: `prepare(until)` with the time that is left. One step can take
-   8 ms longer than asked for (up to 17 ms in one go were measured), so stop
-   early enough on a slow computer.
+   8 ms longer than asked for (up to 17 ms in one go were measured, 27 to 46 on a
+   busy computer when the garbage collector ran in it), so stop early enough on a
+   slow computer.
 3. Report `blocks_changed(lane)` and `stage_changed()`. Lanes, targets, mutes,
    marks, tempo and the Live tab need no report. A forgotten one is found by the
    engine itself: at 20 universes and 5244 blocks within 7 frames for what is

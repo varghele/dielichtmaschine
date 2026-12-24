@@ -13,7 +13,9 @@ frame and says which lamp it was and what had happened before.
 Seen here and left as it is, only for lamps on the same channels: while one
 colour block fades into another, a pixel bar without a dimmer that is patched
 twice may follow the pattern of the one or of the other, and a channel that is
-the pan of one lamp and the red of another fades like only one of them."""
+the pan of one lamp and the red of another fades like only one of them. And
+where two poses of a real yoke are equally near, the last bit decides: the
+beam is the same, the head may take the other way round."""
 from __future__ import annotations
 
 import argparse
@@ -693,9 +695,11 @@ def play(seed: int, only=ALL, frames: int = 260, silent: bool = False,
             if silent and number - last_edit < HEAL:
                 continue
             # Two heads on one address, each slowed down on its own: what
-            # comes out depends on both, and stays for the next frames.
-            if "limit" in only and _overlaps(configs[0]) and engines[
-                    0].rig.player.dmx_manager._max_pan_tilt_speed > 0:
+            # comes out depends on both, and stays for the next frames. So
+            # does what a head did until an edit was noticed.
+            if (_overlaps(configs[0]) or silent and last_edit >= 0) \
+                    and engines[0].rig.player.dmx_manager \
+                    ._max_pan_tilt_speed > 0:
                 return ""
             wrong = _compare(engines[0], shown, _overlaps(configs[0]))
             if wrong:
