@@ -6,7 +6,7 @@ test_stage_mouse.py; the same in the real window: tests/desk.
 """
 
 import pytest
-from PyQt6.QtCore import QLocale, Qt
+from PyQt6.QtCore import QLocale, QRectF, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
@@ -189,17 +189,41 @@ class TestHiddenLayers:
         panel(tab)
         assert "Fixtures: 3" in tab.hidden_note.text()
 
-    @pytest.mark.parametrize("width", [560, 1200])
-    def test_the_note_covers_no_other_text(self, tab, width):
+    @pytest.mark.parametrize("active", [None, "Air"])
+    @pytest.mark.parametrize("size, caption", [
+        ((568, 575), False), ((1208, 935), True)])      # 720p and 1080p
+    def test_the_note_covers_no_other_text(self, tab, size, caption, active):
+        """Not the metre numbers of a square stage either; in a narrow
+        window the caption makes room."""
+        tab.config.stage_width = tab.config.stage_height = 8.5
+        tab.update_from_config()
         hide_layer(tab, "Ground")
-        tab._set_active_layer("Air")
-        tab.stage_view.setFixedSize(width, 560)
+        tab._set_active_layer(active)
+        # In German both are longer.
+        tab.plan_caption.setText(
+            "B\u00fchnenplan \u00b7 Draufsicht \u00b7 1 K\u00e4stchen = 0.5 m")
+        tab.hidden_note.setText(
+            "Ausgeblendete Layer: 1 \u00b7 Fixtures: 2 \u00b7 DMX l\u00e4uft weiter")
+        view = tab.stage_view
+        view.setFixedSize(*size)
         QApplication.processEvents()
+        view.fit_to_stage()
         note = tab.hidden_note.geometry()
-        assert tab.stage_view.rect().contains(note)
+        assert view.rect().contains(note)
+        # The digits; their box is 15 high.
+        numbers = view.mapFromScene(QRectF(
+            view.padding - 15, view.padding - 17,
+            view.stage_width_m * view.pixels_per_meter + 30, 9)
+        ).boundingRect()
+        assert not note.intersects(numbers)
+        assert tab.plan_caption.isVisible() == caption
+        assert tab.active_layer_badge.isVisible() == bool(active)
         for other in (tab.plan_caption, tab.active_layer_badge):
-            assert other.isVisible()
-            assert not note.intersects(other.geometry())
+            assert not (other.isVisible()
+                        and note.intersects(other.geometry()))
+        tab._set_active_layer(None)
+        hide_layer(tab, "Ground", False)
+        assert tab.plan_caption.isVisible()
 
     def test_a_click_on_the_group_says_who_is_left_out(
             self, tab, monkeypatch):
@@ -207,7 +231,7 @@ class TestHiddenLayers:
         monkeypatch.setattr(tab, "_show_status", said.append)
         row = tab._group_rows_layout.itemAt(0).widget()
         QTest.mouseClick(row, Qt.MouseButton.LeftButton)
-        assert said == []
+        assert said == [""]
         hide_layer(tab, "Ground")
         QTest.mouseClick(row, Qt.MouseButton.LeftButton)
         assert len(tab.stage_view.get_selected_fixtures()) == 4
@@ -215,6 +239,10 @@ class TestHiddenLayers:
         tab._set_active_layer("Air")
         QTest.mouseClick(row, Qt.MouseButton.LeftButton)
         assert said.pop().endswith("6 fixture(s) (No layer, Ground)")
+        tab._set_active_layer(None)
+        hide_layer(tab, "Ground", False)
+        QTest.mouseClick(row, Qt.MouseButton.LeftButton)
+        assert said.pop() == ""     # nobody is left out any more
 
 
 class TestTheStartSizes:

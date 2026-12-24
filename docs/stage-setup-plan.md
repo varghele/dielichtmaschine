@@ -653,7 +653,8 @@ Built on 2026-12-24. Tests: `test_stage_shows_truth.py`, `tests/e2e/test_home_st
 
 - One refresh of the panel takes 0.4 ms with a project of 1 MB (480 lamps, 72 groups). It runs at most every 50 ms, during a drag too. A field you are typing in is left alone.
 - The note counts: "Hidden layers: 1 · Fixtures: 4 · DMX goes on". A 3D view shows it only when lamps are missing there. The separate 3D window (POP OUT) has no note yet, it is not told about hidden lamps.
-- A click on a group says how many of its lamps were left out, on hidden and on locked layers.
+- In a small window the note on the plan takes the place of the caption. It covers the metre numbers only when the active layer has a very long name.
+- A click on a group says how many of its lamps were left out, on hidden and on locked layers. The next click on a complete group takes the message away.
 - The 3D preview is never lower than 220 px. The chevron still closes it.
 - On a German system Qt swallows the point also in the fields that can hold decimals. Width, depth and grid take point and comma now (`gui/widgets/metre_spin_box.py`). The dialogs for truss length, truss height and layer height do not yet.
 - "Fixtures outside the stage: 10" stands below the size as long as it is true, also for lamps that are there on purpose.

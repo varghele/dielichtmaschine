@@ -9215,7 +9215,7 @@ Umbenennen: Doppelklick.</translation>
       <translation>Gewählten Marker umbenennen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1370" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1373" />
       <location filename="..\gui\tabs\stage_tab.py" line="813" />
       <source>Layers</source>
       <translation>Layer</translation>
@@ -9237,7 +9237,7 @@ Doppelklick (oder L zum Durchschalten) bearbeitet nur
 diesen Layer; alles andere ist blass und gesperrt.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2456" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2459" />
       <location filename="..\gui\tabs\stage_tab.py" line="829" />
       <source>Editing: all layers</source>
       <translation>Bearbeitung: alle Layer</translation>
@@ -9315,7 +9315,7 @@ Bedienung:
       <translation>Bühnenplan</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1124" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1127" />
       <location filename="..\gui\tabs\stage_tab.py" line="1027" />
       <source>ALL LAYERS</source>
       <translation>ALLE LAYER</translation>
@@ -9336,79 +9336,79 @@ Bedienung:
       <translation>AKTIV</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1108" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1111" />
       <source>Stage plan · top view · 1 square = {0:g} m</source>
       <translation>Bühnenplan · Draufsicht · 1 Kästchen = {0:g} m</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1116" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1119" />
       <source>ACTIVE LAYER: {0} {1:g} M · OTHERS DIMMED</source>
       <translation>AKTIVER LAYER: {0} {1:g} M · ANDERE GEDIMMT</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1131" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1134" />
       <source>UNTITLED</source>
       <translation>UNBENANNT</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1133" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1136" />
       <source>STAGE PLAN · {0}</source>
       <translation>BÜHNENPLAN · {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1135" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1138" />
       <source>SHEET 1/1</source>
       <translation>BLATT 1/1</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1174" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1177" />
       <source>3D preview</source>
       <translation>3D-Vorschau</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1179" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1182" />
       <source>POP OUT</source>
       <translation>POP-OUT</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1184" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1187" />
       <source>Pop the 3D preview out to a second screen</source>
       <translation>3D-Vorschau in eigenem Fenster (z. B. zweiter Bildschirm)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1626" />
-      <location filename="..\gui\tabs\stage_tab.py" line="1196" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1629" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1199" />
       <source>Collapse the 3D preview</source>
       <translation>3D-Vorschau einklappen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2742" />
-      <location filename="..\gui\tabs\stage_tab.py" line="1279" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2745" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1282" />
       <source>No fixture selected</source>
       <translation>Kein Fixture ausgewählt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1292" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1295" />
       <source>X / m</source>
       <translation>X / m</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1294" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1297" />
       <source>Y / m</source>
       <translation>Y / m</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1296" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1299" />
       <source>Z / m</source>
       <translation>Z / m</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1305" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1308" />
       <source>Layer</source>
       <translation>Layer</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1314" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1317" />
       <source>Assign the selected fixtures to a stage layer.
 Assignment snaps the fixtures' Z to the layer height
 (same as right-click &gt; Assign to Layer).</source>
@@ -9417,91 +9417,91 @@ Sie übernehmen dessen Höhe (Z)
 (wie Rechtsklick &gt; Layer zuweisen).</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1324" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1327" />
       <source>Only elements on the active layer are selectable and movable. To move fixtures on other layers, switch layer or reassign the fixture.</source>
       <translation>Nur der aktive Layer ist bearbeitbar. Für andere Fixtures den Layer wechseln oder das Fixture neu zuweisen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1359" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1362" />
       <source>Orientation</source>
       <translation>Ausrichtung</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1380" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1383" />
       <source>Rider export: top view + legend + title block as PDF.</source>
       <translation>Rider-Export: Draufsicht + Legende + Schriftfeld als PDF.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1525" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1528" />
       <source>PLACE MARK: click the stage plan to drop ONE mark there · Shift-click to keep placing</source>
       <translation>MARKER SETZEN: auf den Bühnenplan klicken · Shift-Klick setzt mehrere</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1570" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1573" />
       <source>PLACE MARK: '{0}' is already here - selected it</source>
       <translation>MARKER SETZEN: '{0}' ist schon hier und jetzt ausgewählt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1584" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1587" />
       <source>PLACE MARK: '{0}' at ({1:.2f}, {2:.2f}) m - rename it in the MARKS list</source>
       <translation>MARKER SETZEN: '{0}' bei ({1:.2f}, {2:.2f}) m - umbenennen in der Liste MARKER</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1588" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1591" />
       <source> · Shift-click to place several</source>
       <translation> · Shift-Klick setzt mehrere</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1624" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1627" />
       <source>Expand the 3D preview</source>
       <translation>3D-Vorschau ausklappen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1722" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1725" />
       <source>Fixtures outside the stage: {0}</source>
       <translation>Fixtures außerhalb der Bühne: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1766" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1769" />
       <source>Visualizer Running</source>
       <translation>Visualizer läuft</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1768" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1771" />
       <source>The Visualizer is already running.</source>
       <translation>Der Visualizer läuft bereits.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1784" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1787" />
       <source>Visualizer Not Found</source>
       <translation>Visualizer nicht gefunden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1785" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1788" />
       <source>Could not find visualizer at:
 {0}</source>
       <translation>Visualizer nicht gefunden unter:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1801" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1804" />
       <source>Launch Error</source>
       <translation>Startfehler</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1802" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1805" />
       <source>Failed to launch Visualizer:
 {0}</source>
       <translation>Visualizer konnte nicht gestartet werden:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1832" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1835" />
       <source>Start TCP Server?</source>
       <translation>TCP-Server starten?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1833" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1836" />
       <source>The TCP server is not running.
 
 The Visualizer needs the TCP server to receive the stage.
@@ -9512,228 +9512,228 @@ Start the TCP server now?</source>
 TCP-Server jetzt starten?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1859" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1862" />
       <source>Cannot Start Server</source>
       <translation>Server kann nicht gestartet werden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1861" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1864" />
       <source>The TCP server cannot be started from here.
 Use OPEN next to VISUALIZER in the top bar.</source>
       <translation>Der TCP-Server lässt sich hier nicht starten.
 Oben neben VISUALIZER auf ÖFFNEN klicken.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1890" />
-      <location filename="..\gui\tabs\stage_tab.py" line="1877" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1893" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1880" />
       <source>Server Start Failed</source>
       <translation>Serverstart fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1879" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1882" />
       <source>Failed to start TCP server.
 The log file has the details (Help &gt; Open Log Folder).</source>
       <translation>TCP-Server konnte nicht gestartet werden.
 Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1892" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1895" />
       <source>Failed to start TCP server:
 {0}</source>
       <translation>TCP-Server konnte nicht gestartet werden:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1920" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1923" />
       <source>Not initialized</source>
       <translation>Nicht initialisiert</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1924" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1927" />
       <source>Stopped</source>
       <translation>Gestoppt</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1930" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1933" />
       <source>Running (no clients)</source>
       <translation>Läuft (keine Clients)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="1934" />
+      <location filename="..\gui\tabs\stage_tab.py" line="1937" />
       <source>Connected ({0})</source>
       <translation>Verbunden ({0})</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2030" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2033" />
       <source>No Fixtures</source>
       <translation>Keine Fixtures</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2031" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2034" />
       <source>Add fixtures before exporting a stage plot.</source>
       <translation>Zuerst Fixtures anlegen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2067" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2037" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2070" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2040" />
       <source>Export Stage Plot</source>
       <translation>Bühnenplan exportieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2043" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2046" />
       <source>Paper size (landscape):</source>
       <translation>Papierformat (quer):</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2049" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2052" />
       <source>Only used for PNG output; PDF is vector.</source>
       <translation>Nur für PNG; PDF ist vektorbasiert.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2051" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2054" />
       <source>PNG resolution (dpi):</source>
       <translation>PNG-Auflösung (dpi):</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2069" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2072" />
       <source>PDF (*.pdf);;PNG (*.png)</source>
       <translation>PDF (*.pdf);;PNG (*.png)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2084" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2087" />
       <source>Export Failed</source>
       <translation>Export fehlgeschlagen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2085" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2088" />
       <source>Could not export the stage plot:
 {0}</source>
       <translation>Bühnenplan konnte nicht exportiert werden:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2092" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2095" />
       <source>Exported</source>
       <translation>Exportiert</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2093" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2096" />
       <source>Stage plot exported as {0}:
 {1}</source>
       <translation>Bühnenplan als {0} exportiert:
 {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2161" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2164" />
       <source>Select the fixtures of '{0}' on the plan</source>
       <translation>Fixtures von '{0}' auf dem Plan auswählen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2722" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2203" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2725" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2205" />
       <source>No layer</source>
       <translation>Kein Layer</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2205" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2207" />
       <source>Not selected, layer hidden or locked: {0} fixture(s) ({1})</source>
       <translation>Nicht ausgewählt, Layer ausgeblendet oder gesperrt: {0} Fixture(s) ({1})</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2256" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2259" />
       <source>Rename Mark</source>
       <translation>Marker umbenennen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2532" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2257" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2535" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2260" />
       <source>Name:</source>
       <translation>Name:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2273" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2276" />
       <source>Rename...</source>
       <translation>Umbenennen...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2372" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2275" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2375" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2278" />
       <source>Delete</source>
       <translation>Löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2367" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2370" />
       <source>Hide layer</source>
       <translation>Layer ausblenden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2368" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2371" />
       <source>Show layer</source>
       <translation>Layer einblenden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2370" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2373" />
       <source>Edit...</source>
       <translation>Bearbeiten...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2454" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2457" />
       <source>Editing: {0} only</source>
       <translation>Bearbeitung: nur {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2485" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2488" />
       <source>'{0}' is hidden, its DMX goes on. Click to show it and edit only it.
 Right-click for visibility / edit / remove.</source>
       <translation>'{0}' ist ausgeblendet, das DMX läuft weiter. Ein Klick blendet ihn ein und bearbeitet nur ihn.
 Rechtsklick: ein-/ausblenden, bearbeiten, löschen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2489" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2492" />
       <source>Edit only '{0}' (others ghost to a locked reference).
 Right-click for visibility / edit / remove.</source>
       <translation>Nur '{0}' bearbeiten (andere sind blass und gesperrt).
 Rechtsklick: ein-/ausblenden, bearbeiten, löschen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2530" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2533" />
       <source>e.g. Top truss</source>
       <translation>z. B. obere Truss</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2539" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2542" />
       <source>Height (m):</source>
       <translation>Höhe (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2554" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2557" />
       <source>Add Stage Layer</source>
       <translation>Bühnen-Layer hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2593" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2561" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2596" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2564" />
       <source>Layer Exists</source>
       <translation>Layer existiert bereits</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2594" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2562" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2597" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2565" />
       <source>A layer named '{0}' already exists.</source>
       <translation>Es gibt schon einen Layer namens '{0}'.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2586" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2589" />
       <source>Edit Stage Layer</source>
       <translation>Bühnen-Layer bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2635" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2638" />
       <source>Delete layer?</source>
       <translation>Layer löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2636" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2639" />
       <source>'{0}' has {1} fixture(s) and {2} stage element(s).
 
 Delete the layer? They keep their place and height and are on no layer then.</source>
@@ -9742,7 +9742,7 @@ Delete the layer? They keep their place and height and are on no layer then.</so
 Layer löschen? Platz und Höhe bleiben, sie sind dann auf keinem Layer.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2747" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2750" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
     </message>

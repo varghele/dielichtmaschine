@@ -1086,13 +1086,16 @@ class StageTab(BaseTab):
         self.plan_caption.move(14, 10)
         self.active_layer_badge.move(
             max(14, width - self.active_layer_badge.width() - 14), 8)
-        # Beside the caption where there is room, else below it.
+        # The note stands beside the caption. Without room for both it takes
+        # the caption's place: below it are the metre numbers of the plan.
         right = (self.active_layer_badge.x() - 8
                  if self.active_layer_badge.isVisibleTo(self.stage_view)
                  else width - 14)
         x = right - self.hidden_note.width()
+        noted = bool(self.hidden_note.text())
         beside = x > self.plan_caption.geometry().right() + 8
-        self.hidden_note.move(x if beside else 14, 8 if beside else 32)
+        self.plan_caption.setVisible(beside or not noted)
+        self.hidden_note.move(x if beside else 14, 8 if x >= 14 else 32)
         self.plan_legend.move(
             14, max(0, height - self.plan_legend.height() - 12))
         self.title_block.move(
@@ -2193,19 +2196,19 @@ class StageTab(BaseTab):
 
     def _on_group_row_clicked(self, name: str):
         """Select that group's fixtures on the 2D plan, and say which
-        cannot be selected."""
+        cannot be selected. Without any, what an earlier click said goes."""
         selected = {id(item.fixture)
                     for item in self.stage_view.select_group_fixtures(name)}
         left_out = [f for f in self._fixtures_of_group(name)
                     if id(f) not in selected]
-        if left_out:
-            layers = dict.fromkeys(
-                f.layer or QCoreApplication.translate("StageTab", "No layer")
-                for f in left_out)
-            self._show_status(QCoreApplication.translate(
-                "StageTab",
-                "Not selected, layer hidden or locked: {0} fixture(s) "
-                "({1})").format(len(left_out), ", ".join(layers)))
+        layers = dict.fromkeys(
+            f.layer or QCoreApplication.translate("StageTab", "No layer")
+            for f in left_out)
+        self._show_status(QCoreApplication.translate(
+            "StageTab",
+            "Not selected, layer hidden or locked: {0} fixture(s) "
+            "({1})").format(len(left_out), ", ".join(layers))
+            if left_out else "")
 
     # ── Stage layers ──────────────────────────────────────────────────
 
