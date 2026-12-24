@@ -5,9 +5,11 @@ import logging
 import socket
 import struct
 import time
-from typing import Dict
+from typing import Dict, Tuple
 
 from utils import user_warnings
+
+from .fast_send import keep_turn
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +22,8 @@ class ArtNetSender:
     - Bytes 0-7: "Art-Net\0" (header)
     - Bytes 8-9: OpCode 0x5000 (little-endian)
     - Bytes 10-11: Protocol version 0x000e (big-endian, version 14)
-    - Byte 12: Sequence counter (0-255, wraps around)
+    - Byte 12: Sequence counter (1-255, wraps around; 0 means "not used"),
+      one for each universe of each node
     - Byte 13: Physical port (0)
     - Bytes 14-15: Universe (little-endian, 15-bit)
     - Bytes 16-17: DMX data length (big-endian, max 512)
@@ -47,6 +50,7 @@ class ArtNetSender:
             target_ip: Target IP address (default: broadcast)
             target_port: Target UDP port (default: 6454)
         """
+        # May change between two packets: each universe has its own node.
         self.target_ip = target_ip
         self.target_port = target_port
 
@@ -54,66 +58,44 @@ class ArtNetSender:
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 
-        # Sequence counter (0-255, wraps around)
-        self.sequence = 0
+        # There is always room; the timeout is for the day there is not.
+        self.socket.settimeout(0.1)
+        self._send_now = keep_turn(self.socket)
 
-        # Rate limiting - track last send time per universe
-        self.last_send_time: Dict[int, float] = {}
+        # (address, universe): its packet, written over for every frame.
+        self._packets: Dict[Tuple[str, int], bytearray] = {}
+
+        # Rate limiting - (address, universe): last send time
+        self.last_send_time: Dict[Tuple[str, int], float] = {}
 
         logger.info(f"ArtNet sender initialized: {target_ip}:{target_port}")
 
-    def create_dmx_packet(self, universe: int, dmx_data: bytes) -> bytes:
+    def create_dmx_packet(self, universe: int, dmx_data: bytes) -> bytearray:
         """
-        Create an ArtNet OpDmx packet.
+        The next ArtNet OpDmx packet of a universe for ``target_ip``.
 
         Args:
             universe: Universe number (0-32767, 15-bit)
-            dmx_data: DMX data bytes (up to 512 bytes)
+            dmx_data: DMX data bytes (up to 512, filled up with zeros)
 
         Returns:
-            Complete ArtNet packet as bytes
+            Complete ArtNet packet, valid until the universe's next one
         """
-        # Ensure DMX data is not longer than 512 bytes
-        if len(dmx_data) > 512:
-            dmx_data = dmx_data[:512]
-
-        # Pad to 512 bytes if shorter
-        if len(dmx_data) < 512:
-            dmx_data = dmx_data + bytes(512 - len(dmx_data))
-
-        # Build packet
-        packet = bytearray()
-
-        # Header: "Art-Net\0" (8 bytes)
-        packet.extend(self.ARTNET_HEADER)
-
-        # OpCode: 0x5000 (little-endian, 2 bytes)
-        packet.extend(struct.pack('<H', self.ARTNET_OPCODE_DMX))
-
-        # Protocol version: 14 (big-endian, 2 bytes)
-        packet.extend(struct.pack('>H', self.ARTNET_PROTOCOL_VERSION))
-
-        # Sequence: 0-255 (1 byte)
-        packet.append(self.sequence)
-
-        # Physical port: 0 (1 byte)
-        packet.append(0)
-
-        # Universe: 15-bit value (little-endian, 2 bytes)
-        # Bits 0-14: Universe number
-        # Bit 15: Reserved (0)
-        packet.extend(struct.pack('<H', universe & 0x7FFF))
-
-        # Length: DMX data length (big-endian, 2 bytes)
-        packet.extend(struct.pack('>H', len(dmx_data)))
-
-        # DMX data (512 bytes)
-        packet.extend(dmx_data)
-
-        # Increment sequence counter (wraps at 255)
-        self.sequence = (self.sequence + 1) % 256
-
-        return bytes(packet)
+        key = (self.target_ip, universe)
+        packet = self._packets.get(key)
+        if packet is None:
+            packet = self._packets[key] = bytearray(
+                self.ARTNET_HEADER
+                + struct.pack('<H', self.ARTNET_OPCODE_DMX)
+                + struct.pack('>H', self.ARTNET_PROTOCOL_VERSION)
+                + bytes(2)                      # sequence, physical port
+                + struct.pack('<H', universe & 0x7FFF)
+                + struct.pack('>H', 512) + bytes(512))
+        packet[12] = packet[12] % 255 + 1
+        if len(dmx_data) != 512:
+            dmx_data = bytes(dmx_data[:512]).ljust(512, b'\0')
+        packet[18:] = dmx_data
+        return packet
 
     def send_dmx(self, universe: int, dmx_data: bytes, force: bool = False) -> bool:
         """
@@ -133,7 +115,8 @@ class ArtNetSender:
 
         # Check rate limiting (unless forced)
         if not force:
-            last_time = self.last_send_time.get(universe, 0)
+            last_time = self.last_send_time.get(
+                (self.target_ip, universe), 0)
             time_since_last = current_time - last_time
 
             if time_since_last < self.MIN_SEND_INTERVAL:
@@ -144,8 +127,10 @@ class ArtNetSender:
         packet = self.create_dmx_packet(universe, dmx_data)
 
         try:
-            self.socket.sendto(packet, (self.target_ip, self.target_port))
-            self.last_send_time[universe] = current_time
+            address = (self.target_ip, self.target_port)
+            if self._send_now is None or not self._send_now(packet, address):
+                self.socket.sendto(packet, address)
+            self.last_send_time[self.target_ip, universe] = current_time
             return True
         except Exception as e:
             # once_key folds a 44 Hz failure storm into one counted entry
@@ -158,6 +143,8 @@ class ArtNetSender:
     def close(self):
         """Close the UDP socket."""
         if self.socket:
+            # Its number may belong to something else from now on.
+            self._send_now = None
             self.socket.close()
             logger.info("ArtNet sender closed")
 

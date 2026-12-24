@@ -1,9 +1,12 @@
 # tests/unit/test_artnet_sender.py
 """Unit tests for utils/artnet/sender.py - ArtNet packet creation."""
 
+import socket
 import struct
+import sys
 import pytest
 from unittest.mock import patch, MagicMock
+from utils.artnet import fast_send
 from utils.artnet.sender import ArtNetSender
 
 
@@ -62,18 +65,22 @@ class TestCreateDmxPacket:
         packet = sender.create_dmx_packet(0, data)
         assert len(packet) == 530  # Still 530 total
 
-    def test_sequence_counter_increments(self, sender):
-        sender.sequence = 0
-        packet1 = sender.create_dmx_packet(0, bytes(10))
-        assert packet1[12] == 0
-        packet2 = sender.create_dmx_packet(0, bytes(10))
-        assert packet2[12] == 1
+    def test_each_universe_of_each_node_counts_for_itself(self, sender):
+        """The specification numbers the packets of a universe 1 to 255; a 0
+        tells the node not to look at the order."""
+        counts = [sender.create_dmx_packet(3, bytes(10))[12]
+                  for _ in range(256)]
+        assert counts == [*range(1, 256), 1]
+        assert sender.create_dmx_packet(4, bytes(10))[12] == 1
+        sender.target_ip = "127.0.0.2"
+        assert sender.create_dmx_packet(3, bytes(10))[12] == 1
+        sender.target_ip = "127.0.0.1"
+        assert sender.create_dmx_packet(3, bytes(10))[12] == 2
 
-    def test_sequence_wraps_at_256(self, sender):
-        sender.sequence = 255
-        packet = sender.create_dmx_packet(0, bytes(10))
-        assert packet[12] == 255
-        assert sender.sequence == 0  # Wrapped
+    def test_nothing_of_the_last_frame_stays(self, sender):
+        sender.create_dmx_packet(0, bytes([9]) * 512)
+        packet = sender.create_dmx_packet(0, bytes([1, 2]))
+        assert bytes(packet[18:]) == bytes([1, 2]) + bytes(510)
 
     def test_physical_port_is_zero(self, sender):
         packet = sender.create_dmx_packet(0, bytes(10))
@@ -127,3 +134,69 @@ class TestSenderInit:
     def test_min_interval(self):
         expected = 1.0 / 44
         assert abs(ArtNetSender.MIN_SEND_INTERVAL - expected) < 0.001
+
+
+class TestOnTheWire:
+    """Real packets, to this computer only."""
+
+    @pytest.fixture
+    def nodes(self):
+        """Two nodes on one free port."""
+        first = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        second = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            first.bind(("127.0.0.1", 0))
+            try:
+                second.bind(("127.0.0.2", first.getsockname()[1]))
+            except OSError:
+                pytest.skip("no second address on this computer")
+            for node in (first, second):
+                node.settimeout(5)
+            yield first, second
+        finally:
+            first.close()
+            second.close()
+
+    @pytest.mark.parametrize("fast", [True, False])
+    def test_each_node_gets_its_own_packets(self, nodes, fast):
+        first, second = nodes
+        sender = ArtNetSender("127.0.0.1", first.getsockname()[1])
+        if not fast:
+            sender._send_now = None
+        elif sys.platform in ("linux", "win32"):
+            # Nothing may fall back to the slow way unnoticed.
+            assert sender._send_now(bytearray(b"x"), ("127.0.0.1",
+                                                      sender.target_port))
+            assert first.recv(600) == b"x"
+        try:
+            for ip, value in (("127.0.0.1", 7), ("127.0.0.2", 8)):
+                sender.target_ip = ip
+                assert sender.send_dmx(5, bytearray([value]) * 512, True)
+        finally:
+            sender.close()
+        for node, value in ((first, 7), (second, 8)):
+            packet = node.recv(600)
+            assert packet[:18] == b"Art-Net\0\x00\x50\x00\x0e\x01\x00" \
+                b"\x05\x00\x02\x00"
+            assert packet[18:] == bytes([value]) * 512
+
+    def test_an_address_that_is_none_is_reported(self):
+        sender = ArtNetSender("127.0.0.1")
+        with patch.object(sender, "socket") as slow:
+            slow.sendto.side_effect = OSError("no such host")
+            sender.target_ip = "not an address"
+            assert sender.send_dmx(0, bytes(512), force=True) is False
+            slow.sendto.assert_called_once()
+        sender.close()
+
+    def test_no_system_call_after_close(self):
+        sender = ArtNetSender("127.0.0.1")
+        sender.close()
+        assert sender._send_now is None
+        assert sender.send_dmx(0, bytes(512), force=True) is False
+
+    def test_another_system_sends_the_usual_way(self, monkeypatch):
+        monkeypatch.setattr(fast_send.sys, "platform", "darwin")
+        sender = ArtNetSender("127.0.0.1")
+        assert sender._send_now is None
+        sender.close()
