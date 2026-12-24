@@ -402,6 +402,60 @@ def test_the_window_sends_when_it_dies_again_and_again(shell, node):
                for e in user_warnings.get_log().entries())
 
 
+@apart
+@pytest.mark.parametrize("later", (False, True))
+def test_the_window_sends_when_no_process_can_be_started(
+        node, monkeypatch, later):
+    """No memory left, or a virus scanner in between."""
+    def none(*_arguments):
+        raise OSError("not possible")
+    start = output_remote.OutputProcess._start
+    if not later:
+        monkeypatch.setattr(output_remote.OutputProcess, "_start", none)
+    shell = Shell(node, monkeypatch)
+    try:
+        if later:
+            shell.play()
+            monkeypatch.setattr(output_remote.OutputProcess, "_start", none)
+            shell.arbiter._link.process.kill()
+            shell.arbiter._link.process.join()
+            shell.arbiter.pump()
+            last_packet(node, 0.0001)
+        else:
+            shell.play()
+        assert shell.arbiter._link is None and shell.arbiter._loop_here
+        assert any(values_of(node.recv(1024))[1])
+        shell.arbiter.pump()
+    finally:
+        shell.arbiter.shutdown()
+        monkeypatch.setattr(output_remote.OutputProcess, "_start", start)
+
+
+@apart
+def test_a_message_it_cannot_read_does_not_end_it(shell, node):
+    shell.play()
+    node.recv(1024)
+    shell.arbiter._link._waiting.put(b"not a message")
+    assert shell.arbiter._settle(10) is None    # no Live tab: no clocks
+    assert shell.arbiter._acked == shell.arbiter._asked
+    assert shell.arbiter._link.alive()
+
+
+@apart
+def test_a_paused_song_is_held_where_it_was_by_the_next_process(
+        shell, node, monkeypatch):
+    told = []
+    shell.play(3.5)
+    player = shell.player
+    player.set_position_callback(lambda: 4.25)      # the sound is further on
+    player.pause_playback()
+    player.update_position(20.0)                    # a jump in the pause
+    monkeypatch.setattr(shell.arbiter, "tell",
+                        lambda *message: told.append(message))
+    player.introduce()
+    assert ("hold", 4.25) in told
+
+
 WINDOW = """
 import os, sys, time
 from tests.unit.test_output_process import *

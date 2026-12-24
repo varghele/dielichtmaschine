@@ -286,7 +286,12 @@ class RemoteOutputArbiter(OutputArbiter):
 
     def _connect(self) -> None:
         """Start the process and tell it everything."""
-        self._link = OutputProcess(**self.OPTIONS)
+        try:
+            self._link = OutputProcess(**self.OPTIONS)
+        except OSError:
+            logger.exception("the output process does not start")
+            self._give_up()
+            return
         self._sent, self._counter = {}, 0
         self._silent = SILENT_S - START_S
         self._rig.forget()
@@ -452,9 +457,12 @@ class RemoteOutputArbiter(OutputArbiter):
             user_warnings.warn("The DMX output stopped and was started again",
                                category="output", once_key="output-restart")
             self._connect()
-            return
+        else:
+            self._give_up()
+
+    def _give_up(self) -> None:
         user_warnings.warn(
-            "The DMX output keeps stopping in its own process. The window "
+            "The DMX output cannot stay in its own process. The window "
             "sends by itself now, until the program is started again",
             category="output", once_key="output-given-up")
         self._link, self._given_up, self._there = None, True, False
@@ -661,6 +669,8 @@ class RemoteShowsController(ShowsArtNetController):
 
     def __init__(self, *arguments, **named):
         self._feed = None
+        #: Where the paused song is held, whatever is jumped to meanwhile.
+        self._held_at = 0.0
         #: Whether the position comes from the sound and not from a timer.
         self.exact_clock = lambda: True
         super().__init__(*arguments, **named)
@@ -681,7 +691,7 @@ class RemoteShowsController(ShowsArtNetController):
         if self._state == "playing":
             tell("play", "start_playback")
         elif self._state == "paused":
-            tell("hold", self.current_time)
+            tell("hold", self._held_at)
 
     def news(self, every: bool) -> list:
         """What is new about the song, for RemoteOutputArbiter.sync."""
@@ -721,6 +731,8 @@ class RemoteShowsController(ShowsArtNetController):
         return started
 
     def pause_playback(self):
+        if self._state == "playing":
+            self._held_at = self.position()
         super().pause_playback()
         self.arbiter.tell("play", "pause_playback")
 
@@ -735,8 +747,9 @@ class RemoteShowsController(ShowsArtNetController):
     def _hold_paused_song(self):
         super()._hold_paused_song()
         if self._state == "paused":
+            self._held_at = self.current_time
             self.arbiter.sync(every=True)
-            self.arbiter.tell("hold", self.current_time)
+            self.arbiter.tell("hold", self._held_at)
 
     def cleanup(self):
         super().cleanup()

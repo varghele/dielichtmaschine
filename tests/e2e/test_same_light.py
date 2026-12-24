@@ -69,6 +69,50 @@ def test_the_same_light_from_the_output_process(
             engines=("table", "process"))
 
 
+class Killed:
+    """The output process dies now and then, and the next one goes on. Left
+    out: Live effects and looks, which start over then, and edits during a
+    pause, which the next process cannot tell from earlier ones."""
+    paused = False
+
+    def actions(self):
+        return {name: action for name, action in super().actions().items()
+                if name not in ("live_touch", "live_scene", "saved_look")}
+
+    def step(self):
+        said = super().step()
+        if self.tab.is_playing:
+            self.paused = False
+        elif not said.startswith(("jump", "stay_paused")):
+            self.paused = True
+        if self.rng.random() < 0.5 and not self.paused:
+            said += ", process killed"
+            link = getattr(self.arbiter, "_link", None)
+            if link is not None:
+                self.arbiter.restarts.clear()
+                link.process.kill()
+                link.process.join()
+                self.arbiter.pump()
+                assert self.arbiter._link.alive()
+        return said
+
+
+class KilledTwin(Killed, Twin):
+    pass
+
+
+class KilledChase(Killed, ChaseTwin):
+    pass
+
+
+@pytest.mark.parametrize("kind", (KilledTwin, KilledChase))
+@pytest.mark.parametrize("seed", range(int(FIRST), int(LAST or FIRST) + 1))
+def test_the_same_light_after_the_process_died(
+        output_in_the_window, qapp, modals, monkeypatch, seed, kind):
+    compare(qapp, modals, monkeypatch, seed, kind=kind,
+            engines=("table", "process"))
+
+
 def test_the_preflight_with_the_output_process(
         output_in_the_window, qapp, modals, monkeypatch):
     compare(qapp, modals, monkeypatch, 1, only=["preflight"], steps=4,

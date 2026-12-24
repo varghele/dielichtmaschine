@@ -584,8 +584,9 @@ def run(connection, shared, options) -> None:
                 due = time.perf_counter()
             until = time.perf_counter() + MESSAGE_SECONDS
             while not core.done and connection.poll(0):
-                kind, arguments = pickle.loads(connection.recv_bytes())
+                data, kind = connection.recv_bytes(), "unreadable"
                 try:
+                    kind, arguments = pickle.loads(data)
                     core.handle(kind, arguments)
                 except Exception:
                     logger.exception("output process: %r failed", kind)
