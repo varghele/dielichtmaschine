@@ -13,6 +13,7 @@ from gui.widgets import decimal_spin_box
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
     ACCENT_PIXELS,
+    STAGEPLOT_SYMBOL_BY_TYPE,
     paint_fixture_icon,
 )
 
@@ -45,14 +46,14 @@ def _outline(rect: QRectF, angle: float = 0.0) -> QPainterPath:
 
 
 @lru_cache(maxsize=1024)
-def _hook_place(half_w: float, half_h: float, angle: float) -> tuple:
-    """The middle of the hook sign: 3 px outside the highest corner of a
-    box turned by ``angle``, the left one of two."""
+def _hook_place(reach: float, angle: float) -> tuple:
+    """The middle of the hook sign: of the four points beside the front and
+    the back of a symbol turned by ``angle`` the highest, the left one of
+    two."""
     turn = QTransform().rotate(angle)
-    x, y = min((turn.map(x, y) for x in (-half_w, half_w)
-                for y in (-half_h, half_h)),
+    return min((turn.map(x, y) for x in (-reach, reach)
+                for y in (-reach, reach)),
                key=lambda corner: (round(corner[1]), corner[0]))
-    return x + (3 if x > 1 else -3 if x < -1 else 0), y - 3
 
 
 class _Draggable:
@@ -132,7 +133,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
     show_orientation_axes = False
 
     WALL_MARK = 4       # px, the bar at the back of a wall mount
-    HOOK = 10           # px, the sign of a lamp that hangs on a truss
+    HOOK = 9            # px, the sign of a lamp that hangs on a truss
 
     fixture_type = _Geometry()
     rotation_angle = _Geometry()
@@ -214,27 +215,27 @@ class FixtureItem(_Draggable, QGraphicsItem):
         return QRectF(-half_w, -half_h, 2 * half_w, 2 * half_h)
 
     def _hook_rect(self):
-        """Where the hook sign stands: upright at the highest corner of the
-        symbol. The corners are free, the front and the wall of a lamp are
-        in the middle of the sides, and they turn along."""
-        box = self._symbol_rect()
-        x, y = _hook_place(box.width() / 2, box.height() / 2,
-                           self._paint_rotation())
+        """Where the hook sign stands: upright on the edge of the symbol, so
+        that it is nearer to its lamp than to the next one, and between the
+        front and the sides. The front and the wall of a lamp are in the
+        middle of the sides, and the place turns along."""
+        # The body of a drawn symbol is smaller than its box.
+        reach = self.size / (3 if self.fixture_type in STAGEPLOT_SYMBOL_BY_TYPE
+                             else 2)
+        x, y = _hook_place(reach, self._paint_rotation())
         return QRectF(x - self.HOOK / 2, y - self.HOOK / 2,
                       self.HOOK, self.HOOK)
 
     def _draw_hook(self, painter):
-        """A lamp that hangs on a truss, also while it is dragged there."""
+        """A lamp that hangs on a truss, also while it is dragged there: a
+        hook, open to the left, that goes over the tube of the truss."""
         rect = self._hook_rect().adjusted(1, 1, -1, -1)
-        middle, bow = rect.center().x() + 1, rect.width() * 0.6
-        hook = QPainterPath(rect.topLeft())
-        hook.lineTo(rect.topRight())        # what it hangs on
-        hook.moveTo(middle, rect.top())
-        hook.lineTo(middle, rect.bottom() - bow / 2)
-        hook.arcTo(QRectF(middle - bow, rect.bottom() - bow, bow, bow),
-                   0, -200)
+        bow = rect.width() * 0.8
+        right = rect.center().x() + bow / 2
+        hook = QPainterPath(QPointF(right, rect.bottom()))
+        hook.arcTo(QRectF(right - bow, rect.top(), bow, bow), 0, 200)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        # On a rim of the colour of the stage it stands out from a symbol.
+        # On a rim of the colour of the stage it stands out from the symbol.
         for color, width in ((self._view_color(
                 "stageFillColor", "stage_fallback_fill"), 4),
                 (self._theme_text_color(), 1.5)):
@@ -266,7 +267,8 @@ class FixtureItem(_Draggable, QGraphicsItem):
             self._preview = changes
             self.update()
 
-    def _shown(self, name):
+    def shown(self, name):
+        """A value as the plan shows it, during a drag the coming one."""
         return self._preview.get(name, getattr(self, name))
 
     def paint(self, painter, option, widget):
@@ -328,7 +330,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
 
         painter.restore()
 
-        if self._shown("docked_to"):
+        if self.shown("docked_to"):
             self._draw_hook(painter)
 
         # Draw text (not rotated) - name and Z-height separately
@@ -376,9 +378,9 @@ class FixtureItem(_Draggable, QGraphicsItem):
         painter.setPen(QPen(self._theme_label_color()))
 
         z_rect = QRectF(-text_width / 2, text_y_offset + 11, text_width, 12)
-        z_label = f"Z {self._shown('z_height'):.1f}m"
-        if self._shown("layer"):
-            z_label += f" · {self._shown('layer')}"
+        z_label = f"Z {self.shown('z_height'):.1f}m"
+        if self.shown("layer"):
+            z_label += f" · {self.shown('layer')}"
         painter.drawText(z_rect, Qt.AlignmentFlag.AlignCenter, z_label)
 
     def wheelEvent(self, event):
@@ -402,9 +404,9 @@ class FixtureItem(_Draggable, QGraphicsItem):
             view = self.scene().views()[0]
             with view.height_step([self]):
                 if delta > 0:
-                    self.z_height = max(0, self.z_height + z_step)
+                    self.z_height = max(0.0, self.z_height + z_step)
                 else:
-                    self.z_height = max(0, self.z_height - z_step)
+                    self.z_height = max(0.0, self.z_height - z_step)
 
                 # Mark that user has set a custom Z value (don't use group default anymore)
                 self.z_uses_group_default = False

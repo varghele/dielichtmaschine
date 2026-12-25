@@ -5,7 +5,7 @@ and 23; gui/stage_move.py). Real mouse and key events go to the plan."""
 import random
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt6.QtCore import QEvent, QLineF, QPoint, QPointF, Qt
 from PyQt6.QtGui import QImage, QPainter, QTransform
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMenu
@@ -213,6 +213,32 @@ class TestDockingOfAGroup:
         plan.drag((0.0, 1.0), (0.0, -1.0))
         assert not any(f.docked_to for f in plan.config.fixtures)
 
+    def test_beyond_the_end_they_keep_their_distances(self, plan):
+        """A single lamp goes back to the end, several would lie there on
+        each other."""
+        plan.truss(length=4.0)
+        for n, lamp in enumerate(plan.config.fixtures[:4]):
+            lamp.x, lamp.y = 1.0 + 0.5 * n, -1.0
+        plan.view.update_from_config()
+        plan.config.fixtures[4].x = plan.config.fixtures[5].x = -4.0
+        names = ["PAR 1", "PAR 2", "PAR 3", "PAR 4"]
+        select(plan, *names)
+        plan.drag((1.0, -1.0), (1.0, 1.0))
+        assert [plan.place(n) for n in names] == [
+            (1.0, 1.0), (1.5, 1.0), (2.0, 1.0), (2.5, 1.0)]
+        assert [bool(plan.lamp(n).docked_to) for n in names] == [
+            True, True, True, False]
+        select(plan, "PAR 2", "PAR 3")
+        plan.view.set_snap_to_grid(False)
+        plan.drag((1.5, 1.0), (1.7, 1.0))
+        a, b = plan.lamp("PAR 2"), plan.lamp("PAR 3")
+        assert b.x - a.x == pytest.approx(0.5)
+        assert a.docked_to and not b.docked_to
+        select(plan, "PAR 1")
+        plan.drag((1.0, 1.0), (1.0, -1.0), (2.2, 1.0))
+        assert plan.place("PAR 1") == (2.0, 1.0)
+        assert plan.lamp("PAR 1").docked_to
+
     def test_alt_lets_all_of_them_pass(self, plan):
         plan.truss()
         select(plan, "PAR 1", "PAR 2")
@@ -262,12 +288,12 @@ class TestSeeingIt:
         end = hold(plan, (-1.0, -2.0), (-1.0, 0.8))
         assert lit(plan) == ["Truss 1"]
         assert notes[-1] == "Hangs on Truss 1 at 4 m"
-        assert lamp.y == pytest.approx(1.0) and item._shown("z_height") == 4.0
+        assert lamp.y == pytest.approx(1.0) and item.shown("z_height") == 4.0
         assert lamp.docked_to == ""         # not before the release
         plan.move(plan.at(-1.0, 0.25))
         assert lit(plan) == [] and notes[-1] == ""
         assert lamp.y == pytest.approx(0.25, abs=0.02)
-        assert item._shown("z_height") == 0.0
+        assert item.shown("z_height") == 0.0
         plan.move(end)
         plan.release(end)
         assert lit(plan) == [] and notes[-1] == "" and not item._preview
@@ -288,8 +314,8 @@ class TestSeeingIt:
         plan.drag((-1.0, -2.0), (-1.0, 1.0))
         item = plan.view.fixtures["PAR 3"]
         hold(plan, (-1.0, 1.0), (-1.0, 0.0))
-        assert item._shown("docked_to") == item._shown("layer") == ""
-        assert item.docked_to and item._shown("z_height") == 4.0
+        assert item.shown("docked_to") == item.shown("layer") == ""
+        assert item.docked_to and item.shown("z_height") == 4.0
 
     def test_alt_during_the_drag(self, plan, notes):
         """The key alone, without a move of the mouse."""
@@ -345,7 +371,7 @@ class TestSeeingIt:
                 QTest.keyPress(plan.view, Qt.Key.Key_Alt)
 
             def shown():
-                return [(i.pos(), *(i._shown(name) for name in (
+                return [(i.pos(), *(i.shown(name) for name in (
                     "docked_to", "layer", "z_height")))
                     for i in plan.view.fixtures.values()]
             before, caught = shown(), lit(plan)
@@ -476,6 +502,20 @@ class TestTheHook:
                 QTransform().rotate(angle).map(QPointF(far, 0)))
         item.set_preview({"docked_to": ""})     # on its way off
         assert self.picture(item) == bare
+
+    @pytest.mark.parametrize("kind", ["PAR", "MH", "WASH"])
+    @pytest.mark.parametrize("yaw", [0.0, 30.0, 45.0, 90.0, 180.0, 250.0])
+    def test_nearer_to_its_lamp_than_to_the_next(self, plan, kind, yaw):
+        """Lamps half a metre apart, on a truss that runs any way."""
+        plan.config.fixtures = [_lamp(
+            "A", 0.0, 0.0, kind, yaw=yaw, pitch=90.0,
+            orientation_uses_group_default=False)]
+        plan.view.update_from_config()
+        hook = plan.view.fixtures["A"]._hook_rect().center()
+        next_to_it = 0.5 * plan.view.pixels_per_meter
+        assert QLineF(QPointF(), hook).length() < 0.6 * next_to_it
+        for x, y in ((-1, 0), (1, 0)):
+            assert abs(hook.x()) < abs(hook.x() - x * next_to_it)
 
     def test_the_plot_has_none(self, qapp, tmp_path):
         from gui.stage_plot import StagePlotRenderer

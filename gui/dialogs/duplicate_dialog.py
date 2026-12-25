@@ -10,9 +10,9 @@ from gui.widgets.metre_spin_box import MetreSpinBox
 
 
 class DuplicateDialog(QDialog):
-    def __init__(self, lamps, x_m: float, parent=None):
-        """``lamps``: the items to copy. ``x_m``: the distance to start
-        with, to the right."""
+    def __init__(self, lamps, x_m: float, y_m: float = 0.0, parent=None):
+        """``lamps``: the items to copy. ``x_m`` and ``y_m``: the distance
+        to start with, to the right and to the back."""
         super().__init__(parent)
         self.setWindowTitle(
             QCoreApplication.translate(
@@ -28,7 +28,7 @@ class DuplicateDialog(QDialog):
         self.count = QSpinBox()
         self.count.setRange(1, 100)
         self.x, self.y = MetreSpinBox(), MetreSpinBox()
-        for field, value in ((self.x, x_m), (self.y, 0.0)):
+        for field, value in ((self.x, x_m), (self.y, y_m)):
             field.setRange(-100.0, 100.0)
             field.setSingleStep(0.5)
             field.setSuffix(" m")

@@ -2875,7 +2875,8 @@ class StageTab(BaseTab):
         for n, field in enumerate((self.stat_x, self.stat_y)):
             field.setEnabled(bool(selected))
             field.show_places([place[n] for place in places])
-        heights = {round(item.z_height, 2) for item in selected}
+        heights = {round(float(item.shown("z_height")), 2)
+                   for item in selected}
         self.stat_z.setText(
             self.stat_x.locale().toString(heights.pop(), "f", 2)
             if len(heights) == 1 else "-")
@@ -2888,7 +2889,7 @@ class StageTab(BaseTab):
         """Point the combo at the selection's layer; mixed selection or
         no selection shows no entry."""
         selected = self._selected_fixture_items()
-        layers = {getattr(item, "layer", "") for item in selected}
+        layers = {item.shown("layer") for item in selected}
         self.layer_combo.blockSignals(True)
         if len(layers) == 1:
             index = self.layer_combo.findData(layers.pop())

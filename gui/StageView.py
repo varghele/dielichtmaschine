@@ -503,11 +503,12 @@ class StageView(QtWidgets.QGraphicsView):
 
     def add_stage_element(self, kind):
         """A click on a tile: place the element beside the last one and
-        select it; returns the model."""
+        select it, ready for the arrow keys; returns the model."""
         spec = CATALOG[kind]
         element = self.add_stage_element_at(
             kind, *beside_last(self.config, spec.width, spec.depth))
         self.select_models([element])
+        self.setFocus()
         return element
 
     def add_stage_element_at(self, kind, x_m=0.0, y_m=0.0):
@@ -584,6 +585,7 @@ class StageView(QtWidgets.QGraphicsView):
         scene_pos = self.snap_to_grid_position(scene_pos)
         x_m, y_m = self.pixels_to_meters(scene_pos.x(), scene_pos.y())
         self.select_models([self.add_stage_element_at(kind, x_m, y_m)])
+        self.setFocus()
         event.acceptProposedAction()
 
     def delete_stage_element(self, item):
@@ -1470,7 +1472,7 @@ class StageView(QtWidgets.QGraphicsView):
         if not lamps:
             return
         dialog = DuplicateDialog(
-            lamps, stage_arrange.distance_for(self, lamps), self)
+            lamps, *stage_arrange.distance_for(self, lamps), self)
         try:
             if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
                 stage_arrange.duplicate(self, lamps, *dialog.values())
@@ -1508,9 +1510,9 @@ class StageView(QtWidgets.QGraphicsView):
             with self.height_step(selected_fixtures):
                 for fixture_item in selected_fixtures:
                     if delta > 0:
-                        fixture_item.z_height = max(0, fixture_item.z_height + z_step)
+                        fixture_item.z_height = max(0.0, fixture_item.z_height + z_step)
                     else:
-                        fixture_item.z_height = max(0, fixture_item.z_height - z_step)
+                        fixture_item.z_height = max(0.0, fixture_item.z_height - z_step)
                     # Mark that user has set a custom Z value
                     fixture_item.z_uses_group_default = False
                     fixture_item.update()

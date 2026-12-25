@@ -2466,7 +2466,9 @@ class OrientationPanel(QWidget):
         yaw = getattr(fixture, 'rotation_angle', 0.0)  # rotation_angle is yaw in 2D view
         pitch = getattr(fixture, 'pitch', 0.0)
         roll = getattr(fixture, 'roll', 0.0)
-        z_height = getattr(fixture, 'z_height', 3.0)
+        # On the plan, a lamp in the hand shows the height it will get.
+        z_height = (fixture.shown('z_height') if hasattr(fixture, 'shown')
+                    else getattr(fixture, 'z_height', 3.0))
 
         # Backward compatibility: if yaw/pitch/roll are all zero and mounting is set,
         # convert from old relative system to new absolute system

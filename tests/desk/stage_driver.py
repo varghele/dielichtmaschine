@@ -380,6 +380,16 @@ def main(project, folder):
         yield 200
         result["typed"] = [round(f.y, 2) for f in window.config.fixtures[8:]]
         picture("typed")
+        # They differ in X: a click behind the "-" and a number. Esc first.
+        field = window.stage_tab.stat_x
+        for last in (ESCAPE, RETURN):
+            yield from click(field.mapToGlobal(
+                QPoint(20, field.height() // 2)))
+            yield from press(0x32, last)
+            yield 200
+            result[f"X after {'esc' if last == ESCAPE else 'enter'}"] = [
+                field.text(),
+                [round(f.x, 2) for f in window.config.fixtures[8:]]]
 
     def run():
         for _ in range(100):

@@ -46,23 +46,26 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   step of Undo; Esc during the drag puts everything back.
 - **The Stage plan shows where a lamp will hang.** During a drag the truss that
   would catch it lights up, the lamp stands on its line, and the status bar
-  says "Hangs on Truss 1 at 4 m". Lamps that hang have a small hook on the
-  plan. The printed plot does not show it.
+  and the panel give the new height ("Hangs on Truss 1 at 4 m"). Lamps that
+  hang have a small hook on their symbol. The printed plot does not show it.
 - **X and Y can be typed on the Stage tab.** For one fixture or for all that
   are selected; "-" means that they differ. Enter applies the number, Esc
-  takes it back.
+  takes it back. On a turned truss a lamp goes to the point with that number.
 - **Arrow keys on the Stage plan.** They move what is selected by one grid
   step, with Shift by 1 cm. Fixtures on a truss go along it. Ctrl+A selects
   all fixtures that are neither hidden nor locked.
 - **Align and spread fixtures.** Right-click selected fixtures: Align in a
   row, Align in a column, Spread evenly, Spread along Truss 1. The last one
-  hangs them on the truss, with half a gap at both ends, and says so when
-  there is not enough room. Right-click a truss: Spread fixtures evenly.
+  hangs them on the truss, with half a gap at both ends, keeps off lamps that
+  hang there already, and says so when there is not enough room. Right-click a
+  truss: Spread fixtures evenly.
 - **Menu entries that cannot be used are grey** and no longer look like the
   others.
 - **Duplicate at a distance on the Stage tab.** Ctrl+D or right-click >
   Duplicate...: how many copies, and how far apart. They get free addresses
-  and the groups of the original, and hang where they are over a truss.
+  and the groups of the original, and hang where they are over a truss. The
+  distance offered keeps the copies on the stage where it can, and the status
+  bar says how many copies of hanging fixtures do not hang.
 - **A group can be a matrix.** Right-click a group on the Fixtures tab >
   Matrix grid...: the group as one surface seen from the audience, with every
   pixel of bars, strips and panels. Rows and columns come from the stage plan,
@@ -511,7 +514,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **New lamps no longer lie in one pile.** Added or duplicated ones, and those
   of a QLC+ workspace, a lighting table or a fixture list without X and Y,
   stand in a row at the front edge of the stage. A new stage element stands
-  beside the last one and is selected. Lamps of existing projects stay where they are.
+  beside the last one and is selected. Lamps of existing projects stay where
+  they are.
 - **A lamp hangs on the nearest truss** where several overlap, not on the
   oldest.
 - **Switching Snap to grid on moves nothing.** It counts from the next drag.

@@ -64,16 +64,20 @@ def _distance(truss_item, place) -> float:
     return round(hypot(way.x(), way.y()) / truss_item.ppm, 2)
 
 
-def trusses_at(view, place) -> list:
+def trusses_at(view, place, alone=True) -> list:
     """The items of the trusses that have a place under them, or beside
-    them by no more than CATCH_M."""
+    them by no more than CATCH_M. ``alone`` is False for one of several
+    lamps: pulled back to the end of a straight truss they would lie on
+    each other there, so beyond its end they are not at it."""
     found = []
     for item in view.stage_element_items:
         element = item.element
         if is_truss(element.kind) and element.element_id:
             local = on_truss(item, place)
             pad = CATCH_M * item.ppm
-            if abs(local.x()) <= element.width * item.ppm / 2 + pad \
+            end = pad if alone or element.kind != "truss-straight" \
+                else 0.01 * item.ppm
+            if abs(local.x()) <= element.width * item.ppm / 2 + end \
                     and abs(local.y()) <= element.depth * item.ppm / 2 + pad:
                 found.append(item)
     return found
@@ -88,7 +92,8 @@ def hang_on(truss, place) -> Docking:
         "z_height": element.z_height, "z_uses_group_default": False})
 
 
-def docking_at(view, lamp, place, pass_trusses=False, but=()) -> Docking:
+def docking_at(view, lamp, place, pass_trusses=False, but=(),
+               alone=True) -> Docking:
     """Which truss catches the item ``lamp`` when it is let go at
     ``place``, and what that changes.
 
@@ -97,7 +102,7 @@ def docking_at(view, lamp, place, pass_trusses=False, but=()) -> Docking:
     while a layer is active only its own trusses do; a lamp that hangs on
     such a truss and stays over it keeps hanging. ``pass_trusses`` (Alt)
     lets the lamp pass all of them, and also takes it off. ``but``: these
-    trusses do not count.
+    trusses do not count. ``alone``: see ``trusses_at``.
 
     A lamp that is caught takes the layer and the height of the truss and
     goes to the line of a straight one. A lamp that comes off gives back
@@ -105,7 +110,7 @@ def docking_at(view, lamp, place, pass_trusses=False, but=()) -> Docking:
     stay."""
     held_by = lamp.docked_to
     trusses = [] if pass_trusses else [
-        item for item in trusses_at(view, place) if item not in but]
+        item for item in trusses_at(view, place, alone) if item not in but]
     catching = [item for item in reversed(trusses)
                 if item.isVisible() and not item.ghosted]
     if catching:
@@ -133,13 +138,27 @@ def take(lamp, docking) -> None:
     lamp.update()       # its text, also when it did not move
 
 
+def dockings_for(view, places: dict) -> dict:
+    """{lamp: docking} for lamps that get new places ({item: place in the
+    scene}). They hang or come off as after a drag to there, all of them as
+    soon as one of them moves: a row does not end up half on a truss and
+    half on the floor below it. A lamp that neither moves nor changes its
+    truss is left out."""
+    moving = {lamp for lamp, place in places.items()
+              if (place - lamp.pos()).manhattanLength() > 1e-6}
+    if not moving:
+        return {}
+    dockings = {lamp: docking_at(view, lamp, place, alone=len(places) == 1)
+                for lamp, place in places.items()}
+    return {lamp: docking for lamp, docking in dockings.items()
+            if lamp in moving or docking.changes.get(
+                "docked_to", lamp.docked_to) != lamp.docked_to}
+
+
 def put(view, places: dict) -> None:
-    """Give lamps new places ({item: place in the scene}), each its own.
-    They hang or come off as after a drag to there; one that is there
-    already stays as it is. Says what hangs anew."""
-    dockings = {
-        lamp: docking_at(view, lamp, place) for lamp, place in places.items()
-        if (place - lamp.pos()).manhattanLength() > 1e-6}
+    """Give lamps new places, see ``dockings_for``. Says what hangs
+    anew."""
+    dockings = dockings_for(view, places)
     text = note({lamp: docking for lamp, docking in dockings.items()
                  if docking.changes.get("docked_to", "")
                  not in ("", lamp.docked_to)})
@@ -209,7 +228,7 @@ class Move:
         for lamp in self.lamps:
             self.dockings[lamp] = docking_at(
                 self.view, lamp, self.starts[lamp] + way, pass_trusses,
-                self.trusses)
+                self.trusses, alone=len(self.lamps) == 1)
         for item, start in self.starts.items():
             docking = self.dockings.get(item)
             item.setPos(docking.place if docking else start + way)

@@ -13,8 +13,8 @@ from PyQt6.QtCore import QCoreApplication, QPointF
 
 from gui.stage_items import FixtureItem
 from gui.stage_move import (
-    Move, direction_of, docking_at, half_length, hang_on, on_truss, put, take,
-    trusses_at)
+    Move, direction_of, docking_at, dockings_for, half_length, hang_on, put,
+    take, trusses_at)
 from gui.stage_undo import name_of
 from utils.fixture_copies import add_copy, settle
 from utils.fixture_library import get_definition
@@ -24,7 +24,8 @@ from utils.orientation import BAR_TYPES, plan_axes
 #: A lamp or bar without a known size, in metres.
 LAMP_M, BAR_M = 0.3, 1.0
 #: An arrow key moves a hung lamp only when its truss runs at least this
-#: much that way (the cosine of the angle between them).
+#: much that way (the cosine of the angle between them). A typed X or Y is
+#: looked for on the truss under the same condition.
 ALONG = 0.3
 
 
@@ -61,9 +62,7 @@ def nudge(view, x_m, y_m) -> None:
     ways = dict.fromkeys(move.starts, way)
     hung = {}
     for lamp in move.lamps:
-        truss = next((item for item in view.stage_element_items
-                      if lamp.docked_to
-                      and item.element.element_id == lamp.docked_to), None)
+        truss = _truss_of(view, lamp)
         if truss is not None:
             hung.setdefault(truss, []).append(lamp)
     for truss, lamps in hung.items():
@@ -77,8 +76,18 @@ def nudge(view, x_m, y_m) -> None:
             item.setPos(start + ways[item])
         view.save_positions_to_config()
     if ways and all(way.isNull() for way in ways.values()):
-        view.notice.emit(QCoreApplication.translate(
-            "StageView", "Fixtures on a truss move along it, up to its end."))
+        _say_along(view)
+
+
+def _say_along(view) -> None:
+    view.notice.emit(QCoreApplication.translate(
+        "StageView", "Fixtures on a truss move along it, up to its end."))
+
+
+def _truss_of(view, lamp):
+    """The item of the truss a lamp hangs on, or None."""
+    return next((item for item in view.stage_element_items if lamp.docked_to
+                 and item.element.element_id == lamp.docked_to), None)
 
 
 def _way_on(view, truss, lamps, way) -> QPointF:
@@ -99,13 +108,51 @@ def _way_on(view, truss, lamps, way) -> QPointF:
 
 def set_place(view, lamps, axis: str, metres: float) -> None:
     """A number typed for X or Y of all these lamps. The other axis stays,
-    unless a truss catches the lamp."""
+    unless a truss catches the lamp.
+
+    A single lamp that hangs on a turned truss goes to the point of the
+    truss with that number, if there is one. Several would all go to the
+    same point, so the rule of a drag is for them. Says so when a truss
+    holds all of them where they are."""
     x_px, y_px = view.meters_to_pixels(metres, metres)
+    places = {lamp: QPointF(x_px, lamp.y()) if axis == "x"
+              else QPointF(lamp.x(), y_px) for lamp in lamps}
+    if len(lamps) == 1:
+        point = _on_its_truss(view, lamps[0], axis, places[lamps[0]])
+        if point is not None:
+            places[lamps[0]] = point
+    before = {lamp: lamp.pos() for lamp in lamps}
     with _step(view, "move", lamps,
                run=("place", axis, *sorted(
                    id(item.fixture) for item in lamps))):
-        put(view, {lamp: QPointF(x_px, lamp.y()) if axis == "x"
-                   else QPointF(lamp.x(), y_px) for lamp in lamps})
+        put(view, places)
+
+    def way(a, b):
+        return (a - b).manhattanLength() / view.pixels_per_meter
+
+    if all(lamp.docked_to and way(lamp.pos(), before[lamp]) < 0.001
+           for lamp in lamps) \
+            and any(way(places[lamp], before[lamp]) > 0.005
+                    for lamp in lamps):
+        _say_along(view)
+
+
+def _on_its_truss(view, lamp, axis, place):
+    """The point of the straight truss a lamp hangs on that has the X or Y
+    of ``place``. None when the truss ends before it or hardly runs that
+    way: there a centimetre would send the lamp metres along it."""
+    truss = _truss_of(view, lamp)
+    if truss is None or not _straight(truss):
+        return None
+    line, way = direction_of(truss), place - truss.pos()
+    runs, wanted = (line.x(), way.x()) if axis == "x" else (
+        line.y(), way.y())
+    if abs(runs) < ALONG:
+        return None
+    along = wanted / runs
+    if abs(along) > half_length(truss) + 1e-6:
+        return None
+    return truss.pos() + line * along
 
 
 # -- align and spread --------------------------------------------------------
@@ -121,14 +168,24 @@ def _apart(places) -> int:
     return len({(round(place.x()), round(place.y())) for place in places})
 
 
+def _keeps_apart(view, lamps, places) -> bool:
+    """Whether as many different places are left when the lamps get these,
+    also after trusses have caught them."""
+    ends = {lamp: lamp.pos() for lamp in lamps}
+    ends.update((lamp, docking.place) for lamp, docking
+                in dockings_for(view, places).items())
+    return _apart(ends.values()) >= _apart(lamp.pos() for lamp in lamps)
+
+
 def align(view, lamps, clicked, axis: str) -> None:
     with _step(view, "align", lamps):
         put(view, _aligned(lamps, clicked, axis))
 
 
-def spread_evenly(view, lamps) -> None:
+def _spread(lamps) -> dict:
     """Even distances between the two lamps that are farthest apart, which
-    stay. What a lamp stands beside the line between them stays too."""
+    stay. What a lamp stands beside the line between them stays too. Nothing
+    when all are in one place."""
     places = {lamp: (lamp.x(), lamp.y()) for lamp in lamps}
     first, last = max(combinations(lamps, 2), key=lambda pair: hypot(
         places[pair[0]][0] - places[pair[1]][0],
@@ -136,14 +193,18 @@ def spread_evenly(view, lamps) -> None:
     line = last.pos() - first.pos()
     length = hypot(line.x(), line.y())
     if not length:
-        return
+        return {}
     line /= length
     along = {lamp: _dot(line, lamp.pos() - first.pos()) for lamp in lamps}
     lamps = sorted(lamps, key=along.get)
     step = length / (len(lamps) - 1)
+    return {lamp: lamp.pos() + line * (n * step - along[lamp])
+            for n, lamp in enumerate(lamps)}
+
+
+def spread_evenly(view, lamps) -> None:
     with _step(view, "spread", lamps):
-        put(view, {lamp: lamp.pos() + line * (n * step - along[lamp])
-                   for n, lamp in enumerate(lamps)})
+        put(view, _spread(lamps))
 
 
 def trusses_for(view, lamps) -> list:
@@ -171,8 +232,14 @@ def spread_along(view, truss, lamps) -> None:
     """Hang lamps on a straight truss, evenly over its length: half a gap
     at both ends, so that the distances go on over the joint to the next
     truss. They keep their order from left to right, on a truss that runs
-    to the back from the back to the front."""
+    to the back from the back to the front.
+
+    Lamps that hang there already and are not among them stay. When the row
+    would lie on one of them, all of it goes aside by up to half a gap, to
+    where most room is left without sticking out at the end."""
     lamps = in_order(view, lamps)
+    others = [lamp for lamp in view.lamps_on(truss.element)
+              if lamp not in lamps]
     line, half = direction_of(truss), half_length(truss)
     if not _to_the_right(line):
         line = -line
@@ -186,19 +253,44 @@ def spread_along(view, truss, lamps) -> None:
     rank = max(ranks, key=lambda r: round(max(r.values()) - min(r.values())))
     lamps.sort(key=lambda lamp: round(rank[lamp], 3))
     gap = 2 * half / len(lamps)
+    row = [(n + 0.5) * gap - half for n in range(len(lamps))]
+    sizes = {lamp: _length_along(lamp, line) for lamp in (*lamps, *others)}
+    there = [(_dot(line, lamp.pos() - truss.pos()), sizes[lamp])
+             for lamp in others]
+
+    def room(aside):
+        """The smallest gap to the others, in pixels."""
+        return min((abs(at + aside - place)
+                    - (sizes[lamp] + size) / 2 * truss.ppm
+                    for at, lamp in zip(row, lamps)
+                    for place, size in there), default=0.0)
+
+    aside = 0.0
+    if room(0.0) < -1e-6:
+        steps = [n / 100 * gap for n in range(-50, 51)]
+        steps = [step for step in steps if not step or all(
+            abs(at + step) + sizes[lamp] / 2 * truss.ppm <= half
+            for at, lamp in zip(row, lamps))]
+        # Of equal ones the nearest, to the right before to the left.
+        aside = max(steps, key=lambda step: (
+            round(room(step), 3), -abs(step), step))
+    left = room(aside)
     with _step(view, "spread", lamps):
-        for n, lamp in enumerate(lamps):
-            take(lamp, hang_on(
-                truss, truss.pos() + line * ((n + 0.5) * gap - half)))
+        for at, lamp in zip(row, lamps):
+            take(lamp, hang_on(truss, truss.pos() + line * (at + aside)))
         view.save_positions_to_config()
         view.apply_layer_visibility()
-    needs = sum(_length_along(lamp, line) for lamp in lamps)
+    needs = sum(sizes.values())
     if needs > truss.element.width + 0.005:
         view.notice.emit(QCoreApplication.translate(
             "StageView", "Not enough room on {0}: {1} fixtures need "
             "{2:.1f} m, it has {3:g} m.").format(
-                name_of(truss.element), len(lamps), needs,
+                name_of(truss.element), len(sizes), needs,
                 truss.element.width))
+    elif left < -1e-6:
+        view.notice.emit(QCoreApplication.translate(
+            "StageView", "Some fixtures on {0} overlap: others hang there "
+            "already.").format(name_of(truss.element)))
 
 
 def _to_the_right(way: QPointF) -> bool:
@@ -221,9 +313,11 @@ def _length_along(lamp, line) -> float:
 
 def duplicate(view, lamps, count: int, x_m: float, y_m: float) -> list:
     """Copies of lamps, each set ``x_m`` and ``y_m`` from the one before.
-    The copy of a lamp that hangs does so too where it is over a truss; the
-    copy of one on the floor stays there. Returns the new fixtures."""
+    The copy of a lamp that hangs does so too where it is over a truss, and
+    the status bar says how many are not; the copy of one on the floor stays
+    there. Returns the new fixtures."""
     originals = [item.fixture for item in in_order(view, lamps)]
+    off = 0     # copies of hung lamps that do not hang
     with view.rig_undo.step("duplicate") as step:
         copies = []
         for n in range(1, count + 1):
@@ -234,30 +328,50 @@ def duplicate(view, lamps, count: int, x_m: float, y_m: float) -> list:
                 copies.append(lamp)
                 if lamp.docked_to:
                     _hang_copy(view, lamp)
+                    off += not lamp.docked_to
         settle(view.config)
         step.about, step.named = copies, originals
     view.update_from_config()
     view.patch_changed.emit()
     view.select_models(copies)
+    if off:
+        view.notice.emit(QCoreApplication.translate(
+            "StageView", "Copies that hang on no truss: {0}").format(off))
     return copies
 
 
 def _hang_copy(view, lamp) -> None:
+    """Beyond the end of the truss a copy is not pulled back to it: it would
+    lie on the one before."""
     docking = docking_at(
-        view, lamp, QPointF(*view.meters_to_pixels(lamp.x, lamp.y)))
+        view, lamp, QPointF(*view.meters_to_pixels(lamp.x, lamp.y)),
+        alone=False)
     if docking.truss is not None:
         lamp.x, lamp.y = view.pixels_to_meters(
             docking.place.x(), docking.place.y())
     for name, value in docking.changes.items():
         setattr(lamp, "z" if name == "z_height" else name, value)
+    if view.active_layer and not lamp.layer:
+        lamp.layer = view.active_layer      # else it would be locked
 
 
-def distance_for(view, lamps) -> float:
-    """So far to the right copies stand clear of the lamps."""
-    xs = [lamp.x() for lamp in lamps]
+def distance_for(view, lamps) -> tuple:
+    """So far to the right, in metres, copies stand clear of the lamps. When
+    they would leave the stage there: as another row behind them, or in
+    front of them. When there is no room anywhere, to the right."""
+    places = [view.pixels_to_meters(lamp.x(), lamp.y()) for lamp in lamps]
     room = 1.5 if any(lamp.fixture_type in BAR_TYPES for lamp in lamps) \
         else 1.0
-    return round((max(xs) - min(xs)) / view.pixels_per_meter + room, 2)
+    (left, right), (front, back) = (
+        (min(axis), max(axis)) for axis in zip(*places))
+    x, y = round(right - left + room, 2), round(back - front + room, 2)
+    half_width, half_depth = view.stage_width_m / 2, view.stage_depth_m / 2
+    if right + x > half_width:
+        if back + y <= half_depth:
+            return 0.0, y
+        if front - y >= -half_depth:
+            return 0.0, -y
+    return x, 0.0
 
 
 # -- the menu ----------------------------------------------------------------
@@ -281,12 +395,13 @@ def add_entries(menu, view, lamps, clicked) -> dict:
             # Not when some would end up on each other: a row is no column.
             entry(text, lambda axis=axis: align(
                 view, lamps, clicked, axis)).setEnabled(
-                    _apart(_aligned(lamps, clicked, axis).values())
-                    == _apart(lamp.pos() for lamp in lamps))
+                    _keeps_apart(view, lamps, _aligned(
+                        lamps, clicked, axis)))
         if len(lamps) > 2:
             entry(QCoreApplication.translate("StageView", "Spread evenly"),
                   lambda: spread_evenly(view, lamps)).setEnabled(
-                      _apart(lamp.pos() for lamp in lamps) > 1)
+                      _apart(lamp.pos() for lamp in lamps) > 1
+                      and _keeps_apart(view, lamps, _spread(lamps)))
         trusses = trusses_for(view, lamps)
         if len(trusses) == 1:
             entry(QCoreApplication.translate(

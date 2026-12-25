@@ -163,12 +163,20 @@ def test_the_keys_of_the_plan(result):
 
 
 def test_copies_at_a_distance(result):
-    """The second one is just beyond the end of the truss, at 5 m."""
+    """The second one is just beyond the end of the truss, at 5 m, and is
+    not pulled back to it."""
     assert result["copies"] == [
         ["PAR 7 (Copy)", pytest.approx(4.125, abs=0.006), True],
-        ["PAR 7 (Copy 2)", pytest.approx(5.0, abs=0.006), True]]
+        ["PAR 7 (Copy 2)", pytest.approx(5.125, abs=0.006), False]]
     assert result["copies selected"] == 2
 
 
 def test_in_a_field_the_keys_are_those_of_the_field(result):
     assert result["typed"] == [1.0, 1.0]
+
+
+def test_a_number_typed_after_a_click_on_the_mark(result):
+    """"-" says that they differ. It was taken for a minus."""
+    text, places = result["X after esc"]
+    assert text == "-" and places == pytest.approx([4.125, 5.125], abs=0.006)
+    assert result["X after enter"] == ["2.00", [2.0, 2.0]]

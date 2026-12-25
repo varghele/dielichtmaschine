@@ -4,7 +4,7 @@ docs/stage-setup-plan.md; gui/stage_arrange.py). Undo of all of it is in
 tests/e2e/test_stage_undo.py."""
 
 import pytest
-from PyQt6.QtCore import QEvent, QLocale, QPoint, Qt
+from PyQt6.QtCore import QEvent, QLocale, QPoint, QPointF, Qt
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox
@@ -13,7 +13,7 @@ from config.models import Configuration, StageElement, StageLayer
 from gui import stage_arrange
 from gui.dialogs.duplicate_dialog import DuplicateDialog
 from gui.widgets.place_field import PlaceField
-from tests.unit.test_stage_group_drag import select
+from tests.unit.test_stage_group_drag import hold, select
 from tests.unit.test_stage_mouse import (     # noqa: F401 (fixtures)
     LEFT, Plan, _lamp, menus, plan, right_click)
 
@@ -212,6 +212,43 @@ class TestAlign:
         choose(plan, menus, "PAR 6", "Align in a row")
         assert hung_on(plan) == [""] * 6
 
+    def test_a_row_hangs_as_a_whole(self, plan, menus):
+        """Also the lamps that were in line already."""
+        for lamp, y in zip(plan.config.fixtures, (1.1, 0.9, 1, 1.05, 0.95, 1)):
+            lamp.y = y
+        plan.view.update_from_config()
+        plan.truss(y_m=1.0)
+        select(plan, *(f.name for f in plan.config.fixtures))
+        choose(plan, menus, "PAR 3", "Align in a row")
+        assert hung_on(plan) == ["Truss 1"] * 6
+        assert {(f.y, f.z) for f in plan.config.fixtures} == {(1.0, 4.0)}
+
+    def test_nothing_to_align_hangs_nothing(self, plan, menus):
+        """They were let go below the truss with Alt."""
+        plan.truss(y_m=-2.0)
+        select(plan, "PAR 1", "PAR 2")
+        choose(plan, menus, "PAR 1", "Align in a row")
+        assert hung_on(plan) == [""] * 6
+
+    def test_a_hung_lamp_that_stays_keeps_its_height(self, plan, menus):
+        plan.truss(y_m=1.0)
+        plan.drag((0.0, -2.0), (0.0, 1.0))
+        plan.view.fixtures["PAR 4"].z_height = 3.7
+        plan.view.save_positions_to_config()
+        select(plan, "PAR 1", "PAR 4")
+        choose(plan, menus, "PAR 4", "Align in a row")
+        assert (plan.lamp("PAR 1").z, plan.lamp("PAR 4").z) == (4.0, 3.7)
+
+    def test_not_when_a_truss_pulls_them_to_one_place(self, plan, menus):
+        plan.truss(2.0, 0.0, 4.0, 90.0)
+        plan.drag((2.0, -2.0), (2.0, -1.0))             # PAR 6
+        plan.lamp("PAR 5").x, plan.lamp("PAR 5").y = 2.25, 1.0
+        plan.view.update_from_config()
+        select(plan, "PAR 5", "PAR 6")
+        offered = choose(plan, menus, "PAR 6", None)
+        assert "Align in a row" not in offered
+        assert "Align in a column" in offered
+
     def test_one_lamp_has_no_such_entries(self, plan, menus):
         plan.truss()
         offered = choose(plan, menus, "PAR 1", None)
@@ -246,6 +283,15 @@ class TestSpreadEvenly:
         lamps = plan.config.fixtures[:3]
         assert lamps[1].x == pytest.approx((lamps[0].x + lamps[2].x) / 2)
         assert all(f.docked_to == truss.element_id for f in lamps)
+
+    def test_a_row_hangs_as_a_whole(self, plan, menus):
+        plan.truss(y_m=-2.0)
+        plan.lamp("PAR 2").x = -2.3
+        plan.view.update_from_config()
+        select(plan, *(f.name for f in plan.config.fixtures))
+        choose(plan, menus, "PAR 1", "Spread evenly")
+        assert places(plan) == [(n - 3.0, -2.0) for n in range(6)]
+        assert hung_on(plan) == ["Truss 1"] * 6
 
     def test_two_lamps_are_even(self, plan, menus):
         select(plan, "PAR 1", "PAR 2")
@@ -314,6 +360,46 @@ class TestSpreadAlongATruss:
         assert said == ["Not enough room on Truss 1: 6 fixtures need 1.8 m, "
                         "it has 1 m."]
         assert hung_on(plan) == ["Truss 1"] * 6
+
+    def test_beside_the_lamps_that_hang_there(self, plan, menus, said):
+        plan.truss(length=6.0)
+        for names in (("PAR 1", "PAR 2", "PAR 3"),
+                      ("PAR 4", "PAR 5", "PAR 6")):
+            for _ in range(2):      # the same again changes nothing
+                select(plan, *names)
+                self.spread(plan, menus, names[0])
+                assert plan.selected() == list(names)
+        # The last one ends with the truss, at 3 m.
+        assert places(plan) == [
+            (x, 1.0) for x in (-2.0, 0.0, 2.0, -1.16, 0.84, 2.84)]
+        assert said == []
+
+    def test_others_that_are_not_in_the_way(self, plan, menus):
+        """The row stays in the middle."""
+        plan.truss(length=6.0)
+        plan.drag((0.0, -2.0), (0.0, 1.0))
+        select(plan, "PAR 1", "PAR 2")
+        self.spread(plan, menus)
+        assert places(plan, "PAR 1", "PAR 2", "PAR 4") == [
+            (-1.5, 1.0), (1.5, 1.0), (0.0, 1.0)]
+
+    def test_says_when_others_are_in_the_way(self, plan, menus, said):
+        """Room for six of 0.3 m, but not between those that hang there."""
+        plan.truss(length=2.0)
+        for name, x in (("PAR 4", -0.5), ("PAR 5", 0.0), ("PAR 6", 0.5)):
+            plan.drag(plan.place(name), (x, 1.0))
+        said.clear()
+        select(plan, "PAR 1", "PAR 2", "PAR 3")
+        self.spread(plan, menus)
+        assert said == ["Some fixtures on Truss 1 overlap: others hang there "
+                        "already."]
+        assert len(set(places(plan))) == 6
+        truss = plan.view.stage_element_items[0]
+        truss.set_size(1.5, 0.3)
+        stage_arrange.spread_along(
+            plan.view, truss, plan.view.get_selected_fixtures())
+        assert said[1:] == ["Not enough room on Truss 1: 6 fixtures need "
+                            "1.8 m, it has 1.5 m."]
 
     @pytest.mark.parametrize("kind, yaw, room", [
         ("BAR", 0.0, 1.0), ("BAR", 90.0, 0.1), ("PAR", 0.0, 0.3)])
@@ -534,6 +620,101 @@ class TestThePlaceFields:
         self.type(tab.stat_x, "1.5")
         assert plan.place(names[0]) == (1.5, -2.0)
 
+    def test_a_row_hangs_as_a_whole(self, tab, plan):
+        plan.truss(y_m=-2.0)
+        plan.lamp("PAR 2").y = -1.0
+        tab.update_from_config()
+        select(plan, "PAR 1", "PAR 2", "PAR 3")
+        self.type(tab.stat_y, "-2")
+        assert hung_on(plan) == ["Truss 1"] * 3 + [""]
+
+    @pytest.mark.parametrize("axis, typed, place", [
+        ("x", "0.4", (0.4, 0.6)), ("x", "1", (1.0, 0.0)),
+        ("y", "1.5", (-0.5, 1.5)), ("x", "1.4", (1.4, -0.4))])
+    def test_a_number_on_a_turned_truss_is_reached(
+            self, tab, plan, axis, typed, place):
+        plan.truss(0.0, 1.0, 4.0, 45.0)
+        plan.drag((0.0, -2.0), (0.0, 1.0))
+        field = getattr(tab, f"stat_{axis}")
+        self.type(field, typed)
+        assert plan.place("PAR 4") == place
+        assert hung_on(plan)[3] == "Truss 1"
+        assert float(field.text()) == float(typed)
+        self.type(field, "3")       # the truss ends before that
+        assert hung_on(plan)[3] == ""
+        assert getattr(plan.lamp("PAR 4"), axis) == 3.0
+
+    def test_several_on_a_turned_truss_do_not_meet(self, tab, plan):
+        plan.truss(0.0, 1.0, 4.0, 45.0)
+        select(plan, "PAR 1", "PAR 2")
+        stage_arrange.spread_along(
+            tab.stage_view, tab.stage_view.stage_element_items[0],
+            tab.stage_view.get_selected_fixtures())
+        self.type(tab.stat_x, "0")
+        first, second = places(plan, "PAR 1", "PAR 2")
+        assert first[0] == second[0] == 0.0
+        assert first != second
+
+    def test_a_step_the_truss_takes_back_says_why(self, tab, plan, said):
+        plan.truss(y_m=1.0)
+        plan.drag((0.0, -2.0), (0.0, 1.0))
+        said.clear()
+        tab._refresh_panel()
+        tab.stat_y.stepUp()
+        assert plan.place("PAR 4") == (0.0, 1.0)
+        assert said == ["Fixtures on a truss move along it, up to its end."]
+        tab.stat_x.stepUp()         # that way it goes
+        assert plan.place("PAR 4") == (0.1, 1.0)
+        assert len(said) == 1
+
+    def test_the_height_of_a_lamp_on_the_floor(self, tab, plan):
+        """Wheeled down it was the whole number 0, which Qt refused."""
+        from PyQt6.QtGui import QWheelEvent
+        plan.lamp("PAR 1").z = 0.3
+        plan.lamp("PAR 2").z = 2            # as a project may say
+        tab.update_from_config()
+        select(plan, "PAR 2")
+        tab._refresh_panel()
+        assert tab.stat_z.text() == "2.00"
+        for names in (["PAR 1"], ["PAR 1", "PAR 2"]):
+            select(plan, *names)
+            point = QPointF(plan.at(-3.0, -2.0))
+            for _ in range(25):
+                QApplication.sendEvent(plan.view.viewport(), QWheelEvent(
+                    point, plan.view.viewport().mapToGlobal(point), QPoint(),
+                    QPoint(0, -120), Qt.MouseButton.NoButton, SHIFT,
+                    Qt.ScrollPhase.NoScrollPhase, False))
+            tab._refresh_panel()
+            assert tab.stat_z.text() == "0.00"
+            for name in names:
+                assert type(plan.lamp(name).z) is float
+
+    def test_during_a_drag_it_shows_what_the_plan_shows(self, tab, plan):
+        plan.truss(y_m=1.0)
+        select(plan, "PAR 1", "PAR 2")
+
+        def panel():
+            tab._refresh_panel()
+            return (tab.stat_y.text(), tab.stat_z.text(),
+                    tab.layer_combo.currentData(),
+                    tab.orientation_panel.z_spin.value())
+        before = panel()
+        point = hold(plan, (-3.0, -2.0), (-3.0, 1.0))
+        assert plan.lamp("PAR 1").z != 4.0      # not hung yet
+        assert panel() == ("1.00", "4.00", "Truss 1", 4.0)
+        QTest.keyClick(plan.view, Qt.Key.Key_Escape)
+        assert panel() == before
+        plan.release(point)
+
+    def test_after_a_tile_the_arrow_keys_move_the_element(self, tab, plan):
+        tab.activateWindow()
+        tile = tab.element_buttons["truss-straight"]
+        tile.setFocus()
+        tile.click()
+        assert plan.view.hasFocus()
+        QTest.keyClick(plan.view, UP)
+        assert plan.config.stage_elements[0].y == pytest.approx(0.5)
+
     def test_a_half_typed_number_is_not_for_the_next_lamp(self, tab, plan):
         select(plan, "PAR 1")
         self.type(tab.stat_x, "4", None)
@@ -643,6 +824,43 @@ class TestDuplicate:
             (2.0, 1.0, truss.element_id, "Truss 1", 4.0),
             (3.0, 1.2, "", "", 4.0)]
 
+    def test_beyond_the_end_they_come_off(self, plan, monkeypatch, said):
+        """Pulled back to the end they lay on each other."""
+        plan.truss(length=4.0)
+        plan.drag((1.0, -2.0), (1.5, 1.0))
+        said.clear()
+        _, copies = self.copies(
+            plan, monkeypatch, self.numbers(4, 0.25, 0.0), "PAR 5")
+        assert [f.x for f in copies] == pytest.approx([1.75, 2, 2.25, 2.5])
+        assert [bool(f.docked_to) for f in copies] == [
+            True, True, False, False]
+        assert said == ["Copies that hang on no truss: 2"]
+
+    def test_on_the_active_layer_the_copies_are_selected(
+            self, plan, monkeypatch):
+        """Without a layer they would be locked at once."""
+        plan.truss()
+        plan.drag((0.0, -2.0), (0.0, 1.0))
+        plan.view.set_active_layer("Truss 1")
+        _, copies = self.copies(
+            plan, monkeypatch, self.numbers(1, 0.0, -1.0), "PAR 4")
+        assert (copies[0].y, copies[0].docked_to, copies[0].layer) == (
+            0.0, "", "Truss 1")
+        assert plan.selected() == ["PAR 4 (Copy)"]
+
+    @pytest.mark.parametrize("xs, y, offered", [
+        ((-3.0, -2.0), -2.0, (2.0, 0.0)),
+        ([n - 4.5 for n in range(10)], -2.5, (0.0, 1.0)),
+        ((-3.0, 3.0), 2.5, (0.0, -1.0)),
+        ((4.5,), 0.0, (0.0, 1.0))])
+    def test_the_first_distance_stays_on_the_stage(
+            self, plan, xs, y, offered):
+        plan.config.fixtures = [
+            _lamp(f"A{n}", x, y) for n, x in enumerate(xs)]
+        plan.view.update_from_config()
+        assert stage_arrange.distance_for(
+            plan.view, list(plan.view.fixtures.values())) == offered
+
     def test_one_from_the_floor_stays_there(self, plan, monkeypatch):
         plan.truss()
         _, copies = self.copies(
@@ -674,7 +892,7 @@ class TestDuplicate:
         plan.config.fixtures = [_lamp("A", 0.0, 0.0, "BAR")]
         plan.view.update_from_config()
         assert stage_arrange.distance_for(
-            plan.view, list(plan.view.fixtures.values())) == 1.5
+            plan.view, list(plan.view.fixtures.values())) == (1.5, 0.0)
 
 
 def test_the_free_address_skips_full_and_dark_universes():
