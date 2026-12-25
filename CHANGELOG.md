@@ -13,6 +13,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Added
 
+- **Build shows with an LLM (MCP server).** `python main.py mcp` lets Claude
+  Code and other clients read a project, edit its songs, make a first draft
+  from the audio, measure the light, look at stills and export for QLC+. It
+  works on project files in the folders you allow, keeps the last 50 versions
+  of each and never sends to lamps. What a tool answers goes to the provider of
+  the LLM; audio does not. For a source checkout, not in the packaged app yet.
+  Setup: [docs/mcp.md](docs/mcp.md).
+- **A notice when the project changed on disk,** with RELOAD. It never reloads
+  by itself, and asks first when changes are not saved or a show is running.
 - **MIDI boards control the Live tab.** A new MIDI tab next to LIVE and AUTO
   shows a drawing of the board. ASSIGN: pick a key, pad or fader in the
   drawing (or press it on the board), then what it does: select and flash
@@ -421,6 +430,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   sync folder or a script changed the project file since it was opened, the app
   asks: Save As, Overwrite or Cancel. Before, the other change was lost without
   a word.
+- **LED bars that are off are dark in the 3D view.** Bars with a channel for
+  colour programs (such as the Varytec Giga Bar) were drawn white when their
+  dimmer was up and all their colours were at 0. Videos and still pictures had
+  the same fault. Only the picture changes, not what is sent.
+- **Autogen gives no movement to lamps that cannot move.** LED pars of the type
+  WASH were taken for moving heads. Their light stays the same, the empty
+  movement blocks are gone. Shows that are there are not touched, and the
+  export of the demo shows is unchanged.
 - **Faults in a project file are named.** Unknown effects, looks and stage
   planes, missing groups, marks and songs, values off the scale and blocks that
   end before they start are listed in Help > Warnings when a project is opened.

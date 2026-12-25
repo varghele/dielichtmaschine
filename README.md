@@ -106,6 +106,10 @@ python main.py export show.yaml --out venue_a.qxw --qlc-version 5.2.1
 
 `Tools → Autogenerate Show` runs the full audio-analysis + rudiment-matching pipeline against your structure and produces editable timeline blocks. The Generation Inspector dialog shows why each pick was made.
 
+### Build a show with an LLM
+
+An MCP server lets Claude Code and other clients read a project, edit its songs, measure the light and export it. It works on project files and never on lamps. Setup, tools and what leaves your computer: [docs/mcp.md](docs/mcp.md).
+
 ---
 
 ## Project layout
@@ -123,6 +127,9 @@ dielichtmaschine/
 ├── audio/               # Playback + live capture + real-time spectral analysis
 ├── auto/                # Auto Mode engine, BPM, DMX, widgets
 ├── autogen/             # Algorithmic show-generation pipeline
+├── authoring/           # Songs in text form: outline, check, edits, versions (no Qt)
+├── analysis/            # Measures of the light and the music (no Qt)
+├── mcp_server/          # MCP server for LLM clients
 ├── utils/               # ArtNet arbiter, timecode, fixture library, .qxw export
 ├── visualizer/          # 3D Visualizer (composable renderer)
 ├── scenes/              # Scene library (Live tab looks)
@@ -149,6 +156,7 @@ Subsystem:
 - [Fixture Orientation](docs/orientation.md) - 3D orientation + mounting
 - [Fixture Taxonomy](docs/fixture_taxonomy.md) - QLC+ fixture survey + composable-renderer design
 - [Riff System](docs/riffs.md)
+- [MCP server](docs/mcp.md) - building shows with an LLM: setup, tools, privacy
 - [Metric Analysis](docs/metric_analysis_results.md) - empirical audio metrics behind autogen v3
 
 For contributors:

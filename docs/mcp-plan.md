@@ -1,7 +1,9 @@
 # MCP server: building and analysing shows with an LLM
 
-Status: decided 2026-12-25, nothing is built yet. Branch
-`varghele/lichtmaschine-mcp`, from `v1.6-stage-refinement`.
+Status: stages 1 to 6 are built, and tested on Linux. Open: a test by an
+independent LLM session, Windows, the judgement of the user, the release (see
+"Open points"). Branch `varghele/lichtmaschine-mcp`, from
+`v1.6-stage-refinement`. Setup for users: [mcp.md](mcp.md).
 
 Goal: an LLM client (Claude Code first) can read a project, build and edit
 light shows in it, and check the result with analysis tools, without the
@@ -129,7 +131,10 @@ Claude Code / other client
   revision only**. The revision check makes that safe, so the project
   format needs no block ids and no schema step. Lanes also show their name.
 - A write takes a lock, compares the hash, saves, loads the file again and
-  answers from what it loaded.
+  answers from what it loaded. The app takes the same lock when it saves; it
+  waits at most 3 s and then saves without it.
+- The refusal of an old revision does not contain the new one. In the trial a
+  retry with it and old handles changed the wrong block.
 - The version before each write is kept in the user data folder (50 per
   project). `history` lists them, `restore` brings one back as a new
   version.
@@ -143,7 +148,9 @@ Small changes in the app, needed for the first release:
   automatic: a reload stops the show and switches OUTPUT off.
 - A marker file tells the server that a project is open and whether it has
   unsaved changes. With unsaved changes the server refuses to write and
-  says so. A stale marker after a crash is recognised by its process.
+  says so. The app looks for them only every 5 s, so a write can slip in just
+  after a change; then the notice appears and saving asks. A stale marker after
+  a crash is recognised by its process.
 
 ### Time
 
@@ -180,14 +187,16 @@ Left out on purpose: changes to patch, fixtures and stage; morphing;
 video; anything that sends to lamps.
 
 **`song_edit`** takes a list of operations: `add_lane`, `update_lane`,
-`remove_lane`, `add_block`, `update_block`, `remove_block`, `insert_riff`,
-`copy_part`, `clear_range`. All are checked first, then all are applied or
+`remove_lane`, `add_block`, `update_block`, `update_blocks` (many at once, also
+times a factor), `remove_block`, `insert_riff`, `copy_part`, `clear_range`. All
+are checked first, then all are applied or
 none. Handles refer to the state before the batch; new lanes get a `ref`
 for later operations. Overlaps follow the rules of the app (crossfade
 flag). `insert_riff` deletes overlapping blocks in the app; here it says
 which ones and needs `replace: true`. The answer is a short difference read
-back from the file, plus new warnings from `project_check`. Songs with the
-lock of the app are refused.
+back from the file, plus new warnings from `project_check` and the brightness
+of the changed parts before and after. Songs with the lock of the app are
+refused.
 
 **Limits.** Answers stay under about 8k tokens; longer lists are cut with a
 count of what is missing and how to get it. Errors have a code, a sentence
@@ -204,7 +213,7 @@ with a job for `job`. Results are cached by content.
   group; values out of range; end before start; tempo 0; song key and name
   differ; setlist entry without a song.
 - Warnings: movement on fixtures that cannot move; colour without a dimmer
-  block; two lanes on the same channels (the lower lane wins); overlap
+  block; a dimmer without colour on lamps that mix their colours; two lanes on the same channels (the lower lane wins); overlap
   without crossfade; blocks past the end of the song; parts without light.
 
 **`show_analyze`**, per part and group, from the sampled light:
@@ -228,7 +237,7 @@ Traps already found:
 - Sampled light has no grandmaster, Live layer or GDTF axis conversion.
 
 **Strobe.** `show_analyze` warns above 3 flashes a second over a large
-share of the rig. It is a hint for the author, not a medical guarantee, and
+share of the rig, counted for every pixel, and names single groups above it. It is a hint for the author, not a medical guarantee, and
 the limit is a setting.
 
 **Judgement stays with people.** Stills cannot show strobe or movement, so
@@ -248,7 +257,7 @@ tool descriptions.
   instructions say so.
 - What the client reads goes to its LLM provider: song names, structure,
   rig, stills. Audio stays on the computer, only measurements leave it.
-  The README has to say this.
+  [mcp.md](mcp.md) says this.
 - Never returned: settings, logs, keyring, GDTF Share account, node
   addresses. No telemetry.
 
@@ -286,8 +295,8 @@ Each stage ships with tests in the same commit and can be used by itself.
    *Done when* two writers cannot lose an edit, random batches either apply
    fully or change nothing, and `restore` gives the same bytes.
 5. **Building songs.** `song_structure`, `song_generate`,
-   `project_export`. Clear up first: autogen adds marks to the project as a
-   side effect.
+   `project_export`. Autogen adds marks to a project that has none; the draft
+   takes them over only when its light aims at them, and says so.
    *Done when* CSV plus audio becomes a checked, exported show.
 6. **Test with an LLM, tune, release.** About 30 tasks on demo projects,
    some held back: "make the last chorus bigger", "why is verse 2 dull?",
@@ -318,11 +327,43 @@ then `authoring/` has tests that compare its results with the app's.
 
 ## Open points
 
-- Load, edit, save, autogen, audio and stills have to be run again on v1.6.
-- The outline is tested on 24 s demo songs only. Try it on a full song.
-- Do colour modes other than RGB and wheel, and the fields `hue` and
-  `iris`, do anything? Until checked they are not offered.
-- Is the marker file enough on Windows and in synced folders?
+For the user:
+- Are the shows any good? Three results of the trial wait in
+  `~/.cache/lichtmaschine-desk-tools/mcp-trial/for-the-user/` on the desk PC.
+  The draft among them is from before its heads were calmed.
+- Should the 3D view draw the light of pars and washes on the stage? Now only
+  moving heads throw light, so stills of a wash look nearly black.
+- Autogen uses blinders in every part and fast effects on pars, against the
+  style guide. Its taste was not changed.
+- Autogen gives another show in every run of the app, because the order of a
+  set decides its ties (probably `_compute_diversity_adjustment` in
+  `autogen/matcher.py`). The server fixes `PYTHONHASHSEED` for its children.
+- Several demo shows flash above the limit, ask heads for jumps they cannot
+  follow and have movement on lamps that stand still. They were not touched.
+
+Not proven:
+- An LLM that knows neither the code nor the tasks. The tools changed after the
+  held-back tasks had run, so these have to run again.
+- Claude Code itself as the client, which stage 2 asked for. The tests and the
+  trial used the client of the SDK.
+- Windows: the lock, replacing an open file, child processes and OpenGL.
+  `Configuration.load` reads with the encoding of the system there, so names
+  with umlauts could be read wrongly (existing code, not checked).
+- The packaged app. Its folder does not need the SDK, but the build itself was
+  not run. The server cannot run in it yet: children are started with
+  `python -m`.
+- Long real songs, other clients, real lamps.
+
+Known and accepted:
+- The marker is on this computer only. In a synced folder a project that is open
+  elsewhere is not noticed, only its changed file.
+- After a crash, a recovered autosave takes the project file as it is for seen,
+  so the next save goes over a change made meanwhile without a question.
+- The draft limits heads to 240 degrees a second, the analysis takes 300 for
+  what they can do. Neither comes from the definitions.
+- A moved or renamed project starts a new history.
+- Jobs and measured results are lost when the server ends.
+- A morph in progress is dropped by RELOAD, as it is by opening a project.
 
 ## Status log
 
@@ -338,3 +379,20 @@ then `authoring/` has tests that compare its results with the app's.
 - Found on the way: three demo shows (band_midsize, club_band,
   theatre_static) have movement blocks on lamps that cannot move. Harmless,
   reported by the check as a warning.
+- 2026-12-25: stages 2 to 5 built. `mcp_server/` with 16 tools, `analysis/`,
+  the store with lock and versions, notice and marker in the app. `song_edit`
+  is stricter than the app: values that would do nothing are refused.
+- 2026-12-25: stage 6. 30 tasks, 10 held back (`tests/mcp_tasks`). First run by
+  their author: 29 pass the score, 28 in his own judgement, 203 calls, about
+  59k tokens of answers. This is no independent test.
+- 2026-12-25: findings of the review and the trial worked in. The main ones:
+  - The app and the server could overwrite each other within milliseconds. They
+    share one lock now.
+  - Dark LED bars were white in the 3D view.
+  - Strobe was missed on single pixels and in small groups, and jumps at the
+    border of a part when only that part was asked for.
+  - Heads could not follow a draft. A draft now has one figure per part and
+    group. Heads rest on its aim in the last bar and leave it in the first bar
+    of the next part. Autogen in the app is as it was.
+- 2026-12-25: the export of the five demo shows is byte for byte that of
+  `496b27b`.

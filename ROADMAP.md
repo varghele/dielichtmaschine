@@ -338,14 +338,18 @@ Plan, decisions, stages and status log: `docs/timeline-ramps-plan.md` (written 2
 
 ## v1.7b - Show building with an LLM (MCP)
 
-An LLM client reads a project, builds and edits songs in it and checks the result with analysis tools. Works on project files and sends nothing to lamps. Plan, decisions, tools and stages: `docs/mcp-plan.md`.
+An LLM client reads a project, builds and edits songs in it and checks the result with analysis tools. Works on project files and sends nothing to lamps. Setup and limits: `docs/mcp.md`. Plan, decisions, tools and stages: `docs/mcp-plan.md`.
 
 - [x] **Read core.** Outline of a song, vocabulary of effects and riffs, check of a project. Done: Qt-free package `authoring/`; a demo song is described in at most 1,500 tokens, faults are named with the handle of their block. Tests: `tests/unit/test_authoring.py`
-- [ ] **Server, reading only.** `main.py mcp` for Claude Code and other clients
-- [ ] **Analysis.** Brightness, colours, gaps, strobe, unused groups and the match with the music, plus stills of the 3D view
-- [ ] **Safe files and edits.** Batches that apply fully or not at all, a backup of every version, a reload notice in the app
-- [ ] **Building songs.** Structure from CSV, autogen as a first draft, QLC+ export
-- [ ] **Test with an LLM, tune, release**
+- [x] **Server, reading only.** `main.py mcp` for Claude Code and other clients. Done on Linux with the client of the SDK: `mcp_server/`, only in allowed folders, answers of limited size. Tests start the real server and watch that nothing uses the network: `tests/e2e/test_mcp_stdio.py`, `tests/unit/test_mcp_server.py`
+- [x] **Analysis.** Brightness, colours, gaps, strobe, unused groups and the match with the music, plus stills of the 3D view. Done: `analysis/`, the same frames as `OfflineRenderer`; planted faults are found. Tests: `tests/unit/test_analysis.py`
+- [x] **Safe files and edits.** Batches that apply fully or not at all, a backup of every version, a reload notice in the app. Done: app and server save under one lock, `restore` gives the same bytes back. Tests: `tests/unit/test_authoring_edits.py`, `test_authoring_versions.py`, `tests/e2e/test_outside_change.py`, `test_outside_notice.py`
+- [x] **Building songs.** Structure from CSV, autogen as a first draft, QLC+ export. Done: a CSV and audio become a checked and exported song; heads can follow the draft. Tests: `tests/unit/test_authoring_structure.py`, `test_authoring_generate.py`, `test_authoring_export.py`
+- [x] **Tasks for an LLM and setup guide.** Done: 30 tasks with a score that needs no LLM, `tests/mcp_tasks/`; `docs/mcp.md`. The first run was made by the author of the tasks, so it is no independent test
+- [ ] **Independent test.** The tasks in a fresh session of Claude Code or with another LLM, after the last changes to the tools. So far only the client of the SDK was used
+- [ ] **Windows.** The tests on Windows CI: the lock, the child processes, the pictures
+- [ ] **Judged by the user.** A few finished shows, in the 3D view and on real lamps
+- [ ] **Release.** After v1.6 has reached `main`
 
 Later: the connection to the running app. Control of real light needs a decision of its own.
 
