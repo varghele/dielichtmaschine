@@ -797,6 +797,9 @@ class TestAutoKeepsTheAlias:
                                                mock_fixture_def):
         controller, arbiter, sender, fixture = self._auto(
             monkeypatch, mock_fixture_def)
+        # Only the frames made here: those of the output loop have the time
+        # of the real clock and would come in between.
+        monkeypatch.setattr(arbiter, "start", lambda owner: None)
         assert controller.start()
         controller.dmx_manager.block_started(
             "auto:G", [fixture], _sweep(), "movement", 0.0)
