@@ -443,6 +443,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   end before they start are listed in Help > Warnings when a project is opened.
   A tempo of 0 becomes 120 BPM instead of stopping the load, and a structure
   CSV with such a tempo is refused.
+- **Auto mode plays a movement to its end.** A shape started again with every
+  bar, so moving heads did only the first part of it and jumped back. It now
+  runs over the bar lines: four bars, eight in quiet music, at the tempo of
+  the music. The next shape follows without a jump, louder music makes the
+  movement larger little by little, and FILL and TAP do not interrupt it.
 - **"Crowd" and "Stage" lie where their names say.** The marks that autogen and
   morphing add to a project without marks were half a stage too far back:
   "Crowd" in the middle of the stage, "Stage" at its back edge. Moving heads of
@@ -450,9 +455,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   stay as they are; move them on the Stage tab if they are wrong.
 - **Heads aimed at a stage plane hit it.** Floor, Ceiling, Front, Back, Left and
   Right were aimed at half a stage too far back: on a stage 6 m deep, "Front"
-  was its middle and "Back" 3 m behind it. Auto mode's target plane now aims
-  where the 3D view shows the plane. Songs whose movement blocks aim at a
-  plane play and export other pan and tilt values.
+  was its middle and "Back" 3 m behind it. The same goes for the target plane
+  of Auto mode. Songs whose movement blocks aim at a plane play and export
+  other pan and tilt values.
 - **Stills and videos aim like the show.** Movement at a stage plane used the
   raw pan and tilt there.
 - **Stills and videos render on Linux without a display.**

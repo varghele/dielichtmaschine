@@ -1,11 +1,11 @@
 # visualizer/renderer/stage_planes.py
 # Translucent highlight for one face of the stage bounding cuboid.
 #
-# The Stage tab's plane picker drives this: hovering/selecting a plane
-# (Floor / Ceiling / Front / Back / Left / Right) draws that face as a
-# translucent quad + outline in the 3D view so the operator can see which
-# Z-plane / wall they are about to work with. Display-only — plane
-# *targeting* from movement blocks is v1.5a.
+# RenderEngine.set_highlighted_plane draws one face (Floor / Ceiling / Front /
+# Back / Left / Right) as a translucent quad with an outline. No control in the
+# app calls it at present: the plane picker of the Stage tab is gone. Checks
+# use it to show where a plane lies. Display only: heads are aimed at the
+# planes of autogen/spatial.py, which lie in the same places.
 
 from typing import List, Optional, Tuple
 

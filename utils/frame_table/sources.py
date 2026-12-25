@@ -442,7 +442,7 @@ class AutoSource(_Lanes):
 
     def __init__(self, rig, auto):
         super().__init__(rig, auto, held=True)
-        self._playing = None
+        self._playing, self._made = None, {}
 
     def layer(self, now):
         auto = self.of
@@ -450,19 +450,27 @@ class AutoSource(_Lanes):
             return None
         if auto._engine:
             auto._engine.tick(now)
-        lanes, playing = [], []
+        playing = {}
         # Copied first: FILL NOW ends blocks from the UI thread.
         for active in [dict(a) for a in list(
                 self.manager.active_blocks.values())]:
+            blocks = []
             for name, (fixtures, layers, _) in active.items():
                 if len(layers) != 1 or layers[0][1] < 1.0:
                     raise ValueError("Auto mode fades a block")
-                playing.append((id(fixtures), name, id(layers[0][0])))
-            lanes.append(active)
-        if playing != self._playing:
-            self._playing, self._keep = playing, lanes
+                blocks.append((id(fixtures), name, id(layers[0][0])))
+            if blocks:
+                playing[tuple(blocks)] = active
+        if [*playing] != self._playing:
+            self._playing = [*playing]
+            # The movement changes more often than the light: what plays on
+            # keeps its lane. ``active`` stays with it, for the ids above.
+            self._made = {
+                blocks: self._made.get(blocks)
+                or (active, self._lanes_of(active))
+                for blocks, active in playing.items()}
             self.lanes.set_lanes(
-                [lane for active in lanes for lane in self._lanes_of(active)])
+                [lane for _, lanes in self._made.values() for lane in lanes])
         self._take_planes()
         return self._run(now)
 
