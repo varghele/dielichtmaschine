@@ -456,6 +456,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The light calculation no longer falls back to the slow one** when a group is
+  added or removed at the moment a lane with an effect over its rows starts.
 - **Song structures as CSV keep their umlauts on Windows.** The files are UTF-8
   on every system now; files that an older version wrote on Windows still open.
 - **Lamps that were not moved keep their exact place.** Every change on the

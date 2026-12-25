@@ -13,7 +13,7 @@ from tests.unit.test_gdtf_loader import BAR_DESCRIPTION, _write_gdtf
 from utils import fixture_library as fl
 from utils.fixture_library import get_definition
 from utils.matrix_grid import (ONE_CELL, build_grid, fixture_cells,
-                               fixture_rows, rows_axis)
+                               fixture_rows, lane_surface, rows_axis)
 
 FESTIVAL = "demos/rigs/festival_mainstage.lms"
 BAR = ("Varghele", "LED BAR", "40 Channels Mode")
@@ -251,6 +251,23 @@ class TestPixelsInTheGrid:
         assert len(set(places)) == len(places)
         assert all(0 <= r < grid.rows and 0 <= c < grid.cols
                    for r, c in places)
+
+
+def test_a_group_added_while_the_rows_of_a_lane_are_looked_up():
+    """The output asks for them while the window changes the groups."""
+    lamp = _fixture("A")
+    lamp.groups = ["Wall"]
+    config = Configuration(fixtures=[lamp])
+
+    class Watched(FixtureGroup):
+        def __getattribute__(self, name):
+            if name == "matrix":
+                config.groups.setdefault("New", FixtureGroup("New", []))
+            return super().__getattribute__(name)
+    config.groups = {"Wall": Watched("Wall", [lamp]),
+                     "Other": FixtureGroup("Other", [])}
+    assert lane_surface(config, [lamp]) is not None
+    assert "New" in config.groups
 
 
 class TestSaved:
