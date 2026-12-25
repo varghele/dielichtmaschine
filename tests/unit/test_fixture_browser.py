@@ -136,6 +136,11 @@ class TestMultiAdd:
             assert all(f.model == "Retro Flat Par 18x12W RGBW " for f in added)
             assert all(f.available_modes for f in added)
 
+            # Side by side at the front edge of the stage, not in one pile.
+            front = -sample_configuration.stage_height / 2 + 0.5
+            assert [(f.x, f.y) for f in added] == [
+                (x, front) for x in (-1.5, -0.5, 0.5, 1.5)]
+
             # Consecutively patched, and the whole config lints clean.
             assert lint_dmx_addresses(fixtures).is_clean
         finally:

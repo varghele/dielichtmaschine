@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
 
 from gui.typography import MicroLabel, display_font, mono_font
 from utils.app_identity import APP_WORDMARK, SLOGAN_EN
+from utils.free_places import is_new_place
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +61,9 @@ def _has_fixtures(config):
 
 
 def _has_placed_fixtures(config):
-    return any((f.x, f.y) != (0.0, 0.0)
-               for f in getattr(config, "fixtures", []) or []) or \
-        bool(getattr(config, "stage_elements", None))
+    return bool(getattr(config, "stage_elements", None)) or any(
+        not is_new_place(config, f)
+        for f in getattr(config, "fixtures", []) or [])
 
 
 def _has_structure(config):

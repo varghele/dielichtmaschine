@@ -7,11 +7,12 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMenu
+from PyQt6.QtWidgets import QApplication, QDialog, QMenu
 
 from config.models import FixtureGroup, MatrixGrid
 from gui.tabs.fixtures_tab import COL_ADDRESS, COL_FIXTURE, COL_GROUP
-from tests.e2e.conftest import TAB_FIXTURES, TAB_STAGE, goto_tab
+from tests.e2e.conftest import (
+    MH_MODEL, PAR_MODEL, TAB_FIXTURES, TAB_STAGE, goto_tab)
 from tests.e2e.test_output_follows_rig import (
     LEVEL, Wire, fake_audio_input, make_config, open_config, par, play,
     settle, start_auto, wait_for)
@@ -131,8 +132,28 @@ def assign(group, *names):
     return act
 
 
+def add(model, count):
+    """Add Fixture..., choose in the list and say how many."""
+    def fill(dialog):
+        rows = [dialog.list_widget.item(n)
+                for n in range(dialog.list_widget.count())]
+        dialog.list_widget.setCurrentItem(
+            next(row for row in rows
+                 if model.strip() in row.text().replace("-", " ")))
+        dialog.quantity_spin.setValue(count)
+        return QDialog.DialogCode.Accepted
+
+    def act(hand):
+        hand.dialogs.on("FixtureBrowserDialog", fill)
+        table(hand).add_btn.click()
+    return act
+
+
 #: what: (the action, the name of its step)
 ACTIONS = {
+    "add a lamp": (add(PAR_MODEL, 1), f"Add {PAR_MODEL}"),
+    "add lamps": (add(PAR_MODEL, 5), "Add 5 fixtures"),
+    "add lamps into a new universe": (add(MH_MODEL, 64), "Add 64 fixtures"),
     "delete a lamp": (button("PAR 2", "remove_btn"), "Delete PAR 2"),
     "delete from the menu": (menu("Loose", "Delete"), "Delete Loose"),
     "delete a hung lamp in two groups": (

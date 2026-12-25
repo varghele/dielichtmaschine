@@ -58,6 +58,7 @@ from gui.theme_style import active_tokens
 from gui.ui_metrics import (
     ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT, TOOLBAR_BTN_WIDTH,
 )
+from utils.free_places import place_new_lamps
 from utils.fixture_utils import get_cached_fixture_definitions
 from utils.dmx_conflicts import (
     AddressConflict,
@@ -2152,7 +2153,8 @@ class FixturesTab(BaseTab):
 
         Each copy is patched at the next free (universe, address) slot -
         the free-slot search re-runs after every append, so multi-adds
-        come out at consecutive non-overlapping addresses.
+        come out at consecutive non-overlapping addresses. On the stage
+        they stand in a free row at the front edge. One undo step.
         """
         from utils.fixture_library import parse_fixture_file
         defn = parse_fixture_file(fixture_path)
@@ -2167,28 +2169,33 @@ class FixturesTab(BaseTab):
         ]
         first_mode_channels = mode_data[0]['channels'] if mode_data else 1
 
-        for _ in range(quantity):
-            universe, address = self._find_next_available_address(first_mode_channels)
-            new_fixture = Fixture(
-                universe=universe,
-                address=address,
-                manufacturer=manufacturer,
-                model=model,
-                name=self._unique_fixture_name(model),
-                group="",
-                current_mode=mode_data[0]['name'],
-                available_modes=[
-                    FixtureMode(name=mode['name'], channels=mode['channels'])
-                    for mode in mode_data
-                ],
-                type=fixture_type,
-                x=0.0,
-                y=0.0,
-                z=0.0,
-                definition_source=defn.source,
-                gdtf_fixture_type_id=defn.gdtf_fixture_type_id,
-            )
-            self.config.fixtures.append(new_fixture)
+        added = []
+        with self._step("add", added) as step:
+            for _ in range(quantity):
+                universe, address = self._find_next_available_address(
+                    first_mode_channels)
+                added.append(Fixture(
+                    universe=universe,
+                    address=address,
+                    manufacturer=manufacturer,
+                    model=model,
+                    name=self._unique_fixture_name(model),
+                    group="",
+                    current_mode=mode_data[0]['name'],
+                    available_modes=[
+                        FixtureMode(name=mode['name'],
+                                    channels=mode['channels'])
+                        for mode in mode_data
+                    ],
+                    type=fixture_type,
+                    definition_source=defn.source,
+                    gdtf_fixture_type_id=defn.gdtf_fixture_type_id,
+                ))
+                self.config.fixtures.append(added[-1])
+            place_new_lamps(self.config, added)
+            # The next free address may be in a new universe.
+            self.config.ensure_universes_for_fixtures()
+            step.about = added
 
         # Check if this fixture model is already cached
         from utils.fixture_utils import _fixture_definitions_cache
@@ -2367,6 +2374,17 @@ class FixturesTab(BaseTab):
         new_fixture.name = new_name
         new_fixture.universe = new_universe
         new_fixture.address = new_address
+
+        # The copy stands at the front like every new lamp, not on top of
+        # the original. So it hangs on no truss and is not on the layer of one.
+        truss = next((element for element in self.config.stage_elements
+                      if original_fixture.docked_to
+                      and element.element_id == original_fixture.docked_to),
+                     None)
+        if truss is not None and new_fixture.layer == truss.layer:
+            new_fixture.layer = ""
+        new_fixture.docked_to = ""
+        place_new_lamps(self.config, [new_fixture])
 
         with self._step("duplicate", [new_fixture]) as step:
             step.named = [original_fixture]

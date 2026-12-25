@@ -539,9 +539,35 @@ def test_duplicate_creates_conflict_free_copy(qapp, sample_configuration):
         tab.deleteLater()
 
 
+def test_a_copy_stands_at_the_front_and_hangs_on_nothing(
+        qapp, sample_configuration):
+    """Not on top of its original. The layer of the truss goes, as when a
+    lamp is pulled off it; height and direction stay."""
+    from config.models import StageElement, StageLayer
+    config = sample_configuration
+    original = config.fixtures[0]
+    original.x, original.y, original.z = 1.0, 1.0, 4.0
+    original.layer, original.docked_to = "Truss 1", "t1"
+    config.stage_layers = [StageLayer("Truss 1", 4.0)]
+    config.stage_elements = [StageElement(
+        "truss-straight", y=1.0, layer="Truss 1", element_id="t1")]
+    tab = _make_tab(qapp, config)
+    try:
+        for _ in range(2):
+            tab._select_rows([0])
+            tab.duplicate_btn.click()
+        front = -config.stage_height / 2 + 0.5
+        assert [(f.x, f.y, f.z, f.layer, f.docked_to)
+                for f in config.fixtures] == [
+            (1.0, 1.0, 4.0, "Truss 1", "t1"),
+            (0.0, front, 4.0, "", ""), (1.0, front, 4.0, "", "")]
+    finally:
+        tab.deleteLater()
+
+
 def test_duplicate_copies_every_property(qapp, sample_configuration):
-    """Everything but name and patch: the copy used to lose the invert
-    flags, the stage layer, the truss and the calibration."""
+    """Everything but name, patch and place: the copy used to lose the
+    invert flags, the stage layer and the calibration."""
     from dataclasses import asdict
 
     original = sample_configuration.fixtures[0]
@@ -553,7 +579,7 @@ def test_duplicate_copies_every_property(qapp, sample_configuration):
         tab.duplicate_btn.click()
         before, after = (asdict(f) for f in sample_configuration.fixtures)
         assert {k for k in before if before[k] != after[k]} == {
-            "name", "address"}
+            "name", "address", "x", "y", "docked_to"}
         after = sample_configuration.fixtures[1]
         assert after.groups is not original.groups
         assert after.calibration is not original.calibration

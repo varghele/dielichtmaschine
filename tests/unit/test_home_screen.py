@@ -234,3 +234,18 @@ class TestShellHosting:
         ui.topbar.home_selected.emit()
         assert ui.page_stack.currentWidget() is ui.home_screen
         assert ui.topbar.active_section() is None
+
+
+def test_new_lamps_do_not_count_as_placed():
+    """They get places by themselves, so a place alone says nothing. The
+    step is done when the user moved or hung one."""
+    from config.models import Configuration
+    from gui.widgets.home_screen import _has_placed_fixtures
+    from tests.unit.test_stage_mouse import _lamp
+    from utils.free_places import place_new_lamps
+    config = Configuration(fixtures=[_lamp(str(n), 0, 0) for n in range(12)])
+    assert not _has_placed_fixtures(config)
+    place_new_lamps(config, config.fixtures)
+    assert not _has_placed_fixtures(config)
+    config.fixtures[3].y = 1.0
+    assert _has_placed_fixtures(config)

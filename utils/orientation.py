@@ -181,6 +181,10 @@ def plan_axes(yaw: float, pitch: float, roll: float) -> np.ndarray:
 PLAN_VERTICAL = 0.05
 
 
+#: Fixture types drawn as a bar, twice as long as the other symbols.
+BAR_TYPES = ("BAR", "PIXELBAR", "SUNSTRIP")
+
+
 @lru_cache(maxsize=4096)     # the plan asks at every repaint
 def plan_symbol_angle(yaw: float, pitch: float, roll: float,
                       bar: bool = False) -> float:

@@ -11,6 +11,7 @@ from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
 from config.models import Configuration, retarget_spot
 from utils import app_identity
 from utils.create_workspace import create_qlc_workspace
+from utils.free_places import place_new_lamps
 from utils.position_presets import ELEMENT_PRESET_PREFIX, mark_id
 from utils.project_file import SeenFile, content_hash
 from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
@@ -2526,6 +2527,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # Import from workspace
             self.progress_manager.update_modal(1, QCoreApplication.translate("MainWindow", "Importing fixtures and universes..."))
             self.config = Configuration.from_workspace(file_path)
+            # A workspace has no places for them.
+            place_new_lamps(self.config, self.config.fixtures)
             # A new, untitled project: the first save asks where to put
             # it. Keeping the old path would overwrite that project.
             self.config_path = None
@@ -2890,6 +2893,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         with self.rig_undo.outside():
             apply_fixture_list(self.config, fixtures,
                                replace=wizard.replace_rig())
+            place_new_lamps(self.config, fixtures)  # the table has no places
 
         self.fixtures_tab.update_from_config(force=True)
         self.on_groups_changed()
