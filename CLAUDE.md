@@ -103,8 +103,9 @@ December 2026; Windows is covered by CI).
 
 ## Current state (update when it changes)
 
-As of 2026-12-23: **v1.5.6 is the latest release** (tag `v1.5.6` at
-`ff0f635`, 2026-12-23, published as Latest). **In progress: v1.7
+As of 2026-12-25: **v1.5.7 is the latest release** (tag `v1.5.7` at
+`31afa6d`, the truss crash and the order of the universes in the export; merged
+into v1.6). **In progress: v1.7
 timeline ergonomics** on branch `v1.7-timeline-ergonomics` (edge fades,
 crossfade on overlap, 16-bit pan/tilt, yoke export parity, undo of
 dialogs); v1.5.6 is merged into it (notes at the end of
