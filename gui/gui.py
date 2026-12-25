@@ -11,7 +11,9 @@ from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
 from config.models import Configuration, retarget_spot
 from utils import app_identity
 from utils.create_workspace import create_qlc_workspace
+from utils.position_presets import ELEMENT_PRESET_PREFIX, mark_id
 from utils.project_file import SeenFile, content_hash
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 from gui.Ui_MainWindow import Ui_MainWindow
 from gui.tabs import (ConfigurationTab, FixturesTab, AutoTab, LiveTab, MidiTab,
                        ShowsTab, StageTab, StructureTab)
@@ -19,7 +21,7 @@ from gui.audio_settings_dialog import AudioSettingsDialog
 from gui.dialog_buttons import dialog_buttons
 from gui.dialogs.workspace_options_dialog import WorkspaceOptionsDialog
 from gui.progress_manager import ProgressManager, set_progress_manager
-from gui.stage_undo import RigUndo
+from gui.stage_undo import RigUndo, aims_in, share_undo_keys
 from timeline_ui.riff_browser_widget import RiffBrowserWidget
 from riffs.riff_library import RiffLibrary
 from scenes.scene_library import SceneLibrary
@@ -751,7 +753,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         """Create and integrate tab components"""
         # Undo for the rig: one list, because both tabs change the lamps.
         self.rig_undo = RigUndo(self.config, self)
-        self.rig_undo.recorded.connect(self._keep_group_levels)
+        self.rig_undo.recorded.connect(self._keep_live_state)
+        self.rig_undo.keep_aims_outside = self._keep_aims_outside
         self.rig_undo.stepped.connect(self._after_rig_step)
 
         # Create tab instances with shared configuration
@@ -766,6 +769,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         self.stage_tab.share_rig_undo(self.rig_undo)
         self.fixtures_tab.share_rig_undo(self.rig_undo)
+        for tab in (self.stage_tab, self.fixtures_tab):
+            share_undo_keys(tab)
         self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)
         self.stage_tab.morph_requested.connect(self.open_morph_screen)
 
@@ -977,7 +982,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 step_text, on = stack.redoText(), stack.canRedo()
             else:
                 step_text, on = stack.undoText(), stack.canUndo()
-            action.setText(f"{prefix} {step_text}" if step_text else prefix)
+            # A single & of a name would underline the letter behind it.
+            action.setText(f"{prefix} {step_text.replace('&', '&&')}"
+                           if step_text else prefix)
             action.setEnabled(on)
 
         refresh()
@@ -1032,20 +1039,26 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         views, the running output and the marker for unsaved changes. The
         status bar names the step: the shown tab may not show it."""
         selected = self.stage_tab.stage_view.selected_models()
-        silent = []
-        if step.change.touches_patch():
-            self._keep_group_levels(step, forward)
-            silent = self._restore_group_levels(step, forward)
+        patch = step.change.touches_patch()
+        self._keep_live_state(step, forward)
+        silent = self._restore_group_levels(step, forward)
+        astray = [group for group in self._lost_positions(step, forward)
+                  if group not in silent]
+        if patch:
             # A lamp that is back may be patched to a universe that was
             # deleted meanwhile.
             self.config.ensure_universes_for_fixtures()
         self.fixtures_tab.follow_undo(step)
-        if step.change.touches_patch():
+        self.stage_tab.follow_layer_names(step, forward)
+        # Either way all items of the plan are new after this.
+        if patch:
             self.on_groups_changed()
-        self.stage_tab.follow_undo(step, forward, selected)
-        self.sync_output_rig()
-        self.on_visualizer_config_changed()
-        self.shows_tab.refresh_viewer_feed()
+        else:
+            self.stage_tab.update_from_config()
+            self.sync_output_rig()
+            self.on_visualizer_config_changed()
+            self.shows_tab.refresh_viewer_feed()
+        self.stage_tab.select_after_undo(step, selected)
         self._refresh_dirty_now()
         message = (QCoreApplication.translate("MainWindow", "Redone: {0}")
                    if forward else QCoreApplication.translate(
@@ -1054,18 +1067,44 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             message += " · " + QCoreApplication.translate(
                 "MainWindow", "Not back on the Live tab: colour, effects and "
                 "position of {0}").format(", ".join(silent))
+        if astray:
+            message += " · " + QCoreApplication.translate(
+                "MainWindow", "Not back on the Live tab: position of {0}"
+                ).format(", ".join(astray))
         self.statusBar().showMessage(message, 6000)
 
-    def _keep_group_levels(self, step, forward: bool = True) -> None:
+    def _keep_live_state(self, step, forward: bool = True) -> None:
         """A group that goes takes its levels on the Live and Auto tabs
         along, which are not in the project. The step keeps them: back at
-        full, the group would be brighter than it was."""
+        full, the group would be brighter than it was. A mark or element
+        takes the positions of the groups that are at it along."""
         live = self.live_tab.state
+        going = self._position_ids(step, forward, 0)
+        if going:
+            step.positions = {group: position for group, position
+                              in live.positions.items() if position in going}
         for group in step.change.moves(forward, "groups")[0]:
             step.levels[group.name] = (
                 live.submasters.get(group.name, 100),
                 self.auto_tab.group_settings(group.name),
                 live.drives(group.name))
+
+    @staticmethod
+    def _position_ids(step, forward: bool, coming: int) -> set:
+        """The Live positions at the marks and elements that leave the
+        project with the step (0) or come (1)."""
+        return {mark_id(mark.name)
+                for mark in step.change.moves(forward, "spots")[coming]} | {
+            ELEMENT_PRESET_PREFIX + element.element_id for element
+            in step.change.moves(forward, "stage_elements")[coming]}
+
+    def _lost_positions(self, step, forward: bool) -> list:
+        """The groups that were at a mark or element that comes back, and
+        are at none now: the Live tab dropped it meanwhile."""
+        back = self._position_ids(step, forward, 1)
+        return [group for group, position in step.positions.items()
+                if position in back and group in self.config.groups
+                and group not in self.live_tab.state.positions]
 
     def _restore_group_levels(self, step, forward: bool) -> list:
         """The groups that come back get their levels before the output
@@ -1570,6 +1609,37 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                       old_name, new_name)
         effect_clipboard.retarget_spot(old_name, new_name)
         self.live_tab.state.rename_mark(old_name, new_name)
+
+    def _keep_aims_outside(self, names):
+        """What outside the project aims at a mark of these names, for the
+        undo of a rename. Returns what puts it back once the first name is
+        the mark's again: the others may have aimed at the second one."""
+        from timeline_ui import effect_clipboard
+        from timeline_ui.undo_commands import light_blocks_in_history
+        aims = aims_in(light_blocks_in_history(self.undo_stack))
+        for widget in self.shows_tab.lane_widgets:
+            aims += aims_in(widget.lane.light_blocks)
+        aims += [(block, "target_spot_name")
+                 for block in effect_clipboard.copied_movements()]
+        aims = [(table, key, table[key]) for table, key in aims
+                if table.get(key) in names]
+        live = self.live_tab.state
+        ids = list(map(mark_id, names))
+        positions = {group: position for group, position
+                     in live.positions.items() if position in ids}
+
+        def put_back():
+            with TIMELINE_EDIT_LOCK:
+                for table, key, name in aims:
+                    if table.get(key) == names[0]:
+                        table[key] = name
+            changed = {group: position for group, position
+                       in positions.items()
+                       if live.positions.get(group) == ids[0] != position}
+            if changed:
+                live.positions = {**live.positions, **changed}
+                live.state_changed.emit()
+        return put_back
 
     def on_groups_changed(self):
         """Coordinate updates when fixture groups change

@@ -599,6 +599,35 @@ the defect (`tests/unit/test_stage_elements.py`,
 
 ---
 
+## 11. A field keeps Ctrl+Z also when it has nothing to undo
+
+### Symptom
+
+Ctrl+Z does nothing while the cursor is in a spin box or line edit, although
+Edit > Undo works. A click on an arrow or Enter is enough for it.
+
+### Cause
+
+`QLineEdit` accepts the `ShortcutOverride` of Undo and Redo always, so the
+shortcut of the menu never fires. Enter, a step and every `setText` clear its
+own undo list, and then the key is lost.
+
+### Fix
+
+An event filter that ignores the `ShortcutOverride` while
+`isUndoAvailable()` / `isRedoAvailable()` is False
+(`gui/stage_undo.py share_undo_keys`). It has to sit on the spin box: that has
+the focus and hands the event to its line edit without the filters of that one.
+
+### A relative: the release that never comes
+
+A dialog or menu that opens while the mouse button is held gets the release.
+The scene keeps its mouse grabber, and what waits for the end of the drag
+waits for ever. `StageView.end_drag` lets go on `QEvent.WindowBlocked` and
+before a context menu.
+
+---
+
 ## In-source landmarks
 
 - `gui/widgets/group_row_delegate.py` — strips `State_Selected` so the row tint survives selection

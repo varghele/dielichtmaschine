@@ -16,7 +16,8 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 from PyQt6.QtGui import QSurfaceFormat
-from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import (
+    QT_TRANSLATE_NOOP, QCoreApplication, QEvent, Qt, QTimer, pyqtSignal)
 
 from utils.fixture_capabilities import Chassis, chassis_from_legacy_type
 from utils.geometry import GeometryBuilder
@@ -1861,8 +1862,18 @@ class OrientationPreviewWidget(QOpenGLWidget):
             else:
                 self.dragging_ring = None
 
+    def event(self, event):
+        """A dialog opens in front of the window: the release of the mouse
+        will not come here."""
+        if event.type() == QEvent.Type.WindowBlocked:
+            self._let_go()
+        return super().event(event)
+
     def mouseReleaseEvent(self, event):
         """Handle mouse release."""
+        self._let_go()
+
+    def _let_go(self):
         if self.dragging_ring:
             self.setCursor(Qt.CursorShape.ArrowCursor)
         self.last_mouse_pos = None

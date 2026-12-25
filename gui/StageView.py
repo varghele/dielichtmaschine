@@ -979,9 +979,11 @@ class StageView(QtWidgets.QGraphicsView):
         spot = self.spots.pop(name, None)
         if spot is None:
             return False
-        self.scene.removeItem(spot)
+        # First from the project: a mark in the hand ends its step when it
+        # leaves the plan.
         if self.config and name in getattr(self.config, "spots", {}):
             del self.config.spots[name]
+        self.scene.removeItem(spot)
         self.spots_changed.emit()
         return True
 
@@ -1000,7 +1002,8 @@ class StageView(QtWidgets.QGraphicsView):
                 ) as step:
             if known and step is not None:
                 step.parts.append(MarkName(
-                    self.config, old_name, new_name, self.spot_renamed.emit))
+                    self.config, old_name, new_name, self.spot_renamed.emit,
+                    self.rig_undo.keep_aims_outside))
             self._rename_mark(old_name, new_name)
         return True
 
@@ -1395,6 +1398,7 @@ class StageView(QtWidgets.QGraphicsView):
         other is selected first. A locked item has no menu of its own:
         what lies below it counts, or the empty stage. The menu key asks
         for the selection."""
+        self.end_drag()     # the menu takes the mouse away
         if event.reason() == event.Reason.Keyboard:
             item = next(iter(self.get_selected_fixtures()), None)
         else:
@@ -1579,6 +1583,29 @@ class StageView(QtWidgets.QGraphicsView):
         """A rubber band or the plan itself."""
         return self._is_rubber_band_selecting or self._panning
 
+    def end_drag(self) -> None:
+        """Let go of what the mouse holds, where it is now: the release
+        will not come here any more."""
+        held = self.scene.mouseGrabberItem()
+        if held is not None:
+            if isinstance(held, FixtureItem):
+                held.drop()
+            held.ungrabMouse()      # ends its step
+        if self._is_rubber_band_selecting:
+            self._rubber_band.hide()
+            self._rubber_band_origin = None
+            self._is_rubber_band_selecting = False
+        if self._panning:
+            self._panning = False
+            self._pan_anchor = None
+            self.viewport().unsetCursor()
+
+    def event(self, event):
+        """A dialog opens in front of the window (Ctrl+S)."""
+        if event.type() == QtCore.QEvent.Type.WindowBlocked:
+            self.end_drag()
+        return super().event(event)
+
     # ── Zoom / pan input ──────────────────────────────────────────────
 
     def keyPressEvent(self, event):
@@ -1600,7 +1627,8 @@ class StageView(QtWidgets.QGraphicsView):
             names = [name for name, item in self.spots.items()
                      if item.isSelected()]
             if names:
-                self.delete_spots(names)
+                if not self.rig_undo.busy():    # not one in the hand
+                    self.delete_spots(names)
                 event.accept()
                 return
 

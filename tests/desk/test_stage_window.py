@@ -117,3 +117,16 @@ def test_everything_can_be_taken_back(result):
     assert lamps == [[n - 3.5, -2.0, 0.5, "", False] for n in range(8)]
     assert (elements, dirty) == (0, False)
     assert result["all done again"] == result["after the truss"]
+
+
+def test_a_dialog_during_a_drag_ends_it(result):
+    """The release went to the dialog, and undo was dead after it."""
+    assert result["saved"]
+    assert result["after the dialog"] == [False, "Undo Move PAR 6", -3.0]
+
+
+def test_the_key_waits_for_a_menu_and_passes_a_field(result):
+    assert result["menu"] and result["key in the menu"] == 1
+    assert result["key after the menu"] == [0, -2.0]
+    assert result["arrow"] > 0
+    assert result["key in the field"] == 0

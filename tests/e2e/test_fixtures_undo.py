@@ -1,4 +1,4 @@
-"""Undo of Delete and Duplicate on the Fixtures tab, lamps and groups
+"""Undo of Delete and Duplicate on the Fixtures tab
 (gui/stage_undo.py, stage 5 of docs/stage-setup-plan.md), through the real
 MainWindow. The list is the one of the Stage tab: tests/e2e/test_stage_undo.py
 has its rig, its hand and everything that is done on the plan."""
@@ -16,7 +16,8 @@ from tests.e2e.test_output_follows_rig import (
     LEVEL, Wire, fake_audio_input, make_config, open_config, par, play,
     settle, start_auto, wait_for)
 from tests.e2e.test_stage_undo import (     # noqa: F401 (fixtures)
-    _lamp, at_work, rig, shows_the_project, slot_errors, whole, yes)
+    _lamp, at_work, key_in_menu, press_undo, rig, shows_the_project,
+    slot_errors, whole, yes)
 
 
 def rig_with_groups():
@@ -101,14 +102,18 @@ def button(name, which):
 def menu(name, entry):
     """Right-click the row and choose."""
     def act(hand):
-        tab = table(hand)
-        row = next(row for row, f in enumerate(hand.config.fixtures)
-                   if f.name == name)
         hand.menus.choose(entry)
-        QApplication.processEvents()        # the rows get their places
-        tab.table.customContextMenuRequested.emit(
-            tab.table.visualItemRect(tab.table.item(row, COL_FIXTURE)).center())
+        menu_at(hand, name)
     return act
+
+
+def menu_at(hand, name):
+    tab = table(hand)
+    row = next(row for row, f in enumerate(hand.config.fixtures)
+               if f.name == name)
+    QApplication.processEvents()        # the rows get their places
+    tab.table.customContextMenuRequested.emit(
+        tab.table.visualItemRect(tab.table.item(row, COL_FIXTURE)).center())
 
 
 def group_menu(name, entry):
@@ -266,8 +271,7 @@ class TestChangedInBetween:
         select(hand, "PAR 1")
         rename(hand, "Renamed")
         tab.insp_address.setValue(200)
-        select(hand, "PAR 3")
-        tab._assign_selected_to_group("Surface")
+        config.fixtures[1].groups.append("Surface")     # PAR 3, no step
         tab._set_group_order_mode("Surface", False)
         new = _lamp("New", 0.5, -2.0, 300)
         config.fixtures.append(new)
@@ -341,8 +345,9 @@ class TestChangedInBetween:
         """The only other lamp left the group, which is dropped then."""
         config, tab = hand.config, table(hand)
         button("MH 2", "remove_btn")(hand)
-        select(hand, "MH 1")
-        tab.insp_group.setCurrentText("Pars")
+        lamp = next(f for f in config.fixtures if f.name == "MH 1")
+        lamp.groups[:] = ["Pars"]       # by something that is no step
+        tab.save_to_config()
         assert "Heads" not in config.groups
         before = whole(hand.window)
         assert "Heads is no longer in the project" in hand.key("undo")
@@ -351,10 +356,68 @@ class TestChangedInBetween:
 
     def test_refused_when_the_name_is_taken(self, hand):
         group_menu("Single", "Delete group")(hand)
-        table(hand)._create_group("Single")
+        hand.config.groups["Single"] = FixtureGroup("Single", [])
         before = whole(hand.window)
         assert "Nothing was changed" in hand.key("undo")
         assert whole(hand.window) == before
+
+
+    def test_the_primary_group_picked_since_stays(self, hand):
+        group_menu("Surface", "Delete group")(hand)
+        lamp = hand.config.fixtures[0]
+        lamp.groups[:] = ["Heads"]      # by something that is no step
+        table(hand).save_to_config()
+        assert hand.key("undo") == "Undone: Delete Surface"
+        assert lamp.groups == ["Heads", "Surface"]
+
+
+class TestTheKeyInAField:
+    """The field first, but only while it has something to take back."""
+
+    @pytest.mark.parametrize("field", ["insp_name", "insp_address"])
+    def test_goes_on_to_the_list(self, hand, field):
+        button("PAR 1", "duplicate_btn")(hand)
+        widget = getattr(table(hand), field)
+        press_undo(hand, widget)
+        assert len(hand.config.fixtures) == 11
+
+    def test_the_field_first(self, hand):
+        tab = table(hand)
+        button("PAR 1", "duplicate_btn")(hand)
+        select(hand, "PAR 2")
+        rename(hand, "Twin")
+        press_undo(hand, tab.insp_name)
+        assert "PAR 2" in [f.name for f in hand.config.fixtures]
+        assert len(hand.config.fixtures) == 12
+        press_undo(hand, tab.insp_name)
+        assert len(hand.config.fixtures) == 11
+
+
+class TestAMenuIsOpen:
+    def test_the_key_waits(self, hand, monkeypatch):
+        """The menu is for the row that was clicked: with the lamps built
+        anew under it, Delete took another one."""
+        button("PAR 2", "remove_btn")(hand)
+        monkeypatch.setattr(QMenu, "exec", key_in_menu(hand, "Delete"))
+        menu_at(hand, "Hung 1")
+        names = [f.name for f in hand.config.fixtures]
+        assert "Hung 1" not in names and "PAR 2" not in names
+        assert hand.undo_list.count() == 2
+
+
+def test_everything_is_refreshed_once(hand, monkeypatch):
+    calls = []
+    for owner, name in ((hand.window.stage_tab, "update_from_config"),
+                        (hand.window, "on_visualizer_config_changed"),
+                        (hand.window, "sync_output_rig")):
+        real = getattr(owner, name)
+        monkeypatch.setattr(owner, name, lambda real=real, name=name: (
+            calls.append(name), real())[1])
+    button("PAR 1", "remove_btn")(hand)
+    calls.clear()
+    hand.key("undo")
+    assert sorted(calls) == ["on_visualizer_config_changed",
+                             "sync_output_rig", "update_from_config"]
 
 
 class TestSelection:

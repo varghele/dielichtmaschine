@@ -223,13 +223,15 @@ class FixtureItem(_Draggable, QGraphicsItem):
         (the view owns the rules; see StageView.handle_fixture_drop). A
         mere click neither docks nor undocks."""
         super().mouseReleaseEvent(event)
-        if (self.ghosted or not self._moved
-                or event.button() != Qt.MouseButton.LeftButton):
-            return
-        self._moved = False
-        self.scene().views()[0].handle_fixture_drop(
-            self, pass_trusses=bool(
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.drop(pass_trusses=bool(
                 event.modifiers() & Qt.KeyboardModifier.AltModifier))
+
+    def drop(self, pass_trusses=False):
+        """The lamp stays here, if it was dragged at all."""
+        if self._moved and not self.ghosted:
+            self._moved = False
+            self.scene().views()[0].handle_fixture_drop(self, pass_trusses)
 
     def paint(self, painter, option, widget):
         painter.save()  # Save the current painter state

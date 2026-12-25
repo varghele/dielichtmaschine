@@ -707,8 +707,10 @@ Built on 2026-12-25: the undo list, every action of the Stage tab, and Delete an
 - When a step can no longer be taken back without losing something (its lamp is gone, a value was changed by something that is no step), nothing is written, the list ends and the status bar says why. Another project ends it too, and so do an import and the pre-flight if they changed the rig (`rig_undo.outside()`).
 - A number typed or stepped, and the wheel, become one step until a pause of 1.5 s, another field or a save. A ring of the orientation preview is one step per grab.
 - The grid size is a step: a number of the project, typed next to the stage size. Visibility of a layer and the active layer are not: they are about looking, like the zoom.
-- A field with the cursor in it takes back its own typing first, as before.
-- Taking back a new mark that songs aim at asks like deleting it. A position on the Live tab that was cleared because its mark went does not come back with the mark.
+- A field with the cursor in it takes back its own typing first. When nothing of that is left (after Enter, or a click on an arrow), the key goes on to the undo list; Qt lets the field swallow it (`share_undo_keys`).
+- While the mouse holds something or a menu is open, the keys do nothing: the menu is for the things that were there when it opened. Delete waits for the mouse too. A dialog or menu that opens during a drag ends the drag where it is, because the release never comes.
+- Taking back a new mark that songs aim at asks like deleting it. A position on the Live tab that was cleared because its mark or stage element went does not come back with it, the status bar says so.
+- The undo of a renamed mark leaves alone what aimed at the new name before (from a mark deleted earlier): blocks, MIDI pads, the timeline history, the clipboard, Live positions.
 - Saving wrote places back that had gone through pixels, a hair beside the old ones. A lamp that was not moved keeps its numbers now.
 - Shift and wheel over a mark zooms. Its height cannot be set on the plan at all, which was so before (stage 9).
 - Deleting a lamp or a group leaves the songs alone: lanes aim at a group by its name and find it again. What goes along: the memberships, a group whose last lamp went, the note about a deleted universe. All of it comes back.

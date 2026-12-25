@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QDoubleSpinBox, QLineEdit,
 
 from config.models import (
     Configuration, Fixture, FixtureGroup, FixtureMode, LightBlock, LightLane,
-    MidiBoardMap, MovementBlock, ShowPart, Song, Spot, StageElement,
+    MidiBoardMap, MovementBlock, ShowEffect, ShowPart, Song, Spot, StageElement,
     StageLayer, TimelineData, Universe, primary_group)
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
 from tests.e2e.conftest import (
@@ -401,6 +401,8 @@ def at_work(window, tmp_path, config, dialogs, menus, inputs):
     """The project saved, opened again and shown on the Stage tab."""
     path = str(tmp_path / "rig.lms")
     config.save(path)
+    # A test before may have left it pressed, and tables ask for it.
+    QTest.keyRelease(window, Qt.Key.Key_Control)
     window.resize(1600, 1000)
     window.show()
     window._pending_config_path = path
@@ -419,6 +421,37 @@ def whole(window):
     """The project as it is written, and as the marker for unsaved changes
     sees it."""
     return asdict(window.config), window._config_fingerprint()
+
+
+def press_undo(hand, field, key=Qt.Key.Key_Z):
+    """The key with the cursor in a field, as it comes from the keyboard:
+    asked for first (ShortcutOverride), then as a shortcut."""
+    hand.window.activateWindow()
+    field.setFocus()
+    QApplication.processEvents()
+    assert field.hasFocus()
+    QTest.keyClick(field, key, Qt.KeyboardModifier.ControlModifier)
+    QTest.keyRelease(field, Qt.Key.Key_Control)
+    QApplication.processEvents()
+
+
+def key_in_menu(hand, entry):
+    """For ``QMenu.exec``: the menu is really open, Ctrl+Z is pressed, then
+    the entry is chosen."""
+    def run(menu, *_):
+        menu.popup(QPoint(5, 5))
+        assert QApplication.activePopupWidget() is menu
+        index = hand.undo_list.index()
+        assert index
+        QTest.keyClick(hand.window, Qt.Key.Key_Z,
+                       Qt.KeyboardModifier.ControlModifier)
+        QTest.keyRelease(hand.window, Qt.Key.Key_Control)
+        assert hand.undo_list.index() == index
+        chosen = next(a for a in menu.actions() if a.text() == entry)
+        menu.close()
+        chosen.trigger()        # as the real one does
+        return chosen
+    return run
 
 
 def shows_the_project(hand):
@@ -639,7 +672,167 @@ class TestMerging:
         assert hand.window.is_config_dirty()
 
 
+    def test_the_name_is_that_of_the_whole_step(self, hand):
+        """The first notch changed only one: the other is on the floor."""
+        for name, z in (("PAR 1", 0.0), ("PAR 3", 1.0)):
+            hand.lamp(name).z = z
+            hand.lamp(name).z_uses_group_default = False
+        hand.tab.update_from_config()
+        hand.select("PAR 1", "PAR 3")
+        hand.wheel(0, -2.8, -1)
+        assert hand.window.undo_action.text() == "Undo Set height of PAR 3"
+        hand.wheel(0, -2.8, 5)
+        assert hand.undo_list.count() == 1
+        assert hand.window.undo_action.text() \
+            == "Undo Set height of 2 fixtures"
+        hand.select("PAR 2")
+        assert hand.key("undo") == "Undone: Set height of 2 fixtures"
+        assert (hand.lamp("PAR 1").z, hand.lamp("PAR 3").z) == (0.0, 1.0)
+        assert {f.name for f in hand.view.selected_models()} \
+            == {"PAR 1", "PAR 3"}
+
+    def test_an_ampersand_in_a_name(self, hand):
+        hand.lamp("PAR 1").name = "Wash & Spot"
+        hand.tab.update_from_config()
+        hand.drag((-3, -1), (-2, 0))
+        assert hand.window.undo_action.text() == "Undo Move Wash && Spot"
+        assert hand.key("undo") == "Undone: Move Wash & Spot"
+
+
+class TestTheKeyInAField:
+    """The field first, but only while it has something to take back."""
+
+    FIELDS = {
+        "yaw": lambda h: h.panel("PAR 1").yaw_spin,
+        "height": lambda h: h.panel("PAR 3").z_spin,
+        "width": lambda h: h.tab.stage_width,
+        "grid": lambda h: h.tab.grid_size,
+    }
+
+    @pytest.mark.parametrize("name", FIELDS)
+    @pytest.mark.parametrize("how", ["arrow", "enter"])
+    def test_after_a_step_or_enter(self, hand, name, how):
+        spin = self.FIELDS[name](hand)
+        before, shown = whole(hand.window)[0], spin.value()
+        spin.setFocus()
+        if how == "arrow":
+            spin.stepUp()
+        else:
+            hand.type(spin, "2")
+            QTest.keyClick(spin, Qt.Key.Key_Return)
+        assert whole(hand.window)[0] != before
+        press_undo(hand, spin)
+        assert whole(hand.window)[0] == before
+        assert spin.value() == pytest.approx(shown)
+        press_undo(hand, spin, Qt.Key.Key_Y)
+        assert whole(hand.window)[0] != before
+
+    def test_typed_without_enter_gets_to_the_start(self, hand):
+        spin = hand.panel("PAR 1").yaw_spin
+        spin.setFocus()
+        hand.type(spin, "45")
+        press_undo(hand, spin)
+        assert hand.undo_list.index() == 1      # the field, its last digit
+        for _ in range(3):
+            press_undo(hand, spin)
+        assert (hand.lamp("PAR 1").yaw, spin.value()) == (0.0, 0.0)
+
+
+class TestAMenuIsOpen:
+    """It is for the things that were there when it opened."""
+
+    def test_of_a_truss(self, hand, monkeypatch):
+        hand.drag((0, 2), (0, 1))
+        monkeypatch.setattr("PyQt6.QtWidgets.QMenu.exec",
+                            key_in_menu(hand, "Rotate +45°"))
+        hand.menu("Truss 1", None)
+        lamp = hand.lamp("Hung 1")
+        assert (lamp.x, lamp.y) == pytest.approx((-1.0607, 2.0607), abs=1e-3)
+        assert hand.undo_list.count() == 2
+
+    def test_of_a_lamp(self, hand, monkeypatch):
+        def fill(dialog):
+            dialog.panel.yaw_spin.setValue(45.0)
+            return OK
+        hand.dialogs.on("OrientationDialog", fill)
+        hand.drag((-3, -1), (-2, 0))
+        monkeypatch.setattr("PyQt6.QtWidgets.QMenu.exec",
+                            key_in_menu(hand, "Set Orientation..."))
+        hand.menu("PAR 1", None)
+        assert hand.lamp("PAR 1").yaw == 45.0
+        assert hand.undo_list.count() == 2
+
+    def test_the_edit_menu_still_works(self, hand):
+        """Its entry acts after the menu has closed."""
+        hand.drag((-3, -1), (-2, 0))
+        window = hand.window
+        window.menuEdit.popup(QPoint(5, 5))
+        QTest.mouseClick(window.menuEdit, LEFT, pos=window.menuEdit
+                         .actionGeometry(window.undo_action).center())
+        assert hand.undo_list.index() == 0
+
+
 class TestDuringADrag:
+    def hold(self, hand, start, end=None):
+        hand.send(QEvent.Type.MouseButtonPress, hand.at(*start), LEFT, LEFT)
+        if end is not None:
+            hand.send(QEvent.Type.MouseMove, hand.at(*end), NONE, LEFT)
+
+    @pytest.mark.parametrize("moved", [False, True])
+    def test_delete_waits(self, hand, moved):
+        """It took the mark away without a step."""
+        hand.drag((-3, -1), (-2, 0))
+        self.hold(hand, (-4, 0), (-3, 1) if moved else None)
+        QTest.keyClick(hand.view, Qt.Key.Key_Delete)
+        assert "Crowd" in hand.config.spots
+        hand.send(QEvent.Type.MouseButtonRelease, hand.at(-3, 1), LEFT, NONE)
+        QTest.keyClick(hand.view, Qt.Key.Key_Delete)
+        assert "Crowd" not in hand.config.spots
+        assert hand.key("undo") == "Undone: Delete Crowd"
+        assert "Crowd" in hand.config.spots
+
+    def test_a_mark_deleted_under_the_mouse_comes_back(self, hand):
+        self.hold(hand, (-4, 0))
+        hand.view.delete_spots(["Crowd"])
+        assert hand.undo_list.count() == 1
+        hand.key("undo")
+        assert "Crowd" in hand.config.spots
+        assert not hand.window.is_config_dirty()
+
+    @pytest.mark.parametrize("opens", ["dialog", "menu"])
+    def test_a_dialog_or_menu_ends_it(self, hand, opens):
+        """The release goes to the dialog. The step stayed open, and took
+        in what was done after it. A lamp over a truss hangs on it."""
+        self.hold(hand, (-3, -1), (0, 2))
+        if opens == "menu":
+            hand.menu("PAR 2", "Deselect All")
+        else:
+            dialog = QDialog(hand.window)
+            dialog.setModal(True)
+            dialog.show()
+            QApplication.processEvents()
+            dialog.close()
+            hand.window.activateWindow()
+            QApplication.processEvents()
+        assert not hand.window.rig_undo.busy()
+        assert hand.lamp("PAR 1").docked_to == "truss"
+        assert hand.window.undo_action.text() == "Undo Move PAR 1"
+        add_a_layer(hand)
+        assert hand.undo_list.count() == 2
+        hand.key("undo")
+        hand.key("undo")
+        assert hand.lamp("PAR 1").x == -3.0
+        shows_the_project(hand)
+
+    @pytest.mark.parametrize("space", [False, True])
+    def test_a_dialog_ends_a_frame_and_a_moved_plan(self, hand, space):
+        if space:
+            QTest.keyPress(hand.view, Qt.Key.Key_Space)
+        self.hold(hand, (-4.5, -2.8), (4, 2.5))
+        assert hand.window.rig_undo.busy()
+        QApplication.sendEvent(hand.window, QEvent(QEvent.Type.WindowBlocked))
+        assert not hand.window.rig_undo.busy()
+
     def test_the_key_does_nothing(self, hand):
         hand.drag((3, 0.5), (2, 1.5))
         start = hand.at(-3, -1)
@@ -871,6 +1064,83 @@ class TestMarks:
         window.undo_stack.undo()
         assert first in widget.lane.light_blocks
         assert first.movement_blocks[0].target_spot_name == "Singer"
+
+    def test_what_aimed_at_the_new_name_before_keeps_it(self, hand):
+        """Lead is long deleted, but a pad, blocks in the history and on
+        the clipboard, a group on the Live tab and an old effect still aim
+        at it. They went to Singer with the undo of a rename to Lead."""
+        from timeline_ui.effect_clipboard import copy_effect, paste_effect
+        from timeline_ui.undo_commands import DeleteBlockCommand
+        window, config = hand.window, hand.config
+        config.midi_boards["b"].shared["three"] = "position:mark:Lead"
+        song = config.songs["Two"]
+        song.effects = [ShowEffect(show_part="A", fixture_group="Heads",
+                                   effect="x", speed="1", color="",
+                                   spot=name) for name in ("Lead", "Singer")]
+        goto_tab(window, TAB_SHOWS)
+        window.shows_tab._load_show("One")
+        widget = window.shows_tab.lane_widgets[0]
+        block = widget.lane.light_blocks[1]
+        copy_effect(block)
+        window.undo_stack.push(DeleteBlockCommand(widget, block))
+        goto_tab(window, TAB_STAGE)
+        window._write_tabs_to_config()
+        window._mark_config_clean()
+        state = window.live_tab.state
+        state.positions = {"Heads": "mark:Singer", "Pars": "mark:Lead"}
+        before = whole(window)[0]
+
+        rename_a_mark(hand, "Lead")
+        for _ in range(2):
+            hand.key("undo")
+            assert whole(window)[0] == before
+            assert not window.is_config_dirty()
+            assert block.movement_blocks[0].target_spot_name == "Lead"
+            assert paste_effect(0.0).movement_blocks[0].target_spot_name \
+                == "Lead"
+            assert state.positions == {
+                "Heads": "mark:Singer", "Pars": "mark:Lead"}
+            hand.key("redo")
+            assert set(config.midi_boards["b"].shared.values()) \
+                == {"position:mark:Lead"}
+            assert set(state.positions.values()) == {"mark:Lead"}
+
+    def test_another_mark_takes_the_name_of_a_deleted_one(self, hand):
+        """The pads and movements that aimed at it are its again."""
+        window = hand.window
+        before = whole(window)[0]
+        delete_a_mark_in_the_list(hand)
+        hand.mark("Spot7")
+        hand.inputs.answer("Rename Mark", "Singer")
+        hand.tab.rename_mark_btn.click()
+        hand.key("undo")
+        hand.key("undo")
+        assert whole(window)[0] == before
+        assert not window.is_config_dirty()
+
+    @pytest.mark.parametrize("what", ["mark", "element"])
+    def test_a_live_position_that_does_not_come_back_is_named(
+            self, hand, what):
+        window = hand.window
+        state = window.live_tab.state
+        if what == "mark":
+            name = "Singer"
+            state.positions = {"Heads": "mark:Singer"}
+            delete_a_mark_in_the_list(hand)
+        else:
+            name = "Drum riser"
+            drums = hand.view.add_stage_element_at("drum-riser", 0.0, -2.0)
+            window.live_tab.update_from_config()
+            state.positions = {"Heads": f"preset:element:{drums.element_id}"}
+            hand.menu("drum-riser", "Delete element")
+        said = f"Undone: Delete {name}"
+        assert hand.key("undo") == said         # it is still there
+        hand.key("redo")
+        window.live_tab.update_from_config()    # looked at in between
+        assert state.positions == {}
+        assert hand.key("undo") == (
+            said + " · Not back on the Live tab: position of Heads")
+        assert state.positions == {}
 
     def test_asks_before_an_aimed_at_mark_goes(self, hand, yes, monkeypatch):
         delete_a_mark_in_the_list(hand)

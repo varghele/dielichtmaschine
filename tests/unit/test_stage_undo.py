@@ -110,6 +110,38 @@ def test_a_deleted_lamp_comes_back_between_the_others(undo, config):
     assert config.fixtures == [first, third, new]
 
 
+@pytest.mark.parametrize("before, now, after", [
+    (["A", "B"], ["C"], ["C", "B"]),        # B was not the primary one
+    (["A", "B", "C"], ["C"], ["C", "B"]),
+    (["B", "A"], ["C"], ["B", "C"]),        # it was
+    (["A", "B"], ["A", "C"], ["A", "B", "C"]),
+])
+def test_a_group_comes_back_behind_the_primary_one(
+        undo, config, before, now, after):
+    """The first group of a lamp decides colour, role and defaults."""
+    thing = config.fixtures[0]
+    config.groups["C"] = FixtureGroup("C", [])
+    thing.groups[:] = before
+    with undo.step("edit", [thing]):
+        thing.groups.remove("B")
+    thing.groups[:] = now                   # elsewhere, no step
+    undo.undo()
+    assert thing.groups == after
+
+
+def test_a_lamp_comes_back_before_the_next_one_that_is_left(undo, config):
+    first, second, third = config.fixtures
+    with undo.step("delete", [second]):
+        config.fixtures.remove(second)
+        config.groups["A"].fixtures.remove(second)
+    new = lamp("new")
+    config.fixtures[:] = [new, third]       # elsewhere, no step
+    config.groups["A"].fixtures[:] = [new]
+    undo.undo()
+    assert config.fixtures == [new, second, third]
+    assert config.groups["A"].fixtures == [new, second]
+
+
 def rename_group(config, old, new):
     config.groups = {new if key == old else key: group
                      for key, group in config.groups.items()}

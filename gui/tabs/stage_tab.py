@@ -1523,17 +1523,19 @@ class StageTab(BaseTab):
             or self.orientation_panel.ring_is_dragged())
         rig_undo.notice.connect(self._show_status)
 
-    def follow_undo(self, step, forward: bool, selected) -> None:
-        """Show the plan and everything beside it after an undo or redo,
-        with the things it was about selected. When none of them can be,
-        ``selected`` (what was before) stays."""
+    def follow_layer_names(self, step, forward: bool) -> None:
+        """Before the plan is built anew after an undo or redo: the active
+        layer is known by its name."""
         view = self.stage_view
         for thing, name, before, after in step.change.fields.values():
             if isinstance(thing, StageLayer) and name == "name" \
                     and view.active_layer == (before if forward else after):
                 view.active_layer = after if forward else before
-        # All items of the plan are new after this.
-        self.update_from_config()
+
+    def select_after_undo(self, step, selected) -> None:
+        """Select what the step was about, on the plan and in the lists.
+        When none of it can be, ``selected`` (what was before) stays."""
+        view = self.stage_view
         view.select_models(step.about) or view.select_models(selected)
         self._select_layer_row(next((
             thing.name for thing in step.about

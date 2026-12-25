@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
 
 LEFT, RIGHT = 1, 3
 ALT, CONTROL, Y, Z = 0xffe9, 0xffe3, 0x79, 0x7a      # key symbols of X11
+S, RETURN, ESCAPE = 0x73, 0xff0d, 0xff1b
 
 
 class Mouse:
@@ -49,7 +50,8 @@ class Mouse:
 def main(project, folder):
     from PyQt6.QtCore import QPoint, QPointF, QTimer
     from PyQt6.QtWidgets import (
-        QApplication, QDialogButtonBox, QDoubleSpinBox, QMessageBox)
+        QApplication, QDialogButtonBox, QDoubleSpinBox, QMessageBox, QStyle,
+        QStyleOptionSpinBox)
     from gui import MainWindow
     from gui.fonts import register_brand_fonts
     from gui.theme_manager import ThemeManager
@@ -102,6 +104,13 @@ def main(project, folder):
         if hold:
             mouse.key(hold, False)
         yield 250
+
+    def with_control(letter):
+        mouse.key(CONTROL, True)
+        mouse.key(letter, True)
+        mouse.key(letter, False)
+        mouse.key(CONTROL, False)
+        yield 200
 
     def picture(name):
         app.primaryScreen().grabWindow(window.winId()).save(
@@ -196,11 +205,7 @@ def main(project, folder):
         yield from menu(at(3.0, 1.5), "Rotate +45\N{DEGREE SIGN}")
         result["truss turned"] = truss.rotation
         for name, letter in (("ctrl+z", Z), ("ctrl+y", Y)):
-            mouse.key(CONTROL, True)
-            mouse.key(letter, True)
-            mouse.key(letter, False)
-            mouse.key(CONTROL, False)
-            yield 200
+            yield from with_control(letter)
             result[name] = [window.statusBar().currentMessage(),
                             truss.rotation, lamp(2)]
             picture(name)
@@ -234,6 +239,49 @@ def main(project, folder):
         yield from click_around()
         result["all done again"] = lamp(2)
 
+    def undo_in_the_way():
+        """Saved during a drag, a menu open, the cursor in a field."""
+        history = window.rig_undo.stack
+        history.clear()
+        start, end = at(1.5, -2.0), at(1.5, -3.0)       # PAR 6
+        mouse.move(start)
+        yield 60
+        mouse.button(LEFT, True)
+        yield 60
+        for n in range(1, 9):
+            mouse.move(start + (end - start) * n / 8)
+            yield 30
+        yield from with_control(S)
+        yield 300
+        result["saved"] = app.activeModalWidget() is not None
+        mouse.key(RETURN, True)
+        mouse.key(RETURN, False)
+        yield 200
+        mouse.button(LEFT, False)
+        yield 200
+        result["after the dialog"] = [
+            window.rig_undo.busy(), window.undo_action.text(), lamp(6)[1]]
+        yield from click(at(1.5, -3.0), RIGHT)
+        result["menu"] = app.activePopupWidget() is not None
+        yield from with_control(Z)
+        result["key in the menu"] = history.index()
+        mouse.key(ESCAPE, True)
+        mouse.key(ESCAPE, False)
+        yield 200
+        yield from with_control(Z)
+        result["key after the menu"] = [history.index(), lamp(6)[1]]
+        width = window.stage_tab.stage_width
+        before = width.value()
+        option = QStyleOptionSpinBox()
+        width.initStyleOption(option)
+        arrow = width.style().subControlRect(
+            QStyle.ComplexControl.CC_SpinBox, option,
+            QStyle.SubControl.SC_SpinBoxUp, width).center()
+        yield from click(width.mapToGlobal(arrow))
+        result["arrow"] = width.value() - before
+        yield from with_control(Z)
+        result["key in the field"] = width.value() - before
+
     def run():
         for _ in range(100):
             if window.config.fixtures:
@@ -246,6 +294,7 @@ def main(project, folder):
         result["3D preview"] = window.stage_tab._right_splitter.sizes()
         yield from delete_changed_trusses()
         yield from touch_things()
+        yield from undo_in_the_way()
 
     steps = run()
 
