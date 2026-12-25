@@ -24,7 +24,7 @@ centred coordinates so each Y zone really covers a third of the stage.
 
 from __future__ import annotations
 
-from autogen.spatial import classify_fixture_groups
+from autogen.spatial import classify_fixture_groups, ensure_default_spots
 from config.models import Configuration, Fixture, FixtureGroup, FixtureMode
 
 
@@ -144,3 +144,22 @@ def test_zero_stage_depth_falls_through_to_mid():
     cfg = _make_config({"X": [_make_fixture("a", y=0.0)]}, stage_height=0.0)
     result = classify_fixture_groups(cfg)
     assert result["X"].zone == "mid"
+
+
+def test_default_spots_lie_in_the_centred_stage_frame():
+    """Marks use the centred frame (Y negative = audience), as placed by
+    the Stage tab. They were written in the 0..D depth of the stage
+    planes: "Crowd" lay in the middle of the stage, "Stage" at its back."""
+    cfg = Configuration(stage_height=8.0)
+    assert ensure_default_spots(cfg) == ["Crowd", "Stage"]
+    crowd, stage = cfg.spots["Crowd"], cfg.spots["Stage"]
+    assert (crowd.x, crowd.y, crowd.z) == (0.0, -4.0, 0.0)
+    assert (stage.x, stage.y, stage.z) == (0.0, 0.0, 0.0)
+
+
+def test_marks_of_the_user_are_left_alone():
+    from config.models import Spot
+    cfg = Configuration(stage_height=8.0)
+    cfg.spots["Crowd"] = Spot(name="Crowd", x=1.0, y=2.0)
+    assert ensure_default_spots(cfg) == ["Crowd"]
+    assert (cfg.spots["Crowd"].x, cfg.spots["Crowd"].y) == (1.0, 2.0)

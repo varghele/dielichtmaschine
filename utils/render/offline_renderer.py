@@ -4,6 +4,7 @@
 import logging
 import os
 import subprocess
+import sys
 import numpy as np
 import time
 from typing import Dict, List, Optional, Callable, Any
@@ -317,7 +318,16 @@ class OfflineRenderer:
 
     def _init_gl_context(self):
         """Create standalone ModernGL context and FBO."""
-        self._ctx = moderngl.create_context(standalone=True)
+        try:
+            self._ctx = moderngl.create_context(standalone=True)
+        except Exception:
+            # Linux without a display (a server, a terminal session): the
+            # default goes through X11, EGL needs no window system.
+            if not sys.platform.startswith("linux"):
+                raise
+            logger.info("No OpenGL through the display, trying EGL")
+            self._ctx = moderngl.create_context(standalone=True,
+                                                backend="egl")
         # Create color and depth textures for the FBO
         color_tex = self._ctx.texture((self.width, self.height), 3)
         depth_tex = self._ctx.depth_renderbuffer((self.width, self.height))
@@ -362,6 +372,11 @@ class OfflineRenderer:
     def _init_dmx(self, song_structure: SongStructure):
         """Initialize DMX manager and resolve lane fixtures."""
         self._dmx_manager = DMXManager(self.config, self.fixture_definitions, song_structure)
+        # As ShowsArtNetController does: without the planes a movement
+        # aimed at one falls back to its raw pan and tilt.
+        from autogen.spatial import compute_stage_planes
+        self._dmx_manager.set_stage_planes(
+            {plane.name: plane for plane in compute_stage_planes(self.config)})
 
         # Pre-resolve fixtures for each lane (cached)
         self._lane_fixtures = {}

@@ -7,6 +7,8 @@ world-plane path the native renderer already had, and the new field
 round-trips through YAML. Resolution priority: plane > spot > point >
 manual pan/tilt."""
 
+import pytest
+
 from config.models import (Configuration, Fixture, FixtureGroup,
                            FixtureMode, MovementBlock, Spot, Universe)
 
@@ -375,3 +377,51 @@ class TestLissajousFollowsTheAim:
                       tilt_min=200.0, tilt_max=201.0)
         assert pan_of(self._liss(self.A, **pinned)) == \
             pan_of(self._liss(self.B, **pinned))
+
+
+class TestPlanesLieWhereTheyAreDrawn:
+    """The planes were in a 0..D depth, everything that aims at them is
+    in the centred stage frame."""
+
+    NAMES = ("Floor", "Ceiling", "Front", "Back", "Left", "Right")
+
+    @pytest.mark.parametrize("name", NAMES)
+    def test_same_middle_as_the_face_of_the_3d_view(self, name):
+        from autogen.spatial import compute_stage_planes
+        from visualizer.renderer.stage_planes import plane_corners
+        config = _config(_fixture())
+        config.stage_width, config.stage_height = 10.0, 6.0
+        planes = {p.name: p for p in compute_stage_planes(config)}
+        corners = plane_corners(name, 10.0, 6.0,
+                                planes["Ceiling"].point[2])
+        # Scene (x, height, depth) -> stage (x, depth, height).
+        x, z, y = (sum(axis) / 4 for axis in zip(*corners))
+        assert planes[name].point == pytest.approx((x, y, z), abs=0.02)
+
+    @pytest.mark.parametrize("name", ("Floor", "Front", "Back"))
+    def test_a_beam_passes_through_the_middle_of_the_plane(self, name):
+        """End to end: the exported pan and tilt, sent back through the
+        forward pass of the solver."""
+        import numpy as np
+        from config.models import primary_group
+        from utils.movement_migration import (beam_direction,
+                                              solver_dmx_to_degrees)
+        fixture = _fixture()
+        config = _config(fixture)
+        config.stage_width, config.stage_height = 10.0, 6.0
+        middle = {"Floor": (0.0, 0.0), "Front": (0.0, -3.0),
+                  "Back": (0.0, 3.0)}[name]
+        pan, tilt = _sample(config, fixture, _block(
+            target_plane_name=name, effect_type="static",
+            pan_amplitude=0.0, tilt_amplitude=0.0))[:2]
+        group = primary_group(config, fixture)
+        _mounting, yaw, pitch, roll = fixture.get_effective_orientation(group)
+        direction = beam_direction(
+            yaw, pitch, roll, *solver_dmx_to_degrees(pan, tilt, 540, 270))
+        height = fixture.get_effective_z(group)
+        from autogen.spatial import compute_stage_planes
+        target = {p.name: p for p in compute_stage_planes(config)}[name].point
+        assert target[:2] == pytest.approx(middle)
+        wanted = np.array(target) - (fixture.x, fixture.y, height)
+        wanted = wanted / np.linalg.norm(wanted)
+        assert float(direction @ wanted) > 0.999

@@ -1,6 +1,7 @@
 # timeline/light_lane.py
 # Runtime light lane class for timeline playback
 
+import uuid
 from typing import List, Optional
 from config.models import LightBlock
 
@@ -24,6 +25,9 @@ class LightLane:
         self.muted = False
         self.solo = False
         self.light_blocks: List[LightBlock] = []
+        # Identity of the lane in the project (morph plans of format 1 name
+        # it): kept from from_data_model to to_data_model.
+        self.lane_id = uuid.uuid4().hex
 
     @property
     def fixture_group(self) -> str:
@@ -153,7 +157,8 @@ class LightLane:
             fixture_targets=self.fixture_targets.copy(),
             muted=self.muted,
             solo=self.solo,
-            light_blocks=self.light_blocks.copy()
+            light_blocks=self.light_blocks.copy(),
+            lane_id=self.lane_id
         )
         return lane_model
 
@@ -180,4 +185,5 @@ class LightLane:
         lane.muted = lane_model.muted
         lane.solo = lane_model.solo
         lane.light_blocks = lane_model.light_blocks.copy()
+        lane.lane_id = getattr(lane_model, 'lane_id', '') or lane.lane_id
         return lane

@@ -2479,6 +2479,13 @@ class Configuration:
                     f"(the later block wins while it plays)",
                     category="config-load")
 
+        # Not a schema step either: a tempo of 0 (edited by hand, written
+        # by a script) would stop every calculation of the song.
+        from utils.project_check import check_project, repair_tempo
+        for song in songs.values():
+            for warning in repair_tempo(song):
+                user_warnings.warn(warning, category="config-load")
+
         # Handle setlist. Configs that predate setlists (legacy `shows:`
         # files) get one synthesized from the sorted song names: manual
         # triggers, hold-last pause looks until the next trigger.
@@ -2592,6 +2599,15 @@ class Configuration:
         if config.shows_directory \
                 and not os.path.isdir(config.shows_directory):
             config.shows_directory = os.path.dirname(config._loaded_from)
+
+        # What the file says but the app cannot do (unknown effects,
+        # missing marks, values off the scale). Reports only, and a fault
+        # it trips over must not keep the project from opening.
+        try:
+            for warning in check_project(config):
+                user_warnings.warn(warning, category="config-load")
+        except Exception:
+            logger.exception("The check of the project failed")
 
         return config
 

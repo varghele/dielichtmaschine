@@ -145,6 +145,96 @@ class TestOfflineRendererGLContext:
         ctx.release()
 
 
+class TestContextWithoutADisplay:
+    """The X11 default needs a display; on Linux EGL takes over."""
+
+    @staticmethod
+    def _renderer():
+        from utils.render.offline_renderer import OfflineRenderer
+        renderer = OfflineRenderer.__new__(OfflineRenderer)
+        renderer.width, renderer.height = 8, 8
+        return renderer
+
+    @staticmethod
+    def _create(monkeypatch, asked):
+        from unittest.mock import MagicMock
+        from utils.render import offline_renderer
+
+        def create(**kwargs):
+            asked.append(kwargs.get("backend"))
+            if "backend" not in kwargs:
+                raise Exception("XOpenDisplay: cannot open display")
+            return MagicMock()
+        monkeypatch.setattr(offline_renderer.moderngl, "create_context",
+                            create)
+        return offline_renderer
+
+    def test_linux_falls_back_to_egl(self, monkeypatch):
+        asked = []
+        module = self._create(monkeypatch, asked)
+        monkeypatch.setattr(module.sys, "platform", "linux")
+        self._renderer()._init_gl_context()
+        assert asked == [None, "egl"]
+
+    def test_windows_reports_the_first_error(self, monkeypatch):
+        asked = []
+        module = self._create(monkeypatch, asked)
+        monkeypatch.setattr(module.sys, "platform", "win32")
+        with pytest.raises(Exception, match="XOpenDisplay"):
+            self._renderer()._init_gl_context()
+        assert asked == [None]
+
+
+def test_movement_at_a_stage_plane_aims_as_in_the_show():
+    """Stills and videos never got the stage planes, so heads aimed at a
+    plane used their raw pan and tilt there."""
+    from autogen.spatial import compute_stage_planes
+    from config.models import Configuration, audible_lanes
+    from timeline.song_structure import SongStructure
+    from utils.artnet.dmx_manager import DMXManager
+    from utils.fixture_utils import load_fixture_definitions_from_qlc
+    from utils.render.offline_renderer import OfflineRenderer
+    from utils.target_resolver import resolve_targets_unique
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    config = Configuration.load(
+        os.path.join(root, "demos", "shows", "festival_mainstage.lms"))
+    song = next(iter(config.songs.values()))
+    lanes = audible_lanes(song.timeline_data.lanes)
+    moves = [block for lane in lanes for envelope in lane.light_blocks
+             for block in envelope.movement_blocks]
+    assert moves
+    for block in moves:
+        block.target_plane_name = "Floor"
+    structure = SongStructure()
+    structure.load_from_show_parts(song.parts)
+    definitions = load_fixture_definitions_from_qlc(
+        {(f.manufacturer, f.model) for f in config.fixtures})
+
+    renderer = OfflineRenderer.__new__(OfflineRenderer)
+    renderer.config, renderer.show = config, song
+    renderer.fixture_definitions = definitions
+    renderer._init_dmx(structure)
+
+    def light(planes, t):
+        manager = DMXManager(config, definitions, structure)
+        manager.set_stage_planes(planes)
+        for number, lane in enumerate(lanes):
+            manager.schedule_lane(
+                str(number), resolve_targets_unique(
+                    lane.fixture_targets, config), lane.light_blocks, t)
+        manager.update_dmx(t)
+        return {u: bytes(d) for u, d in manager.dmx_state.items()}
+
+    planes = {p.name: p for p in compute_stage_planes(config)}
+    t = moves[0].start_time + 0.5
+    renderer._update_dmx_at_time(t, structure)
+    drawn = {u: bytes(d) for u, d in
+             renderer._dmx_manager.dmx_state.items()}
+    assert drawn == light(planes, t)
+    assert drawn != light({}, t)
+
+
 class TestFFmpegAvailability:
     """Test that FFmpeg is available via imageio-ffmpeg."""
 

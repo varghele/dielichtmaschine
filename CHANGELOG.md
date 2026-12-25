@@ -417,6 +417,30 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **Saving no longer overwrites changes made elsewhere.** If another window, a
+  sync folder or a script changed the project file since it was opened, the app
+  asks: Save As, Overwrite or Cancel. Before, the other change was lost without
+  a word.
+- **Faults in a project file are named.** Unknown effects, looks and stage
+  planes, missing groups, marks and songs, values off the scale and blocks that
+  end before they start are listed in Help > Warnings when a project is opened.
+  A tempo of 0 becomes 120 BPM instead of stopping the load, and a structure
+  CSV with such a tempo is refused.
+- **"Crowd" and "Stage" lie where their names say.** The marks that autogen and
+  morphing add to a project without marks were half a stage too far back:
+  "Crowd" in the middle of the stage, "Stage" at its back edge. Moving heads of
+  newly generated shows aim further to the front. Marks already in a project
+  stay as they are; move them on the Stage tab if they are wrong.
+- **Heads aimed at a stage plane hit it.** Floor, Ceiling, Front, Back, Left and
+  Right were aimed at half a stage too far back: on a stage 6 m deep, "Front"
+  was its middle and "Back" 3 m behind it. Auto mode's target plane now aims
+  where the 3D view shows the plane. Songs whose movement blocks aim at a
+  plane play and export other pan and tilt values.
+- **Stills and videos aim like the show.** Movement at a stage plane used the
+  raw pan and tilt there.
+- **Stills and videos render on Linux without a display.**
+- **Lanes keep their identity** when the timeline is saved, so morph plans of
+  the first format still find them.
 - **The window no longer grows with the rig.** With 20 universes and 59 groups
   it could not be made smaller than 5104 x 3452. The groups on the Fixtures
   tab, the SELECT tiles and the submasters on the Live tab now scroll (GRAND

@@ -4585,6 +4585,30 @@ Speichern?</translation>
       <translation>Datei wird geöffnet...</translation>
     </message>
     <message>
+      <location filename="..\gui\gui.py" line="1707" />
+      <source>Project Changed on Disk</source>
+      <translation>Projekt auf der Festplatte geändert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1709" />
+      <source>"{0}" was changed by another window or program since you opened it.
+
+Overwriting it loses those changes.</source>
+      <translation>"{0}" wurde nach dem Öffnen von einem anderen Fenster oder Programm geändert.
+
+Beim Überschreiben gehen diese Änderungen verloren.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1715" />
+      <source>Save As...</source>
+      <translation>Speichern unter...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\gui.py" line="1717" />
+      <source>Overwrite</source>
+      <translation>Überschreiben</translation>
+    </message>
+    <message>
       <location filename="..\gui\gui.py" line="1780" />
       <source>Save Project As</source>
       <translation>Projekt speichern unter</translation>

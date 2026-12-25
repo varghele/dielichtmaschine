@@ -25,6 +25,8 @@ from typing import List, Tuple
 import yaml
 
 from config.models import Song, ShowPart
+from utils import user_warnings
+from utils.project_check import repair_tempo, usable_tempo
 
 
 CSV_FIELDNAMES = ['showpart', 'signature', 'bpm', 'num_bars', 'transition', 'color']
@@ -47,6 +49,9 @@ def read_show_structure_csv(path: str) -> List[ShowPart]:
     with open(path, 'r', newline='') as f:
         reader = csv.DictReader(f)
         for row in reader:
+            if not usable_tempo(row['bpm']):
+                raise ValueError(f"Part '{row['showpart']}' has the tempo "
+                                 f"'{row['bpm']}', it must be above 0")
             parts.append(ShowPart(
                 name=row['showpart'],
                 color=row['color'],
@@ -87,7 +92,10 @@ def read_show_yaml(path: str) -> Song:
         raise ValueError(
             f"YAML show file is missing a 'name:' field at the top level: {path}"
         )
-    return Song.from_dict(name, data)
+    song = Song.from_dict(name, data)
+    for warning in repair_tempo(song):
+        user_warnings.warn(warning, category="import")
+    return song
 
 
 def write_show_yaml(path: str, show: Song) -> None:

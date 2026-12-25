@@ -81,8 +81,8 @@ December 2026; Windows is covered by CI).
   DISPLAY space (a given azimuth views the opposite side from what it
   used to - hand-placed test cameras carry +180), and the solver keeps
   working in the SCENE frame, so DMX is unaffected by the correction.
-  Full write-up: docs/gl-gotchas.md #4. `autogen/spatial.py` uses its
-  own 0..D depth convention for stage planes - do not mix them up.
+  Full write-up: docs/gl-gotchas.md #4. Marks and stage planes
+  (`autogen/spatial.py`) are in the centred stage frame like fixtures.
 - **Fixture orientation has exactly ONE table**
   (`utils/orientation.py` `MOUNTING_PRESET_ANGLES`): absolute
   (yaw, pitch, roll) per mounting, in the scene frame, with
