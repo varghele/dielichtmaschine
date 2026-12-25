@@ -92,7 +92,7 @@ def check_song(config, song_name: str) -> List[Problem]:
     heard = [(handle, lane) for handle, lane in lanes if id(lane) in playing]
     fixtures = {handle: {id(f): f for f in resolve_targets_unique(
         _known_targets(lane, config), config)} for handle, lane in heard}
-    _check_colour_without_dimmer(heard, fixtures, abilities, found)
+    _check_dark_blocks(heard, fixtures, abilities, found)
     _check_shared_channels(heard, fixtures, found)
     if song.parts and not bad:
         _check_places(SongClock(song), lanes, heard, found)
@@ -143,7 +143,8 @@ class _Abilities:
 
     def __init__(self, config):
         self._config = config
-        self._known: Dict[str, Optional[set]] = {}
+        self._known: Dict[tuple, Optional[set]] = {}
+        self._mixes: Dict[tuple, bool] = {}
 
     def of_fixtures(self, fixtures: Sequence) -> Optional[set]:
         have = set()
@@ -163,6 +164,15 @@ class _Abilities:
                     if getattr(caps, f"has_{kind}")}
             self._known[key] = have or None
         return self._known[key]
+
+    def mixes_from_black(self, fixture) -> bool:
+        """Its colours are added, so it is dark with all of them at 0."""
+        key = (fixture.manufacturer, fixture.model, fixture.current_mode)
+        if key not in self._mixes:
+            from utils.fixture_utils import group_has_rgb
+            self._mixes[key] = "colour" in (self._of_model(fixture) or ()) \
+                and group_has_rgb([fixture])
+        return self._mixes[key]
 
 
 def _check_targets(config, handle, lane, abilities, found) -> None:
@@ -227,27 +237,43 @@ def _uncovered(start, end, spans) -> float:
         max(0.0, min(end, e) - max(start, s)) for s, e in spans)
 
 
-def _check_colour_without_dimmer(heard, fixtures, abilities, found) -> None:
-    dimmed = defaultdict(list)          # fixture -> spans of its dimmers
-    for handle, lane in heard:
-        spans = _spans(lane, "dimmer_blocks")
-        for key in fixtures[handle]:
-            dimmed[key].extend(spans)
-    dimmed = {key: _joined(spans) for key, spans in dimmed.items()}
-    for handle, lane in heard:
-        # Fixtures without a dimmer channel show their colour anyway.
-        needing = [key for key, fixture in fixtures[handle].items()
-                   if "dimmer" in (abilities.of_fixtures([fixture]) or ())]
-        cover = {tuple(dimmed.get(key, ())) for key in needing}
-        for block_handle, envelope in envelopes_of(handle, lane):
-            for name, kind, block in blocks_of(block_handle, envelope):
-                if kind != "colour" or block.look:
-                    continue
-                length = block.end_time - block.start_time
-                if any(_uncovered(block.start_time, block.end_time, spans)
-                       > max(length - SAME_S, SAME_S) for spans in cover):
-                    found.add(WARNING, "dark_colour", "colour without a "
-                              "dimmer block at that time stays dark", name)
+#: What a block needs beside it, or its light stays dark: (it, the other,
+#: code, text).
+_PAIRS = (
+    ("colour", "dimmer", "dark_colour",
+     "colour without a dimmer block at that time stays dark"),
+    ("dimmer", "colour", "dark_dimmer",
+     "dimmer without a colour block at that time: lamps that mix their "
+     "colours stay dark"))
+
+
+def _check_dark_blocks(heard, fixtures, abilities, found) -> None:
+    for kind, other, code, text in _PAIRS:
+        given = defaultdict(list)       # fixture -> spans of the other kind
+        for handle, lane in heard:
+            spans = _spans(lane, f"{other}_blocks")
+            for key in fixtures[handle]:
+                given[key].extend(spans)
+        given = {key: _joined(spans) for key, spans in given.items()}
+        for handle, lane in heard:
+            # A fixture without a dimmer channel shows its colour anyway,
+            # one with a wheel or CMY is white without a colour.
+            needing = [key for key, fixture in fixtures[handle].items()
+                       if ("dimmer" in (abilities.of_fixtures([fixture])
+                                        or ()) if other == "dimmer"
+                           else abilities.mixes_from_black(fixture))]
+            cover = {tuple(given.get(key, ())) for key in needing}
+            for block_handle, envelope in envelopes_of(handle, lane):
+                for name, one, block in blocks_of(block_handle, envelope):
+                    if one != kind or (
+                            block.look if kind == "colour"
+                            else block.intensity <= 0):
+                        continue
+                    length = block.end_time - block.start_time
+                    if any(_uncovered(block.start_time, block.end_time,
+                                      spans) > max(length - SAME_S, SAME_S)
+                           for spans in cover):
+                        found.add(WARNING, code, text, name)
 
 
 def _check_shared_channels(heard, fixtures, found) -> None:

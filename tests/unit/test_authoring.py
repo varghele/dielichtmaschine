@@ -318,6 +318,7 @@ class TestCheck:
 
     def test_movement_on_lamps_that_stand_still(self, config):
         _lane(config, targets=["Front PARs"], dimmer=[DimmerBlock(0, 16)],
+              colour=[ColourBlock(0, 16, red=255)],
               movement=[MovementBlock(0, 16)])
         assert _codes(config) == ["cannot_move"]
 
@@ -333,6 +334,21 @@ class TestCheck:
         assert _codes(config) == []
         other.muted = True
         assert _codes(config) == ["dark_colour"]
+
+    def test_lamps_that_mix_their_colours_need_one(self, config):
+        """Heads with a wheel are white without, PARs are dark."""
+        _lane(config, targets=["Front PARs"], dimmer=[
+            DimmerBlock(0, 8), DimmerBlock(8, 15),
+            DimmerBlock(15, 16, intensity=0)],
+            colour=[ColourBlock(0, 8, red=255)])
+        problem, = check_song(config, "Song")
+        assert (problem.code, problem.handles) == ("dark_dimmer",
+                                                   ["L1.B1.D2"])
+        colours = _lane(config, targets=["Front PARs"], name="Colour",
+                        colour=[ColourBlock(8, 16, red=255)])
+        assert _codes(config) == []
+        colours.muted = True
+        assert _codes(config) == ["dark_dimmer"]
 
     def test_two_lanes_on_the_same_lamps(self, config):
         _lane(config, dimmer=[DimmerBlock(0, 16)])
