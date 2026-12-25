@@ -298,6 +298,40 @@ def test_a_strobe_is_found_on_much_of_the_rig(config, targets, found):
         assert "strobe" not in _codes(tame)
 
 
+def test_a_small_group_that_flashes_is_named_with_its_rate(config):
+    """The blinders of a rig are few lamps, and the ones that matter."""
+    _lanes(config)[:] = [lane for lane in _lanes(config)
+                         if lane.fixture_targets != ["Side Boom L"]]
+    _put(config, ["Side Boom L"], 14.0, 16.0, dimmer=[
+        _dimmer(14.0, 16.0, "strobe", effect_speed="2")],
+        colour=[ColourBlock(14.0, 16.0, red=255.0)])
+    report = analyze(config, "Demo", limits=LIMITS)
+    finding = _finding(report, "strobe_small")
+    rate = report["strobe"]["groups"]["Side Boom L"]["flashes_per_s"]
+    assert rate > 3 and finding["text"].endswith(f": Side Boom L {rate}")
+    assert 12.9 <= finding["at"][0]["start_s"] <= 14.6
+    chorus = report["parts"][1]["groups"]
+    assert chorus["Side Boom L"]["flashes_per_s"] == rate
+    assert "flashes_per_s" not in chorus["Front Wash"]
+    assert f"up to {rate} flashes a second" in as_text(report)
+
+
+@pytest.mark.parametrize("show, group", [
+    ("dj_edm", "Pixel Bars"), ("festival_mainstage", "Blinders")])
+def test_pixels_that_flash_are_found_though_the_lamp_stays_level(
+        show, group):
+    config = _load(show)
+    _lanes(config).clear()
+    _put(config, [group], 2.0, 8.0,
+         dimmer=[_dimmer(2.0, 8.0, "sparkle", effect_speed="4")],
+         colour=[ColourBlock(2.0, 8.0, red=255.0, green=255.0, blue=255.0,
+                             white=255.0)])
+    report = analyze(config, "Demo", 0.0, 10.0, [group])
+    assert report["strobe"]["flashes_per_s"] >= 5
+    assert report["strobe"]["share"] >= 0.3
+    assert _finding(report, "strobe")["at"][0]["start_s"] < 3
+
+
 def _repeat_the_chorus(config, colour=None):
     """The last part once more, its blocks moved along."""
     song = config.songs["Demo"]
@@ -352,6 +386,69 @@ def test_a_head_that_jumps_while_lit_is_late():
     # The same jump in the dark, with time enough.
     assert "late_heads" not in _codes(dark)
     assert dark["heads"]["Movers"] == {"max_deg_per_s": 0, "late": 0}
+
+
+def test_the_speed_of_a_head_in_degrees():
+    """One raw step of the pan, a known part of its range."""
+    config = _load("club_band")
+    _lanes(config).clear()
+    _put(config, ["Movers"], 0.0, 10.0, dimmer=[_dimmer(0.0, 10.0)],
+         movement=[MovementBlock(0.0, 5.0, pan=100.0, tilt=100.0),
+                   MovementBlock(5.0, 10.0, pan=151.0, tilt=100.0)])
+    fixture = config.groups["Movers"].fixtures[0]
+    channel_map = channel_map_of(
+        Sampler(config, "Demo").manager.fixture_maps, fixture)
+    degrees = 51 / 255 * channel_map.pan_range
+    report = analyze(config, "Demo", 4.0, 6.0, ["Movers"])
+    # The way is taken over four frames.
+    assert report["heads"]["Movers"]["max_deg_per_s"] \
+        == pytest.approx(degrees * HZ / 4, rel=0.01)
+    late = _finding(report, "late_heads")["text"]
+    assert f"{degrees - 300 / HZ:.0f} degrees behind" in late
+
+
+def test_the_brightness_of_each_bar(config):
+    _lanes(config).clear()
+    start, end = (SongClock(config.songs["Demo"]).seconds(
+        {"part": "chorus1", "bar": bar}) for bar in (3, 4))
+    _put(config, config.groups, start, end, dimmer=[_dimmer(start, end)],
+         colour=[ColourBlock(start, end, red=255.0)])
+    first, chorus = analyze(config, "Demo")["parts"]
+    assert set(first["bar_brightness"]) == {0.0}
+    assert chorus["bar_brightness"][2] == pytest.approx(1, abs=0.02)
+    assert max(chorus["bar_brightness"][:2] + chorus["bar_brightness"][3:]) \
+        <= 0.02
+
+
+@pytest.mark.parametrize("path", SHOWS, ids=os.path.basename)
+def test_a_part_alone_has_the_numbers_it_has_in_the_song(path):
+    """Above all what happens at its first frame: a jump of the heads."""
+    config = Configuration.load(path)
+    clock = SongClock(config.songs["Demo"])
+    for part in analyze(config, "Demo")["parts"]:
+        alone, = analyze(config, "Demo", *clock.bounds(part["part"]))[
+            "parts"]
+        for key in ("rig", "groups", "bar_brightness"):
+            assert alone[key] == part[key]
+
+
+def test_heads_that_jump_at_the_border_of_a_part_are_found():
+    config = _load("club_band")
+    _lanes(config).clear()
+    low, high = SongClock(config.songs["Demo"]).bounds("chorus1")
+    _put(config, ["Movers"], 0.0, high, dimmer=[_dimmer(0.0, high)],
+         movement=[MovementBlock(0.0, low, pan=20.0, tilt=100.0),
+                   MovementBlock(low, high, pan=220.0, tilt=100.0)])
+    report = analyze(config, "Demo", low, high)
+    assert _finding(report, "late_heads")["at"][0]["start"] == "chorus1 1.1"
+
+
+def test_light_at_the_first_frame_is_a_change(config):
+    _lanes(config).clear()
+    _put(config, ["Front Wash"], 0.0, 2.0, dimmer=[_dimmer(0.0, 2.0)],
+         colour=[ColourBlock(0.0, 2.0, red=255.0)])
+    part, = analyze(config, "Demo", 0.0, 2.0)["parts"]
+    assert part["rig"]["changes_per_bar"] == round(1 / part["bars"], 1) > 0
 
 
 def test_changes_are_counted_and_placed_on_the_beat(config):
@@ -420,6 +517,21 @@ def test_the_measures_that_moved(config):
             "old": 1.0, "new": 0.0} in difference["moved"]
     assert difference["found"] == ["unused_group: Never lit: Side Boom L"]
     assert "chorus1, Side Boom L: brightness" in light_text(difference)
+
+
+def test_a_finding_with_other_numbers_is_still_the_same():
+    def report(*findings):
+        return {"parts": [], "findings": [
+            {"code": code, "of": of, "text": text}
+            for code, of, text in findings]}
+    old = report(("strobe", [], "60%"), ("late_heads", ["A 1"], "80"),
+                 ("dark_gap", [], "2 s"))
+    new = report(("strobe", [], "50%"), ("late_heads", ["A 2"], "80"),
+                 ("dark_gap", [], "2 s"))
+    difference = compare_light(old, new)
+    assert difference["still"] == ["strobe: 50%"]
+    assert difference["found"] == ["late_heads: 80"] == difference["solved"]
+    assert "still there, now: strobe: 50%" in light_text(difference)
 
 
 # -- music ---------------------------------------------------------------

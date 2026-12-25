@@ -1,8 +1,6 @@
 """Which numbers of the light moved between two versions of a song. What
 differs on the timeline is said by authoring/difference.py."""
 
-from collections import Counter
-
 #: Smaller steps than these are not worth a line.
 _MOVED = {"brightness": 0.03, "peak": 0.05, "lit": 0.05,
           "changes_per_bar": 0.5, "on_beat": 0.1, "head_deg_per_s": 30}
@@ -11,7 +9,7 @@ _MOVED = {"brightness": 0.03, "peak": 0.05, "lit": 0.05,
 def compare_light(old: dict, new: dict) -> dict:
     """What moved between two results of analysis.measures.analyze:
     ``moved`` a row for each number, ``found`` and ``solved`` the findings
-    that came and went."""
+    that came and went, ``still`` those there with other numbers."""
     moved = []
     before = {part["part"]: part for part in old["parts"]}
     for part in new["parts"]:
@@ -35,12 +33,14 @@ def compare_light(old: dict, new: dict) -> dict:
             if set(a) != set(b):
                 moved.append({"part": part["part"], "group": group,
                               "measure": "colours", "old": a, "new": b})
-    known, now = ([f"{f['code']}: {f['text']}" for f in report["findings"]]
-                  for report in (old, new))
+    known, now = ({(f["code"], *f["of"]): f"{f['code']}: {f['text']}"
+                   for f in report["findings"]} for report in (old, new))
     return {
         "moved": moved,
-        "found": list((Counter(now) - Counter(known)).elements()),
-        "solved": list((Counter(known) - Counter(now)).elements()),
+        "found": [text for key, text in now.items() if key not in known],
+        "solved": [text for key, text in known.items() if key not in now],
+        "still": [text for key, text in now.items()
+                  if known.get(key, text) != text],
         "parts_only_old": [p for p in before if p not in
                            {q["part"] for q in new["parts"]}],
         "parts_only_new": [p["part"] for p in new["parts"]
@@ -61,4 +61,5 @@ def light_text(difference: dict) -> str:
            for (part, group), steps in rows.items()]
     out += [f"new: {text}" for text in difference["found"]]
     out += [f"gone: {text}" for text in difference["solved"]]
+    out += [f"still there, now: {text}" for text in difference["still"]]
     return "\n".join(out) or "The light is the same"

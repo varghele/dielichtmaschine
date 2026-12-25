@@ -31,6 +31,13 @@ _PIECES = 2
 #: Frames over which the speed of a head is taken: the steps of an 8 bit
 #: channel would look like speed from one frame to the next.
 _SPEED_FRAMES = 4
+#: Looked at before the range, so that what happens at its first frame is
+#: seen as in the whole song: a head needs that long for its longest way.
+_LEAD_S = 2.0
+#: Cells whose flashes are counted at once.
+_CELLS = 256
+#: Parts less alike than this get no line.
+_ALIKE = 0.8
 #: Places listed for one finding.
 _SHOWN = 5
 
@@ -50,7 +57,7 @@ class Limits:
 
 @dataclass
 class _Track:
-    """One lamp over all frames, cells already put together."""
+    """One lamp over the frames of the range."""
     level: np.ndarray       # mean of its cells
     rgb: np.ndarray         # (frames, 3), mean of its cells
     lit: np.ndarray         # any cell is on
@@ -60,7 +67,11 @@ class _Track:
     pan: Optional[np.ndarray]
     tilt: Optional[np.ndarray]
     speed: Optional[np.ndarray]     # degrees per second while lit
+    aims: Optional[np.ndarray]      # (lead + frames, 2): pan and tilt
     abilities: Dict[str, bool]
+    #: (frames, cells): flashes of each cell in the second up to there. A
+    #: sparkle flashes in every cell while the mean of the lamp is level.
+    flashes: Optional[np.ndarray] = None
 
 
 def analyze(config, song_name: str, start: float = 0.0,
@@ -71,7 +82,7 @@ def analyze(config, song_name: str, start: float = 0.0,
     """Sample and measure. With ``groups`` the "rig" is these groups."""
     def work():
         sampler = Sampler(config, song_name, groups)
-        return measure(sampler.sample(start, end, progress), limits)
+        return measure(sampler.sample(start, end, progress, _LEAD_S), limits)
     if cache is None:
         return work()
     from authoring.outline import find_song
@@ -85,6 +96,7 @@ def measure(light: Light, limits: Limits = Limits()) -> dict:
     windows = _windows(light)
     tracks: Dict[int, _Track] = {}
     unknown = []
+    counter = _FlashCounter(light.lead)
     for members in light.groups.values():
         for fixture in members:
             if id(fixture) in tracks or fixture in unknown:
@@ -94,7 +106,10 @@ def measure(light: Light, limits: Limits = Limits()) -> dict:
             if lamp is None:
                 unknown.append(fixture)
             else:
-                tracks[id(fixture)] = _track(lamp, windows)
+                track = tracks[id(fixture)] = _track(lamp, light.lead,
+                                                     windows)
+                counter.add(track, lamp.rgb)
+    counter.count()
     rig = list(tracks.values())
     of_group = {name: [tracks[id(f)] for f in members if id(f) in tracks]
                 for name, members in light.groups.items()}
@@ -105,42 +120,78 @@ def measure(light: Light, limits: Limits = Limits()) -> dict:
         "end_s": round(light.end, 2), "lamps": len(rig),
         "groups": {name: len(members)
                    for name, members in light.groups.items()},
-        "parts": [_part(light, index, window, rig, of_group, beats)
+        "parts": [_part(light, index, window, rig, of_group, beats, limits)
                   for index, window in enumerate(windows)]}
     _palette_changes(report["parts"])
     if rig:
         _find_gaps(light, rig, limits, report, findings)
         _find_unused(of_group, light, report, findings)
-        _find_strobe(of_group, tracks, limits, light, report, findings)
+        _find_strobe(of_group, rig, limits, light, report, findings)
         _find_late_heads(tracks, limits, light, report, findings)
         _find_repeats(light, rig, windows, limits, report, findings)
     if unknown:
         findings.add("not_measured", "The light of these fixtures cannot be "
-                     "told: " + _names(f.name for f in unknown))
+                     "told: " + _names(f.name for f in unknown),
+                     of=[f.name for f in unknown])
     report["findings"] = findings.found
     return report
 
 
 # -- from cells to lamps -------------------------------------------------
 
-def _track(lamp, windows) -> _Track:
+def _track(lamp, lead, windows) -> _Track:
     rgb = lamp.rgb
     peak = rgb.max(axis=2)
     lit = (peak > DARK).any(axis=1)
-    step = np.diff(rgb, axis=0, prepend=rgb[:1])
+    # Before the song it is dark. In a lead the first step is cut off.
+    step = np.diff(rgb, axis=0, prepend=np.zeros_like(rgb[:1]))
     moved = (step != 0).any(axis=(1, 2))
-    speed = None
+    aims = pan = tilt = speed = None
     if lamp.pan is not None:
         moved |= lit & (np.diff(lamp.pan, prepend=lamp.pan[:1]) != 0)
         moved |= lit & (np.diff(lamp.tilt, prepend=lamp.tilt[:1]) != 0)
-        speed = _speed(lamp, lit)
+        speed = _speed(lamp, lit)[lead:]
+        aims = np.stack([lamp.pan, lamp.tilt], axis=1)
+        pan, tilt = aims[lead:].T
+    added = np.maximum(step, 0).max(axis=2).mean(axis=1)[lead:]
+    rgb, peak = rgb[lead:], peak[lead:]
     return _Track(
-        level=peak.mean(axis=1), rgb=rgb.mean(axis=1), lit=lit,
-        added=np.maximum(step, 0).max(axis=2).mean(axis=1), moved=moved,
+        level=peak.mean(axis=1), rgb=rgb.mean(axis=1), lit=lit[lead:],
+        added=added, moved=moved[lead:],
         colours=np.stack([_colours(rgb[a:b], peak[a:b])
                           for _label, a, b in windows]),
-        pan=lamp.pan, tilt=lamp.tilt, speed=speed,
+        pan=pan, tilt=tilt, speed=speed, aims=aims,
         abilities=lamp.abilities)
+
+
+class _FlashCounter:
+    """Many cells at once: the frames have to be gone through one by
+    one."""
+
+    def __init__(self, lead: int):
+        self._lead = lead
+        self._waiting: List[tuple] = []
+        self._size = 0
+
+    def add(self, track: _Track, rgb: np.ndarray) -> None:
+        self._waiting.append((track, rgb))
+        self._size += rgb.shape[1]
+        if self._size >= _CELLS:
+            self.count()
+
+    def count(self) -> None:
+        if not self._waiting:
+            return
+        begins = _flashes(np.concatenate(
+            [rgb for _track, rgb in self._waiting], axis=1))
+        total = np.concatenate([np.zeros((1, begins.shape[1]), int),
+                                np.cumsum(begins, axis=0)])
+        ends = np.arange(1, len(begins) + 1)
+        rate = (total[ends] - total[np.maximum(ends - HZ, 0)]).astype(
+            np.uint8)[self._lead:]
+        for track, rgb in self._waiting:
+            track.flashes, rate = np.split(rate, [rgb.shape[1]], axis=1)
+        self._waiting, self._size = [], 0
 
 
 def _speed(lamp, lit) -> np.ndarray:
@@ -179,7 +230,7 @@ def _windows(light: Light) -> List[tuple]:
     return windows
 
 
-def _part(light, index, window, rig, of_group, beats) -> dict:
+def _part(light, index, window, rig, of_group, beats, limits) -> dict:
     label, first, last = window
     start, end = light.clock.bounds(label)
     part = light.clock.part(label)
@@ -193,6 +244,11 @@ def _part(light, index, window, rig, of_group, beats) -> dict:
     result["groups"] = {
         name: _numbers(tracks, index, first, last, bars, beats)
         for name, tracks in of_group.items() if tracks}
+    for name, numbers in result["groups"].items():
+        flashes = max(int(t.flashes[first:last].max())
+                      for t in of_group[name])
+        if flashes > limits.flashes_per_s:
+            numbers["flashes_per_s"] = flashes
     return result
 
 
@@ -322,9 +378,11 @@ class _Findings:
         self._light = light
         self.found: List[dict] = []
 
-    def add(self, code, text, frames=()) -> None:
-        """``frames``: [(first, after the last)]"""
-        entry = {"code": code, "text": text}
+    def add(self, code, text, frames=(), of=()) -> None:
+        """``frames``: [(first, after the last)]. ``of``: the names it is
+        about; with the code they tell whether it is the same finding in
+        another version."""
+        entry = {"code": code, "text": text, "of": list(of)}
         frames = list(frames)
         if frames:
             entry["at"] = [self.span(*span) for span in frames[:_SHOWN]]
@@ -374,7 +432,8 @@ def _find_unused(of_group, light, report, findings) -> None:
               if tracks and not any(t.lit.any() for t in tracks)]
     report["unused_groups"] = unused
     if unused:
-        findings.add("unused_group", "Never lit: " + ", ".join(unused))
+        findings.add("unused_group", "Never lit: " + ", ".join(unused),
+                     of=unused)
     left = {}
     for name, tracks in of_group.items():
         if name in unused:
@@ -387,39 +446,60 @@ def _find_unused(of_group, light, report, findings) -> None:
     report["unused_abilities"] = left
     if left:
         findings.add("unused_ability", "Never used: " + "; ".join(
-            f"{name}: {', '.join(idle)}" for name, idle in left.items()))
+            f"{name}: {', '.join(idle)}" for name, idle in left.items()),
+            of=[f"{name} {one}" for name, idle in left.items()
+                for one in idle])
 
 
-def _find_strobe(of_group, tracks, limits, light, report, findings) -> None:
-    """Flashes in the last second, lamp by lamp."""
-    order = list(tracks)
-    flashes = _flashes(np.stack([tracks[key].rgb for key in order], axis=1))
-    total = np.concatenate([np.zeros((1, len(order)), int),
-                            np.cumsum(flashes, axis=0)])
-    ends = np.arange(1, light.count + 1)
-    rate = total[ends] - total[np.maximum(ends - HZ, 0)]
-    fast = rate > limits.flashes_per_s
-    share = fast.mean(axis=1)
-    over = share >= max(limits.flash_share, 1e-9)
-    worst = int(share.argmax())
+def _find_strobe(of_group, rig, limits, light, report, findings) -> None:
+    """Flashes in the last second, cell by cell; a cell is its share of the
+    lamp."""
+    def share_of(tracks):
+        return np.mean([(t.flashes > limits.flashes_per_s).mean(axis=1)
+                        for t in tracks], axis=0)
+    least = max(limits.flash_share, 1e-9)
+    share = share_of(rig)
+    over = share >= least
+    groups, small = {}, {}
+    alone = np.zeros(light.count, bool)
+    for name, tracks in of_group.items():
+        own = share_of(tracks) if tracks else np.zeros(1)
+        if not own.any():
+            continue
+        groups[name] = {
+            "flashes_per_s": max(int(t.flashes.max()) for t in tracks),
+            "share": round(float(own.max()), 2)}
+        # A group that flashes as a whole is a strobe, however small.
+        here = (own >= least) & ~over
+        if here.any():
+            small[name] = groups[name]
+            alone |= here
     report["strobe"] = {
-        "flashes_per_s": int(rate.max()),
-        "share": round(float(share[worst]), 2),
+        "flashes_per_s": max(int(t.flashes.max()) for t in rig),
+        "share": round(float(share.max()), 2),
         "seconds_over_limit": round(float(over.sum()) / HZ, 1),
         "limit": {"flashes_per_s": limits.flashes_per_s,
-                  "share": limits.flash_share}}
+                  "share": limits.flash_share},
+        "groups": groups}
+
+    def places(mask):
+        # The flashes of a stretch began up to a second before it.
+        return _joined([(max(0, a - HZ), b) for a, b in _runs(mask)])
+
+    def rates(which):
+        return _names(f"{name} {found['flashes_per_s']}"
+                      for name, found in which.items())
     if over.any():
-        place = {key: number for number, key in enumerate(order)}
-        fast_lamps = fast[over].any(axis=0)
-        names = [name for name, members in light.groups.items()
-                 if any(id(f) in place and fast_lamps[place[id(f)]]
-                        for f in members)]
-        report["strobe"]["groups"] = names
         findings.add(
-            "strobe", f"Up to {int(rate[over].max())} flashes a second, on "
-            f"up to {share.max():.0%} of the lamps ({_names(names)})",
-            # The flashes of a stretch began up to a second before it.
-            _joined([(max(0, a - HZ), b) for a, b in _runs(over)]))
+            "strobe", f"More than {limits.flashes_per_s:g} flashes a second "
+            f"on up to {share.max():.0%} of the lamps. The most in a second: "
+            f"{rates(groups)}", places(over))
+    if small:
+        findings.add(
+            "strobe_small", f"More than {limits.flashes_per_s:g} flashes a "
+            f"second in single groups, on less than {least:.0%} of all "
+            f"lamps. The most in a second: {rates(small)}", places(alone),
+            of=small)
 
 
 def _joined(runs) -> List[tuple]:
@@ -459,15 +539,15 @@ def _find_late_heads(tracks, limits, light, report, findings) -> None:
     report["heads"] = {}
     if not movers:
         return
-    aims = np.stack([np.stack([t.pan, t.tilt], axis=1)
-                     for t in movers.values()], axis=1)
+    aims = np.stack([t.aims for t in movers.values()], axis=1)
     reach = limits.head_deg_per_s / HZ
     late = np.zeros(aims.shape[:2])
     at = aims[0].copy()
     for index, aim in enumerate(aims):
         at += np.clip(aim - at, -reach, reach)
         late[index] = np.abs(aim - at).max(axis=1)
-    late *= np.stack([t.lit for t in movers.values()], axis=1)
+    late = late[light.lead:] * np.stack(
+        [t.lit for t in movers.values()], axis=1)
     place = {key: number for number, key in enumerate(movers)}
     for name, members in light.groups.items():
         own = [place[id(f)] for f in members if id(f) in place]
@@ -484,7 +564,7 @@ def _find_late_heads(tracks, limits, light, report, findings) -> None:
             findings.add(
                 "late_heads", f"{name}: at {limits.head_deg_per_s:g} degrees "
                 f"a second the heads are up to {behind.max():.0f} degrees "
-                f"behind while lit", runs)
+                f"behind while lit", runs, of=[name])
 
 
 def _find_repeats(light, rig, windows, limits, report, findings) -> None:
@@ -513,7 +593,7 @@ def _find_repeats(light, rig, windows, limits, report, findings) -> None:
         report["similar_parts"].append(entry)
         if same >= limits.same_part and (degrees or 0) < 5:
             findings.add("repeated_part", f"{label} has the same light as "
-                         f"{other}")
+                         f"{other}", of=[label, other])
 
 
 def _in_pieces(light, label, rig) -> tuple:
@@ -573,6 +653,8 @@ def as_text(report: dict, groups: bool = True) -> str:
             out += [f"  {name}: {_in_words(numbers)}"
                     for name, numbers in part["groups"].items()]
     for entry in report.get("similar_parts", ()):
+        if entry["same_light"] < _ALIKE:
+            continue
         heads = entry.get("heads_differ_deg")
         out.append(f"{entry['part']} is {entry['same_light']:.0%} like "
                    f"{entry['most_like']}"
@@ -586,7 +668,8 @@ def as_text(report: dict, groups: bool = True) -> str:
 def finding_text(finding: dict) -> str:
     places = [f"{p['start']} to {p['end']}" for p in finding.get("at", ())]
     if finding.get("more"):
-        places.append(f"{finding['more']} more")
+        places.append(f"{finding['more']} more, ask for one part to see "
+                      f"those in it")
     return f"{finding['code']}: {finding['text']}" \
         + (f" [{', '.join(places)}]" if places else "")
 
@@ -601,8 +684,13 @@ def _in_words(numbers: dict) -> str:
     if "on_beat" in numbers:
         text += f" ({numbers['on_beat']:.0%} on the beat)"
     if numbers["colours"]:
-        text += ", " + ", ".join(f"{c['name']} {c['share']:.0%}"
-                                 for c in numbers["colours"])
+        names = [c["name"] for c in numbers["colours"]]
+        text += ", " + ", ".join(
+            c["name"] + (f" {c['colour']}" if names.count(c["name"]) > 1
+                         else "") + f" {c['share']:.0%}"
+            for c in numbers["colours"])
     if numbers.get("head_deg_per_s"):
         text += f", heads {numbers['head_deg_per_s']} deg/s"
+    if numbers.get("flashes_per_s"):
+        text += f", up to {numbers['flashes_per_s']} flashes a second"
     return text

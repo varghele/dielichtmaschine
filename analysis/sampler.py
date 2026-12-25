@@ -30,9 +30,10 @@ class Light:
     clock: SongClock
     first: int                      # number of the first frame
     count: int
-    frames: Dict[int, np.ndarray]   # universe -> (count, 512) bytes
+    frames: Dict[int, np.ndarray]   # universe -> (lead + count, 512) bytes
     groups: Dict[str, list]         # the groups asked for -> their fixtures
     maps: Dict[int, object]         # id of a fixture -> its channel map
+    lead: int = 0                   # frames in front of the first one
 
     @property
     def start(self) -> float:
@@ -107,12 +108,13 @@ class Sampler:
         return self.manager.dmx_state
 
     def sample(self, start: float = 0.0, end: Optional[float] = None,
-               progress: Optional[Callable[[int, int], None]] = None
-               ) -> Light:
+               progress: Optional[Callable[[int, int], None]] = None,
+               lead_s: float = 0.0) -> Light:
         """Every frame from ``start`` up to ``end``. The frames of a part
         of the song are the same ones as in the whole song. ``progress``
         is called with (done, all) once per second of the song; to cancel,
-        raise an exception in it."""
+        raise an exception in it. ``lead_s``: so much from before the
+        start, as far as the song goes back."""
         duration = self.clock.duration
         end = duration if end is None else min(end, duration)
         first = math.ceil(max(0.0, start) * HZ - 1e-6)
@@ -121,17 +123,19 @@ class Sampler:
             raise AuthoringError(
                 "empty_range", f"Nothing to look at between {start:.2f} s "
                 f"and {end:.2f} s")
-        frames = {universe: np.zeros((count, 512), np.uint8)
+        lead = min(first, round(lead_s * HZ))
+        frames = {universe: np.zeros((lead + count, 512), np.uint8)
                   for universe in self.manager.dmx_state}
-        for index in range(count):
+        for index in range(lead + count):
             if progress and index % HZ == 0:
-                progress(index, count)
-            for universe, values in self.at((first + index) / HZ).items():
+                progress(index, lead + count)
+            for universe, values in self.at(
+                    (first - lead + index) / HZ).items():
                 frames[universe][index] = np.frombuffer(values, np.uint8)
         maps = {id(f): channel_map_of(self.manager.fixture_maps, f)
                 for members in self.groups.values() for f in members}
         return Light(self.song.name, self.clock, first, count, frames,
-                     self.groups, maps)
+                     self.groups, maps, lead)
 
     def estimate_seconds(self, start: float = 0.0,
                          end: Optional[float] = None) -> float:
