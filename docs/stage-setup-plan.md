@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, the Stage tab of stage 5 on 2026-12-25 (the Fixtures tab is open), the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -187,6 +187,8 @@ High, size S, stage 3. From: truss-9, setup-9, layers-7, truss-16, layers-8.
 ### 11. Nothing on the Stage tab can be undone
 
 **Partly done in stage 1 (2026-12-24):** Ctrl+Z outside the Timeline tab does nothing and says so. On the morph screen it belongs to the patchbay.
+
+**Done for the Stage tab in stage 5 (2026-12-25).** Delete and Duplicate on the Fixtures tab are open.
 
 High, size L, stage 5. From: setup-3, truss-8, layers-3.
 
@@ -697,6 +699,19 @@ Built on 2026-12-24. Tests: `test_plot_truth.py`, `test_fixture_direction.py` (p
 - **Also changed on many-universes:** `config/models.py`, only if `atomic_write` is reused
 
 ### Stage 5: Undo for the stage
+
+Part 1 built on 2026-12-25: the undo list and every action of the Stage tab. Part 2, Delete and Duplicate on the Fixtures tab, is open. Tests: `tests/e2e/test_stage_undo.py` (its table `ACTIONS` does every action like a user, takes it back and compares the whole project; a new action belongs into it), `tests/unit/test_stage_undo.py`, `tests/desk/test_stage_window.py`. Settled on the way:
+
+- One list for the rig, `gui/stage_undo.py`, shared by the Stage and the Fixtures tab: both change the same lamps in one order. Undo and Redo act on the list of the shown tab. Elsewhere they do nothing and say so. The timeline and the morph screen keep theirs.
+- An action is wrapped in `with rig_undo.step("move", [lamp]):`. The step keeps what differs, field by field, and writes it back into the same objects. Address, name, mode and groups edited in between stay as they are.
+- When a step can no longer be taken back without losing something (its lamp is gone, a value was changed by something that is no step), nothing is written, the list ends and the status bar says why. Another project ends it too, and so do an import and the pre-flight if they changed the rig (`rig_undo.outside()`).
+- A number typed or stepped, and the wheel, become one step until a pause of 1.5 s, another field or a save. A ring of the orientation preview is one step per grab.
+- The grid size is a step: a number of the project, typed next to the stage size. Visibility of a layer and the active layer are not: they are about looking, like the zoom.
+- A field with the cursor in it takes back its own typing first, as before.
+- Taking back a new mark that songs aim at asks like deleting it. A position on the Live tab that was cleared because its mark went does not come back with the mark.
+- Saving wrote places back that had gone through pixels, a hair beside the old ones. A lamp that was not moved keeps its numbers now.
+- Shift and wheel over a mark zooms. Its height cannot be set on the plan at all, which was so before (stage 9).
+- For part 2: `step("delete", ...)` and `step("duplicate", ...)` cover lamps, groups, their matrix grid and universes already (unit tests). Editing the groups of a lamp should be a step as well: a lamp duplicated and then put into another group would otherwise refuse to be taken back.
 
 - **Findings:** 11
 - **What:** Own undo list, one step per drag or dialog. Also for Delete and Duplicate on the Fixtures tab.

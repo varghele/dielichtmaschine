@@ -121,7 +121,8 @@ calculation on by default; the faster 3D view and the output in its own process
 without either of them the output can still drop to 14 packets a second while
 the 3D view is open. **In progress: v1.6 stage
 refinement** on branch `v1.6-stage-refinement` (from the matrix branch),
-stages 1 to 4 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
+stages 1 to 4 of 12 and the Stage tab of stage 5 built
+(`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
@@ -276,6 +277,10 @@ misreporting state, so a green suite does not mean a working surface.
   Text and pictures (`effects/content.py`) are looks with content, on the
   timeline only: `look_content` keeps what it built for a grid size and knows
   when a text repeats. The picture is inside the block, a PNG in base64.
+- Undo of the rig: an action on the Stage tab that changes the project runs in
+  `with view.rig_undo.step(...)` (`gui/stage_undo.py`) and gets a line in
+  `ACTIONS` of `tests/e2e/test_stage_undo.py`; what changes the rig as a
+  whole runs in `rig_undo.outside()`.
 - A truss has its own height (`StageElement.z_height`, schema 4); the layer
   only shows and hides, its height is for lamps put on it by hand. Symbols on
   plan and plot turn only through `utils/orientation.plan_symbol_angle`.
