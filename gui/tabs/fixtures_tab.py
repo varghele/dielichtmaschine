@@ -1323,7 +1323,10 @@ class FixturesTab(BaseTab):
 
     def _create_group(self, name: str, role: str = ""):
         """Create (or re-role) a group; empty groups persist until used."""
-        self._put_group(name, role)
+        known = self.config.groups.get(name)
+        with self._step("edit" if known else "add", [known]) as step:
+            self._put_group(name, role)
+            step.about = [self.config.groups[name]]
         self._show_new_group(name)
 
     def _put_group(self, name: str, role: str = ""):
@@ -1654,8 +1657,9 @@ class FixturesTab(BaseTab):
         if primary_group_name(fixture) == text:
             return
         rest = [g for g in fixture.groups[1:] if g != text]
-        fixture.groups = ([text] + rest) if text else rest
-        self._update_groups()
+        with self._step("primary", [fixture]):
+            fixture.groups = ([text] + rest) if text else rest
+            self._update_groups()
         item = self.table.item(row, COL_GROUP)
         if item is not None:
             item.setText(group_column_text(fixture))
@@ -1864,6 +1868,13 @@ class FixturesTab(BaseTab):
         if not rows:
             return
         fixtures = [self.config.fixtures[r] for r in rows]
+        with self._step("groups", fixtures):
+            self._toggle_group(fixtures, group_name)
+            self._update_groups()
+        self._after_group_assignment(group_name)
+
+    @staticmethod
+    def _toggle_group(fixtures: list, group_name: str):
         if not group_name:
             for fixture in fixtures:
                 fixture.groups = []
@@ -1875,7 +1886,6 @@ class FixturesTab(BaseTab):
             for fixture in fixtures:
                 if group_name not in fixture.groups:
                     fixture.groups.append(group_name)
-        self._after_group_assignment(group_name)
 
     def _make_selected_primary(self, group_name: str):
         """Move ``group_name`` to groups[0] of the selected fixture
@@ -1887,8 +1897,10 @@ class FixturesTab(BaseTab):
         fixture = self.config.fixtures[row]
         if group_name not in fixture.groups:
             return
-        fixture.groups[:] = ([group_name]
-                             + [g for g in fixture.groups if g != group_name])
+        with self._step("primary", [fixture]):
+            fixture.groups[:] = [group_name] + [
+                g for g in fixture.groups if g != group_name]
+            self._update_groups()
         self._after_group_assignment(group_name)
 
     def _assign_selected_to_new_group(self):
@@ -1901,8 +1913,12 @@ class FixturesTab(BaseTab):
         name = name.strip() if ok else ""
         if not name:
             return
-        self._create_group(name)
-        self._assign_selected_to_group(name)
+        fixtures = [self.config.fixtures[row] for row in rows]
+        with self._step("groups", fixtures):
+            self._put_group(name)
+            self._toggle_group(fixtures, name)
+            self._update_groups()
+        self._after_group_assignment(name)
 
     def _after_group_assignment(self, group_name: str):
         """Shared refresh after fixtures change group (mirrors the inspector

@@ -9988,6 +9988,16 @@ Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
       <translation>Ausrichtung von {0} ändern</translation>
     </message>
     <message>
+      <location filename="..\gui\stage_undo.py" line="77" />
+      <source>Set groups of {0}</source>
+      <translation>Gruppen von {0} ändern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_undo.py" line="78" />
+      <source>Set primary group of {0}</source>
+      <translation>Primärgruppe von {0} ändern</translation>
+    </message>
+    <message>
       <location filename="..\gui\stage_undo.py" line="80" />
       <source>Change stage size</source>
       <translation>Bühnengröße ändern</translation>

@@ -700,7 +700,7 @@ Built on 2026-12-24. Tests: `test_plot_truth.py`, `test_fixture_direction.py` (p
 
 ### Stage 5: Undo for the stage
 
-Built on 2026-12-25: the undo list, every action of the Stage tab, and Delete and Duplicate of fixtures and groups on the Fixtures tab. Tests: `tests/e2e/test_stage_undo.py` and `tests/e2e/test_fixtures_undo.py` (their tables `ACTIONS` do every action like a user, take it back and compare the whole project; a new action belongs into one of them), `tests/unit/test_stage_undo.py`, `tests/desk/test_stage_window.py`. Settled on the way:
+Built on 2026-12-25: the undo list, every action of the Stage tab, and on the Fixtures tab Delete and Duplicate of fixtures and groups, adding a group, assigning lamps to groups and the primary group. Tests: `tests/e2e/test_stage_undo.py` and `tests/e2e/test_fixtures_undo.py` (their tables `ACTIONS` do every action like a user, take it back and compare the whole project; a new action belongs into one of them), `tests/unit/test_stage_undo.py`, `tests/desk/test_stage_window.py`. Settled on the way:
 
 - One list for the rig, `gui/stage_undo.py`, shared by the Stage and the Fixtures tab: both change the same lamps in one order. Undo and Redo act on the list of the shown tab. Elsewhere they do nothing and say so. The timeline and the morph screen keep theirs.
 - An action is wrapped in `with rig_undo.step("move", [lamp]):`. The step keeps what differs, field by field, and writes it back into the same objects. Address, name, mode and groups edited in between stay as they are.
@@ -718,7 +718,8 @@ Built on 2026-12-25: the undo list, every action of the Stage tab, and Delete an
 - A universe made for a copy goes with the copy, unless another lamp was patched to it since.
 - Duplicate makes that universe in the same step. Before, it came with the next save, and the copy was broadcast until then instead of going to the node of the project.
 - Delete and Duplicate still take one lamp (finding 29, stage 10).
-- Not steps, but cheap with what is there: assigning lamps to groups and Make primary, adding fixtures, adding a group, the matrix grid, Untangle and Compact addresses, the fields of the inspector. Groups first: a copy that was put into another group, or a deleted lamp whose group was emptied since, cannot be taken back (nothing is changed, the list ends, the user is told).
+- Assigning lamps to groups, Ungroup, Make primary, the primary group in the inspector and adding a group are steps as well: a copy is usually put into another group next, and Duplicate could not be taken back then. A group that comes back to a lamp gets in front only if it was the primary one.
+- Not steps, but cheap with what is there: adding fixtures, the role of a group in the inspector, its order, the matrix grid, Untangle and Compact addresses, the other fields of the inspector.
 - The place shown in the inspector of the Fixtures tab stays old after a lamp was moved on the Stage tab, until another lamp is selected. After an undo it is right.
 
 - **Findings:** 11

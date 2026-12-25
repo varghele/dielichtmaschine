@@ -74,6 +74,9 @@ def step_text(what: str, things=()) -> str:
         "layer": QCoreApplication.translate("StageUndo", "Set layer of {0}"),
         "orientation": QCoreApplication.translate(
             "StageUndo", "Set orientation of {0}"),
+        "groups": QCoreApplication.translate("StageUndo", "Set groups of {0}"),
+        "primary": QCoreApplication.translate(
+            "StageUndo", "Set primary group of {0}"),
         "stage size": QCoreApplication.translate(
             "StageUndo", "Change stage size"),
         "grid size": QCoreApplication.translate(

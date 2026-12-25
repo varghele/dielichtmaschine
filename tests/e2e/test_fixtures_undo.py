@@ -1,4 +1,4 @@
-"""Undo of Delete and Duplicate on the Fixtures tab
+"""Undo of Delete, Duplicate and the groups on the Fixtures tab
 (gui/stage_undo.py, stage 5 of docs/stage-setup-plan.md), through the real
 MainWindow. The list is the one of the Stage tab: tests/e2e/test_stage_undo.py
 has its rig, its hand and everything that is done on the plan."""
@@ -123,6 +123,14 @@ def group_menu(name, entry):
     return act
 
 
+def assign(group, *names):
+    """Assign to group in the menu of the selected rows ("" = Ungroup)."""
+    def act(hand):
+        select(hand, *names)
+        table(hand)._assign_selected_to_group(group)
+    return act
+
+
 #: what: (the action, the name of its step)
 ACTIONS = {
     "delete a lamp": (button("PAR 2", "remove_btn"), "Delete PAR 2"),
@@ -148,6 +156,29 @@ ACTIONS = {
         group_menu("Nobody", "Delete group"), "Delete Nobody"),
     "duplicate a group": (
         group_menu("Surface", "Duplicate group"), "Duplicate Surface"),
+    "add a group": (
+        lambda h: table(h)._create_group("Extra", "accent"), "Add Extra"),
+    "assign to a group": (
+        assign("Surface", "PAR 1", "PAR 3", "Loose"),
+        "Set groups of 2 fixtures"),
+    "take out of a group": (
+        assign("Surface", "PAR 1", "MH 1"), "Set groups of 2 fixtures"),
+    "assign to a new group": (
+        lambda h: (h.inputs.answer("New Group", "Fresh"),
+                   select(h, "PAR 2", "Loose"),
+                   table(h)._assign_selected_to_new_group()),
+        "Set groups of 2 fixtures"),
+    "ungroup": (assign("", "Hung 2", "Loose"), "Set groups of Hung 2"),
+    "the last lamp leaves its group": (
+        assign("Single", "Solo"), "Set groups of Solo"),
+    "make primary": (
+        lambda h: (select(h, "PAR 1"),
+                   table(h)._make_selected_primary("Surface")),
+        "Set primary group of PAR 1"),
+    "primary group in the inspector": (
+        lambda h: (select(h, "MH 1"),
+                   table(h).insp_group.setCurrentText("Pars")),
+        "Set primary group of MH 1"),
 }
 
 
@@ -361,6 +392,19 @@ class TestChangedInBetween:
         assert "Nothing was changed" in hand.key("undo")
         assert whole(hand.window) == before
 
+
+    def test_a_copy_that_got_another_group(self, hand):
+        """The usual way to use Duplicate. It could not be taken back, and
+        the whole list was lost."""
+        before = whole(hand.window)[0]
+        button("PAR 1", "duplicate_btn")(hand)
+        assign("Single", "PAR 1 (Copy)")(hand)
+        assert hand.key("undo") == "Undone: Set groups of PAR 1 (Copy)"
+        assert hand.key("undo") == "Undone: Duplicate PAR 1"
+        assert whole(hand.window)[0] == before
+        hand.key("redo")
+        hand.key("redo")
+        assert hand.config.fixtures[-1] in hand.config.groups["Single"].fixtures
 
     def test_the_primary_group_picked_since_stays(self, hand):
         group_menu("Surface", "Delete group")(hand)

@@ -31,7 +31,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   lamps, heights, orientation, layers, trusses and other elements, marks, the
   stage size and the grid size: one step per drag, menu entry, dialog or typed
   number, named in the Edit menu. On the Fixtures tab: Delete and Duplicate,
-  of fixtures and of groups. A group comes back with its settings, its matrix grid,
+  of fixtures and of groups, adding a group, assigning fixtures to groups and
+  the primary group. A group comes back with its settings, its matrix grid,
   its fixtures and its submasters; what ran on it on the Live tab stays off, and the status bar says so. Both tabs share one list, the
   timeline keeps its own, and Ctrl+Z acts on the tab that is shown. Address,
   name and mode changed in between stay. In a field Ctrl+Z first
