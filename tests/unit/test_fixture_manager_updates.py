@@ -35,7 +35,7 @@ def _payload(**changes):
 
 @pytest.mark.parametrize("change", [
     {"address": 400}, {"universe": 2}, {"current_mode": "B"},
-    {"model": "Y"}, {"manufacturer": "N"}, {"x": 1.0}, {"yaw": 90.0},
+    {"model": "Y"}, {"manufacturer": "N"}, {"yaw": 90.0},
 ], ids=lambda change: next(iter(change)))
 def test_a_changed_fixture_is_rebuilt_and_only_that_one(manager, change):
     manager.update_fixtures(_payload())
@@ -44,6 +44,19 @@ def test_a_changed_fixture_is_rebuilt_and_only_that_one(manager, change):
     assert manager.fixtures["P"] is not before["P"]
     assert manager.fixtures["P"].data == _payload(**change)[0]
     assert manager.fixtures["Q"] is before["Q"]
+
+
+def test_a_moved_fixture_is_the_same_at_another_place(manager):
+    """100 lamps dragged together were built anew at every step."""
+    manager.update_fixtures(_payload())
+    before = dict(manager.fixtures)
+    for x in (1.0, 2.0):
+        manager.update_fixtures(_payload(x=x))
+        assert manager.fixtures == before
+        assert manager.fixtures["P"].position["x"] == x
+    manager.update_fixtures(_payload(x=2.0, yaw=90.0))
+    assert manager.fixtures["P"] is not before["P"]
+    assert manager.fixtures["P"].data == _payload(x=2.0, yaw=90.0)[0]
 
 
 def test_the_same_rig_again_rebuilds_nothing(manager):

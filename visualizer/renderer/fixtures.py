@@ -3566,12 +3566,21 @@ class FixtureManager:
 
             # A renderer keeps the patch, model and pose it was built
             # with: rebuild it when any of that changed, and only then.
+            # The place alone is read anew for every frame, so a lamp that
+            # is dragged on the plan is not built again at every step.
             # The capabilities follow from the model and mode, and the
             # wire number is the receiver's business.
             built_from = {k: v for k, v in fixture_data.items()
                           if k not in ('capabilities', 'artnet_universe')}
             if name in self.fixtures:
-                if self._built_from.get(name) == built_from:
+                before = self._built_from.get(name)
+                if before == built_from:
+                    continue
+                if before is not None and {
+                        **before, 'position': None} == {
+                        **built_from, 'position': None}:
+                    self.fixtures[name].position = fixture_data['position']
+                    self._built_from[name] = built_from
                     continue
                 self.fixtures[name].release()
             self.fixtures[name] = self._create_fixture(fixture_data)

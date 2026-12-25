@@ -147,8 +147,10 @@ def _render_with_mode(
     dmx_data: bytes,
     *,
     renderer_mode: str,
+    came_from=(),
 ) -> np.ndarray:
-    """Build a FixtureManager in the given mode, render once, return the pixels."""
+    """Build a FixtureManager in the given mode, render once, return the
+    pixels. ``came_from``: places the fixture was at before."""
     # Flip the env var and reload so module-level USE_COMPOSABLE_RENDERER is fresh.
     os.environ["FIXTURE_RENDERER"] = renderer_mode
     from visualizer.renderer import fixtures as fixtures_module
@@ -165,6 +167,9 @@ def _render_with_mode(
     # Make sure capabilities cache isn't holding stale data across fixtures.
     clear_capabilities_cache()
     payload = VisualizerProtocol.build_fixtures_payload(config)
+    for x, y in came_from:
+        fm.update_fixtures([{**payload[0], "position": {
+            **payload[0]["position"], "x": x, "y": y}}])
     fm.update_fixtures(payload)
     fm.update_dmx(universe=1, dmx_data=dmx_data)
 
@@ -331,6 +336,26 @@ def test_renderer_parity_full_intensity(
 # ---------------------------------------------------------------------------
 # Sanity tests — the harness itself produces consistent output (no xfail)
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", ["composable", "legacy"])
+def test_a_moved_lamp_looks_like_one_built_there(
+        gl_context, offscreen_fbo, monkeypatch, mode):
+    """It is not built again while it is dragged on the stage plan."""
+    monkeypatch.setenv("FIXTURE_RENDERER", mode)
+    config = _make_single_fixture_config(
+        "Varytec", "Hero Spot 60", "14 Channel", 14, legacy_type="MH")
+    lamp, pictures = config.fixtures[0], []
+    for came_from in ((), ((-3.0, -2.0), (0.0, 0.0))):
+        lamp.x, lamp.y = 1.5, 1.0
+        pictures.append(_render_with_mode(
+            gl_context, offscreen_fbo, config, bytes([255] * 512),
+            renderer_mode=mode, came_from=came_from))
+    assert np.array_equal(*pictures)
+    lamp.x = -3.0
+    assert not np.array_equal(pictures[0], _render_with_mode(
+        gl_context, offscreen_fbo, config, bytes([255] * 512),
+        renderer_mode=mode))
 
 
 def test_blackout_renders_only_background(gl_context, offscreen_fbo):
