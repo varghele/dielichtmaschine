@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stage 5 and the first half of stage 6 on 2026-12-25, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -237,6 +237,8 @@ High, size M, stage 6. From: setup-6, truss-21.
 - **Fix:** Put a new set of lamps in a free row at the front edge. Put a new element beside the last one and select it. When trusses overlap, dock to the nearest one, not the oldest.
 
 ### 16. No align, no spreading along a truss, no typed X and Y, no arrow keys
+
+**Done in stage 6 (2026-12-25).** The job takes 7 actions now.
 
 High, size L, stage 6. From: setup-4.
 
@@ -736,9 +738,9 @@ Built on 2026-12-25: the undo list, every action of the Stage tab, and on the Fi
 
 ### Stage 6: Many lamps at once
 
-First half built on 2026-12-25: dragging a selection (14), no more pile (15), seeing the docking (23). Open: finding 16. Tests: `tests/unit/test_stage_group_drag.py`, `tests/unit/test_free_places.py`, `tests/e2e/test_new_lamp_places.py`, the tables `ACTIONS` of the undo tests, `tests/desk/test_stage_window.py`. Settled on the way:
+Built on 2026-12-25: dragging a selection (14), no more pile (15), seeing the docking (23), then numbers, keys, align, spread and copies (16). Tests: `tests/unit/test_stage_group_drag.py`, `tests/unit/test_stage_arrange.py`, `tests/unit/test_free_places.py`, `tests/e2e/test_new_lamp_places.py`, the tables `ACTIONS` of the undo tests, `tests/desk/test_stage_window.py`. Settled on the way:
 
-- `gui/stage_move.py` moves things on the plan. `StageView.move_by(items, x_m, y_m)` moves a set by a distance and hangs its lamps, for the keys and numbers of finding 16. `docking_at` says which truss catches a lamp and where, for the picture during a drag and for the release: what is shown is what happens.
+- `gui/stage_move.py` moves things on the plan, `put` without the mouse. `docking_at` says which truss catches a lamp and where, for the picture during a drag and for the release: what is shown is what happens.
 - The grabbed thing goes to the grid, the others keep their distance to it. Locked and hidden ones stay. A click on one of several still selects only that one.
 - A truss takes its lamps along once, also hidden or locked ones (stage 2). A truss that moves in the same drag catches none of the lamps that move with it.
 - Of several trusses the nearest line catches. When two are equally near, the one the lamp hangs on, then the one drawn on top. A corner, ring or tower counts from its middle until stage 7.
@@ -748,6 +750,18 @@ First half built on 2026-12-25: dragging a selection (14), no more pile (15), se
 - The row is half a metre from the front edge, one metre from lamp to lamp (bars 1.5 m), centred, or beside lamps that stand there. A further row comes behind it. A stage that is too small gets closer rows.
 - A copy made on the Fixtures tab comes off the truss of its original, because it stands at the front.
 - The step "Place fixtures" of the start screen is done when a lamp was moved or hung, not when it got its place in the row.
+- "Eight PARs evenly on a 10 m truss" takes 7 actions: click the tile, right-click it, Truss Length..., 10 and Enter, frame the lamps, right-click one, Spread along Truss 1. `tests/desk/test_stage_window.py` does and counts it.
+- X and Y count when the number is finished (Enter, leaving the field, the arrows of the field, a save), not digit by digit: on the way to 12 a lamp would go to 1 and be caught by a truss there. A hung lamp follows the rule of a drag: over a truss it hangs, on its line, away from it it comes off and keeps its height. The field then shows where the lamp is, not what was typed.
+- The height beside X and Y is shown for several lamps too when they have the same.
+- The arrow keys neither hang nor unhook, so a lamp can pass a truss. A hung lamp goes the full step along its truss, to the side that is nearer to the arrow, and stops at the end. Across the truss nothing moves, and the status bar says why. Several on one truss stop together, their distances stay. On a corner, ring or tower they move freely as long as all stay over it (stage 7).
+- Align takes the line of the lamp that was right-clicked, not the mean: that one is on the grid, and the user sees which it is. An entry that would put lamps on each other is grey: lamps in a row cannot become a column.
+- Spread evenly takes the two lamps farthest apart as the ends. What a lamp stands beside the line between them stays, so a bow stays a bow.
+- Spread along a truss leaves half a gap at both ends. Nobody clamps a lamp to the very end, and where two trusses meet the distances go on evenly. The order stays from left to right; on a truss that runs to the back the left one goes to the back. "Not enough room" counts the real width of the lamps in the way they are turned, without a definition 0.3 m, a bar 1 m.
+- The truss is the one the lamps hang on or are all over. If that is not clear and there are several, a submenu asks. Only straight trusses are offered, and none that is hidden or locked.
+- The menu of a truss spreads its own lamps, without hidden and locked ones: they stay where they are.
+- Duplicate on the Stage tab makes its copies with the code of the Fixtures tab (`utils/fixture_copies.py`). A copy hangs only if its original does and it is over a truss. A copy of a lamp that stands below a truss stays on the floor. The first distance offered is the width of the selection and one metre.
+- Ctrl+A, Ctrl+D and the arrows work while the plan has the focus. In a field or a list the keys are theirs.
+- Grey entries of all menus look grey now. They could not be told from the others.
 - 100 of 480 lamps in a drag: the lamps of the 3D views are no longer built anew when only their place changed, and the plan looks up the theme once per picture.
 
 - **Findings:** 14, 15, 16, 23

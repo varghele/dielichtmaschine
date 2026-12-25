@@ -121,7 +121,7 @@ calculation on by default; the faster 3D view and the output in its own process
 without either of them the output can still drop to 14 packets a second while
 the 3D view is open. **In progress: v1.6 stage
 refinement** on branch `v1.6-stage-refinement` (from the matrix branch),
-stages 1 to 5 and the first half of 6 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
+stages 1 to 6 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
@@ -285,9 +285,11 @@ misreporting state, so a green suite does not mean a working surface.
 - A truss has its own height (`StageElement.z_height`, schema 4); the layer
   only shows and hides, its height is for lamps put on it by hand. Symbols on
   plan and plot turn only through `utils/orientation.plan_symbol_angle`.
-- Things on the plan move only through `gui/stage_move.py` (`StageView.move_by`,
-  or a drag); which truss catches a lamp decides `docking_at` alone. New lamps
-  get their places from `utils/free_places.py`.
+- Things on the plan move only through `gui/stage_move.py` (a drag, or `put` for
+  places without the mouse) and `gui/stage_arrange.py` (keys, align, spread,
+  copies); which truss catches a lamp decides `docking_at` alone. New lamps
+  get their places from `utils/free_places.py`, copies their address, name and
+  groups from `utils/fixture_copies.py`.
 - Positions: ids are namespaced `preset:` / `preset:element:` /
   `mark:`. The Stage tab PLACES marks, the movement dialog PICKS one,
   the Live POSITION pool AIMS movers at one. Movement targets resolve
