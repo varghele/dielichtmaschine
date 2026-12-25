@@ -231,6 +231,32 @@ def export_aim_wire(fixture, config, target: Tuple[float, float, float],
                        None if tilt_fine is None else wire.tilt_fine)
 
 
+def degrees_out_of_reach(fixture, config,
+                         target: Tuple[float, float, float]) -> float:
+    """How many degrees the real head stops short of ``target``, a point
+    on the stage: 0 when its pan and tilt get there. The 3D view shows a
+    beam that arrives either way. Also 0 for a fixture without a known
+    yoke, nobody can tell there."""
+    from config.models import primary_group
+    from utils.orientation import calculate_pan_tilt
+    convert, flipped = fixture_yoke(fixture.manufacturer, fixture.model,
+                                    getattr(fixture, "current_mode", ""))
+    if not convert:
+        return 0.0
+    group = primary_group(config, fixture)
+    mounting, yaw, pitch, roll = fixture.get_effective_orientation(group)
+    # A full turn, so the solve does not hide what is missing.
+    pan, tilt = solver_to_gdtf_axes(*calculate_pan_tilt(
+        fixture.x, fixture.y, fixture.get_effective_z(group), *target,
+        mounting=mounting, yaw=yaw, pitch=pitch, roll=roll,
+        pan_range=360.0, tilt_range=360.0), flipped)
+    pan_range, tilt_range = _physical_ranges(fixture.manufacturer,
+                                             fixture.model)
+    # From 360 degrees of pan on every direction is inside; below, the wire
+    # keeps the principal pose (DMXManager._pan_reference).
+    return max(0.0, abs(tilt) - tilt_range / 2.0, abs(pan) - pan_range / 2.0)
+
+
 def solver_aim_dmx(pan_deg: float, tilt_deg: float, pan_range: float,
                    tilt_range: float,
                    fine_channels: Tuple[bool, bool] = (False, False)

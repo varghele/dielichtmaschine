@@ -9,6 +9,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from autogen.spatial import compute_stage_planes
 from authoring.handles import SUBLANES, blocks_of, envelopes_of, lanes_of
 from authoring.outline import find_song
 from authoring.song_time import SAME_S, SongClock
@@ -18,10 +19,13 @@ from utils.project_check import (block_faults, faults_outside_songs,
                                  usable_tempo)
 from utils.target_resolver import resolve_targets_unique, validate_targets
 from utils.timeline_sampling import find_overlaps, needs_attention
+from utils.yoke import degrees_out_of_reach
 
 ERROR, WARNING = "error", "warning"
 #: Handles listed for one problem; the rest is counted.
 SHOWN = 6
+#: Degrees a head may stop short of its aim before anybody is told.
+REACH_TOLERANCE = 1.0
 
 
 @dataclass
@@ -82,7 +86,8 @@ def check_song(config, song_name: str) -> List[Problem]:
         found.add(ERROR, "no_parts", "the song has no parts, so no bars "
                   "and no length")
     lanes = list(lanes_of(song))
-    _check_blocks(config, lanes, found)
+    planes = {plane.name: plane for plane in compute_stage_planes(config)}
+    _check_blocks(config, lanes, planes, found)
     abilities = _Abilities(config)
     for handle, lane in lanes:
         _check_targets(config, handle, lane, abilities, found)
@@ -94,6 +99,7 @@ def check_song(config, song_name: str) -> List[Problem]:
         _known_targets(lane, config), config)} for handle, lane in heard}
     _check_dark_blocks(heard, fixtures, abilities, found)
     _check_shared_channels(heard, fixtures, found)
+    _check_reach(config, heard, fixtures, abilities, planes, found)
     if song.parts and not bad:
         _check_places(SongClock(song), lanes, heard, found)
     return found.result()
@@ -106,9 +112,7 @@ def _known_targets(lane, config) -> List[str]:
             if not validate_targets([target], config)]
 
 
-def _check_blocks(config, lanes, found) -> None:
-    from autogen.spatial import compute_stage_planes
-    planes = {plane.name for plane in compute_stage_planes(config)}
+def _check_blocks(config, lanes, planes, found) -> None:
     for lane_handle, lane in lanes:
         for handle, envelope in envelopes_of(lane_handle, lane):
             for name, kind, block in blocks_of(handle, envelope):
@@ -291,6 +295,57 @@ def _check_shared_channels(heard, fixtures, found) -> None:
                         WARNING, "lanes_compete",
                         f"both drive the {kind} of the same fixtures for "
                         f"{shared:.1f} s, {lower} wins", upper, lower)
+
+
+def _aim_of(block, config, planes):
+    """(what it is called, the point) a movement is aimed at, in the order
+    of the output: plane, mark, point. None for raw pan and tilt."""
+    if block.target_plane_name in planes:
+        return (f"the plane {block.target_plane_name}",
+                tuple(planes[block.target_plane_name].point))
+    spot = config.spots.get(block.target_spot_name) \
+        if block.target_spot_name else None
+    if spot is not None:
+        return f"the mark '{spot.name}'", (spot.x, spot.y, spot.z)
+    if block.target_point:
+        point = tuple(block.target_point)
+        return ("the point (" + ", ".join(f"{v:.1f}" for v in point) + ")",
+                point)
+    return None
+
+
+def _check_reach(config, heard, fixtures, abilities, planes, found) -> None:
+    """The middle of each movement; how far a figure swings around it is
+    not looked at."""
+    short: Dict[tuple, float] = {}      # (fixture, point) -> degrees
+    for handle, lane in heard:
+        heads = [f for f in fixtures[handle].values()
+                 if "movement" in (abilities.of_fixtures([f]) or ())]
+        for block_handle, envelope in envelopes_of(handle, lane):
+            for name, kind, block in blocks_of(block_handle, envelope):
+                aim = _aim_of(block, config, planes) \
+                    if kind == "movement" else None
+                if aim is None:
+                    continue
+                label, point = aim
+                missing = {}
+                for head in heads:
+                    key = (id(head), point)
+                    if key not in short:
+                        short[key] = degrees_out_of_reach(head, config,
+                                                          point)
+                    if short[key] > REACH_TOLERANCE:
+                        missing[head.name] = short[key]
+                if not missing:
+                    continue
+                names = ", ".join(list(missing)[:SHOWN])
+                if len(missing) > SHOWN:
+                    names += f" and {len(missing) - SHOWN} more"
+                found.add(WARNING, "out_of_reach",
+                          f"{label} is out of reach for {names}: the real "
+                          f"head stops up to {max(missing.values()):.0f} "
+                          f"degrees short, the 3D view does not show it",
+                          name)
 
 
 def _check_places(clock, lanes, heard, found) -> None:

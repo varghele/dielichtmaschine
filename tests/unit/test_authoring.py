@@ -23,6 +23,7 @@ from config.models import (ColourBlock, Configuration, DimmerBlock,
 from effects.dimmer_effects import DIMMER_REGISTRY
 from effects.movement_effects import MOVEMENT_REGISTRY
 from riffs.riff_library import RiffLibrary
+from utils.yoke import degrees_out_of_reach
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
 SHOWS = sorted(glob.glob(os.path.join(ROOT, "demos", "shows", "*.lms")))
@@ -321,6 +322,42 @@ class TestCheck:
               colour=[ColourBlock(0, 16, red=255)],
               movement=[MovementBlock(0, 16)])
         assert _codes(config) == ["cannot_move"]
+
+    @pytest.mark.parametrize("show, group, plane, short", [
+        # The heads named in the check of the 3D view of 2026-12-25, with
+        # the tilt a Hero Spot 60 needs there; it has 95 degrees.
+        ("band_midsize", "Spots", "Ceiling", 112.2 - 95),
+        ("festival_mainstage", "Side Tower L", "Left", 180 - 95),
+        ("festival_mainstage", "Side Tower R", "Right", 180 - 95),
+        ("band_midsize", "Spots", "Front", None),
+        ("festival_mainstage", "Side Tower L", "Right", None),
+        ("festival_mainstage", "Floor Beams", "Ceiling", None),
+    ])
+    def test_aims_a_real_head_cannot_reach(self, show, group, plane, short):
+        config = Configuration.load(
+            os.path.join(ROOT, "demos", "shows", f"{show}.lms"))
+        config.songs = {"Song": Song(name="Song", parts=[_part("A", 8)],
+                                     timeline_data=TimelineData())}
+        _lane(config, targets=[group], dimmer=[DimmerBlock(0, 16)],
+              colour=[ColourBlock(0, 16, red=255)],
+              movement=[MovementBlock(0, 16, target_plane_name=plane)])
+        problems = check_song(config, "Song")
+        if short is None:
+            assert problems == []
+            return
+        problem, = problems
+        assert (problem.level, problem.code) == (WARNING, "out_of_reach")
+        assert problem.handles == ["L1.B1.M1"]
+        assert f"the plane {plane} is" in problem.text
+        assert f"up to {short:.0f} degrees" in problem.text
+
+    def test_a_short_pan_is_out_of_reach_too(self, config, monkeypatch):
+        head = config.groups["Movers"].fixtures[0]
+        behind = [(x, y, 0.0) for x in (-3, 3) for y in (-3, 3)]
+        assert not any(degrees_out_of_reach(head, config, p) for p in behind)
+        monkeypatch.setattr("utils.yoke._physical_ranges",
+                            lambda *_: (90.0, 270.0))
+        assert any(degrees_out_of_reach(head, config, p) for p in behind)
 
     def test_colour_needs_a_dimmer(self, config):
         _lane(config, dimmer=[DimmerBlock(0, 8)],
