@@ -39,6 +39,11 @@ def revision_of(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def histories_folder() -> str:
+    from utils.app_identity import user_data_dir
+    return os.path.join(user_data_dir(), "project_versions")
+
+
 @dataclass
 class Version:
     number: int
@@ -57,9 +62,7 @@ class Versions:
     called with :meth:`lock` held."""
 
     def __init__(self, project: str, folder: Optional[str] = None):
-        if folder is None:
-            from utils.app_identity import user_data_dir
-            folder = os.path.join(user_data_dir(), "project_versions")
+        folder = folder or histories_folder()
         path = same_path(project)
         stem = re.sub(r"[^\w-]+", "_", os.path.splitext(
             os.path.basename(path))[0])[:40]

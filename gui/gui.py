@@ -8,6 +8,7 @@ from PyQt6 import QtWidgets, sip
 from PyQt6.QtWidgets import QMainWindow, QFileDialog, QMessageBox
 from PyQt6.QtCore import QCoreApplication, QTimer, Qt
 from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
+from authoring.project_store import save_of_window
 from config.models import Configuration, retarget_spot
 from utils import app_identity
 from utils.create_workspace import create_qlc_workspace
@@ -1669,17 +1670,18 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 if not file_path:
                     return False
                 self.config_path = app_identity.ensure_project_ext(file_path)
-            elif self._seen_file.changed_outside(self.config_path):
+
+            # Save configuration
+            self._carry_audio_bundle(self.config_path)
+            over = None
+            while not save_of_window(self.config, self.config_path,
+                                     self._seen_file, over):
+                over = content_hash(self.config_path)
                 answer = self._ask_about_outside_change()
                 if answer == QMessageBox.StandardButton.Save:
                     return self.save_configuration_as()
                 if answer != QMessageBox.StandardButton.Yes:
                     return False
-
-            # Save configuration
-            self._carry_audio_bundle(self.config_path)
-            self.config.save(self.config_path)
-            self._seen_file.remember(self.config_path)
             self._clear_autosave()
             self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)
@@ -1828,8 +1830,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
             # Save configuration
             self._carry_audio_bundle(self.config_path)
-            self.config.save(self.config_path)
-            self._seen_file.remember(self.config_path)
+            save_of_window(self.config, self.config_path, self._seen_file,
+                           check=False)
             self._clear_autosave()
             self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)

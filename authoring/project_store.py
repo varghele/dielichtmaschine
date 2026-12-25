@@ -6,12 +6,16 @@ loads, writes the result beside, loads that again, and only when it holds
 what it should does it take the place of the file, in one step. The bytes
 from before go into the history (authoring/versions.py). Whatever goes
 wrong on the way, file and history are as they were.
+
+The app saves through :func:`save_of_window`, which takes the same lock.
 """
 
 import logging
 import os
 import re
 import tempfile
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable, List, NamedTuple, Optional
 
@@ -21,12 +25,16 @@ from authoring.known_keys import refuse_unknown
 from authoring.versions import Version, Versions, revision_of
 from config.migrations import CURRENT_SCHEMA_VERSION
 from config.models import Configuration, atomic_write
-from utils.project_file import windows_with
+from utils.project_file import SeenFile, content_hash, windows_with
 
 logger = logging.getLogger(__name__)
 
 #: A revision may be shortened to this many characters.
 SHORTEST_REVISION = 12
+#: Longest wait of the app for an edit that is being written.
+_APP_WAITS_S = 3.0
+#: A temporary file beside the project this old belongs to nobody.
+_LEFT_BEHIND_S = 600.0
 
 
 class Opened(NamedTuple):
@@ -155,8 +163,8 @@ class ProjectStore:
             raise AuthoringError(
                 "old_revision", f"The project has changed since the "
                 f"revision '{revision}'. Handles may mean other blocks "
-                f"now. Read the song again, then edit with the revision "
-                f"{now[:SHORTEST_REVISION]}")
+                f"now. Read the song again, that answer has the revision "
+                f"to edit with")
         if not dry_run:
             self._refuse_unsaved(path)
 
@@ -172,9 +180,10 @@ class ProjectStore:
         if not os.access(path, os.W_OK):
             raise AuthoringError("read_only", "The project file is write "
                                  "protected")
+        _clear_left_behind(path)
         try:
             version = versions.begin(before, revision_of(after), description)
-            # The app does not take the lock: a last look.
+            # Not every program takes the lock: a last look.
             self._refuse_unsaved(path)
             if _read(path) != before:
                 raise AuthoringError(
@@ -199,6 +208,58 @@ class ProjectStore:
             versions.settle(self.revision(path))
         except (OSError, AuthoringError):
             logger.warning("The history is not settled", exc_info=True)
+
+
+# -- for the app --------------------------------------------------------------
+
+def save_of_window(config: Configuration, path: str, seen: SeenFile,
+                   over: Optional[str] = None, check: bool = True) -> bool:
+    """Save the project of a window of the app. False: somebody else wrote
+    the file since the window saw it, and nothing was written; ``over`` is
+    the hash of a content the user agreed to lose. ``check`` False: the
+    user chose the file in a dialog, which has asked."""
+    data = _bytes_of(config)            # can take long, so before the lock
+    with _lock_if_possible(path):
+        if check and seen.changed_outside(path) \
+                and content_hash(path) != over:
+            return False
+        atomic_write(path, lambda file: file.write(data), binary=True)
+        # What was written, not what the file holds by now.
+        seen.remember(path, revision_of(data))
+    config._loaded_from = os.path.abspath(path)     # Configuration.save
+    return True
+
+
+@contextmanager
+def _lock_if_possible(path: str):
+    """Saving in the app has to work without a history folder too."""
+    lock = Versions(path).lock(_APP_WAITS_S)
+    try:
+        lock.__enter__()
+    except AuthoringError:
+        logger.warning("Saving without the lock", exc_info=True)
+        yield
+        return
+    try:
+        yield
+    finally:
+        lock.__exit__(None, None, None)
+
+
+# -- files --------------------------------------------------------------------
+
+def _clear_left_behind(path: str) -> None:
+    """What atomic_write left of a writer that was killed."""
+    folder, name = os.path.split(os.path.realpath(path))
+    pattern = re.compile(re.escape(f".{name}.") + r"\w{8}\.tmp")
+    try:
+        for entry in os.listdir(folder):
+            file = os.path.join(folder, entry)
+            if pattern.fullmatch(entry) and time.time() \
+                    - os.path.getmtime(file) > _LEFT_BEHIND_S:
+                os.remove(file)
+    except OSError:
+        logger.debug("Cannot clear up beside the project", exc_info=True)
 
 
 def _read(path: str) -> bytes:

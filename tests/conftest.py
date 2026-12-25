@@ -101,11 +101,14 @@ def _hermetic_autosave_dir(tmp_path_factory):
 @pytest.fixture(scope="session", autouse=True)
 def _hermetic_open_projects(tmp_path_factory):
     """A window in a test does not tell the user's MCP server that a
-    project is open."""
+    project is open, and leaves no history folder."""
+    from authoring import versions
     from utils import project_file
     folder = str(tmp_path_factory.mktemp("open_projects"))
+    histories = str(tmp_path_factory.mktemp("project_versions"))
     patch = pytest.MonkeyPatch()
     patch.setattr(project_file, "markers_folder", lambda: folder)
+    patch.setattr(versions, "histories_folder", lambda: histories)
     yield
     patch.undo()
 

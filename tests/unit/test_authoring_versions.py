@@ -110,6 +110,9 @@ class TestEdit:
             with pytest.raises(AuthoringError) as error:
                 store.edit(path, revision, "", _add_lane("B"))
             assert error.value.code == "old_revision"
+            # Or a client tries again at once, with handles that mean
+            # other blocks by now.
+            assert store.revision(path)[:8] not in str(error.value)
         assert _state(store, path) == state
         # A shortened one is enough.
         assert store.edit(path, store.revision(path)[:12], "",
@@ -315,6 +318,28 @@ for number in range(int(count)):
             assert error.code == "old_revision", error
 """
 
+#: A window of the app that saves; what it did not see it loads first.
+_WINDOW = """
+import sys
+from authoring import versions
+from authoring.project_store import save_of_window
+from config.models import Configuration, LightLane
+from utils.project_file import SeenFile, content_hash
+path, versions_folder, _markers, name, count = sys.argv[1:]
+versions.histories_folder = lambda: versions_folder
+print("ready", flush=True)
+sys.stdin.readline()
+for number in range(int(count)):
+    saved = False
+    while not saved:
+        seen, content = SeenFile(), content_hash(path)
+        config = Configuration.load(path)
+        seen.remember(path, content)
+        next(iter(config.songs.values())).timeline_data.lanes.append(
+            LightLane(name=f"{name}{number}", fixture_targets=["Movers"]))
+        saved = save_of_window(config, path, seen)
+"""
+
 _KILLED = """
 import os, sys
 from authoring import project_store, versions
@@ -382,6 +407,36 @@ class TestProcesses:
         # Each write began where the one before it ended.
         assert all(newer.revision == older.after
                    for newer, older in zip(history, history[1:]))
+
+    def test_the_server_and_the_app_lose_nothing_of_each_other(
+            self, store, path):
+        before, count = _lanes(path), 15
+        writers = [_python(code, path, store._folder, store._markers, name,
+                           count) for code, name in ((_WRITER, "server"),
+                                                     (_WINDOW, "app"))]
+        for writer in writers:
+            assert writer.stdout.readline() == "ready\n"
+        for writer in writers:
+            writer.stdin.write("\n")
+            writer.stdin.flush()
+        for writer in writers:
+            _out, error = writer.communicate(timeout=100)
+            assert writer.returncode == 0, error
+        assert sorted(_lanes(path)[len(before):]) == sorted(
+            f"{name}{n}" for name in ("app", "server") for n in range(count))
+
+    def test_what_a_killed_writer_left_is_cleared_later(self, store, path):
+        folder = os.path.dirname(path)
+        old, new, other = (os.path.join(folder, name) for name in (
+            ".show.lms.abcd_123.tmp", ".show.lms.abcd_124.tmp",
+            ".other.lms.abcd_123.tmp"))
+        for file in (old, new, other):
+            open(file, "w").close()
+        for file in (old, other):
+            os.utime(file, (1000, 1000))
+        store.edit(path, store.revision(path), "", _add_lane("A"))
+        assert [os.path.exists(f) for f in (old, new, other)] \
+            == [False, True, True]
 
     def test_threads_of_one_process(self, store, path):
         done = []
