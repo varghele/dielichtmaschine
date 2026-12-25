@@ -1,0 +1,998 @@
+"""Undo of the Stage tab (gui/stage_undo.py, stage 5 of
+docs/stage-setup-plan.md) through the real MainWindow.
+
+``ACTIONS`` does everything the tab can change in the project the way a user
+does it: with the mouse on the plan, from a menu, with a key, in a dialog.
+One test takes each of them back and does it again and compares the whole
+project each time, down to the marker for unsaved changes. A new action on
+the tab belongs into that table."""
+from __future__ import annotations
+
+import sys
+from dataclasses import asdict
+
+import pytest
+from PyQt6.QtCore import QEvent, QMimeData, QPoint, QPointF, Qt
+from PyQt6.QtGui import QContextMenuEvent, QDropEvent, QWheelEvent
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import (QApplication, QDialog, QDoubleSpinBox, QLineEdit,
+                             QMessageBox)
+
+from config.models import (
+    Configuration, Fixture, FixtureGroup, FixtureMode, LightBlock, LightLane,
+    MidiBoardMap, MovementBlock, ShowPart, Song, Spot, StageElement,
+    StageLayer, TimelineData, Universe)
+from gui.stage_items import FixtureItem, SpotItem, StageElementItem
+from tests.e2e.conftest import (
+    MH_MFR, MH_MODEL, PAR_MFR, PAR_MODEL, TAB_FIXTURES, TAB_SHOWS, TAB_STAGE,
+    TAB_STRUCTURE, goto_tab)
+from tests.unit.test_stage_mouse import ALT, LEFT, NONE, PLAIN, RIGHT, Plan
+
+NO_KEY = Qt.KeyboardModifier.NoModifier
+SHIFT = Qt.KeyboardModifier.ShiftModifier
+OK, CANCEL = QDialog.DialogCode.Accepted, QDialog.DialogCode.Rejected
+
+
+def _lamp(name, x, y, address, **more):
+    return Fixture(universe=1, address=address, manufacturer=PAR_MFR,
+                   model=PAR_MODEL, name=name, groups=["Pars"],
+                   current_mode="6 Channel", type="PAR", x=x, y=y,
+                   available_modes=[FixtureMode(name="6 Channel", channels=6)],
+                   **more)
+
+
+def _head(name, x, address, **more):
+    return Fixture(universe=1, address=address, manufacturer=MH_MFR,
+                   model=MH_MODEL, name=name, groups=["Heads"], type="MH",
+                   current_mode="8 Channel", x=x, y=-2.0,
+                   available_modes=[FixtureMode(name="8 Channel", channels=8)],
+                   **more)
+
+
+def _movement(start, mark):
+    return LightBlock(start_time=start, end_time=start + 1.0, effect_name="",
+                      movement_blocks=[MovementBlock(
+                          start_time=start, end_time=start + 1.0,
+                          target_spot_name=mark)])
+
+
+def rig() -> Configuration:
+    """Lamps on the floor (one off the grid), heads at the default of their
+    group, a truss with two lamps on it and a layer of its own, a riser and
+    three marks. Two songs and a MIDI pad aim at Singer; one movement aims
+    at a mark that is long deleted (Lead)."""
+    lamps = [_lamp("PAR 1", -3.0, -1.0, 1), _lamp("PAR 2", -1.234567, -1.0, 7),
+             _lamp("PAR 3", 1.0, -1.0, 13, layer="Ground", z=0.3,
+                   z_uses_group_default=False)]
+    hung = [_lamp(f"Hung {n + 1}", x, 2.0, 19 + 6 * n, docked_to="truss",
+                  layer="Truss 1", z=4.0, z_uses_group_default=False)
+            for n, x in enumerate((-1.5, 1.5))]
+    heads = [_head("MH 1", -3.0, 40), _head("MH 2", 3.0, 50)]
+    return Configuration(
+        fixtures=[*lamps, *hung, *heads],
+        groups={"Pars": FixtureGroup("Pars", [*lamps, *hung],
+                                     order_mode="spatial"),
+                "Heads": FixtureGroup("Heads", list(heads),
+                                      default_pitch=90.0,
+                                      default_z_height=2.5)},
+        universes={1: Universe(id=1, name="U", output={})},
+        stage_layers=[StageLayer("Ground", 0.0), StageLayer("Truss 1", 4.0),
+                      StageLayer("Empty", 2.0)],
+        stage_elements=[
+            StageElement("truss-straight", y=2.0, width=6.0, depth=0.3,
+                         label="Truss 1", layer="Truss 1",
+                         element_id="truss", z_height=4.0),
+            StageElement("riser", x=3.0, y=0.5, width=2.0, element_id="riser",
+                         layer="Ground")],
+        spots={name: Spot(name, x=x) for name, x in
+               (("Crowd", -4.0), ("Singer", 0.0), ("Spot7", 1.5))},
+        midi_boards={"b": MidiBoardMap(shared={
+            "one": "position:mark:Singer", "two": "position:mark:Singer"})},
+        songs={name: Song(name=name, parts=[ShowPart(
+            name="A", color="#fff", signature="4/4", bpm=120, num_bars=8,
+            transition="instant")], timeline_data=TimelineData(lanes=[
+                LightLane(name="Lane", fixture_targets=["Heads"],
+                          light_blocks=[_movement(0, "Singer"),
+                                        _movement(2, "Lead")])]))
+            for name in ("One", "Two")})
+
+
+class Hand(Plan):
+    """The user at the Stage tab."""
+
+    def __init__(self, window, dialogs, menus, inputs):
+        super().__init__(window.stage_tab.stage_view, window.config)
+        self.window, self.tab = window, window.stage_tab
+        self.dialogs, self.menus, self.inputs = dialogs, menus, inputs
+        self.undo_list = window.rig_undo.stack
+
+    def item(self, name):
+        view = self.view
+        return (view.fixtures.get(name) or view.spots.get(name) or next(
+            item for item in view.stage_element_items
+            if name in (item.element.label, item.element.kind)))
+
+    def element(self, name):
+        return self.item(name).element
+
+    def select(self, *names):
+        self.view.scene.clearSelection()
+        for name in names:
+            self.item(name).setSelected(True)
+
+    def menu(self, name, entry):
+        """Right-click the thing and choose. ``entry`` None: close it."""
+        pos = self.item(name).pos()
+        point = self.view.mapFromScene(pos)
+        viewport = self.view.viewport()
+        self.menus.choose(entry)
+        self.send(QEvent.Type.MouseButtonPress, point, RIGHT, RIGHT)
+        QApplication.sendEvent(viewport, QContextMenuEvent(
+            QContextMenuEvent.Reason.Mouse, point,
+            viewport.mapToGlobal(point)))
+        self.send(QEvent.Type.MouseButtonRelease, point, RIGHT, NONE)
+
+    def wheel(self, x_m, y_m, notches=1):
+        point = QPointF(self.at(x_m, y_m))
+        viewport = self.view.viewport()
+        for _ in range(abs(notches)):
+            QApplication.sendEvent(viewport, QWheelEvent(
+                point, QPointF(viewport.mapToGlobal(point.toPoint())),
+                QPoint(), QPoint(0, 120 if notches > 0 else -120), NONE,
+                SHIFT, Qt.ScrollPhase.NoScrollPhase, False))
+
+    def drop(self, kind, x_m, y_m):
+        from gui.StageView import element_mime_data
+        mime: QMimeData = element_mime_data(kind)
+        self.view.dropEvent(QDropEvent(
+            QPointF(self.at(x_m, y_m)), Qt.DropAction.CopyAction, mime, LEFT,
+            PLAIN))
+
+    def layer_dialog(self, title, name=None, height=None, answer=OK):
+        def fill(dialog):
+            if name is not None:
+                dialog.findChild(QLineEdit).setText(name)
+            if height is not None:
+                dialog.findChild(QDoubleSpinBox).setValue(height)
+            return answer
+        self.dialogs.on(title, fill)
+
+    def layer(self, name, button):
+        self.tab._select_layer_row(name)
+        button.click()
+
+    def mark(self, name):
+        self.tab._select_mark_in_list(name)
+
+    def type(self, spin, text):
+        """Type over what stands in a field."""
+        field = spin.lineEdit()
+        field.selectAll()
+        QTest.keyClicks(field, text)
+
+    def key(self, name):
+        QTest.keyClick(self.window, Qt.Key.Key_Z if name == "undo"
+                       else Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
+        return self.window.statusBar().currentMessage()
+
+    def panel(self, *names):
+        self.select(*names)
+        return self.tab.orientation_panel
+
+
+# -- every action ------------------------------------------------------------
+
+def turn_with_dialog(hand):
+    def fill(dialog):
+        dialog.panel.yaw_spin.setValue(45.0)
+        dialog.panel.z_spin.setValue(1.5)
+        return OK
+    hand.dialogs.on("OrientationDialog", fill)
+    hand.select("PAR 1", "PAR 2")
+    hand.menu("PAR 1", "Set Orientation...")
+
+
+def drag_a_ring(hand):
+    panel = hand.panel("PAR 1")
+    panel.preview_widget.dragging_ring = "yaw"
+    for yaw in (10.0, 20.0, 35.0):
+        panel.preview_widget.orientation_changed.emit(yaw, 0.0, 0.0)
+    panel.preview_widget.dragging_ring = None
+
+
+def default_of_the_group(hand):
+    hand.panel("MH 1").pitch_spin.setValue(30.0)
+    hand.undo_list.clear()
+    hand.window._mark_config_clean()
+    hand.before = whole(hand.window)
+    hand.tab.orientation_panel.apply_to_group_checkbox.click()
+
+
+def place_a_mark(hand):
+    hand.tab.aim_btn.setChecked(True)
+    hand.click(2.0, -2.5)
+
+
+def delete_marks_with_the_key(hand):
+    hand.select("Crowd", "Singer")
+    QTest.keyClick(hand.view, Qt.Key.Key_Delete)
+
+
+def delete_a_mark_in_the_list(hand):
+    hand.mark("Singer")
+    hand.tab.remove_item_btn.click()
+
+
+def rename_a_mark(hand, new="Star"):
+    hand.mark("Singer")
+    hand.inputs.answer("Rename Mark", new)
+    hand.tab.rename_mark_btn.click()
+
+
+def assign_in_the_panel(hand, layer="Empty"):
+    hand.select("PAR 1", "PAR 2")
+    combo = hand.tab.layer_combo
+    combo.setCurrentIndex(combo.findData(layer))
+    combo.activated.emit(combo.currentIndex())
+
+
+def add_a_layer(hand):
+    hand.layer_dialog("Add Stage Layer", "Balcony", 5.5)
+    hand.tab.add_layer_btn.click()
+
+
+def edit_a_layer(hand):
+    hand.layer_dialog("Edit Stage Layer", "Sky", 6.0)
+    hand.layer("Truss 1", hand.tab.edit_layer_btn)
+
+
+def answer(title, value):
+    return lambda hand: hand.inputs.answer(title, value)
+
+
+def menu(name, entry, prepare=None):
+    def act(hand):
+        if prepare is not None:
+            prepare(hand)
+        hand.menu(name, entry)
+    return act
+
+
+#: what: (the action, the name of its step)
+ACTIONS = {
+    "drag a lamp": (
+        lambda h: h.drag((-3, -1), (-2, -0.5)), "Move PAR 1"),
+    "drag a lamp off the grid": (
+        lambda h: h.drag((-1.23, -1), (0, -2)), "Move PAR 2"),
+    "hang a lamp on a truss": (
+        lambda h: h.drag((-3, -1), (0, 2)), "Move PAR 1"),
+    "take a lamp off a truss": (
+        lambda h: h.drag((1.5, 2), (1.5, 0)), "Move Hung 2"),
+    "take a lamp off with Alt": (
+        lambda h: h.drag((1.5, 2), (0.5, 2), modifiers=ALT), "Move Hung 2"),
+    "drag a truss with its lamps": (
+        lambda h: h.drag((0, 2), (0.5, 1)), "Move Truss 1"),
+    "drag an element": (
+        lambda h: h.drag((3, 0.5), (2, 1.5)), "Move Riser"),
+    "drag a mark": (
+        lambda h: h.drag((0, 0), (1, 1)), "Move Singer"),
+    "drag selected marks without snap": (
+        lambda h: (h.tab.snap_to_grid.setChecked(False),
+                   h.select("Singer", "Crowd"),
+                   h.drag((0, 0), (0.3, 0.7))), "Move 2 objects"),
+    "wheel over a lamp": (
+        lambda h: h.wheel(-3, -1, 3), "Set height of PAR 1"),
+    "wheel over selected lamps": (
+        lambda h: (h.select("PAR 1", "MH 2"), h.wheel(0, -2.8, 4)),
+        "Set height of 2 fixtures"),
+    "layer from the menu": (
+        menu("PAR 1", "Empty (2 m)"), "Set layer of PAR 1"),
+    "no layer from the menu": (
+        menu("PAR 3", "None"), "Set layer of PAR 3"),
+    "layer of a hung lamp": (
+        menu("Hung 1", "Ground (0 m)"), "Set layer of Hung 1"),
+    "layer in the panel": (assign_in_the_panel, "Set layer of 2 fixtures"),
+    "orientation dialog": (
+        turn_with_dialog, "Set orientation of 2 fixtures"),
+    "type an angle": (
+        lambda h: h.type(h.panel("PAR 1", "MH 1").yaw_spin, "120"),
+        "Set orientation of 2 fixtures"),
+    "type a height": (
+        lambda h: h.type(h.panel("PAR 1").z_spin, "2.75"),
+        "Set height of PAR 1"),
+    "a preset": (
+        lambda h: h.panel("PAR 1").preset_buttons["wall_left"].click(),
+        "Set orientation of PAR 1"),
+    "turn by 90": (
+        lambda h: h.panel("PAR 1").yaw_90_btn.click(),
+        "Set orientation of PAR 1"),
+    "drag a ring": (drag_a_ring, "Set orientation of PAR 1"),
+    "invert pan": (
+        lambda h: h.panel("MH 1", "MH 2").invert_pan_checkbox.click(),
+        "Set orientation of 2 fixtures"),
+    "default of the group": (
+        default_of_the_group, "Set orientation of MH 1"),
+    "add an element": (
+        lambda h: h.tab.element_buttons["amp"].click(), "Add Amp"),
+    "add a truss": (
+        lambda h: h.tab.element_buttons["truss-straight"].click(),
+        "Add Truss 2"),
+    "drop a truss": (
+        lambda h: h.drop("truss-circle", -2.0, 0.0), "Add Truss 2"),
+    "turn a truss": (menu("Truss 1", "Rotate +45°"), "Turn Truss 1"),
+    "turn an element": (menu("riser", "Rotate -45°"), "Turn Riser"),
+    "shorten a truss": (
+        menu("Truss 1", "Truss Length...", answer("Truss Length", 2.0)),
+        "Resize Truss 1"),
+    "resize an element": (
+        menu("riser", "Element Size...", answer("Element Size", 1.25)),
+        "Resize Riser"),
+    "height of a truss": (
+        menu("Truss 1", "Truss Height...", answer("Truss Height", 5.5)),
+        "Set height of Truss 1"),
+    "rename a truss": (
+        menu("Truss 1", "Set Label...", answer("Element Label", "Front")),
+        "Rename Front"),
+    "name an element": (
+        menu("riser", "Set Label...", answer("Element Label", "Drums")),
+        "Rename Drums"),
+    "layer of a truss": (menu("Truss 1", "Ground"), "Set layer of Truss 1"),
+    "no layer for a truss": (
+        menu("Truss 1", "(none)"), "Set layer of Truss 1"),
+    "delete a truss with lamps": (
+        menu("Truss 1", "Delete element"), "Delete Truss 1"),
+    "delete an element": (menu("riser", "Delete element"), "Delete Riser"),
+    "add a layer": (add_a_layer, "Add Balcony"),
+    "edit a layer": (edit_a_layer, "Edit Sky"),
+    "delete a layer": (
+        lambda h: h.layer("Truss 1", h.tab.remove_layer_btn),
+        "Delete Truss 1"),
+    "delete an empty layer": (
+        lambda h: h.layer("Empty", h.tab.remove_layer_btn), "Delete Empty"),
+    "add a mark": (lambda h: h.tab.add_spot_btn.click(), "Add Spot8"),
+    "place a mark": (place_a_mark, "Add Spot8"),
+    "delete marks with the key": (
+        delete_marks_with_the_key, "Delete 2 objects"),
+    "delete a mark in the list": (
+        delete_a_mark_in_the_list, "Delete Singer"),
+    "rename a mark": (rename_a_mark, "Rename Star"),
+    "rename a mark to a name still aimed at": (
+        lambda h: rename_a_mark(h, "Lead"), "Rename Lead"),
+    "type the stage width": (
+        lambda h: h.type(h.tab.stage_width, "12.5"), "Change stage size"),
+    "type the stage depth": (
+        lambda h: h.type(h.tab.stage_height, "8"), "Change stage size"),
+    "type the grid size": (
+        lambda h: h.type(h.tab.grid_size, "0.25"), "Change grid size"),
+}
+
+
+@pytest.fixture(autouse=True)
+def slot_errors(monkeypatch):
+    """Exceptions inside slots and undo commands never reach the test."""
+    errors = []
+    monkeypatch.setattr(sys, "excepthook",
+                        lambda kind, value, tb: errors.append(value))
+    yield errors
+    assert errors == []
+
+
+@pytest.fixture
+def yes(monkeypatch):
+    """Every question is answered with Yes; returns what was asked."""
+    asked = []
+
+    def question(_parent, title, text, *a, **k):
+        asked.append(title)
+        return QMessageBox.StandardButton.Yes
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(question))
+    return asked
+
+
+@pytest.fixture
+def hand(main_window, tmp_path, dialogs, menus, inputs, yes):
+    path = str(tmp_path / "rig.lms")
+    rig().save(path)
+    window = main_window
+    window.resize(1600, 1000)
+    window.show()
+    window._pending_config_path = path
+    window._do_load_configuration()
+    goto_tab(window, TAB_STAGE)
+    window.stage_tab.stage_view.fit_to_stage()
+    QApplication.processEvents()
+    # As the app saves a project: lamps that follow the default of their
+    # group have it written into them.
+    window._write_tabs_to_config()
+    window._mark_config_clean()
+    yield Hand(window, dialogs, menus, inputs)
+    window.hide()
+
+
+def whole(window):
+    """The project as it is written, and as the marker for unsaved changes
+    sees it."""
+    return asdict(window.config), window._config_fingerprint()
+
+
+def shows_the_project(hand):
+    """The plan and everything beside it show the project as it is, and
+    nobody holds an item that is no longer on the plan."""
+    QApplication.processEvents()
+    config, view, tab = hand.config, hand.view, hand.tab
+    tab._refresh_panel()
+    items = view.scene.items()
+    fixtures = [i for i in items if isinstance(i, FixtureItem)]
+    assert {id(i.fixture) for i in fixtures} == set(map(id, config.fixtures))
+    for item in fixtures:
+        lamp = item.fixture
+        group = config.groups.get(lamp.groups[0])
+        assert (item.pos().x(), item.pos().y()) == pytest.approx(
+            view.meters_to_pixels(lamp.x, lamp.y))
+        assert (item.layer, item.docked_to) == (lamp.layer, lamp.docked_to)
+        assert item.z_height == lamp.get_effective_z(group)
+        assert item.rotation_angle == lamp.get_effective_orientation(group)[1]
+    assert {id(i.element) for i in items if isinstance(
+        i, StageElementItem)} == set(map(id, config.stage_elements))
+    assert {i.name for i in items if isinstance(i, SpotItem)} \
+        == set(config.spots) == set(view.spots)
+    assert [tab.marks_list.item(n).text()
+            for n in range(tab.marks_list.count())] == list(config.spots)
+    assert [tab.layer_list.item(n).text()
+            for n in range(tab.layer_list.count())] == [
+                f"{layer.name} ({layer.z_height:g} m)"
+                for layer in config.stage_layers]
+    assert list(tab.layer_chips) == [x.name for x in config.stage_layers]
+    assert tab.stage_width.value() == config.stage_width
+    assert tab.stage_height.value() == config.stage_height
+    assert (view.stage_width_m, view.stage_depth_m) == (
+        config.stage_width, config.stage_height)
+    assert tab.grid_size.value() == view.grid_size_m == config.grid_size
+    selected = view.get_selected_fixtures()
+    assert set(tab.orientation_panel.fixtures) == set(selected)
+    if len(selected) == 1:
+        assert tab.stat_z.text() == f"{selected[0].z_height:.2f}"
+        assert tab.orientation_panel.z_spin.value() == pytest.approx(
+            selected[0].z_height, abs=0.01)
+
+
+@pytest.mark.parametrize("name", ACTIONS)
+def test_every_action(hand, name):
+    act, text = ACTIONS[name]
+    window = hand.window
+    hand.before = whole(window)
+    objects = list(map(id, hand.config.fixtures))
+    assert not window.is_config_dirty()
+
+    act(hand)
+    QApplication.processEvents()
+    after = whole(window)
+    assert after[0] != hand.before[0]
+    assert hand.undo_list.count() == 1          # one step, however long
+    assert window.undo_action.text() == f"Undo {text}"
+    assert not window.rig_undo.busy()
+
+    for _ in range(2):
+        window.undo_action.trigger()
+        assert window.statusBar().currentMessage() == f"Undone: {text}"
+        assert whole(window)[0] == hand.before[0]
+        assert not window.is_config_dirty()     # as it was saved
+        shows_the_project(hand)
+        assert not window.undo_action.isEnabled()
+        assert window.redo_action.text() == f"Redo {text}"
+
+        window.redo_action.trigger()
+        assert window.statusBar().currentMessage() == f"Redone: {text}"
+        assert whole(window)[0] == after[0]
+        assert window.is_config_dirty()
+        shows_the_project(hand)
+    assert list(map(id, hand.config.fixtures)) == objects
+    window._write_tabs_to_config()              # as a save would
+    window.undo_action.trigger()
+    window._write_tabs_to_config()
+    assert whole(window)[0] == hand.before[0]
+    assert not window.is_config_dirty()
+
+
+def test_all_of_them_one_after_the_other(hand):
+    """And all the way back, and forward again."""
+    window = hand.window
+    states = [whole(window)]
+    skip = ("default of the group",     # starts a list of its own
+            "delete a mark in the list", "rename a mark",    # no Singer left
+            "rename a mark to a name still aimed at",
+            "delete marks with the key")
+    for name in ("rename a mark", "drag a lamp", "hang a lamp on a truss",
+                 "turn a truss", "height of a truss", "layer from the menu",
+                 "add a truss", "add a layer", "invert pan",
+                 "delete an element", "shorten a truss", "rename a truss",
+                 "add a mark", "type the stage width", "delete an empty layer",
+                 "orientation dialog", "a preset"):
+        assert name in ACTIONS and (name not in skip or name == "rename a mark")
+        if name == "hang a lamp on a truss":
+            hand.drag((-2, -0.5), (0.5, 2))
+        else:
+            ACTIONS[name][0](hand)
+        QApplication.processEvents()
+        assert hand.undo_list.count() == len(states), name
+        states.append(whole(window))
+    for state in reversed(states[:-1]):
+        window.undo_action.trigger()
+        assert whole(window)[0] == state[0]
+        shows_the_project(hand)
+    assert not window.is_config_dirty()
+    for state in states[1:]:
+        window.redo_action.trigger()
+        assert whole(window)[0] == state[0]
+    shows_the_project(hand)
+
+
+# -- no step -----------------------------------------------------------------
+
+def cancel(title):
+    return lambda hand: hand.inputs.answer(title, 9.0, ok=False)
+
+
+def cancelled_dialog(hand):
+    hand.layer_dialog("Add Stage Layer", "Never", 1.0, answer=CANCEL)
+    hand.tab.add_layer_btn.click()
+
+
+def cancelled_orientation(hand):
+    hand.dialogs.on("OrientationDialog", lambda dialog: (
+        dialog.panel.yaw_spin.setValue(33.0), CANCEL)[1])
+    hand.menu("PAR 1", "Set Orientation...")
+
+
+def there_and_back(hand):
+    hand.drag((-3, -1), (0, 0), (-3, -1))
+
+
+def typed_and_back(hand):
+    spin = hand.panel("PAR 3").z_spin
+    hand.type(spin, "2.5")
+    hand.type(spin, "0.3")
+
+
+@pytest.mark.parametrize("act", [
+    lambda h: h.click(-3, -1), lambda h: h.click(-3, -1, wobble=3),
+    lambda h: h.click(0, 2), lambda h: h.click(0, 0),
+    lambda h: h.click(4.5, 2.8), lambda h: h.drag((-4.5, -2.8), (4, 2.5)),
+    there_and_back, typed_and_back, cancelled_dialog, cancelled_orientation,
+    menu("Truss 1", "Truss Length...", cancel("Truss Length")),
+    menu("Truss 1", "Truss Height...", cancel("Truss Height")),
+    menu("Truss 1", "Set Label...", cancel("Element Label")),
+    menu("Truss 1", "Truss Height...", answer("Truss Height", 4.0)),
+    menu("Truss 1", "Truss 1"), menu("PAR 1", "Select All Fixtures"),
+    lambda h: h.tab._set_active_layer("Ground"),
+    lambda h: h.tab._set_layer_visible("Ground", False),
+    lambda h: h.tab.snap_to_grid.setChecked(False),
+    lambda h: h.tab.show_axes_checkbox.click(),
+], ids=["click", "wobbling click", "click on a truss", "click on a mark",
+        "click on nothing", "rubber band", "there and back", "typed and back",
+        "cancelled layer", "cancelled orientation", "cancelled length",
+        "cancelled height", "cancelled label", "the same height",
+        "the same layer", "select all", "active layer", "hide a layer",
+        "snap", "axes"])
+def test_no_step(hand, act):
+    lamps = asdict(hand.config)["fixtures"][:3]
+    act(hand)
+    assert hand.undo_list.count() == 0
+    assert not hand.window.rig_undo.busy()
+    assert asdict(hand.config)["fixtures"][:3] == lamps
+
+
+def test_a_locked_lamp_leaves_no_open_step(hand):
+    hand.tab._set_active_layer("Ground")
+    hand.drag((-3, -1), (0, 0))
+    assert hand.undo_list.count() == 0
+    assert not hand.window.rig_undo.busy()
+
+
+# -- one step or several -----------------------------------------------------
+
+class TestMerging:
+    def test_a_pause_starts_another_step(self, hand, monkeypatch):
+        now = [100.0]
+        monkeypatch.setattr("gui.stage_undo.time.monotonic", lambda: now[0])
+        spin = hand.panel("PAR 1").yaw_spin
+        for _ in range(5):          # the arrow is held down
+            now[0] += 0.05
+            spin.stepUp()
+        assert hand.undo_list.count() == 1
+        now[0] += 5.0
+        spin.stepUp()
+        assert hand.undo_list.count() == 2
+
+    def test_another_field_lamp_or_button_is_another_step(self, hand):
+        panel = hand.panel("PAR 1")
+        panel.yaw_spin.stepUp()
+        panel.roll_spin.stepUp()
+        panel.yaw_90_btn.click()
+        panel.yaw_90_btn.click()
+        hand.panel("PAR 2").yaw_spin.stepUp()
+        hand.wheel(-3, -1)
+        assert hand.undo_list.count() == 6
+
+    def test_each_grab_of_a_ring_is_a_step(self, hand):
+        preview = hand.panel("PAR 1").preview_widget
+        for grab, yaw in ((1, 10.0), (1, 20.0), (2, 40.0)):
+            preview.grabs = grab
+            preview.orientation_changed.emit(yaw, 0.0, 0.0)
+        assert hand.undo_list.count() == 2
+
+    def test_what_was_saved_can_be_reached_again(self, hand):
+        spin = hand.panel("PAR 1").yaw_spin
+        spin.stepUp()
+        hand.window._mark_config_clean()
+        spin.stepUp()
+        assert hand.undo_list.count() == 2
+        hand.window.undo_action.trigger()
+        assert not hand.window.is_config_dirty()
+        hand.window.undo_action.trigger()
+        assert hand.window.is_config_dirty()
+
+
+class TestDuringADrag:
+    def test_the_key_does_nothing(self, hand):
+        hand.drag((3, 0.5), (2, 1.5))
+        start = hand.at(-3, -1)
+        hand.send(QEvent.Type.MouseButtonPress, start, LEFT, LEFT)
+        hand.send(QEvent.Type.MouseMove, hand.at(-1, 0), NONE, LEFT)
+        hand.key("undo")
+        assert hand.undo_list.index() == 1
+        hand.send(QEvent.Type.MouseButtonRelease, hand.at(-1, 0), LEFT, NONE)
+        assert hand.undo_list.count() == 2
+        hand.key("undo")
+        assert hand.undo_list.index() == 1
+        assert hand.lamp("PAR 1").x == -3.0
+
+    @pytest.mark.parametrize("space", [False, True])
+    def test_not_while_a_frame_is_drawn_or_the_plan_is_dragged(
+            self, hand, space):
+        button = LEFT
+        hand.drag((3, 0.5), (2, 1.5))
+        if space:
+            QTest.keyPress(hand.view, Qt.Key.Key_Space)
+        a, b = hand.at(-4.5, -2.8), hand.at(4, 2.5)
+        hand.send(QEvent.Type.MouseButtonPress, a, button, button)
+        hand.send(QEvent.Type.MouseMove, b, NONE, button)
+        hand.key("undo")
+        assert hand.undo_list.index() == 1
+        hand.send(QEvent.Type.MouseButtonRelease, b, button, NONE)
+        hand.key("undo")
+        assert hand.undo_list.index() == 0
+
+    def test_a_plan_built_anew_under_the_mouse(self, hand):
+        """The item in the hand is gone; its step must not stay open."""
+        hand.send(QEvent.Type.MouseButtonPress, hand.at(-3, -1), LEFT, LEFT)
+        hand.send(QEvent.Type.MouseMove, hand.at(-1, 0), NONE, LEFT)
+        hand.tab.update_from_config()
+        hand.send(QEvent.Type.MouseButtonRelease, hand.at(-1, 0), LEFT, NONE)
+        assert not hand.window.rig_undo.busy()
+        shows_the_project(hand)
+
+
+# -- what else is there ------------------------------------------------------
+
+class TestOtherEdits:
+    def test_edits_on_the_fixtures_tab_survive(self, hand):
+        """Address, name, mode, a new lamp and a new group in between."""
+        config, window = hand.config, hand.window
+        hand.drag((-3, -1), (-2, 0))
+        hand.menu("Truss 1", "Delete element")
+        lamp, hung = hand.lamp("PAR 1"), hand.lamp("Hung 1")
+        lamp.address, lamp.name, lamp.current_mode = 200, "Renamed", "Other"
+        hung.address = 230
+        new = _lamp("New", 4.0, -2.0, 300)
+        config.fixtures.append(new)
+        config.groups["Pars"].fixtures.append(new)
+        config.groups["Extra"] = FixtureGroup("Extra", [lamp])
+        lamp.groups.append("Extra")
+        window.on_groups_changed()
+        for _ in range(2):
+            hand.key("undo")
+        assert (lamp.x, lamp.y) == (-3.0, -1.0)
+        assert (hung.docked_to, hung.layer) == ("truss", "Truss 1")
+        assert (lamp.address, lamp.name, lamp.current_mode, hung.address) \
+            == (200, "Renamed", "Other", 230)
+        assert lamp.groups == ["Pars", "Extra"] and new in config.fixtures
+        assert list(config.groups) == ["Pars", "Heads", "Extra"]
+        assert new in config.groups["Pars"].fixtures
+        shows_the_project(hand)
+
+    def test_a_lamp_that_is_gone_ends_the_list(self, hand):
+        hand.drag((-1.23, -1), (0, -2))
+        hand.drag((-3, -1), (-2, 0))
+        lamp = hand.lamp("PAR 1")
+        hand.config.fixtures.remove(lamp)
+        hand.config.groups["Pars"].fixtures.remove(lamp)
+        hand.window.on_groups_changed()
+        before = whole(hand.window)
+        assert "PAR 1 is no longer in the project" in hand.key("undo")
+        assert whole(hand.window) == before
+        assert hand.undo_list.count() == 0
+        assert not hand.window.undo_action.isEnabled()
+
+    def test_a_value_changed_elsewhere_is_not_overwritten(self, hand):
+        hand.drag((-3, -1), (-2, 0))
+        hand.lamp("PAR 1").x = 4.0
+        assert "PAR 1 was changed" in hand.key("undo")
+        assert hand.lamp("PAR 1").x == 4.0
+
+    def test_another_default_of_the_group_is_no_conflict(self, hand):
+        """The lamps that follow it get it written into them with a save."""
+        hand.wheel(3, -2)
+        hand.drag((3, -2), (2, -2))
+        hand.config.groups["Heads"].default_yaw = 15.0
+        hand.tab.update_from_config()
+        hand.window._write_tabs_to_config()
+        hand.key("undo")
+        hand.key("undo")
+        head = hand.lamp("MH 2")
+        assert (head.x, head.z_uses_group_default) == (3.0, True)
+        hand.window._write_tabs_to_config()
+        assert head.yaw == 15.0
+
+    def test_another_project_starts_empty(self, hand, tmp_path):
+        hand.drag((-3, -1), (-2, 0))
+        path = str(tmp_path / "other.lms")
+        rig().save(path)
+        hand.window._pending_config_path = path
+        hand.window._do_load_configuration()
+        assert hand.undo_list.count() == 0
+        assert not hand.window.undo_action.isEnabled()
+        hand.drag((-3, -1), (-2, 0))
+        assert hand.undo_list.count() == 1
+        hand.key("undo")
+        assert hand.window.config.fixtures[0].x == -3.0
+
+    @pytest.mark.parametrize("changes", [True, False])
+    def test_the_preflight_ends_the_list_if_it_changed_the_rig(
+            self, hand, monkeypatch, changes):
+        def run(dialog):
+            if changes:
+                dialog.config.fixtures[0].x = 3.0
+            return 0
+        monkeypatch.setattr(
+            "gui.dialogs.preflight_dialog.PreflightDialog.exec", run)
+        hand.drag((-3, -1), (-2, 0))
+        hand.window.open_venue_preflight()
+        assert hand.undo_list.count() == (0 if changes else 1)
+        said = hand.window.statusBar().currentMessage()
+        assert ("list is empty" in said) == changes
+
+
+class TestTheOtherTabs:
+    def test_the_fixtures_tab_shares_the_list(self, hand):
+        hand.drag((-3, -1), (-2, 0))
+        goto_tab(hand.window, TAB_FIXTURES)
+        assert hand.window.undo_action.text() == "Undo Move PAR 1"
+        assert hand.key("undo") == "Undone: Move PAR 1"
+        assert hand.lamp("PAR 1").x == -3.0
+
+    @pytest.mark.parametrize("key, more", [
+        (Qt.Key.Key_Y, NO_KEY), (Qt.Key.Key_Z, SHIFT)])
+    def test_both_keys_redo(self, hand, key, more):
+        """Whichever of them the desktop has as its own."""
+        hand.drag((-3, -1), (-2, 0))
+        hand.key("undo")
+        QTest.keyClick(hand.window, key,
+                       Qt.KeyboardModifier.ControlModifier | more)
+        assert hand.undo_list.index() == 1
+
+    def test_elsewhere_nothing_happens(self, hand):
+        hand.drag((-3, -1), (-2, 0))
+        goto_tab(hand.window, TAB_STRUCTURE)
+        assert hand.window.undo_action.text() == "Undo"
+        assert "Nothing was changed" in hand.key("undo")
+        assert hand.undo_list.index() == 1
+
+    def test_the_timeline_keeps_its_own(self, hand):
+        window = hand.window
+        goto_tab(window, TAB_SHOWS)
+        window.shows_tab._load_show("One")
+        window.shows_tab.add_lane_btn.click()
+        assert (window.undo_stack.count(), hand.undo_list.count()) == (1, 0)
+        goto_tab(window, TAB_STAGE)
+        assert not window.undo_action.isEnabled()
+        hand.view.fit_to_stage()
+        hand.drag((-3, -1), (-2, 0))
+        hand.key("undo")
+        assert window.undo_stack.index() == 1
+        goto_tab(window, TAB_SHOWS)
+        assert window.undo_action.text() == "Undo Add Lane"
+        window.undo_action.trigger()
+        assert (window.undo_stack.index(), hand.undo_list.index()) == (0, 0)
+        assert window.redo_action.text() == "Redo Add Lane"
+
+    def test_a_field_takes_its_own_text_back_first(self, hand):
+        hand.drag((-3, -1), (-2, 0))
+        field = hand.panel("PAR 2").z_spin.lineEdit()
+        hand.window.activateWindow()
+        field.setFocus()
+        QApplication.processEvents()
+        field.selectAll()
+        QTest.keyClicks(field, "7")
+        QTest.keyClick(field, Qt.Key.Key_Z,
+                       Qt.KeyboardModifier.ControlModifier)
+        assert hand.lamp("PAR 1").x == -2.0
+
+
+# -- marks -------------------------------------------------------------------
+
+def targets(config):
+    return [m.target_spot_name for song in config.songs.values()
+            for lane in song.timeline_data.lanes
+            for block in lane.light_blocks for m in block.movement_blocks]
+
+
+class TestMarks:
+    def test_a_name_reaches_what_is_outside_the_project(self, hand):
+        """The history of the timeline, the clipboard, the Live tab."""
+        from timeline_ui.effect_clipboard import copy_effect, paste_effect
+        from timeline_ui.undo_commands import DeleteBlockCommand
+        from utils.position_presets import mark_id
+        window = hand.window
+        goto_tab(window, TAB_SHOWS)
+        window.shows_tab._load_show("One")
+        widget = window.shows_tab.lane_widgets[0]
+        first = widget.lane.light_blocks[0]
+        copy_effect(first)
+        window.undo_stack.push(DeleteBlockCommand(widget, first))
+        state = window.live_tab.state
+        state.set_selection(["Heads"])
+        state.positions = {"Heads": mark_id("Singer")}
+        state.position_labels = {mark_id("Singer"): "Singer"}
+        goto_tab(window, TAB_STAGE)
+        rename_a_mark(hand)
+
+        def named():
+            return (first.movement_blocks[0].target_spot_name,
+                    paste_effect(0.0).movement_blocks[0].target_spot_name,
+                    state.positions, state.position_labels,
+                    "Singer" in targets(hand.config))
+        new = ("Star", "Star", {"Heads": mark_id("Star")},
+               {mark_id("Star"): "Star"}, False)
+        old = ("Singer", "Singer", {"Heads": mark_id("Singer")},
+               {mark_id("Singer"): "Singer"}, True)
+        assert named() == new
+        hand.key("undo")
+        assert named() == old
+        hand.key("redo")
+        assert named() == new
+        hand.key("undo")
+        window.undo_stack.undo()
+        assert first in widget.lane.light_blocks
+        assert first.movement_blocks[0].target_spot_name == "Singer"
+
+    def test_asks_before_an_aimed_at_mark_goes(self, hand, yes, monkeypatch):
+        delete_a_mark_in_the_list(hand)
+        assert yes == ["Delete Mark?"]
+        hand.key("undo")
+        monkeypatch.setattr(QMessageBox, "question", staticmethod(
+            lambda *a, **k: QMessageBox.StandardButton.No))
+        hand.key("redo")
+        assert "Singer" in hand.config.spots
+        assert hand.undo_list.index() == 0
+        monkeypatch.setattr(QMessageBox, "question", staticmethod(
+            lambda *a, **k: QMessageBox.StandardButton.Yes))
+        hand.key("redo")
+        assert "Singer" not in hand.config.spots
+
+
+# -- what is shown afterwards ------------------------------------------------
+
+class TestAfterwards:
+    def selected(self, hand):
+        return {thing.name if hasattr(thing, "name") else thing.label
+                for thing in hand.view.selected_models()}
+
+    def test_the_lamps_concerned_are_selected(self, hand):
+        hand.select("PAR 1", "MH 2")
+        hand.wheel(0, -2.8)
+        hand.select("PAR 3")
+        hand.key("undo")
+        assert self.selected(hand) == {"PAR 1", "MH 2"}
+        hand.select("PAR 3")
+        hand.key("redo")
+        assert self.selected(hand) == {"PAR 1", "MH 2"}
+        shows_the_project(hand)
+
+    @pytest.mark.parametrize("why", ["hidden", "locked"])
+    def test_unless_they_cannot_be(self, hand, why):
+        hand.drag((-3, -1), (-2, -1))
+        hand.select("PAR 3")
+        if why == "hidden":
+            hand.config.groups["Pars"].fixtures[0].layer = "Empty"
+            hand.tab.update_from_config()
+            hand.tab._set_layer_visible("Empty", False)
+        else:
+            hand.tab._set_active_layer("Ground")
+        hand.select("PAR 3")
+        hand.key("undo")
+        assert hand.lamp("PAR 1").x == -3.0
+        assert self.selected(hand) == {"PAR 3"}
+
+    def test_visibility_is_left_alone(self, hand):
+        edit_a_layer(hand)
+        hand.tab._set_layer_visible("Sky", False)
+        hand.key("undo")
+        assert not hand.config.get_stage_layer("Truss 1").visible
+
+    def test_the_active_layer_keeps_its_name(self, hand):
+        hand.tab._set_active_layer("Truss 1")
+        edit_a_layer(hand)
+        assert hand.view.active_layer == "Sky"
+        hand.key("undo")
+        assert hand.view.active_layer == "Truss 1"
+        hand.key("redo")
+        assert hand.view.active_layer == "Sky"
+
+    def test_the_active_layer_can_go(self, hand):
+        add_a_layer(hand)
+        hand.tab._set_active_layer("Balcony")
+        hand.key("undo")
+        assert hand.view.active_layer is None
+        assert not hand.item("PAR 1").ghosted
+
+    def test_the_view_stays_where_it_is(self, hand):
+        hand.drag((-3, -1), (-2, -1))
+        hand.view.scale(1.7, 1.7)
+        hand.view.centerOn(100, 100)
+        view = hand.view
+        before = (view.transform(), view.mapToScene(50, 50))
+        hand.key("undo")
+        assert (view.transform(), view.mapToScene(50, 50)) == before
+
+    def test_the_3d_views_and_the_fixtures_table_follow(
+            self, hand, monkeypatch):
+        window = hand.window
+        hand.drag((-3, -1), (-2, -1))
+        seen = []
+        for tab in (window.stage_tab, window.shows_tab, window.auto_tab):
+            monkeypatch.setattr(
+                tab.embedded_visualizer, "set_config",
+                lambda config, *a, **k: seen.append(config.fixtures[0].x))
+        hand.key("undo")
+        assert seen and set(seen) == {-3.0}
+
+    def test_the_running_output_follows(self, hand, monkeypatch):
+        """A shape that runs at a mark, on the Live tab."""
+        from tests.e2e.test_output_follows_rig import Wire, settle
+        wire = Wire()
+        monkeypatch.setattr("utils.artnet.arbiter.ArtNetSender", wire.sender)
+        window = hand.window
+        window._toggle_artnet()
+        try:
+            window.live_tab.on_tab_activated()
+            state = window.live_tab.state
+            state.set_selection(["Heads"])
+            state.stage_shape("circle")
+            state.stage_position("mark:Singer")
+            assert settle(wire)
+
+            def anchor():
+                engine = window._live_engine
+                slot = engine._slots["movement:Heads"]
+                return {plane.point[0] for plane
+                        in slot.manager._stage_planes.values()}
+            goto_tab(window, TAB_STAGE)
+            before = anchor()
+            hand.drag((0, 0), (3, 0))
+            window._sync_live_shapes()
+            assert anchor() != before
+            hand.key("undo")
+            assert anchor() == before
+        finally:
+            window._output_arbiter.shutdown()
+
+    def test_the_autosave_writes_what_was_taken_back(self, hand, tmp_path):
+        hand.drag((-3, -1), (-2, -1))
+        hand.key("undo")
+        hand.key("redo")
+        window = hand.window
+        path = str(tmp_path / "backup.lms")
+        window._autosave_write_async(path)
+        window._autosave_worker.wait()
+        assert Configuration.load(path).fixtures[0].x == -2.0

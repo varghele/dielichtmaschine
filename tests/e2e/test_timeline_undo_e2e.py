@@ -235,10 +235,12 @@ class TestLockedSong:
 
 class TestOnlyOnTheTimeline:
     """Finding 11 of docs/stage-setup-plan.md: Ctrl+Z on another tab took
-    back a timeline edit that nobody saw. Now it says that it did nothing."""
+    back a timeline edit that nobody saw. Now it says that it did nothing.
+    (The Stage and Fixtures tabs have a list of their own:
+    test_stage_undo.py.)"""
 
     @pytest.mark.parametrize("how", ["menu", "key"])
-    @pytest.mark.parametrize("place", ["stage", "home"])
+    @pytest.mark.parametrize("place", ["structure", "home"])
     def test_undo_and_redo_elsewhere(self, songs, tab, how,  # noqa: F811
                                      place):
         def step(name):
@@ -253,8 +255,8 @@ class TestOnlyOnTheTimeline:
         tab.add_lane_btn.click()
         assert step("undo") == ""
         count, index = len(tab.lane_widgets), songs.undo_stack.index()
-        if place == "stage":
-            goto_tab(songs, TAB_STAGE)
+        if place == "structure":
+            goto_tab(songs, TAB_STRUCTURE)
         else:
             songs.show_home()
         for name in ("undo", "redo"):
@@ -273,7 +275,7 @@ class TestOnlyOnTheTimeline:
     def test_the_key_answers_with_an_empty_history(
             self, songs, tab):  # noqa: F811
         assert not songs.undo_action.isEnabled()
-        goto_tab(songs, TAB_STAGE)
+        goto_tab(songs, TAB_STRUCTURE)
         TestLockedSong._press(songs, "undo")
         assert "Timeline tab" in songs.statusBar().currentMessage()
         goto_tab(songs, TAB_SHOWS)

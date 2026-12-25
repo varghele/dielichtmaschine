@@ -1,5 +1,5 @@
 from PyQt6.QtWidgets import QApplication, QGraphicsItem
-from PyQt6.QtCore import QCoreApplication, Qt, QRectF, QPointF
+from PyQt6.QtCore import QCoreApplication, QEvent, Qt, QRectF, QPointF
 from PyQt6.QtGui import (
     QPen, QBrush, QColor, QPainter, QPainterPath, QFontMetrics, QTransform)
 from math import atan2, cos, degrees, radians, sin
@@ -57,12 +57,29 @@ class _Draggable:
     _grab = QPointF()   # from the mouse to the centre, at the press
     _dragging = False   # the drag distance is passed
     _moved = False      # and the item has left its place since the press
+    _step = None        # (undo list, its open step) while the button is held
 
     def mousePressEvent(self, event):
         super().mousePressEvent(event)
         if event.button() == Qt.MouseButton.LeftButton:
             self._grab = self.pos() - event.scenePos()
             self._dragging = self._moved = False
+            if event.isAccepted():      # a locked item does not hold it
+                view = self.scene().views()[0]
+                things = [view.model_of(self)]
+                things += [thing for thing in view.selected_models()
+                           if thing is not things[0]]
+                self._step = (view.rig_undo,
+                              view.rig_undo.begin("move", things))
+
+    def sceneEvent(self, event):
+        """The mouse lets go of the item, after the release and also when
+        the item is taken away under it: the drag is one step."""
+        if event.type() == QEvent.Type.UngrabMouse and self._step is not None:
+            (undo, step), self._step = self._step, None
+            if step is not None:
+                undo.end(step)
+        return super().sceneEvent(event)
 
     def _is_drag(self, event) -> bool:
         if not self._dragging:
@@ -341,19 +358,19 @@ class FixtureItem(_Draggable, QGraphicsItem):
             delta = delta / 120.0
 
             z_step = 0.1
-            if delta > 0:
-                self.z_height = max(0, self.z_height + z_step)
-            else:
-                self.z_height = max(0, self.z_height - z_step)
-
-            # Mark that user has set a custom Z value (don't use group default anymore)
-            self.z_uses_group_default = False
-
-            self.update()
-
-            # Auto-save to config after z-height change
             view = self.scene().views()[0]
-            if hasattr(view, 'save_positions_to_config'):
+            with view.height_step([self]):
+                if delta > 0:
+                    self.z_height = max(0, self.z_height + z_step)
+                else:
+                    self.z_height = max(0, self.z_height - z_step)
+
+                # Mark that user has set a custom Z value (don't use group default anymore)
+                self.z_uses_group_default = False
+
+                self.update()
+
+                # Auto-save to config after z-height change
                 view.save_positions_to_config()
 
             event.accept()
@@ -566,17 +583,16 @@ class SpotItem(_Draggable, QGraphicsItem):
 
             delta = delta / 120.0
             z_step = 0.1
-
-            if delta > 0:
-                self.z_height = self.z_height + z_step
-            else:
-                self.z_height = self.z_height - z_step
-
-            self.update()
-
-            # Auto-save to config after z-height change
             view = self.scene().views()[0]
-            if hasattr(view, 'save_positions_to_config'):
+            with view.height_step([self]):
+                if delta > 0:
+                    self.z_height = self.z_height + z_step
+                else:
+                    self.z_height = self.z_height - z_step
+
+                self.update()
+
+                # Auto-save to config after z-height change
                 view.save_positions_to_config()
 
             event.accept()
@@ -875,8 +891,5 @@ class StageElementItem(_Draggable, QGraphicsItem):
             event.accept()
             return
         self.update()
-        if hasattr(view, "save_positions_to_config"):
-            view.save_positions_to_config()
-        if hasattr(view, "apply_layer_visibility"):
-            view.apply_layer_visibility()
+        view.apply_layer_visibility()
         event.accept()

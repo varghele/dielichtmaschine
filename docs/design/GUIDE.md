@@ -204,8 +204,11 @@ Check: `test_timeline_looks.py`, `test_content_looks.py`.
 | On or off of the engine | `status` or `state` property on the label, never a colour in code | `test_theme_lint.py` |
 
 A control that has nothing to act on is disabled, not silent. Undo and Redo
-stay on away from the Timeline tab, so that the key can say why nothing
-happens (`test_timeline_undo_e2e.py`). Only on the morph screen they are off:
+act on the shown tab: the Timeline has a list, Stage and Fixtures share one.
+They name the step ("Undo Move PAR 1"), and after a step of the rig the status
+bar names it too, because the tab may not show it (`test_stage_undo.py`). On
+the other tabs they stay on, so that the key can say why nothing happens
+(`test_timeline_undo_e2e.py`). Only on the morph screen they are off:
 it has its own Undo on the same key (`test_morph_screen_shell.py`).
 Set a property on a widget that is already visible, and it needs
 `style().unpolish(w); style().polish(w)`.

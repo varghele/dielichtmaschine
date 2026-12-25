@@ -102,5 +102,18 @@ def test_a_truss_with_lamps_asks_before_it_goes(result):
     assert result["after the truss"] == [-1.06, 2.56, 4.0, "Truss 1", False]
 
 
-def test_undo_says_that_it_works_on_the_timeline_only(result):
-    assert "Timeline tab" in result["ctrl+z"]
+def test_the_keys_undo_and_redo_the_last_step(result):
+    said, rotation, lamp = result["ctrl+z"]
+    assert (said, rotation) == ("Undone: Turn Truss 1", 0)
+    assert lamp == [-2.5, 1.5, 4.0, "Truss 1", True]
+    said, rotation, lamp = result["ctrl+y"]
+    assert (said, rotation) == ("Redone: Turn Truss 1", 45)
+    assert lamp == result["turned along"][:5]
+
+
+def test_everything_can_be_taken_back(result):
+    """Down to the project as it was opened, and forward again."""
+    lamps, elements, dirty = result["all taken back"]
+    assert lamps == [[n - 3.5, -2.0, 0.5, "", False] for n in range(8)]
+    assert (elements, dirty) == (0, False)
+    assert result["all done again"] == result["after the truss"]

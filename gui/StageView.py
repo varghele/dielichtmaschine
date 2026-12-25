@@ -5,6 +5,7 @@ from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
 from gui.group_palette import NO_GROUP_COLOR
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
+from gui.stage_undo import MarkName, RigUndo
 from gui.theme_tokens import PAINTED
 from config.models import Spot, primary_group, primary_group_name
 from utils.orientation import turn_orientation
@@ -93,6 +94,7 @@ class StageView(QtWidgets.QGraphicsView):
         self._fixture_text_color = QColor(_FALLBACK_FIXTURE_TEXT)
 
         self.config = None  # Store configuration
+        self.share_rig_undo(RigUndo(parent=self))
         self.scene = QtWidgets.QGraphicsScene(self)
         self.setScene(self.scene)
         self.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
@@ -228,8 +230,15 @@ class StageView(QtWidgets.QGraphicsView):
         for item in self.scene.items():
             item.update()
 
+    def share_rig_undo(self, rig_undo) -> None:
+        """The undo list the actions on the plan go to."""
+        self.rig_undo = rig_undo
+        rig_undo.may_delete_marks = self._may_delete_marks
+        rig_undo.stepping.connect(self._outlines_will_change)
+
     def set_config(self, config):
         """Update the configuration and refresh the view"""
+        self.rig_undo.follow(config)
         if config is not self.config:
             # A different project: the active-layer editing mode belongs
             # to the previous config's layer set.
@@ -390,18 +399,26 @@ class StageView(QtWidgets.QGraphicsView):
                 except ValueError:
                     pass
 
+    def _place_of(self, item, thing) -> dict:
+        """Where an item stands, in metres. One that was not moved has the
+        place of its model to the last digit, not what is left of it after
+        the way through the pixels."""
+        pos = item.pos()
+        if (pos.x(), pos.y()) == self.meters_to_pixels(thing.x, thing.y):
+            return {}
+        x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
+        return {"x": x_m, "y": y_m}
+
     def save_positions_to_config(self):
         """Save current fixture positions and spot positions back to configuration"""
         # Save fixture positions
         for fixture_item in self.fixtures.values():
             config_fixture = fixture_item.fixture
             if config_fixture:
-                # Convert position from pixels to center-based meters
-                pos = fixture_item.pos()
-                x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
-
                 _write_changed(
-                    config_fixture, x=x_m, y=y_m, z=fixture_item.z_height,
+                    config_fixture,
+                    **self._place_of(fixture_item, config_fixture),
+                    z=fixture_item.z_height,
                     yaw=fixture_item.rotation_angle,  # Use yaw for 2D rotation
                     mounting=fixture_item.mounting,
                     pitch=fixture_item.pitch,
@@ -414,17 +431,14 @@ class StageView(QtWidgets.QGraphicsView):
         # Save spot positions
         for spot_name, spot_item in self.spots.items():
             if spot_name in self.config.spots:
-                pos = spot_item.pos()
-                x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
-                _write_changed(self.config.spots[spot_name],
-                               x=x_m, y=y_m, z=spot_item.z_height)
+                spot = self.config.spots[spot_name]
+                _write_changed(spot, **self._place_of(spot_item, spot),
+                               z=spot_item.z_height)
 
         # Save stage element positions (items hold their model directly;
         # rotation/label/layer are written by the item's own actions)
         for item in self.stage_element_items:
-            pos = item.pos()
-            x_m, y_m = self.pixels_to_meters(pos.x(), pos.y())
-            _write_changed(item.element, x=x_m, y=y_m)
+            _write_changed(item.element, **self._place_of(item, item.element))
 
         # Emit signal to notify listeners (e.g., for TCP visualizer updates)
         self.fixtures_changed.emit()
@@ -491,8 +505,14 @@ class StageView(QtWidgets.QGraphicsView):
         Any other element joins the layer currently being edited (if
         any), so a placed element is never born ghosted.
         """
-        from config.models import StageLayer
         element = make_element(kind, x=float(x_m), y=float(y_m))
+        with self.rig_undo.step("add", [element]):
+            self._place_element(element)
+        return element
+
+    def _place_element(self, element):
+        from config.models import StageLayer
+        kind = element.kind
         if not hasattr(self.config, 'stage_elements') or self.config.stage_elements is None:
             self.config.stage_elements = []
 
@@ -518,7 +538,6 @@ class StageView(QtWidgets.QGraphicsView):
         self.apply_layer_visibility()
         self.stage_element_added.emit(element)
         self.fixtures_changed.emit()
-        return element
 
     # ── Palette drag-and-drop ─────────────────────────────────────────
 
@@ -580,6 +599,10 @@ class StageView(QtWidgets.QGraphicsView):
         Removing a truss undocks its fixtures (they keep their layer,
         position and Z). Its own layer, the one of its name, goes with it
         unless something else is on it."""
+        with self.rig_undo.step("delete", [item.element]):
+            self._take_element_away(item)
+
+    def _take_element_away(self, item):
         element = item.element
         if element.element_id:
             for fixture in getattr(self.config, 'fixtures', []) or []:
@@ -631,9 +654,15 @@ class StageView(QtWidgets.QGraphicsView):
                         "A layer named '{0}' already exists. The truss and "
                         "its layer keep their name.").format(label))
                 return
-            self.rename_layer(element.layer, label)
-            self.layers_changed.emit()
-        item.set_geometry(label=label)
+            renames_layer = True
+        else:
+            renames_layer = False
+        with self.rig_undo.step("rename", [element]):
+            if renames_layer:
+                self.rename_layer(element.layer, label)
+                self.layers_changed.emit()
+            item.set_geometry(label=label)
+            self.save_positions_to_config()
         item.update()
 
     def rename_layer(self, old_name, new_name):
@@ -656,10 +685,12 @@ class StageView(QtWidgets.QGraphicsView):
     def set_element_layer(self, item, layer_name):
         """Put an element on a layer ("" = none); the lamps that hang on
         a truss go along. The heights stay."""
-        item.element.layer = layer_name
-        for fixture_item in self._docked_items(item.element):
-            fixture_item.layer = layer_name
-            fixture_item.update()
+        with self.rig_undo.step("layer", [item.element]):
+            item.element.layer = layer_name
+            for fixture_item in self._docked_items(item.element):
+                fixture_item.layer = layer_name
+                fixture_item.update()
+            self.save_positions_to_config()
 
     # ── Truss docking ─────────────────────────────────────────────────
 
@@ -761,6 +792,11 @@ class StageView(QtWidgets.QGraphicsView):
     def turn_stage_element(self, item, degrees):
         """Turn an element clockwise about its centre. The lamps that hang
         on it keep their places on it and turn along."""
+        with self.rig_undo.step("turn", [item.element]):
+            self._turn_with_lamps(item, degrees)
+            self.save_positions_to_config()
+
+    def _turn_with_lamps(self, item, degrees):
         element = item.element
         item.set_geometry(rotation=(element.rotation + degrees) % 360)
         turn, centre = QtGui.QTransform().rotate(degrees), item.pos()
@@ -776,6 +812,11 @@ class StageView(QtWidgets.QGraphicsView):
         """Resize an element. Lamps that would hang beyond an end of the
         shorter truss move to that end, and the app says how many. All
         others stay where they are."""
+        with self.rig_undo.step("resize", [item.element]):
+            self._resize_with_lamps(item, width_m, depth_m)
+            self.save_positions_to_config()
+
+    def _resize_with_lamps(self, item, width_m, depth_m):
         element = item.element
         before = element.width, element.depth
         item.set_size(width_m, depth_m)
@@ -807,6 +848,10 @@ class StageView(QtWidgets.QGraphicsView):
         """Change a truss's hang height; the lamps that hang on it go
         along. Its layer keeps showing the height as long as it was the
         same and no other truss is on it."""
+        with self.rig_undo.step("height", [element]):
+            self._raise_truss(element, z_m)
+
+    def _raise_truss(self, element, z_m):
         layer = self.config.get_stage_layer(element.layer)
         if (layer is not None and layer.z_height == element.z_height
                 and not any(other is not element and is_truss(other.kind)
@@ -830,8 +875,13 @@ class StageView(QtWidgets.QGraphicsView):
         layer than its truss no longer hangs on that truss; one that gets
         the layer of its truss keeps hanging, at the height of the truss.
         """
+        selected = self.get_selected_fixtures()
+        with self.rig_undo.step("layer", [i.fixture for i in selected]):
+            self._assign_to_layer(selected, layer_name)
+
+    def _assign_to_layer(self, fixture_items, layer_name):
         layer = self.config.get_stage_layer(layer_name) if (self.config and layer_name) else None
-        for fixture_item in self.get_selected_fixtures():
+        for fixture_item in fixture_items:
             fixture_item.layer = layer_name if layer is not None else ""
             truss = self.get_stage_element(fixture_item.docked_to)
             if truss is None or truss.layer != fixture_item.layer:
@@ -888,17 +938,14 @@ class StageView(QtWidgets.QGraphicsView):
 
         # Add to configuration with center-based coordinates
         if self.config:
-            self.config.spots[spot_name] = Spot(
-                name=spot_name,
-                x=x_m,
-                y=y_m,
-                z=z_m
-            )
+            mark = Spot(name=spot_name, x=x_m, y=y_m, z=z_m)
+            with self.rig_undo.step("add", [mark]):
+                self.config.spots[spot_name] = mark
         self.spots_changed.emit()
         return spot
 
-    def delete_spots(self, names) -> None:
-        """The user deletes marks; asks first when a song aims at one."""
+    def _may_delete_marks(self, names) -> bool:
+        """Asks when a song aims at one of the marks."""
         aiming = sum(map(self.config.blocks_aiming_at_spot, names)) \
             if self.config else 0
         if aiming:
@@ -914,9 +961,18 @@ class StageView(QtWidgets.QGraphicsView):
                             aiming, ", ".join(names)),
                     yes | QtWidgets.QMessageBox.StandardButton.No,
                     QtWidgets.QMessageBox.StandardButton.No) != yes:
-                return
-        for name in names:
-            self.remove_spot(name)
+                return False
+        return True
+
+    def delete_spots(self, names) -> None:
+        """The user deletes marks."""
+        if not self._may_delete_marks(names):
+            return
+        with self.rig_undo.step("delete", [
+                self.config.spots[name] for name in names
+                if name in self.config.spots] if self.config else ()):
+            for name in names:
+                self.remove_spot(name)
 
     def remove_spot(self, name: str) -> bool:
         """Remove a single mark by name (scene, model and config)."""
@@ -938,6 +994,17 @@ class StageView(QtWidgets.QGraphicsView):
             return True
         if new_name in self.spots:
             return False  # would collide with another mark
+        known = self.config and old_name in getattr(self.config, "spots", {})
+        with self.rig_undo.step(
+                "rename", [self.config.spots[old_name]] if known else ()
+                ) as step:
+            if known and step is not None:
+                step.parts.append(MarkName(
+                    self.config, old_name, new_name, self.spot_renamed.emit))
+            self._rename_mark(old_name, new_name)
+        return True
+
+    def _rename_mark(self, old_name, new_name):
         spot = self.spots.pop(old_name)
         spot.prepareGeometryChange()  # boundingRect depends on the label
         spot.name = new_name
@@ -947,7 +1014,6 @@ class StageView(QtWidgets.QGraphicsView):
             self.config.rename_spot(old_name, new_name)
         self.spot_renamed.emit(old_name, new_name)
         self.spots_changed.emit()
-        return True
 
     def updateStage(self, width_m=None, depth_m=None):
         """Update stage dimensions"""
@@ -1419,17 +1485,18 @@ class StageView(QtWidgets.QGraphicsView):
             delta = event.angleDelta().y() / 120.0
             z_step = 0.1
 
-            for fixture_item in selected_fixtures:
-                if delta > 0:
-                    fixture_item.z_height = max(0, fixture_item.z_height + z_step)
-                else:
-                    fixture_item.z_height = max(0, fixture_item.z_height - z_step)
-                # Mark that user has set a custom Z value
-                fixture_item.z_uses_group_default = False
-                fixture_item.update()
+            with self.height_step(selected_fixtures):
+                for fixture_item in selected_fixtures:
+                    if delta > 0:
+                        fixture_item.z_height = max(0, fixture_item.z_height + z_step)
+                    else:
+                        fixture_item.z_height = max(0, fixture_item.z_height - z_step)
+                    # Mark that user has set a custom Z value
+                    fixture_item.z_uses_group_default = False
+                    fixture_item.update()
 
-            # Save changes
-            self.save_positions_to_config()
+                # Save changes
+                self.save_positions_to_config()
             event.accept()
             return
 
@@ -1462,6 +1529,56 @@ class StageView(QtWidgets.QGraphicsView):
             self._zoom = new_zoom
         event.accept()
 
+    # ── Undo ──────────────────────────────────────────────────────────
+
+    def height_step(self, items):
+        """The step of a wheel that sets the height of items: one for the
+        whole run of the wheel."""
+        things = [self.model_of(item) for item in items]
+        return self.rig_undo.step(
+            "height", things, run=("wheel", *map(id, things)))
+
+    def model_of(self, item):
+        """What an item on the plan shows: a lamp, mark or element."""
+        if isinstance(item, FixtureItem):
+            return item.fixture
+        if isinstance(item, SpotItem):
+            return self.config.spots.get(item.name) if self.config else None
+        return getattr(item, "element", None)
+
+    def _outlines_will_change(self) -> None:
+        """An undo writes to the elements their items read the outline
+        from (docs/qt-gotchas.md #10)."""
+        for item in self.stage_element_items:
+            item.prepareGeometryChange()
+
+    def selected_models(self) -> list:
+        return [self.model_of(item) for item in self.scene.selectedItems()]
+
+    def select_models(self, things) -> bool:
+        """Select what shows these lamps, marks and elements, as far as it
+        can be selected. Nothing changes when none of it can."""
+        wanted = set(map(id, things))
+        items = [item for item in (*self.fixtures.values(),
+                                   *self.spots.values(),
+                                   *self.stage_element_items)
+                 if id(self.model_of(item)) in wanted and item.isVisible()
+                 and not getattr(item, "ghosted", False)]
+        if not items:
+            return False
+        self.scene.blockSignals(True)       # once, not for each of 480
+        self.scene.clearSelection()
+        for item in items:
+            item.setSelected(True)
+        self.scene.blockSignals(False)
+        self.scene.selectionChanged.emit()
+        self.viewport().update()
+        return True
+
+    def mouse_is_dragging(self) -> bool:
+        """A rubber band or the plan itself."""
+        return self._is_rubber_band_selecting or self._panning
+
     # ── Zoom / pan input ──────────────────────────────────────────────
 
     def keyPressEvent(self, event):
@@ -1477,7 +1594,7 @@ class StageView(QtWidgets.QGraphicsView):
         # held keyboard focus - so selecting a mark on the plan (where
         # you placed it, and where you are looking) and pressing Delete
         # did nothing at all (reported 2026-08-09). Fixtures are
-        # deliberately NOT deleted here: there is no undo on this tab.
+        # deliberately NOT deleted here: that is done on the Fixtures tab.
         if event.key() in (QtCore.Qt.Key.Key_Delete,
                            QtCore.Qt.Key.Key_Backspace):
             names = [name for name, item in self.spots.items()

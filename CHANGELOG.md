@@ -27,6 +27,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the mouse. Faders without a motor take over once they pass the level, so
   the light never jumps. Boards are found when plugged in, also in the middle
   of a show, and several work at once.
+- **Undo and redo on the Stage tab.** Moving, turning, hanging and unhooking
+  lamps, heights, orientation, layers, trusses and other elements, marks, the
+  stage size and the grid size: one step per drag, menu entry, dialog or typed
+  number, named in the Edit menu. Ctrl+Z acts on the tab that is shown, so
+  the timeline keeps its own list. What was changed on the Fixtures tab in
+  between stays. Redo is on Ctrl+Y and on Ctrl+Shift+Z.
 - **A group can be a matrix.** Right-click a group on the Fixtures tab >
   Matrix grid...: the group as one surface seen from the audience, with every
   pixel of bars, strips and panels. Rows and columns come from the stage plan,
@@ -417,6 +423,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **Lamps that were not moved keep their exact place.** Every change on the
+  Stage tab wrote all places back through the pixels of the plan, which
+  changed the last digits and marked the project as edited.
 - **Saving no longer overwrites changes made elsewhere.** If another window, a
   sync folder or a script changed the project file since it was opened, the app
   asks: Save As, Overwrite or Cancel. Before, the other change was lost without

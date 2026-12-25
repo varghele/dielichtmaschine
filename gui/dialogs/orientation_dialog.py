@@ -86,6 +86,7 @@ class OrientationPreviewWidget(QOpenGLWidget):
 
         # Ring dragging state
         self.dragging_ring = None  # 'yaw', 'pitch', 'roll', or None
+        self.grabs = 0  # how often a ring was grabbed
         self.drag_start_angle = 0.0
 
         # Render resources (all VAOs initialized to None)
@@ -1854,6 +1855,7 @@ class OrientationPreviewWidget(QOpenGLWidget):
             ring = self._get_ring_at_position(event.position())
             if ring:
                 self.dragging_ring = ring
+                self.grabs += 1
                 self.drag_start_angle = getattr(self, ring, 0.0)
                 self.setCursor(Qt.CursorShape.ClosedHandCursor)
             else:
@@ -2026,6 +2028,10 @@ class OrientationPanel(QWidget):
         self.fixtures = fixtures
         self.config = config
         self._changed_fields: set = set()
+        # What the values come from while one follows the other: the name
+        # of a field, or a number for each time a ring is grabbed.
+        self.edit_run = None
+        self._pressed_90 = False
 
         self._setup_ui()
         self._connect_signals()
@@ -2387,13 +2393,14 @@ class OrientationPanel(QWidget):
 
     def _connect_signals(self):
         """Connect UI signals."""
-        self.yaw_spin.valueChanged.connect(self._on_values_changed)
-        self.pitch_spin.valueChanged.connect(self._on_values_changed)
-        self.roll_spin.valueChanged.connect(self._on_values_changed)
+        for name, spin in (("yaw", self.yaw_spin), ("pitch", self.pitch_spin),
+                           ("roll", self.roll_spin)):
+            spin.valueChanged.connect(
+                lambda _v, name=name: self._on_field_changed(name))
         # Z-height edits don't reshape the gimbal, but inline embedders need
         # to know when the value changed so they can write it back.
         self.z_spin.valueChanged.connect(
-            lambda _v: self._mark_changed("z_height"))
+            lambda _v: self._on_field_changed("z_height"))
 
         # Ticking "apply to group default" must take effect immediately in
         # the inline (Stage tab) path, which acts on values_changed. Without
@@ -2435,7 +2442,11 @@ class OrientationPanel(QWidget):
         matched_preset = self._find_matching_preset(yaw, pitch, roll)
         self._update_preset_selection(matched_preset)
 
-        self._mark_changed("orientation")
+        self.edit_run = ("ring", getattr(self.preview_widget, "grabs", 0))
+        try:
+            self._mark_changed("orientation")
+        finally:
+            self.edit_run = None
 
     def _values_of(self, fixture) -> tuple:
         """Yaw, pitch, roll and height of a fixture as the panel shows
@@ -2539,6 +2550,21 @@ class OrientationPanel(QWidget):
         for pid, btn in self.preset_buttons.items():
             btn.setChecked(pid == preset_id)
 
+    def ring_is_dragged(self) -> bool:
+        return bool(getattr(self.preview_widget, "dragging_ring", None))
+
+    def _on_field_changed(self, name: str) -> None:
+        """A number was typed or stepped. The +90 buttons come here too,
+        but each press of them stands for itself."""
+        self.edit_run = None if self._pressed_90 else name
+        try:
+            if name == "z_height":
+                self._mark_changed(name)
+            else:
+                self._on_values_changed()
+        finally:
+            self.edit_run = None
+
     def _on_values_changed(self):
         """Handle spin box value changes."""
         yaw = self.yaw_spin.value()
@@ -2571,6 +2597,13 @@ class OrientationPanel(QWidget):
 
     def _rotate_by_90(self, axis: str):
         """Rotate the specified axis by +90 degrees, wrapping to stay in valid range."""
+        self._pressed_90 = True
+        try:
+            self._turn_90(axis)
+        finally:
+            self._pressed_90 = False
+
+    def _turn_90(self, axis: str):
         if axis == 'yaw':
             new_value = self.yaw_spin.value() + 90
             # Wrap to -180 to 180 range

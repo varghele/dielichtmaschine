@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 
 LEFT, RIGHT = 1, 3
-ALT, CONTROL, Z = 0xffe9, 0xffe3, 0x7a      # key symbols of X11
+ALT, CONTROL, Y, Z = 0xffe9, 0xffe3, 0x79, 0x7a      # key symbols of X11
 
 
 class Mouse:
@@ -195,13 +195,15 @@ def main(project, folder):
         yield from click(at(-3.5, -2.0))
         yield from menu(at(3.0, 1.5), "Rotate +45\N{DEGREE SIGN}")
         result["truss turned"] = truss.rotation
-        mouse.key(CONTROL, True)
-        mouse.key(Z, True)
-        mouse.key(Z, False)
-        mouse.key(CONTROL, False)
-        yield 200
-        result["ctrl+z"] = window.statusBar().currentMessage()
-        picture("undo")
+        for name, letter in (("ctrl+z", Z), ("ctrl+y", Y)):
+            mouse.key(CONTROL, True)
+            mouse.key(letter, True)
+            mouse.key(letter, False)
+            mouse.key(CONTROL, False)
+            yield 200
+            result[name] = [window.statusBar().currentMessage(),
+                            truss.rotation, lamp(2)]
+            picture(name)
         # The truss runs from the back left to the front right now, with
         # PAR 2 near its back end.
         result["turned along"] = lamp(2) + [window.config.fixtures[1].yaw]
@@ -217,6 +219,20 @@ def main(project, folder):
             result[f"deleted after {button.name}"] = \
                 truss not in window.config.stage_elements
         result["after the truss"] = lamp(2)
+        # All the way back, with the items built anew each time.
+        history = window.rig_undo.stack
+        while history.index():
+            window.undo_action.trigger()
+            yield 40
+        yield from click_around()
+        result["all taken back"] = [
+            [lamp(n) for n in range(1, 9)],
+            len(window.config.stage_elements), window.is_config_dirty()]
+        while history.index() < history.count():
+            window.redo_action.trigger()
+            yield 40
+        yield from click_around()
+        result["all done again"] = lamp(2)
 
     def run():
         for _ in range(100):

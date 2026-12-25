@@ -19,6 +19,7 @@ from gui.audio_settings_dialog import AudioSettingsDialog
 from gui.dialog_buttons import dialog_buttons
 from gui.dialogs.workspace_options_dialog import WorkspaceOptionsDialog
 from gui.progress_manager import ProgressManager, set_progress_manager
+from gui.stage_undo import RigUndo
 from timeline_ui.riff_browser_widget import RiffBrowserWidget
 from riffs.riff_library import RiffLibrary
 from scenes.scene_library import SceneLibrary
@@ -748,6 +749,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
     def _create_tabs(self):
         """Create and integrate tab components"""
+        # Undo for the rig: one list, because both tabs change the lamps.
+        self.rig_undo = RigUndo(self.config, self)
+        self.rig_undo.stepped.connect(self._after_rig_step)
+
         # Create tab instances with shared configuration
         self.config_tab = ConfigurationTab(self.config, self)
         self.fixtures_tab = FixturesTab(self.config, self)
@@ -758,6 +763,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.live_tab = LiveTab(self.config, self)
         self.midi_tab = MidiTab(self.config, self.live_tab, self)
 
+        self.stage_tab.share_rig_undo(self.rig_undo)
         self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)
         self.stage_tab.morph_requested.connect(self.open_morph_screen)
 
@@ -904,8 +910,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self._riff_browser_collapsed = False
 
     def _create_undo_stack(self):
-        """Create the undo/redo stack and Edit menu."""
-        # Create undo stack
+        """Create the undo list of the timeline and the Edit menu. The
+        rig has a list of its own (gui/stage_undo.py)."""
         self.undo_stack = QUndoStack(self)
 
         # Create Edit menu if it doesn't exist
@@ -916,25 +922,25 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.overflow_menu.insertMenu(self.menuView.menuAction(),
                                           self.menuEdit)
 
-        # Undo / Redo: plain actions that follow the stack like
-        # createUndoAction's ("Undo <step>", enabled when there is one)
-        # but go through the locked-song fence first (v1.7): the stack
-        # only holds timeline edits of the Shows tab's current song.
+        # Undo / Redo: plain actions that follow the list of the shown tab
+        # like createUndoAction's ("Undo <step>", enabled when there is
+        # one). On the Timeline tab they go through the locked-song fence
+        # first (v1.7): its list only holds edits of the current song.
         self.undo_action = self._make_undo_action(
-            QCoreApplication.translate("MainWindow", "Undo"),
-            self.undo_stack.canUndo, self.undo_stack.undoText,
-            self.undo_stack.canUndoChanged, self.undo_stack.undoTextChanged,
-            self.undo_stack.undo)
+            QCoreApplication.translate("MainWindow", "Undo"), False)
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         self.undo_action.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
         self.menuEdit.addAction(self.undo_action)
 
         self.redo_action = self._make_undo_action(
-            QCoreApplication.translate("MainWindow", "Redo"),
-            self.undo_stack.canRedo, self.undo_stack.redoText,
-            self.undo_stack.canRedoChanged, self.undo_stack.redoTextChanged,
-            self.undo_stack.redo)
-        self.redo_action.setShortcut(QKeySequence.StandardKey.Redo)
+            QCoreApplication.translate("MainWindow", "Redo"), True)
+        # The key of the desktop first, the menu shows that one. Linux
+        # desktops differ, and Ctrl+Y is what the hands know.
+        redo_keys = [QKeySequence(QKeySequence.StandardKey.Redo)]
+        redo_keys += [key for key in map(QKeySequence, ("Ctrl+Y",
+                                                        "Ctrl+Shift+Z"))
+                      if key not in redo_keys]
+        self.redo_action.setShortcuts(redo_keys)
         self.redo_action.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
         self.menuEdit.addAction(self.redo_action)
 
@@ -948,56 +954,94 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         self._init_autosave()
 
-    def _make_undo_action(self, prefix, can, text, can_changed,
-                          text_changed, step) -> QAction:
+    def _make_undo_action(self, prefix, forward: bool) -> QAction:
         action = QAction(prefix, self)
 
         def refresh(*_):
-            # Away from the timeline the action names no step and stays
+            # On a tab without a list the action names no step and stays
             # on, so that the key can say why nothing happens. The morph
             # screen has an undo of its own: two owners of one key and
             # neither answers. (A window that is taken down still changes
             # its pages.)
-            if sip.isdeleted(self.undo_stack):
+            if sip.isdeleted(self.undo_stack) \
+                    or sip.isdeleted(self.rig_undo.stack):
                 return
-            here = self._timeline_is_shown()
-            step_text = text() if here else ""
+            stack = self._shown_history()
+            if stack is None:
+                step_text = ""
+                on = self.page_stack.currentWidget() in (
+                    self.home_screen, self.tabWidget)
+            elif forward:
+                step_text, on = stack.redoText(), stack.canRedo()
+            else:
+                step_text, on = stack.undoText(), stack.canUndo()
             action.setText(f"{prefix} {step_text}" if step_text else prefix)
-            action.setEnabled(can() if here else self.page_stack.currentWidget()
-                              in (self.home_screen, self.tabWidget))
+            action.setEnabled(on)
 
         refresh()
-        for changed in (can_changed, text_changed,
-                        self.tabWidget.currentChanged,
+        for stack in (self.undo_stack, self.rig_undo.stack):
+            for changed in ((stack.canRedoChanged, stack.redoTextChanged)
+                            if forward else
+                            (stack.canUndoChanged, stack.undoTextChanged)):
+                changed.connect(refresh)
+        for changed in (self.tabWidget.currentChanged,
                         self.page_stack.currentChanged):
             changed.connect(refresh)
-        action.triggered.connect(lambda: self._step_history(step))
+        action.triggered.connect(lambda: self._step_history(forward))
         return action
 
-    def _timeline_is_shown(self) -> bool:
-        shows_tab = getattr(self, "shows_tab", None)
-        return shows_tab is not None and shows_tab.isVisibleTo(self)
+    def _shown_history(self):
+        """The undo list of the shown tab, None on a tab without one."""
+        if self.shows_tab.isVisibleTo(self):
+            return self.undo_stack
+        if self.stage_tab.isVisibleTo(self) \
+                or self.fixtures_tab.isVisibleTo(self):
+            return self.rig_undo.stack
+        return None
 
-    def _step_history(self, step) -> None:
-        """Undo or redo, unless the open song is locked. The stack only
-        ever holds commands of the song open on the Shows tab (opening
-        another one clears it), and it stays as it is until the unlock.
-        Elsewhere nothing happens: the step would be one nobody sees."""
-        shows_tab = getattr(self, "shows_tab", None)
-        if not self._timeline_is_shown():
+    def _step_history(self, forward: bool) -> None:
+        """Undo or redo on the shown tab. On the Timeline tab not while
+        the open song is locked: the list only ever holds commands of that
+        song (opening another one clears it), and it stays as it is until
+        the unlock. On a tab without a list nothing happens: the step
+        would be one nobody sees."""
+        stack = self._shown_history()
+        if stack is None:
             self.statusBar().showMessage(
                 QCoreApplication.translate(
-                    "MainWindow", "Undo and redo work on the Timeline tab "
-                    "only. Nothing was changed."), 6000)
+                    "MainWindow", "Undo and redo work on the Fixtures, "
+                    "Stage and Timeline tabs. Nothing was changed."), 6000)
             return
-        if shows_tab is not None and shows_tab.is_current_song_locked():
+        if stack is self.rig_undo.stack:
+            (self.rig_undo.redo if forward else self.rig_undo.undo)()
+            return
+        shows_tab = self.shows_tab
+        if shows_tab.is_current_song_locked():
             self.statusBar().showMessage(
                 QCoreApplication.translate(
                     "MainWindow", "The song \"{0}\" is locked: unlock it "
                     "to undo or redo.").format(shows_tab.current_song_name),
                 6000)
             return
-        step()
+        (stack.redo if forward else stack.undo)()
+
+    def _after_rig_step(self, step, forward: bool) -> None:
+        """Everything follows an undo or redo of the rig: the tabs, the 3D
+        views, the running output and the marker for unsaved changes. The
+        status bar names the step: the shown tab may not show it."""
+        selected = self.stage_tab.stage_view.selected_models()
+        if step.change.touches_patch():
+            self.fixtures_tab.update_from_config(force=True)
+            self.on_groups_changed()
+        self.stage_tab.follow_undo(step, forward, selected)
+        self.sync_output_rig()
+        self.on_visualizer_config_changed()
+        self.shows_tab.refresh_viewer_feed()
+        self._refresh_dirty_now()
+        self.statusBar().showMessage((
+            QCoreApplication.translate("MainWindow", "Redone: {0}")
+            if forward else QCoreApplication.translate(
+                "MainWindow", "Undone: {0}")).format(step.text()), 6000)
 
     def _on_undo_index_changed(self, _index: int) -> None:
         shows_tab = getattr(self, "shows_tab", None)
@@ -1013,6 +1057,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         Whatever drove the old rig stops first and the rig goes dark.
         OUTPUT stays off: only the operator lets another project drive
         the rig."""
+        self.rig_undo.follow(self.config)       # another project: empty
         dmx_was_sent = self._stop_output_for_rebind()
         self._preload_fixture_definitions()
 
@@ -1136,6 +1181,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self._saved_fingerprint = self._config_fingerprint()
         self._dirty_cache = False
         self._dirty_ticks = 0
+        # A number typed on after this is a step of its own.
+        self.rig_undo.stack.setClean()
         self._refresh_dirty_marker(False)
 
     def is_config_dirty(self) -> bool:
@@ -1275,6 +1322,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         ignored: the undo stack only covers timeline block edits and is
         cleared on song switch, so it is NOT the truth about unsaved
         changes - the content fingerprint is."""
+        self._refresh_dirty_now()
+
+    def _refresh_dirty_now(self) -> None:
         self._dirty_cache = self.is_config_dirty()
         self._dirty_ticks = 4
         self._refresh_dirty_marker(self._dirty_cache)
@@ -2194,7 +2244,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             config_path=getattr(self, 'config_path', '') or '',
             arbiter_provider=self.output_arbiter,
             parent=self)
-        dialog.exec()
+        with self.rig_undo.outside():
+            dialog.exec()
         # It writes orientation and height to the config. The Stage tab
         # edits copies of them and would write the old ones back.
         self.stage_tab.update_from_config()
@@ -2692,7 +2743,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # Resolution also warms the shared definitions cache, so the
         # visualizer and capability detection see the imported models.
         warnings = resolve_modes_from_library(fixtures)
-        apply_fixture_list(self.config, fixtures, group_props, layers, replace=replace)
+        with self.rig_undo.outside():
+            apply_fixture_list(self.config, fixtures, group_props, layers,
+                               replace=replace)
 
         self.fixtures_tab.update_from_config(force=True)
         self.on_groups_changed()
@@ -2725,8 +2778,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         fixtures = wizard.result_fixtures()
         if not fixtures:
             return
-        apply_fixture_list(self.config, fixtures,
-                           replace=wizard.replace_rig())
+        with self.rig_undo.outside():
+            apply_fixture_list(self.config, fixtures,
+                               replace=wizard.replace_rig())
 
         self.fixtures_tab.update_from_config(force=True)
         self.on_groups_changed()

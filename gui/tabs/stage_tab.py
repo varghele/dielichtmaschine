@@ -47,7 +47,8 @@ from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication,
 
 from utils.app_settings import app_settings
 from utils.stage_element_catalog import is_truss
-from config.models import Configuration, primary_group_name
+from config.models import (
+    Configuration, Spot, StageLayer, primary_group_name)
 from .base_tab import BaseTab
 from gui.dialog_buttons import dialog_buttons
 from gui.hidden_layers import hidden_layer_names, hidden_layers_note
@@ -1514,6 +1515,33 @@ class StageTab(BaseTab):
 
     # ── Click-to-aim (v1.5a focus geometry) ───────────────────────────
 
+    def share_rig_undo(self, rig_undo) -> None:
+        """The undo list this tab shares with the Fixtures tab."""
+        self.stage_view.share_rig_undo(rig_undo)
+        rig_undo.mouse_busy = lambda: (
+            self.stage_view.mouse_is_dragging()
+            or self.orientation_panel.ring_is_dragged())
+        rig_undo.notice.connect(self._show_status)
+
+    def follow_undo(self, step, forward: bool, selected) -> None:
+        """Show the plan and everything beside it after an undo or redo,
+        with the things it was about selected. When none of them can be,
+        ``selected`` (what was before) stays."""
+        view = self.stage_view
+        for thing, name, before, after in step.change.fields.values():
+            if isinstance(thing, StageLayer) and name == "name" \
+                    and view.active_layer == (before if forward else after):
+                view.active_layer = after if forward else before
+        # All items of the plan are new after this.
+        self.update_from_config()
+        view.select_models(step.about) or view.select_models(selected)
+        self._select_layer_row(next((
+            thing.name for thing in step.about
+            if isinstance(thing, StageLayer)), None))
+        self._select_mark_in_list(next((
+            thing.name for thing in step.about
+            if isinstance(thing, Spot)), None))
+
     def _show_status(self, message: str, timeout: int = 5000) -> None:
         """Transient message on the main window's status strip (no-op
         when the tab lives outside the shell, e.g. in tests)."""
@@ -1642,6 +1670,7 @@ class StageTab(BaseTab):
         """Refresh stage view from configuration"""
         # The panel looks fixtures up in it: another project may be open.
         self.orientation_panel.config = self.config
+        new_project = self.stage_view.config is not self.config
         if self.stage_view:
             self.stage_view.set_config(self.config)
 
@@ -1668,10 +1697,12 @@ class StageTab(BaseTab):
             # the 2D plot stays at the default 10 × 6 m / 0.5 m grid no
             # matter what the loaded YAML says.
             if self.stage_view:
-                self.stage_view.updateStage(
-                    width_m=float(self.config.stage_width),
-                    depth_m=float(self.config.stage_height),
-                )
+                size = (float(self.config.stage_width),
+                        float(self.config.stage_height))
+                # It also resets the zoom, which an undo must not.
+                if new_project or size != (self.stage_view.stage_width_m,
+                                           self.stage_view.stage_depth_m):
+                    self.stage_view.updateStage(*size)
                 if hasattr(self.config, 'grid_size'):
                     self.stage_view.updateGrid(size_m=float(self.config.grid_size))
                 # meters_to_pixels reads stage_width_m / stage_depth_m, so
@@ -1697,7 +1728,9 @@ class StageTab(BaseTab):
     def _set_stage_size(self, side: str, metres: float):
         """``side`` is the field of the configuration. The other side
         keeps what the project says, which may be finer than its field."""
-        setattr(self.config, side, metres)
+        with self.stage_view.rig_undo.step(
+                "stage size", [self.config], run=side):
+            setattr(self.config, side, metres)
         self.stage_view.updateStage(float(self.config.stage_width),
                                     float(self.config.stage_height))
         self.stage_view.update_from_config()
@@ -1750,7 +1783,9 @@ class StageTab(BaseTab):
 
         # Update Configuration for TCP sync
         if self.config:
-            self.config.grid_size = value
+            with self.stage_view.rig_undo.step(
+                    "grid size", [self.config], run="grid_size"):
+                self.config.grid_size = value
 
             # Notify TCP server if running (for live visualizer updates)
             self._notify_tcp_update()
@@ -2564,7 +2599,6 @@ class StageTab(BaseTab):
         return new_name, z_spin.value()
 
     def _add_layer(self):
-        from config.models import StageLayer
         result = self._layer_dialog(QCoreApplication.translate(
             "StageTab", "Add Stage Layer"))
         if result is None:
@@ -2578,7 +2612,9 @@ class StageTab(BaseTab):
                             name)
             )
             return
-        self.config.stage_layers.append(StageLayer(name=name, z_height=z_height))
+        layer = StageLayer(name=name, z_height=z_height)
+        with self.stage_view.rig_undo.step("add", [layer]):
+            self.config.stage_layers.append(layer)
         self._refresh_layer_list()
 
     def _selected_layer(self):
@@ -2611,6 +2647,16 @@ class StageTab(BaseTab):
             )
             return
 
+        with self.stage_view.rig_undo.step("edit", [layer]):
+            self._change_layer(layer, new_name, new_z)
+
+        self._refresh_layer_list()
+        self._refresh_group_rows()
+        self.stage_view.update_from_config()
+        self._notify_tcp_update()
+        self._broadcast_visualizer_refresh()
+
+    def _change_layer(self, layer, new_name, new_z):
         if new_name != layer.name:
             self.stage_view.rename_layer(layer.name, new_name)
         if new_z != layer.z_height:
@@ -2628,12 +2674,6 @@ class StageTab(BaseTab):
                     fixture.z = new_z
                     fixture.z_uses_group_default = False
             layer.z_height = new_z
-
-        self._refresh_layer_list()
-        self._refresh_group_rows()
-        self.stage_view.update_from_config()
-        self._notify_tcp_update()
-        self._broadcast_visualizer_refresh()
 
     def _remove_layer(self):
         """Delete a layer. What is on it loses the assignment but keeps
@@ -2659,13 +2699,17 @@ class StageTab(BaseTab):
             )
             if reply != QtWidgets.QMessageBox.StandardButton.Yes:
                 return
-        for fixture in self.config.fixtures:
-            if fixture.layer == layer.name:
-                fixture.layer = ""
-        for element in self.config.stage_elements:
-            if element.layer == layer.name:
-                element.layer = ""
-        self.config.stage_layers.remove(layer)
+        with self.stage_view.rig_undo.step("delete", [layer]):
+            for fixture in self.config.fixtures:
+                if fixture.layer == layer.name:
+                    fixture.layer = ""
+            for element in self.config.stage_elements:
+                if element.layer == layer.name:
+                    element.layer = ""
+            # By identity: an equal layer is another one.
+            self.config.stage_layers[:] = [
+                other for other in self.config.stage_layers
+                if other is not layer]
         if self.stage_view.active_layer == layer.name:
             self.stage_view.set_active_layer(None)
         self._refresh_layer_list()
@@ -2709,8 +2753,10 @@ class StageTab(BaseTab):
 
         dialog = OrientationDialog(fixture_items, self.config, self)
         if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
-            self._apply_orientation_to_fixtures(
-                fixture_items, dialog.get_orientation_values())
+            with self.stage_view.rig_undo.step(
+                    "orientation", [item.fixture for item in fixture_items]):
+                self._apply_orientation_to_fixtures(
+                    fixture_items, dialog.get_orientation_values())
             self.orientation_panel.set_fixtures(fixture_items)
 
     def _on_stage_selection_changed(self):
@@ -2822,9 +2868,18 @@ class StageTab(BaseTab):
         fixture_items = getattr(self, "_inline_orientation_fixtures", None)
         if not fixture_items:
             return
-        values = self.orientation_panel.get_orientation_values()
-        self._apply_orientation_to_fixtures(
-            fixture_items, values, self.orientation_panel.take_changed_fields())
+        panel = self.orientation_panel
+        run = panel.edit_run
+        values = panel.get_orientation_values()
+        fields = panel.take_changed_fields()
+        things = [item.fixture for item in fixture_items]
+        with self.stage_view.rig_undo.step(
+                "height" if fields == {"z_height"} else "orientation", things,
+                run=None if run is None else ("panel", run, *map(id, things)),
+                # A ring stays one drag, however long it is held still.
+                **({"pause": None} if isinstance(run, tuple) else {})):
+            self._apply_orientation_to_fixtures(
+                fixture_items, values, fields)
 
     def _apply_orientation_to_fixtures(self, fixture_items: list, values: dict,
                                        fields=("orientation", "z_height")) -> None:
