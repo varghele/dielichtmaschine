@@ -858,11 +858,15 @@ class StageElementItem(_Draggable, QGraphicsItem):
             QCoreApplication.translate("StageItems", "Truss Length...")
             if is_truss(self.element.kind)
             else QCoreApplication.translate("StageItems", "Element Size..."))
-        height_action = None
+        spread_action = height_action = None
         if is_truss(self.element.kind):
             height_action = menu.addAction(QCoreApplication.translate(
                 "StageItems",
                 "Truss Height..."))
+        if self.element.kind == "truss-straight" \
+                and len(view.to_spread_on(self)) > 1:
+            spread_action = menu.addAction(QCoreApplication.translate(
+                "StageItems", "Spread fixtures evenly"))
         layer_menu = menu.addMenu(QCoreApplication.translate("StageItems", "Assign to Layer"))
         layer_actions = {}
         clear_action = layer_menu.addAction(QCoreApplication.translate("StageItems", "(none)"))
@@ -877,6 +881,8 @@ class StageElementItem(_Draggable, QGraphicsItem):
             view.turn_stage_element(self, -45)
         elif chosen is rotate_right:
             view.turn_stage_element(self, 45)
+        elif spread_action is not None and chosen is spread_action:
+            view.spread_on(self)
         elif chosen is size_action:
             if not self._edit_size():
                 event.accept()

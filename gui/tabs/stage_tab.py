@@ -56,12 +56,14 @@ from gui.theme_style import active_tokens, bind_style, unbind_style
 from gui.ui_metrics import (
     ACTION_STRIP_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
 )
+from gui import stage_arrange
 from gui.StageView import StageView
 from gui.stage_items import FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
 from gui.widgets.decimal_spin_box import DecimalSpinBox
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from gui.widgets.metre_spin_box import MetreSpinBox
+from gui.widgets.place_field import PlaceField
 
 logger = logging.getLogger(__name__)
 
@@ -900,7 +902,13 @@ class StageTab(BaseTab):
                 "StageTab",
                 "Reset zoom and pan to fit the whole stage.\n"
                 "\nStage controls:\n  - Mouse wheel: zoom (around cursor)\n"
-                "  - Space + left-drag: pan\n  - F: fit view")
+                "  - Space + left-drag: pan\n  - F: fit view\n"
+                "  - Arrow keys: move the selection by one grid step\n"
+                "  - Shift + arrow keys: by 1 cm\n"
+                "  - Ctrl+A: select all fixtures\n"
+                "  - Ctrl+D: duplicate\n"
+                "  - Alt while dragging: do not hang on a truss\n"
+                "  - Esc while dragging: put everything back")
         )
         self.fit_view_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         footer_layout.addWidget(self.fit_view_btn)
@@ -1242,10 +1250,10 @@ class StageTab(BaseTab):
         column_layout.addWidget(right_splitter, 1)
         return column
 
-    def _stat_tile(self, caption_text):
+    def _stat_tile(self, caption_text, value=None):
         """Reference stat tile: raised bordered cell, mono micro caption
-        over a mono value. Theme-owned via role="stat-tile" (shared with
-        the Structure inspector)."""
+        over a mono value, a label or the field ``value``. Theme-owned
+        via role="stat-tile" (shared with the Structure inspector)."""
         from gui.typography import MicroLabel, mono_font
 
         tile = QtWidgets.QWidget()
@@ -1257,10 +1265,10 @@ class StageTab(BaseTab):
         caption = MicroLabel(caption_text, point_size=7, tracking_em=0.1)
         caption.setProperty("role", "stat-caption")
         layout.addWidget(caption)
-        value = QtWidgets.QLabel("-")
+        value = value or QtWidgets.QLabel("-")
         value.setProperty("role", "stat-value")
         value.setFont(mono_font(11))
-        layout.addWidget(value)
+        layout.addWidget(value, 1)      # in line with a taller neighbour
         return tile, value
 
     def _build_inspector(self) -> QtWidgets.QWidget:
@@ -1296,9 +1304,15 @@ class StageTab(BaseTab):
         stats_row = QtWidgets.QHBoxLayout()
         stats_row.setSpacing(8)
         tile_x, self.stat_x = self._stat_tile(QCoreApplication.translate(
-            "StageTab", "X / m"))
+            "StageTab", "X / m"), PlaceField())
+        self.stat_x.setToolTip(QCoreApplication.translate(
+            "StageTab", "Metres from the centre, negative to the left.\n"
+            "Enter applies it to all selected fixtures."))
         tile_y, self.stat_y = self._stat_tile(QCoreApplication.translate(
-            "StageTab", "Y / m"))
+            "StageTab", "Y / m"), PlaceField())
+        self.stat_y.setToolTip(QCoreApplication.translate(
+            "StageTab", "Metres from the centre, negative to the audience.\n"
+            "Enter applies it to all selected fixtures."))
         tile_z, self.stat_z = self._stat_tile(QCoreApplication.translate(
             "StageTab", "Z / m"))
         for tile in (tile_x, tile_y, tile_z):
@@ -1469,6 +1483,10 @@ class StageTab(BaseTab):
         # Inspector layer combo - activated (user picks) only, so
         # programmatic syncs never trigger an assignment.
         self.layer_combo.activated.connect(self._on_layer_combo_activated)
+
+        for axis, field in (("x", self.stat_x), ("y", self.stat_y)):
+            field.valueChanged.connect(
+                lambda metres, axis=axis: self._set_place(axis, metres))
 
         # L cycles the active layer (all -> layer 1 -> ... -> all), scoped
         # to the Stage tab like the F fit-view shortcut.
@@ -1738,7 +1756,10 @@ class StageTab(BaseTab):
         self._refresh_embedded_visualizer()
 
     def save_to_config(self):
-        """Save fixture positions and spots back to configuration"""
+        """Save fixture positions and spots back to configuration, with a
+        place that was typed without Enter."""
+        for field in (self.stat_x, self.stat_y):
+            field.interpretText()
         if self.stage_view:
             self.stage_view.save_positions_to_config()
 
@@ -2787,7 +2808,16 @@ class StageTab(BaseTab):
         ]
         self._inline_orientation_fixtures = selected
         self.orientation_panel.set_fixtures(selected)
+        for field in (self.stat_x, self.stat_y):
+            field.drop_typing()
         self._update_selection_inspector(selected)
+
+    def _set_place(self, axis: str, metres: float) -> None:
+        """A number typed or stepped in the X or Y field."""
+        selected = self._selected_fixture_items()
+        if selected:
+            stage_arrange.set_place(self.stage_view, selected, axis, metres)
+        QTimer.singleShot(0, self._refresh_panel)   # a truss may have it
 
     # ── Selection inspector (layer field) ─────────────────────────────
 
@@ -2836,16 +2866,15 @@ class StageTab(BaseTab):
             self.selection_group_label.setText("")
             unbind_style(self.selection_group_label)
 
-        if len(selected) == 1:
-            item = selected[0]
-            x_m, y_m = self.stage_view.pixels_to_meters(
-                item.pos().x(), item.pos().y())
-            self.stat_x.setText(f"{x_m:.2f}")
-            self.stat_y.setText(f"{y_m:.2f}")
-            self.stat_z.setText(f"{item.z_height:.2f}")
-        else:
-            for label in (self.stat_x, self.stat_y, self.stat_z):
-                label.setText("-")
+        places = [self.stage_view.pixels_to_meters(item.x(), item.y())
+                  for item in selected]
+        for n, field in enumerate((self.stat_x, self.stat_y)):
+            field.setEnabled(bool(selected))
+            field.show_places([place[n] for place in places])
+        heights = {round(item.z_height, 2) for item in selected}
+        self.stat_z.setText(
+            self.stat_x.locale().toString(heights.pop(), "f", 2)
+            if len(heights) == 1 else "-")
 
         self.layer_combo.setEnabled(
             bool(selected) and self.layer_combo.count() > 1)

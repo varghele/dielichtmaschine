@@ -141,3 +141,34 @@ def test_a_group_is_dragged_to_a_truss(result):
         [0.5, 2.0, 4.0, "Truss 2", True], [1.5, 2.0, 4.0, "Truss 2", True],
         [2.5, 2.0, 4.0, "Truss 2", True], [3.5, 2.0, 0.5, "", False]]
     assert result["the step"] == ["Undo Move 4 fixtures", ""]
+
+
+def test_eight_pars_evenly_on_a_ten_metre_truss(result):
+    """Finding 16: it took about 14 actions and mental arithmetic. A
+    right click and the choice in the menu are two."""
+    length, lamps = result["eight"]
+    assert length == 10.0
+    assert lamps == [
+        [pytest.approx(-4.375 + 1.25 * n, abs=0.006), 0.0, 4.0, "Truss 1",
+         True] for n in range(8)]
+    assert result["actions"] == 7
+    assert result["steps"] == 3
+
+
+def test_the_keys_of_the_plan(result):
+    """The arrows go along the truss, not off it."""
+    assert result["along"] == [pytest.approx(1.125, abs=0.006), 0.0]
+    assert result["fine"] == pytest.approx(1.115, abs=0.006)
+    assert result["ctrl+a"] == 8
+
+
+def test_copies_at_a_distance(result):
+    """The second one is just beyond the end of the truss, at 5 m."""
+    assert result["copies"] == [
+        ["PAR 7 (Copy)", pytest.approx(4.125, abs=0.006), True],
+        ["PAR 7 (Copy 2)", pytest.approx(5.0, abs=0.006), True]]
+    assert result["copies selected"] == 2
+
+
+def test_in_a_field_the_keys_are_those_of_the_field(result):
+    assert result["typed"] == [1.0, 1.0]

@@ -1,0 +1,312 @@
+"""What is done with the selected lamps of the plan without dragging them:
+the arrow keys, align, spread, and copies at a distance.
+
+Each of the functions is one undo step. ``put`` of gui/stage_move.py has the
+rules for a lamp that gets another place: over a truss it hangs, away from
+its truss it comes off. The arrow keys are the exception (``nudge``).
+"""
+
+from itertools import combinations
+from math import hypot
+
+from PyQt6.QtCore import QCoreApplication, QPointF
+
+from gui.stage_items import FixtureItem
+from gui.stage_move import (
+    Move, direction_of, docking_at, half_length, hang_on, on_truss, put, take,
+    trusses_at)
+from gui.stage_undo import name_of
+from utils.fixture_copies import add_copy, settle
+from utils.fixture_library import get_definition
+from utils.matrix_grid import size_m
+from utils.orientation import BAR_TYPES, plan_axes
+
+#: A lamp or bar without a known size, in metres.
+LAMP_M, BAR_M = 0.3, 1.0
+#: An arrow key moves a hung lamp only when its truss runs at least this
+#: much that way (the cosine of the angle between them).
+ALONG = 0.3
+
+
+def in_order(view, lamps) -> list:
+    """Items of lamps in the order of the project; the plan has none."""
+    order = {id(lamp): n for n, lamp in enumerate(view.config.fixtures)}
+    return sorted(lamps, key=lambda item: order.get(id(item.fixture), 0))
+
+
+def _step(view, what, lamps, **more):
+    return view.rig_undo.step(what, [item.fixture for item in lamps], **more)
+
+
+def _straight(item) -> bool:
+    return item.element.kind == "truss-straight"
+
+
+def _dot(a, b) -> float:
+    return a.x() * b.x() + a.y() * b.y()
+
+
+# -- keys and numbers --------------------------------------------------------
+
+def nudge(view, x_m, y_m) -> None:
+    """The arrow keys: move all that is selected by one distance, given in
+    metres of the stage.
+
+    Nothing hangs or comes off by it, so a lamp can pass a truss. A lamp
+    that hangs goes the same distance along its truss, to the side that is
+    nearer to the arrow, and stops at the end. Several on one truss keep
+    their distances: they stop together."""
+    move = Move(view, view.scene.selectedItems())
+    way = QPointF(x_m, -y_m) * view.pixels_per_meter
+    ways = dict.fromkeys(move.starts, way)
+    hung = {}
+    for lamp in move.lamps:
+        truss = next((item for item in view.stage_element_items
+                      if lamp.docked_to
+                      and item.element.element_id == lamp.docked_to), None)
+        if truss is not None:
+            hung.setdefault(truss, []).append(lamp)
+    for truss, lamps in hung.items():
+        along = _way_on(view, truss, lamps, way)
+        ways.update(dict.fromkeys(lamps, along))
+    things = [view.model_of(item) for item in move.starts
+              if item.isSelected()]
+    with view.rig_undo.step("move", things, run=(
+            "keys", *sorted(map(id, things)))):
+        for item, start in move.starts.items():
+            item.setPos(start + ways[item])
+        view.save_positions_to_config()
+    if ways and all(way.isNull() for way in ways.values()):
+        view.notice.emit(QCoreApplication.translate(
+            "StageView", "Fixtures on a truss move along it, up to its end."))
+
+
+def _way_on(view, truss, lamps, way) -> QPointF:
+    """How far the lamps on a truss go when an arrow says ``way``."""
+    if not _straight(truss):
+        # No line to follow: as the arrow says, as long as all stay on it.
+        return way if all(truss in trusses_at(view, lamp.pos() + way)
+                          for lamp in lamps) else QPointF()
+    line, length = direction_of(truss), hypot(way.x(), way.y())
+    if abs(_dot(line, way)) < ALONG * length:
+        return QPointF()
+    if _dot(line, way) < 0:
+        line = -line
+    room = min(half_length(truss) - _dot(line, lamp.pos() - truss.pos())
+               for lamp in lamps)
+    return line * max(0.0, min(length, room))
+
+
+def set_place(view, lamps, axis: str, metres: float) -> None:
+    """A number typed for X or Y of all these lamps. The other axis stays,
+    unless a truss catches the lamp."""
+    x_px, y_px = view.meters_to_pixels(metres, metres)
+    with _step(view, "move", lamps,
+               run=("place", axis, *sorted(
+                   id(item.fixture) for item in lamps))):
+        put(view, {lamp: QPointF(x_px, lamp.y()) if axis == "x"
+                   else QPointF(lamp.x(), y_px) for lamp in lamps})
+
+
+# -- align and spread --------------------------------------------------------
+
+def _aligned(lamps, clicked, axis: str) -> dict:
+    """All on the X or the Y of the lamp that was clicked."""
+    return {lamp: QPointF(clicked.x(), lamp.y()) if axis == "x"
+            else QPointF(lamp.x(), clicked.y()) for lamp in lamps}
+
+
+def _apart(places) -> int:
+    """How many different places these are, to 2 cm."""
+    return len({(round(place.x()), round(place.y())) for place in places})
+
+
+def align(view, lamps, clicked, axis: str) -> None:
+    with _step(view, "align", lamps):
+        put(view, _aligned(lamps, clicked, axis))
+
+
+def spread_evenly(view, lamps) -> None:
+    """Even distances between the two lamps that are farthest apart, which
+    stay. What a lamp stands beside the line between them stays too."""
+    places = {lamp: (lamp.x(), lamp.y()) for lamp in lamps}
+    first, last = max(combinations(lamps, 2), key=lambda pair: hypot(
+        places[pair[0]][0] - places[pair[1]][0],
+        places[pair[0]][1] - places[pair[1]][1]))
+    line = last.pos() - first.pos()
+    length = hypot(line.x(), line.y())
+    if not length:
+        return
+    line /= length
+    along = {lamp: _dot(line, lamp.pos() - first.pos()) for lamp in lamps}
+    lamps = sorted(lamps, key=along.get)
+    step = length / (len(lamps) - 1)
+    with _step(view, "spread", lamps):
+        put(view, {lamp: lamp.pos() + line * (n * step - along[lamp])
+                   for n, lamp in enumerate(lamps)})
+
+
+def trusses_for(view, lamps) -> list:
+    """The straight trusses to spread lamps along: only the one that is
+    meant when that is clear, because they hang on it or are all over it,
+    else every one that catches lamps."""
+    trusses = [item for item in view.stage_element_items
+               if _straight(item) and item.element.element_id]
+    catching = [item for item in trusses
+                if item.isVisible() and not item.ghosted]
+    held = {lamp.docked_to for lamp in lamps}
+    for item in trusses:
+        if held == {item.element.element_id} or (
+                item in catching
+                and held == {"", item.element.element_id}):
+            return [item]
+    if held == {""}:
+        near = {docking_at(view, lamp, lamp.pos()).truss for lamp in lamps}
+        if len(near) == 1 and near <= set(catching):
+            return list(near)
+    return catching
+
+
+def spread_along(view, truss, lamps) -> None:
+    """Hang lamps on a straight truss, evenly over its length: half a gap
+    at both ends, so that the distances go on over the joint to the next
+    truss. They keep their order from left to right, on a truss that runs
+    to the back from the back to the front."""
+    lamps = in_order(view, lamps)
+    line, half = direction_of(truss), half_length(truss)
+    if not _to_the_right(line):
+        line = -line
+    across = QPointF(-line.y(), line.x())
+    if not _to_the_right(across):
+        across = -across
+    ranks = [{lamp: _dot(way, lamp.pos()) for lamp in lamps}
+             for way in (line, across)]
+    # In the direction they are spread over now, which is not that of the
+    # truss when a row from the front goes to a truss at the side.
+    rank = max(ranks, key=lambda r: round(max(r.values()) - min(r.values())))
+    lamps.sort(key=lambda lamp: round(rank[lamp], 3))
+    gap = 2 * half / len(lamps)
+    with _step(view, "spread", lamps):
+        for n, lamp in enumerate(lamps):
+            take(lamp, hang_on(
+                truss, truss.pos() + line * ((n + 0.5) * gap - half)))
+        view.save_positions_to_config()
+        view.apply_layer_visibility()
+    needs = sum(_length_along(lamp, line) for lamp in lamps)
+    if needs > truss.element.width + 0.005:
+        view.notice.emit(QCoreApplication.translate(
+            "StageView", "Not enough room on {0}: {1} fixtures need "
+            "{2:.1f} m, it has {3:g} m.").format(
+                name_of(truss.element), len(lamps), needs,
+                truss.element.width))
+
+
+def _to_the_right(way: QPointF) -> bool:
+    """To the right on the plan, or straight down."""
+    return way.x() > 1e-6 or (way.x() > -1e-6 and way.y() > 0)
+
+
+def _length_along(lamp, line) -> float:
+    """What a lamp takes up along a line, in metres. An upright bar takes
+    up little."""
+    definition = get_definition(lamp.manufacturer, lamp.model)
+    width = size_m(definition)[0] if definition is not None else 0.0
+    if not width:
+        width = BAR_M if lamp.fixture_type in BAR_TYPES else LAMP_M
+    x, y, _ = plan_axes(lamp.rotation_angle, lamp.pitch, lamp.roll)[0]
+    return max(width * abs(x * line.x() + y * line.y()), min(width, 0.1))
+
+
+# -- copies ------------------------------------------------------------------
+
+def duplicate(view, lamps, count: int, x_m: float, y_m: float) -> list:
+    """Copies of lamps, each set ``x_m`` and ``y_m`` from the one before.
+    The copy of a lamp that hangs does so too where it is over a truss; the
+    copy of one on the floor stays there. Returns the new fixtures."""
+    originals = [item.fixture for item in in_order(view, lamps)]
+    with view.rig_undo.step("duplicate") as step:
+        copies = []
+        for n in range(1, count + 1):
+            for original in originals:
+                lamp = add_copy(view.config, original)
+                lamp.x += n * x_m
+                lamp.y += n * y_m
+                copies.append(lamp)
+                if lamp.docked_to:
+                    _hang_copy(view, lamp)
+        settle(view.config)
+        step.about, step.named = copies, originals
+    view.update_from_config()
+    view.patch_changed.emit()
+    view.select_models(copies)
+    return copies
+
+
+def _hang_copy(view, lamp) -> None:
+    docking = docking_at(
+        view, lamp, QPointF(*view.meters_to_pixels(lamp.x, lamp.y)))
+    if docking.truss is not None:
+        lamp.x, lamp.y = view.pixels_to_meters(
+            docking.place.x(), docking.place.y())
+    for name, value in docking.changes.items():
+        setattr(lamp, "z" if name == "z_height" else name, value)
+
+
+def distance_for(view, lamps) -> float:
+    """So far to the right copies stand clear of the lamps."""
+    xs = [lamp.x() for lamp in lamps]
+    room = 1.5 if any(lamp.fixture_type in BAR_TYPES for lamp in lamps) \
+        else 1.0
+    return round((max(xs) - min(xs)) / view.pixels_per_meter + room, 2)
+
+
+# -- the menu ----------------------------------------------------------------
+
+def add_entries(menu, view, lamps, clicked) -> dict:
+    """The entries for the selected lamps in the menu of the plan. Returns
+    {action: what it does}. ``clicked`` is the lamp under the mouse."""
+    lamps, does = in_order(view, lamps), {}
+
+    def entry(text, act, menu=menu):
+        action = menu.addAction(text)
+        does[action] = act
+        return action
+
+    if len(lamps) > 1:
+        for text, axis in (
+                (QCoreApplication.translate("StageView", "Align in a row"),
+                 "y"),
+                (QCoreApplication.translate("StageView", "Align in a column"),
+                 "x")):
+            # Not when some would end up on each other: a row is no column.
+            entry(text, lambda axis=axis: align(
+                view, lamps, clicked, axis)).setEnabled(
+                    _apart(_aligned(lamps, clicked, axis).values())
+                    == _apart(lamp.pos() for lamp in lamps))
+        if len(lamps) > 2:
+            entry(QCoreApplication.translate("StageView", "Spread evenly"),
+                  lambda: spread_evenly(view, lamps)).setEnabled(
+                      _apart(lamp.pos() for lamp in lamps) > 1)
+        trusses = trusses_for(view, lamps)
+        if len(trusses) == 1:
+            entry(QCoreApplication.translate(
+                "StageView", "Spread along {0}").format(_label(trusses[0])),
+                lambda: spread_along(view, trusses[0], lamps))
+        elif trusses:
+            choice = menu.addMenu(QCoreApplication.translate(
+                "StageView", "Spread along truss"))
+            for truss in trusses:
+                entry(_label(truss), lambda truss=truss: spread_along(
+                    view, truss, lamps), choice)
+        menu.addSeparator()
+    return does
+
+
+def _label(truss) -> str:
+    return name_of(truss.element).replace("&", "&&")
+
+
+def reachable(lamps) -> list:
+    """Those that are neither hidden nor locked."""
+    return [lamp for lamp in lamps if isinstance(lamp, FixtureItem)
+            and lamp.isVisible() and not lamp.ghosted]

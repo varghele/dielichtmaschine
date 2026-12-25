@@ -228,13 +228,16 @@ Set a property on a widget that is already visible, and it needs
 | The front of a lamp on plan and plot | the tick of its symbol, turned by `plan_symbol_angle`; on the plan a wall mount has a bar at its back | `test_plot_truth.py` |
 | A lamp in the hand will hang on a truss | the truss gets the `accent` border and tint, the lamp stands on its line with the new height, the status bar says "Hangs on Truss 1 at 4 m". Shown is what letting go does, and all of it goes with the drag | `test_stage_group_drag.py` |
 | A lamp hangs on a truss (plan only, not the plot) | a small hook in the colour of the names at the highest corner of its symbol, clear of the tick | `test_stage_group_drag.py` |
+| A place or a number that several selected fixtures share | the number, or "-" when they differ; what is typed is for all. Their X and Y count with Enter or on leaving the field, not digit by digit (`gui/widgets/place_field.py`) | `test_stage_arrange.py` |
+| Keys on the plan (arrows, Ctrl+A, Ctrl+D) | only while the plan has the focus, never as a shortcut of the tab: fields and lists need the same keys. A menu shows the key of its entry, the tooltip of FIT VIEW lists all | `test_stage_arrange.py` |
+| An entry of a menu that does nothing now | `text_disabled`, for all menus from the theme | none |
 | Something new comes without a place | a free one beside the others, never on top of them (`utils/free_places.py`) | `test_free_places.py` |
 | Something is missing on the stage plot | bold in the title row: "Not shown: Front Truss (16 lamps)" | `test_plot_truth.py` |
 | A decimal number | `DecimalSpinBox`, asked for in a dialog of its own `decimal_spin_box.get_double`: both take 8.5 and 8,5 on every system. Never `QDoubleSpinBox` or `QInputDialog.getDouble` | `test_decimal_fields.py` |
 | A length in metres in a panel | `MetreSpinBox`: a `DecimalSpinBox` that shows 12 without zeros | `test_stage_shows_truth.py` |
 | A caption above a group of controls | `MicroLabel`; as a strip in a `section-caption` | none |
 | A status line at the bottom of a tab | `StatusLabel`: ends in "…" where the window ends, the whole text in the tooltip, what is wrong in front | `test_large_rig_layout.py` |
-| Caption and value | `stat-tile` with `stat-caption` and `stat-value` | none |
+| Caption and value | `stat-tile` with `stat-caption` and `stat-value`. A value that can be typed over is a field with the role `stat-value`: a line below it, arrows at its right | none |
 | A small tag | `Chip` (neutral, warning, error, accent) | none |
 
 ## Icons

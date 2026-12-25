@@ -21,6 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
 LEFT, RIGHT = 1, 3
 ALT, CONTROL, Y, Z = 0xffe9, 0xffe3, 0x79, 0x7a      # key symbols of X11
 S, RETURN, ESCAPE = 0x73, 0xff0d, 0xff1b
+A, D, SHIFT = 0x61, 0x64, 0xffe1
+LEFT_KEY, UP_KEY, RIGHT_KEY = 0xff51, 0xff52, 0xff53
 
 
 class Mouse:
@@ -50,8 +52,8 @@ class Mouse:
 def main(project, folder):
     from PyQt6.QtCore import QPoint, QPointF, QTimer
     from PyQt6.QtWidgets import (
-        QApplication, QDialogButtonBox, QDoubleSpinBox, QMessageBox, QStyle,
-        QStyleOptionSpinBox)
+        QApplication, QDialogButtonBox, QDoubleSpinBox, QMessageBox, QScrollArea,
+        QStyle, QStyleOptionSpinBox)
     from gui import MainWindow
     from gui.fonts import register_brand_fonts
     from gui.theme_manager import ThemeManager
@@ -111,6 +113,12 @@ def main(project, folder):
         mouse.key(letter, False)
         mouse.key(CONTROL, False)
         yield 200
+
+    def press(*symbols):
+        for symbol in symbols:
+            mouse.key(symbol, True)
+            mouse.key(symbol, False)
+            yield 60
 
     def picture(name):
         app.primaryScreen().grabWindow(window.winId()).save(
@@ -313,6 +321,66 @@ def main(project, folder):
         result["the step"] = [
             window.undo_action.text(), window.statusBar().currentMessage()]
 
+    def eight_on_a_truss():
+        """The job of finding 16, from a stage with eight lamps in a row at
+        the front. Every click, frame and typed text is an action."""
+        actions = 0
+
+        def user(count, doing):
+            nonlocal actions
+            yield from doing
+            actions += count
+
+        tile = window.stage_tab.element_buttons["truss-straight"]
+        library = window.stage_tab.control_panel.findChild(QScrollArea)
+        library.ensureWidgetVisible(tile)
+        yield 200
+        yield from user(1, click(tile.mapToGlobal(
+            tile.rect().center())))
+        library.verticalScrollBar().setValue(0)
+        truss = window.config.stage_elements[-1]
+        yield from user(2, menu(
+            at(1.0, 0.0), "Truss Length..."))
+        yield from user(1, press(0x31, 0x30, RETURN))
+        yield 200
+        yield from user(1, drag(at(-4.4, -2.9), at(4.3, -1.4)))
+        yield from user(2, menu(
+            at(0.5, -2.0), "Spread along Truss 1"))
+        picture("eight")
+        result["eight"] = [truss.width, [lamp(n) for n in range(1, 9)]]
+        result["actions"] = actions
+        result["steps"] = window.rig_undo.stack.index()
+
+    def keys_on_the_plan():
+        """The real keyboard, with the plan clicked before."""
+        truss_y = window.config.stage_elements[-1].y
+        yield from click(at(0.625, truss_y))            # PAR 5
+        yield from press(RIGHT_KEY, UP_KEY)
+        result["along"] = lamp(5)[:2]
+        mouse.key(SHIFT, True)
+        yield from press(LEFT_KEY)
+        mouse.key(SHIFT, False)
+        result["fine"] = lamp(5)[0]
+        yield from with_control(A)
+        result["ctrl+a"] = len(view.get_selected_fixtures())
+        yield from click(at(3.125, truss_y))            # PAR 7
+        yield from with_control(D)
+        yield 200
+        picture("duplicate")
+        yield from press(0x32, RETURN)                  # two copies
+        yield 400
+        result["copies"] = [[f.name, round(f.x, 2), bool(f.docked_to)]
+                            for f in window.config.fixtures[8:]]
+        result["copies selected"] = len(view.get_selected_fixtures())
+        # In a field the keys are those of the field.
+        field = window.stage_tab.stat_y
+        yield from click(field.mapToGlobal(QPoint(20, field.height() // 2)))
+        yield from with_control(A)
+        yield from press(0x31, LEFT_KEY, RETURN)
+        yield 200
+        result["typed"] = [round(f.y, 2) for f in window.config.fixtures[8:]]
+        picture("typed")
+
     def run():
         for _ in range(100):
             if window.config.fixtures:
@@ -323,6 +391,11 @@ def main(project, folder):
         window.activateWindow()
         yield 200
         result["3D preview"] = window.stage_tab._right_splitter.sizes()
+        yield from eight_on_a_truss()
+        yield from keys_on_the_plan()
+        while window.rig_undo.stack.index():
+            window.undo_action.trigger()
+            yield 40
         yield from delete_changed_trusses()
         yield from touch_things()
         yield from undo_in_the_way()

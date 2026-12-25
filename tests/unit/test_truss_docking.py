@@ -15,6 +15,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from config.models import Configuration, Fixture, FixtureMode
+from gui import stage_arrange
 
 
 def _fixture(name, x=0.0, y=0.0):
@@ -132,7 +133,8 @@ class TestTrussMoves:
         item = stage_view.fixtures["Mover 1"]
         _drop_at(stage_view, item, 0.5, 0.0)
 
-        stage_view.move_by(stage_view.stage_element_items[:1], 1.0, 0.5)
+        stage_view.stage_element_items[0].setSelected(True)
+        stage_arrange.nudge(stage_view, 1.0, 0.5)
 
         fixture = config.fixtures[0]
         assert fixture.x == pytest.approx(1.5, abs=0.02)

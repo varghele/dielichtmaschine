@@ -64,6 +64,12 @@ def _crash():
     return CrashDialog(ValueError, ValueError("x"), None)
 
 
+def _duplicate():
+    from types import SimpleNamespace
+    from gui.dialogs.duplicate_dialog import DuplicateDialog
+    return DuplicateDialog([SimpleNamespace(fixture_name="PAR 1")], 1.0)
+
+
 def _matrix_grid():
     from gui.dialogs.matrix_grid_dialog import MatrixGridDialog
     config = _config()
@@ -72,7 +78,8 @@ def _matrix_grid():
 
 CASES = [(_render, "Render"), (_warnings, "Close"), (_diagnostics, "Close"),
          (_preflight, "Close"), (_autogen, "GENERATE"), (_crash, "Close"),
-         (_orientation, "Apply"), (_matrix_grid, "OK")]
+         (_orientation, "Apply"), (_matrix_grid, "OK"),
+         (_duplicate, "Duplicate")]
 
 
 def _record_presses(dialog):

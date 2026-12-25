@@ -184,13 +184,13 @@ def fixture_cells(definition: Optional[FixtureDefinition],
         if matches and definition.from_bottom:
             placed = (cols, rows, placed[2][::-1])
     cols, rows, places = placed
-    width, height = _size_m(definition)
+    width, height = size_m(definition)
     return CellLayout(cols, rows, places, tuple(cells),
                       (width / cols if width else _PIXEL_M,
                        height / rows if height else _PIXEL_M))
 
 
-def _size_m(definition: FixtureDefinition) -> Tuple[float, float]:
+def size_m(definition: FixtureDefinition) -> Tuple[float, float]:
     if definition.root is not None:
         for element in definition.root.iter():
             if element.tag.rsplit("}", 1)[-1] == "Dimensions":

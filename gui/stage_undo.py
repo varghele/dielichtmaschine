@@ -66,6 +66,8 @@ def step_text(what: str, things=()) -> str:
         "delete": QCoreApplication.translate("StageUndo", "Delete {0}"),
         "duplicate": QCoreApplication.translate("StageUndo", "Duplicate {0}"),
         "move": QCoreApplication.translate("StageUndo", "Move {0}"),
+        "align": QCoreApplication.translate("StageUndo", "Align {0}"),
+        "spread": QCoreApplication.translate("StageUndo", "Spread {0}"),
         "turn": QCoreApplication.translate("StageUndo", "Turn {0}"),
         "resize": QCoreApplication.translate("StageUndo", "Resize {0}"),
         "rename": QCoreApplication.translate("StageUndo", "Rename {0}"),

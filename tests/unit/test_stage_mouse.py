@@ -374,8 +374,8 @@ class TestAClickHitsWhatIsDrawnThere:
 
 
 class TestRightClick:
-    LAMP = ["Set Orientation...", "Assign to Layer", "Select All Fixtures",
-            "Deselect All"]
+    LAMP = ["Set Orientation...", "Assign to Layer", "Duplicate...",
+            "Select All Fixtures", "Deselect All"]
 
     @pytest.fixture
     def asked(self, plan):

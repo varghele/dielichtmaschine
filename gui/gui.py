@@ -773,6 +773,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         for tab in (self.stage_tab, self.fixtures_tab):
             share_undo_keys(tab)
         self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)
+        self.stage_tab.stage_view.patch_changed.connect(
+            self._on_fixtures_added_on_stage)
         self.stage_tab.morph_requested.connect(self.open_morph_screen)
 
         # LTC chase: the Structure tab's ARM CHASE chip only requests;
@@ -1663,6 +1665,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # current config now so its 3D preview stays in sync.
         self.on_visualizer_config_changed()
         self.shows_tab.refresh_viewer_feed()
+
+    def _on_fixtures_added_on_stage(self):
+        """Copies made on the plan: the table has them too."""
+        self.fixtures_tab.update_from_config(force=True)
+        self.on_groups_changed()
 
     def on_visualizer_config_changed(self):
         """Refresh every embedded 3D preview with the current config.

@@ -3,9 +3,10 @@ from math import cos, radians, sin
 from PyQt6 import QtWidgets, QtGui, QtCore
 from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
+from gui import stage_arrange
 from gui.group_palette import NO_GROUP_COLOR
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
-from gui.stage_move import Move, docking_at
+from gui.stage_move import Move, docking_at, take
 from gui.stage_undo import MarkName, RigUndo
 from gui.theme_style import hold_theme
 from gui.theme_tokens import PAINTED
@@ -63,6 +64,8 @@ class StageView(QtWidgets.QGraphicsView):
     layers_changed = QtCore.pyqtSignal()
     # Something to tell the user in the status bar
     notice = QtCore.pyqtSignal(str)
+    # Fixtures were added here: the patch and the groups are others now
+    patch_changed = QtCore.pyqtSignal()
     # What the lamps that are dragged will hang on; "" when that is over
     drag_note = QtCore.pyqtSignal(str)
 
@@ -718,24 +721,12 @@ class StageView(QtWidgets.QGraphicsView):
     def handle_fixture_drop(self, fixture_item, pass_trusses=False):
         """Dock or undock a lamp where it is (gui/stage_move.py has the
         rules)."""
-        docking = docking_at(self, fixture_item, fixture_item.pos(),
-                             pass_trusses)
-        fixture_item.setPos(docking.place)
-        for name, value in docking.changes.items():
-            setattr(fixture_item, name, value)
-        fixture_item.update()
+        take(fixture_item, docking_at(
+            self, fixture_item, fixture_item.pos(), pass_trusses))
         self.save_positions_to_config()
         self.apply_layer_visibility()
 
     # ── Moving ────────────────────────────────────────────────────────
-
-    def move_by(self, items, x_m, y_m, pass_trusses=False):
-        """Move items by one distance in metres of the stage, as a drag of
-        all of them does. No step of its own."""
-        move = Move(self, items)
-        move.show(QtCore.QPointF(x_m, -y_m) * self.pixels_per_meter,
-                  pass_trusses)
-        move.drop()
 
     def drag_to(self, item, place, pass_trusses=False):
         """The mouse holds ``item`` at ``place``. The item goes there, or
@@ -1388,12 +1379,13 @@ class StageView(QtWidgets.QGraphicsView):
         elif not isinstance(item, SpotItem):
             self._show_context_menu(
                 event.globalPos(),
-                self.get_selected_fixtures() if item is not None else [])
+                self.get_selected_fixtures() if item is not None else [],
+                item)
         event.accept()
 
-    def _show_context_menu(self, global_pos, selected_fixtures):
-        """The menu for the given fixtures, or without any that of the
-        empty stage."""
+    def _show_context_menu(self, global_pos, selected_fixtures, clicked=None):
+        """The menu for the given fixtures, of which ``clicked`` is under
+        the mouse, or without any that of the empty stage."""
         menu = QtWidgets.QMenu(self)
 
         # Set Orientation action
@@ -1417,9 +1409,20 @@ class StageView(QtWidgets.QGraphicsView):
 
         menu.addSeparator()
 
+        arranging, duplicate_action = {}, None
+        if selected_fixtures:
+            arranging = stage_arrange.add_entries(
+                menu, self, selected_fixtures, clicked)
+            duplicate_action = menu.addAction(QCoreApplication.translate(
+                "StageView", "Duplicate..."))
+            self._show_key(duplicate_action, self.DUPLICATE)
+            menu.addSeparator()
+
         # Select All action
         select_all_action = menu.addAction(QCoreApplication.translate(
             "StageView", "Select All Fixtures"))
+        self._show_key(select_all_action,
+                       QtGui.QKeySequence.StandardKey.SelectAll)
 
         # Deselect All action
         deselect_action = menu.addAction(QCoreApplication.translate(
@@ -1439,11 +1442,48 @@ class StageView(QtWidgets.QGraphicsView):
             self.assign_selected_to_layer(layer_actions[action])
         elif clear_layer_action is not None and action == clear_layer_action:
             self.assign_selected_to_layer("")
+        elif action in arranging:
+            arranging[action]()
+        elif action == duplicate_action:
+            self.duplicate_selected()
         elif action == select_all_action:
-            for fixture_item in self.fixtures.values():
-                fixture_item.setSelected(True)
+            self.select_all_fixtures()
         elif action == deselect_action:
             self.scene.clearSelection()
+
+    @staticmethod
+    def _show_key(action, key) -> None:
+        """The menu names the key; keyPressEvent answers it."""
+        action.setShortcutContext(QtCore.Qt.ShortcutContext.WidgetShortcut)
+        action.setShortcut(QtGui.QKeySequence(key))
+        action.setShortcutVisibleInContextMenu(True)
+
+    def select_all_fixtures(self) -> None:
+        """All that can be reached: not hidden, not locked."""
+        self.select_models([item.fixture for item in
+                            stage_arrange.reachable(self.fixtures.values())])
+
+    def duplicate_selected(self) -> None:
+        """Asks how many copies of the selected fixtures, and how far."""
+        from gui.dialogs.duplicate_dialog import DuplicateDialog
+        lamps = self.get_selected_fixtures()
+        if not lamps:
+            return
+        dialog = DuplicateDialog(
+            lamps, stage_arrange.distance_for(self, lamps), self)
+        try:
+            if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
+                stage_arrange.duplicate(self, lamps, *dialog.values())
+        finally:
+            dialog.deleteLater()
+
+    def spread_on(self, truss_item) -> None:
+        """The lamps that hang on a truss, evenly over its length."""
+        stage_arrange.spread_along(
+            self, truss_item, self.to_spread_on(truss_item))
+
+    def to_spread_on(self, truss_item) -> list:
+        return stage_arrange.reachable(self.lamps_on(truss_item.element))
 
     def wheelEvent(self, event):
         """Handle wheel for: Shift+wheel ⇒ multi-select Z-height, plain
@@ -1592,6 +1632,38 @@ class StageView(QtWidgets.QGraphicsView):
 
     # ── Zoom / pan input ──────────────────────────────────────────────
 
+    #: The key for Duplicate.
+    DUPLICATE = "Ctrl+D"
+    #: To the right and to the back, for the arrow keys.
+    ARROWS = {QtCore.Qt.Key.Key_Left: (-1, 0), QtCore.Qt.Key.Key_Right: (1, 0),
+              QtCore.Qt.Key.Key_Up: (0, 1), QtCore.Qt.Key.Key_Down: (0, -1)}
+    #: Metres for an arrow key with Shift.
+    FINE_STEP_M = 0.01
+
+    def _arrange_key(self, event) -> bool:
+        """The keys for the selected things. Only while the plan has the
+        focus, so no field or list loses them. Not while the mouse holds
+        something."""
+        modifiers = event.modifiers() & ~QtCore.Qt.KeyboardModifier.KeypadModifier
+        shift = modifiers == QtCore.Qt.KeyboardModifier.ShiftModifier
+        arrow = self.ARROWS.get(event.key())
+        if arrow and (shift or not modifiers):
+            if not self.scene.selectedItems():
+                return False
+            if not self.rig_undo.busy():
+                step = self.FINE_STEP_M if shift else self.grid_size_m
+                stage_arrange.nudge(self, arrow[0] * step, arrow[1] * step)
+            return True
+        if event.matches(QtGui.QKeySequence.StandardKey.SelectAll):
+            if not self.rig_undo.busy():
+                self.select_all_fixtures()
+            return True
+        if event.keyCombination() == QtGui.QKeySequence(self.DUPLICATE)[0]:
+            if not self.rig_undo.busy():
+                self.duplicate_selected()
+            return True
+        return False
+
     def keyPressEvent(self, event):
         """Track Space-held state to enable click-drag panning.
 
@@ -1615,6 +1687,10 @@ class StageView(QtWidgets.QGraphicsView):
                     self.delete_spots(names)
                 event.accept()
                 return
+
+        if self._arrange_key(event):
+            event.accept()
+            return
 
         if self._drag is not None:
             if event.key() == QtCore.Qt.Key.Key_Escape:

@@ -924,10 +924,12 @@ class TestSelectionCard:
         assert tab.selection_group_label.text() == "MOVERS"
         assert "#C95FD0" in tab.selection_group_label.styleSheet()
 
-    def test_multi_selection_blanks_the_stats(self, tab):
+    def test_different_places_blank_the_stats(self, tab):
+        tab.config.fixtures[1].x = 1.0
+        tab.update_from_config()
         tab.stage_view.fixtures["Par 1"].setSelected(True)
         tab.stage_view.fixtures["Par 2"].setSelected(True)
-        assert tab.stat_x.text() == "-"
+        assert (tab.stat_x.text(), tab.stat_y.text()) == ("-", "0.00")
         assert tab.selection_group_label.text() == "FRONT PARS"
 
     def test_layer_combo_is_accent_bordered(self, tab):

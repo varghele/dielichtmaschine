@@ -210,6 +210,39 @@ def default_of_the_group(hand):
     hand.tab.orientation_panel.apply_to_group_checkbox.click()
 
 
+def keys(hand, *names, press=(), modifiers=NO_KEY):
+    hand.select(*names)
+    for key in press:
+        QTest.keyClick(hand.view, key, modifiers)
+
+
+def type_a_place(hand, axis, text, *names):
+    hand.select(*names)
+    field = getattr(hand.tab, f"stat_{axis}")
+    hand.type(field, text)
+    QTest.keyClick(field, Qt.Key.Key_Return)
+
+
+def arrange(entry, clicked, *names):
+    """Right-click one of the selected lamps and choose."""
+    return lambda hand: (hand.select(*names), hand.menu(clicked, entry))
+
+
+def duplicate(hand, *names, how="key"):
+    def fill(dialog):
+        dialog.count.setValue(2)
+        dialog.x.setValue(0.5)
+        dialog.y.setValue(-0.25)
+        return OK
+    hand.dialogs.on("DuplicateDialog", fill)
+    hand.select(*names)
+    if how == "key":
+        QTest.keyClick(hand.view, Qt.Key.Key_D,
+                       Qt.KeyboardModifier.ControlModifier)
+    else:
+        hand.menu(names[0], "Duplicate...")
+
+
 def place_a_mark(hand):
     hand.tab.aim_btn.setChecked(True)
     hand.click(2.0, -2.5)
@@ -291,6 +324,49 @@ ACTIONS = {
         lambda h: (h.tab.snap_to_grid.setChecked(False),
                    h.select("Singer", "Crowd"),
                    h.drag((0, 0), (0.3, 0.7))), "Move 2 objects"),
+    "arrow keys": (
+        lambda h: keys(h, "PAR 1", "PAR 2", "Crowd", "riser", press=(
+            Qt.Key.Key_Right, Qt.Key.Key_Right, Qt.Key.Key_Up)),
+        "Move 4 objects"),
+    "arrow keys with shift": (
+        lambda h: keys(h, "PAR 2", press=[Qt.Key.Key_Left] * 5,
+                       modifiers=SHIFT), "Move PAR 2"),
+    "arrow keys along a truss": (
+        lambda h: keys(h, "Hung 1", "Hung 2", press=[Qt.Key.Key_Left] * 5),
+        "Move 2 fixtures"),
+    "arrow keys for a truss with its lamps": (
+        lambda h: keys(h, "Truss 1", "Hung 1", press=[Qt.Key.Key_Down] * 2),
+        "Move 2 objects"),
+    "type an X": (
+        lambda h: type_a_place(h, "x", "-2.5", "PAR 1"), "Move PAR 1"),
+    "type a Y for several": (
+        lambda h: type_a_place(h, "y", "2,1", "PAR 1", "PAR 2", "MH 1"),
+        "Move 3 fixtures"),
+    "type a Y away from the truss": (
+        lambda h: type_a_place(h, "y", "0", "Hung 2"), "Move Hung 2"),
+    "align in a row": (
+        arrange("Align in a row", "MH 1", "PAR 2", "PAR 3", "MH 1"),
+        "Align 2 fixtures"),
+    "align in a column": (
+        arrange("Align in a column", "PAR 1", "PAR 1", "Hung 1"),
+        "Align Hung 1"),
+    "spread evenly": (
+        arrange("Spread evenly", "PAR 3", "PAR 1", "PAR 2", "PAR 3"),
+        "Spread PAR 2"),
+    "spread along a truss": (
+        arrange("Spread along Truss 1", "PAR 1", "PAR 1", "PAR 2", "Hung 1",
+                "MH 2"), "Spread 4 fixtures"),
+    "spread the lamps of a truss": (
+        lambda h: (keys(h, "Hung 1", press=[Qt.Key.Key_Left]),
+                   h.undo_list.clear(), h.window._mark_config_clean(),
+                   setattr(h, "before", whole(h.window)),
+                   h.menu("Truss 1", "Spread fixtures evenly")),
+        "Spread Hung 1"),
+    "duplicate lamps with the key": (
+        lambda h: duplicate(h, "PAR 1", "Hung 2", "MH 1"),
+        "Duplicate 3 fixtures"),
+    "duplicate a lamp from the menu": (
+        lambda h: duplicate(h, "PAR 3", how="menu"), "Duplicate PAR 3"),
     "wheel over a lamp": (
         lambda h: h.wheel(-3, -1, 3), "Set height of PAR 1"),
     "wheel over selected lamps": (
@@ -499,7 +575,10 @@ def shows_the_project(hand):
     selected = view.get_selected_fixtures()
     assert set(tab.orientation_panel.fixtures) == set(selected)
     if len(selected) == 1:
-        assert tab.stat_z.text() == f"{selected[0].z_height:.2f}"
+        lamp = selected[0].fixture
+        assert (tab.stat_x.text(), tab.stat_y.text(), tab.stat_z.text()) == (
+            f"{round(lamp.x, 2) + 0.0:.2f}", f"{round(lamp.y, 2) + 0.0:.2f}",
+            f"{selected[0].z_height:.2f}")
         assert tab.orientation_panel.z_spin.value() == pytest.approx(
             selected[0].z_height, abs=0.01)
 
@@ -534,7 +613,7 @@ def test_every_action(hand, name):
         assert whole(window)[0] == after[0]
         assert window.is_config_dirty()
         shows_the_project(hand)
-    assert list(map(id, hand.config.fixtures)) == objects
+    assert list(map(id, hand.config.fixtures))[:len(objects)] == objects
     window._write_tabs_to_config()              # as a save would
     window.undo_action.trigger()
     window._write_tabs_to_config()
@@ -617,11 +696,25 @@ def typed_and_back(hand):
     hand.type(spin, "0.3")
 
 
+def cancelled_copies(hand):
+    hand.dialogs.on("DuplicateDialog", lambda dialog: CANCEL)
+    hand.select("PAR 1")
+    hand.menu("PAR 1", "Duplicate...")
+
+
 @pytest.mark.parametrize("act", [
     lambda h: h.click(-3, -1), lambda h: h.click(-3, -1, wobble=3),
     lambda h: h.click(0, 2), lambda h: h.click(0, 0),
     lambda h: h.click(4.5, 2.8), lambda h: h.drag((-4.5, -2.8), (4, 2.5)),
-    there_and_back, taken_back_with_esc, typed_and_back, cancelled_dialog, cancelled_orientation,
+    there_and_back, taken_back_with_esc, typed_and_back,
+    lambda h: keys(h, "PAR 1", press=(Qt.Key.Key_Left, Qt.Key.Key_Right)),
+    lambda h: keys(h, "Hung 1", press=(Qt.Key.Key_Up, Qt.Key.Key_Down)),
+    lambda h: keys(h, press=(Qt.Key.Key_Left, Qt.Key.Key_Up)),
+    lambda h: keys(h, press=[Qt.Key.Key_A],
+                   modifiers=Qt.KeyboardModifier.ControlModifier),
+    lambda h: type_a_place(h, "x", "-3", "PAR 1"), cancelled_copies,
+    arrange("Align in a row", "PAR 1", "PAR 1", "PAR 2"),
+    cancelled_dialog, cancelled_orientation,
     menu("Truss 1", "Truss Length...", cancel("Truss Length")),
     menu("Truss 1", "Truss Height...", cancel("Truss Height")),
     menu("Truss 1", "Set Label...", cancel("Element Label")),
@@ -633,6 +726,9 @@ def typed_and_back(hand):
     lambda h: h.tab.show_axes_checkbox.click(),
 ], ids=["click", "wobbling click", "click on a truss", "click on a mark",
         "click on nothing", "rubber band", "there and back", "esc", "typed and back",
+        "keys and back", "keys across a truss", "keys for nothing",
+        "select all with the key", "the same place", "cancelled copies",
+        "in a row already",
         "cancelled layer", "cancelled orientation", "cancelled length",
         "cancelled height", "cancelled label", "the same height",
         "the same layer", "select all", "active layer", "hide a layer",
@@ -676,6 +772,22 @@ class TestMerging:
         hand.panel("PAR 2").yaw_spin.stepUp()
         hand.wheel(-3, -1)
         assert hand.undo_list.count() == 6
+
+    def test_the_arrow_keys(self, hand, monkeypatch):
+        """One step until a pause or until something else is selected."""
+        now = [100.0]
+        monkeypatch.setattr("gui.stage_undo.time.monotonic", lambda: now[0])
+        keys(hand, "PAR 1", "PAR 2", press=[Qt.Key.Key_Up] * 3)
+        keys(hand, "PAR 2", "PAR 1", press=[Qt.Key.Key_Left])
+        assert hand.undo_list.count() == 1
+        keys(hand, "PAR 1", press=[Qt.Key.Key_Up])
+        assert hand.undo_list.count() == 2
+        now[0] += 5.0
+        keys(hand, "PAR 1", press=[Qt.Key.Key_Up])
+        assert hand.undo_list.count() == 3
+        for _ in range(3):
+            hand.key("undo")
+        assert not hand.window.is_config_dirty()
 
     def test_each_grab_of_a_ring_is_a_step(self, hand):
         preview = hand.panel("PAR 1").preview_widget
@@ -730,6 +842,7 @@ class TestTheKeyInAField:
         "yaw": lambda h: h.panel("PAR 1").yaw_spin,
         "height": lambda h: h.panel("PAR 3").z_spin,
         "width": lambda h: h.tab.stage_width,
+        "x": lambda h: (h.select("PAR 2"), h.tab.stat_x)[1],
         "grid": lambda h: h.tab.grid_size,
     }
 
@@ -894,6 +1007,44 @@ class TestDuringADrag:
         hand.send(QEvent.Type.MouseButtonRelease, hand.at(-1, 0), LEFT, NONE)
         assert not hand.window.rig_undo.busy()
         shows_the_project(hand)
+
+
+class TestCopiesOnThePlan:
+    """The same as on the Fixtures tab, but at a distance."""
+
+    def test_as_on_the_fixtures_tab(self, hand):
+        import copy
+        window, config = hand.window, hand.config
+        duplicate(hand, "MH 1")
+        here = copy.deepcopy(config.fixtures[-2])
+        members = [f.name for f in config.groups["Heads"].fixtures]
+        hand.key("undo")
+        tab = window.fixtures_tab
+        for _ in range(2):
+            tab._select_fixtures([hand.lamp("MH 1")])
+            tab._duplicate_fixture()
+        there = config.fixtures[-2]
+        assert members == [f.name for f in config.groups["Heads"].fixtures]
+        for name in vars(here):
+            if name not in ("x", "y"):
+                assert getattr(here, name) == getattr(there, name), name
+
+    def test_everything_shows_them(self, hand):
+        window = hand.window
+        duplicate(hand, "PAR 1", "Hung 1")
+        QApplication.processEvents()
+        names = ["PAR 1 (Copy)", "Hung 1 (Copy)", "PAR 1 (Copy 2)",
+                 "Hung 1 (Copy 2)"]
+        copies = hand.config.fixtures[-4:]
+        assert [f.name for f in copies] == names
+        assert hand.selected() == sorted(names)
+        assert window.fixtures_tab.table.rowCount() == 11
+        # A quarter of a metre beside the truss still hangs, half does not.
+        assert [(round(f.x, 2), round(f.y, 2), f.docked_to) for f in copies] \
+            == [(-2.5, -1.25, ""), (-1.0, 2.0, "truss"),
+                (-2.0, -1.5, ""), (-0.5, 1.5, "")]
+        shows_the_project(hand)
+        assert window.is_config_dirty()
 
 
 # -- what else is there ------------------------------------------------------

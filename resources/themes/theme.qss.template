@@ -75,6 +75,7 @@ QMenu::item {
 QMenu::item:selected {
     background-color: $accent_tint$;
 }
+QMenu::item:disabled { color: $text_disabled$; }
 QMenu::separator {
     height: 1px;
     background-color: $border$;
@@ -721,6 +722,17 @@ QWidget[role="stat-tile"] {
 }
 QLabel[role="stat-caption"] { color: $text_disabled$; background: transparent; }
 QLabel[role="stat-value"] { color: $text$; background: transparent; }
+/* The value of a tile that can be typed over: a line below it. */
+QAbstractSpinBox[role="stat-value"] {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid $border$;
+    padding: 0px 0px 1px 0px;
+}
+QAbstractSpinBox[role="stat-value"]:hover,
+QAbstractSpinBox[role="stat-value"]:focus {
+    border-bottom-color: $accent_line$;
+}
 
 /* Outlined display-caps CTA (secondary to the accent primary). The
    display family is restated here for the same polish-order reason as

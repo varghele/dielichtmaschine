@@ -437,22 +437,6 @@ class TestTheEndOfADrag:
         assert not any(f.docked_to for f in held.config.fixtures)
 
 
-class TestMovedWithoutTheMouse:
-    """``move_by``, for keys and typed numbers."""
-
-    def test_docks_like_a_drag(self, plan):
-        truss = plan.truss()
-        items = [plan.view.fixtures[f"PAR {n}"] for n in (1, 2)]
-        plan.view.move_by(items, 0.25, 2.9)
-        assert [plan.place(f"PAR {n}") for n in (1, 2, 3)] == [
-            (-2.75, 1.0), (-1.75, 1.0), (-1.0, -2.0)]
-        assert plan.lamp("PAR 1").docked_to == truss.element_id
-        plan.view.move_by(items, 0.0, 0.0)      # nowhere: nothing changes
-        plan.view.move_by(items, 0.0, -1.0, pass_trusses=True)
-        assert plan.lamp("PAR 1").docked_to == ""
-        assert plan.place("PAR 1") == (-2.75, 0.0)
-
-
 class TestTheHook:
     def picture(self, item):
         image = QImage(160, 160, QImage.Format.Format_ARGB32)

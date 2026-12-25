@@ -36,7 +36,6 @@ editors write straight into the config, then refresh the affected table
 row(s), the DMX lint, the groups panel and the status strip.
 """
 
-import copy
 import logging
 import math
 
@@ -58,6 +57,7 @@ from gui.theme_style import active_tokens
 from gui.ui_metrics import (
     ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT, TOOLBAR_BTN_WIDTH,
 )
+from utils.fixture_copies import add_copy, refresh_groups, settle
 from utils.free_places import place_new_lamps
 from utils.fixture_utils import get_cached_fixture_definitions
 from utils.dmx_conflicts import (
@@ -1349,35 +1349,8 @@ class FixturesTab(BaseTab):
         self._notify_main_window()
 
     def _update_groups(self):
-        """Rebuild the groups' members from the fixtures. The group
-        objects stay, so none of their settings can be forgotten. A group
-        whose last fixture left is dropped; one that was empty before
-        (just created, or loaded that way) stays until it is deleted."""
-        members = {}
-        for fixture in self.config.fixtures:
-            # Full membership: a fixture appears in EVERY group it lists
-            # (multi-group plan stage 1), not just its primary one.
-            for group_name in fixture.groups:
-                members.setdefault(group_name, []).append(fixture)
-
-        groups = {}
-        for name, fixtures in members.items():
-            group = self.config.groups.get(name) or FixtureGroup(name, [])
-            # The LIVE order (list as-is) is the truth, not the
-            # possibly-stale snapshot; newcomers go to the end.
-            order = {id(f): i for i, f in enumerate(group.fixtures)}
-            fixtures.sort(key=lambda f: order.get(id(f), len(order)))
-            if set(order) != {id(f) for f in fixtures}:
-                group.capabilities = None   # detected for other members
-            group.fixtures = fixtures
-            group.fixture_order = [f.name for f in fixtures]
-            group.apply_fixture_order()     # spatial groups re-sort
-            groups[name] = group
-        for name, group in self.config.groups.items():
-            if not group.fixtures:
-                groups.setdefault(name, group)
-        self.config.groups = groups
-
+        """Rebuild the groups' members from the fixtures."""
+        refresh_groups(self.config)
         self.existing_groups = set(self.config.groups.keys())
 
     # ------------------------------------------------------------------
@@ -2276,73 +2249,6 @@ class FixturesTab(BaseTab):
         self.update_from_config(force=True)
         self._notify_main_window()
 
-    def _find_next_free_address(self, universe: int, channel_count: int, exclude_fixture=None) -> tuple:
-        """Find the next free DMX address in a universe.
-
-        Args:
-            universe: The universe to search in
-            channel_count: Number of channels needed
-            exclude_fixture: Optional fixture to exclude from conflict check
-
-        Returns:
-            Tuple of (universe, address) for the next free slot
-        """
-        max_address = 512
-        while universe in self.config.dark_universes():
-            universe += 1       # it would have no output
-
-        # Collect all used address ranges in this universe
-        used_ranges = []
-        for fixture in self.config.fixtures:
-            if fixture is exclude_fixture:
-                continue
-            if fixture.universe == universe:
-                fixture_channels = fixture_channel_count(fixture)
-                used_ranges.append((fixture.address, fixture.address + fixture_channels - 1))
-
-        # Sort by start address
-        used_ranges.sort(key=lambda x: x[0])
-
-        # Find first gap that fits
-        current_address = 1
-        for start, end in used_ranges:
-            if current_address + channel_count - 1 < start:
-                # Found a gap before this fixture
-                return (universe, current_address)
-            # Move past this fixture
-            current_address = max(current_address, end + 1)
-
-        # Check if there's room at the end
-        if current_address + channel_count - 1 <= max_address:
-            return (universe, current_address)
-
-        # No room in this universe, try next universe
-        return self._find_next_free_address(universe + 1, channel_count, exclude_fixture)
-
-    def _generate_unique_copy_name(self, base_name: str) -> str:
-        """Generate a unique copy name for a fixture.
-
-        Args:
-            base_name: The original fixture name (e.g., "M1")
-
-        Returns:
-            A unique name like "M1 (Copy)", "M1 (Copy 2)", "M1 (Copy 3)", etc.
-        """
-        existing_names = {f.name for f in self.config.fixtures}
-
-        # Try simple "(Copy)" first
-        candidate = f"{base_name} (Copy)"
-        if candidate not in existing_names:
-            return candidate
-
-        # Try numbered copies
-        copy_num = 2
-        while True:
-            candidate = f"{base_name} (Copy {copy_num})"
-            if candidate not in existing_names:
-                return candidate
-            copy_num += 1
-
     def _duplicate_fixture(self):
         """Duplicate the selected fixture at the next available address."""
         row = self._selected_fixture_row()
@@ -2355,43 +2261,21 @@ class FixturesTab(BaseTab):
             )
             return
 
-        # Get original fixture
         original_fixture = self.config.fixtures[row]
-
-        # Get channel count
-        channel_count = fixture_channel_count(original_fixture)
-
-        # Find next free address (starting from same universe)
-        new_universe, new_address = self._find_next_free_address(
-            original_fixture.universe, channel_count
-        )
-
-        # Generate unique copy name
-        new_name = self._generate_unique_copy_name(original_fixture.name)
-
-        # A full copy, so no property can be forgotten.
-        new_fixture = copy.deepcopy(original_fixture)
-        new_fixture.name = new_name
-        new_fixture.universe = new_universe
-        new_fixture.address = new_address
-
-        # The copy stands at the front like every new lamp, not on top of
-        # the original. So it hangs on no truss and is not on the layer of one.
-        truss = next((element for element in self.config.stage_elements
-                      if original_fixture.docked_to
-                      and element.element_id == original_fixture.docked_to),
-                     None)
-        if truss is not None and new_fixture.layer == truss.layer:
-            new_fixture.layer = ""
-        new_fixture.docked_to = ""
-        place_new_lamps(self.config, [new_fixture])
-
-        with self._step("duplicate", [new_fixture]) as step:
-            step.named = [original_fixture]
-            self.config.fixtures.append(new_fixture)
-            self._update_groups()
-            # The next free address may be in a new universe.
-            self.config.ensure_universes_for_fixtures()
+        with self._step("duplicate", []) as step:
+            new_fixture = add_copy(self.config, original_fixture)
+            # The copy stands at the front like every new lamp, not on top
+            # of the original. So it hangs on no truss and is not on the
+            # layer of one.
+            truss = next((element for element in self.config.stage_elements
+                          if original_fixture.docked_to and element.element_id
+                          == original_fixture.docked_to), None)
+            if truss is not None and new_fixture.layer == truss.layer:
+                new_fixture.layer = ""
+            new_fixture.docked_to = ""
+            place_new_lamps(self.config, [new_fixture])
+            settle(self.config)
+            step.about, step.named = [new_fixture], [original_fixture]
 
         # Refresh table
         self.update_from_config(force=True)
