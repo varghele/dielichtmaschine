@@ -1,0 +1,626 @@
+"""Undo for the rig: one list for the Stage tab and the Fixtures tab, because
+both change the same lamps in one order.
+
+How an action becomes a step:
+
+    with self.rig_undo.step("delete", [element]):
+        ...change the project as always...
+
+``step`` looks at the rig before and after and keeps what differs, field by
+field and list by list, never a copy of the project. An action that changed
+nothing leaves no step, a step inside a step is part of the outer one. A
+mouse drag calls ``begin`` and ``end`` itself.
+
+Undo writes the kept values back into the SAME objects: the output, the views
+and the other tabs hold references to them. What was edited elsewhere in the
+meantime stays, because a step touches only what it changed. When it cannot be
+taken back without losing something (a lamp is gone, a value was changed by
+something that is no step), nothing is written, the list ends and the user is
+told.
+
+Not steps, because they are about looking: selection, zoom, axes, the active
+layer and whether a layer is visible (``NOT_A_STEP``). The grid size is one:
+it is a number of the project, typed next to the stage size.
+"""
+
+import time
+from contextlib import contextmanager
+from typing import NamedTuple
+
+from PyQt6.QtCore import QCoreApplication, QObject, pyqtSignal
+from PyQt6.QtGui import QUndoCommand, QUndoStack
+
+from config.models import (
+    Configuration, Fixture, FixtureGroup, Spot, StageElement, StageLayer)
+from utils.stage_element_catalog import CATALOG
+from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
+
+#: The lists and tables of the project that hold things of the rig.
+LISTS = ("fixtures", "stage_elements", "stage_layers")
+TABLES = ("groups", "spots", "universes")
+#: The fields of the project itself.
+SIZES = ("stage_width", "stage_height", "grid_size", "removed_universes")
+#: Left alone by undo and redo.
+NOT_A_STEP = {StageLayer: ("visible",)}
+
+#: A typed number or a held key is one step until this long a pause.
+MERGE_PAUSE_S = 1.5
+
+
+def step_text(what: str, things=()) -> str:
+    """The name of a step in the Edit menu, after "Undo"."""
+    if len(things) == 1:
+        named = _name(things[0])
+    elif all(isinstance(thing, Fixture) for thing in things):
+        named = QCoreApplication.translate(
+            "StageUndo", "{0} fixtures").format(len(things))
+    else:
+        named = QCoreApplication.translate(
+            "StageUndo", "{0} objects").format(len(things))
+    return {
+        "add": QCoreApplication.translate("StageUndo", "Add {0}"),
+        "delete": QCoreApplication.translate("StageUndo", "Delete {0}"),
+        "duplicate": QCoreApplication.translate("StageUndo", "Duplicate {0}"),
+        "move": QCoreApplication.translate("StageUndo", "Move {0}"),
+        "turn": QCoreApplication.translate("StageUndo", "Turn {0}"),
+        "resize": QCoreApplication.translate("StageUndo", "Resize {0}"),
+        "rename": QCoreApplication.translate("StageUndo", "Rename {0}"),
+        "edit": QCoreApplication.translate("StageUndo", "Edit {0}"),
+        "height": QCoreApplication.translate("StageUndo", "Set height of {0}"),
+        "layer": QCoreApplication.translate("StageUndo", "Set layer of {0}"),
+        "orientation": QCoreApplication.translate(
+            "StageUndo", "Set orientation of {0}"),
+        "stage size": QCoreApplication.translate(
+            "StageUndo", "Change stage size"),
+        "grid size": QCoreApplication.translate(
+            "StageUndo", "Change grid size"),
+    }[what].format(named)
+
+
+def _name(thing) -> str:
+    if isinstance(thing, StageElement):
+        spec = CATALOG.get(thing.kind)
+        return thing.label or (spec.label if spec else thing.kind)
+    if isinstance(thing, Configuration):
+        return QCoreApplication.translate("StageUndo", "Stage")
+    return str(getattr(thing, "name", ""))
+
+
+# -- the rig at one moment ---------------------------------------------------
+
+class _Contents(NamedTuple):
+    """A list or table and what was in it."""
+    holder: object
+    items: tuple
+
+
+_PLAIN = (str, int, float, bool, tuple, type(None))
+
+
+def _is(a, b) -> bool:
+    """The same thing or an equal plain value. Never compares two lamps by
+    their fields: a copy equals its original."""
+    if a is b:
+        return True
+    if isinstance(a, float) and isinstance(b, float):
+        return abs(a - b) < 1e-9        # metres through pixels and back
+    return isinstance(a, _PLAIN) and isinstance(b, _PLAIN) and a == b
+
+
+def _same(a, b) -> bool:
+    if isinstance(a, _Contents) and isinstance(b, _Contents):
+        return len(a.items) == len(b.items) and all(
+            map(_is, a.items, b.items))
+    return _is(a, b)
+
+
+def _hold(value):
+    if isinstance(value, list):
+        return _Contents(value, tuple(value))
+    if isinstance(value, dict):
+        return _Contents(value, tuple(value.items()))
+    return value
+
+
+def _fields(thing) -> dict:
+    if isinstance(thing, Configuration):
+        return {name: _hold(getattr(thing, name)) for name in SIZES}
+    skip = NOT_A_STEP.get(type(thing), ())
+    return {name: _hold(value) for name, value in vars(thing).items()
+            if name not in skip}
+
+
+def _members(config, name) -> tuple:
+    """(key, thing) of a table, (None, thing) of a list."""
+    holder = getattr(config, name)
+    if name in TABLES:
+        return tuple((holder or {}).items())
+    return tuple((None, thing) for thing in holder or ())
+
+
+class RigState:
+    """The rig at one moment: every object of it with its values. Shallow,
+    under 2 ms for 480 lamps, so it can be taken for every mouse press."""
+
+    def __init__(self, config):
+        self.config = config
+        self.members = {name: _members(config, name)
+                        for name in (*LISTS, *TABLES)}
+        self.things = {id(config): (config, _fields(config))}
+        for name, pairs in self.members.items():
+            if name == "universes":     # edited on the Setup tab only
+                continue
+            for _key, thing in pairs:
+                self.things[id(thing)] = (thing, _fields(thing))
+                grid = getattr(thing, "matrix", None)
+                if grid is not None:
+                    self.things[id(grid)] = (grid, _fields(grid))
+
+
+def _merged(now, leave, enter) -> list:
+    """The members ``now``, brought from the state ``leave`` to ``enter``.
+    What others added or took away in between stays so."""
+    def key(item):
+        return item if isinstance(item, _PLAIN) else id(item)
+
+    if list(map(key, now)) == list(map(key, leave)):
+        return list(enter)
+    left, entered = set(map(key, leave)), set(map(key, enter))
+    result = [item for item in now
+              if key(item) in entered or key(item) not in left]
+    there = set(map(key, result))
+    for place, item in enumerate(enter):
+        if key(item) in left or key(item) in there:
+            continue
+        at = 0      # behind the nearest of those that stood before it
+        for before in reversed(enter[:place]):
+            if key(before) in there:
+                at = 1 + next(i for i, other in enumerate(result)
+                              if key(other) == key(before))
+                break
+        result.insert(at, item)
+        there.add(key(item))
+    return result
+
+
+def _follows_group(thing, name) -> bool:
+    """A value of a lamp that is only a copy of the default of its group.
+    Every save writes it anew, so it can differ without having been
+    edited."""
+    if not isinstance(thing, Fixture):
+        return False
+    if name == "z":
+        return thing.z_uses_group_default
+    return name in ("mounting", "yaw", "pitch", "roll") \
+        and thing.orientation_uses_group_default
+
+
+class RigChange:
+    """What differs between two moments: ``fields`` {(id, name): [thing,
+    name, before, after]} and ``members`` {name: (before, after)}."""
+
+    def __init__(self, before: RigState):
+        config = self.config = before.config
+        self.fields, self.members, self.orders = {}, {}, []
+        for thing, old in before.things.values():
+            for name, new in _fields(thing).items():
+                was = old.get(name)
+                if not _same(was, new):
+                    self.fields[id(thing), name] = [thing, name, was, new]
+                elif was is not new and not isinstance(was, _Contents):
+                    # Equal, but a string of its own or metres that went
+                    # through pixels: the saved project would look edited.
+                    setattr(thing, name, was)
+        for name, was in before.members.items():
+            now = _members(config, name)
+            if [(key, id(thing)) for key, thing in was] != [
+                    (key, id(thing)) for key, thing in now]:
+                self.members[name] = (was, now)
+        moved = {id(thing) for thing, name, *_ in self.fields.values()
+                 if isinstance(thing, Fixture) and name in ("x", "y")}
+        if moved:
+            # Groups that are ordered by place are sorted at the next save.
+            self.orders = [
+                (group, list(map(id, group.fixtures)))
+                for group in config.groups.values()
+                if group.order_mode == "spatial"
+                and moved & set(map(id, group.fixtures))]
+
+    def __bool__(self):
+        return bool(self.fields or self.members)
+
+    def absorb(self, later: "RigChange") -> None:
+        """Become the change from before this one to after the later one."""
+        for key, entry in later.fields.items():
+            mine = self.fields.setdefault(key, entry)
+            mine[3] = entry[3]
+            if _same(mine[2], mine[3]):
+                if not isinstance(mine[2], _Contents):
+                    setattr(mine[0], mine[1], mine[2])
+                del self.fields[key]
+        self.orders = self.orders or later.orders
+
+    def way(self, forward: bool, name: str) -> tuple:
+        """Members of a list before and after going that way."""
+        was, now = self.members.get(name, ((), ()))
+        return (was, now) if forward else (now, was)
+
+    def moves(self, forward: bool, name: str) -> tuple:
+        """The things that leave and those that come, going that way."""
+        leave, enter = self.way(forward, name)
+        left = {id(thing) for _key, thing in leave}
+        entered = {id(thing) for _key, thing in enter}
+        return ([thing for _key, thing in leave if id(thing) not in entered],
+                [thing for _key, thing in enter if id(thing) not in left])
+
+    def touched(self) -> set:
+        """The ids of the things that changed or came or went. Not of lamps
+        that only had the default of their group written into them."""
+        ids = {id(thing) for thing, name, *_ in self.fields.values()
+               if not _follows_group(thing, name)}
+        for name in self.members:
+            for things in self.moves(True, name):
+                ids.update(map(id, things))
+        return ids
+
+    def touches_patch(self) -> bool:
+        """Whether lamps, groups or universes came or went, or anything the
+        table of the Fixtures tab shows."""
+        return bool({"fixtures", "groups", "universes"} & set(self.members)) \
+            or any(isinstance(thing, Fixture) and name in (
+                "name", "universe", "address", "current_mode", "groups")
+                   or isinstance(thing, FixtureGroup)
+                   and not name.startswith("default_")
+                   for thing, name, *_ in self.fields.values())
+
+    # -- may it be done --------------------------------------------------
+
+    def problem(self, forward: bool):
+        """What stands in the way: ("gone" or "changed", a name) or None."""
+        config = self.config
+        present = {id(config)}
+        for name in (*LISTS, *TABLES):
+            pairs = _members(config, name)
+            here = {id(thing) for _key, thing in pairs}
+            leaving, entering = self.moves(forward, name)
+            for thing in leaving:
+                if id(thing) not in here:
+                    return "gone", _name(thing)
+            present |= here | set(map(id, entering))
+            if name in TABLES and name in self.members:
+                taken = {}      # two of one name: one would be lost
+                for key, thing in self._table(forward, name):
+                    if key in taken:
+                        return "changed", _name(taken[key])
+                    taken[key] = thing
+        groups = {key for key, _group in self._table(forward, "groups")}
+        for lamp in self.moves(forward, "fixtures")[1]:
+            for group in lamp.groups:
+                if group not in groups:     # deleted or renamed since
+                    return "gone", group
+        present |= {id(group.matrix) for group in config.groups.values()}
+        for thing, name, was, now in self.fields.values():
+            if id(thing) not in present:
+                return "gone", _name(thing)
+            if _follows_group(thing, name):
+                continue
+            if not isinstance(now if forward else was, _Contents) \
+                    and not _same(getattr(thing, name),
+                                  was if forward else now):
+                return "changed", _name(thing)
+        return self._still_used(forward)
+
+    def _still_used(self, forward: bool):
+        """A truss, layer, group or lamp that would go while something that
+        is not part of this step holds on to it."""
+        def value(thing, name):
+            entry = self.fields.get((id(thing), name))
+            return (entry[3 if forward else 2] if entry
+                    else _hold(getattr(thing, name)))
+
+        trusses = {e.element_id: e for e in
+                   self.moves(forward, "stage_elements")[0] if e.element_id}
+        layers = {layer.name: layer for layer in
+                  self.moves(forward, "stage_layers")[0]}
+        groups = {group.name: group for group in
+                  self.moves(forward, "groups")[0]}
+        going = {id(thing) for name in ("fixtures", "stage_elements")
+                 for thing in self.moves(forward, name)[0]}
+        for thing in [*self.config.fixtures, *self.config.stage_elements]:
+            if id(thing) in going:
+                continue
+            used = [layers.get(value(thing, "layer"))]
+            if isinstance(thing, Fixture):
+                used += [trusses.get(value(thing, "docked_to")),
+                         *map(groups.get, value(thing, "groups").items)]
+            for held in used:
+                if held is not None:
+                    return "changed", _name(held)
+        # A lamp that would go but that another group got since.
+        for group in self.config.groups.values():
+            *_, was, now = self.fields.get(
+                (id(group), "fixtures"), (None, None, None, None))
+            leaves = (was, now) if forward else (now, was)
+            taken = set() if was is None else (
+                set(map(id, leaves[0].items)) - set(map(id, leaves[1].items)))
+            for lamp in group.fixtures:
+                if id(lamp) in going and id(lamp) not in taken \
+                        and group.name not in groups:
+                    return "changed", _name(lamp)
+        return None
+
+    # -- do it -----------------------------------------------------------
+
+    def _table(self, forward: bool, name: str) -> list:
+        """(key, thing) of a table once it is done. A thing that got
+        another key elsewhere since keeps that one."""
+        now = _members(self.config, name)
+        if name not in self.members:
+            return list(now)
+        leave, enter = self.way(forward, name)
+        old, keys = ({id(thing): key for key, thing in pairs}
+                     for pairs in (leave, enter))
+        for key, thing in now:
+            if id(thing) not in keys or old.get(id(thing)) != key:
+                keys[id(thing)] = key
+        return [(keys[id(thing)], thing) for thing in _merged(
+            [thing for _key, thing in now],
+            [thing for _key, thing in leave],
+            [thing for _key, thing in enter])]
+
+    def write(self, forward: bool) -> None:
+        for thing, name, was, now in self.fields.values():
+            have, want = (was, now) if forward else (now, was)
+            if not isinstance(want, _Contents):
+                setattr(thing, name, want)
+                continue
+            holder, current = want.holder, getattr(thing, name)
+            table = isinstance(holder, dict)
+            items = want.items
+            if isinstance(have, _Contents):
+                items = _merged(tuple(current.items() if table else current),
+                                have.items, want.items)
+            if table:
+                setattr(thing, name, dict(items))
+            else:
+                holder[:] = items
+                if current is not holder:
+                    setattr(thing, name, holder)
+        for name in self.members:
+            table = self._table(forward, name)
+            if name in TABLES:
+                # A new table: the output reads the old one meanwhile.
+                setattr(self.config, name, dict(table))
+            else:
+                getattr(self.config, name)[:] = [x for _key, x in table]
+        for group, order in self.orders:
+            if list(map(id, group.fixtures)) != order:
+                group.apply_fixture_order()
+
+
+class MarkName:
+    """The part of a renamed mark that is not in the rig: every movement,
+    MIDI pad and Live position that aims at it. ``tell(old, new)`` reaches
+    those outside the project, as it does for the user's own renaming."""
+
+    def __init__(self, config, old: str, new: str, tell):
+        self.config, self.old, self.new, self.tell = config, old, new, tell
+        # A movement can already carry the new name, from a mark that was
+        # deleted. It is not renamed back with the others.
+        self.aims = [
+            (block, block.target_spot_name)
+            for light_block in config._all_light_blocks()
+            for block in light_block.movement_blocks
+            if block.target_spot_name in (old, new)]
+        # Going back puts the very strings back that were there: the marker
+        # for unsaved changes tells equal ones apart.
+        self.effects = [(effect, effect.spot) for song in config.songs.values()
+                        for effect in song.effects if effect.spot == old]
+        self.pads = [(table, control, function)
+                     for board in config.midi_boards.values()
+                     for table in (*board.pages, board.shared)
+                     for control, function in table.items()
+                     if function == f"position:mark:{old}"]
+
+    def go(self, forward: bool) -> None:
+        old, new = (self.old, self.new) if forward else (self.new, self.old)
+        self.config.rename_spot(old, new)
+        self.tell(old, new)
+        if forward:
+            return
+        with TIMELINE_EDIT_LOCK:
+            for block, name in self.aims:
+                if block.target_spot_name == self.old:
+                    block.target_spot_name = name
+        for effect, name in self.effects:
+            if effect.spot == name:
+                effect.spot = name
+        for table, control, function in self.pads:
+            if table.get(control) == function:
+                table[control] = function
+
+
+# -- the list ----------------------------------------------------------------
+
+class RigStep(QUndoCommand):
+    """One step of the list. Pushed after it was done."""
+
+    def __init__(self, text, about, change, parts=(), run=None,
+                 pause=MERGE_PAUSE_S):
+        super().__init__(text)
+        self.about, self.change, self.parts = about, change, list(parts)
+        self._run, self._pause = run, pause
+        self._last = time.monotonic()
+        self._done = True
+
+    def id(self):
+        return -1 if self._run is None else 1
+
+    def mergeWith(self, later):
+        if self._run != later._run or self.change.members \
+                or later.change.members:
+            return False
+        if self._pause is not None \
+                and later._last - self._last > self._pause:
+            return False
+        self.change.absorb(later.change)
+        self._last = later._last
+        self.setObsolete(not self.change)
+        return True
+
+    def redo(self):
+        if self._done:      # push() calls this for what was just done
+            self._done = False
+        else:
+            self._go(True)
+
+    def undo(self):
+        self._go(False)
+
+    def _go(self, forward: bool) -> None:
+        for part in self.parts:
+            part.go(forward)
+        self.change.write(forward)
+
+
+class _OpenStep:
+    """An action that is under way."""
+
+    def __init__(self, state, what, about, run, pause):
+        self.state, self.what, self.about = state, what, list(about)
+        self.run, self.pause, self.parts = run, pause, []
+
+
+class RigUndo(QObject):
+    """The undo list of the rig. The shell owns the one that the tabs
+    share; a plan without a shell has its own."""
+
+    #: Before an undo or redo writes to the project. The scene of the plan
+    #: has to hear of new outlines before they are there.
+    stepping = pyqtSignal()
+    #: (step, forward) after an undo or redo: everything has to follow.
+    stepped = pyqtSignal(object, bool)
+    #: Something to tell the user in the status bar.
+    notice = pyqtSignal(str)
+
+    def __init__(self, config=None, parent=None):
+        super().__init__(parent)
+        self.stack = QUndoStack(self)
+        self.config = config
+        self._open = None
+        #: Whether the mouse is dragging something that is no step.
+        self.mouse_busy = lambda: False
+        #: Asks before marks go that songs aim at (StageView).
+        self.may_delete_marks = lambda names: True
+
+    def follow(self, config) -> None:
+        """The project that is open now; another one starts empty."""
+        if config is not self.config:
+            self.config = config
+            self._open = None
+            self.stack.clear()
+
+    # -- recording -------------------------------------------------------
+
+    def begin(self, what="", about=(), run=None, pause=MERGE_PAUSE_S):
+        """Start a step that ``end`` finishes. One still open (a drag whose
+        end never came) is finished first."""
+        self.end()
+        if self.config is not None:
+            self._open = _OpenStep(
+                RigState(self.config), what, about, run, pause)
+        return self._open
+
+    def end(self, step=None) -> None:
+        """Finish the open step, or only ``step`` if that is the one."""
+        open_step = self._open
+        if open_step is None or step not in (None, open_step):
+            return
+        self._open = None
+        change = RigChange(open_step.state)
+        if not change:
+            return
+        about = open_step.about
+        if len(about) > 1:
+            touched = change.touched()
+            about = [thing for thing in about if id(thing) in touched] \
+                or about
+        what = open_step.what
+        self.stack.push(RigStep(
+            step_text(what, about) if what else QCoreApplication.translate(
+                "StageUndo", "Change the stage"),
+            about, change, open_step.parts, open_step.run, open_step.pause))
+
+    @contextmanager
+    def step(self, what="", about=(), run=None, pause=MERGE_PAUSE_S):
+        """Everything in here is one step.
+
+        ``what`` is a key of ``step_text``, ``about`` the things it is
+        about: they give the name and are selected after an undo. Steps with
+        the same ``run`` become one while no more than ``pause`` seconds lie
+        between them (None: any time)."""
+        if self._open is not None or self.config is None:
+            step = self._open
+            if step is not None and not step.what:
+                step.what, step.about = what, list(about)
+            yield step
+            return
+        step = self.begin(what, about, run, pause)
+        try:
+            yield step
+        finally:
+            self.end(step)
+
+    @contextmanager
+    def outside(self):
+        """Something that is no step may change the rig in here (an import,
+        the pre-flight). If it does, the list ends."""
+        before = RigState(self.config)
+        try:
+            yield
+        finally:
+            if RigChange(before) and self.stack.count():
+                self.stack.clear()
+                self.notice.emit(QCoreApplication.translate(
+                    "StageUndo", "The rig was changed as a whole. The "
+                    "undo list is empty now."))
+
+    # -- undo and redo ---------------------------------------------------
+
+    def busy(self) -> bool:
+        return self._open is not None or bool(self.mouse_busy())
+
+    def undo(self) -> None:
+        self._go(False)
+
+    def redo(self) -> None:
+        self._go(True)
+
+    def _go(self, forward: bool) -> None:
+        stack = self.stack
+        if self.busy() or not (
+                stack.canRedo() if forward else stack.canUndo()):
+            return
+        step = stack.command(stack.index() - (0 if forward else 1))
+        problem = step.change.problem(forward)
+        if problem is not None:
+            why, name = problem
+            text = (QCoreApplication.translate(
+                "StageUndo", "\"{0}\" is not possible any more: {1} is no "
+                "longer in the project. Nothing was changed, the undo list "
+                "is empty now.") if why == "gone"
+                else QCoreApplication.translate(
+                    "StageUndo", "\"{0}\" is not possible any more: {1} was "
+                    "changed or used elsewhere since. Nothing was changed, "
+                    "the undo list is empty now."))
+            text = text.format(step.text(), name)
+            stack.clear()       # deletes the step
+            self.notice.emit(text)
+            return
+        marks = [mark.name for mark in step.change.moves(forward, "spots")[0]
+                 if isinstance(mark, Spot)]
+        if marks and not self.may_delete_marks(marks):
+            return
+        self.stepping.emit()
+        (stack.redo if forward else stack.undo)()
+        self.stepped.emit(step, forward)
