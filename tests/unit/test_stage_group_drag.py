@@ -113,7 +113,7 @@ class TestTheWholeSelectionMoves:
         select(plan, "PAR 1", "PAR 2")
         plan.drag((-3.0, -2.0), (0.0, 0.0), (-3.0, -2.0))
         assert plan.selected() == ["PAR 1", "PAR 2"]
-        assert whole(plan) == pytest.approx(before)
+        assert whole(plan) == [pytest.approx(place) for place in before]
 
     def test_a_click_on_one_of_several_selects_that_one(self, plan):
         select(plan, "PAR 1", "PAR 2")

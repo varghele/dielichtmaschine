@@ -67,7 +67,7 @@ def test_a_fixture_list_keeps_its_places(window, monkeypatch, tmp_path):
     monkeypatch.setattr(QMessageBox, "clickedButton", lambda box: next(
         b for b in box.buttons() if b.text() == "Replace"))
     window.import_fixture_list_file()
-    assert places(window.config) == pytest.approx(PLACES)
+    assert places(window.config) == [pytest.approx(p) for p in PLACES]
 
 
 @pytest.mark.parametrize("answer", ["Replace", "Add"])
