@@ -1,0 +1,286 @@
+"""What is wrong with a song, and what may not be meant that way.
+
+Errors come from the rules of utils/project_check.py, which also run when
+the app opens a project; here each one has the handle of its block. The
+warnings need more than one block to see: light that cannot show, lanes
+that fight over channels, parts nobody lights."""
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Sequence, Tuple
+
+from authoring.handles import SUBLANES, blocks_of, envelopes_of, lanes_of
+from authoring.outline import find_song
+from authoring.song_time import SAME_S, SongClock
+from authoring.vocabulary import FIELDS
+from config.models import audible_lanes
+from utils.project_check import (block_faults, faults_outside_songs,
+                                 usable_tempo)
+from utils.target_resolver import resolve_targets_unique, validate_targets
+from utils.timeline_sampling import find_overlaps, needs_attention
+
+ERROR, WARNING = "error", "warning"
+#: Handles listed for one problem; the rest is counted.
+SHOWN = 6
+
+
+@dataclass
+class Problem:
+    level: str
+    code: str
+    text: str
+    handles: List[str] = field(default_factory=list)
+
+    def __str__(self) -> str:
+        where = ", ".join(self.handles[:SHOWN])
+        if len(self.handles) > SHOWN:
+            where += f" and {len(self.handles) - SHOWN} more"
+        return f"{self.level} {self.code}: {self.text}" \
+            + (f" [{where}]" if where else "")
+
+
+class _Collector:
+    """The same problem of many blocks is one entry."""
+
+    def __init__(self):
+        self._problems: Dict[Tuple[str, str], Problem] = {}
+
+    def add(self, level: str, code: str, text: str,
+            *handles: str) -> None:
+        problem = self._problems.setdefault(
+            (code, text), Problem(level, code, text))
+        problem.handles.extend(h for h in handles
+                               if h not in problem.handles)
+
+    def result(self) -> List[Problem]:
+        return sorted(self._problems.values(),
+                      key=lambda problem: problem.level != ERROR)
+
+
+def check_project(config) -> List[Problem]:
+    """What is wrong outside the songs: fixtures, setlist, song names.
+    The songs themselves are the job of :func:`check_song`."""
+    found = _Collector()
+    for code, text in faults_outside_songs(config):
+        found.add(ERROR, code, text)
+    for key, song in config.songs.items():
+        if song.name != key:
+            found.add(ERROR, "song_name", f"the song '{key}' calls itself "
+                      f"'{song.name}'; both have to be the same")
+    return found.result()
+
+
+def check_song(config, song_name: str) -> List[Problem]:
+    """Errors first. Empty: nothing found."""
+    song = find_song(config, song_name)
+    found = _Collector()
+    bad = [part.name for part in song.parts if not usable_tempo(part.bpm)]
+    for name in bad:
+        found.add(ERROR, "bad_tempo",
+                  f"part '{name}' has no usable tempo")
+    if not song.parts:
+        found.add(ERROR, "no_parts", "the song has no parts, so no bars "
+                  "and no length")
+    lanes = list(lanes_of(song))
+    _check_blocks(config, lanes, found)
+    abilities = _Abilities(config)
+    for handle, lane in lanes:
+        _check_targets(config, handle, lane, abilities, found)
+        _check_overlaps(handle, lane, found)
+    playing = {id(lane) for lane in audible_lanes(
+        [lane for _handle, lane in lanes])}
+    heard = [(handle, lane) for handle, lane in lanes if id(lane) in playing]
+    fixtures = {handle: {id(f): f for f in resolve_targets_unique(
+        _known_targets(lane, config), config)} for handle, lane in heard}
+    _check_colour_without_dimmer(heard, fixtures, abilities, found)
+    _check_shared_channels(heard, fixtures, found)
+    if song.parts and not bad:
+        _check_places(SongClock(song), lanes, heard, found)
+    return found.result()
+
+
+def _known_targets(lane, config) -> List[str]:
+    """Without the unknown ones: resolving those would warn the user of
+    the app, and they are reported here already."""
+    return [target for target in lane.fixture_targets
+            if not validate_targets([target], config)]
+
+
+def _check_blocks(config, lanes, found) -> None:
+    from autogen.spatial import compute_stage_planes
+    planes = {plane.name for plane in compute_stage_planes(config)}
+    for lane_handle, lane in lanes:
+        for handle, envelope in envelopes_of(lane_handle, lane):
+            for name, kind, block in blocks_of(handle, envelope):
+                for code, text in block_faults(kind, block, config, planes):
+                    found.add(ERROR, code, text, name)
+                _check_fields(kind, block, name, found)
+
+
+def _check_fields(kind, block, handle, found) -> None:
+    """Every field of the vocabulary against its range and choices."""
+    for spec in FIELDS[kind]:
+        value = getattr(block, spec.name)
+        if spec.name in ("effect_type", "look", "target_plane_name",
+                         "intensity") or value is None:
+            continue                    # block_faults has a better text
+        if spec.choices and value not in spec.choices:
+            # Any other number plays as well, the editor just has none.
+            level = WARNING if spec.name == "effect_speed" else ERROR
+            found.add(level, "bad_choice", f"{spec.name} '{value}' is none "
+                      f"of {', '.join(spec.choices)}", handle)
+        elif spec.range:
+            low, high = spec.range
+            colour = kind == "colour" and spec.range == (0, 255) \
+                and spec.name != "color_wheel_position"
+            if not colour and not low <= value <= high:
+                found.add(ERROR, "out_of_range", f"{spec.name} outside "
+                          f"{low:g} to {high:g}", handle)
+
+
+class _Abilities:
+    """What a group can do, None when its definitions are not known."""
+
+    def __init__(self, config):
+        self._config = config
+        self._known: Dict[str, Optional[set]] = {}
+
+    def of_fixtures(self, fixtures: Sequence) -> Optional[set]:
+        have = set()
+        for fixture in fixtures:
+            one = self._of_model(fixture)
+            if one is None:
+                return None
+            have |= one
+        return have
+
+    def _of_model(self, fixture) -> Optional[set]:
+        key = (fixture.manufacturer, fixture.model, fixture.current_mode)
+        if key not in self._known:
+            from utils.fixture_utils import detect_fixture_group_capabilities
+            caps = detect_fixture_group_capabilities([fixture])
+            have = {kind for _attr, kind in SUBLANES.values()
+                    if getattr(caps, f"has_{kind}")}
+            self._known[key] = have or None
+        return self._known[key]
+
+
+def _check_targets(config, handle, lane, abilities, found) -> None:
+    for problem in validate_targets(lane.fixture_targets, config):
+        found.add(ERROR, "unknown_target", problem, handle)
+    if not lane.fixture_targets:
+        if lane.light_blocks:
+            found.add(WARNING, "no_target",
+                      "the lane has blocks but no target", handle)
+        return
+    fixtures = resolve_targets_unique(_known_targets(lane, config), config)
+    if not fixtures:
+        return
+    have = abilities.of_fixtures(fixtures)
+    if have is None:
+        return
+    # Colour on lamps without any is common (one riff for all) and
+    # harmless; the same goes for special. A movement is a whole idea
+    # that is lost.
+    if "movement" not in have:
+        for name, envelope in envelopes_of(handle, lane):
+            if envelope.movement_blocks:
+                found.add(WARNING, "cannot_move", "movement on fixtures "
+                          "that cannot move", name)
+
+
+def _check_overlaps(handle, lane, found) -> None:
+    names = {id(block): name for block_handle, envelope
+             in envelopes_of(handle, lane)
+             for name, _kind, block in blocks_of(block_handle, envelope)}
+    for attr, kind in SUBLANES.values():
+        blocks = [block for envelope in lane.light_blocks
+                  for block in getattr(envelope, attr)]
+        for overlap in find_overlaps(blocks):
+            if needs_attention(overlap):
+                found.add(WARNING, "overlap",
+                          f"{kind} blocks overlap without a crossfade, the "
+                          f"later one wins", names[id(overlap.lower)],
+                          names[id(overlap.upper)])
+
+
+def _spans(lane, attr) -> List[Tuple[float, float]]:
+    return _joined([(block.start_time, block.end_time)
+                    for envelope in lane.light_blocks
+                    for block in getattr(envelope, attr)
+                    if block.end_time > block.start_time])
+
+
+def _joined(spans) -> List[Tuple[float, float]]:
+    out: List[Tuple[float, float]] = []
+    for start, end in sorted(spans):
+        if out and start <= out[-1][1] + SAME_S:
+            out[-1] = (out[-1][0], max(out[-1][1], end))
+        else:
+            out.append((start, end))
+    return out
+
+
+def _uncovered(start, end, spans) -> float:
+    """Seconds of start..end that no span covers."""
+    return (end - start) - sum(
+        max(0.0, min(end, e) - max(start, s)) for s, e in spans)
+
+
+def _check_colour_without_dimmer(heard, fixtures, abilities, found) -> None:
+    dimmed = defaultdict(list)          # fixture -> spans of its dimmers
+    for handle, lane in heard:
+        spans = _spans(lane, "dimmer_blocks")
+        for key in fixtures[handle]:
+            dimmed[key].extend(spans)
+    dimmed = {key: _joined(spans) for key, spans in dimmed.items()}
+    for handle, lane in heard:
+        # Fixtures without a dimmer channel show their colour anyway.
+        needing = [key for key, fixture in fixtures[handle].items()
+                   if "dimmer" in (abilities.of_fixtures([fixture]) or ())]
+        cover = {tuple(dimmed.get(key, ())) for key in needing}
+        for block_handle, envelope in envelopes_of(handle, lane):
+            for name, kind, block in blocks_of(block_handle, envelope):
+                if kind != "colour" or block.look:
+                    continue
+                length = block.end_time - block.start_time
+                if any(_uncovered(block.start_time, block.end_time, spans)
+                       > max(length - SAME_S, SAME_S) for spans in cover):
+                    found.add(WARNING, "dark_colour", "colour without a "
+                              "dimmer block at that time stays dark", name)
+
+
+def _check_shared_channels(heard, fixtures, found) -> None:
+    for index, (upper, upper_lane) in enumerate(heard):
+        for lower, lower_lane in heard[index + 1:]:
+            if not fixtures[upper].keys() & fixtures[lower].keys():
+                continue
+            for attr, kind in SUBLANES.values():
+                spans = _spans(lower_lane, attr)
+                shared = sum(
+                    (e - s) - _uncovered(s, e, spans)
+                    for s, e in _spans(upper_lane, attr))
+                if shared > 0.01:
+                    found.add(
+                        WARNING, "lanes_compete",
+                        f"both drive the {kind} of the same fixtures for "
+                        f"{shared:.1f} s, {lower} wins", upper, lower)
+
+
+def _check_places(clock, lanes, heard, found) -> None:
+    for lane_handle, lane in lanes:
+        for handle, envelope in envelopes_of(lane_handle, lane):
+            for name, _kind, block in blocks_of(handle, envelope):
+                if block.start_time < -SAME_S \
+                        or block.end_time > clock.duration + SAME_S:
+                    found.add(WARNING, "outside_song", f"reaches past the "
+                              f"song (0 to {clock.duration:.2f} s)", name)
+    lit = _joined([span for _handle, lane in heard for span in
+                   _spans(lane, "dimmer_blocks")
+                   + _spans(lane, "colour_blocks")])
+    for label in clock.labels:
+        start, end = clock.bounds(label)
+        if end - start > SAME_S and \
+                _uncovered(start, end, lit) >= end - start - SAME_S:
+            found.add(WARNING, "dark_part",
+                      f"no light in part '{label}'")

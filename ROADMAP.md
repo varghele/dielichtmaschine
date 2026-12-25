@@ -340,7 +340,7 @@ Plan, decisions, stages and status log: `docs/timeline-ramps-plan.md` (written 2
 
 An LLM client reads a project, builds and edits songs in it and checks the result with analysis tools. Works on project files and sends nothing to lamps. Plan, decisions, tools and stages: `docs/mcp-plan.md`.
 
-- [ ] **Read core.** Outline of a song, vocabulary of effects and riffs, check of a project
+- [x] **Read core.** Outline of a song, vocabulary of effects and riffs, check of a project. Done: Qt-free package `authoring/`; a demo song is described in at most 1,500 tokens, faults are named with the handle of their block. Tests: `tests/unit/test_authoring.py`
 - [ ] **Server, reading only.** `main.py mcp` for Claude Code and other clients
 - [ ] **Analysis.** Brightness, colours, gaps, strobe, unused groups and the match with the music, plus stills of the 3D view
 - [ ] **Safe files and edits.** Batches that apply fully or not at all, a backup of every version, a reload notice in the app

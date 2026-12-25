@@ -44,23 +44,29 @@ def check_project(config) -> List[str]:
     """One sentence per kind of fault and song, empty for a sound file."""
     from autogen.spatial import compute_stage_planes
 
-    messages = []
-    for fixture in config.fixtures:
-        for name in fixture.groups:
-            if name not in config.groups:
-                messages.append(
-                    f"Fixture '{fixture.name}' is in the group '{name}', "
-                    f"which the project does not have")
+    outside = list(faults_outside_songs(config))
+    messages = [text for code, text in outside if code == "unknown_group"]
     planes = {plane.name for plane in compute_stage_planes(config)}
     for name, song in config.songs.items():
         messages.extend(_check_song(name, song, config, planes))
+    messages.extend(text for code, text in outside if code == "unknown_song")
+    return messages
+
+
+def faults_outside_songs(config):
+    """(code, sentence) for the fixtures and the setlist."""
+    for fixture in config.fixtures:
+        for name in fixture.groups:
+            if name not in config.groups:
+                yield ("unknown_group",
+                       f"Fixture '{fixture.name}' is in the group '{name}', "
+                       f"which the project does not have")
     if config.setlist:
         for entry in config.setlist.entries:
             if entry.song not in config.songs:
-                messages.append(
-                    f"The setlist names the song '{entry.song}', "
-                    f"which the project does not have")
-    return messages
+                yield ("unknown_song",
+                       f"The setlist names the song '{entry.song}', "
+                       f"which the project does not have")
 
 
 def _check_song(name: str, song, config, planes) -> List[str]:
@@ -81,14 +87,21 @@ def _check_song(name: str, song, config, planes) -> List[str]:
         for envelope in lane.light_blocks:
             for attr, kind in SUBLANE_ATTRS.items():
                 for block in getattr(envelope, attr):
-                    if not block.end_time > block.start_time:
-                        found("end before they start and never play")
-                    for problem in _BLOCK_CHECKS[kind](block, config, planes):
+                    for _code, problem in block_faults(kind, block, config,
+                                                       planes):
                         found(problem)
     for what, count in faults.items():
         blocks = "1 block" if count == 1 else f"{count} blocks"
         messages.append(f"Song '{name}': {blocks}: {what}")
     return messages
+
+
+def block_faults(kind: str, block, config, planes):
+    """(code, what is wrong) for one sublane block. ``planes``: the names
+    of the stage planes. The text reads after "3 blocks:"."""
+    if not block.end_time > block.start_time:
+        yield "never_plays", "end before they start and never play"
+    yield from _BLOCK_CHECKS[kind](block, config, planes)
 
 
 def _off_scale(value) -> bool:
@@ -98,9 +111,11 @@ def _off_scale(value) -> bool:
 def _dimmer(block, _config, _planes):
     from effects.dimmer_effects import DIMMER_REGISTRY
     if block.effect_type not in DIMMER_REGISTRY:
-        yield f"unknown dimmer effect '{block.effect_type}', plays as static"
+        yield ("unknown_effect",
+               f"unknown dimmer effect '{block.effect_type}', "
+               f"plays as static")
     if _off_scale(block.intensity):
-        yield "intensity outside 0 to 255"
+        yield "out_of_range", "intensity outside 0 to 255"
 
 
 def _colour(block, _config, _planes):
@@ -108,22 +123,25 @@ def _colour(block, _config, _planes):
     from effects.looks import LOOK_REGISTRY
     if block.look and block.look not in LOOK_REGISTRY \
             and block.look not in CONTENT_LOOKS:
-        yield f"unknown look '{block.look}'"
+        yield "unknown_look", f"unknown look '{block.look}'"
     if any(_off_scale(getattr(block, channel))
            for channel in _COLOUR_CHANNELS):
-        yield "colour outside 0 to 255"
+        yield "out_of_range", "colour outside 0 to 255"
 
 
 def _movement(block, config, planes):
     from effects.movement_effects import MOVEMENT_REGISTRY
     if block.effect_type not in MOVEMENT_REGISTRY:
-        yield f"unknown movement '{block.effect_type}', plays as static"
+        yield ("unknown_effect",
+               f"unknown movement '{block.effect_type}', plays as static")
     if block.target_plane_name:
         if block.target_plane_name not in planes:
-            yield f"unknown stage plane '{block.target_plane_name}'"
+            yield ("unknown_plane",
+                   f"unknown stage plane '{block.target_plane_name}'")
     elif block.target_spot_name and not block.target_point \
             and block.target_spot_name not in config.spots:
-        yield (f"the mark '{block.target_spot_name}' does not exist, "
+        yield ("unknown_mark",
+               f"the mark '{block.target_spot_name}' does not exist, "
                f"the raw pan and tilt are used")
 
 

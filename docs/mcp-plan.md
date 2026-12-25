@@ -51,11 +51,11 @@ user giving up control of the file or of the lamps.
    calls `set_stage_planes`, so heads aimed at a plane point elsewhere in
    stills and videos than in the show.
 
-**Fixed since** on the branch `v1.6-review-fixes` (2026-12-25, not merged):
+**Fixed since** on the branch `v1.6-review-fixes` (merged on 2026-12-25):
 the app asks before it overwrites a file changed elsewhere (1), faults are
 reported when a project is opened (2, `utils/project_check.py`), lanes keep
 their id (3; blocks still have none), and 5 and 6. The default marks of
-autogen are in the right place too. Merge that branch before stage 1.
+autogen are in the right place too.
 The stage planes were half a stage too far back for everything that aims at
 them, that is corrected there too.
 
@@ -330,3 +330,11 @@ then `authoring/` has tests that compare its results with the app's.
   `threnody/reaper-mcp`, research on other servers, this draft.
 - 2026-12-25: D1 to D4 decided, faults found by the review corrected on
   `v1.6-review-fixes`.
+- 2026-12-25: fixes merged. Stage 1 built in `authoring/`: `song_time`,
+  `handles`, `outline`, `vocabulary`, `check`. The vocabulary describes the
+  fields of blocks, not the rudiment parameters, whose units differ. Fields
+  that nothing plays live (`strobe_speed`, `iris`, `hue`, `gobo_rotation` and
+  others) are kept out, with the reason in `NOT_OFFERED`.
+- Found on the way: three demo shows (band_midsize, club_band,
+  theatre_static) have movement blocks on lamps that cannot move. Harmless,
+  reported by the check as a warning.
