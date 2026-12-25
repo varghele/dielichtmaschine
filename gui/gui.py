@@ -11,13 +11,14 @@ from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
 from config.models import Configuration, retarget_spot
 from utils import app_identity
 from utils.create_workspace import create_qlc_workspace
-from utils.project_file import SeenFile, content_hash
+from utils.project_file import content_hash
 from gui.Ui_MainWindow import Ui_MainWindow
 from gui.tabs import (ConfigurationTab, FixturesTab, AutoTab, LiveTab, MidiTab,
                        ShowsTab, StageTab, StructureTab)
 from gui.audio_settings_dialog import AudioSettingsDialog
 from gui.dialog_buttons import dialog_buttons
 from gui.dialogs.workspace_options_dialog import WorkspaceOptionsDialog
+from gui.outside_change import OutsideChange
 from gui.progress_manager import ProgressManager, set_progress_manager
 from timeline_ui.riff_browser_widget import RiffBrowserWidget
 from riffs.riff_library import RiffLibrary
@@ -294,7 +295,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.setup_dir = os.path.join(self.project_root, "setup")
         self.config_path = None
         # The project file as last read or written here (_ask_about_outside_change).
-        self._seen_file = SeenFile()
+        self.outside_change = OutsideChange(self)
+        self._seen_file = self.outside_change.watch
 
     def output_arbiter(self):
         """The ONE shared OutputArbiter (docs/output-sync-plan.md):
@@ -1163,6 +1165,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.setWindowTitle(title + " *")
         elif not dirty and title.endswith(" *"):
             self.setWindowTitle(title[:-2])
+        self.outside_change.tick(dirty)
 
     def _init_autosave(self):
         """Crash-recovery autosave: every few seconds, unsaved changes are
@@ -1264,6 +1267,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.config_path = last or None  # None keeps it an untitled project
         self._seen_file.remember(self.config_path)
         self._rebind_tabs_to_config()
+        self._dirty_ticks = 0           # say so with the next tick
         # Leave it dirty (no prime) so the recovered work keeps autosaving
         # until the user saves it. Show the tab pages instead of Home.
         if hasattr(self, "show_pages"):
@@ -2019,6 +2023,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                             if song.effects and song.timeline_data is None]
             self._name_bundled_audio()
             self._rebind_tabs_to_config()
+            self._dirty_ticks = 0       # recovered work counts at once
             if hasattr(self, "_autosave") and not recovered and not any(
                     song.timeline_data for song in legacy_songs):
                 # The tabs filled in what the file leaves out (part times,
@@ -2369,6 +2374,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # A new, untitled project: the first save asks where to put
             # it. Keeping the old path would overwrite that project.
             self.config_path = None
+            self._seen_file.remember(None)
 
             self.progress_manager.update_modal(2, QCoreApplication.translate("MainWindow", "Updating tabs..."))
             self._rebind_tabs_to_config()
@@ -3057,6 +3063,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         cancel = getattr(self, "_gdtf_autopull_cancel", None)
         if cancel is not None:
             cancel.set()
+        # From here on the project counts as closed for other programs.
+        if hasattr(self, "outside_change"):
+            self.outside_change.watch.close()
         # Unbound on purpose: tests drive closeEvent on duck-typed shells.
         MainWindow.wait_for_background_workers(self)
 

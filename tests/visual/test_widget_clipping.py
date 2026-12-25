@@ -81,9 +81,20 @@ def _compact_audio_lane_buttons(config):
     }
 
 
+def _outside_change_buttons(config):
+    # 20px high in the 26px status bar.
+    from gui.outside_change import OutsideChangeNotice
+    notice = OutsideChangeNotice()
+    return notice, {
+        "reload": notice.reload_btn,
+        "dismiss": notice.dismiss_btn,
+    }
+
+
 _COLLECTORS = {
     "audio_compact": _compact_audio_lane_buttons,
     "fixtures": _fixtures_tab_buttons,
+    "outside_change": _outside_change_buttons,
     "structure": _structure_tab_buttons,
     "stage": _stage_tab_buttons,
 }

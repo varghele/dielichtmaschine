@@ -7274,6 +7274,69 @@ AIM-Klick im Bühnen-Tab). Pan/Tilt-Werte bleiben als Fallback.</translation>
     </message>
   </context>
   <context>
+    <name>OutsideChange</name>
+    <message>
+      <location filename="..\gui\outside_change.py" line="27" />
+      <source>The project changed on disk</source>
+      <translation>Projekt auf der Festplatte geändert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="30" />
+      <source>RELOAD</source>
+      <translation>NEU LADEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="31" />
+      <source>Open the changed project. This stops the show and switches OUTPUT off.</source>
+      <translation>Geändertes Projekt öffnen. Das stoppt die Show und schaltet OUTPUT aus.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="35" />
+      <source>DISMISS</source>
+      <translation>AUSBLENDEN</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="36" />
+      <source>Hide this until the file changes again</source>
+      <translation>Ausblenden, bis sich die Datei wieder ändert</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="107" />
+      <source>Reloading Project</source>
+      <translation>Projekt wird neu geladen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="108" />
+      <source>Opening file...</source>
+      <translation>Datei wird geöffnet...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="144" />
+      <source>"{0}" has changes that are not saved. Reloading loses them.</source>
+      <translation>"{0}" hat ungespeicherte Änderungen. Beim Neuladen gehen sie verloren.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="148" />
+      <source>Reloading stops the show and switches OUTPUT off.</source>
+      <translation>Neuladen stoppt die Show und schaltet OUTPUT aus.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="154" />
+      <source>Reload Project</source>
+      <translation>Projekt neu laden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="158" />
+      <source>Reload</source>
+      <translation>Neu laden</translation>
+    </message>
+    <message>
+      <location filename="..\gui\outside_change.py" line="161" />
+      <source>Save As...</source>
+      <translation>Speichern unter...</translation>
+    </message>
+  </context>
+  <context>
     <name>Preflight</name>
     <message>
       <location filename="..\utils\morph\preflight.py" line="47" />

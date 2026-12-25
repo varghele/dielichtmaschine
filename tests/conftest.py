@@ -99,6 +99,18 @@ def _hermetic_autosave_dir(tmp_path_factory):
 
 
 @pytest.fixture(scope="session", autouse=True)
+def _hermetic_open_projects(tmp_path_factory):
+    """A window in a test does not tell the user's MCP server that a
+    project is open."""
+    from utils import project_file
+    folder = str(tmp_path_factory.mktemp("open_projects"))
+    patch = pytest.MonkeyPatch()
+    patch.setattr(project_file, "markers_folder", lambda: folder)
+    yield
+    patch.undo()
+
+
+@pytest.fixture(scope="session", autouse=True)
 def _hermetic_qsettings(tmp_path_factory):
     from PyQt6.QtCore import QSettings
     from utils import app_settings as mod
