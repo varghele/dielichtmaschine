@@ -13,6 +13,7 @@ Contract under test:
 """
 
 import csv
+import json
 
 import pytest
 
@@ -121,6 +122,34 @@ class TestCsvRoundTrip:
         assert f.available_modes == [FixtureMode(name="Default", channels=1)]
         assert f.type == "PAR"
         assert f.groups == []
+
+    @pytest.mark.parametrize("ending", ["csv", "json"])
+    def test_without_a_place_it_gets_a_free_one(
+            self, rig_config, tmp_path, ending):
+        """Only when the file says neither X nor Y; 0/0 is a place."""
+        path = tmp_path / f"rig.{ending}"
+        write_fixture_list(str(path), rig_config)
+        if ending == "csv":
+            with open(path, newline="") as f:
+                rows = list(csv.DictReader(f))
+            for row, (x, y) in zip(rows, (("", " "), ("0", "0"))):
+                row["x"], row["y"] = x, y
+            with open(path, "w", newline="") as f:
+                writer = csv.DictWriter(f, rows[0])
+                writer.writeheader()
+                writer.writerows(rows)
+        else:
+            data = json.loads(path.read_text())
+            for name in "xy":
+                del data["fixtures"][0][name]
+                data["fixtures"][1][name] = 0
+            path.write_text(json.dumps(data))
+        fixtures = read_fixture_list(str(path))[0]
+        assert [(f.x, f.y) for f in fixtures[:2]] == [(None, None), (0, 0)]
+        config = Configuration()
+        apply_fixture_list(config, fixtures)
+        assert [(f.x, f.y) for f in config.fixtures[:2]] == [
+            (0.0, 0.5 - config.stage_height / 2), (0.0, 0.0)]
 
     def test_bad_row_reports_file_and_line(self, tmp_path):
         path = tmp_path / "venue.csv"

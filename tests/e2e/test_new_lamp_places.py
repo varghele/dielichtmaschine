@@ -70,6 +70,26 @@ def test_a_fixture_list_keeps_its_places(window, monkeypatch, tmp_path):
     assert places(window.config) == pytest.approx(PLACES)
 
 
+@pytest.mark.parametrize("answer", ["Replace", "Add"])
+def test_a_fixture_list_without_places(
+        window, monkeypatch, tmp_path, answer):
+    """Only the required columns, and one lamp that says where it is."""
+    path = tmp_path / "rig.csv"
+    path.write_text(
+        "manufacturer,model,universe,address,name,x,y\n"
+        + "".join(f"M,X,2,{n * 10 + 1},New {n},,\n" for n in range(5))
+        + "M,X,2,101,Placed,1.5,0\n")
+    choose(monkeypatch, path)
+    monkeypatch.setattr(QMessageBox, "exec", lambda *a: 0)
+    monkeypatch.setattr(QMessageBox, "clickedButton", lambda box: next(
+        b for b in box.buttons() if b.text() == answer))
+    window.import_fixture_list_file()
+    new = places(window.config)[-6:]
+    assert new == [(n - 2.0, -2.5) for n in range(5)] + [(1.5, 0.0)]
+    if answer == "Add":
+        assert places(window.config)[:-6] == PLACES
+
+
 def test_opening_and_saving_move_nothing(window, tmp_path):
     """Not even the pile of an older project."""
     config = rig()

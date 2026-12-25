@@ -12,7 +12,8 @@ Two formats, mirroring utils/show_io.py's CSV/YAML split:
   *effective* values (group defaults resolved), so the sheet reads as the
   physical truth; on import they become explicit per-fixture values.
   Only ``manufacturer, model, universe, address`` are required — a
-  hand-written venue sheet with just those columns imports fine.
+  hand-written venue sheet with just those columns imports fine. Fixtures
+  without ``x`` and ``y`` get places from ``apply_fixture_list``.
   ``group`` is the primary group; ``groups`` lists every membership
   separated by ``;`` (primary first). Readers take ``groups`` when it is
   filled and fall back to ``group`` (also split on ``;``), so an old
@@ -39,6 +40,7 @@ from config.models import (
     primary_group_name,
 )
 from utils.dmx_conflicts import fixture_channel_count
+from utils.free_places import place_new_lamps
 
 CSV_FIELDNAMES = [
     'name', 'manufacturer', 'model', 'type', 'mode', 'channels',
@@ -88,6 +90,14 @@ def parse_group_cells(group: Optional[str], groups: Optional[str] = None) -> Lis
     return names
 
 
+def _place(x, y) -> dict:
+    """The place of a fixture from a file. None for both when the file has
+    none, until ``apply_fixture_list`` finds one."""
+    if x in (None, '') and y in (None, ''):
+        return {'x': None, 'y': None}
+    return {'x': float(x or 0.0), 'y': float(y or 0.0)}
+
+
 def write_fixture_list_csv(path: str, config) -> None:
     """Write config.fixtures as a flat CSV rig sheet.
 
@@ -129,7 +139,8 @@ def read_fixture_list_csv(path: str) -> List[Fixture]:
     Tolerates hand-written sheets: only manufacturer, model, universe and
     address are required per row. Each fixture gets a single synthesized
     mode from the ``mode``/``channels`` columns (defaults: 'Default', 1
-    channel); resolve_modes_from_library upgrades that when possible.
+    channel); resolve_modes_from_library upgrades that when possible. ``x``
+    and ``y`` are None in a row without a place.
     """
     fixtures: List[Fixture] = []
     with open(path, 'r', newline='') as f:
@@ -156,8 +167,8 @@ def read_fixture_list_csv(path: str) -> List[Fixture]:
                     current_mode=mode,
                     available_modes=[FixtureMode(name=mode, channels=channels)],
                     type=(row.get('type') or '').strip() or 'PAR',
-                    x=float(row.get('x') or 0.0),
-                    y=float(row.get('y') or 0.0),
+                    **_place((row.get('x') or '').strip(),
+                             (row.get('y') or '').strip()),
                     z=float(row.get('z') or 0.0),
                     mounting=(row.get('mounting') or '').strip() or 'hanging',
                     yaw=float(row.get('yaw') or 0.0),
@@ -281,8 +292,7 @@ def read_fixture_list_json(path: str) -> Tuple[List[Fixture], Dict[str, dict], L
                     for m in definition['modes']
                 ],
                 type=definition.get('type', 'PAR'),
-                x=float(fd.get('x', 0.0)),
-                y=float(fd.get('y', 0.0)),
+                **_place(fd.get('x'), fd.get('y')),
                 z=float(fd.get('z', 0.0)),
                 mounting=fd.get('mounting', 'hanging'),
                 yaw=float(fd.get('yaw', 0.0)),
@@ -457,7 +467,8 @@ def apply_fixture_list(config, fixtures: List[Fixture],
     from fixture membership; existing groups keep their properties, groups
     new to the config are seeded from group_props (JSON) or defaults (CSV).
     Stage layers merge by name (existing layers win); a fixture referencing
-    a layer nobody defines gets one synthesized at its own height.
+    a layer nobody defines gets one synthesized at its own height. Fixtures
+    without a place (x and y None) get one in a free row.
     """
     if replace:
         config.fixtures = []
@@ -470,6 +481,7 @@ def apply_fixture_list(config, fixtures: List[Fixture],
         fixture.name = _unique_name(fixture.name, existing_names)
         existing_names.add(fixture.name)
         config.fixtures.append(fixture)
+    place_new_lamps(config, [f for f in fixtures if f.x is None])
 
     existing_layers = {l.name for l in config.stage_layers}
     for layer in (layers or []):

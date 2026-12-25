@@ -508,9 +508,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   right-click menu belongs to the thing under the mouse, whatever was selected
   before; a lamp of a locked layer has none.
 - **New lamps no longer lie in one pile.** Added or duplicated ones, and those
-  of a QLC+ workspace or a lighting table, stand in a row at the front edge of
-  the stage. A new stage element stands beside the last one and is selected.
-  Lamps of existing projects stay where they are.
+  of a QLC+ workspace, a lighting table or a fixture list without X and Y,
+  stand in a row at the front edge of the stage. A new stage element stands
+  beside the last one and is selected. Lamps of existing projects stay where they are.
 - **A lamp hangs on the nearest truss** where several overlap, not on the
   oldest.
 - **Switching Snap to grid on moves nothing.** It counts from the next drag.

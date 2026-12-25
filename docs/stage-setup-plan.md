@@ -746,8 +746,8 @@ Built on 2026-12-25: dragging a selection (14), no more pile (15), seeing the do
 - Of several trusses the nearest line catches. When two are equally near, the one the lamp hangs on, then the one drawn on top. A corner, ring or tower counts from its middle until stage 7.
 - Esc puts everything back where it was, to the last digit, without a step. Alt works at once, also without moving the mouse. Changing the active layer during a drag ends it where it is, like a dialog.
 - Adding lamps is one undo step, "Add 5 fixtures".
-- A row for new lamps: Add Fixture, Duplicate on the Fixtures tab, the import of a QLC+ workspace and of a lighting table, which bring no places. Import Fixture List keeps the places of the file. Nothing else adds lamps. Lamps that are there never move, not even an old pile.
-- The row is half a metre from the front edge, one metre from lamp to lamp (bars 1.5 m), centred, or beside lamps that stand there. A further row comes behind it. A stage that is too small gets closer rows.
+- A row for new lamps: Add Fixture, Duplicate on the Fixtures tab, the import of a QLC+ workspace and of a lighting table, which bring no places, and in Import Fixture List every lamp whose row has neither X nor Y. The other places of the file are kept. Nothing else adds lamps. Lamps that are there never move, not even an old pile.
+- The row is half a metre from the front edge, one metre from lamp to lamp (bars 1.5 m), centred, or beside lamps that stand there. A further row comes behind it. When no row has room for all of them together, they fill the free places between the lamps that are there; only then the rows get closer.
 - A copy made on the Fixtures tab comes off the truss of its original, because it stands at the front.
 - The step "Place fixtures" of the start screen is done when a lamp was moved or hung, not when it got its place in the row.
 - "Eight PARs evenly on a 10 m truss" takes 7 actions: click the tile, right-click it, Truss Length..., 10 and Enter, frame the lamps, right-click one, Spread along Truss 1. `tests/desk/test_stage_window.py` does and counts it.

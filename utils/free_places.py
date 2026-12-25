@@ -41,7 +41,8 @@ def _half_size(config, lamp) -> tuple:
 def place_new_lamps(config, lamps) -> None:
     """Give new lamps places in a free row at the front edge, in their
     order, centred and evenly spaced, with a further row behind it when one
-    is full. They may be in ``config.fixtures`` already or not."""
+    is full. When there is no row left for all of them together, they fill
+    the free places between the lamps that are there. They may be in ``config.fixtures`` already or not."""
     lamps = list(lamps)
     if not lamps:
         return
@@ -59,7 +60,8 @@ def place_new_lamps(config, lamps) -> None:
 def _rows(width, depth, half, taken, count) -> list:
     half_w, half_d = half
     # First with room between them, then side by side; when the stage is
-    # too small for that they may overlap, but none lies on another.
+    # too small for that they may overlap, but none lies on another. At each
+    # distance the set stays together if it can.
     for x_step, y_step, overlap in (
             (ceil(4 * half_w + 0.6 - _EPS) / 2,
              ceil(4 * half_d + 0.6 - _EPS) / 2, False),
@@ -67,16 +69,26 @@ def _rows(width, depth, half, taken, count) -> list:
             (0.5, 0.5, True), (0.25, 0.25, True)):
         columns, rows = _grid(width, depth, x_step, y_step)
         box = (0.0, 0.0) if overlap else half
-        places = _fill(columns, rows, x_step, [
+        blocked = [
             (x, y, max(APART_M, 0.0 if overlap else w + box[0]),
              max(APART_M, 0.0 if overlap else d + box[1]))
-            for x, y, w, d in taken], count)
-        if places is not None:
-            return places
-    # More lamps than places: the stage again from the front.
-    everywhere = [(round((n - (columns - 1) / 2) * x_step, 4), y)
-                  for y in rows for n in range(columns)]
+            for x, y, w, d in taken]
+        for fill in (_fill, _fill_gaps):
+            places = fill(columns, rows, x_step, blocked, count)
+            if places is not None:
+                return places
+    # More lamps than places: the free ones, then the stage again from the
+    # front.
+    everywhere = [(x, y) for y in rows for x in _columns(columns, x_step)]
+    everywhere.sort(key=lambda place: any(
+        abs(place[0] - x) < gap_x - _EPS and abs(place[1] - y) < gap_y - _EPS
+        for x, y, gap_x, gap_y in blocked))
     return [everywhere[n % len(everywhere)] for n in range(count)]
+
+
+def _columns(count, step) -> list:
+    """The x of a centred row."""
+    return [round((n - (count - 1) / 2) * step, 4) for n in range(count)]
 
 
 def _grid(width, depth, x_step, y_step) -> tuple:
@@ -105,6 +117,30 @@ def _fill(columns, rows, step, taken, count):
                        for x in row for other, gap in near):
                 places += [(round(x, 4), y) for x in row]
                 break
+        if len(places) == count:
+            return places
+    return None
+
+
+def _fill_gaps(columns, rows, step, taken, count):
+    """The places of ``count`` lamps in what is free of each row, None when
+    there are not enough. A row need not be free as a whole."""
+    places = []
+    for y in rows:
+        near = [(x, gap) for x, other_y, gap, gap_y in taken
+                if abs(other_y - y) < gap_y - _EPS]
+        # On the usual places or between them, where more are free.
+        free = max(([x for x in _columns(n, step)
+                     if not any(abs(x - other) < gap - _EPS
+                                for other, gap in near)]
+                    for n in (columns, columns - 1)), key=len)
+        n = min(len(free), count - len(places))
+        if n:
+            # Close together, then near the middle.
+            row = min((free[i:i + n] for i in range(len(free) - n + 1)),
+                      key=lambda xs: (round(xs[-1] - xs[0], 4),
+                                      abs(xs[0] + xs[-1])))
+            places += [(x, y) for x in row]
         if len(places) == count:
             return places
     return None

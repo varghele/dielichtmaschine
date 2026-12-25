@@ -1,6 +1,10 @@
 """Places for new lamps and stage elements (utils/free_places.py, finding 15
 of docs/stage-setup-plan.md): a free row at the front edge, not one pile."""
 
+from itertools import combinations
+from math import hypot
+from random import Random
+
 import pytest
 
 from config.models import Configuration, StageElement
@@ -60,6 +64,40 @@ def test_not_on_lamps_that_are_there_and_these_stay():
     assert places == [(x, -2.5) for x in (-4.5, -3.5, -2.5, -1.5, -0.5)]
     assert add(config, 6) == [
         (x, -1.5) for x in (-2.5, -1.5, -0.5, 0.5, 1.5, 2.5)]
+
+
+@pytest.mark.parametrize("count", [5, 6, 8, 10, 12, 20, 40])
+def test_lamps_in_the_middle_do_not_squeeze_the_new_ones(count):
+    """One old lamp in each row; there is room for 54 a metre apart."""
+    config = stage(*(_lamp(f"Old {n}", 0.0, n - 2.5) for n in range(6)))
+    places = add(config, count)
+    everyone = [(f.x, f.y) for f in config.fixtures]
+    assert min(hypot(a - c, b - d) for (a, b), (c, d) in combinations(
+        everyone, 2)) >= 0.99
+    assert places == sorted(places, key=lambda place: (place[1], place[0]))
+
+
+@pytest.mark.parametrize("seed", range(60))
+def test_any_stage_with_any_lamps(seed):
+    rng = Random(seed)
+    width, depth = rng.uniform(6, 20), rng.uniform(4, 9)
+    old = [_lamp(f"Old {n}", rng.uniform(-width / 2, width / 2),
+                 rng.uniform(-depth / 2, depth / 2))
+           for n in range(rng.choice([3, 10, 20]))]
+    places = add(stage(*old, width=width, depth=depth),
+                 rng.choice([1, 8, 40, 100]))
+    assert all(abs(x) <= width / 2 and abs(y) <= depth / 2
+               for x, y in places)
+    assert min(hypot(x - f.x, y - f.y) for x, y in places
+               for f in old) > 0.199
+    assert min((hypot(a - c, b - d) for (a, b), (c, d) in combinations(
+        places, 2)), default=1.0) > 0.199
+
+
+def test_more_lamps_than_places_take_the_free_ones_first():
+    config = stage(_lamp("Old", 0.0, 0.0), width=1.5, depth=1.0)
+    places = add(config, 6)
+    assert len(set(places)) == 3 and (0.0, 0.0) not in places[:2]
 
 
 @pytest.mark.parametrize("width, depth", [
