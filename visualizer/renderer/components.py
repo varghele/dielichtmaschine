@@ -254,9 +254,10 @@ class ColorComponent(FixtureComponent):
             if entry.dmx_min <= value <= entry.dmx_max:
                 if entry.hex_color is not None:
                     return _parse_hex(entry.hex_color)
-                # Capability without hex_color: treat as white. The wheel
-                # was matched, so this isn't a "no color" state.
-                return (1.0, 1.0, 1.0)
+                # No colour given. On a lamp with nothing but a wheel that is
+                # the open place, so white. A lamp that mixes has a macro
+                # channel here, and with all its colours at 0 it is dark.
+                return (1.0, 1.0, 1.0) if self.mixing is None else None
         return None
 
     @property

@@ -166,6 +166,23 @@ class TestColorComponent:
         c.update_dmx(_dmx({3: 100}), address=1)
         assert c.rgb == pytest.approx((1.0, 0.0, 0.0))
 
+    def test_a_macro_channel_without_colours_leaves_a_mixing_lamp_dark(self):
+        """The RGBW bars of band_midsize: one macro range over all 256
+        values, no colour named. With the dimmer up they were white."""
+        mixing = ColorMixing(mode=ColorMixingMode.RGBW, channels={
+            'red': 0, 'green': 1, 'blue': 2, 'white': 3})
+        wheel = ColorWheel(channel=4, entries=[
+            ColorWheelEntry(0, 255, 'Preprogrammed Color Macros')])
+        c = ColorComponent(mixing=mixing, wheel=wheel)
+        c.update_dmx(_dmx({}), address=1)
+        assert c.rgb == (0.0, 0.0, 0.0)
+        c.update_dmx(_dmx({0: 255}), address=1)
+        assert c.rgb == pytest.approx((1.0, 0.0, 0.0))
+        # Without mixing the open place of a wheel is white.
+        c = ColorComponent(wheel=wheel)
+        c.update_dmx(_dmx({}), address=1)
+        assert c.rgb == (1.0, 1.0, 1.0)
+
     def test_white_fallback_when_capability_but_no_signal(self):
         wheel = ColorWheel(channel=0, entries=[ColorWheelEntry(100, 200, 'Red', '#FF0000')])
         c = ColorComponent(wheel=wheel)
