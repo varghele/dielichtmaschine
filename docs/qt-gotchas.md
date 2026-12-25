@@ -1,6 +1,6 @@
 # Qt Gotchas
 
-Six Qt/PyQt6 landmines we discovered the hard way during the UI
+Qt/PyQt6 landmines we discovered the hard way during the UI
 modernization rework. Each cost real time to diagnose. Read this before
 touching tables with per-row coloring, custom selection rendering,
 cells with embedded editor widgets, custom-painted `QGraphicsItem`s,
@@ -562,6 +562,40 @@ almost certainly leaking widget trees.
 - `tests/unit/test_live_tab.py::TestTeardownHygiene` - pins both halves
   (a `deleteLater()`'d widget is really gone; N tab cycles do not grow
   `allWidgets()`)
+
+---
+
+## 10. An outline changed before `prepareGeometryChange()` crashes later
+
+### Symptom
+
+Deleting a truss on the Stage tab killed the app, at once or at one of the
+next clicks, but only after it had been rotated or shortened (2026-12-24).
+Python shows nothing but a segmentation fault in the event loop.
+
+### Cause
+
+`QGraphicsScene` keeps an index of where the items are. A change of
+`boundingRect()` has to be announced by `prepareGeometryChange()` while the
+OLD outline is still in force: the call takes the item out of its old places.
+Called after the change, it looks in the new places only. The old entries
+stay, `removeItem` does not find them either, and they point at freed memory
+once the item is gone. Making an item larger is harmless, making it smaller or
+turning it is not.
+
+### Fix
+
+Everything `boundingRect()` reads is set through one place that announces
+first: the `_Geometry` attributes of `FixtureItem` and `SpotItem` and
+`StageElementItem.set_geometry` (`gui/stage_items.py`).
+
+### How to test it
+
+The offscreen crash is a matter of luck. Look at the index instead: put a few
+hundred items into the scene, change and remove one while holding a Python
+reference, and ask `scene.items(area)`. A removed item that is still found is
+the defect (`tests/unit/test_stage_elements.py`,
+`TestDeletedItemsLeaveTheScene`).
 
 ---
 

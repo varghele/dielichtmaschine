@@ -79,6 +79,12 @@ def create_universe_elements(input_output_map, config: Configuration):
         midi_input.set("Line", str(midi_device.line))
         midi_input.set("Profile", midi_device.profile)
 
+    # QLC+ fills a gap in the numbers and then skips the universes that
+    # come later in the file, with their outputs; QLC+ 5 even gives up on the
+    # rest of the file. Projects keep them as text: 1, 10, 11, 2.
+    input_output_map[:] = sorted(input_output_map,
+                                 key=lambda e: int(e.get("ID")))
+
     return input_output_map
 
 

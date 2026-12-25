@@ -11,6 +11,21 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ## [Unreleased]
 
+## [1.5.7] - 2026-12-25
+
+Two repairs: one for the Stage tab, one for the QLC+ export.
+
+### Fixed
+
+- **Deleting a truss no longer crashes the app.** After a truss was rotated or
+  made shorter, deleting it could close the app at once or a moment later, and
+  unsaved work was lost. Turned bars and marks with a changed name had the same
+  fault.
+- **QLC+ export with ten or more universes.** They were written in the order
+  1, 10, 2, and QLC+ then left out universes 2 to 9 with their outputs, QLC+ 5
+  even the whole show. They are now in the order of their numbers. Files with
+  up to nine universes stay the same.
+
 ## [1.5.6] - 2026-12-23
 
 A repair release. A full review of the app turned up 63 bugs, and all of them
@@ -2307,7 +2322,8 @@ The first beta (~137 commits since the alpha).
 
 Initial public alpha - proof-of-concept timeline + export pipeline.
 
-[Unreleased]: https://github.com/varghele/dielichtmaschine/compare/v1.5.6...HEAD
+[Unreleased]: https://github.com/varghele/dielichtmaschine/compare/v1.5.7...HEAD
+[1.5.7]: https://github.com/varghele/dielichtmaschine/releases/tag/v1.5.7
 [1.5.6]: https://github.com/varghele/dielichtmaschine/releases/tag/v1.5.6
 [1.5.5]: https://github.com/varghele/dielichtmaschine/releases/tag/v1.5.5
 [1.4.0]: https://github.com/varghele/dielichtmaschine/releases/tag/v1.4.0

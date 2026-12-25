@@ -51,11 +51,36 @@ def projected_bar_angle_2d(yaw: float, pitch: float, roll: float) -> float:
     return atan2(-z3, x3) * 180.0 / 3.14159265359
 
 
+class _Geometry:
+    """An attribute of a graphics item that its boundingRect reads.
+
+    Setting it announces the change first. Announced afterwards, or not at
+    all, the scene looks for the item where it is now, does not find the
+    old entries, and keeps them after the item is deleted: the next click
+    crashes the app (docs/qt-gotchas.md #10)."""
+
+    def __set_name__(self, owner, name):
+        self._slot = "_" + name
+
+    def __get__(self, item, owner=None):
+        return self if item is None else getattr(item, self._slot)
+
+    def __set__(self, item, value):
+        if getattr(item, self._slot, None) != value:
+            item.prepareGeometryChange()
+            setattr(item, self._slot, value)
+
+
 class FixtureItem(QGraphicsItem):
     # Class-level toggle for orientation-axis overlay (controlled by
     # stage_tab.py's "Show orientation axes" checkbox). When True every
     # FixtureItem draws its XYZ axes on top of the fixture symbol.
     show_orientation_axes = False
+
+    fixture_type = _Geometry()
+    rotation_angle = _Geometry()
+    pitch = _Geometry()
+    roll = _Geometry()
 
     def __init__(self, fixture_name, fixture_type, channel_color, parent=None):
         super().__init__(parent)
@@ -513,6 +538,9 @@ class SpotItem(QGraphicsItem):
 
     SYMBOL = "spike-mark"
 
+    name = _Geometry()
+    z_height = _Geometry()
+
     def __init__(self, name: str, parent=None):
         super().__init__(parent)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
@@ -764,12 +792,19 @@ class StageElementItem(QGraphicsItem):
             return
         super().mouseMoveEvent(event)
 
+    def set_geometry(self, **values) -> None:
+        """Change what boundingRect reads from the element (rotation,
+        width, depth, label). The only place that may: the scene has to
+        hear of the change before it happens (see _Geometry)."""
+        self.prepareGeometryChange()
+        for name, value in values.items():
+            setattr(self.element, name, value)
+
     def set_size(self, width_m: float, depth_m: float) -> None:
         """Resize the element's footprint in metres (length x depth for a
-        straight truss). Bounds change, so callers must be inside a
-        prepareGeometryChange or call it via the context-menu path."""
-        self.element.width = max(0.1, float(width_m))
-        self.element.depth = max(0.1, float(depth_m))
+        straight truss)."""
+        self.set_geometry(width=max(0.1, float(width_m)),
+                          depth=max(0.1, float(depth_m)))
 
     def _edit_size(self) -> bool:
         """Prompt for the footprint. Straight trusses ask only for length
@@ -835,9 +870,9 @@ class StageElementItem(QGraphicsItem):
 
         chosen = menu.exec(event.screenPos())
         if chosen is rotate_left:
-            self.element.rotation = (self.element.rotation - 45) % 360
+            self.set_geometry(rotation=(self.element.rotation - 45) % 360)
         elif chosen is rotate_right:
-            self.element.rotation = (self.element.rotation + 45) % 360
+            self.set_geometry(rotation=(self.element.rotation + 45) % 360)
         elif chosen is size_action:
             if not self._edit_size():
                 event.accept()
@@ -864,7 +899,7 @@ class StageElementItem(QGraphicsItem):
                 QCoreApplication.translate("StageItems", "Label:"),
                 text=self.element.label)
             if ok:
-                self.element.label = text
+                self.set_geometry(label=text)
         elif chosen is clear_action:
             self.element.layer = ""
         elif chosen in layer_actions:
@@ -877,7 +912,6 @@ class StageElementItem(QGraphicsItem):
         else:
             event.accept()
             return
-        self.prepareGeometryChange()
         self.update()
         if hasattr(view, "save_positions_to_config"):
             view.save_positions_to_config()
