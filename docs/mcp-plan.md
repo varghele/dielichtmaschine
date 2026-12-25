@@ -14,7 +14,7 @@ user giving up control of the file or of the lamps.
 | # | Question | Decision |
 |---|---|---|
 | D1 | Base branch | `v1.6-stage-refinement`. It has ramps, crossfades, matrix looks, schema 4 and the Qt-free light calculation. The server ships only after that branch reaches `main` |
-| D2 | Milestone | v1.7b, "Show building with an LLM (MCP)" |
+| D2 | Milestone | v1.7.0, "Show building with an LLM (MCP)", the release after v1.6.0 (decided 2026-12-25, before: v1.7b) |
 | D3 | First release | Project files plus a reload notice in the app (stages 1 to 6). The connection to the running app (stage 7) and control of real light (stage 8) come later, stage 8 only after a decision of its own |
 | D4 | Where edits land | In the project file itself, with a backup of every version |
 
