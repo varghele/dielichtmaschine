@@ -162,6 +162,7 @@ def test_template_is_the_single_source():
 # as the painters spelled them: the move is pixel-identical only while
 # these hold (test_theme_lint keeps new literals out).
 _HISTORIC_PAINTED = {
+    "plan_truss": (141, 146, 153),
     "plan_select_pen": (0, 0, 255), "plan_item_pen": (0, 0, 0),
     "mount_hanging": (60, 120, 255), "mount_standing": (255, 140, 0),
     "mount_wall": (100, 180, 100), "mount_unknown": (128, 128, 128),
@@ -195,6 +196,7 @@ _HISTORIC_ANALYSIS_PLOT = {
     "tracker_bg": (20, 20, 30), "tracker_grid": (50, 50, 60),
 }
 _HISTORIC_STAGE_PLOT = {
+    "truss": (141, 146, 153),
     "paper": (255, 255, 255), "ink": (20, 20, 20), "gray": (150, 150, 150),
     "subtitle": (80, 80, 80), "grid": (225, 225, 225),
     "meter_labels": (100, 100, 100), "audience": (120, 120, 120),

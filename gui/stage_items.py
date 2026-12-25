@@ -9,6 +9,7 @@ from utils.fixture_capabilities import chassis_from_legacy_type
 from utils.orientation import (
     BAR_TYPES, PLAN_VERTICAL, plan_axes, plan_symbol_angle)
 from gui.theme_style import active_tokens, token_color
+from gui import truss_drawing
 from gui.widgets import decimal_spin_box
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
@@ -677,19 +678,21 @@ class SpotItem(_Draggable, QGraphicsItem):
             z_text)
 
 
+#: The lines of a truss, and its narrowest bay, in pixels of the screen.
+LINE_PX = 2.0
+SMALLEST_BAY_PX = 9.0
+
 
 class StageElementItem(_Draggable, QGraphicsItem):
     """A static stage element (riser, wedge, amp, truss shape, ...) on
     the plan (StageElement model, utils/stage_element_catalog.py).
 
-    Renders the stageplot SVG symbol stretched to the element's real
-    footprint, draggable with grid snap, rotatable via context menu,
-    ghosted by the active-layer mode exactly like fixtures. Draws under
-    fixtures (zValue -1). Holds a direct reference to its StageElement
-    model; the view writes positions back on drag.
+    Drawn in its true size (gui/truss_drawing.py), draggable with grid
+    snap, rotatable via context menu, ghosted by the active-layer mode
+    exactly like fixtures. Draws under fixtures (zValue -1). Holds a
+    direct reference to its StageElement model; the view writes positions
+    back on drag.
     """
-
-    _renderers = {}  # kind -> QSvgRenderer (shared per session)
 
     def __init__(self, element, pixels_per_meter, parent=None):
         super().__init__(parent)
@@ -701,35 +704,22 @@ class StageElementItem(_Draggable, QGraphicsItem):
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setZValue(-1)  # under fixtures
 
-    @classmethod
-    def _renderer(cls, kind):
-        if kind not in cls._renderers:
-            from PyQt6.QtSvg import QSvgRenderer
-            from utils.stage_element_catalog import symbol_path
-            cls._renderers[kind] = QSvgRenderer(symbol_path(kind))
-        return cls._renderers[kind]
-
-    def _body_rect(self):
-        w = self.element.width * self.ppm
-        d = self.element.depth * self.ppm
-        return QRectF(-w / 2, -d / 2, w, d)
-
     def boundingRect(self):
-        rect = self._body_rect()
-        # Rotation happens inside paint(); bound by the rotated extent
-        # plus the label strip and selection ring.
-        angle = radians(self.element.rotation)
-        half_w = abs(rect.width() / 2 * cos(angle)) + abs(rect.height() / 2 * sin(angle))
-        half_h = abs(rect.width() / 2 * sin(angle)) + abs(rect.height() / 2 * cos(angle))
+        # Rotation happens inside paint(): the turned shape, which is the
+        # outermost thing drawn, plus the label strip.
+        box = self.shape().boundingRect()
+        # The same to both sides of the middle, for the label.
+        half_w = max(-box.left(), box.right())
+        half_h = max(-box.top(), box.bottom())
         label_h = 14 if self.element.label else 0
-        return QRectF(-half_w - 4, -half_h - 4,
-                      2 * half_w + 8, 2 * half_h + 8 + label_h)
+        return QRectF(-half_w, -half_h, 2 * half_w, 2 * half_h + label_h)
 
     def shape(self):
-        """What a click hits: the body where it is drawn and a few pixels
-        around it (a truss is thin), not the square a turned one spans."""
-        return _outline(self._body_rect().adjusted(-4, -4, 4, 4),
-                        self.element.rotation)
+        """What a click hits: the metal where it is drawn and a few pixels
+        around it (a truss is thin), not the hole of a circle, the open
+        side of a corner or the square a turned one spans."""
+        return QTransform().rotate(self.element.rotation).map(
+            truss_drawing.outline(self.element, self.ppm, 4))
 
     def set_ghosted(self, ghosted: bool):
         if ghosted == self.ghosted:
@@ -757,26 +747,21 @@ class StageElementItem(_Draggable, QGraphicsItem):
     def paint(self, painter, option, widget):
         painter.save()
         painter.rotate(self.element.rotation)
-        renderer = self._renderer(self.element.kind)
-        if renderer.isValid():
-            renderer.render(painter, self._body_rect())
-        else:
-            painter.setPen(QPen(QColor(self._placeholder_color()), 1,
-                                Qt.PenStyle.DashLine))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(self._body_rect())
+        zoom = abs(painter.worldTransform().determinant()) ** 0.5 or 1.0
+        truss_drawing.draw(
+            painter, self.element, self.ppm, token_color("plan_truss"),
+            LINE_PX / zoom, SMALLEST_BAY_PX / zoom,
+            QPen(QColor(self._placeholder_color()), 1, Qt.PenStyle.DashLine))
+        frame = truss_drawing.outline(self.element, self.ppm, 3)
         if self._catching:
             painter.setPen(QPen(token_color("accent"), 2))
             painter.setBrush(token_color("accent", 90))
-            painter.drawRect(self._body_rect().adjusted(-3, -3, 3, 3))
-        painter.restore()
-
+            painter.drawPath(frame)
         if self.isSelected():
             painter.setPen(QPen(QColor(active_tokens()["plan_select_pen"]), 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            body = self.boundingRect()
-            painter.drawRect(body.adjusted(2, 2, -2,
-                                           -(14 if self.element.label else 0) - 2))
+            painter.drawPath(frame)
+        painter.restore()
 
         if self.element.label:
             from gui.typography import mono_font

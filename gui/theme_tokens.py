@@ -100,7 +100,8 @@ PAINTED = {
     # outline pens; the mounting indicator per mounting type; the
     # orientation axes (red X, green Y, blue Z; the plan's centre axes
     # use the same red and blue); label inks before a view supplies its
-    # qproperty colours.
+    # qproperty colours. A truss has the grey of the element pictures.
+    "plan_truss": "#8D9299",
     "plan_select_pen": "#0000FF",
     "plan_item_pen": "#000000",
     "mount_hanging": "#3C78FF",
@@ -178,6 +179,7 @@ STAGE_PLOT = {
     "paper": "#FFFFFF",
     "ink": "#141414",
     "gray": "#969696",
+    "truss": "#8D9299",
     "subtitle": "#505050",
     "grid": "#E1E1E1",
     "meter_labels": "#646464",

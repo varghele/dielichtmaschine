@@ -40,7 +40,8 @@ from PyQt6.QtGui import (
 from config.models import atomic_write, primary_group
 from utils.fixture_capabilities import chassis_from_legacy_type
 from utils.orientation import plan_symbol_angle
-from utils.stage_element_catalog import is_truss, symbol_path
+from utils.stage_element_catalog import is_truss
+from gui import truss_drawing
 from gui.stage_items import BAR_TYPES
 from gui.theme_tokens import STAGE_PLOT
 from gui.widgets.fixture_icons import (
@@ -59,6 +60,10 @@ PAPER_PRESETS = {
 #: The size of a lamp symbol on paper, whatever the scale. Bars are twice
 #: as wide.
 SYMBOL_MM = 5.5
+
+#: The lines of a truss, and its narrowest bay.
+LINE_MM = 0.3
+SMALLEST_BAY_MM = 1.6
 
 
 def choose_label_rect(anchor: QRectF, label_w: float, label_h: float,
@@ -348,11 +353,9 @@ class StagePlotRenderer:
 
     def _draw_stage_elements(self, painter, ox, oy, ppm, mm, gray) -> None:
         """Static stage elements (risers, wedges, truss shapes, ...)
-        under the fixtures: SVG symbol at its real footprint, plus the
-        user label if set and the height of a truss. Hidden layers are
-        skipped like those of the fixtures."""
-        from PyQt6.QtSvg import QSvgRenderer
-
+        under the fixtures, drawn like on the plan (gui/truss_drawing.py),
+        plus the user label if set and the height of a truss. Hidden
+        layers are skipped like those of the fixtures."""
         for element in self.elements():
             x = ox + element.x * ppm
             y = oy - element.y * ppm
@@ -362,14 +365,10 @@ class StagePlotRenderer:
             painter.save()
             painter.translate(x, y)
             painter.rotate(element.rotation)
-            renderer = QSvgRenderer(symbol_path(element.kind))
-            body = QRectF(-w / 2, -d / 2, w, d)
-            if renderer.isValid():
-                renderer.render(painter, body)
-            else:
-                painter.setPen(QPen(gray, 0.25 * mm, Qt.PenStyle.DashLine))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRect(body)
+            truss_drawing.draw(
+                painter, element, ppm, QColor(STAGE_PLOT["truss"]),
+                LINE_MM * mm, SMALLEST_BAY_MM * mm,
+                QPen(gray, 0.25 * mm, Qt.PenStyle.DashLine))
             painter.restore()
 
             if is_truss(element.kind):
