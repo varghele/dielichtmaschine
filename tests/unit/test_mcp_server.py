@@ -13,7 +13,7 @@ import pytest
 
 from authoring.errors import AuthoringError
 from authoring.project_store import ProjectStore
-from config.models import Configuration, Fixture
+from config.models import Configuration, Fixture, Spot
 from mcp_server import projects as files
 from mcp_server.answers import LIMIT, LINE_LIMIT, answer
 from mcp_server.jobs import AT_ONCE, KEPT, MOST_OPEN, Jobs, Result
@@ -55,6 +55,13 @@ class TestFiles:
         (folder / ".hidden").mkdir()
         shutil.copy(DEMO, folder / ".hidden" / "b.lms")
         assert Projects([str(folder)]).names() == ["tour/a.lms"]
+
+    def test_other_files_are_listed_too(self, folder):
+        (folder / "tour" / "a.CSV").write_text("")
+        (folder / "tour" / "a.wav").write_bytes(b"")
+        (folder / "notes.txt").write_text("")
+        assert Projects([str(folder)]).other_files((".csv", ".wav")) \
+            == ["tour/a.CSV", "tour/a.wav"]
 
     def test_a_project_by_name_and_by_path(self, folder):
         projects = Projects([str(folder)])
@@ -450,6 +457,15 @@ class TestRig:
                       for fixture in group.fixtures[:3]]
             assert places == sorted(places)
         assert "  Crowd: 0,0,0" in text and "  Back: 0,6," in text
+
+    def test_places_outside_the_stage(self):
+        config = Configuration(stage_width=10, stage_height=6)
+        config.spots = {name: Spot(name, *place) for name, place in (
+            ("In", (5, 3, 0)), ("Beside", (6, 0, 0)), ("Pit", (0, -4, 0)))}
+        text = rig_text(config)
+        assert "  In: 5,3,0\n" in text
+        assert "  Beside: 6,0,0 (outside the stage)\n" in text
+        assert "  Pit: 0,-4,0 (outside the stage)\n" in text
 
     def test_one_group_only(self, config):
         text = rig_text(config, ["Blinders"])

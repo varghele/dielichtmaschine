@@ -11,6 +11,7 @@ from authoring.handles import lanes_of
 from authoring.outline import block_details, find_song
 from authoring.outline import song_outline as outline
 from authoring.song_time import SongClock
+from authoring.structure import AUDIO_FILES
 from authoring.vocabulary import KINDS
 from authoring.vocabulary import vocabulary as words
 from mcp_server.answers import answer
@@ -27,12 +28,15 @@ def register(server, projects) -> None:
     def project_info(project: Optional[ProjectName] = None,
                      from_line: FromLine = 1) -> str:
         """Songs, setlist and the rig in short. Without a project: the list
-        of project files."""
+        of files."""
         if project is None:
             names = projects.names()
-            return answer("\n".join(["Project files:"] + names) if names
-                          else "There is no project file in the allowed "
-                          "folders.", from_line=from_line)
+            others = projects.other_files((".csv", *AUDIO_FILES))
+            return answer("\n".join(
+                (["Project files:"] + names if names else
+                 ["There is no project file in the allowed folders."])
+                + (["For song_structure:"] + others if others else [])),
+                from_line=from_line)
         with projects.open(project) as opened:
             return answer(_info(opened.config) + _windows(
                 projects.store.open_windows(opened.path)), opened, from_line)

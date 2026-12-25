@@ -66,6 +66,10 @@ class Projects:
         whole path when a file of an earlier folder has the same name."""
         return self._names_of(PROJECT_EXTENSIONS, _is_project)
 
+    def other_files(self, endings: Sequence[str]) -> List[str]:
+        """What :meth:`locate_file` finds: structure csv and audio."""
+        return self._names_of(endings)
+
     def _names_of(self, endings, is_one=os.path.isfile) -> List[str]:
         names, visited = [], 0
         for _given, root in self._folders:

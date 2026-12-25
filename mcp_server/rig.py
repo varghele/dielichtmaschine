@@ -33,6 +33,7 @@ def rig_text(config, groups: Optional[Sequence[str]] = None) -> str:
                    f"{', '.join(loose)}")
     out.append("Marks to aim at:" if config.spots else "Marks: none")
     out.extend(f"  {name}: {_place(spot.x, spot.y, spot.z)}"
+               f"{_off(config, spot)}"
                for name, spot in config.spots.items())
     out.append("Planes to aim at, by their centre:")
     out.extend(f"  {plane.name}: {_place(*plane.point)}"
@@ -61,7 +62,8 @@ def _group(config, name, group) -> List[str]:
     for number, fixture in enumerate(group.fixtures):
         z = fixture.get_effective_z(group)
         out.append(f"  :{number} {fixture.name} "
-                   f"{_place(fixture.x, fixture.y, z)}")
+                   f"{_place(fixture.x, fixture.y, z)}"
+                   f"{_off(config, fixture)}")
     return out
 
 
@@ -89,6 +91,13 @@ def _grid(config, group) -> str:
         return text
     return text + (", a matrix with rows set by hand" if group.matrix.rows
                    else ", a matrix")
+
+
+def _off(config, thing) -> str:
+    """Right for a truss in front, and else a place that was mistyped."""
+    outside = abs(thing.x) > config.stage_width / 2 + 0.01 \
+        or abs(thing.y) > config.stage_height / 2 + 0.01
+    return " (outside the stage)" if outside else ""
 
 
 def _place(x, y, z) -> str:
