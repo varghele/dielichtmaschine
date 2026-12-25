@@ -416,20 +416,23 @@ def test_a_paused_song_holds_its_light(engines):
 
 # -- working ahead -----------------------------------------------------------
 
-def test_it_works_ahead_a_little_at_a_time(engines):
+def test_it_works_ahead_a_little_at_a_time(engines, monkeypatch):
+    # The clock ends no slice, so a slow computer counts the same rounds.
+    monkeypatch.setattr(sources, "SLICE_S", 3600.0)
     config = build_large_show(3, bars=16)
     engine = engines(config)
     engine.frame(1.0, NOW)
     lanes, asked = engine.table.sources[0].lanes, []
 
-    def after_one_step():
+    def after_a_few_steps():
         asked.append(1)
-        return len(asked) % 4 == 0
+        return len(asked) > 4       # and stays so, like a clock
     rounds = 1
-    while not engine.table.prepare(after_one_step):
+    while not engine.table.prepare(after_a_few_steps):
+        asked.clear()
         rounds += 1
         assert rounds < 5000
-    assert rounds > 4
+    assert rounds > 20
     # All that comes in the next seconds is there now.
     known = set(lanes.programs)
     for number in range(1, 60):
