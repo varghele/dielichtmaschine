@@ -49,8 +49,9 @@ Frame = Dict[int, Tuple[bytes, bytes]]
 
 # Idle floor policies (user decision 2026-07-11): the editor keeps the
 # rig visible for authoring, live contexts drop to blackout (the pause
-# look replaces blackout in v1.8). While a song plays or is paused there
-# is no floor in either (user decision 2026-12-23, see hides_idle_look).
+# look replaces blackout in v1.8). While a song plays or is paused, or
+# Auto mode runs, there is no floor in either (user decisions 2026-12-23
+# and 2026-12-25, see hides_idle_look).
 IDLE_VISIBLE = "visible"
 IDLE_BLACKOUT = "blackout"
 
@@ -421,7 +422,7 @@ class OutputArbiter:
     object with ``render(now) -> Frame``; returning {} means "nothing
     running, let lower layers through". One with a true
     ``hides_idle_look`` takes the idle floor away while it holds its
-    slot (a song: what no lane drives is dark).
+    slot (a song and Auto mode: what they do not drive is dark).
 
     Thread-safety: slot/config mutators and the tick both take the
     arbiter lock; layer ``render`` is called under it, so layers may
