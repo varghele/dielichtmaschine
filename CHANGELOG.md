@@ -431,6 +431,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   runs over the bar lines: four bars, eight in quiet music, at the tempo of
   the music. The next shape follows without a jump, louder music makes the
   movement larger little by little, and FILL and TAP do not interrupt it.
+- **Lamps that Auto mode leaves dark are dark.** With SETUP or SHOW open, groups
+  that were muted, left out in quiet music or skipped by FILL shone full white.
+  Muted pixel bars and other lamps without a dimmer channel went on in colour in
+  loud music, also in LIVE. Lamps in no group are dark too while Auto mode runs;
+  STOP brings the white light of SETUP and SHOW back.
 - **"Crowd" and "Stage" lie where their names say.** The marks that autogen and
   morphing add to a project without marks were half a stage too far back:
   "Crowd" in the middle of the stage, "Stage" at its back edge. Moving heads of

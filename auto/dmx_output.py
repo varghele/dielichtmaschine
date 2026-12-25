@@ -27,6 +27,10 @@ SLOT_OWNER = "auto"
 class AutoDMXController:
     """Auto mode's playback-slot adapter."""
 
+    # From start to stop no idle look shows through: a lamp Auto mode gives
+    # no brightness is dark, also when SETUP or SHOW is open.
+    hides_idle_look = True
+
     def __init__(self, config: Configuration, fixture_definitions: dict,
                  target_ip: str = "192.168.1.151",
                  local_dmx_callback: Optional[Callable[[int, bytes], None]] = None,
@@ -161,11 +165,12 @@ class AutoDMXController:
         if self._engine:
             self._engine.stop()
         self._running = False
-        self.arbiter.release_playback_slot(SLOT_OWNER)
+        # The loop first: without the slot it would send the idle look.
         if self._owns_arbiter:
             self.arbiter.shutdown()
         else:
             self.arbiter.release_loop(SLOT_OWNER)
+        self.arbiter.release_playback_slot(SLOT_OWNER)
 
     # -- the arbiter layer contract -------------------------------------------
 

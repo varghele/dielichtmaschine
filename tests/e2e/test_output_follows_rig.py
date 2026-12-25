@@ -1117,6 +1117,31 @@ class TestUndrivenFixturesDuringASong:
         dialog.done(0)
 
 
+def test_what_auto_mode_leaves_dark_is_dark_in_setup_and_show(
+        rig, wire, audio_input, monkeypatch):
+    """A group Auto mode gives no light (an accent in quiet music)
+    does not shine white when another tab is opened; STOP brings the idle
+    look back."""
+    from autogen.spatial import ActivationRole
+    monkeypatch.setattr("auto.engine.assign_group_roles",
+                        lambda riffs, *_: dict.fromkeys(
+                            riffs, ActivationRole.FILL_ONLY))
+    monkeypatch.setattr("auto.engine.compute_richness_weights",
+                        lambda groups, *_: dict.fromkeys(groups, 0.0))
+    open_config(rig, make_config([par("P1", 1)]))
+    rig._toggle_artnet()
+    assert wait_for(lambda: wire.value(1) == 255)
+    goto_tab(rig, TAB_LIVE)
+    assert start_auto(rig)
+    assert settle(wire)
+    for tab in (TAB_LIVE, TAB_FIXTURES, TAB_SHOWS):
+        goto_tab(rig, tab)
+        assert settle(wire)
+        assert not {a for ip, _u, a in wire.lit() if ip == "10.0.0.9"}
+    rig.auto_tab._stop_btn.click()
+    assert wait_for(lambda: wire.value(1) == 255)
+
+
 @pytest.mark.parametrize("removed_while", ["playing", "stopped"])
 def test_a_restored_lane_loses_to_the_lower_one_again(
         rig, wire, removed_while):
