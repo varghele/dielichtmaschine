@@ -136,6 +136,34 @@ class SongClock:
         part = self.part(label)
         return part.start_time, part.start_time + part.duration
 
+    # -- beats of a part, for what moves from one part to another ----------
+
+    def beats_in(self, label: str) -> float:
+        return self.part(label).num_bars * self.beats_per_bar(label)
+
+    def beat_at(self, label: str, seconds: float) -> float:
+        """Beats since the start of the part."""
+        left = seconds - self.bounds(label)[0]
+        per_bar = self.beats_per_bar(label)
+        lengths = self._bar_lengths(label)
+        for bar, length in enumerate(lengths):
+            if left < length or bar == len(lengths) - 1:
+                return (bar + left / length) * per_bar
+            left -= length
+        return 0.0
+
+    def at_beat(self, label: str, beats: float) -> float:
+        per_bar = self.beats_per_bar(label)
+        lengths = self._bar_lengths(label)
+        bar = min(int(beats / per_bar), len(lengths) - 1)
+        return self.bounds(label)[0] + sum(lengths[:bar]) \
+            + (beats / per_bar - bar) * lengths[bar]
+
+    def _bar_lengths(self, label: str) -> List[float]:
+        part = self.part(label)
+        return [self.structure.get_bars_duration(part, bar, 1)
+                for bar in range(part.num_bars)]
+
 
 _HOW_TO_SAY = ('A time is a number of seconds or '
                '{"part": "Chorus", "bar": 1, "beat": 1}')

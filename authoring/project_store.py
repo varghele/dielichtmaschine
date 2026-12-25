@@ -43,6 +43,15 @@ class Written:
     #: The format the file had, when writing brings it to the current one.
     old_format: Optional[int] = None
 
+    def format_note(self) -> List[str]:
+        """What the user should know about the format, if anything."""
+        if self.old_format is None:
+            return []
+        return [f"the project file {'is' if self.written else 'would be'} "
+                f"saved in the current format, it was in format "
+                f"{self.old_format}. An older version of the app may not "
+                f"read it any more"]
+
 
 class ProjectStore:
     """``folder``: where histories are kept, the user data folder when left
@@ -133,6 +142,13 @@ class ProjectStore:
         data = _read(path)
         now = revision_of(data)
         versions.settle(now)
+        self.refuse_early(path, revision, now, dry_run)
+        return data
+
+    def refuse_early(self, path: str, revision: str, now: str,
+                     dry_run: bool = False) -> None:
+        """What is known before any work. ``now``: the revision the file
+        has. A write asks again."""
         if not isinstance(revision, str) \
                 or len(revision) < SHORTEST_REVISION \
                 or not now.startswith(revision):
@@ -143,7 +159,6 @@ class ProjectStore:
                 f"{now[:SHORTEST_REVISION]}")
         if not dry_run:
             self._refuse_unsaved(path)
-        return data
 
     def _refuse_unsaved(self, path: str) -> None:
         if any(window.unsaved for window in self.open_windows(path)):
@@ -239,7 +254,8 @@ def _load_bytes(data: bytes, path: str) -> Configuration:
 
 def _refuse_other_content(wanted, loaded) -> None:
     """Success is only reported for what a load brings back."""
-    if not same(wanted.songs, loaded.songs):
+    if not all(same(getattr(wanted, name), getattr(loaded, name))
+               for name in ("songs", "spots", "setlist")):
         raise AuthoringError(
             "not_kept", "The project would not come back from the file as "
             "it was edited. Nothing was written. This is a fault of the "

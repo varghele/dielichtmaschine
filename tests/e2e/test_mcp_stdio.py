@@ -1,5 +1,5 @@
 """The MCP server as a client gets it: the real process, over stdio
-(docs/mcp-plan.md, stages 2 to 4). In all of these tests the server and its
+(docs/mcp-plan.md, stages 2 to 5). In all of these tests the server and its
 children cannot reach the network."""
 
 import base64
@@ -22,6 +22,7 @@ from mcp import Client, StdioServerParameters  # noqa: E402
 from mcp.client.stdio import stdio_client  # noqa: E402
 
 from authoring.edits import OPERATIONS  # noqa: E402
+from authoring.structure import PART_KEYS  # noqa: E402
 from config.models import Configuration  # noqa: E402
 from mcp_server.answers import LIMIT  # noqa: E402
 from utils.project_file import (OpenMarker, content_hash,  # noqa: E402
@@ -31,7 +32,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 SHOWS = os.path.join(ROOT, "demos", "shows")
 LARGEST = "festival_mainstage.lms"
-WRITERS = {"song_edit", "restore"}
+WRITERS = {"song_edit", "restore", "song_structure", "song_generate"}
+#: Writes a new file and leaves the project alone.
+EXPORT = "project_export"
 
 #: Python runs this at the start of every process: it notes the process and
 #: stops every use of the network. asyncio on Windows talks to itself over
@@ -74,8 +77,8 @@ runpy.run_path("main.py", run_name="__main__")
 #: The first call does not wait, so that everything long is a job.
 HASTY = r"""
 import runpy, sys
-from mcp_server import analysing
-analysing.WAIT_S = 0
+from mcp_server import long_work
+long_work.WAIT_S = 0
 sys.argv[0] = "main.py"
 runpy.run_path("main.py", run_name="__main__")
 """
@@ -131,10 +134,10 @@ def _noted(tmp_path, what):
     return [line[len(what) + 1:] for line in lines if line.startswith(what)]
 
 
-def _children(tmp_path):
+def _children(tmp_path, package="analysis."):
     """The process ids of all pictures and music that were begun."""
     return [int(line.split()[0]) for line in _noted(tmp_path, "process")
-            if "analysis." in line]
+            if package in line]
 
 
 def _until(done, seconds=60):
@@ -204,6 +207,7 @@ def test_every_tool_and_nothing_else_happens(tmp_path, folder, gl):
     def state():
         return {f.name: (content_hash(str(f)), f.stat().st_mtime_ns)
                 for f in folder.iterdir() if f.is_file()}
+    (folder / "out").mkdir()
     before = state()
     original = (folder / LARGEST).read_bytes()
 
@@ -272,7 +276,11 @@ def test_every_tool_and_nothing_else_happens(tmp_path, folder, gl):
                 == "render_failed"
         assert "No earlier versions" in await use("history", project=LARGEST)
         assert state() == before and called == {
-            tool.name for tool in tools} - WRITERS - {"show_compare"}
+            tool.name for tool in tools} - WRITERS - {"show_compare", EXPORT}
+        exported = await _result(call, await use(
+            EXPORT, project=LARGEST, file="out/tour.qxw"))
+        assert "Written: out/tour.qxw" in exported and "1 Show" in exported
+        assert state() == before
 
         edited = await use(
             "song_edit", project=LARGEST, song="Demo", revision=revision,
@@ -286,6 +294,16 @@ def test_every_tool_and_nothing_else_happens(tmp_path, folder, gl):
             "show_compare", project=LARGEST, version=1, song="Demo"))
         assert "removed L1.B" in difference
         assert re.search(r"^chorus1: brightness 0\.\d+ -> 0", difference, re.M)
+        revision = _revision(await use(
+            "song_structure", project=LARGEST, song="New", create=True,
+            revision=revision, parts=[{"name": "A", "bars": 8, "bpm": 120}],
+            audio="audiofiles/a.wav", audio_offset_s=0))
+        drafted = await _result(call, await use(
+            "song_generate", project=LARGEST, song="New", revision=revision))
+        assert "Lanes with new light" in drafted
+        # The answer is about the project as the draft left it.
+        revision = _revision(drafted)
+        assert content_hash(str(folder / LARGEST)).startswith(revision)
         assert "Version 1 is back" in await use(
             "restore", project=LARGEST, version=1, revision=revision)
         assert called == {tool.name for tool in tools}
@@ -297,7 +315,8 @@ def test_every_tool_and_nothing_else_happens(tmp_path, folder, gl):
     assert {**after, LARGEST: None} == {**before, LARGEST: None}
     for tool in tools:
         writes = tool.name in WRITERS
-        assert tool.annotations.read_only_hint is not writes
+        assert tool.annotations.read_only_hint is not (
+            writes or tool.name == EXPORT)
         assert bool(tool.annotations.destructive_hint) is writes
         assert tool.annotations.open_world_hint is False
         assert tool.description and len(tool.description) < 250
@@ -310,9 +329,12 @@ def test_every_tool_and_nothing_else_happens(tmp_path, folder, gl):
             name: ({*needed, *allowed}, set(needed))
             for name, (needed, allowed) in OPERATIONS.items()}
     assert all(what for one in schema for what in one["properties"].values())
+    schema = next(tool for tool in tools if tool.name == "song_structure"
+                  ).input_schema["properties"]["parts"]["items"]
+    assert set(schema["properties"]) == set(PART_KEYS)
     # Every client pays for these in every conversation.
     assert sum(len(tool.model_dump_json(exclude_none=True))
-               for tool in tools) < 16000
+               for tool in tools) < 18500
     # The network was watched in the children as well.
     assert len(_children(tmp_path)) >= 3
 
@@ -669,3 +691,162 @@ def test_without_a_folder_only_the_demos(tmp_path):
     assert content_hash(os.path.join(SHOWS, "club_band.lms")) == before
     assert "shows/club_band.lms" in names
     assert code == "not_allowed"
+
+
+def _song(path):
+    """24 s of music after 1.5 s of click: quiet, loud, quiet."""
+    np = pytest.importorskip("numpy")
+    rate = 22050
+    t = np.arange(int(25.5 * rate)) / rate - 1.5
+    level = np.where(t < 0, 0.05, np.where((t >= 8) & (t < 16), 0.8, 0.1))
+    sound = level * np.sign(np.sin(2 * np.pi * 220 * t)) * np.exp(
+        -(t % 0.5) * 6)
+    with wave.open(str(path), "wb") as file:
+        file.setparams((1, 2, rate, 0, "NONE", ""))
+        file.writeframes((sound * 30000).astype("<i2").tobytes())
+
+
+CSV = """showpart,signature,bpm,num_bars,transition,color
+Verse,4/4,120,4,instant,#2e6fb0
+Chorus,4/4,120,4,instant,#c0522a
+Verse,4/4,120,4,instant,#2e6fb0
+"""
+
+
+def _build(tmp_path, folder):
+    """Rig, csv and audio become a show, with nothing but the tools."""
+    rig = {"project": "tour.lms"}
+    song = {**rig, "song": "Opener"}
+
+    async def talk(call, _client):
+        async def error(code, tool, **arguments):
+            said = await call(tool, **arguments)
+            assert isinstance(said, dict) and said["code"] == code, said
+            return said
+        revision = _revision(await call("project_info", **rig))
+        new = {**song, "csv": "in/opener.csv", "audio": "in/opener.wav",
+               "revision": revision}
+        assert "create" in (await error(
+            "unknown_song", "song_structure", **new))["message"]
+        assert "click" in (await error(
+            "missing_key", "song_structure", create=True, **new))["message"]
+        dry = await call("song_structure", create=True, dry_run=True,
+                         audio_offset_s=1.5, **new)
+        assert "Dry run" in dry and _revision(dry) == revision
+        assert not (folder / "audiofiles").exists()
+        made = await call("song_structure", create=True, audio_offset_s=1.5,
+                          **new)
+        assert "Verse#1: 4 bars 4/4, 120 BPM, 1.50 to 9.50 s" in made
+        assert "the parts last 25.50 s, the audio file 25.50 s" in made
+        assert "No new problems" in made
+        revision = _revision(made)
+
+        await error("old_revision", "song_generate", **song,
+                    revision=new["revision"])
+        parts = ["Verse#1", "Chorus", "Verse#2"]
+        draft = await _result(call, await call(
+            "song_generate", **song, revision=revision, parts=parts))
+        assert "New marks in the project" in draft and "Crowd at" in draft
+        assert "energy" in draft and "No new problems" in draft
+        revision = _revision(draft)
+        await _refused_job(call, "would_replace", "song_generate", **song,
+                           revision=revision, parts=["Chorus"])
+
+        # On with it by hand, then the last chorus gets longer.
+        outline = await call("song_outline", **song)
+        assert "Auto - Movers" in outline
+        edited = await call("song_edit", **song, revision=revision,
+                            operations=[{"op": "copy_part", "from":
+                                         "Verse#1", "to": "Verse#2",
+                                         "replace": True}])
+        revision = _revision(edited)
+        longer = {**song, "revision": revision, "audio_offset_s": 0,
+                  "parts": [{"name": "Lead-in"}, {"name": "Verse"},
+                            {"name": "Chorus", "bars": 6},
+                            {"name": "Verse"}]}
+        await error("blocks_need_a_decision", "song_structure", **longer)
+        text = await call("song_structure", **longer, blocks="follow",
+                          dry_run=True)
+        assert "moved with their parts" in text
+
+        check = await call("project_check", **rig)
+        assert "0 errors, 1 warnings" in check or "0 errors, 0" in check, \
+            check
+        light = await _result(call, await call(
+            "show_analyze", **song, audio_offset_s=0))
+        assert "Light against the energy" in light
+        exported = await _result(call, await call("project_export", **rig))
+        assert "Written: tour.qxw" in exported
+        assert "'Opener' (" in exported and "errors" not in exported
+        await error("file_exists", "project_export", **rig)
+        for name, code in (("../x.qxw", "not_allowed"),
+                           ("x.lms", "wrong_file"),
+                           ("no/x.qxw", "no_folder")):
+            await error(code, "project_export", file=name, **rig)
+        for wrong, code in (({"csv": "in/openr.csv"}, "unknown_csv"),
+                            ({"csv": "in/opener.wav"}, "wrong_file"),
+                            ({"csv": str(tmp_path / "secret.lms")},
+                             "not_allowed"),
+                            ({"audio": "../secret.lms"}, "not_allowed"),
+                            ({"audio": "in/opener.csv"}, "wrong_file")):
+            await error(code, "song_structure", **rig, song="B", create=True,
+                        revision=revision, audio_offset_s=0, **wrong)
+        said = made + draft + exported + check
+        assert str(tmp_path) not in said and ROOT not in said
+        return len(re.findall(r"^  \w.*->", draft, re.M))
+    assert _run(tmp_path, folder, talk) == 3
+    return (folder / "tour.lms").read_bytes(), folder / "tour.qxw"
+
+
+async def _refused_job(call, code, tool, **arguments):
+    """A job that ends with an error, however long it takes."""
+    said = await _result(call, await call(tool, **arguments))
+    assert isinstance(said, dict) and said["code"] == code, said
+
+
+def test_rig_csv_and_audio_become_a_show(tmp_path):
+    """Twice: the same steps give the same files, although every process
+    orders its sets anew."""
+    pytest.importorskip("librosa")
+    made = []
+    for turn in "ab":
+        place = tmp_path / turn
+        folder = place / "user"
+        (folder / "in").mkdir(parents=True)
+        shutil.copy(os.path.join(ROOT, "demos", "rigs", "club_band.lms"),
+                    folder / "tour.lms")
+        shutil.copy(folder / "tour.lms", place / "secret.lms")
+        (folder / "in" / "opener.csv").write_text(CSV)
+        _song(folder / "in" / "opener.wav")
+        project, workspace = _build(place, folder)
+        made.append(project)
+        # What QLC+ gets is what the program itself exports.
+        own = place / "own.qxw"
+        subprocess.run([sys.executable, "main.py", "export", str(
+            folder / "tour.lms"), "--out", str(own)], cwd=ROOT, check=True,
+            capture_output=True, timeout=100)
+        assert workspace.read_bytes() == own.read_bytes()
+        assert os.listdir(folder / "audiofiles") == ["opener.wav"]
+        config = Configuration.load(str(folder / "tour.lms"))
+        assert config.setlist.entries[-1].song == "Opener"
+    assert made[0] == made[1]
+
+
+def test_a_draft_can_be_cancelled(tmp_path, folder):
+    """Nothing is written then."""
+    pytest.importorskip("librosa")
+    _with_music(folder / LARGEST)
+    before = (folder / LARGEST).read_bytes()
+
+    async def talk(call, _client):
+        revision = _revision(await call("project_info", project=LARGEST))
+        assert "J1 " in await call("song_generate", project=LARGEST,
+                                   song="Demo", revision=revision,
+                                   replace=True)
+        await anyio.to_thread.run_sync(_until, lambda: _children(
+            tmp_path, "authoring."))
+        assert "cancelled" in await call("job", job="J1", cancel=True)
+        child, = _children(tmp_path, "authoring.")
+        assert process_started(child) is None
+    _run(tmp_path, folder, talk, HASTY)
+    assert (folder / LARGEST).read_bytes() == before

@@ -84,6 +84,8 @@ Operations = Annotated[list, WithJsonSchema({
 
 Revision = Annotated[str, Field(
     description="revision from the answer you base this on")]
+DryRun = Annotated[bool, Field(description="only say what would change")]
+Note = Annotated[str, Field(description="a few words for the history")]
 
 
 def register(server, projects) -> None:
@@ -92,16 +94,13 @@ def register(server, projects) -> None:
     @server.tool(annotations=WRITES, structured_output=False)
     def song_edit(project: ProjectName, song: str, revision: Revision,
                   operations: Operations,
-                  dry_run: Annotated[bool, Field(
-                      description="only say what would change")] = False,
-                  note: Annotated[str, Field(
-                      description="a few words for the history")] = "") -> str:
+                  dry_run: DryRun = False, note: Note = "") -> str:
         """Edit the lanes and blocks of a song in the project file. Answers
         with what changed, read back from the file, and new problems."""
         path = projects.locate(project, writing=not dry_run)
         done = edit(store, path, revision, song, operations, dry_run, note)
         return answer(_edited(done, dry_run)
-                      + _open_in_app(store, path, done.written),
+                      + open_in_app(store, path, done.written),
                       projects.heading(path, done.revision), None,
                       "read the song, or use show_compare")
 
@@ -131,7 +130,7 @@ def register(server, projects) -> None:
         else:
             text = f"Version {version} is back. The state before is " \
                 f"version {done.version}." + _restored(store, path, done)
-        return answer(text + _open_in_app(store, path, done.written),
+        return answer(text + open_in_app(store, path, done.written),
                       projects.heading(path, done.revision), None,
                       "use show_compare")
 
@@ -169,7 +168,7 @@ def _restored(store, path, done) -> str:
         f"  {line}" for line in compare_projects(before, done.config))
 
 
-def _open_in_app(store, path: str, written: bool) -> str:
+def open_in_app(store, path: str, written: bool) -> str:
     if not written or not store.open_windows(path):
         return ""
     return "\nThe project is open in the app. The user sees this after " \

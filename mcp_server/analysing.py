@@ -1,12 +1,10 @@
 """The tools that look at light and music. All of it can take long, so it
-runs as a job (jobs.py)."""
+runs as a job (long_work.py)."""
 
 import math
 from dataclasses import asdict, fields, replace
 from typing import Annotated, Any, Dict, List, Literal, Optional
 
-import anyio
-from mcp.server.mcpserver import Image
 from pydantic import Field, WithJsonSchema
 
 from analysis.cache import Cache
@@ -19,14 +17,12 @@ from analysis.stills import MAX_PICTURES, contact_sheet
 from authoring.difference import compare_projects, compare_songs
 from authoring.errors import AuthoringError, unknown
 from authoring.outline import find_song
-from mcp_server.answers import LIMIT, answer
+from mcp_server.answers import LIMIT
 from mcp_server.jobs import Result
+from mcp_server.long_work import long_work
 from mcp_server.schemas import (READS, TIME, TIME_TEXT, FromLine,
                                 ProjectName)
 from utils.render.camera_presets import CAMERA_PRESETS
-
-#: How long the first call waits for a result, and one that asks for it.
-WAIT_S, ASK_WAIT_S = 5.0, 20.0
 
 Part = Annotated[Optional[str], Field(description="only this part")]
 Offset = Field(description="second of the audio file at which the song "
@@ -34,31 +30,14 @@ Offset = Field(description="second of the audio file at which the song "
 
 
 def register(server, projects) -> None:
-    jobs, store, cache = server.jobs, projects.store, Cache()
+    store, cache = projects.store, Cache()
 
     def tool(function):
         server.tool(annotations=READS, structured_output=False)(function)
 
     async def run(project, title, asked, prepare, from_line):
-        """``prepare`` gets the opened project, says what is wrong with the
-        question at once, and returns the work."""
-        def start():
-            with projects.open(project) as opened:
-                heading = projects.heading(opened.path, opened.revision)
-                started.append(jobs.start(
-                    (opened.path, opened.revision, title, asked), title,
-                    heading, prepare(opened)))
-        started = []
-        try:
-            await anyio.to_thread.run_sync(start)
-            (job, _new), = started
-            await _wait(job, WAIT_S)
-        except anyio.get_cancelled_exc_class():
-            for job, new in started:
-                if new:             # nobody knows its name
-                    job.cancel()
-            raise
-        return _answer(job, from_line)
+        return await long_work(server, projects, project, title, asked,
+                               prepare, from_line)
 
     @tool
     async def show_analyze(
@@ -196,44 +175,6 @@ def register(server, projects) -> None:
             return work
         return await run(project, f"show_look '{song}'",
                          repr((times, camera)), prepare, 1)
-
-    @tool
-    async def job(job: Annotated[Optional[str], Field(
-                      description="its name, such as J1; leave out for a "
-                      "list")] = None,
-                  cancel: bool = False, from_line: FromLine = 1) -> Any:
-        """Result or state of long work that another tool has begun. Waits up
-        to 20 s for the result."""
-        if job is None:
-            return answer("\n".join(
-                f"{one.name} {one.title} in {one.project.name}: "
-                f"{one.state()}" for one in jobs.all()) or "No jobs yet",
-                from_line=from_line)
-        found = jobs.get(job)
-        if cancel:
-            found.cancel()
-        await _wait(found, ASK_WAIT_S)
-        return _answer(found, from_line)
-
-
-async def _wait(job, seconds: float) -> None:
-    # Not in a thread: that could not be interrupted when the client goes.
-    with anyio.move_on_after(seconds):
-        while not job.ended:
-            await anyio.sleep(0.05)
-
-
-def _answer(job, from_line: int):
-    if not job.ended or job.was_cancelled:
-        return answer(f"{job.name} {job.title}: {job.state()}" + (
-            "" if job.ended else f". Ask the tool job for {job.name}, or go "
-            f"on with something else"), job.project)
-    if job.error:
-        raise job.error
-    text = answer(job.result.text, job.project, from_line, "ask for less")
-    if job.result.picture is None:
-        return text
-    return [text, Image(data=job.result.picture, format="jpeg")]
 
 
 def _limits(given: Optional[Dict[str, float]]) -> Limits:

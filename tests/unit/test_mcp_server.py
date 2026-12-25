@@ -134,6 +134,53 @@ class TestFiles:
             projects.locate("tour/a.lms", writing=True)
         assert error.value.code == "read_only"
 
+    def test_other_files(self, folder):
+        (folder / "in").mkdir()
+        (folder / "in" / "a.csv").write_text("x")
+        _link(folder.parent / "secret.lms", folder / "in" / "b.csv")
+        projects = Projects([str(folder)])
+        csv = ("csv", (".csv",))
+        assert projects.locate_file("in/a.csv", *csv) \
+            == os.path.realpath(folder / "in" / "a.csv")
+        for name, code in (("in/b.csv", "not_allowed"),
+                           ("../secret.lms", "not_allowed"),
+                           ("tour/a.lms", "wrong_file"),
+                           ("in/c.csv", "unknown_csv")):
+            with pytest.raises(AuthoringError) as error:
+                projects.locate_file(name, *csv)
+            assert error.value.code == code
+        assert error.value.candidates == ["in/a.csv"]
+
+    def test_new_files(self, folder):
+        projects = Projects([str(folder.parent / "x"), str(folder)])
+        project = projects.locate(str(folder / "tour" / "a.lms"))
+        base = os.path.realpath(folder)
+        for given, path in ((None, "tour/a.qxw"), ("b.qxw", "b.qxw"),
+                            ("tour/b.QXW", "tour/b.QXW")):
+            assert projects.new_file(given, project, ".qxw") \
+                == os.path.join(base, *path.split("/"))
+        _link(folder.parent, folder / "up")
+        _link(folder.parent / "gone.qxw", folder / "l.qxw")
+        for given, code in (("../b.qxw", "not_allowed"),
+                            ("up/b.qxw", "not_allowed"),
+                            ("l.qxw", "not_allowed"),
+                            ("b.lms", "wrong_file"),
+                            ("no/b.qxw", "no_folder")):
+            with pytest.raises(AuthoringError) as error:
+                projects.new_file(given, project, ".qxw")
+            assert error.value.code == code
+        with pytest.raises(AuthoringError) as error:
+            Projects([str(folder)], writable=False).new_file(
+                None, project, ".qxw")
+        assert error.value.code == "read_only"
+
+    def test_a_folder_beside_the_project_that_is_a_link(self, folder):
+        _link(folder.parent, folder / "tour" / "audiofiles")
+        with pytest.raises(AuthoringError) as error:
+            Projects([str(folder)]).refuse_folder_outside(
+                str(folder / "tour" / "audiofiles"))
+        assert error.value.code == "not_allowed"
+
     def test_a_damaged_project_with_a_history_can_be_named(self, folder,
                                                            tmp_path):
         store = ProjectStore(str(tmp_path / "h"), str(tmp_path / "m"))

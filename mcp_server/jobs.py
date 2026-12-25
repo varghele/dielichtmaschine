@@ -25,6 +25,8 @@ CLOSE_S = 5.0
 class Result:
     text: str
     picture: Optional[bytes] = None     # a JPEG
+    #: Name and revision, when the work has changed the project.
+    project: Optional[object] = None
 
 
 class Job:

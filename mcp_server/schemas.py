@@ -24,3 +24,6 @@ READS = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 #: file: a client may well ask its user.
 WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=True,
                          idempotent_hint=False, open_world_hint=False)
+#: Writes a file that was not there, and nothing else.
+CREATES = ToolAnnotations(read_only_hint=False, destructive_hint=False,
+                          idempotent_hint=False, open_world_hint=False)

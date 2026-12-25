@@ -109,13 +109,22 @@ def classify_fixture_groups(config: Configuration) -> Dict[str, GroupClassificat
         classifications[group_name] = GroupClassification(
             name=group_name,
             zone=zone,
-            has_moving_heads=has_mh,
+            has_moving_heads=has_mh and not _cannot_move(group.fixtures),
             has_gobos=has_gobos,
             has_prism=has_prism,
             lighting_role=getattr(group, 'lighting_role', ''),
         )
 
     return classifications
+
+
+def _cannot_move(fixtures) -> bool:
+    """The definitions say that none of them has pan or tilt. The type
+    WASH alone does not tell: LED pars have it as well."""
+    from utils.fixture_utils import detect_fixture_group_capabilities
+    found = detect_fixture_group_capabilities(fixtures)
+    known = any(found.to_dict().values())
+    return known and not found.has_movement
 
 
 def apply_vocal_rule(

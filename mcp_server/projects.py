@@ -64,6 +64,9 @@ class Projects:
     def names(self) -> List[str]:
         """Every project file, relative to its allowed folder; with the
         whole path when a file of an earlier folder has the same name."""
+        return self._names_of(PROJECT_EXTENSIONS, _is_project)
+
+    def _names_of(self, endings, is_one=os.path.isfile) -> List[str]:
         names, visited = [], 0
         for _given, root in self._folders:
             for folder, below, files in os.walk(root):
@@ -71,7 +74,9 @@ class Projects:
                 visited += 1
                 for file in sorted(files):
                     path = os.path.join(folder, file)
-                    if self._inside(path) is None or not _is_project(path):
+                    if not file.lower().endswith(tuple(endings)) \
+                            or self._inside(path) is None \
+                            or not is_one(path):
                         continue
                     name = os.path.relpath(path, root).replace(os.sep, "/")
                     names.append(path if name in names else name)
@@ -83,10 +88,63 @@ class Projects:
                damaged: bool = False) -> str:
         """The resolved path of a project named by a client. ``damaged``: a
         file that is no project any more will do, if it has a history."""
+        path, real = self._find(given)
+        if not os.path.isfile(real):
+            raise unknown("project", given, self.names())
+        if not _is_project(real) and not (
+                damaged and _has_ending(path, real)
+                and self.store.history(real)):
+            raise AuthoringError(
+                "not_a_project", f"'{given}' is no project file "
+                f"({', '.join(PROJECT_EXTENSIONS)})")
+        if writing:
+            self._refuse_read_only()
+        return real
+
+    def locate_file(self, given: str, kind: str,
+                    endings: Sequence[str]) -> str:
+        """The resolved path of a file that is no project: a csv, audio."""
+        _path, real = self._find(given)
+        if not os.path.isfile(real):
+            raise unknown(kind, given, self._names_of(endings))
+        if not real.lower().endswith(tuple(endings)):
+            raise AuthoringError("wrong_file", f"'{given}' is no {kind} "
+                                 f"({', '.join(endings)})")
+        return real
+
+    def new_file(self, given: Optional[str], project: str,
+                 ending: str) -> str:
+        """The path for a file that a tool will write, in a folder that is
+        there. Left out: beside the project, with its name. Whether the
+        file exists is for the writer to look at."""
+        self._refuse_read_only()
+        if given is None:
+            return os.path.splitext(project)[0] + ending
+        # A plain name goes to the allowed folder the project is in.
+        root = next(root for _given, root in self._folders
+                    if _is_below(project, root))
+        path, _real = self._find(given, [root])
+        if not path.lower().endswith(ending):
+            raise AuthoringError("wrong_file", f"The name has to end with "
+                                 f"{ending}")
+        folder = os.path.realpath(os.path.dirname(path))
+        if not os.path.isdir(folder):
+            raise AuthoringError("no_folder", f"There is no folder for "
+                                 f"'{given}'")
+        return os.path.join(folder, os.path.basename(path))
+
+    def refuse_folder_outside(self, path: str) -> None:
+        """For folders beside a project, which could be links."""
+        if self._inside(path) is None:
+            raise self._refused(os.path.basename(path))
+
+    def _find(self, given: str, roots: Optional[Sequence[str]] = None):
+        """(path, the same with links resolved) of what a client named, both
+        in the allowed folders."""
         if "\0" in given:
             raise self._refused(given)
         path = None
-        for _given, root in self._folders:
+        for root in roots or [root for _given, root in self._folders]:
             # First by the text alone. On Windows looking at a path such
             # as \\host\share already talks to that computer.
             path = os.path.abspath(os.path.join(root, given))
@@ -98,23 +156,17 @@ class Projects:
         real = self._inside(path)
         if real is None:
             raise self._refused(given)
-        if not os.path.isfile(real):
-            raise unknown("project", given, self.names())
-        if not _is_project(real) and not (
-                damaged and _has_ending(path, real)
-                and self.store.history(real)):
-            raise AuthoringError(
-                "not_a_project", f"'{given}' is no project file "
-                f"({', '.join(PROJECT_EXTENSIONS)})")
-        if writing and not self._writable:
+        return path, real
+
+    def _refuse_read_only(self) -> None:
+        if not self._writable:
             raise AuthoringError(
                 "read_only", "The demos of the program are only read. The "
                 "user allows a folder for editing with --allow at the start "
                 "of the server")
-        return real
 
     def heading(self, path: str, revision: str) -> Heading:
-        return Heading(self._name_of(path), revision)
+        return Heading(self.name_of(path), revision)
 
     def _inside(self, path: str) -> Optional[str]:
         """The path with links resolved, None when it leads outside."""
@@ -128,7 +180,7 @@ class Projects:
             f"use. The user allows folders with --allow at its start",
             self.names()[:10])
 
-    def _name_of(self, path: str) -> str:
+    def name_of(self, path: str) -> str:
         for _given, root in self._folders:
             if _is_below(path, root):
                 return os.path.relpath(path, root).replace(os.sep, "/")
@@ -156,7 +208,7 @@ class Projects:
 
     def _load(self, path: str, revision: Optional[str]) -> Project:
         from config.models import Configuration
-        name = self._name_of(path)
+        name = self.name_of(path)
         for _attempt in range(3):
             with _heard() as messages:
                 try:
@@ -170,12 +222,12 @@ class Projects:
             after = content_hash(path)
             if after is not None and after == revision:
                 return Project(name, path, revision, config,
-                               [self._without_folders(m) for m in messages])
+                               [self.without_folders(m) for m in messages])
             revision = after            # written while it was read
         raise AuthoringError("project_busy", f"'{name}' is being written, "
                              f"try again")
 
-    def _without_folders(self, text: str) -> str:
+    def without_folders(self, text: str) -> str:
         """A message about a file names the file, not where people keep
         their things."""
         from utils.fixture_library import fixture_search_dirs

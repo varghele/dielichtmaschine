@@ -31,6 +31,8 @@ def run_mcp_cli(argv) -> int:
     # stdout belongs to the protocol. While the server runs, server.py
     # takes care of that, here it is about what prints on import.
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+    # For the children: the same draft twice (authoring/generate.py).
+    os.environ["PYTHONHASHSEED"] = "0"
     with redirect_stdout(sys.stderr):
         try:
             import mcp  # noqa: F401

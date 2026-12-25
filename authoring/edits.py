@@ -110,11 +110,7 @@ def song_edit(store: ProjectStore, path: str, revision: str, song_name: str,
                       note or _description(song_name, operations), change,
                       dry_run)
     applied = state["applied"]
-    if done.old_format is not None:
-        applied.notes.append(
-            f"the project file {'is' if done.written else 'would be'} saved "
-            f"in the current format, it was in format {done.old_format}. An "
-            f"older version of the app may not read it any more")
+    applied.notes += done.format_note()
     return EditResult(
         written=done.written, revision=done.revision,
         changes=compare_songs(state["song"], done.config.songs[song_name]),
@@ -129,14 +125,7 @@ def apply_operations(config, song_name: str, operations: Sequence[dict],
     """Apply the operations to the song in ``config``, all or none. The
     song becomes another object; the one from before is not touched."""
     song = find_song(config, song_name)
-    if song.locked:
-        raise AuthoringError(
-            "song_locked", f"The song '{song_name}' is locked. The user can "
-            f"unlock it in the app")
-    if song.timeline_data is None and song.effects:
-        raise AuthoringError(
-            "old_song", f"The song '{song_name}' is in the old format "
-            f"without a timeline. Open it in the app and save it once")
+    refuse_uneditable(song)
     if not song.parts:
         raise AuthoringError(
             "no_parts", f"The song '{song_name}' has no parts, so no bars "
@@ -145,6 +134,17 @@ def apply_operations(config, song_name: str, operations: Sequence[dict],
     applied = batch.run(operations)
     config.songs[song_name] = batch.song
     return applied
+
+
+def refuse_uneditable(song) -> None:
+    if song.locked:
+        raise AuthoringError(
+            "song_locked", f"The song '{song.name}' is locked. The user can "
+            f"unlock it in the app")
+    if song.timeline_data is None and song.effects:
+        raise AuthoringError(
+            "old_song", f"The song '{song.name}' is in the old format "
+            f"without a timeline. Open it in the app and save it once")
 
 
 def _description(song_name: str, operations) -> str:
@@ -172,7 +172,7 @@ class _Batch:
         #: Everything that has a handle, kept alive: ids are compared.
         self.before = [(handle, item) for lane_handle, lane
                        in lanes_of(self.song)
-                       for handle, item in _all_of(lane_handle, lane)]
+                       for handle, item in all_of(lane_handle, lane)]
         self.handle_of = {id(item): handle for handle, item in self.before}
         self.edges = sorted({t for _handle, item in self.before
                              if not isinstance(item, LightLane)
@@ -203,7 +203,7 @@ class _Batch:
                 _raise([(self.label, error)])
         self._finish()
         after = [(handle, item) for lane_handle, lane in lanes_of(self.song)
-                 for handle, item in _all_of(lane_handle, lane)]
+                 for handle, item in all_of(lane_handle, lane)]
         return Applied(
             notes=self.notes,
             lanes={ref: handle for handle, lane in lanes_of(self.song)
@@ -351,7 +351,7 @@ class _Batch:
                 lane.light_blocks.append(target)
             else:
                 self._alive(lane, envelope)
-                _touched(envelope)
+                touched(envelope)
         return add
 
     def _new_block(self, kind, given, start, end):
@@ -412,7 +412,7 @@ class _Batch:
                 _refuse_special_overlap(found.envelope, kind, block)
             self._set_fields(kind, block, fields)
             found.envelope.update_envelope_bounds()
-            _touched(found.envelope)
+            touched(found.envelope)
         return update
 
     def _check_update_envelope(self, found, given, start, end):
@@ -446,7 +446,7 @@ class _Batch:
                     envelope.provenance = "hand_edited"
             elif how != "move":
                 self._set_edges(envelope, start, end, how == "stretch")
-                _touched(envelope)
+                touched(envelope)
             if "name" in given:
                 envelope.name = name or None
         return update
@@ -472,7 +472,7 @@ class _Batch:
                 envelope_edit.apply(
                     envelope, envelope_edit.EnvelopeState.capture(envelope),
                     edge, new, stretch)
-        if not _filled(envelope):
+        if not filled(envelope):
             raise AuthoringError("bad_time", "Nothing would be left of the "
                                  "block; use remove_block")
 
@@ -490,8 +490,8 @@ class _Batch:
             self._alive(found.lane, found.envelope, found.block)
             _without(getattr(found.envelope, _ATTRS[found.kind]),
                      found.block)
-            _touched(found.envelope)
-            if _filled(found.envelope):
+            touched(found.envelope)
+            if filled(found.envelope):
                 found.envelope.update_envelope_bounds()
             else:
                 _without(found.lane.light_blocks, found.envelope)
@@ -522,11 +522,11 @@ class _Batch:
                         "riff_does_not_fit", f"The riff {given['riff']} does "
                         f"not fit the lane '{lane.name}'. {reason}")
             new = riff.to_light_block(at, self.clock.structure)
-            for block in (new, *_filled(new)):
+            for block in (new, *filled(new)):
                 block.start_time = self._snapped(block.start_time)
                 block.end_time = self._snapped(block.end_time)
             hit = [envelope for envelope in lane.light_blocks
-                   if _meets(envelope, new.start_time, new.end_time)]
+                   if meets(envelope, new.start_time, new.end_time)]
             if hit and not over:
                 raise AuthoringError(
                     "would_replace", f"The riff lasts until "
@@ -550,24 +550,24 @@ class _Batch:
         lanes = self._lanes(given)
         over = "replace" in given and _flag(given, "replace")
         low, high = self.clock.bounds(target)
-        have, room = self._beats_in(source), self._beats_in(target)
+        have, room = self.clock.beats_in(source), self.clock.beats_in(target)
 
         def copy_part():
             start = self.clock.bounds(source)[0]
-            stop = self._at_beat(source, min(have, room))
+            stop = self.clock.at_beat(source, min(have, room))
             copies = []
             for lane in self._still_there(lanes):
                 for envelope in lane.light_blocks:
-                    if _meets(envelope, start, stop):
+                    if meets(envelope, start, stop):
                         piece = copy.deepcopy(envelope)
-                        if self._clip(piece, start, stop):
+                        if clip(piece, start, stop):
                             copies.append((lane, piece))
             if not copies:
                 raise AuthoringError("nothing_to_copy", f"There is nothing "
                                      f"in '{source}' on these lanes")
             hit = [envelope for lane in self._still_there(lanes)
                    for envelope in lane.light_blocks
-                   if _meets(envelope, low, high)]
+                   if meets(envelope, low, high)]
             if hit and not over:
                 raise AuthoringError(
                     "would_replace", f"In '{target}' there is already "
@@ -582,7 +582,7 @@ class _Batch:
                 self._note(f"'{target}' is shorter, the end of '{source}' "
                            f"was cut off")
             elif room > have + 1e-6:
-                last = self.clock.place(self._at_beat(target, have))
+                last = self.clock.place(self.clock.at_beat(target, have))
                 self._note(f"'{target}' is longer, nothing was copied to it "
                            f"after {last}")
             if self.clock.beats_per_bar(source) \
@@ -843,7 +843,7 @@ class _Batch:
         self._place_of(lane)
         if not any(other is envelope for other in lane.light_blocks) or (
                 block is not None
-                and not any(other is block for other in _filled(envelope))):
+                and not any(other is block for other in filled(envelope))):
             raise AuthoringError("removed_before", "The block was removed by "
                                  "an earlier operation")
 
@@ -866,15 +866,15 @@ class _Batch:
         becomes two."""
         kept, gone, cut = [], 0, 0
         for envelope in lane.light_blocks:
-            if not _meets(envelope, low, high):
+            if not meets(envelope, low, high):
                 kept.append(envelope)
                 continue
             after = copy.deepcopy(envelope)
-            whole = _bounds(envelope)
+            whole = content_bounds(envelope)
             left = low > whole[0] + SAME_S \
-                and self._clip(envelope, whole[0], low)
+                and clip(envelope, whole[0], low)
             right = high < whole[1] - SAME_S \
-                and self._clip(after, high, whole[1])
+                and clip(after, high, whole[1])
             if left:
                 kept.append(envelope)
             if right:
@@ -883,70 +883,21 @@ class _Batch:
                     after = envelope
                 kept.append(after)
             for piece in (envelope, after):
-                _touched(piece)
+                touched(piece)
             gone += not (left or right)
             cut += bool(left or right)
         lane.light_blocks[:] = kept
         return gone, cut
 
-    @staticmethod
-    def _clip(envelope, low: float, high: float) -> bool:
-        """Keep what is between the two times, by the rules of a trim.
-        False when nothing worth it is left."""
-        if not _filled(envelope):
-            return False
-        for edge, time in (("left", low), ("right", high)):
-            first, last = _bounds(envelope)
-            if min(last, high) - max(first, low) < SHORTEST_S:
-                return False
-            if (time - first if edge == "left" else last - time) > 1e-9:
-                envelope_edit.apply(
-                    envelope, envelope_edit.EnvelopeState.capture(envelope),
-                    edge, time, False)
-                if not _filled(envelope):
-                    return False
-        for attr, _kind in SUBLANES.values():       # slivers
-            blocks = getattr(envelope, attr)
-            blocks[:] = [b for b in blocks
-                         if b.end_time - b.start_time > SAME_S]
-        envelope.update_envelope_bounds()
-        return bool(_filled(envelope))
-
     # -- between parts ----------------------------------------------------
-
-    def _bar_lengths(self, label: str) -> List[float]:
-        part = self.clock.part(label)
-        return [self.clock.structure.get_bars_duration(part, bar, 1)
-                for bar in range(part.num_bars)]
-
-    def _beats_in(self, label: str) -> float:
-        return self.clock.part(label).num_bars \
-            * self.clock.beats_per_bar(label)
-
-    def _beat_at(self, label: str, seconds: float) -> float:
-        """Beats since the start of the part."""
-        left = seconds - self.clock.bounds(label)[0]
-        per_bar = self.clock.beats_per_bar(label)
-        lengths = self._bar_lengths(label)
-        for bar, length in enumerate(lengths):
-            if left < length or bar == len(lengths) - 1:
-                return (bar + left / length) * per_bar
-            left -= length
-        return 0.0
-
-    def _at_beat(self, label: str, beats: float) -> float:
-        per_bar = self.clock.beats_per_bar(label)
-        lengths = self._bar_lengths(label)
-        bar = min(int(beats / per_bar), len(lengths) - 1)
-        return self.clock.bounds(label)[0] + sum(lengths[:bar]) \
-            + (beats / per_bar - bar) * lengths[bar]
 
     def _carry(self, envelope, source: str, target: str) -> None:
         """From one part to the same beats of the other. Fades keep their
         beats, as those of a riff do."""
         def there(seconds):
-            return self._at_beat(target, self._beat_at(source, seconds))
-        for block in _filled(envelope):
+            return self.clock.at_beat(target,
+                                      self.clock.beat_at(source, seconds))
+        for block in filled(envelope):
             start, end = block.start_time, block.end_time
             new_start, new_end = there(start), there(end)
             if getattr(block, "ramp_in", 0) > 0:
@@ -975,7 +926,7 @@ def _raise(errors) -> None:
                          + "\n".join(lines), first.candidates) from first
 
 
-def _all_of(lane_handle, lane):
+def all_of(lane_handle, lane):
     yield lane_handle, lane
     for handle, envelope in envelopes_of(lane_handle, lane):
         yield handle, envelope
@@ -983,18 +934,41 @@ def _all_of(lane_handle, lane):
             yield name, block
 
 
-def _filled(envelope) -> list:
+def filled(envelope) -> list:
     """All sublane blocks of an effect block."""
     return [block for _handle, _kind, block in blocks_of("", envelope)]
 
 
-def _bounds(envelope):
+def content_bounds(envelope):
     return envelope_edit.EnvelopeState.capture(envelope).content_bounds()
 
 
-def _meets(envelope, low: float, high: float) -> bool:
+def meets(envelope, low: float, high: float) -> bool:
     return envelope.start_time < high - SAME_S \
         and envelope.end_time > low + SAME_S
+
+
+def clip(envelope, low: float, high: float) -> bool:
+    """Keep what is between the two times, by the rules of a trim.
+    False when nothing worth it is left."""
+    if not filled(envelope):
+        return False
+    for edge, time in (("left", low), ("right", high)):
+        first, last = content_bounds(envelope)
+        if min(last, high) - max(first, low) < SHORTEST_S:
+            return False
+        if (time - first if edge == "left" else last - time) > 1e-9:
+            envelope_edit.apply(
+                envelope, envelope_edit.EnvelopeState.capture(envelope),
+                edge, time, False)
+            if not filled(envelope):
+                return False
+    for attr, _kind in SUBLANES.values():       # slivers
+        blocks = getattr(envelope, attr)
+        blocks[:] = [b for b in blocks
+                     if b.end_time - b.start_time > SAME_S]
+    envelope.update_envelope_bounds()
+    return bool(filled(envelope))
 
 
 def _kind_of(block) -> str:
@@ -1013,7 +987,7 @@ def _take_over(envelope, other) -> None:
     envelope.start_time, envelope.end_time = other.start_time, other.end_time
 
 
-def _touched(envelope) -> None:
+def touched(envelope) -> None:
     """LightBlockWidget._mark_hand_edit."""
     envelope.modified = True
     if envelope.provenance.startswith("morphed:"):
@@ -1021,7 +995,7 @@ def _touched(envelope) -> None:
 
 
 def _shift(envelope, seconds: float) -> None:
-    for block in (envelope, *_filled(envelope)):
+    for block in (envelope, *filled(envelope)):
         block.start_time += seconds
         block.end_time += seconds
 

@@ -57,6 +57,11 @@ def generate_show(
     Returns a list of LightLanes populated with blocks and a
     GenerationReport capturing all decisions for the inspector.
 
+    Writes into ``config``: a project without marks gets the marks Crowd
+    and Stage, which the generated movements aim at (ensure_default_spots).
+    Whoever does not want that passes a copy and takes the new marks from
+    it together with the lanes, as AutogenJob.adopt_new_spots does.
+
     Args:
         audio_path: Path to audio file
         song_structure: SongStructure with parts
