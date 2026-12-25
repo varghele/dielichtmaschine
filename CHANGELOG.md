@@ -453,6 +453,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   Muted pixel bars and other lamps without a dimmer channel went on in colour in
   loud music, also in LIVE. Lamps in no group are dark too while Auto mode runs;
   STOP brings the white light of SETUP and SHOW back.
+- **Submasters of Auto mode dim every lamp.** On pixel bars and other lamps
+  without a dimmer channel only 0 had an effect; between 1 and 100 % they stayed
+  at full. They now follow like the others and keep their colour.
 - **"Crowd" and "Stage" lie where their names say.** The marks that autogen and
   morphing add to a project without marks were half a stage too far back:
   "Crowd" in the middle of the stage, "Stage" at its back edge. Moving heads of

@@ -17,6 +17,7 @@ from typing import Optional, Tuple, Dict, Set, Callable
 
 from audio.realtime_spectral import LiveFeatureFrame
 from audio.spectral_analysis import SectionAnalysis
+from auto.submasters import SubmasterColour
 from autogen.matcher import select_rudiments_per_group, match_rudiments_to_section
 from autogen.spatial import (
     classify_fixture_groups, apply_vocal_rule, compute_richness_weights,
@@ -628,13 +629,15 @@ class AutoShowEngine:
             )
 
             # Create colour block
-            colour_block = ColourBlock(
+            colour = dict(
                 start_time=bar_start,
                 end_time=bar_end,
                 red=color[0],
                 green=color[1],
                 blue=color[2],
             )
+            colour_block = ColourBlock(**colour) if submaster >= 1.0 \
+                else SubmasterColour(**colour, submaster=submaster)
 
             # Get fixtures for this group
             group = self.config.groups.get(group_name)
@@ -647,7 +650,7 @@ class AutoShowEngine:
             self._dmx_manager.block_started(
                 lane_key, group.fixtures, dimmer_block, 'dimmer', bar_start,
             )
-            coloured = group.fixtures if int(dimmer_block.intensity) > 0 \
+            coloured = group.fixtures if submaster > 0.0 \
                 else self._with_dimmer(group.fixtures)
             if coloured:
                 self._dmx_manager.block_started(
@@ -669,9 +672,8 @@ class AutoShowEngine:
                 )
 
     def _with_dimmer(self, fixtures) -> list:
-        """The lamps that can keep their colour at intensity 0. On the others
-        the colour channels are the light, and the renderer does not scale
-        those by the intensity of the block."""
+        """The lamps that can keep their colour in a muted group. On the
+        others the colour channels are the light."""
         maps = getattr(self._dmx_manager, "fixture_maps", {})
         found = [(f, channel_map_of(maps, f)) for f in fixtures]
         return [f for f, lamp in found if lamp and lamp.dimmer_channels]

@@ -472,7 +472,10 @@ class AutoSource(_Lanes):
             self.lanes.set_lanes(
                 [lane for _, lanes in self._made.values() for lane in lanes])
         self._take_planes()
-        return self._run(now)
+        layer = self._run(now)
+        auto.submasters.apply(layer.values, self.rig.place, self.rig.maps,
+                              playing.values())
+        return layer
 
     @staticmethod
     def _lanes_of(active):
