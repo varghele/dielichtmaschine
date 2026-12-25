@@ -426,6 +426,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **Song structures as CSV keep their umlauts on Windows.** The files are UTF-8
+  on every system now; files that an older version wrote on Windows still open.
 - **Saving no longer overwrites changes made elsewhere.** If another window, a
   sync folder or a script changed the project file since it was opened, the app
   asks: Save As, Overwrite or Cancel. Before, the other change was lost without

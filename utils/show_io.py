@@ -43,10 +43,24 @@ def detect_format(path: str) -> str:
     raise ValueError(f"Unsupported extension: {ext!r}. Use .csv or .yaml.")
 
 
-def read_show_structure_csv(path: str) -> List[ShowPart]:
-    """Read a 6-column structure CSV into a list of ShowPart objects."""
+def read_show_structure_csv(path: str, only_utf8: bool = False
+                            ) -> List[ShowPart]:
+    """Read a 6-column structure CSV into a list of ShowPart objects.
+
+    The files are UTF-8 on every system. Older versions wrote them on Windows
+    in its own code page, so what is no UTF-8 is read as that, unless
+    ``only_utf8``."""
+    try:
+        return _read_csv_parts(path, 'utf-8')
+    except UnicodeDecodeError:
+        if only_utf8:
+            raise
+        return _read_csv_parts(path, 'cp1252')
+
+
+def _read_csv_parts(path: str, encoding: str) -> List[ShowPart]:
     parts: List[ShowPart] = []
-    with open(path, 'r', newline='') as f:
+    with open(path, 'r', newline='', encoding=encoding) as f:
         reader = csv.DictReader(f)
         for row in reader:
             if not usable_tempo(row['bpm']):
@@ -65,7 +79,7 @@ def read_show_structure_csv(path: str) -> List[ShowPart]:
 
 def write_show_structure_csv(path: str, show: Song) -> None:
     """Write the parts of ``show`` to a 6-column structure CSV."""
-    with open(path, 'w', newline='') as f:
+    with open(path, 'w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=CSV_FIELDNAMES)
         writer.writeheader()
         for part in show.parts:

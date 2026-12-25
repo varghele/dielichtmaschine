@@ -198,7 +198,7 @@ def _read_csv(path) -> List[ShowPart]:
     from utils.show_io import CSV_FIELDNAMES, read_show_structure_csv
     name = os.path.basename(path)
     try:
-        parts = read_show_structure_csv(path)
+        parts = read_show_structure_csv(path, only_utf8=True)
     except KeyError as error:
         raise AuthoringError(
             "bad_csv", f"'{name}' has no column {error}. The first line has "
