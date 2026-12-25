@@ -24,6 +24,7 @@ from autogen.spatial import (
 )
 from rudiments.block_converter import rudiment_to_dimmer_block, rudiment_to_movement_block
 from config.models import ColourBlock, SpecialBlock, Configuration
+from effects.timing import MOVEMENT_CYCLES_PER_BAR, get_bpm, parse_speed
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,65 @@ _HIGH_ENERGY_SHAPES = ["circle", "figure_8", "lissajous", "diamond"]
 _MEDIUM_ENERGY_SHAPES = ["bounce", "linear_sweep", "square", "triangle"]
 _LOW_ENERGY_SHAPES = ["linear_sweep", "fan", "circle"]
 _VERY_LOW_SHAPES = ["linear_sweep"]
+
+# Where in its turn a shape starts, and where the heads are then. Shapes that
+# start in the same place follow one another without a gap; between two others
+# the heads go through the centre. All of these shapes end where they start.
+_EDGE, _CORNER, _CENTRE = "edge", "corner", "centre"
+_SHAPE_START = {
+    "circle": (0.0, _EDGE), "figure_8": (0.25, _EDGE),
+    "lissajous": (0.25, _EDGE), "diamond": (0.25, _EDGE),
+    "bounce": (0.0, _EDGE), "linear_sweep": (0.0, _EDGE),
+    "square": (0.375, _EDGE), "triangle": (1 / 3, _CORNER),
+    "fan": (0.75, _CENTRE),
+}
+# The way to the centre, and out of it again (beats, each).
+_CENTRE_BEATS = 2.0
+# A smaller change of the amplitude waits (1 is 5 cm on a stage plane).
+_AMPLITUDE_STEP = 1.0
+# While it changes, the heads get it in steps of this size.
+_GLIDE_STEP = 0.2
+# How far a movement block says it goes (turns). It runs until it is replaced;
+# the yoke's track (utils/pan_track) only wants the same number every time.
+_BLOCK_TURNS = 1.25
+# A shape that is this near its end (turns) has ended.
+_TURN_EPSILON = 1e-6
+
+
+@dataclass
+class _Shape:
+    """A movement shape that runs. ``turns`` are the turns it had done at
+    ``since``, counted from its start (_SHAPE_START)."""
+    name: str
+    speed: str
+    since: float
+    turns: float = 0.0
+
+    def rate(self, bpm: float) -> float:
+        """Turns per second. A bar has four beats, as in effects.timing."""
+        return parse_speed(self.speed) * MOVEMENT_CYCLES_PER_BAR * bpm / 240.0
+
+    def turns_at(self, now: float, bpm: float) -> float:
+        return self.turns + (now - self.since) * self.rate(bpm)
+
+    def count_from(self, now: float, bpm: float) -> None:
+        """Go on from here, whatever the tempo is from now on."""
+        self.turns, self.since = self.turns_at(now, bpm), now
+
+
+@dataclass
+class _Glide:
+    """A value on its way: the amplitude of the movement."""
+    start: float
+    end: float
+    since: float
+    seconds: float
+
+    def at(self, now: float) -> float:
+        if self.seconds <= 0:
+            return self.end
+        share = min(1.0, max(0.0, (now - self.since) / self.seconds))
+        return self.start + (self.end - self.start) * share
 
 
 @dataclass
@@ -101,7 +161,18 @@ class AutoShowEngine:
 
         # Movement state
         self._target_plane = None  # Optional[StagePlane]
-        self._movement_cycle_index: int = 0
+        self._movement_cycle_index: int = 0     # shapes started so far
+        # The movement has its own clock: a shape is played to its end, over
+        # bar lines and riff cycles, and a new tempo or amplitude goes on
+        # from where the heads are (_move).
+        self._shape: Optional[_Shape] = None
+        self._next_shape: Optional[_Shape] = None   # after the way to the centre
+        self._amplitude = _Glide(0.0, 0.0, 0.0, 0.0)
+        self._shape_bpm: float = self._bpm
+        self._relative_energy: float = 0.0      # of the last bar line
+        self._movement_plane: Optional[str] = None
+        self._movement_shown: Optional[tuple] = None
+        self._movement_lanes: set = set()
 
         # Auto color state
         self._auto_color_rgb: Tuple[int, int, int] = (255, 255, 255)
@@ -174,6 +245,7 @@ class AutoShowEngine:
             self._group_constraints = {
                 g: self._group_constraints.get(g, None) for g in new_group_names
             }
+            self._movement_shown = None     # hand it to the groups again
 
     def set_max_movement_speed(self, degrees_per_sec: float):
         """Set max pan/tilt speed. Forwarded to DMX manager."""
@@ -225,7 +297,9 @@ class AutoShowEngine:
         with self._lock:
             self._running = True
             self._engine_time = time.monotonic()
+            self._end_movement()
             self._start_new_cycle()
+            self._move(self._engine_time, bar_line=True)
         self._flush_riffs_updated()
 
     def stop(self):
@@ -233,6 +307,7 @@ class AutoShowEngine:
         with self._lock:
             self._running = False
             self._end_all_blocks()
+            self._end_movement()
 
     def tick(self, current_time: float):
         """Advance the engine. Called at 30Hz from DMX thread.
@@ -263,9 +338,11 @@ class AutoShowEngine:
                 # engine just keeps grooving.
                 self._end_all_blocks()
                 self._start_new_cycle()
+                self._move(current_time, bar_line=True)
                 return
 
-            if current_bar != self._cycle.bar_index:
+            bar_line = current_bar != self._cycle.bar_index
+            if bar_line:
                 # Bar boundary crossed
                 self._cycle.bar_index = current_bar
                 # Clear any transient force_fill state — fill lasts one
@@ -278,6 +355,7 @@ class AutoShowEngine:
                 bar_start = self._cycle.cycle_start_time + current_bar * bar_duration
                 bar_end = bar_start + bar_duration
                 self._create_all_blocks(bar_start, bar_end)
+            self._move(current_time, bar_line)
 
     def force_fill(self):
         """Punch a one-shot fill on the current bar.
@@ -286,7 +364,8 @@ class AutoShowEngine:
         rudiment for the current bar; ``tick`` clears the flag on the
         next bar boundary so we return to grooving without any cycle
         manipulation. The fill is purely a manual override now —
-        nothing in the engine triggers it automatically.
+        nothing in the engine triggers it automatically. The movement
+        goes on as it is.
         """
         with self._lock:
             if not self._running:
@@ -311,7 +390,6 @@ class AutoShowEngine:
         self._cycle.cycle_start_time = self._engine_time
         self._cycle.bar_index = 0
         self._cycle.is_fill = False
-        self._movement_cycle_index += 1
 
         # Build profile from sliding window
         profile = self._build_window_profile()
@@ -474,12 +552,15 @@ class AutoShowEngine:
         return self._auto_color_rgb
 
     def _create_all_blocks(self, bar_start: float, bar_end: float):
-        """Create and register blocks for all groups for the current bar."""
+        """Create and register blocks for all groups for the current bar:
+        dimmer, colour and special. The movement is not cut into bars
+        (_move)."""
         if not self._dmx_manager:
             return
 
         profile = self._build_window_profile()
         relative_energy = profile.rms_energy * self._energy_sensitivity
+        self._relative_energy = relative_energy
 
         # Spatial rules
         vocal_weights = apply_vocal_rule(self._group_classifications, profile.vocal_presence)
@@ -583,46 +664,139 @@ class AutoShowEngine:
                     lane_key, group.fixtures, special_block, 'special', bar_start,
                 )
 
-            # Movement block for groups with moving heads
-            gc = self._group_classifications.get(group_name)
-            if gc and gc.has_moving_heads:
-                # Select shape from energy-tiered pool, rotating across cycles
-                if relative_energy >= 0.7:
-                    pool = _HIGH_ENERGY_SHAPES
-                elif relative_energy >= 0.4:
-                    pool = _MEDIUM_ENERGY_SHAPES
-                elif relative_energy >= 0.15:
-                    pool = _LOW_ENERGY_SHAPES
-                else:
-                    pool = _VERY_LOW_SHAPES
-                movement_name = pool[self._movement_cycle_index % len(pool)]
+    # ── Movement: one shape for all moving heads, on its own clock ──
 
-                amplitude = 25.0 + 55.0 * relative_energy
-                speed = "1/2" if relative_energy < 0.4 else "1"
-                mov_params = {
-                    "amplitude": amplitude,
-                    "speed": speed,
-                }
-                try:
-                    plane_name = self._target_plane.name if self._target_plane else None
-                    movement_block = rudiment_to_movement_block(
-                        movement_name, mov_params, bar_start, bar_end,
-                        target_plane_name=plane_name,
-                    )
-                    self._dmx_manager.block_started(
-                        lane_key, group.fixtures, movement_block, 'movement', bar_start,
-                    )
-                except Exception:
-                    logger.debug("Auto movement block could not start", exc_info=True)
-                    # Not all movement rudiments may be registered
+    def _move(self, now: float, bar_line: bool = False) -> None:
+        """Let the shape run on, and hand it to the DMX manager again when
+        something about it changed. Called in every tick, under the lock.
+
+        A new energy changes the amplitude at the bar line, over one bar;
+        shape and speed are chosen anew only at the end of a shape. A new
+        target plane counts from the next bar line."""
+        if not self._dmx_manager:
+            return
+        if self._shape is None:
+            self._shape = self._choose_shape(now)
+            self._shape_bpm = self._bpm
+            self._amplitude = self._glide(0.0, self._wanted_amplitude(), now,
+                                          _CENTRE_BEATS)
+        if self._bpm != self._shape_bpm:
+            for shape in (self._shape, self._next_shape):
+                if shape is not None:
+                    shape.count_from(now, self._shape_bpm)
+            self._shape_bpm = self._bpm
+        if bar_line:
+            self._movement_plane = \
+                self._target_plane.name if self._target_plane else None
+
+        if self._next_shape is not None:
+            if self._amplitude.at(now) <= 0.0:
+                self._shape, self._next_shape = self._next_shape, None
+                self._amplitude = self._glide(
+                    0.0, self._wanted_amplitude(), now, _CENTRE_BEATS)
+        elif self._shape.turns_at(now, self._shape_bpm) >= 1.0 - _TURN_EPSILON:
+            self._follow_with(self._choose_shape(now), now)
+        elif bar_line and abs(self._wanted_amplitude()
+                              - self._amplitude.end) >= _AMPLITUDE_STEP:
+            self._amplitude = self._glide(
+                self._amplitude.at(now), self._wanted_amplitude(), now, 4.0)
+        self._show_movement(now, bar_line)
+
+    def _choose_shape(self, now: float) -> _Shape:
+        """The next shape: from the pool for the energy, in turn."""
+        energy = self._relative_energy
+        if energy >= 0.7:
+            pool = _HIGH_ENERGY_SHAPES
+        elif energy >= 0.4:
+            pool = _MEDIUM_ENERGY_SHAPES
+        elif energy >= 0.15:
+            pool = _LOW_ENERGY_SHAPES
+        else:
+            pool = _VERY_LOW_SHAPES
+        self._movement_cycle_index += 1
+        return _Shape(pool[self._movement_cycle_index % len(pool)],
+                      "1/2" if energy < 0.4 else "1", now)
+
+    def _wanted_amplitude(self) -> float:
+        return 25.0 + 55.0 * self._relative_energy
+
+    def _glide(self, start: float, end: float, now: float,
+               beats: float) -> _Glide:
+        return _Glide(start, end, now, beats * 60.0 / self._bpm)
+
+    def _follow_with(self, shape: _Shape, now: float) -> None:
+        """``shape`` comes after the one that has just ended, without a jump."""
+        ended = _SHAPE_START[self._shape.name][1]
+        starts = _SHAPE_START[shape.name][1]
+        if ended != starts and ended != _CENTRE:
+            self._next_shape = shape
+            self._amplitude = self._glide(
+                self._amplitude.at(now), 0.0, now, _CENTRE_BEATS)
+            return
+        self._shape = shape
+        if ended != starts:
+            self._amplitude = self._glide(
+                0.0, self._wanted_amplitude(), now, _CENTRE_BEATS)
+        else:
+            self._amplitude = self._glide(
+                self._amplitude.at(now), self._wanted_amplitude(), now, 4.0)
+
+    def _show_movement(self, now: float, bar_line: bool) -> None:
+        """Register the movement blocks, when they are not the same as in the
+        last tick. At a bar line always: a group may have other fixtures."""
+        shape, amplitude = self._shape, self._amplitude.at(now)
+        shown = (shape.name, shape.speed, shape.turns, shape.since,
+                 self._shape_bpm, self._movement_plane)
+        if self._movement_shown is not None and not bar_line:
+            before, had = self._movement_shown
+            if before == shown and (
+                    amplitude == had or amplitude != self._amplitude.end
+                    and abs(amplitude - had) < _GLIDE_STEP):
+                return
+        self._movement_shown = shown, amplitude
+
+        # The renderer counts the turns of a block from its start, in its own
+        # tempo (it knows no song here): start and speed say the rest.
+        rate = shape.rate(self._shape_bpm)
+        start = shape.since - (shape.turns + _SHAPE_START[shape.name][0]) / rate
+        rendered_bpm = get_bpm(
+            getattr(self._dmx_manager, "song_structure", None), now)
+        params = {"amplitude": amplitude, "speed": repr(
+            parse_speed(shape.speed) * self._shape_bpm / rendered_bpm)}
+
+        lanes = set()
+        for group_name in self._group_names:
+            group = self.config.groups.get(group_name)
+            of_group = self._group_classifications.get(group_name)
+            if not group or not of_group or not of_group.has_moving_heads:
+                continue
+            block = rudiment_to_movement_block(
+                shape.name, params, start, start + _BLOCK_TURNS / rate,
+                target_plane_name=self._movement_plane)
+            # A lane of its own: those of the light come and go with the bars.
+            lane_key = f"movement_{group_name}"
+            self._dmx_manager.block_started(
+                lane_key, list(group.fixtures), block, 'movement', now)
+            lanes.add(lane_key)
+        for lane_key in self._movement_lanes - lanes:
+            self._dmx_manager.block_ended(lane_key, 'movement')
+        self._movement_lanes = lanes
+
+    def _end_movement(self) -> None:
+        """Let the heads go; the next start begins with a new shape."""
+        if self._dmx_manager:
+            for lane_key in self._movement_lanes:
+                self._dmx_manager.block_ended(lane_key, 'movement')
+        self._movement_lanes = set()
+        self._shape = self._next_shape = self._movement_shown = None
 
     def _end_all_blocks(self):
-        """Unregister all active blocks from DMXManager."""
+        """Unregister the blocks of the bar from DMXManager."""
         if not self._dmx_manager:
             return
 
         for lane_key in list(self._active_lanes):
-            for block_type in ('dimmer', 'colour', 'movement', 'special'):
+            for block_type in ('dimmer', 'colour', 'special'):
                 try:
                     self._dmx_manager.block_ended(lane_key, block_type)
                 except Exception:
