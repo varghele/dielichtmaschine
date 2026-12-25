@@ -24,7 +24,7 @@ QLC_VERSIONS = ("4.14.4", "5.2.1")
 _LONGEST_S = 900.0
 _SPACE = "{http://www.qlcplus.org/Workspace}"
 #: Fixture definitions that QLC+ does not have (utils/create_workspace.py).
-_COMPANIONS = "gdtf_companion_fixtures"
+COMPANIONS = "gdtf_companion_fixtures"
 
 
 @dataclass
@@ -63,7 +63,7 @@ def export_project(path: str, revision: str, out: str,
         write_new(out, data)
         warnings = [line.replace(folder + os.sep, "")
                     for line in answer["warnings"]]
-        companions = _add_companions(os.path.join(folder, _COMPANIONS),
+        companions = _add_companions(os.path.join(folder, COMPANIONS),
                                      os.path.dirname(out), warnings)
     with open(out, "rb") as file:
         written = file.read()
@@ -121,12 +121,12 @@ def counts_of(data: bytes) -> List[str]:
 def _add_companions(source, folder, warnings) -> List[str]:
     if not os.path.isdir(source):
         return []
-    target = os.path.join(folder, _COMPANIONS)
+    target = os.path.join(folder, COMPANIONS)
     names = []
     try:
         os.makedirs(target, exist_ok=True)
     except OSError as error:
-        warnings.append(f"the folder {_COMPANIONS} could not be made "
+        warnings.append(f"the folder {COMPANIONS} could not be made "
                         f"({error.strerror})")
         return []
     for name in sorted(os.listdir(source)):
@@ -138,13 +138,13 @@ def _add_companions(source, folder, warnings) -> List[str]:
                 with open(there, "rb") as file:
                     if file.read() != data:
                         warnings.append(
-                            f"{_COMPANIONS}/{name} is there already with "
+                            f"{COMPANIONS}/{name} is there already with "
                             f"other content and was left as it is")
                 continue
             write_new(there, data)
-            names.append(f"{_COMPANIONS}/{name}")
+            names.append(f"{COMPANIONS}/{name}")
         except (OSError, AuthoringError) as error:
-            warnings.append(f"{_COMPANIONS}/{name} was not written: {error}")
+            warnings.append(f"{COMPANIONS}/{name} was not written: {error}")
     return names
 
 

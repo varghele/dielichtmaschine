@@ -46,6 +46,11 @@ def note(text):
         log.write(text + "\n")
 note(f"process {os.getpid()} {' '.join(sys.orig_argv[1:])!r}")
 def watch(event, arguments):
+    if event == "open" and str(arguments[0]).endswith(".lms"):
+        note(f"reads {os.getpid()}")
+        if "-m" in sys.orig_argv and "SLOW_CHILD" in os.environ:
+            import time
+            time.sleep(100)
     if event in ("socket.connect", "socket.bind", "socket.sendto",
                  "socket.sendmsg", "socket.getaddrinfo",
                  "socket.gethostbyname", "socket.gethostbyaddr") \
@@ -590,10 +595,12 @@ def test_a_cancelled_call_ends_its_job(tmp_path, folder):
 
 
 def _begin(tmp_path, folder):
-    """A server that draws pictures, and its first child."""
+    """A server that draws pictures, and its first child, which has begun
+    to work and takes long."""
     process = subprocess.Popen(
         [sys.executable, "main.py", "mcp", "--allow", str(folder)],
-        cwd=ROOT, env={**os.environ, **_environment(tmp_path)},
+        cwd=ROOT, env={**os.environ, **_environment(tmp_path),
+                       "SLOW_CHILD": "1"},
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE)
     for message in [
@@ -610,7 +617,9 @@ def _begin(tmp_path, folder):
     process.stdin.flush()
     _until(lambda: (tmp_path / "watch.log").exists()
            and _children(tmp_path))
-    return process, _children(tmp_path)[0]
+    child = _children(tmp_path)[0]
+    _until(lambda: str(child) in _noted(tmp_path, "reads"))
+    return process, child
 
 
 def test_the_client_goes_in_the_middle_of_the_work(tmp_path, folder):
@@ -630,7 +639,37 @@ def test_the_server_is_killed_in_the_middle_of_the_work(tmp_path, folder):
     process, child = _begin(tmp_path, folder)
     process.send_signal(getattr(signal, "SIGKILL", signal.SIGTERM))
     process.communicate()
-    _until(lambda: process_started(child) is None, 30)
+    # Not only when it is done: it looks after the server.
+    _until(lambda: process_started(child) is None, 3)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="signals")
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM])
+def test_the_server_is_told_to_end(tmp_path, folder, number):
+    """With stdin still open, as when somebody presses Ctrl+C."""
+    process, child = _begin(tmp_path, folder)
+    try:
+        process.send_signal(number)
+        assert process.wait(10) == 0
+        assert process_started(child) is None
+    finally:
+        process.kill()
+        process.communicate()
+
+
+def test_what_the_export_writes_beside_stays_in_the_folder(
+        tmp_path, folder):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    try:
+        os.symlink(outside, folder / "gdtf_companion_fixtures")
+    except OSError:
+        pytest.skip("no right to make links here")
+
+    async def talk(call, _client):
+        return await call("project_export", project="club_band.lms")
+    assert _run(tmp_path, folder, talk)["code"] == "not_allowed"
+    assert not (folder / "club_band.qxw").exists()
 
 
 def test_the_check_tells_what_loading_repaired(tmp_path, folder):

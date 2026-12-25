@@ -181,6 +181,38 @@ class TestFiles:
                 str(folder / "tour" / "audiofiles"))
         assert error.value.code == "not_allowed"
 
+    def test_audio_outside_is_not_listened_to(self, folder, monkeypatch):
+        """The project can name any file of the computer."""
+        from config.models import Song, TimelineData
+        projects = Projects([str(folder)])
+        (folder / "tour" / "audiofiles").mkdir()
+        (folder / "tour" / "audiofiles" / "a.wav").write_bytes(b"a")
+        memo = folder.parent / "memo.wav"
+        memo.write_bytes(b"private")
+        with projects.open("tour/a.lms") as opened:
+            config = opened.config
+        for name, audio in (("in", "a.wav"), ("out", str(memo))):
+            config.songs[name] = Song(name, [], timeline_data=TimelineData(
+                audio_file_path=audio))
+        projects.refuse_audio_outside(config, "in")
+        with pytest.raises(AuthoringError) as error:
+            projects.refuse_audio_outside(config, "out")
+        assert error.value.code == "not_allowed"
+        assert str(folder.parent) not in str(error.value)
+
+    def test_warnings_of_the_export_name_no_folder(self, folder):
+        pytest.importorskip("mcp")
+        from authoring.export import Exported
+        from mcp_server.building import _exported
+        projects = Projects([str(folder)])
+        done = Exported(1, [], [f"no definition in "
+                                f"{os.path.realpath(folder)}/tour/x.qxf"], [])
+        said = "\n".join(_exported(done, projects, os.path.join(
+            os.path.realpath(folder), "tour", "a.qxw"), "4.14.4"))
+        assert "Written: tour/a.qxw" in said
+        assert "Warning: no definition in tour/x.qxf" in said
+        assert str(folder.parent) not in said
+
     def test_a_damaged_project_with_a_history_can_be_named(self, folder,
                                                            tmp_path):
         store = ProjectStore(str(tmp_path / "h"), str(tmp_path / "m"))

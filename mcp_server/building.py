@@ -8,8 +8,8 @@ from pydantic import Field, WithJsonSchema
 
 from analysis.cache import Cache, key_of
 from authoring.check import ERROR, check_project, check_song
-from authoring.export import (EXTENSION, QLC_VERSIONS, export_project,
-                              refuse_existing)
+from authoring.export import (COMPANIONS, EXTENSION, QLC_VERSIONS,
+                              export_project, refuse_existing)
 from authoring.generate import add_draft, check_request, make_draft
 from authoring.structure import (AUDIO_FILES, FOLLOW, LEAD_IN, STAY,
                                  song_structure as set_structure)
@@ -99,6 +99,7 @@ def register(server, projects) -> None:
         def prepare(opened):
             store.refuse_early(path, revision, opened.revision, dry_run)
             check_request(opened.config, song, parts, groups, colours)
+            projects.refuse_audio_outside(opened.config, song)
             audio_key = _audio_key(opened.config, song)
 
             def work(job):
@@ -131,18 +132,15 @@ def register(server, projects) -> None:
         def prepare(opened):
             out = projects.new_file(file, opened.path, EXTENSION)
             refuse_existing(out)
+            projects.refuse_folder_outside(
+                os.path.join(os.path.dirname(out), COMPANIONS))
 
             def work(job):
                 job.step("export")
                 done = export_project(opened.path, opened.revision, out,
                                       qlc_version, job.cancelled)
                 return Result("\n".join(
-                    [f"Written: {projects.name_of(out)}, {done.size} bytes, "
-                     f"for QLC+ {qlc_version}", *done.counts]
-                    + [f"also written: {name}" for name in done.companions]
-                    + [f"Warning: {projects.without_folders(line)}"
-                       for line in done.warnings]
-                    + ([] if done.warnings else ["No warnings"])
+                    _exported(done, projects, out, qlc_version)
                     + _errors(opened.config)))
             return work
         return await long_work(server, projects, project, "project_export",
@@ -180,6 +178,15 @@ def _drafted(done, dry_run: bool) -> str:
     out.append("The music and what came of it:")
     out += [f"  {reason}" for reason in done.reasons]
     return "\n".join(out + _end(done))
+
+
+def _exported(done, projects, out: str, qlc_version: str) -> List[str]:
+    return [f"Written: {projects.name_of(out)}, {done.size} bytes, "
+            f"for QLC+ {qlc_version}", *done.counts,
+            *(f"also written: {name}" for name in done.companions),
+            *(f"Warning: {projects.without_folders(line)}"
+              for line in done.warnings or ()),
+            *([] if done.warnings else ["No warnings"])]
 
 
 def _errors(config) -> List[str]:

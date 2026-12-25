@@ -63,6 +63,8 @@ def register(server, projects) -> None:
                 if name not in config.groups:
                     raise unknown("group", name, config.groups)
             _finite(audio_offset_s)
+            if audio_offset_s is not None:
+                projects.refuse_audio_outside(config, song)
             limit = _limits(limits)
 
             def work(job):
@@ -95,6 +97,7 @@ def register(server, projects) -> None:
         def prepare(opened):
             find_song(opened.config, song)
             _finite(audio_offset_s)
+            projects.refuse_audio_outside(opened.config, song)
 
             def work(job):
                 job.step("music")
@@ -160,7 +163,8 @@ def register(server, projects) -> None:
                 WithJsonSchema({"type": "array", "items": TIME})] = None,
             camera: Literal[tuple(CAMERA_PRESETS)] = "Front") -> Any:
         """Pictures of the 3D view on one sheet, from the project as saved.
-        They show neither movement nor strobe, use show_analyze for that."""
+        Not in them: movement, strobe, and the light that pars and washes
+        throw. For those use show_analyze."""
         def prepare(opened):
             clock = clock_of(find_song(opened.config, song))
             for time in times or ():
@@ -195,7 +199,10 @@ def _finite(seconds: Optional[float]) -> None:
 
 
 def _captions(sheet: dict, camera: str) -> str:
-    out = [f"Camera {camera}. Row by row, from the left:"]
+    out = [f"Camera {camera}. Only heads throw light in these pictures. "
+           f"Pars, washes and bars glow at the lamp and do not light the "
+           f"stage, so read their level from show_analyze. Row by row, from "
+           f"the left:"]
     out += [f"{number}. {picture['at']} ({picture['seconds']:g} s)"
             for number, picture in enumerate(sheet["pictures"], 1)]
     if sheet["parts_left_out"]:

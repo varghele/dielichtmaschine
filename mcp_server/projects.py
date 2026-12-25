@@ -138,6 +138,17 @@ class Projects:
         if self._inside(path) is None:
             raise self._refused(os.path.basename(path))
 
+    def refuse_audio_outside(self, config, song: str) -> None:
+        """A project can name audio anywhere on the computer."""
+        from analysis.music import audio_path
+        path = audio_path(config, config.songs[song])
+        if self._inside(path) is None:
+            raise AuthoringError(
+                "not_allowed", f"The audio file '{os.path.basename(path)}' "
+                f"of the song lies outside of the folders this server may "
+                f"use. The user can load it again in the app, which copies "
+                f"it beside the project, or allow its folder with --allow")
+
     def _find(self, given: str, roots: Optional[Sequence[str]] = None):
         """(path, the same with links resolved) of what a client named, both
         in the allowed folders."""
