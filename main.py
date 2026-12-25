@@ -60,6 +60,12 @@ if len(sys.argv) > 1 and sys.argv[1] == 'morph':
     from utils.morph_cli import run_morph_cli
     sys.exit(run_morph_cli(sys.argv[2:]))
 
+# The MCP server for LLM clients (docs/mcp-plan.md): speaks over stdin and
+# stdout, so nothing above may print (mcp_server/cli.py).
+if len(sys.argv) > 1 and sys.argv[1] == 'mcp':
+    from mcp_server.cli import run_mcp_cli
+    sys.exit(run_mcp_cli(sys.argv[2:]))
+
 if __name__ != '__mp_main__':       # the output process has no window
     from PyQt6 import QtWidgets
     from PyQt6.QtGui import QIcon

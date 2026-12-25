@@ -42,6 +42,7 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
+            requirements-mcp.txt
             constraints/qt-gl.txt
 
       - name: Install system deps
@@ -65,7 +66,7 @@ jobs:
       - name: Install Python deps
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -c constraints/qt-gl.txt
+          pip install -r requirements.txt -r requirements-mcp.txt -c constraints/qt-gl.txt
 
       # xvfb-run: glcontext's Linux default is the X11 backend, so a
       # display-less runner cannot create standalone GL contexts at
@@ -104,12 +105,13 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
+            requirements-mcp.txt
             constraints/qt-gl.txt
 
       - name: Install Python deps
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -c constraints/qt-gl.txt
+          pip install -r requirements.txt -r requirements-mcp.txt -c constraints/qt-gl.txt
 
       - name: Unit suite (parallel)
         run: python -m pytest tests/unit -n auto -q

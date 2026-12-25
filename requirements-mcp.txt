@@ -1,0 +1,4 @@
+# The MCP server (python main.py mcp, docs/mcp-plan.md). The app runs
+# without it. Install with:
+#   pip install -r requirements.txt -r requirements-mcp.txt
+mcp>=2.4,<3
