@@ -13,7 +13,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ## [1.5.7] - 2026-12-25
 
-One repair for the Stage tab.
+Two repairs: one for the Stage tab, one for the QLC+ export.
 
 ### Fixed
 
@@ -21,6 +21,10 @@ One repair for the Stage tab.
   made shorter, deleting it could close the app at once or a moment later, and
   unsaved work was lost. Turned bars and marks with a changed name had the same
   fault.
+- **QLC+ export with ten or more universes.** They were written in the order
+  1, 10, 2, and QLC+ then left out universes 2 to 9 with their outputs, QLC+ 5
+  even the whole show. They are now in the order of their numbers. Files with
+  up to nine universes stay the same.
 
 ## [1.5.6] - 2026-12-23
 

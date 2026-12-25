@@ -350,6 +350,26 @@ class TestConfiguration:
         ids = {u.get("ID"): u.find("Output") for u in element}
         assert len(ids) == 2 and ids[str(uid - 1)] is None
 
+    def test_the_qlc_workspace_has_the_universes_in_order(self, tmp_path):
+        """After a gap QLC+ skips every universe with a lower number, with
+        its outputs. A saved project holds them as text: 1, 10, 11, 2."""
+        import xml.etree.ElementTree as ET
+        from utils.create_workspace import create_qlc_workspace
+        fixtures = [Fixture(universe=n, address=1, manufacturer="M",
+                            model="Mo", name=f"F{n}", groups=[],
+                            current_mode="Std", available_modes=[
+                                FixtureMode(name="Std", channels=4)])
+                    for n in range(1, 13)]
+        config = Configuration(fixtures=fixtures, groups={})
+        config.ensure_universes_for_fixtures()
+        path = str(tmp_path / "big.lms")
+        config.save(path)
+        create_qlc_workspace(Configuration.load(path), {"generate_vc": False},
+                             str(tmp_path / "a.qxw"))
+        ids = [e.get("ID") for e in ET.parse(tmp_path / "a.qxw").iter()
+               if e.tag.endswith("Universe") and e.get("ID")]
+        assert ids == [str(n) for n in range(12)]
+
     def test_stage_defaults(self):
         config = Configuration()
         assert config.stage_width == 10.0
