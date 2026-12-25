@@ -1755,11 +1755,15 @@ class StageTab(BaseTab):
         self._refresh_plan_overlays()
         self._refresh_embedded_visualizer()
 
+    def take_typed_places(self) -> None:
+        """An X or Y that was typed without Enter counts now."""
+        for field in (self.stat_x, self.stat_y):
+            field.interpretText()
+
     def save_to_config(self):
         """Save fixture positions and spots back to configuration, with a
         place that was typed without Enter."""
-        for field in (self.stat_x, self.stat_y):
-            field.interpretText()
+        self.take_typed_places()
         if self.stage_view:
             self.stage_view.save_positions_to_config()
 

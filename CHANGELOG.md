@@ -49,7 +49,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   says "Hangs on Truss 1 at 4 m". Lamps that hang have a small hook on the
   plan. The printed plot does not show it.
 - **X and Y can be typed on the Stage tab.** For one fixture or for all that
-  are selected; "-" means that they differ. Enter applies the number.
+  are selected; "-" means that they differ. Enter applies the number, Esc
+  takes it back.
 - **Arrow keys on the Stage plan.** They move what is selected by one grid
   step, with Shift by 1 cm. Fixtures on a truss go along it. Ctrl+A selects
   all fixtures that are neither hidden nor locked.

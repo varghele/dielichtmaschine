@@ -1,5 +1,7 @@
 """PlaceField: a place in metres in the panel of the Stage tab."""
 
+from PyQt6.QtCore import QEvent, Qt, QTimer
+
 from gui.widgets.metre_spin_box import MetreSpinBox
 
 
@@ -9,7 +11,10 @@ class PlaceField(MetreSpinBox):
 
     ``valueChanged`` comes only when the number is finished: with Enter, by
     leaving the field or from its arrows. On the way to 12 a lamp must not
-    go to 1 and be caught by a truss there."""
+    go to 1 and be caught by a truss there. Esc takes the typing back.
+
+    The "-" is a text like any other for Qt: typed behind it, 2.5 would be
+    -2.5. So it is always selected as a whole and typing replaces it."""
 
     REACH_M = 1000.0
 
@@ -20,11 +25,22 @@ class PlaceField(MetreSpinBox):
         self.setSingleStep(0.1)
         self.setKeyboardTracking(False)
         self.editingFinished.connect(self._finished)
+        self._typed = None      # the text after the last key
+        self.lineEdit().textEdited.connect(self._keep_typed)
+        self.lineEdit().installEventFilter(self)
+
+    def _keep_typed(self, text: str) -> None:
+        self._typed = text
+
+    def _is_typed(self) -> bool:
+        """Whether a number is being typed. ``isModified`` of the line
+        forgets it when a comma is turned into the mark of the system."""
+        return self._typed == self.lineEdit().text()
 
     def show_places(self, places) -> None:
         """Show what lamps have, but not over a number that is being
         typed."""
-        if self.hasFocus() and self.lineEdit().isModified():
+        if self.hasFocus() and self._is_typed():
             return
         same = {round(place, 2) + 0.0 for place in places}
         self.blockSignals(True)
@@ -34,11 +50,42 @@ class PlaceField(MetreSpinBox):
 
     def drop_typing(self) -> None:
         """The field is for other lamps now."""
-        self.lineEdit().setModified(False)
+        self._typed = None
+
+    def _differs(self) -> bool:
+        """Whether it shows "-"."""
+        return bool(self.specialValueText()) \
+            and self.value() == self.minimum()
+
+    def _select_mark(self) -> None:
+        if self._differs() and not self._is_typed():
+            self.lineEdit().selectAll()
+
+    def eventFilter(self, line, event):
+        if event.type() in (QEvent.Type.MouseButtonRelease,
+                            QEvent.Type.MouseButtonDblClick):
+            QTimer.singleShot(0, self._select_mark)     # after the click
+        return super().eventFilter(line, event)
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        self._select_mark()
+
+    def keyPressEvent(self, event):
+        line = self.lineEdit()
+        if event.key() == Qt.Key.Key_Escape and self._is_typed():
+            self.drop_typing()
+            line.setText(self.specialValueText() if self._differs()
+                         else self.textFromValue(self.value()))
+            line.selectAll()
+            event.accept()
+            return
+        self._select_mark()
+        super().keyPressEvent(event)
 
     def stepEnabled(self):
         """No arrows on "-": there is no number to step from."""
-        if self.specialValueText() and self.value() == self.minimum():
+        if self._differs():
             return self.StepEnabledFlag.StepNone
         return super().stepEnabled()
 
@@ -46,5 +93,6 @@ class PlaceField(MetreSpinBox):
         """What was typed is done: it neither keeps the field from showing
         something else nor does Ctrl+Z take it back in here."""
         line = self.lineEdit()
-        if line.isModified():
+        if self._is_typed():
+            self.drop_typing()
             line.setText(line.text())

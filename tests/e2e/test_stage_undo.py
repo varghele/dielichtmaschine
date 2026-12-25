@@ -583,6 +583,25 @@ def shows_the_project(hand):
             selected[0].z_height, abs=0.01)
 
 
+def test_a_place_typed_without_enter_is_saved_in_order(hand):
+    """The group is sorted by place: with the new one, not the old one, or
+    the next save would differ although nothing was changed."""
+    pars = hand.config.groups["Pars"]
+    assert pars.order_mode == "spatial"
+    before = [f.name for f in pars.fixtures]
+    hand.select("PAR 1")
+    field = hand.tab.stat_x
+    field.setFocus()
+    field.lineEdit().selectAll()
+    QTest.keyClicks(field, "4")
+    hand.window._write_tabs_to_config()
+    hand.window._mark_config_clean()
+    assert hand.lamp("PAR 1").x == 4.0
+    assert [f.name for f in pars.fixtures] != before
+    hand.window._write_tabs_to_config()
+    assert not hand.window.is_config_dirty()
+
+
 @pytest.mark.parametrize("name", ACTIONS)
 def test_every_action(hand, name):
     act, text = ACTIONS[name]

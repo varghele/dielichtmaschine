@@ -4,7 +4,7 @@ docs/stage-setup-plan.md; gui/stage_arrange.py). Undo of all of it is in
 tests/e2e/test_stage_undo.py."""
 
 import pytest
-from PyQt6.QtCore import QEvent, QLocale, Qt
+from PyQt6.QtCore import QEvent, QLocale, QPoint, Qt
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox
@@ -495,6 +495,45 @@ class TestThePlaceFields:
         assert plan.lamp("PAR 1").x == -1.234567
         assert tab.stage_view.rig_undo.stack.count() == 0
 
+    @pytest.mark.parametrize("typed, x", [
+        ("2.5", 2.5), ("3", 3.0), ("-2,5", -2.5), ("0.5", 0.5)])
+    @pytest.mark.parametrize("where", ["left", "middle", "double", "tab"])
+    def test_a_number_after_a_click_on_the_mark(
+            self, tab, plan, typed, x, where):
+        """The "-" is no sign: 2.5 typed behind it became -2.5."""
+        select(plan, "PAR 1", "PAR 2")
+        field = tab.stat_x
+        line = field.lineEdit()
+        if where == "tab":
+            field.setFocus(Qt.FocusReason.TabFocusReason)
+        else:
+            point = QPoint(1 if where == "left" else line.width() // 2,
+                           line.height() // 2)
+            (QTest.mouseDClick if where == "double" else QTest.mouseClick)(
+                line, LEFT, pos=point)
+            QTest.qWait(10)
+        assert line.selectedText() == "-"
+        line.deselect()         # and even without that
+        QTest.keyClicks(field, typed)       # keys go to the field
+        QTest.keyClick(field, Qt.Key.Key_Return)
+        assert [f.x for f in plan.config.fixtures] == [x, x, -1.0, 0.0]
+
+    @pytest.mark.parametrize("names, shown", [
+        (["PAR 1"], "-3.00"), (["PAR 1", "PAR 2"], "-")])
+    @pytest.mark.parametrize("typed", ["12", "1,", "-", ""])
+    def test_esc_takes_the_typing_back(self, tab, plan, names, shown, typed):
+        select(plan, *names)
+        before = places(plan)
+        self.type(tab.stat_x, typed, None)
+        QTest.keyClick(tab.stat_x, Qt.Key.Key_Escape)
+        assert tab.stat_x.text() == shown
+        tab.stat_y.setFocus()       # leaving it applies what was typed
+        tab.save_to_config()
+        assert places(plan) == before
+        assert tab.stage_view.rig_undo.stack.count() == 0
+        self.type(tab.stat_x, "1.5")
+        assert plan.place(names[0]) == (1.5, -2.0)
+
     def test_a_half_typed_number_is_not_for_the_next_lamp(self, tab, plan):
         select(plan, "PAR 1")
         self.type(tab.stat_x, "4", None)
@@ -508,6 +547,9 @@ class TestThePlaceFields:
         self.type(tab.stat_x, "1", None)
         tab._refresh_panel()
         assert tab.stat_x.lineEdit().text() == "1"
+        QTest.keyClicks(tab.stat_x, ",")
+        tab._refresh_panel()
+        assert tab.stat_x.lineEdit().text() == "1."
 
     def test_saving_takes_what_was_typed(self, tab, plan):
         select(plan, "PAR 1")

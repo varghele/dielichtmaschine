@@ -752,6 +752,8 @@ Built on 2026-12-25: dragging a selection (14), no more pile (15), seeing the do
 - The step "Place fixtures" of the start screen is done when a lamp was moved or hung, not when it got its place in the row.
 - "Eight PARs evenly on a 10 m truss" takes 7 actions: click the tile, right-click it, Truss Length..., 10 and Enter, frame the lamps, right-click one, Spread along Truss 1. `tests/desk/test_stage_window.py` does and counts it.
 - X and Y count when the number is finished (Enter, leaving the field, the arrows of the field, a save), not digit by digit: on the way to 12 a lamp would go to 1 and be caught by a truss there. A hung lamp follows the rule of a drag: over a truss it hangs, on its line, away from it it comes off and keeps its height. The field then shows where the lamp is, not what was typed.
+- The "-" of fields that differ is selected by a click and by the first key: typed behind it, 2.5 was -2.5. Esc takes back what is typed.
+- Saving takes the typed X and Y first, before the Fixtures tab sorts groups by place.
 - The height beside X and Y is shown for several lamps too when they have the same.
 - The arrow keys neither hang nor unhook, so a lamp can pass a truss. A hung lamp goes the full step along its truss, to the side that is nearer to the arrow, and stops at the end. Across the truss nothing moves, and the status bar says why. Several on one truss stop together, their distances stay. On a corner, ring or tower they move freely as long as all stay over it (stage 7).
 - Align takes the line of the lamp that was right-clicked, not the mean: that one is on the grid, and the user sees which it is. An entry that would put lamps on each other is grey: lamps in a row cannot become a column.
