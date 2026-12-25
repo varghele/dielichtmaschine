@@ -509,7 +509,9 @@ class RigStep(QUndoCommand):
     def __init__(self, action: "_OpenStep", change):
         super().__init__()
         self.change, self.parts = change, list(action.parts)
-        self._action = action
+        # Not the action itself: it holds the whole rig as it was.
+        self._what, self._named, self._all_about = (
+            action.what, action.named, action.about)
         self._describe()
         #: {group: what the shell keeps of it outside the project}
         self.levels = {}
@@ -522,14 +524,14 @@ class RigStep(QUndoCommand):
     def _describe(self) -> None:
         """The name, and what is selected after an undo: of the things it
         is about only those that changed."""
-        action, about = self._action, self._action.about
+        about = self._all_about
         if len(about) > 1:
             touched = self.change.touched()
             about = [thing for thing in about if id(thing) in touched] \
                 or about
         self.about = about
         self.setText(
-            step_text(action.what, action.named or about) if action.what
+            step_text(self._what, self._named or about) if self._what
             else QCoreApplication.translate("StageUndo", "Change the stage"))
 
     def id(self):

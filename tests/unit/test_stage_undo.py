@@ -1,12 +1,14 @@
 """The undo list of the rig without a window (gui/stage_undo.py): what a step
 keeps, and that it never writes half of one. The actions of the Stage tab are
-in tests/e2e/test_stage_undo.py. Lamps and groups that come and go are what
-the Fixtures tab will need."""
+in tests/e2e/test_stage_undo.py, those of the Fixtures tab in
+tests/e2e/test_fixtures_undo.py."""
 from __future__ import annotations
 
 import copy
+import gc
 import pickle
 import time
+import weakref
 
 import pytest
 
@@ -243,6 +245,17 @@ def test_only_what_changed_is_kept(undo, config):
             in change.fields.values()] == [
         (config.fixtures[0], "x", 0.0, 3.0)]
     assert change.members == {}
+
+
+def test_the_rig_before_is_let_go(undo, config):
+    """The whole of it is only needed to find the change. A list of many
+    steps would hold it once for each."""
+    with undo.step("move", config.fixtures[:1]) as step:
+        before = weakref.ref(step.state)
+        config.fixtures[0].x = 3.0
+    del step
+    gc.collect()
+    assert undo.stack.count() == 1 and before() is None
 
 
 def test_every_press_is_quick_with_480_lamps(qapp):
