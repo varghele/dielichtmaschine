@@ -214,7 +214,8 @@ with a job for `job`. Results are cached by content.
   differ; setlist entry without a song.
 - Warnings: movement on fixtures that cannot move; colour without a dimmer
   block; a dimmer without colour on lamps that mix their colours; two lanes on the same channels (the lower lane wins); overlap
-  without crossfade; blocks past the end of the song; parts without light.
+  without crossfade; blocks past the end of the song; parts without light;
+  aims beyond the pan or tilt of a real head.
 
 **`show_analyze`**, per part and group, from the sampled light:
 
@@ -331,13 +332,6 @@ For the user:
 - Are the shows any good? Three results of the trial wait in
   `~/.cache/lichtmaschine-desk-tools/mcp-trial/for-the-user/` on the desk PC.
   The draft among them is from before its heads were calmed.
-- Should the 3D view draw the light of pars and washes on the stage? Now only
-  moving heads throw light, so stills of a wash look nearly black.
-- Autogen uses blinders in every part and fast effects on pars, against the
-  style guide. Its taste was not changed.
-- Autogen gives another show in every run of the app, because the order of a
-  set decides its ties (probably `_compute_diversity_adjustment` in
-  `autogen/matcher.py`). The server fixes `PYTHONHASHSEED` for its children.
 - Several demo shows flash above the limit, ask heads for jumps they cannot
   follow and have movement on lamps that stand still. They were not touched.
 
@@ -364,6 +358,15 @@ Known and accepted:
 - A moved or renamed project starts a new history.
 - Jobs and measured results are lost when the server ends.
 - A morph in progress is dropped by RELOAD, as it is by opening a project.
+
+Decided by the user (2026-12-25):
+- Light of pars and washes on the stage in the 3D view: later, with a reworked
+  3D view (ROADMAP v1.12). Until then stills of a wash look nearly black.
+- Autogen stays as it is, also its blinders in every part and fast effects on
+  pars. That it gives another show in every run of the app is fine. The server
+  fixes `PYTHONHASHSEED` for its children, so drafts there repeat.
+- `project_check` warns of aims a real head cannot reach. Built: `out_of_reach`,
+  for the middle of a movement, not for how far a figure swings around it.
 
 ## Status log
 
