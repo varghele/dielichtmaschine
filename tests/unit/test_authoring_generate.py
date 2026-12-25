@@ -1,6 +1,7 @@
 """The first draft by autogen: where it lands, what it says, and that it is
 the same each time. The audio is measured for real, in the child."""
 
+import copy
 import os
 import shutil
 import wave
@@ -231,6 +232,74 @@ class TestDraft:
             with pytest.raises(AuthoringError) as error:
                 check_request(config, SONG, None, None, None)
             assert error.value.code == code
+
+
+class TestHeads:
+    def _light(self, project, monkeypatch, calm):
+        """(lanes as autogen made them or after, the config)."""
+        from authoring import generate
+        if not calm:
+            monkeypatch.setattr(generate, "_calm_heads", lambda *_: None)
+        project.draft = generate._draft({
+            "project": project.path, "revision": project.revision,
+            "song": SONG, "colours": []})
+        project.add(replace=True)
+        return project.config
+
+    def test_they_can_follow(self, project, monkeypatch):
+        from analysis.measures import analyze
+        codes = []
+        for calm in (True, False):
+            with monkeypatch.context() as patch:
+                config = self._light(project, patch, calm)
+            report = analyze(config, SONG)
+            codes.append("late_heads" in {
+                one["code"] for one in report["findings"]})
+            if calm:
+                assert 0 < report["heads"]["Movers"]["max_deg_per_s"] <= 300
+        assert codes == [False, True]
+
+    def test_nothing_but_the_movement_is_another(self, project, monkeypatch):
+        light = []
+        for calm in (True, False):
+            with monkeypatch.context() as patch:
+                config = self._light(project, patch, calm)
+            for lane in config.songs[SONG].timeline_data.lanes:
+                for block in lane.light_blocks:
+                    block.movement_blocks = []
+            light.append(Sampler(config, SONG).sample().frames)
+        for universe, frames in light[0].items():
+            assert (frames == light[1][universe]).all()
+
+    def test_heads_wait_in_the_dark_for_their_part(self):
+        """A group that rests first is on its aim when it comes."""
+        from authoring.generate import _calm_heads
+        from config.models import MovementBlock
+        config = Configuration.load(os.path.join(RIGS, "club_band.lms"))
+        config.spots = {"Stage": Spot("Stage", 0, 0, 0)}
+        config.songs[SONG] = Song(SONG, [
+            ShowPart(name, "#123456", "4/4", 120.0, 4, "instant")
+            for name in "ABC"])
+        lane = LightLane("Auto - Movers", ["Movers"], light_blocks=[
+            LightBlock(8 + at, 10 + at, "", dimmer_blocks=[
+                DimmerBlock(8 + at, 10 + at)], movement_blocks=[
+                MovementBlock(8 + at, 10 + at, effect_type="circle",
+                              target_spot_name="Stage")]) for at in (0, 4)])
+        _calm_heads(config, SONG, [lane])
+        waits, plays = lane.light_blocks
+        assert (waits.start_time, waits.end_time) == (0, 8)
+        assert waits.movement_blocks and not waits.dimmer_blocks
+        assert len(plays.dimmer_blocks) == 2
+        assert [m.effect_type for m in plays.movement_blocks] \
+            == ["static", "circle", "static"]
+
+    def test_a_group_that_only_waits_gets_no_lane(self, project):
+        project.draft = copy.deepcopy(project.draft)
+        for lane in project.draft["lanes"]:
+            for block in lane["blocks"]:
+                block["dimmer_blocks"] = []
+        done = project.add()
+        assert not done.written and done.lanes == [] and done.marks == []
 
 
 class TestMovementOfLampsThatCannotMove:

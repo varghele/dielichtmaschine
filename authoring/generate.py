@@ -13,6 +13,10 @@ needs PYTHONHASHSEED in the environment (mcp_server/cli.py sets it).
 Autogen writes marks into a project that has none. That happens to the copy
 in the child; :func:`add_draft` takes them over when the light it adds aims
 at them, and says so.
+
+Autogen gives every block a movement of its own that starts anew, and none
+where the lamps rest. Heads cannot follow that. :func:`_calm_heads` makes one
+long movement of it per part.
 """
 
 import copy
@@ -20,8 +24,10 @@ import hashlib
 import re
 import sys
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Dict, List, Optional, Sequence
+
+import numpy as np
 
 from analysis import child
 from authoring.check import Problem, check_song
@@ -33,12 +39,19 @@ from authoring.handles import lanes_of
 from authoring.outline import find_song
 from authoring.project_store import ProjectStore
 from authoring.song_time import SAME_S, SongClock
+from authoring.structure import LEAD_IN
 from config.models import LightBlock, LightLane, Spot, TimelineData
 from utils.target_resolver import resolve_targets_unique, validate_targets
 
 #: Four minutes of audio take about half a minute.
 _LONGEST_S = 900.0
 _NAMED = 6
+#: What the heads are asked for, in degrees a second. analysis/measures.py
+#: takes 300 for what they can do.
+_CALM_DEG_PER_S = 240.0
+#: Every so many frames are enough for that, and so many tries.
+_STRIDE, _ROUNDS = 4, 6
+_SLOWER = {"4": "2", "2": "1", "1": "1/2", "1/2": "1/4"}
 
 
 @dataclass
@@ -51,6 +64,7 @@ class DraftResult:
     notes: List[str]
     new_problems: List[Problem]
     version: Optional[int] = None
+    config: object = None       # the project with the draft
 
 
 def check_request(config, song_name: str, parts: Optional[Sequence[str]],
@@ -118,13 +132,14 @@ def add_draft(store: ProjectStore, path: str, revision: str, song_name: str,
         old_of = _make_room(config, song_name, names, wanted, spans, replace,
                             notes)
         song = config.songs[song_name]
+        _wait_in_lead_in(config, song, clock, wanted, draft, new, notes)
         if song.timeline_data is None:
             song.timeline_data = TimelineData()
         lanes = song.timeline_data.lanes
         state["lanes"] = []
         for name, blocks in new:
-            if not blocks:
-                continue
+            if not any(block.dimmer_blocks for block in blocks):
+                continue            # heads that only wait
             lane = _lane_for(name, lanes, song_name, revision)
             lane.light_blocks += blocks
             state["lanes"].append(lane.lane_id)
@@ -135,7 +150,8 @@ def add_draft(store: ProjectStore, path: str, revision: str, song_name: str,
         # them the next draft would be another.
         state["marks"] = []
         moves = [move for _name, blocks in new for block in blocks
-                 for move in block.movement_blocks]
+                 for move in block.movement_blocks
+                 if any(one.dimmer_blocks for one in blocks)]
         state["no_aim"] = any(not move.target_spot_name for move in moves)
         if moves:
             for name, place in draft["marks"].items():
@@ -166,7 +182,7 @@ def add_draft(store: ProjectStore, path: str, revision: str, song_name: str,
     return DraftResult(
         done.written, done.revision, lanes, state["reasons"], marks, notes,
         new_problems(state["problems"], check_song(done.config, song_name),
-                     state["old_of"]), done.version)
+                     state["old_of"]), done.version, done.config)
 
 
 def _description(song_name, parts, groups) -> str:
@@ -184,6 +200,38 @@ def _blocks_in(draft, group, spans) -> list:
                    for low, high in spans)]
 
 
+def _wait_in_lead_in(config, song, clock, wanted, draft, new, notes) -> None:
+    """Who asks for the parts of the song leaves out the lead-in. Heads
+    would then swing to their aim in the first part, in the light."""
+    if len(clock.labels) < 2 or clock.labels[0] != LEAD_IN \
+            or LEAD_IN in wanted or clock.labels[1] not in wanted:
+        return
+    span = clock.bounds(LEAD_IN)
+    waiting = []
+    for name, blocks in new:
+        lit = {id(f) for f in config.groups[name].fixtures}
+        if not any(block.dimmer_blocks for block in blocks) or any(
+                meets(envelope, *span) for _handle, lane in lanes_of(song)
+                if lit & _fixtures_of(lane, config)
+                for envelope in lane.light_blocks):
+            continue
+        for block in _blocks_in(draft, name, [span]):
+            if block.movement_blocks:
+                block.dimmer_blocks, block.colour_blocks = [], []
+                block.special_blocks = []
+                blocks.insert(0, block)
+                waiting.append(name)
+    if waiting:
+        notes.append(f"in the part '{LEAD_IN}' the heads of "
+                     f"{', '.join(waiting)} go to their aim in the dark")
+
+
+def _fixtures_of(lane, config) -> set:
+    return {id(f) for f in resolve_targets_unique(
+        [target for target in lane.fixture_targets
+         if not validate_targets([target], config)], config)}
+
+
 def _make_room(config, song_name, groups, parts, spans, replace,
                notes) -> dict:
     """Deal with the light that is there. Returns {id of a lane or block:
@@ -192,9 +240,7 @@ def _make_room(config, song_name, groups, parts, spans, replace,
     fixtures = {id(f) for name in groups for f in config.groups[name].fixtures}
     hit, clear = [], []
     for handle, lane in lanes_of(song):
-        lit = {id(f) for f in resolve_targets_unique(
-            [target for target in lane.fixture_targets
-             if not validate_targets([target], config)], config)}
+        lit = _fixtures_of(lane, config)
         blocks = [name for name, envelope in _envelopes(handle, lane)
                   if any(meets(envelope, low, high) for low, high in spans)]
         if not lit & fixtures or not blocks:
@@ -261,7 +307,8 @@ def _reasons(draft, new, clock, wanted) -> List[str]:
         lit, dark, moves = [], [], Counter()
         for group, blocks in new:
             here = [b for b in blocks
-                    if low - SAME_S <= b.start_time < high - SAME_S]
+                    if low - SAME_S <= b.start_time < high - SAME_S
+                    and b.dimmer_blocks]
             if not here:
                 dark.append(f"{group} ({section['dark'].get(group, 'rests')})")
                 continue
@@ -270,11 +317,14 @@ def _reasons(draft, new, clock, wanted) -> List[str]:
             level = max((d.intensity for b in here for d in b.dimmer_blocks),
                         default=0)
             lit.append(f"{group} {' and '.join(effects)} up to {level:.0f}")
+            # The longest one, beside it they only come and go.
             moves.update(
                 f"{m.effect_type} at {m.target_spot_name or 'no mark'}"
-                for b in here for m in b.movement_blocks)
+                for b in here if b.movement_blocks for m in [max(
+                    b.movement_blocks,
+                    key=lambda m: m.end_time - m.start_time)])
         out.append(
-            f"{label}: energy {section['energy']:.2f}, onsets "
+            f"{label}: relative energy {section['energy']:.2f}, onsets "
             f"{section['onsets_per_s']:.1f}/s, vocals "
             f"{section['vocal']:.2f} -> "
             + ("; ".join(lit) or "nothing")
@@ -314,6 +364,142 @@ def _palette(colours):
                        include_white=False)
 
 
+# -- heads --------------------------------------------------------------------
+
+def _calm_heads(config, song_name, lanes) -> None:
+    """One figure per part and group that its heads can follow, into which
+    they glide during the first bar, and in the last one to its aim. In a part in which the group rests they
+    wait in the dark with the figure of the next one. Every part stays
+    complete in itself, so it can be cut out."""
+    song = config.songs[song_name]
+    clock = SongClock(song)
+    moving = {}             # lane -> [its figure in each part]
+    for number, lane in enumerate(lanes):
+        figures = [_figure([move for block in _within(lane, *span)
+                            for move in block.movement_blocks])
+                   for span in map(clock.bounds, clock.labels)]
+        for index in reversed(range(len(figures) - 1)):
+            figures[index] = figures[index] or copy.copy(figures[index + 1])
+        if any(figures):
+            moving[number] = figures
+    if not moving:
+        return
+    parts = {number: [_within(lanes[number], *clock.bounds(label))
+                      for label in clock.labels] for number in moving}
+    song.timeline_data = TimelineData(lanes)
+    for _round in range(_ROUNDS):
+        for number, figures in moving.items():
+            lanes[number].light_blocks = [
+                block for index, label in enumerate(clock.labels)
+                if (block := _one_block(
+                    parts[number][index], figures[index],
+                    figures[index - 1] if index else None,
+                    clock, label)) is not None]
+        speeds = _head_speeds(config, song_name, clock, [
+            lanes[number].fixture_targets[0] for number in moving])
+        too_fast = [(figure, speed) for number, figures in moving.items()
+                    for figure, speed in zip(figures, speeds[
+                        lanes[number].fixture_targets[0]])
+                    if figure is not None and speed > _CALM_DEG_PER_S]
+        if not too_fast:
+            return
+        for figure, speed in too_fast:
+            if figure.effect_speed in _SLOWER:
+                figure.effect_speed = _SLOWER[figure.effect_speed]
+                continue
+            less = max(0.4, 0.95 * _CALM_DEG_PER_S / speed)
+            figure.pan_amplitude *= less
+            figure.tilt_amplitude *= less
+
+
+def _within(lane, low, high) -> list:
+    return [block for block in lane.light_blocks
+            if low - SAME_S <= block.start_time < high - SAME_S]
+
+
+def _figure(moves):
+    """The movement of a part: the one autogen gives the most time."""
+    time = Counter()
+    for move in moves:
+        time[_look_of(move)] += move.end_time - move.start_time
+    return copy.copy(max(moves, key=lambda move: time[_look_of(move)])) \
+        if moves else None
+
+
+def _look_of(move) -> tuple:
+    return tuple(sorted((key, repr(value)) for key, value
+                        in move.to_dict().items()
+                        if key not in ("start_time", "end_time")))
+
+
+def _one_block(blocks, figure, before, clock, label):
+    """Everything the group does in a part in one effect block."""
+    if figure is None and not blocks:
+        return None
+    low, high = clock.bounds(label)
+    whole = LightBlock(low, high, "")
+    for attribute in ("dimmer_blocks", "colour_blocks", "special_blocks"):
+        setattr(whole, attribute, [one for block in blocks
+                                   for one in getattr(block, attribute)])
+    if figure is None:
+        whole.start_time = min(block.start_time for block in blocks)
+        whole.end_time = max(block.end_time for block in blocks)
+        return whole
+    # How far round a figure is at its end depends on its length. So it
+    # comes to rest on its aim, where the next part takes the heads over.
+    # Blocks that start or end together do not crossfade, hence the moment.
+    glide = min((high - low) / clock.part(label).num_bars, (high - low) / 4)
+    first, rest = before and _at_rest(before), _at_rest(figure)
+    moves = [replace(figure, start_time=low, end_time=high)]
+    if figure.effect_type != rest.effect_type:
+        moves[0].end_time = high - 0.01
+        moves.append(replace(rest, start_time=high - glide, end_time=high,
+                             crossfade=True))
+    if first and _look_of(first) != _look_of(moves[0]):
+        moves[0].start_time, moves[0].crossfade = low + 0.01, True
+        moves.insert(0, replace(first, start_time=low, end_time=low + glide))
+    whole.movement_blocks = moves
+    return whole
+
+
+def _at_rest(figure):
+    return replace(figure, effect_type="static")
+
+
+def _head_speeds(config, song_name, clock, groups) -> Dict[str, list]:
+    """{group: [degrees per second of its fastest head in each part]},
+    while it is lit."""
+    from analysis.lamps import lamp_light
+    from analysis.sampler import HZ, Sampler
+    from utils.artnet.dmx_manager import channel_map_of
+    sampler = Sampler(config, song_name, groups)
+    times = np.arange(0, clock.duration, _STRIDE / HZ)
+    frames: Dict[int, list] = {}
+    for time in times:
+        for universe, values in sampler.at(time).items():
+            frames.setdefault(universe, []).append(
+                np.frombuffer(bytes(values), np.uint8))
+    frames = {universe: np.stack(rows) for universe, rows in frames.items()}
+    bounds = np.searchsorted(times, [clock.bounds(label)[0] - 1e-6
+                                     for label in clock.labels])
+    speeds = {}
+    for name in groups:
+        fastest = np.zeros(len(times))
+        for fixture in sampler.groups[name]:
+            lamp = lamp_light(fixture, channel_map_of(
+                sampler.manager.fixture_maps, fixture),
+                frames[fixture.universe])
+            if lamp is None or lamp.pan is None:
+                continue
+            lit = lamp.rgb.max(axis=(1, 2)) > 0
+            for axis in (lamp.pan, lamp.tilt):
+                way = np.abs(np.diff(axis, prepend=axis[:1])) * HZ / _STRIDE
+                fastest = np.maximum(fastest, np.where(lit, way, 0))
+        speeds[name] = [part.max(initial=0)
+                        for part in np.split(fastest, bounds[1:])]
+    return speeds
+
+
 # -- in the child -------------------------------------------------------------
 
 def _draft(order) -> dict:
@@ -337,6 +523,7 @@ def _draft(order) -> dict:
     structure = SongClock(copy.copy(song)).structure
     lanes, report = generate_show(audio, structure, config,
                                   song_palette=_palette(order["colours"]))
+    _calm_heads(config, order["song"], lanes)
     return {
         "audio_s": float(librosa.get_duration(path=audio)),
         "lanes": [{"group": lane.fixture_targets[0],

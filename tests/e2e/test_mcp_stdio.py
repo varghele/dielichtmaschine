@@ -791,6 +791,8 @@ def _build(tmp_path, folder):
             "song_generate", **song, revision=revision, parts=parts))
         assert "New marks in the project" in draft and "Crowd at" in draft
         assert "energy" in draft and "No new problems" in draft
+        assert "What show_analyze finds there:" in draft
+        assert "late_heads" not in draft
         revision = _revision(draft)
         await _refused_job(call, "would_replace", "song_generate", **song,
                            revision=revision, parts=["Chorus"])

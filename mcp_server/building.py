@@ -8,9 +8,12 @@ from pydantic import Field, WithJsonSchema
 
 from analysis.cache import Cache, key_of
 from authoring.check import ERROR, check_project, check_song
+from analysis.measures import analyze, finding_text
+from authoring.errors import AuthoringError
 from authoring.export import (COMPANIONS, EXTENSION, QLC_VERSIONS,
                               export_project, refuse_existing)
 from authoring.generate import add_draft, check_request, make_draft
+from authoring.song_time import SongClock
 from authoring.structure import (AUDIO_FILES, FOLLOW, LEAD_IN, STAY,
                                  song_structure as set_structure)
 from mcp_server.answers import answer
@@ -112,7 +115,8 @@ def register(server, projects) -> None:
                 job.step("writing")
                 done = add_draft(store, path, opened.revision, song, draft,
                                  parts, groups, replace, dry_run, note)
-                return Result(_drafted(done, dry_run) + open_in_app(
+                return Result(_drafted(done, dry_run)
+                              + _seen(done, song, parts, job) + open_in_app(
                     store, path, done.written),
                     project=projects.heading(path, done.revision))
             return work
@@ -178,6 +182,24 @@ def _drafted(done, dry_run: bool) -> str:
     out.append("The music and what came of it:")
     out += [f"  {reason}" for reason in done.reasons]
     return "\n".join(out + _end(done))
+
+
+def _seen(done, song: str, parts, job) -> str:
+    """What the analysis finds in the draft, which autogen does not look
+    at. The light is saved by now, so a cancelled look is only left out."""
+    if not done.lanes:
+        return ""
+    job.step("light")
+    clock = SongClock(done.config.songs[song])
+    spans = [clock.bounds(label) for label in parts or clock.labels]
+    try:
+        found = analyze(done.config, song, min(low for low, _ in spans),
+                        max(high for _, high in spans),
+                        progress=job.progress)["findings"]
+    except AuthoringError:
+        return "\nThe light was not analysed, use show_analyze"
+    return "\nWhat show_analyze finds there:" + "".join(
+        f"\n  {finding_text(one)}" for one in found) if found else ""
 
 
 def _exported(done, projects, out: str, qlc_version: str) -> List[str]:
