@@ -138,7 +138,7 @@ dielichtmaschine/
 
 User-facing:
 - [FEATURES](FEATURES.md) - full capability tour
-- [ROADMAP](ROADMAP.md) - themed milestones (v1.4 the standalone switch - next release, v1.5a stage-relative movement, v1.5b show morphing, v1.6 stage refinement, v1.7 timeline ergonomics, v1.8 live operations and clock sync, v1.8b MVR rig exchange, v1.9 live mode control panel, v1.10 autogen polish, v1.11 Auto Mode hardening, v1.12 visualizer breadth, v2.0 algorithmic generation v2)
+- [ROADMAP](ROADMAP.md) - themed milestones (v1.4 the standalone switch - next release, v1.5a stage-relative movement, v1.5b show morphing, v1.6 stage refinement, v1.6e timeline ergonomics, v1.7 show building with an LLM (MCP), v1.8 live operations and clock sync, v1.8b MVR rig exchange, v1.9 live mode control panel, v1.10 autogen polish, v1.11 Auto Mode hardening, v1.12 visualizer breadth, v2.0 algorithmic generation v2)
 - [CHANGELOG](CHANGELOG.md) - what shipped when
 
 Subsystem:

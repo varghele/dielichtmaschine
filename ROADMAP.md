@@ -6,7 +6,9 @@ If you want to influence the order, open an issue or pick something up.
 
 > **Direction change (July 2026):** the QLC+ extension route was rejected upstream, so the app (now **Die Lichtmaschine**, formerly QLC+ Show Creator) continues as a standalone tool. Native playback (the built-in ArtNet output) is the primary path going forward; the QLC+ workspace export stays as an interop feature, not the product target. v1.2 below covers the groundwork this pivot implies (the switch to GDTF as the primary fixture format), including a branding switch and UI rework away from the "QLC+ Show Creator" name.
 
-> **Release plan (updated 2026-10-13):** v1.4.0 "the standalone switch" is tagged (2026-07-15). **v1.5.0** (focus geometry + morphing) was never finalised: its alpha shipped 2026-07-27 and the work now ships inside **v1.5.5** (decision 2026-10-13), together with the hardening pass (`docs/v1.5.5-hardening-plan.md`). **v1.5.5 is RELEASED (2026-10-13).** After that come stage refinement v1.6, timeline ergonomics v1.7, live ops + clock sync v1.8 (OSC folded in), control panel v1.9, autogen polish v1.10, Auto Mode hardening v1.11 and visualizer breadth v1.12. These numbers date from the 2026-07-14 restructure, when stage refinement moved behind the releases and every later milestone slid by one; plan docs and code comments written before that date may still use the old numbers.
+> **Release plan (updated 2026-10-13):** v1.4.0 "the standalone switch" is tagged (2026-07-15). **v1.5.0** (focus geometry + morphing) was never finalised: its alpha shipped 2026-07-27 and the work now ships inside **v1.5.5** (decision 2026-10-13), together with the hardening pass (`docs/v1.5.5-hardening-plan.md`). **v1.5.5 is RELEASED (2026-10-13).** After that come stage refinement v1.6, show building with an LLM v1.7, live ops + clock sync v1.8 (OSC folded in), control panel v1.9, autogen polish v1.10, Auto Mode hardening v1.11 and visualizer breadth v1.12. These numbers date from the 2026-07-14 restructure, when stage refinement moved behind the releases and every later milestone slid by one; plan docs and code comments written before that date may still use the old numbers.
+>
+> **Changed 2026-12-25:** the timeline ergonomics were built as v1.7, but their branch is part of v1.6, so they ship with **v1.6.0** and are listed as v1.6e. **v1.7.0** is now show building with an LLM (MCP, before: v1.7b), the release after v1.6.0. Older notes, plan docs and branch names that say v1.7 mean the timeline.
 
 ---
 
@@ -320,7 +322,9 @@ Split from v1.6b on 2026-12-23: text and still pictures are done, video is a job
 
 ---
 
-## v1.7 - Timeline ergonomics (post-morphing)
+## v1.6e - Timeline ergonomics (post-morphing)
+
+Built as v1.7, ships with v1.6.0 (2026-12-25). The notes below keep the old number.
 
 Once morphing has settled the question of how shows are structured across rigs, the timeline ergonomics become worth the investment. Doing this before v1.5b risks redoing the work after the data model shifts.
 
