@@ -79,9 +79,15 @@ Rules of thumb:
   `unit/test_output_process.py` has the ones with a real process.
 - `integration/` - tests that touch sockets/devices (marked
   `integration`; deselect with `-m "not integration"`).
+- `mcp_tasks/` - tasks for an LLM at the MCP server and the score for them
+  (`score.py`, run by hand, see its docstring). `test_score.py` checks the
+  score itself and needs no LLM.
 - `desk/` - the checks that used to need somebody at the desk (see
   "Desk tests" below).
 - `fixtures/`, `test_fixtures/` - shared test data.
+
+Tests of the MCP server itself need its SDK
+(`pip install -r requirements-mcp.txt`) and skip without it.
 
 ## Desk tests
 

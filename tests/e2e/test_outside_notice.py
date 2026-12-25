@@ -219,6 +219,23 @@ def test_a_show_goes_on_until_the_user_says_reload(window, asked, wire):
     assert not window.shows_tab.output_on() and not settle(wire)
 
 
+@pytest.mark.parametrize("running", ["playing", "waiting for LTC"])
+def test_a_show_without_output_counts_too(window, asked, monkeypatch,
+                                          running):
+    """Nothing is sent, but the song or the wait for it would end."""
+    if running == "playing":
+        monkeypatch.setattr(window.shows_tab, "is_playing", True)
+    else:
+        monkeypatch.setattr(window, "ltc_chase_armed", lambda: True)
+    assert not window.shows_tab.output_on()
+    before = window.config
+    _somebody_saves(window.config_path)
+    assert _wait(window, lambda: _noticed(window))
+    assert not _reload(window)
+    assert len(asked) == 1 and "stops the show" in asked[0]
+    assert window.config is before
+
+
 def test_the_keyboard_never_reloads(window):
     _somebody_saves(window.config_path)
     assert _wait(window, lambda: _noticed(window))
