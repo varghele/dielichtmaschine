@@ -68,8 +68,9 @@ def song_structure(store: ProjectStore, path: str, revision: str,
                    blocks: Optional[str] = None, delete_blocks: bool = False,
                    dry_run: bool = False, note: str = "") -> StructureResult:
     """Give a song parts and audio. ``audio_offset_s``: the second of the
-    audio file at which the first part starts. It has to be said whenever
-    parts and audio meet, a wrong guess would shift the whole show."""
+    audio file at which the first part starts. It has to be said with a new
+    audio file, a wrong guess would shift the whole show. New parts for the
+    audio there is start where the old ones did."""
     state: Dict[str, object] = {"notes": [], "copied": None}
     notes: List[str] = state["notes"]
     if blocks not in (None, FOLLOW, STAY):
@@ -102,7 +103,12 @@ def song_structure(store: ProjectStore, path: str, revision: str,
             was = _partners(song.parts, named, before)
         has_audio = bool(audio or (song.timeline_data
                                    and song.timeline_data.audio_file_path))
-        was = _set_lead_in(song, was, has_audio, audio_offset_s, notes)
+        offset = audio_offset_s
+        if offset is None and audio is None and old_parts and has_audio:
+            offset = _start_as_before(song, before)
+        was = _set_lead_in(song, was, has_audio, offset, notes)
+        if offset and offset is not audio_offset_s:
+            was = [0, *was[1:]]         # it is the lead-in from before
         clock = SongClock(song)
         if clock.duration > LONGEST_S:
             raise AuthoringError("out_of_range", f"The parts last "
@@ -324,6 +330,14 @@ def _partners(parts, named, before) -> List[Optional[int]]:
         if out[number] is None and place is not None and place not in out:
             out[number] = place
     return out
+
+
+def _start_as_before(song, before) -> float:
+    """The offset that leaves the first part where it is in the file."""
+    if before.parts[0].name != LEAD_IN or len(before.parts) < 2 \
+            or song.parts and song.parts[0].name == LEAD_IN:
+        return 0.0
+    return SongClock(before).structure.parts[1].start_time
 
 
 def _set_lead_in(song, was, has_audio, offset, notes):

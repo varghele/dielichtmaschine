@@ -297,8 +297,25 @@ class TestAudio:
         clock = SongClock(project.song)
         assert clock.labels == [LEAD_IN, "A#1", "B", "A#2"]
         assert clock.bounds("A#1")[0] == pytest.approx(1.0)
-        # Parts need the offset as well, now that there is audio.
-        assert project.refused([{"name": "A"}]).code == "missing_key"
+
+    @pytest.mark.parametrize("offset", [0, 3.0])
+    def test_new_parts_start_where_the_old_ones_did(self, project, tmp_path,
+                                                    offset):
+        """Nobody has to be asked again for the audio that is there."""
+        (tmp_path / "in").mkdir()
+        audio = _wav(tmp_path / "in" / "a.wav", 27.0)
+        project.set(audio=audio, audio_offset_s=offset, blocks="follow")
+        lead_in = [LEAD_IN] if offset else []
+        old = SongClock(project.song)
+        for parts in (["A", "B", "A"], [*lead_in, "A", "B", "A"]):
+            project.set([{"name": name} for name in parts]
+                        + [{"name": "End", "bars": 1}], blocks="follow")
+            clock = SongClock(project.song)
+            assert clock.labels == [*lead_in, "A#1", "B", "A#2", "End"]
+            assert clock.bounds("A#1") == pytest.approx(old.bounds("A#1"))
+        # Another file can begin elsewhere.
+        assert project.refused([{"name": "A"}], audio=audio).code \
+            == "missing_key"
 
     @pytest.mark.parametrize("offset", [0.03, 0.7, 2.0, 61.5, 600])
     @pytest.mark.parametrize("bpm, signature", [

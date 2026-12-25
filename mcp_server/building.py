@@ -50,8 +50,8 @@ def register(server, projects) -> None:
             audio: Annotated[Optional[str], Field(
                 description="audio file, is copied to the project")] = None,
             audio_offset_s: Annotated[Optional[float], Field(
-                description="needed with audio: second of the file at which "
-                f"the first part starts. Above 0 a part '{LEAD_IN}' is put "
+                description="needed with new audio: second of the file at "
+                f"which the first part starts. Above 0 a part '{LEAD_IN}' is put "
                 "before it")] = None,
             blocks: Annotated[Optional[Literal[FOLLOW, STAY]], Field(
                 description="effect blocks that are there: follow their "
