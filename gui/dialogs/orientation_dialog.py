@@ -11,7 +11,7 @@ import numpy as np
 
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QGroupBox, QLabel, QDoubleSpinBox, QPushButton,
+    QGroupBox, QLabel, QPushButton,
     QCheckBox, QDialogButtonBox, QWidget, QSizePolicy
 )
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
@@ -22,6 +22,7 @@ from utils.fixture_capabilities import Chassis, chassis_from_legacy_type
 from utils.geometry import GeometryBuilder
 from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import bind_style
+from gui.widgets.decimal_spin_box import DecimalSpinBox
 from utils.orientation import MOUNTING_PRESET_ANGLES
 
 logger = logging.getLogger(__name__)
@@ -2152,7 +2153,7 @@ class OrientationPanel(QWidget):
                 f" color: {t['text_disabled']}; }}")
 
         # Yaw
-        self.yaw_spin = QDoubleSpinBox()
+        self.yaw_spin = DecimalSpinBox()
         self.yaw_spin.setRange(-180, 180)
         self.yaw_spin.setSuffix("°")
         self.yaw_spin.setSingleStep(5)
@@ -2164,7 +2165,7 @@ class OrientationPanel(QWidget):
         _add_axis_row(0, QCoreApplication.translate("OrientationDialog", "Yaw:"), self.yaw_spin, self.yaw_90_btn)
 
         # Pitch
-        self.pitch_spin = QDoubleSpinBox()
+        self.pitch_spin = DecimalSpinBox()
         self.pitch_spin.setRange(-90, 90)
         self.pitch_spin.setSuffix("°")
         self.pitch_spin.setSingleStep(5)
@@ -2176,7 +2177,7 @@ class OrientationPanel(QWidget):
         _add_axis_row(1, QCoreApplication.translate("OrientationDialog", "Pitch:"), self.pitch_spin, self.pitch_90_btn)
 
         # Roll
-        self.roll_spin = QDoubleSpinBox()
+        self.roll_spin = DecimalSpinBox()
         self.roll_spin.setRange(-180, 180)
         self.roll_spin.setSuffix("°")
         self.roll_spin.setSingleStep(5)
@@ -2188,7 +2189,7 @@ class OrientationPanel(QWidget):
         _add_axis_row(2, QCoreApplication.translate("OrientationDialog", "Roll:"), self.roll_spin, self.roll_90_btn)
 
         # Z-height (no rotate button — column 2 stays empty for that row)
-        self.z_spin = QDoubleSpinBox()
+        self.z_spin = DecimalSpinBox()
         self.z_spin.setRange(0, 50)
         self.z_spin.setSuffix(" m")
         self.z_spin.setSingleStep(0.1)

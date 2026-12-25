@@ -201,6 +201,8 @@ def modals(monkeypatch):
     from PyQt6.QtWidgets import (QDialog, QFileDialog, QInputDialog, QMenu,
                                  QMessageBox)
 
+    from gui.widgets import decimal_spin_box
+
     guard = ModalGuard()
 
     monkeypatch.setattr(QDialog, "exec", lambda self: guard.dialogs._exec(self))
@@ -212,7 +214,8 @@ def modals(monkeypatch):
         return staticmethod(helper)
 
     monkeypatch.setattr(QInputDialog, "getText", _input("getText", ""))
-    monkeypatch.setattr(QInputDialog, "getDouble", _input("getDouble", 0.0))
+    monkeypatch.setattr(decimal_spin_box, "get_double",
+                        _input("get_double", 0.0))
     monkeypatch.setattr(QInputDialog, "getInt", _input("getInt", 0))
     monkeypatch.setattr(QInputDialog, "getItem", _input("getItem", ""))
 

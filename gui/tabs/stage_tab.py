@@ -58,6 +58,7 @@ from gui.ui_metrics import (
 from gui.StageView import StageView
 from gui.stage_items import FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
+from gui.widgets.decimal_spin_box import DecimalSpinBox
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from gui.widgets.metre_spin_box import MetreSpinBox
 
@@ -2545,7 +2546,7 @@ class StageTab(BaseTab):
         layout.addRow(QCoreApplication.translate(
             "StageTab", "Name:"), name_edit)
 
-        z_spin = QtWidgets.QDoubleSpinBox()
+        z_spin = DecimalSpinBox()
         z_spin.setRange(0.0, 100.0)
         z_spin.setSingleStep(0.5)
         z_spin.setValue(z_height)

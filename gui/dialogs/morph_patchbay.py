@@ -57,6 +57,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt, pyqtSignal, QCoreApplication, QT_TRANSLATE_NOOP
 
 from gui.theme_style import active_tokens, bind_style
+from gui.widgets import decimal_spin_box
 from gui.widgets.flow_layout import FlowLayout
 from utils.morph.checker import check, group_capabilities
 from utils.morph.compile import SUBLANE_ATTRS
@@ -1499,7 +1500,7 @@ class MorphPatchbay(QtWidgets.QWidget):
         menu.exec(chip.mapToGlobal(pos))
 
     def _ask_phase_offset(self, edge: MorphEdge) -> None:
-        amount, ok = QtWidgets.QInputDialog.getDouble(
+        amount, ok = decimal_spin_box.get_double(
             self, QCoreApplication.translate(
                 "MorphPatchbay", "Phase offset"), QCoreApplication.translate(
                 "MorphPatchbay", "Fraction of a cycle (0..1):"),
@@ -1508,7 +1509,7 @@ class MorphPatchbay(QtWidgets.QWidget):
             self.set_transform(edge.edge_id, "phase_offset", amount=amount)
 
     def _ask_intensity_scale(self, edge: MorphEdge) -> None:
-        factor, ok = QtWidgets.QInputDialog.getDouble(
+        factor, ok = decimal_spin_box.get_double(
             self, QCoreApplication.translate(
                 "MorphPatchbay", "Intensity scale"), QCoreApplication.translate(
                     "MorphPatchbay", "Factor:"), 0.8, 0.0, 4.0, 2)

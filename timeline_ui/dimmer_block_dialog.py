@@ -2,7 +2,7 @@
 # Dialog for editing dimmer sublane block parameters
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
-                             QGroupBox, QSlider, QDoubleSpinBox, QSpinBox,
+                             QGroupBox, QSlider, QSpinBox,
                              QLabel, QDialogButtonBox, QCheckBox, QComboBox,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
@@ -11,6 +11,7 @@ from config.models import DimmerBlock
 from effects.spread import TRAVELLING
 from utils import sublane_edit
 from gui.dialog_buttons import dialog_buttons
+from gui.widgets.decimal_spin_box import DecimalSpinBox
 from timeline_ui.dialog_values import link_slider, changed_fields
 
 
@@ -155,7 +156,7 @@ class DimmerBlockDialog(QDialog):
         effect_layout.addRow(self.phase_offset_label, self.phase_offset_check)
 
         # Build fraction (cascade)
-        self.build_fraction_spin = QDoubleSpinBox()
+        self.build_fraction_spin = DecimalSpinBox()
         self.build_fraction_spin.setRange(0.1, 0.95)
         self.build_fraction_spin.setSingleStep(0.05)
         self.build_fraction_spin.setValue(0.7)
@@ -217,7 +218,7 @@ class DimmerBlockDialog(QDialog):
         strobe_widget = QHBoxLayout()
         self.strobe_slider = QSlider(Qt.Orientation.Horizontal)
         self.strobe_slider.setRange(0, 200)  # 0-20 Hz in 0.1 increments
-        self.strobe_spinbox = QDoubleSpinBox()
+        self.strobe_spinbox = DecimalSpinBox()
         self.strobe_spinbox.setRange(0.0, 20.0)
         self.strobe_spinbox.setSingleStep(0.5)
         self.strobe_spinbox.setSuffix(" Hz")

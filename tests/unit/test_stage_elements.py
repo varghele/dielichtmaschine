@@ -167,14 +167,15 @@ class TestDeletedItemsLeaveTheScene:
                                        "Truss Length..."])
     def test_a_truss_changed_in_its_menu(self, crowded, monkeypatch, entry):
         from PyQt6.QtCore import QPoint
-        from PyQt6.QtWidgets import QInputDialog, QMenu
+        from PyQt6.QtWidgets import QMenu
+        from gui.widgets import decimal_spin_box
         view = crowded
         view.add_stage_element("truss-straight")
         item = view.stage_element_items[-1]
         item.set_size(12.0, 0.3)
         monkeypatch.setattr(QMenu, "exec", lambda menu, *a: next(
             action for action in menu.actions() if action.text() == entry))
-        monkeypatch.setattr(QInputDialog, "getDouble",
+        monkeypatch.setattr(decimal_spin_box, "get_double",
                             lambda *a, **k: (1.0, True))
         before = item.boundingRect()
 

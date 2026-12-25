@@ -27,7 +27,7 @@
 
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QWidget,
-    QDoubleSpinBox, QSpinBox, QLabel, QComboBox, QPushButton, QCheckBox,
+    QSpinBox, QLabel, QComboBox, QPushButton, QCheckBox,
     QColorDialog, QButtonGroup, QSizePolicy,
 )
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QThread, pyqtSignal
@@ -38,6 +38,7 @@ from autogen.color_generator import SongPalette, get_preset_names, get_preset_pa
 from gui.typography import DisplayLabel, MicroLabel, mono_font
 from gui.theme_style import active_tokens
 from gui.widgets.chip import Chip
+from gui.widgets.decimal_spin_box import DecimalSpinBox
 
 #: Width of the reference board's left configuration column.
 LEFT_COLUMN_WIDTH = 420
@@ -767,8 +768,8 @@ class AutogenDialog(QDialog):
         return grid_host
 
     @staticmethod
-    def _ratio_spin(minimum, maximum, value) -> QDoubleSpinBox:
-        spin = QDoubleSpinBox()
+    def _ratio_spin(minimum, maximum, value) -> DecimalSpinBox:
+        spin = DecimalSpinBox()
         spin.setRange(minimum, maximum)
         spin.setSingleStep(0.05)
         spin.setValue(value)

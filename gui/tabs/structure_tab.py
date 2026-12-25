@@ -65,7 +65,7 @@ import csv
 import zlib
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QWidget, QLabel,
                              QPushButton, QComboBox, QScrollArea, QFrame,
-                             QLineEdit, QSpinBox, QDoubleSpinBox, QColorDialog,
+                             QLineEdit, QSpinBox, QColorDialog,
                              QMessageBox, QInputDialog, QSlider,
                              QGridLayout, QButtonGroup,
                              QSizePolicy, QMenu, QFileDialog)
@@ -86,6 +86,7 @@ from gui.theme_style import active_tokens, bind_style, ink_on, unbind_style
 from gui.typography import DisplayLabel, MicroLabel, display_font, mono_font
 from gui.ui_metrics import ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT
 from gui.widgets.chip import Chip
+from gui.widgets.decimal_spin_box import DecimalSpinBox
 from timeline.song_structure import SongStructure
 from utils import user_warnings
 from utils.audio_bundle import (bundle_audio_file, bundled_audio_of,
@@ -1938,7 +1939,7 @@ class StructureTab(BaseTab):
                        0, 0)
         grid.addWidget(MicroLabel(QCoreApplication.translate("StructureTab", "Time sig"), point_size=8,
                                   tracking_em=0.1), 0, 1)
-        self.bpm_spin = QDoubleSpinBox()
+        self.bpm_spin = DecimalSpinBox()
         self.bpm_spin.setRange(1.0, 999.0)
         self.bpm_spin.setDecimals(1)
         self.bpm_spin.setSingleStep(1.0)  # Scroll/arrow increment by 1 BPM

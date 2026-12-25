@@ -2,13 +2,14 @@
 # Dialog for editing special sublane block parameters (gobo, beam, prism)
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
-                             QGroupBox, QSlider, QDoubleSpinBox, QSpinBox,
+                             QGroupBox, QSlider, QSpinBox,
                              QLabel, QDialogButtonBox, QCheckBox, QComboBox,
                              QScrollArea, QWidget, QFrame)
 from PyQt6.QtCore import QCoreApplication, Qt
 from config.models import SpecialBlock
 from utils import sublane_edit
 from gui.dialog_buttons import dialog_buttons
+from gui.widgets.decimal_spin_box import DecimalSpinBox
 from timeline_ui.dialog_values import link_slider, changed_fields
 
 
@@ -74,7 +75,7 @@ class SpecialBlockDialog(QDialog):
         rotation_row = QHBoxLayout()
         self.gobo_rotation_slider = QSlider(Qt.Orientation.Horizontal)
         self.gobo_rotation_slider.setRange(-255, 255)  # Negative = CCW, Positive = CW
-        self.gobo_rotation_spinbox = QDoubleSpinBox()
+        self.gobo_rotation_spinbox = DecimalSpinBox()
         self.gobo_rotation_spinbox.setRange(-255, 255)
         self.gobo_rotation_spinbox.setDecimals(1)
         link_slider(self.gobo_rotation_slider, self.gobo_rotation_spinbox)
@@ -148,7 +149,7 @@ class SpecialBlockDialog(QDialog):
         prism_rotation_row = QHBoxLayout()
         self.prism_rotation_slider = QSlider(Qt.Orientation.Horizontal)
         self.prism_rotation_slider.setRange(-255, 255)
-        self.prism_rotation_spinbox = QDoubleSpinBox()
+        self.prism_rotation_spinbox = DecimalSpinBox()
         self.prism_rotation_spinbox.setRange(-255, 255)
         self.prism_rotation_spinbox.setDecimals(1)
         link_slider(self.prism_rotation_slider, self.prism_rotation_spinbox)

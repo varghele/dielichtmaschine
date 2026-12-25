@@ -525,7 +525,7 @@ class TestStep3Stage:
                      if e.kind == "truss-straight")
         assert truss.width == 6.0, "truss length must come from the context menu"
         assert truss.depth == 0.3, "a straight truss keeps its catalog profile"
-        assert ("Truss Length", "getDouble") in inputs.asked
+        assert ("Truss Length", "get_double") in inputs.asked
 
     def test_truss_height_moves_its_layer_and_docked_fixtures(
             self, main_window, dialogs, inputs, menus):

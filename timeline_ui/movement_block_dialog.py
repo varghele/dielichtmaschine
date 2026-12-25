@@ -3,7 +3,7 @@
 
 import math
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
-                             QGroupBox, QSlider, QDoubleSpinBox, QSpinBox,
+                             QGroupBox, QSlider, QSpinBox,
                              QLabel, QDialogButtonBox, QCheckBox, QFrame,
                              QPushButton, QComboBox, QWidget, QScrollArea)
 from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
@@ -14,6 +14,7 @@ from utils import sublane_edit
 from timeline_ui.dialog_values import link_slider, changed_fields
 from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import active_tokens, token_color
+from gui.widgets.decimal_spin_box import DecimalSpinBox
 
 
 def generate_shape_points(effect_type: str, center_pan: float, center_tilt: float,
@@ -558,7 +559,7 @@ class MovementBlockDialog(QDialog):
         pan_row = QHBoxLayout()
         self.pan_slider = QSlider(Qt.Orientation.Horizontal)
         self.pan_slider.setRange(0, 255)
-        self.pan_spinbox = QDoubleSpinBox()
+        self.pan_spinbox = DecimalSpinBox()
         self.pan_spinbox.setRange(0, 255)
         # Two decimals: a movement writes its pan/tilt at 16 bits where
         # the mode has fine channels, so the fraction reaches the head
@@ -572,7 +573,7 @@ class MovementBlockDialog(QDialog):
         tilt_row = QHBoxLayout()
         self.tilt_slider = QSlider(Qt.Orientation.Horizontal)
         self.tilt_slider.setRange(0, 255)
-        self.tilt_spinbox = QDoubleSpinBox()
+        self.tilt_spinbox = DecimalSpinBox()
         self.tilt_spinbox.setRange(0, 255)
         self.tilt_spinbox.setDecimals(2)
         tilt_row.addWidget(self.tilt_slider, 1)
@@ -602,12 +603,12 @@ class MovementBlockDialog(QDialog):
         # Pan bounds
         pan_bounds_row = QHBoxLayout()
         pan_bounds_row.addWidget(QLabel(QCoreApplication.translate("MovementBlockDialog", "Min:")))
-        self.pan_min_spinbox = QDoubleSpinBox()
+        self.pan_min_spinbox = DecimalSpinBox()
         self.pan_min_spinbox.setRange(0, 255)
         self.pan_min_spinbox.setDecimals(1)
         pan_bounds_row.addWidget(self.pan_min_spinbox)
         pan_bounds_row.addWidget(QLabel(QCoreApplication.translate("MovementBlockDialog", "Max:")))
-        self.pan_max_spinbox = QDoubleSpinBox()
+        self.pan_max_spinbox = DecimalSpinBox()
         self.pan_max_spinbox.setRange(0, 255)
         self.pan_max_spinbox.setDecimals(1)
         pan_bounds_row.addWidget(self.pan_max_spinbox)
@@ -616,12 +617,12 @@ class MovementBlockDialog(QDialog):
         # Tilt bounds
         tilt_bounds_row = QHBoxLayout()
         tilt_bounds_row.addWidget(QLabel(QCoreApplication.translate("MovementBlockDialog", "Min:")))
-        self.tilt_min_spinbox = QDoubleSpinBox()
+        self.tilt_min_spinbox = DecimalSpinBox()
         self.tilt_min_spinbox.setRange(0, 255)
         self.tilt_min_spinbox.setDecimals(1)
         tilt_bounds_row.addWidget(self.tilt_min_spinbox)
         tilt_bounds_row.addWidget(QLabel(QCoreApplication.translate("MovementBlockDialog", "Max:")))
-        self.tilt_max_spinbox = QDoubleSpinBox()
+        self.tilt_max_spinbox = DecimalSpinBox()
         self.tilt_max_spinbox.setRange(0, 255)
         self.tilt_max_spinbox.setDecimals(1)
         tilt_bounds_row.addWidget(self.tilt_max_spinbox)
@@ -647,7 +648,7 @@ class MovementBlockDialog(QDialog):
         pan_amp_row = QHBoxLayout()
         self.pan_amplitude_slider = QSlider(Qt.Orientation.Horizontal)
         self.pan_amplitude_slider.setRange(0, 1275)  # 0-127.5 * 10
-        self.pan_amplitude_spinbox = QDoubleSpinBox()
+        self.pan_amplitude_spinbox = DecimalSpinBox()
         self.pan_amplitude_spinbox.setRange(0, 127.5)
         self.pan_amplitude_spinbox.setDecimals(1)
         pan_amp_row.addWidget(self.pan_amplitude_slider, 1)
@@ -658,7 +659,7 @@ class MovementBlockDialog(QDialog):
         tilt_amp_row = QHBoxLayout()
         self.tilt_amplitude_slider = QSlider(Qt.Orientation.Horizontal)
         self.tilt_amplitude_slider.setRange(0, 1275)  # 0-127.5 * 10
-        self.tilt_amplitude_spinbox = QDoubleSpinBox()
+        self.tilt_amplitude_spinbox = DecimalSpinBox()
         self.tilt_amplitude_spinbox.setRange(0, 127.5)
         self.tilt_amplitude_spinbox.setDecimals(1)
         tilt_amp_row.addWidget(self.tilt_amplitude_slider, 1)
@@ -684,7 +685,7 @@ class MovementBlockDialog(QDialog):
         phase_row = QHBoxLayout()
         self.phase_slider = QSlider(Qt.Orientation.Horizontal)
         self.phase_slider.setRange(0, 360)
-        self.phase_spinbox = QDoubleSpinBox()
+        self.phase_spinbox = DecimalSpinBox()
         self.phase_spinbox.setRange(0, 360)
         self.phase_spinbox.setDecimals(1)
         self.phase_spinbox.setSuffix("°")

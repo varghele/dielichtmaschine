@@ -464,6 +464,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   fixtures it could not select.
 - **The 3D preview of the Stage tab opens at a useful height**, not as a thin
   strip.
+- **Decimal numbers can be typed with a point on a German system.** Only a
+  comma worked: a tempo of 120.5 became 120, a fade of 1.5 seconds
+  became 15. Now both work in every number field and dialog.
 - **Stage width and depth take half metres**, with a point or a comma: 8.5
   became 85, and a saved 10.5 was shown as 10. The panel says how many
   fixtures stand outside the stage.

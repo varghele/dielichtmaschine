@@ -95,30 +95,30 @@ class TestTrussLength:
 
     def test_straight_truss_prompts_for_length_only(self, view):
         """Depth is the truss profile; only length is asked for."""
-        from PyQt6.QtWidgets import QInputDialog
+        from gui.widgets import decimal_spin_box
         view.add_stage_element("truss-straight")
         item = view.stage_element_items[0]
-        with patch.object(QInputDialog, "getDouble",
+        with patch.object(decimal_spin_box, "get_double",
                           return_value=(9.0, True)) as prompt:
             assert item._edit_size() is True
         assert prompt.call_count == 1          # length only
         assert item.element.width == 9.0
 
     def test_non_truss_prompts_for_width_and_depth(self, view):
-        from PyQt6.QtWidgets import QInputDialog
+        from gui.widgets import decimal_spin_box
         view.add_stage_element("drum-riser")
         item = view.stage_element_items[0]
-        with patch.object(QInputDialog, "getDouble",
+        with patch.object(decimal_spin_box, "get_double",
                           side_effect=[(3.0, True), (2.5, True)]) as prompt:
             assert item._edit_size() is True
         assert prompt.call_count == 2
         assert (item.element.width, item.element.depth) == (3.0, 2.5)
 
     def test_cancelling_leaves_the_size_alone(self, view):
-        from PyQt6.QtWidgets import QInputDialog
+        from gui.widgets import decimal_spin_box
         view.add_stage_element("truss-straight")
         item = view.stage_element_items[0]
-        with patch.object(QInputDialog, "getDouble", return_value=(0.0, False)):
+        with patch.object(decimal_spin_box, "get_double", return_value=(0.0, False)):
             assert item._edit_size() is False
         assert item.element.width == 3.0
 

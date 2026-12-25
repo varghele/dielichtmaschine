@@ -7,6 +7,7 @@ from math import atan2, cos, degrees, radians, sin
 from utils.fixture_capabilities import chassis_from_legacy_type
 from utils.orientation import PLAN_VERTICAL, plan_axes, plan_symbol_angle
 from gui.theme_style import active_tokens
+from gui.widgets import decimal_spin_box
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
     ACCENT_PIXELS,
@@ -777,7 +778,6 @@ class StageElementItem(_Draggable, QGraphicsItem):
         """Prompt for the footprint. Straight trusses ask only for length
         (their depth is the truss profile); everything else asks for both.
         Returns False when the user cancels."""
-        from PyQt6.QtWidgets import QInputDialog
         from utils.stage_element_catalog import is_truss
 
         straight = self.element.kind == "truss-straight"
@@ -789,14 +789,14 @@ class StageElementItem(_Draggable, QGraphicsItem):
             prompt = QCoreApplication.translate("StageItems", "Length (m):")
         else:
             prompt = QCoreApplication.translate("StageItems", "Width (m):")
-        length, ok = QInputDialog.getDouble(
+        length, ok = decimal_spin_box.get_double(
             None, title, prompt,
             self.element.width, 0.1, 100.0, 2)
         if not ok:
             return False
         depth = self.element.depth
         if not straight:
-            depth, ok = QInputDialog.getDouble(
+            depth, ok = decimal_spin_box.get_double(
                 None,
                 QCoreApplication.translate("StageItems", "Element Size"),
                 QCoreApplication.translate("StageItems", "Depth (m):"),
@@ -845,7 +845,7 @@ class StageElementItem(_Draggable, QGraphicsItem):
                 event.accept()
                 return
         elif height_action is not None and chosen is height_action:
-            value, ok = QInputDialog.getDouble(
+            value, ok = decimal_spin_box.get_double(
                 None, QCoreApplication.translate("StageItems", "Truss Height"),
                 QCoreApplication.translate(
                     "StageItems",

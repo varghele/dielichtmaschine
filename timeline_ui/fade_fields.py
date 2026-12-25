@@ -12,11 +12,12 @@ dialogs for a spin box the user left alone.
 
 from PyQt6.QtWidgets import QDoubleSpinBox
 
+from gui.widgets.decimal_spin_box import DecimalSpinBox
 from utils import sublane_edit
 
 
 class FadeFields:
-    """Two QDoubleSpinBoxes in seconds: ``fade_in`` and ``fade_out``."""
+    """Two DecimalSpinBoxes in seconds: ``fade_in`` and ``fade_out``."""
 
     def __init__(self, block):
         self.block = block
@@ -27,8 +28,8 @@ class FadeFields:
         self.fade_out.setObjectName("FadeOutSpin")
 
     @staticmethod
-    def _spin(duration: float) -> QDoubleSpinBox:
-        spin = QDoubleSpinBox()
+    def _spin(duration: float) -> DecimalSpinBox:
+        spin = DecimalSpinBox()
         spin.setDecimals(2)
         spin.setSingleStep(0.1)
         spin.setRange(0.0, duration)
