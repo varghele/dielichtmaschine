@@ -17,6 +17,7 @@ from typing import Optional, Tuple, Dict, Set, Callable
 
 from audio.realtime_spectral import LiveFeatureFrame
 from audio.spectral_analysis import SectionAnalysis
+from auto.submasters import SubmasterColour
 from autogen.matcher import select_rudiments_per_group, match_rudiments_to_section
 from autogen.spatial import (
     classify_fixture_groups, apply_vocal_rule, compute_richness_weights,
@@ -25,6 +26,7 @@ from autogen.spatial import (
 from rudiments.block_converter import rudiment_to_dimmer_block, rudiment_to_movement_block
 from config.models import ColourBlock, SpecialBlock, Configuration
 from effects.timing import MOVEMENT_CYCLES_PER_BAR, get_bpm, parse_speed
+from utils.artnet.dmx_manager import channel_map_of
 
 logger = logging.getLogger(__name__)
 
@@ -627,13 +629,15 @@ class AutoShowEngine:
             )
 
             # Create colour block
-            colour_block = ColourBlock(
+            colour = dict(
                 start_time=bar_start,
                 end_time=bar_end,
                 red=color[0],
                 green=color[1],
                 blue=color[2],
             )
+            colour_block = ColourBlock(**colour) if submaster >= 1.0 \
+                else SubmasterColour(**colour, submaster=submaster)
 
             # Get fixtures for this group
             group = self.config.groups.get(group_name)
@@ -646,9 +650,12 @@ class AutoShowEngine:
             self._dmx_manager.block_started(
                 lane_key, group.fixtures, dimmer_block, 'dimmer', bar_start,
             )
-            self._dmx_manager.block_started(
-                lane_key, group.fixtures, colour_block, 'colour', bar_start,
-            )
+            coloured = group.fixtures if submaster > 0.0 \
+                else self._with_dimmer(group.fixtures)
+            if coloured:
+                self._dmx_manager.block_started(
+                    lane_key, coloured, colour_block, 'colour', bar_start,
+                )
             self._active_lanes.add(lane_key)
 
             # Special blocks (gobo/prism)
@@ -663,6 +670,13 @@ class AutoShowEngine:
                 self._dmx_manager.block_started(
                     lane_key, group.fixtures, special_block, 'special', bar_start,
                 )
+
+    def _with_dimmer(self, fixtures) -> list:
+        """The lamps that can keep their colour in a muted group. On the
+        others the colour channels are the light."""
+        maps = getattr(self._dmx_manager, "fixture_maps", {})
+        found = [(f, channel_map_of(maps, f)) for f in fixtures]
+        return [f for f, lamp in found if lamp and lamp.dimmer_channels]
 
     # ── Movement: one shape for all moving heads, on its own clock ──
 
@@ -796,7 +810,9 @@ class AutoShowEngine:
             return
 
         for lane_key in list(self._active_lanes):
-            for block_type in ('dimmer', 'colour', 'special'):
+            # The dimmer last: FILL NOW comes from the UI thread, and a colour
+            # without it is full light on lamps without a dimmer channel.
+            for block_type in ('special', 'colour', 'dimmer'):
                 try:
                     self._dmx_manager.block_ended(lane_key, block_type)
                 except Exception:
