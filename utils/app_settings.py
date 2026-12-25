@@ -7,6 +7,8 @@ constructions are forbidden; the pre-rebrand store is reachable only via
 the one-shot :func:`migrate_legacy_settings`.
 """
 
+import threading
+
 from PyQt6.QtCore import QSettings
 
 from utils.app_identity import (
@@ -23,8 +25,14 @@ _settings_format = QSettings.Format.NativeFormat
 _MIGRATION_FLAG = "internal/migrated_from_qlcshowcreator"
 
 
+# Qt prepares something when the first QSettings is made and does not guard it:
+# several threads at once (the MCP server loading projects) crashed there.
+_making = threading.Lock()
+
+
 def _make(org: str, app: str) -> QSettings:
-    return QSettings(_settings_format, QSettings.Scope.UserScope, org, app)
+    with _making:
+        return QSettings(_settings_format, QSettings.Scope.UserScope, org, app)
 
 
 def app_settings() -> QSettings:
