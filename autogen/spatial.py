@@ -363,8 +363,7 @@ def ensure_default_spots(config: Configuration) -> List[str]:
     Creates center spots for sweep planes:
     - "Crowd": middle of the front edge, moving heads sweep across with amplitude
     - "Stage": middle of the stage, for atmospheric sweeps
-    Spots live in the centred stage frame (Y 0 = middle, negative = audience),
-    not in the 0..D depth of compute_stage_planes below.
+    Spots live in the centred stage frame (Y 0 = middle, negative = audience).
     User-defined spots are preserved and take priority.
     """
     if config.spots:
@@ -389,7 +388,7 @@ def compute_stage_planes(config: Configuration) -> List[StagePlane]:
 
     Stage coordinate system:
     - X: left-right (centered at 0), range [-W/2, W/2]
-    - Y: depth (0 = front/audience, D = back of stage)
+    - Y: depth (centered at 0), range [-D/2, D/2], negative = audience
     - Z: height (0 = floor, max_Z = highest fixture)
 
     Returns planes with inward-facing normals and tangent axes for
@@ -411,10 +410,10 @@ def compute_stage_planes(config: Configuration) -> List[StagePlane]:
     hz = max_z / 2.0  # half height
 
     return [
-        StagePlane("Floor",   (0.0, hd, 0.0),     (0, 0, 1),   (1, 0, 0), (0, 1, 0)),
-        StagePlane("Ceiling", (0.0, hd, max_z),    (0, 0, -1),  (1, 0, 0), (0, 1, 0)),
-        StagePlane("Front",   (0.0, 0.0, hz),      (0, 1, 0),   (1, 0, 0), (0, 0, 1)),
-        StagePlane("Back",    (0.0, d, hz),         (0, -1, 0),  (1, 0, 0), (0, 0, 1)),
-        StagePlane("Left",    (-hw, hd, hz),        (1, 0, 0),   (0, 1, 0), (0, 0, 1)),
-        StagePlane("Right",   (hw, hd, hz),         (-1, 0, 0),  (0, 1, 0), (0, 0, 1)),
+        StagePlane("Floor",   (0.0, 0.0, 0.0),     (0, 0, 1),   (1, 0, 0), (0, 1, 0)),
+        StagePlane("Ceiling", (0.0, 0.0, max_z),    (0, 0, -1),  (1, 0, 0), (0, 1, 0)),
+        StagePlane("Front",   (0.0, -hd, hz),      (0, 1, 0),   (1, 0, 0), (0, 0, 1)),
+        StagePlane("Back",    (0.0, hd, hz),         (0, -1, 0),  (1, 0, 0), (0, 0, 1)),
+        StagePlane("Left",    (-hw, 0.0, hz),        (1, 0, 0),   (0, 1, 0), (0, 0, 1)),
+        StagePlane("Right",   (hw, 0.0, hz),         (-1, 0, 0),  (0, 1, 0), (0, 0, 1)),
     ]

@@ -18,11 +18,9 @@ KEPT as authored fallback - resolution priority (plane > spot > point >
 manual) means the new point simply wins.
 
 Geometry: the beam is intersected with the stage bounding volume from
-autogen.spatial.compute_stage_planes. CAREFUL - those planes live in
-spatial.py's own 0..D depth convention (CLAUDE.md coordinate-frames
-note); everything here converts them once into the centred stage frame
-that fixtures, spots and target_point use (X centred, Y centred with
-the audience negative, Z up). A beam that leaves the volume through the
+autogen.spatial.compute_stage_planes, in the centred stage frame that
+fixtures, spots and target_point use (X centred, Y centred with the
+audience negative, Z up). A beam that leaves the volume through the
 Ceiling face never hit a surface (pointing at the sky) and is reported
 as skipped; a fixture parked outside the stage footprint still lands on
 the venue floor when its beam points down (infinite z=0 plane).
@@ -84,14 +82,13 @@ def beam_direction(yaw: float, pitch: float, roll: float,
 
 def stage_bounds(config) -> Tuple[float, float, float, float, float, float]:
     """(xmin, xmax, ymin, ymax, zmin, zmax) of the stage bounding volume
-    in the CENTRED stage frame, derived from compute_stage_planes (which
-    itself uses a 0..D depth convention - converted here, once)."""
+    in the CENTRED stage frame, derived from compute_stage_planes."""
     from autogen.spatial import compute_stage_planes
     planes = {p.name: p for p in compute_stage_planes(config)}
     half_w = float(planes["Right"].point[0])
-    depth = float(planes["Back"].point[1])       # 0..D convention
+    half_d = float(planes["Back"].point[1])
     max_z = float(planes["Ceiling"].point[2])
-    return (-half_w, half_w, -depth / 2.0, depth / 2.0, 0.0, max_z)
+    return (-half_w, half_w, -half_d, half_d, 0.0, max_z)
 
 
 def trace_beam(origin, direction, bounds):

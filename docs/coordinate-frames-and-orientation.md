@@ -40,8 +40,9 @@ bug in this document.
   front of a lamp is local `+Z`, the length of a bar local `+X`.
 
 This is what `Fixture.x/y/z`, `Spot`, `StageElement` and
-`utils/position_presets.py` all speak. Note that `autogen/spatial.py`
-uses its own 0..D depth convention internally. Do not mix them.
+`utils/position_presets.py` all speak, and since 2026-12-25 the stage planes
+of `autogen/spatial.py` too. They used to be in a 0..D depth of their own that
+the aiming never converted, so "Back" lay half a stage behind the stage.
 
 **Scene frame** (what every renderer's model matrix builds in, Y-up):
 

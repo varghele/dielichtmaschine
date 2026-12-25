@@ -14,8 +14,7 @@ geometry (shipped), realized on the wire by the output arbiter and the
 Live busk layer. Same in-memory honesty as the whole Live surface.
 
 COORDINATE FRAME: config/stage space - X centered left-right, Y depth
-centered with NEGATIVE = front/audience, Z height, meters. Do NOT mix
-in autogen/spatial.py's 0..D depth convention (CLAUDE.md gotcha).
+centered with NEGATIVE = front/audience, Z height, meters.
 
 Position ids are namespaced so LiveState can prune by origin:
 
