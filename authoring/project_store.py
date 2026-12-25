@@ -1,0 +1,244 @@
+"""Project files, read and written without losing anything.
+
+A write names the revision it is based on. It takes the lock of the
+project, compares the revision, applies the change to the project it
+loads, writes the result beside, loads that again, and only when it holds
+what it should does it take the place of the file, in one step. The bytes
+from before go into the history (authoring/versions.py). Whatever goes
+wrong on the way, file and history are as they were.
+"""
+
+import logging
+import os
+import tempfile
+from dataclasses import dataclass
+from typing import Callable, List, NamedTuple, Optional
+
+from authoring.difference import same
+from authoring.errors import AuthoringError
+from authoring.known_keys import refuse_unknown
+from authoring.versions import Version, Versions, revision_of
+from config.models import Configuration, atomic_write
+from utils.project_file import windows_with
+
+logger = logging.getLogger(__name__)
+
+#: A revision may be shortened to this many characters.
+SHORTEST_REVISION = 12
+
+
+class Opened(NamedTuple):
+    config: Configuration
+    revision: str
+
+
+@dataclass
+class Written:
+    config: Configuration       # as it was loaded again
+    revision: str               # of the project file now
+    written: bool               # False: a dry run, or nothing to change
+    version: Optional[int] = None       # number of the state before
+
+
+class ProjectStore:
+    """``folder``: where histories are kept, the user data folder when left
+    out. ``markers``: where the windows of the app say what they have open.
+    Safe to use from several threads and processes."""
+
+    def __init__(self, folder: Optional[str] = None,
+                 markers: Optional[str] = None):
+        self._folder = folder
+        self._markers = markers
+
+    # -- reading ----------------------------------------------------------
+
+    def revision(self, path: str) -> str:
+        return revision_of(_read(path))
+
+    def load(self, path: str) -> Opened:
+        """The project and the revision it was read at."""
+        for _attempt in range(5):
+            revision = self.revision(path)
+            config = _load(path)
+            if self.revision(path) == revision:
+                return Opened(config, revision)
+        raise AuthoringError("busy", "The file keeps changing while it is "
+                             "read. Try again in a moment")
+
+    def open_windows(self, path: str) -> List:
+        """Windows of the app that have the project open."""
+        return windows_with(path, self._markers)
+
+    def history(self, path: str) -> List[Version]:
+        """The earlier versions, newest first."""
+        return self._versions(path).list(self.revision(path))
+
+    def load_version(self, path: str, number: int) -> Configuration:
+        """An earlier version, to look at."""
+        data = self._versions(path).read(number, self.revision(path))
+        return _load_bytes(data, path)
+
+    # -- writing ----------------------------------------------------------
+
+    def edit(self, path: str, revision: str, description: str,
+             change: Callable[[Configuration], bool],
+             dry_run: bool = False) -> Written:
+        """Apply ``change`` to the project and write it. It gets the loaded
+        project, changes it, and returns False when there was nothing to
+        do. What it raises stops the edit and nothing is written."""
+        versions = self._versions(path)
+        with versions.lock():
+            before = self._begin(path, revision, versions, dry_run)
+            refuse_unknown(before)
+            config = _load(path)
+            if not change(config):
+                return Written(config, revision_of(before), False)
+            after = _bytes_of(config)
+            loaded = _load_bytes(after, path)
+            _refuse_other_content(config, loaded)
+            if dry_run or after == before:
+                return Written(loaded, revision_of(before), False)
+            number = self._publish(path, versions, before, after,
+                                   description)
+            return Written(loaded, revision_of(after), True, number)
+
+    def restore(self, path: str, revision: str, number: int) -> Written:
+        """Bring back an earlier version, byte by byte, as a new one."""
+        versions = self._versions(path)
+        with versions.lock():
+            before = self._begin(path, revision, versions, False)
+            after = versions.read(number, revision_of(before))
+            loaded = _load_bytes(after, path)
+            _refuse_locked_songs(before, loaded, path)
+            if after == before:
+                return Written(loaded, revision_of(before), False)
+            kept = self._publish(path, versions, before, after,
+                                 f"restore version {number}")
+            return Written(loaded, revision_of(after), True, kept)
+
+    def _versions(self, path: str) -> Versions:
+        return Versions(path, self._folder)
+
+    def _begin(self, path, revision, versions, dry_run) -> bytes:
+        """The bytes of the project, when it may be written."""
+        data = _read(path)
+        now = revision_of(data)
+        versions.settle(now)
+        if not isinstance(revision, str) \
+                or len(revision) < SHORTEST_REVISION \
+                or not now.startswith(revision):
+            raise AuthoringError(
+                "old_revision", f"The project has changed since the "
+                f"revision '{revision}'. Handles may mean other blocks "
+                f"now. Read the song again, then edit with the revision "
+                f"{now[:SHORTEST_REVISION]}")
+        if not dry_run:
+            self._refuse_unsaved(path)
+        return data
+
+    def _refuse_unsaved(self, path: str) -> None:
+        if any(window.unsaved for window in self.open_windows(path)):
+            raise AuthoringError(
+                "unsaved_in_app", "The project is open in Die Lichtmaschine "
+                "with unsaved changes. Ask the user to save or discard "
+                "them, then read the project again")
+
+    def _publish(self, path, versions, before, after, description) -> int:
+        """Keep ``before``, then write ``after``."""
+        if not os.access(path, os.W_OK):
+            raise AuthoringError("read_only", "The project file is write "
+                                 "protected")
+        try:
+            version = versions.begin(before, revision_of(after), description)
+            # The app does not take the lock: a last look.
+            self._refuse_unsaved(path)
+            if _read(path) != before:
+                raise AuthoringError(
+                    "old_revision", "Another program wrote the project "
+                    "just now. Read it again")
+            atomic_write(path, lambda file: file.write(after), binary=True)
+        except BaseException as error:
+            self._settle(path, versions)
+            if isinstance(error, OSError):
+                raise AuthoringError(
+                    "cannot_write", f"The project could not be written "
+                    f"({error.strerror or error}). It is as it was"
+                    ) from error
+            raise
+        self._settle(path, versions)
+        return version.number
+
+    def _settle(self, path: str, versions: Versions) -> None:
+        """The project is written or not, whatever this does: the next
+        writer settles what is left."""
+        try:
+            versions.settle(self.revision(path))
+        except (OSError, AuthoringError):
+            logger.warning("The history is not settled", exc_info=True)
+
+
+def _read(path: str) -> bytes:
+    try:
+        with open(path, "rb") as file:
+            return file.read()
+    except OSError as error:
+        raise AuthoringError(
+            "no_project", f"Cannot read '{os.path.basename(path)}': "
+            f"{error.strerror or error}") from error
+
+
+def _load(path: str) -> Configuration:
+    try:
+        return Configuration.load(path)
+    except Exception as error:
+        # Damaged files fail in any way there is.
+        logger.info("Cannot load %s", path, exc_info=True)
+        raise AuthoringError(
+            "unreadable_project", f"'{os.path.basename(path)}' is no "
+            f"project, or it is damaged ({type(error).__name__})"
+            ) from error
+
+
+def _bytes_of(config: Configuration) -> bytes:
+    """What Configuration.save writes."""
+    with tempfile.TemporaryDirectory(prefix="lichtmaschine-") as folder:
+        beside = os.path.join(folder, "project")
+        config.write_copy(beside)
+        return _read(beside)
+
+
+def _load_bytes(data: bytes, path: str) -> Configuration:
+    """The project with these bytes, as if it were the file ``path``."""
+    with tempfile.TemporaryDirectory(prefix="lichtmaschine-") as folder:
+        beside = os.path.join(folder, os.path.basename(path))
+        with open(beside, "wb") as file:
+            file.write(data)
+        config = _load(beside)
+    # Loading names the folder of the file where the project names one that
+    # is not there.
+    if config.shows_directory == os.path.abspath(folder):
+        config.shows_directory = os.path.dirname(os.path.abspath(path))
+    config._loaded_from = os.path.abspath(path)
+    return config
+
+
+def _refuse_other_content(wanted, loaded) -> None:
+    """Success is only reported for what a load brings back."""
+    if not same(wanted.songs, loaded.songs):
+        raise AuthoringError(
+            "not_kept", "The project would not come back from the file as "
+            "it was edited. Nothing was written. This is a fault of the "
+            "program, please report it")
+
+
+def _refuse_locked_songs(before: bytes, restored, path: str) -> None:
+    try:
+        now = _load_bytes(before, path)
+    except AuthoringError:
+        return                  # damaged: the best reason to restore
+    for name, song in now.songs.items():
+        if song.locked and not same(song, restored.songs.get(name)):
+            raise AuthoringError(
+                "song_locked", f"The song '{name}' is locked and this "
+                f"version has it differently. The user can unlock it in "
+                f"the app")
