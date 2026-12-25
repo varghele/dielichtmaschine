@@ -428,7 +428,8 @@ def _lane_matrix(config, fixtures) -> Optional[MatrixGrid]:
     matrix group all its fixtures are in."""
     if config is None or not fixtures:
         return None
-    found = [group for name, group in config.groups.items()
+    # A copy: the output asks while the window adds and removes groups.
+    found = [group for name, group in tuple(config.groups.items())
              if group.matrix is not None
              and all(name in f.groups for f in fixtures)]
     return min(found, key=lambda g: len(g.fixtures)).matrix if found else None

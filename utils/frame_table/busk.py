@@ -124,7 +124,7 @@ class Busk:
                  if look and look[2] is not None]
         shown = (state.colours, state.colour_fx, state.looks, state.flash,
                  state.positions, shapes, patterns, scene, saved,
-                 [*map(id, config.groups.values())], self.rig.version,
+                 [*map(id, tuple(config.groups.values()))], self.rig.version,
                  self._stage_of(config)
                  if state.positions or scene and scene[2] else None)
         if shown == self._shown:
