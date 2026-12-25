@@ -70,6 +70,12 @@ def _duplicate():
     return DuplicateDialog([SimpleNamespace(fixture_name="PAR 1")], 1.0)
 
 
+def _element_size():
+    from config.models import StageElement
+    from gui.dialogs.element_size_dialog import ElementSizeDialog
+    return ElementSizeDialog(StageElement("truss-corner"))
+
+
 def _matrix_grid():
     from gui.dialogs.matrix_grid_dialog import MatrixGridDialog
     config = _config()
@@ -79,7 +85,7 @@ def _matrix_grid():
 CASES = [(_render, "Render"), (_warnings, "Close"), (_diagnostics, "Close"),
          (_preflight, "Close"), (_autogen, "GENERATE"), (_crash, "Close"),
          (_orientation, "Apply"), (_matrix_grid, "OK"),
-         (_duplicate, "Duplicate")]
+         (_duplicate, "Duplicate"), (_element_size, "OK")]
 
 
 def _record_presses(dialog):

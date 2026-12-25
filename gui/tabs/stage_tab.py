@@ -46,9 +46,9 @@ from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication,
                           pyqtSignal)
 
 from utils.app_settings import app_settings
-from utils.stage_element_catalog import is_truss
+from utils.stage_element_catalog import goes_with, is_truss
 from config.models import (
-    Configuration, Spot, StageLayer, primary_group_name)
+    Configuration, Spot, StageLayer, primary_group, primary_group_name)
 from .base_tab import BaseTab
 from gui.dialog_buttons import dialog_buttons
 from gui.hidden_layers import hidden_layer_names, hidden_layers_note
@@ -2670,7 +2670,8 @@ class StageTab(BaseTab):
 
         Another height is for the fixtures put on it by hand and for the
         trusses that hang at the height of the layer, with their lamps. A
-        truss at another height keeps it.
+        truss at another height keeps it. Lamps on a tower keep theirs, but
+        come down to a lower top.
         """
         layer = self._selected_layer()
         if layer is None:
@@ -2690,7 +2691,8 @@ class StageTab(BaseTab):
             return
 
         with self.stage_view.rig_undo.step("edit", [layer]):
-            self._change_layer(layer, new_name, new_z)
+            said = self._change_layer(layer, new_name, new_z)
+        self.stage_view.say(said)
 
         self._refresh_layer_list()
         self._refresh_group_rows()
@@ -2698,24 +2700,36 @@ class StageTab(BaseTab):
         self._notify_tcp_update()
         self._broadcast_visualizer_refresh()
 
-    def _change_layer(self, layer, new_name, new_z):
+    def _change_layer(self, layer, new_name, new_z) -> str:
+        """Returns what to tell the user, "" for nothing."""
         if new_name != layer.name:
             self.stage_view.rename_layer(layer.name, new_name)
         if new_z != layer.z_height:
-            going = set()       # the trusses that go along
+            going = {}      # the trusses that go along, and which lamps
+            down = {}       # the lamps that come down on a tower
             for element in self.config.stage_elements:
                 if is_truss(element.kind) and element.layer == layer.name \
                         and element.z_height == layer.z_height:
+                    going[element.element_id] = (
+                        element, goes_with(element, new_z))
                     element.z_height = new_z
-                    going.add(element.element_id)
             for fixture in self.config.fixtures:
                 # In a project from before v1.6 a lamp can hang on a truss
                 # of another layer than its own.
-                if (fixture.docked_to in going if fixture.docked_to
-                        else fixture.layer == layer.name):
+                if fixture.docked_to:
+                    truss, goes = going.get(fixture.docked_to, (None, None))
+                    if truss is None or not goes(fixture.get_effective_z(
+                            primary_group(self.config, fixture))):
+                        continue
+                    down[truss.element_id] = down.get(truss.element_id, 0) + 1
+                if fixture.docked_to or fixture.layer == layer.name:
                     fixture.z = new_z
                     fixture.z_uses_group_default = False
             layer.z_height = new_z
+            return " · ".join(filter(None, (
+                self.stage_view.came_down(going[truss][0], count)
+                for truss, count in down.items())))
+        return ""
 
     def _remove_layer(self):
         """Delete a layer. What is on it loses the assignment but keeps
@@ -2952,7 +2966,9 @@ class StageTab(BaseTab):
                 fixture_item.roll = values['roll']
                 fixture_item.orientation_uses_group_default = False
             if height:
-                fixture_item.z_height = values['z_height']
+                height_m = self.stage_view.height_for(
+                    fixture_item, values['z_height'])
+                fixture_item.z_height = height_m
                 fixture_item.z_uses_group_default = False
             fixture_item.update()
 
@@ -2966,7 +2982,7 @@ class StageTab(BaseTab):
                         config_fixture.roll = values['roll']
                         config_fixture.orientation_uses_group_default = False
                     if height:
-                        config_fixture.z = values['z_height']
+                        config_fixture.z = height_m
                         config_fixture.z_uses_group_default = False
                     # Per-fixture DMX inversion (v1.5a): only written
                     # when the panel provided the keys, which it does

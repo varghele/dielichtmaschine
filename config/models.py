@@ -216,7 +216,8 @@ class StageElement:
     #   Placing a TRUSS makes a layer for it; docked fixtures join it.
     # Stable identity for docking references (Fixture.docked_to).
     element_id: str = ""
-    # Hang height in meters. Every truss has one, other kinds none.
+    # Hang height in meters, of a tower its top. Every truss has one, other
+    # kinds none.
     z_height: Optional[float] = None
 
     def __post_init__(self):

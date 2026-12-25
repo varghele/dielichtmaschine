@@ -180,3 +180,25 @@ def test_a_number_typed_after_a_click_on_the_mark(result):
     text, places = result["X after esc"]
     assert text == "-" and places == pytest.approx([4.125, 5.125], abs=0.006)
     assert result["X after enter"] == ["2.00", [2.0, 2.0]]
+
+
+def test_lamps_on_a_ring(result):
+    """On its metal, not in its middle; spread around it; the arrow goes
+    around to the side."""
+    assert result["ring"] == [
+        [-2.5, 2.35, 4.0, "Truss 1", True], [-2.5, 1.0, 0.5, "", False]]
+    assert [lamp[4] for lamp in result["ring spread"]] == [True, True]
+    for x, y, *_ in result["ring spread"]:
+        assert ((x + 2.5) ** 2 + (y - 1.0) ** 2) ** 0.5 == pytest.approx(
+            1.35, abs=0.02)
+    assert result["around the ring"][:2] == [-1.15, 1.0]
+
+
+def test_lamps_on_a_tower(result):
+    """Each keeps its height, until the tower is lower than that."""
+    assert result["tower"] == [
+        [3.0, 1.0, 0.5, "Truss 2", True], [3.25, 1.0, 3.0, "Truss 2", True]]
+    width, height, low, high, said = result["lower tower"]
+    assert (width, height) == (0.5, 2.0)
+    assert (low[2], high[2]) == (0.5, 2.0) and low[4] and high[4]
+    assert said == "1 fixture(s) on Truss 2 moved down to its top."

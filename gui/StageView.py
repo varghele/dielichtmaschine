@@ -5,14 +5,17 @@ from PyQt6.QtGui import QColor
 from gui import stage_arrange
 from gui.group_palette import NO_GROUP_COLOR
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
-from gui.stage_move import Move, docking_at, take
-from gui.stage_undo import MarkName, RigUndo
+from gui.stage_move import Move, docking_at, on_truss, place_on, take
+from gui.stage_undo import MarkName, RigUndo, name_of
 from gui.theme_style import hold_theme
 from gui.theme_tokens import PAINTED
 from config.models import Spot, primary_group, primary_group_name
 from utils.free_places import beside_last
 from utils.orientation import turn_orientation
-from utils.stage_element_catalog import CATALOG, is_truss, make_element
+from utils.stage_element_catalog import (
+    CATALOG, goes_with, height_on, height_set, is_tower, is_truss,
+    make_element)
+from utils.truss_shape import shape_of
 
 
 # Fallback colours used only when QSS hasn't supplied a value yet (e.g.
@@ -772,50 +775,64 @@ class StageView(QtWidgets.QGraphicsView):
             lamp.orientation_uses_group_default = False
             lamp.update()
 
-    def resize_stage_element(self, item, width_m, depth_m):
-        """Resize an element. Lamps that would hang beyond an end of the
-        shorter truss move to that end, and the app says how many. All
-        others stay where they are."""
+    def resize_stage_element(self, item, width_m, depth_m, height_m=None):
+        """Resize an element, and give a tower another height. Lamps that
+        would hang beyond an end of the shorter truss move to that end, and
+        the app says how many. On a ring they go along with it. All others
+        stay where they are (TrussShape.place_after)."""
         with self.rig_undo.step("resize", [item.element]):
-            self._resize_with_lamps(item, width_m, depth_m)
+            said = [self._resize_with_lamps(item, width_m, depth_m)]
             self.save_positions_to_config()
+            if height_m is not None and height_m != item.element.z_height:
+                said.append(self._raise_truss(item.element, height_m))
+        self.say(*said)
 
-    def _resize_with_lamps(self, item, width_m, depth_m):
+    def say(self, *texts) -> None:
+        text = " · ".join(filter(None, texts))
+        if text:
+            self.notice.emit(text)
+
+    def _resize_with_lamps(self, item, width_m, depth_m) -> str:
+        """Returns what to tell the user, "" for nothing."""
         element = item.element
-        before = element.width, element.depth
+        if not is_truss(element.kind):
+            item.set_size(width_m, depth_m)
+            return ""
+        before = shape_of(element)
+        places = {lamp: on_truss(item, lamp.pos())
+                  for lamp in self.lamps_on(element)}
         item.set_size(width_m, depth_m)
-        limits = [now * self.pixels_per_meter / 2 if now < old
-                  else float("inf") for old, now in
-                  zip(before, (element.width, element.depth))]
-        straight = element.kind == "truss-straight"
-        if straight:        # the profile is the line, no lamp leaves it
-            limits[1] = float("inf")
-        turn, centre = QtGui.QTransform().rotate(element.rotation), item.pos()
+        after = shape_of(element)
+        if element.kind == "truss-corner":      # its joint stays
+            item.setPos(place_on(item, (after.width - before.width) / 2,
+                                 (after.depth - before.depth) / 2))
         moved = 0
-        for lamp in self.lamps_on(element):
-            place = turn.inverted()[0].map(lamp.pos() - centre)
-            kept = QtCore.QPointF(*(
-                max(-limit, min(limit, value)) for value, limit in
-                zip((place.x(), place.y()), limits)))
-            if (kept - place).manhattanLength() > 0.01:
-                if straight:
-                    kept.setY(0)    # old projects have lamps beside it
-                lamp.setPos(centre + turn.map(kept))
-                moved += 1
-        if moved:
-            self.notice.emit(QCoreApplication.translate(
-                "StageView",
-                "{0} fixture(s) moved to the end of the truss.").format(
-                    moved))
+        for lamp, place in places.items():
+            there, gave_way = before.place_after(*place, after)
+            goal = place_on(item, *there)
+            if (goal - lamp.pos()).manhattanLength() > 0.01:
+                lamp.setPos(goal)
+                moved += gave_way
+        if not moved:
+            return ""
+        return (QCoreApplication.translate(
+            "StageView", "{0} fixture(s) moved to the end of the truss.")
+            if element.kind in ("truss-straight", "truss-corner")
+            else QCoreApplication.translate(
+                "StageView", "{0} fixture(s) moved onto the truss.")
+        ).format(moved)
 
     def set_truss_height(self, element, z_m):
         """Change a truss's hang height; the lamps that hang on it go
-        along. Its layer keeps showing the height as long as it was the
-        same and no other truss is on it."""
+        along. On a tower they stay, those above a lower top come down to
+        it, and the app says how many. Its layer keeps showing the height as
+        long as it was the same and no other truss is on it."""
         with self.rig_undo.step("height", [element]):
-            self._raise_truss(element, z_m)
+            said = self._raise_truss(element, z_m)
+        self.say(said)
 
-    def _raise_truss(self, element, z_m):
+    def _raise_truss(self, element, z_m) -> str:
+        """Returns what to tell the user, "" for nothing."""
         layer = self.config.get_stage_layer(element.layer)
         if (layer is not None and layer.z_height == element.z_height
                 and not any(other is not element and is_truss(other.kind)
@@ -823,12 +840,37 @@ class StageView(QtWidgets.QGraphicsView):
                             for other in self.config.stage_elements)):
             layer.z_height = z_m
             self.layers_changed.emit()
+        going = goes_with(element, z_m)
         element.z_height = z_m
-        for fixture_item in self.lamps_on(element):
+        lamps = [lamp for lamp in self.lamps_on(element)
+                 if going(lamp.z_height)]
+        for fixture_item in lamps:
             fixture_item.z_height = z_m
             fixture_item.z_uses_group_default = False
             fixture_item.update()
         self.save_positions_to_config()
+        return self.came_down(element, len(lamps))
+
+    @staticmethod
+    def came_down(element, count: int) -> str:
+        """What to say when ``count`` lamps moved with the height of an
+        element: only on a tower that is no matter of course."""
+        if not count or not is_tower(element.kind):
+            return ""
+        return QCoreApplication.translate(
+            "StageView", "{0} fixture(s) on {1} moved down to its top.").format(
+                count, name_of(element))
+
+    def height_for(self, lamp, z_m: float) -> float:
+        """The height a lamp gets when the user sets ``z_m``: on a tower no
+        more than its top, and the app says so."""
+        height = height_set(self.config, lamp, z_m)
+        if height < z_m - 1e-6:
+            truss = self.get_stage_element(lamp.docked_to)
+            self.notice.emit(QCoreApplication.translate(
+                "StageView", "{0} is {1:g} m high.").format(
+                    name_of(truss), truss.z_height))
+        return height
 
     def assign_selected_to_layer(self, layer_name):
         """Assign the selected fixtures to a stage layer ('' clears).
@@ -837,7 +879,8 @@ class StageView(QtWidgets.QGraphicsView):
         layer's height (as an explicit per-fixture value). Clearing the
         assignment leaves Z untouched. A docked fixture that gets another
         layer than its truss no longer hangs on that truss; one that gets
-        the layer of its truss keeps hanging, at the height of the truss.
+        the layer of its truss keeps hanging, at the height of the truss
+        (on a tower at its own).
         """
         selected = self.get_selected_fixtures()
         with self.rig_undo.step("layer", [i.fixture for i in selected]):
@@ -851,9 +894,9 @@ class StageView(QtWidgets.QGraphicsView):
             if truss is None or truss.layer != fixture_item.layer:
                 fixture_item.docked_to = ""
                 truss = None
-            hangs_at = truss or layer
-            if hangs_at is not None:
-                fixture_item.z_height = hangs_at.z_height
+            if truss is not None or layer is not None:
+                fixture_item.z_height = layer.z_height if truss is None \
+                    else height_on(truss, fixture_item.z_height)
                 fixture_item.z_uses_group_default = False
             fixture_item.update()
         self.save_positions_to_config()
@@ -1508,10 +1551,9 @@ class StageView(QtWidgets.QGraphicsView):
 
             with self.height_step(selected_fixtures):
                 for fixture_item in selected_fixtures:
-                    if delta > 0:
-                        fixture_item.z_height = max(0.0, fixture_item.z_height + z_step)
-                    else:
-                        fixture_item.z_height = max(0.0, fixture_item.z_height - z_step)
+                    fixture_item.z_height = self.height_for(
+                        fixture_item, max(0.0, fixture_item.z_height + (
+                            z_step if delta > 0 else -z_step)))
                     # Mark that user has set a custom Z value
                     fixture_item.z_uses_group_default = False
                     fixture_item.update()

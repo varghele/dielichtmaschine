@@ -32,6 +32,7 @@ from PyQt6 import QtWidgets
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 
 from gui.dialog_buttons import close_button
+from utils.stage_element_catalog import height_set
 from utils.morph.plan import config_hash
 from utils.morph.preflight import (PreflightChecklist, derive_plan_from_config,
                                    generate_checklist, plan_fingerprint)
@@ -579,7 +580,7 @@ class PreflightDialog(QtWidgets.QDialog):
             fixture.yaw = values["yaw"]
             fixture.pitch = values["pitch"]
             fixture.roll = values["roll"]
-            fixture.z = values["z_height"]
+            fixture.z = height_set(self.config, fixture, values["z_height"])
             fixture.orientation_uses_group_default = False
             fixture.z_uses_group_default = False
             # The panel also carries the per-fixture DMX invert flags

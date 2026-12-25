@@ -13,20 +13,18 @@ from PyQt6.QtCore import QCoreApplication, QPointF
 
 from gui.stage_items import FixtureItem
 from gui.stage_move import (
-    Move, direction_of, docking_at, dockings_for, half_length, hang_on, put,
-    take, trusses_at)
+    Move, docking_at, dockings_for, hang_on, into, on_truss, out_of, place_on,
+    put, take)
 from gui.stage_undo import name_of
 from utils.fixture_copies import add_copy, settle
 from utils.fixture_library import get_definition
 from utils.matrix_grid import size_m
 from utils.orientation import BAR_TYPES, plan_axes
+from utils.stage_element_catalog import is_tower, is_truss
+from utils.truss_shape import shape_of
 
 #: A lamp or bar without a known size, in metres.
 LAMP_M, BAR_M = 0.3, 1.0
-#: An arrow key moves a hung lamp only when its truss runs at least this
-#: much that way (the cosine of the angle between them). A typed X or Y is
-#: looked for on the truss under the same condition.
-ALONG = 0.3
 
 
 def in_order(view, lamps) -> list:
@@ -39,8 +37,10 @@ def _step(view, what, lamps, **more):
     return view.rig_undo.step(what, [item.fixture for item in lamps], **more)
 
 
-def _straight(item) -> bool:
-    return item.element.kind == "truss-straight"
+def has_line(element) -> bool:
+    """Whether an element is a truss lamps can be spread along: every one
+    but a tower."""
+    return is_truss(element.kind) and not is_tower(element.kind)
 
 
 def _dot(a, b) -> float:
@@ -55,8 +55,10 @@ def nudge(view, x_m, y_m) -> None:
 
     Nothing hangs or comes off by it, so a lamp can pass a truss. A lamp
     that hangs goes the same distance along its truss, to the side that is
-    nearer to the arrow, and stops at the end. Several on one truss keep
-    their distances: they stop together."""
+    nearer to the arrow, and stops at the end: around the joint of a corner,
+    around a ring to its side in the direction of the arrow. On a tower it
+    goes as the arrow says, up to the edge. Several on one truss keep their
+    distances: they stop together."""
     move = Move(view, view.scene.selectedItems())
     way = QPointF(x_m, -y_m) * view.pixels_per_meter
     ways = dict.fromkeys(move.starts, way)
@@ -66,8 +68,11 @@ def nudge(view, x_m, y_m) -> None:
         if truss is not None:
             hung.setdefault(truss, []).append(lamp)
     for truss, lamps in hung.items():
-        along = _way_on(view, truss, lamps, way)
-        ways.update(dict.fromkeys(lamps, along))
+        pushed = shape_of(truss.element).pushed(
+            [on_truss(truss, lamp.pos()) for lamp in lamps],
+            *into(truss, way))
+        ways.update((lamp, out_of(truss, *along))
+                    for lamp, along in zip(lamps, pushed))
     things = [view.model_of(item) for item in move.starts
               if item.isSelected()]
     with view.rig_undo.step("move", things, run=(
@@ -90,28 +95,13 @@ def _truss_of(view, lamp):
                  and item.element.element_id == lamp.docked_to), None)
 
 
-def _way_on(view, truss, lamps, way) -> QPointF:
-    """How far the lamps on a truss go when an arrow says ``way``."""
-    if not _straight(truss):
-        # No line to follow: as the arrow says, as long as all stay on it.
-        return way if all(truss in trusses_at(view, lamp.pos() + way)
-                          for lamp in lamps) else QPointF()
-    line, length = direction_of(truss), hypot(way.x(), way.y())
-    if abs(_dot(line, way)) < ALONG * length:
-        return QPointF()
-    if _dot(line, way) < 0:
-        line = -line
-    room = min(half_length(truss) - _dot(line, lamp.pos() - truss.pos())
-               for lamp in lamps)
-    return line * max(0.0, min(length, room))
-
-
 def set_place(view, lamps, axis: str, metres: float) -> None:
     """A number typed for X or Y of all these lamps. The other axis stays,
     unless a truss catches the lamp.
 
-    A single lamp that hangs on a turned truss goes to the point of the
-    truss with that number, if there is one. Several would all go to the
+    A single lamp that hangs on a turned truss, a corner or a ring goes to
+    the nearest point of the truss with that number, if there is one.
+    Several would all go to the
     same point, so the rule of a drag is for them. Says so when a truss
     holds all of them where they are."""
     x_px, y_px = view.meters_to_pixels(metres, metres)
@@ -138,21 +128,21 @@ def set_place(view, lamps, axis: str, metres: float) -> None:
 
 
 def _on_its_truss(view, lamp, axis, place):
-    """The point of the straight truss a lamp hangs on that has the X or Y
-    of ``place``. None when the truss ends before it or hardly runs that
-    way: there a centimetre would send the lamp metres along it."""
+    """The point of the truss a lamp hangs on that has the X or Y of
+    ``place``, of several the nearest one. None when there is none, and on a
+    tower, where the lamp can go to ``place`` itself."""
     truss = _truss_of(view, lamp)
-    if truss is None or not _straight(truss):
+    if truss is None or is_tower(truss.element.kind):
         return None
-    line, way = direction_of(truss), place - truss.pos()
-    runs, wanted = (line.x(), way.x()) if axis == "x" else (
-        line.y(), way.y())
-    if abs(runs) < ALONG:
-        return None
-    along = wanted / runs
-    if abs(along) > half_length(truss) + 1e-6:
-        return None
-    return truss.pos() + line * along
+    way = place - truss.pos()
+    across, wanted = ((1.0, 0.0), way.x()) if axis == "x" else (
+        (0.0, 1.0), way.y())
+    ppm = truss.ppm
+    points = [place_on(truss, *point) for point in shape_of(
+        truss.element).crossings(*into(truss, QPointF(*across) * ppm),
+                                 wanted / ppm)]
+    return min(points, default=None, key=lambda point: hypot(
+        point.x() - lamp.x(), point.y() - lamp.y()))
 
 
 # -- align and spread --------------------------------------------------------
@@ -182,10 +172,16 @@ def align(view, lamps, clicked, axis: str) -> None:
         put(view, _aligned(lamps, clicked, axis))
 
 
-def _spread(lamps) -> dict:
+def _spread(view, lamps) -> dict:
     """Even distances between the two lamps that are farthest apart, which
     stay. What a lamp stands beside the line between them stays too. Nothing
-    when all are in one place."""
+    when all are in one place. Lamps that hang on one corner or ring are
+    spread along it (``_spread_on``)."""
+    truss = _truss_of(view, lamps[0])
+    if truss is not None and truss.element.kind != "truss-straight" \
+            and has_line(truss.element) \
+            and len({lamp.docked_to for lamp in lamps}) == 1:
+        return _spread_on(truss, lamps)
     places = {lamp: (lamp.x(), lamp.y()) for lamp in lamps}
     first, last = max(combinations(lamps, 2), key=lambda pair: hypot(
         places[pair[0]][0] - places[pair[1]][0],
@@ -202,17 +198,40 @@ def _spread(lamps) -> dict:
             for n, lamp in enumerate(lamps)}
 
 
+def _spread_on(truss, lamps) -> dict:
+    """Even distances along a corner or a ring between the first and the
+    last lamp, which stay. A ring starts after its widest gap."""
+    shape = shape_of(truss.element)
+    along = {lamp: shape.along(*on_truss(truss, lamp.pos()))
+             for lamp in lamps}
+    lamps = sorted(lamps, key=along.get)
+    first, length = along[lamps[0]], along[lamps[-1]] - along[lamps[0]]
+    if shape.closed:
+        gaps = [(along[lamp] - along[before]) % shape.length
+                or (0.0 if n else shape.length) for n, (before, lamp)
+                in enumerate(zip([lamps[-1], *lamps], lamps))]
+        # To 1 mm, so that an even ring stays as it is.
+        widest = max(range(len(gaps)), key=lambda n: (round(gaps[n], 3), -n))
+        lamps = lamps[widest:] + lamps[:widest]
+        first, length = along[lamps[0]], shape.length - gaps[widest]
+    if length < 0.02:       # all in one place
+        return {}
+    step = length / (len(lamps) - 1)
+    return {lamp: place_on(truss, *shape.at(first + n * step))
+            for n, lamp in enumerate(lamps)}
+
+
 def spread_evenly(view, lamps) -> None:
     with _step(view, "spread", lamps):
-        put(view, _spread(lamps))
+        put(view, _spread(view, lamps))
 
 
 def trusses_for(view, lamps) -> list:
-    """The straight trusses to spread lamps along: only the one that is
+    """The trusses to spread lamps along: only the one that is
     meant when that is clear, because they hang on it or are all over it,
     else every one that catches lamps."""
     trusses = [item for item in view.stage_element_items
-               if _straight(item) and item.element.element_id]
+               if has_line(item.element) and item.element.element_id]
     catching = [item for item in trusses
                 if item.isVisible() and not item.ghosted]
     held = {lamp.docked_to for lamp in lamps}
@@ -229,10 +248,15 @@ def trusses_for(view, lamps) -> list:
 
 
 def spread_along(view, truss, lamps) -> None:
-    """Hang lamps on a straight truss, evenly over its length: half a gap
-    at both ends, so that the distances go on over the joint to the next
-    truss. They keep their order from left to right, on a truss that runs
-    to the back from the back to the front.
+    """Hang lamps on a truss, evenly over its length: half a gap at both
+    ends, so that the distances go on over the joint to the next truss.
+    They keep their order from left to right, on a truss that runs to the
+    back from the back to the front. On a corner it is the order along both
+    arms.
+
+    A ring has no end: one lamp is at its back, the others follow
+    clockwise, all with the same gap. Those that hang on it keep their
+    order around it.
 
     Lamps that hang there already and are not among them stay. When the row
     would lie on one of them, all of it goes aside by up to half a gap, to
@@ -240,9 +264,35 @@ def spread_along(view, truss, lamps) -> None:
     lamps = in_order(view, lamps)
     others = [lamp for lamp in view.lamps_on(truss.element)
               if lamp not in lamps]
-    line, half = direction_of(truss), half_length(truss)
-    if not _to_the_right(line):
-        line = -line
+    shape = shape_of(truss.element)
+    length, gap = shape.length, shape.length / len(lamps)
+    # Below, places are counted along the truss from where the row starts.
+    if shape.closed:
+        start = shape.along(*into(truss, QPointF(0, -1e6)))
+        forwards, line = True, QPointF(1, 0)
+    else:
+        line = place_on(truss, *shape.at(length)) \
+            - place_on(truss, *shape.at(0))
+        line /= hypot(line.x(), line.y())
+        forwards = _to_the_right(line)
+        if not forwards:
+            line = -line
+        start = 0.0 if forwards else length
+
+    def along(place):
+        """Along the metal for a place in the row, and the other way
+        round."""
+        return start + place if forwards else start - place
+
+    def in_row(lamp):
+        way = shape.along(*on_truss(truss, lamp.pos()))
+        return (way - start) % length if shape.closed else along(way)
+
+    def size(lamp, place):
+        """What it takes up there: the truss may run another way."""
+        return _length_along(lamp, out_of(
+            truss, *shape.direction(along(place))) / truss.ppm)
+
     across = QPointF(-line.y(), line.x())
     if not _to_the_right(across):
         across = -across
@@ -252,41 +302,51 @@ def spread_along(view, truss, lamps) -> None:
     # truss when a row from the front goes to a truss at the side.
     rank = max(ranks, key=lambda r: round(max(r.values()) - min(r.values())))
     lamps.sort(key=lambda lamp: round(rank[lamp], 3))
-    gap = 2 * half / len(lamps)
-    row = [(n + 0.5) * gap - half for n in range(len(lamps))]
-    sizes = {lamp: _length_along(lamp, line) for lamp in (*lamps, *others)}
-    there = [(_dot(line, lamp.pos() - truss.pos()), sizes[lamp])
-             for lamp in others]
+    if shape.closed:
+        # Half a gap earlier, so that the first one stays the first.
+        hang = {lamp: (in_row(lamp) + gap / 2) % length for lamp in lamps
+                if lamp.docked_to == truss.element.element_id}
+        lamps.sort(key=lambda lamp: hang.get(lamp, length))
+    row = [(n + (0 if shape.closed else 0.5)) * gap
+           for n in range(len(lamps))]
+    sizes = [size(lamp, at) for at, lamp in zip(row, lamps)]
+    there = [(at, size(lamp, at)) for lamp, at in
+             ((lamp, in_row(lamp)) for lamp in others)]
+
+    def apart(a, b):
+        way = abs(a - b)
+        return min(way % length, -way % length) if shape.closed else way
 
     def room(aside):
-        """The smallest gap to the others, in pixels."""
-        return min((abs(at + aside - place)
-                    - (sizes[lamp] + size) / 2 * truss.ppm
-                    for at, lamp in zip(row, lamps)
-                    for place, size in there), default=0.0)
+        """The smallest gap to the others, in metres."""
+        return min((apart(at + aside, place) - (own + other) / 2
+                    for at, own in zip(row, sizes)
+                    for place, other in there), default=0.0)
 
     aside = 0.0
     if room(0.0) < -1e-6:
         steps = [n / 100 * gap for n in range(-50, 51)]
-        steps = [step for step in steps if not step or all(
-            abs(at + step) + sizes[lamp] / 2 * truss.ppm <= half
-            for at, lamp in zip(row, lamps))]
+        steps = [step for step in steps if not step or shape.closed or all(
+            own / 2 <= at + step <= length - own / 2
+            for at, own in zip(row, sizes))]
         # Of equal ones the nearest, to the right before to the left.
         aside = max(steps, key=lambda step: (
-            round(room(step), 3), -abs(step), step))
+            round(room(step), 4), -abs(step), step))
     left = room(aside)
     with _step(view, "spread", lamps):
         for at, lamp in zip(row, lamps):
-            take(lamp, hang_on(truss, truss.pos() + line * (at + aside)))
+            take(lamp, hang_on(
+                truss, place_on(truss, *shape.at(along(at + aside))),
+                lamp.z_height))
         view.save_positions_to_config()
         view.apply_layer_visibility()
-    needs = sum(sizes.values())
-    if needs > truss.element.width + 0.005:
+    needs = sum(sizes) + sum(other for _, other in there)
+    if needs > length + 0.005:
         view.notice.emit(QCoreApplication.translate(
             "StageView", "Not enough room on {0}: {1} fixtures need "
             "{2:.1f} m, it has {3:g} m.").format(
-                name_of(truss.element), len(sizes), needs,
-                truss.element.width))
+                name_of(truss.element), len(row) + len(there), needs,
+                round(length, 2)))
     elif left < -1e-6:
         view.notice.emit(QCoreApplication.translate(
             "StageView", "Some fixtures on {0} overlap: others hang there "
@@ -299,12 +359,15 @@ def _to_the_right(way: QPointF) -> bool:
 
 
 def _length_along(lamp, line) -> float:
-    """What a lamp takes up along a line, in metres. An upright bar takes
-    up little."""
+    """What a lamp takes up along a line, in metres: the same in every
+    direction, only a bar takes up less across, and little when it is
+    upright."""
     definition = get_definition(lamp.manufacturer, lamp.model)
     width = size_m(definition)[0] if definition is not None else 0.0
     if not width:
         width = BAR_M if lamp.fixture_type in BAR_TYPES else LAMP_M
+    if lamp.fixture_type not in BAR_TYPES:
+        return width
     x, y, _ = plan_axes(lamp.rotation_angle, lamp.pitch, lamp.roll)[0]
     return max(width * abs(x * line.x() + y * line.y()), min(width, 0.1))
 
@@ -401,7 +464,7 @@ def add_entries(menu, view, lamps, clicked) -> dict:
             entry(QCoreApplication.translate("StageView", "Spread evenly"),
                   lambda: spread_evenly(view, lamps)).setEnabled(
                       _apart(lamp.pos() for lamp in lamps) > 1
-                      and _keeps_apart(view, lamps, _spread(lamps)))
+                      and _keeps_apart(view, lamps, _spread(view, lamps)))
         trusses = trusses_for(view, lamps)
         if len(trusses) == 1:
             entry(QCoreApplication.translate(

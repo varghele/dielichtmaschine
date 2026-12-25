@@ -129,14 +129,6 @@ class TestArrowKeys:
         assert plan.place("PAR 3") == (-2.1, 1.0)
         assert hung_on(plan)[2:5] == ["Truss 1"] * 3
 
-    def test_on_a_ring_as_long_as_it_stays_over_it(self, plan):
-        plan.view.add_stage_element_at("truss-circle", 0.0, 1.0)
-        plan.drag((0.0, -2.0), (0.0, 1.0))
-        assert hung_on(plan)[3] == "Truss 1"
-        press(plan, *[RIGHT_KEY] * 9)
-        assert plan.place("PAR 4") == (1.5, 1.0)
-        assert hung_on(plan)[3] == "Truss 1"
-
     def test_not_while_the_mouse_holds_something(self, plan):
         select(plan, "PAR 1", "PAR 2")
         start = plan.at(-3.0, -2.0)
@@ -402,7 +394,8 @@ class TestSpreadAlongATruss:
                             "1.8 m, it has 1.5 m."]
 
     @pytest.mark.parametrize("kind, yaw, room", [
-        ("BAR", 0.0, 1.0), ("BAR", 90.0, 0.1), ("PAR", 0.0, 0.3)])
+        ("BAR", 0.0, 1.0), ("BAR", 90.0, 0.1), ("PAR", 0.0, 0.3),
+        ("PAR", 45.0, 0.3)])
     def test_what_a_lamp_takes_up(self, plan, kind, yaw, room):
         plan.config.fixtures = [_lamp(
             "A", 0.0, 0.0, kind, yaw=yaw, pitch=90.0,
@@ -410,8 +403,7 @@ class TestSpreadAlongATruss:
         plan.view.update_from_config()
         plan.truss()
         assert stage_arrange._length_along(
-            plan.view.fixtures["A"], stage_arrange.direction_of(
-                plan.view.stage_element_items[0])) == pytest.approx(room)
+            plan.view.fixtures["A"], QPointF(1.0, 0.0)) == pytest.approx(room)
 
     def entries(self, plan, menus, clicked="PAR 1"):
         """What of the menu names a truss, inside the submenu too."""
@@ -450,9 +442,9 @@ class TestSpreadAlongATruss:
         assert hung_on(plan)[1:3] == ["Truss 2"] * 2
 
     def test_only_trusses_that_catch(self, plan, menus):
-        """Not hidden or locked ones, and no ring or corner (stage 7)."""
+        """Not hidden or locked ones, and no tower."""
         plan.truss(0.0, 1.0)
-        plan.view.add_stage_element_at("truss-circle", 3.0, 1.0)
+        plan.view.add_stage_element_at("truss-tower", 3.0, 1.0)
         select(plan, "PAR 1", "PAR 2")
         assert self.entries(plan, menus) == ["Truss 1"]
         plan.config.get_stage_layer("Truss 1").visible = False

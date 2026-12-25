@@ -150,7 +150,8 @@ def step3_place_on_stage(window, dialogs, inputs, menus):
 
     # --- truss length, through the item's real context menu --------------
     menus.choose("Truss Length...")
-    inputs.answer("Truss Length", 6.0)
+    dialogs.on("ElementSizeDialog", lambda dialog: (
+        dialog.width.setValue(6.0), dialog.DialogCode.Accepted)[1])
     _item_context_menu(view, truss_item)
 
     # --- truss height ----------------------------------------------------
@@ -525,7 +526,7 @@ class TestStep3Stage:
                      if e.kind == "truss-straight")
         assert truss.width == 6.0, "truss length must come from the context menu"
         assert truss.depth == 0.3, "a straight truss keeps its catalog profile"
-        assert ("Truss Length", "get_double") in inputs.asked
+        assert "ElementSizeDialog" in dialogs.seen
 
     def test_truss_height_moves_its_layer_and_docked_fixtures(
             self, main_window, dialogs, inputs, menus):

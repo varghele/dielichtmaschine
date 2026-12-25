@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import QInputDialog, QMessageBox
 
 from config.models import (Configuration, FixtureGroup, MatrixGrid,
                            StageElement)
+from gui.dialogs.element_size_dialog import ElementSizeDialog
 from gui.widgets import decimal_spin_box
 from tests.unit.test_stage_mouse import (  # noqa: F401 (fixtures)
     Plan, _lamp, menus, plan, right_click)
@@ -36,6 +37,8 @@ def ask(monkeypatch):
     ask.seen, ask.defaults = [], []
     monkeypatch.setattr(decimal_spin_box, "get_double", lambda *a, **k: (
         ask.defaults.append(a[3]) or (ask.number, True)))
+    monkeypatch.setattr(ElementSizeDialog, "exec", lambda dialog: (
+        dialog.width.setValue(ask.number), dialog.DialogCode.Accepted)[1])
     monkeypatch.setattr(QInputDialog, "getText",
                         lambda *a, **k: (ask.text, True))
 

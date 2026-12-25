@@ -40,7 +40,7 @@ from PyQt6.QtGui import (
 from config.models import atomic_write, primary_group
 from utils.fixture_capabilities import chassis_from_legacy_type
 from utils.orientation import plan_symbol_angle
-from utils.stage_element_catalog import is_truss
+from utils.stage_element_catalog import is_tower, is_truss
 from gui import truss_drawing
 from gui.stage_items import BAR_TYPES
 from gui.theme_tokens import STAGE_PLOT
@@ -385,8 +385,10 @@ class StagePlotRenderer:
     def _draw_truss_text(self, painter, truss, x, y, w, d, ox, oy, ppm,
                          mm) -> None:
         """Label and height of a truss, along it, in the first gap between
-        its lamps: above it first, their own labels go below."""
-        text = f"H {_metres(truss.z_height)}"
+        its lamps: above it first, their own labels go below. Of a tower it
+        is the top, lamps hang at any height below."""
+        text = f"{'Top' if is_tower(truss.kind) else 'H'} " \
+            f"{_metres(truss.z_height)}"
         if truss.label:
             text = f"{truss.label} · {text}"
         font = self._font(2.2, mm)

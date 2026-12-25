@@ -46,6 +46,14 @@ def _outline(rect: QRectF, angle: float = 0.0) -> QPainterPath:
     return QTransform().rotate(angle).map(path)
 
 
+@lru_cache(maxsize=None)
+def _small_font(size: int):
+    """The font of the texts at a lamp, made once: a picture of the plan
+    asks for it twice per lamp."""
+    from gui.typography import mono_font
+    return mono_font(size)
+
+
 @lru_cache(maxsize=1024)
 def _hook_place(reach: float, angle: float) -> tuple:
     """The middle of the hook sign: of the four points beside the front and
@@ -368,14 +376,13 @@ class FixtureItem(_Draggable, QGraphicsItem):
         # North Star stage plan labels: small mono name, and the Z/layer
         # readout one step quieter (secondary label color, not bold - the
         # old bold Z line dominated the whole plot).
-        from gui.typography import mono_font
-        painter.setFont(mono_font(7))
+        painter.setFont(_small_font(7))
         painter.setPen(QPen(text_color))
 
         name_rect = QRectF(-text_width / 2, text_y_offset, text_width, 12)
         painter.drawText(name_rect, Qt.AlignmentFlag.AlignCenter, self.fixture_name)
 
-        painter.setFont(mono_font(6))
+        painter.setFont(_small_font(6))
         painter.setPen(QPen(self._theme_label_color()))
 
         z_rect = QRectF(-text_width / 2, text_y_offset + 11, text_width, 12)
@@ -404,10 +411,8 @@ class FixtureItem(_Draggable, QGraphicsItem):
             z_step = 0.1
             view = self.scene().views()[0]
             with view.height_step([self]):
-                if delta > 0:
-                    self.z_height = max(0.0, self.z_height + z_step)
-                else:
-                    self.z_height = max(0.0, self.z_height - z_step)
+                self.z_height = view.height_for(self, max(
+                    0.0, self.z_height + (z_step if delta > 0 else -z_step)))
 
                 # Mark that user has set a custom Z value (don't use group default anymore)
                 self.z_uses_group_default = False
@@ -717,9 +722,12 @@ class StageElementItem(_Draggable, QGraphicsItem):
     def shape(self):
         """What a click hits: the metal where it is drawn and a few pixels
         around it (a truss is thin), not the hole of a circle, the open
-        side of a corner or the square a turned one spans."""
+        side of a corner or the square a turned one spans. A tower is
+        smaller than the symbol of a lamp on it: it gets a wider edge."""
+        from utils.stage_element_catalog import is_tower
         return QTransform().rotate(self.element.rotation).map(
-            truss_drawing.outline(self.element, self.ppm, 4))
+            truss_drawing.outline(self.element, self.ppm,
+                                  10 if is_tower(self.element.kind) else 4))
 
     def set_ghosted(self, ghosted: bool):
         if ghosted == self.ghosted:
@@ -799,59 +807,41 @@ class StageElementItem(_Draggable, QGraphicsItem):
                           depth=max(0.1, float(depth_m)))
 
     def _edit_size(self) -> bool:
-        """Prompt for the footprint. Straight trusses ask only for length
-        (their depth is the truss profile); everything else asks for both.
-        Returns False when the user cancels."""
-        from utils.stage_element_catalog import is_truss
-
-        straight = self.element.kind == "truss-straight"
-        if is_truss(self.element.kind):
-            title = QCoreApplication.translate("StageItems", "Truss Length")
-        else:
-            title = QCoreApplication.translate("StageItems", "Element Size")
-        if straight:
-            prompt = QCoreApplication.translate("StageItems", "Length (m):")
-        else:
-            prompt = QCoreApplication.translate("StageItems", "Width (m):")
-        length, ok = decimal_spin_box.get_double(
-            None, title, prompt,
-            self.element.width, 0.1, 100.0, 2)
-        if not ok:
-            return False
-        depth = self.element.depth
-        if not straight:
-            depth, ok = decimal_spin_box.get_double(
-                None,
-                QCoreApplication.translate("StageItems", "Element Size"),
-                QCoreApplication.translate("StageItems", "Depth (m):"),
-                self.element.depth, 0.1, 100.0, 2)
-            if not ok:
+        """Ask for the size in the words of the kind. Returns False when the
+        user cancels."""
+        from PyQt6.QtWidgets import QDialog
+        from gui.dialogs.element_size_dialog import ElementSizeDialog
+        view = self.scene().views()[0]
+        dialog = ElementSizeDialog(self.element, view)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
                 return False
-        self.scene().views()[0].resize_stage_element(self, length, depth)
-        return True
+            view.resize_stage_element(self, *dialog.size())
+            return True
+        finally:
+            dialog.deleteLater()
 
     def contextMenuEvent(self, event):
         if self.ghosted:
             event.ignore()
             return
         from PyQt6.QtWidgets import QMenu, QInputDialog
-        from utils.stage_element_catalog import is_truss
+        from gui.dialogs.element_size_dialog import size_entry
+        from gui.stage_arrange import has_line
+        from utils.stage_element_catalog import is_tower, is_truss
         view = self.scene().views()[0]
         menu = QMenu()
         rotate_left = menu.addAction(QCoreApplication.translate("StageItems", "Rotate -45°"))
         rotate_right = menu.addAction(QCoreApplication.translate("StageItems", "Rotate +45°"))
         rename = menu.addAction(QCoreApplication.translate("StageItems", "Set Label..."))
-        size_action = menu.addAction(
-            QCoreApplication.translate("StageItems", "Truss Length...")
-            if is_truss(self.element.kind)
-            else QCoreApplication.translate("StageItems", "Element Size..."))
+        size_action = menu.addAction(size_entry(self.element.kind))
         spread_action = height_action = None
-        if is_truss(self.element.kind):
+        # The height of a tower is one of its sizes.
+        if is_truss(self.element.kind) and not is_tower(self.element.kind):
             height_action = menu.addAction(QCoreApplication.translate(
                 "StageItems",
                 "Truss Height..."))
-        if self.element.kind == "truss-straight" \
-                and len(view.to_spread_on(self)) > 1:
+        if has_line(self.element) and len(view.to_spread_on(self)) > 1:
             spread_action = menu.addAction(QCoreApplication.translate(
                 "StageItems", "Spread fixtures evenly"))
         layer_menu = menu.addMenu(QCoreApplication.translate("StageItems", "Assign to Layer"))

@@ -2270,6 +2270,69 @@ wie eine atmende Welle über die Gruppe</translation>
     </message>
   </context>
   <context>
+    <name>ElementSizeDialog</name>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="49" />
+      <source>Length:</source>
+      <translation>Länge:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="52" />
+      <source>Arm length:</source>
+      <translation>Schenkellänge:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="54" />
+      <source>Arms of different length</source>
+      <translation>Schenkel verschieden lang</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="58" />
+      <source>Second arm:</source>
+      <translation>Zweiter Schenkel:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="64" />
+      <source>This circle is an oval of {0:g} x {1:g} m. OK makes it round.</source>
+      <translation>Dieser Kreis ist ein Oval von {0:g} x {1:g} m. OK macht ihn rund.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="68" />
+      <source>Diameter:</source>
+      <translation>Durchmesser:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="72" />
+      <source>The profile of this tower is {0:g} x {1:g} m. OK makes it square.</source>
+      <translation>Das Profil dieses Towers ist {0:g} x {1:g} m. OK macht es quadratisch.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="76" />
+      <source>Profile:</source>
+      <translation>Profil:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="78" />
+      <source>Height:</source>
+      <translation>Höhe:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="80" />
+      <source>The top of the tower. Fixtures on it hang between the floor and there, each at its own height</source>
+      <translation>Die Oberkante des Towers. Fixtures hängen zwischen Boden und Oberkante, jede auf eigener Höhe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="85" />
+      <source>Width:</source>
+      <translation>Breite:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="87" />
+      <source>Depth:</source>
+      <translation>Tiefe:</translation>
+    </message>
+  </context>
+  <context>
     <name>EmbeddedVisualizer</name>
     <message>
       <location filename="..\gui\widgets\embedded_visualizer.py" line="68" />
@@ -7416,34 +7479,34 @@ AIM-Klick im Bühnen-Tab). Pan/Tilt-Werte bleiben als Fallback.</translation>
   <context>
     <name>PreflightDialog</name>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="49" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="50" />
       <source>A silent fixture is a patch or address error. Fix the fixture's universe/address (and DMX mode) in the Setup section's fixture list, then re-test this item.</source>
       <translation>Ein dunkles Fixture ist ein Patch- oder Adressfehler. Universum, Adresse und DMX-Modus im Tab Fixtures prüfen, dann erneut testen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="54" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="55" />
       <source>Swapped colours mean wrong channel order - usually a different DMX mode than the rig list claimed. Fix the fixture's mode in the Setup section, then re-test this item.</source>
       <translation>Vertauschte Farben heißen falsche Kanalreihenfolge, meist durch einen falschen DMX-Modus. Modus im Tab Fixtures korrigieren, dann erneut testen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="60" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="61" />
       <source>Mismatched gobo/prism states usually mean a different fixture mode or definition. Check the fixture's mode in the Setup section, then re-test this item.</source>
       <translation>Falsche Gobos oder Prismen heißen meist: falscher Modus oder falsche Definition. Modus im Tab Fixtures prüfen, dann erneut testen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="66" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="67" />
       <source>Fix the offending looks in the Timeline tab (or the geometry in the Stage tab), then re-run the scrub.</source>
       <translation>Fehlerhafte Looks im Tab Timeline (oder die Geometrie im Tab Bühne) korrigieren, dann den Durchlauf wiederholen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="608" />
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="206" />
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="134" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="609" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="207" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="135" />
       <source>Venue Pre-Flight</source>
       <translation>Venue-Pre-Flight</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="207" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="208" />
       <source>A saved checklist exists for this project, but the plan or the project changed since it was written.
 
 Regenerate the checklist (recommended), or resume the old one anyway?</source>
@@ -7452,97 +7515,97 @@ Regenerate the checklist (recommended), or resume the old one anyway?</source>
 Neu erzeugen (empfohlen) oder die alte trotzdem fortsetzen?</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="243" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="244" />
       <source>DRIVE</source>
       <translation>ANSTEUERN</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="248" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="249" />
       <source>Drive the rig into this item's test state (exclusive with timeline/Auto playback)</source>
       <translation>Rig in den Testzustand dieses Punkts fahren (nicht zusammen mit Timeline oder Auto)</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="254" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="255" />
       <source>NEXT STEP</source>
       <translation>NÄCHSTER SCHRITT</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="266" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="267" />
       <source>Focus</source>
       <translation>Fokus</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="273" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="274" />
       <source>Zoom</source>
       <translation>Zoom</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="280" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="281" />
       <source>CAPTURE</source>
       <translation>ERFASSEN</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="284" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="285" />
       <source>Store the trimmed focus/zoom in the fixtures' calibration (the rig, never the show)</source>
       <translation>Fokus/Zoom in der Kalibrierung der Fixtures speichern (nie in der Show)</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="298" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="299" />
       <source>CORRECT</source>
       <translation>KORREKT</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="303" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="304" />
       <source>INCORRECT</source>
       <translation>FEHLERHAFT</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="330" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="331" />
       <source>[DONE]</source>
       <translation>[FERTIG]</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="341" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="342" />
       <source>{0} / {1} items done</source>
       <translation>{0} / {1} Punkte erledigt</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="343" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="344" />
       <source>resumed</source>
       <translation>fortgesetzt</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="345" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="346" />
       <source>completed {0}</source>
       <translation>abgeschlossen {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="383" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="384" />
       <source>No items.</source>
       <translation>Keine Punkte.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="423" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="424" />
       <source>Gobo step {0} / {1}</source>
       <translation>Gobo-Schritt {0} / {1}</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="447" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="448" />
       <source>Output is busy: stop timeline/Auto playback first.</source>
       <translation>Output belegt: zuerst Timeline oder Auto stoppen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="540" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="541" />
       <source>Checklist complete</source>
       <translation>Checkliste abgeschlossen</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="614" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="615" />
       <source>Fix the underlying issue, then re-test.</source>
       <translation>Ursache beheben, dann erneut testen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\preflight_dialog.py" line="627" />
+      <location filename="..\gui\dialogs\preflight_dialog.py" line="628" />
       <source>Could not save {0}</source>
       <translation>{0} konnte nicht gespeichert werden</translation>
     </message>
@@ -9037,100 +9100,109 @@ Alles gerendert!</translation>
   <context>
     <name>StageItems</name>
     <message>
-      <location filename="..\gui\stage_items.py" line="809" />
-      <source>Truss Length</source>
-      <translation>Truss-Länge</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_items.py" line="825" />
-      <location filename="..\gui\stage_items.py" line="811" />
-      <source>Element Size</source>
-      <translation>Elementgröße</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_items.py" line="813" />
-      <source>Length (m):</source>
-      <translation>Länge (m):</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_items.py" line="815" />
-      <source>Width (m):</source>
-      <translation>Breite (m):</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_items.py" line="826" />
-      <source>Depth (m):</source>
-      <translation>Tiefe (m):</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_items.py" line="841" />
+      <location filename="..\gui\stage_items.py" line="834" />
       <source>Rotate -45°</source>
       <translation>Um -45° drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="842" />
+      <location filename="..\gui\stage_items.py" line="835" />
       <source>Rotate +45°</source>
       <translation>Um +45° drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="843" />
+      <location filename="..\gui\stage_items.py" line="836" />
       <source>Set Label...</source>
       <translation>Beschriften...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="845" />
-      <source>Truss Length...</source>
-      <translation>Truss-Länge...</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_items.py" line="847" />
-      <source>Element Size...</source>
-      <translation>Elementgröße...</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_items.py" line="850" />
+      <location filename="..\gui\stage_items.py" line="841" />
       <source>Truss Height...</source>
       <translation>Truss-Höhe...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="855" />
+      <location filename="..\gui\stage_items.py" line="845" />
       <source>Spread fixtures evenly</source>
       <translation>Fixtures gleichmäßig verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="857" />
+      <location filename="..\gui\stage_items.py" line="847" />
       <source>Assign to Layer</source>
       <translation>Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="859" />
+      <location filename="..\gui\stage_items.py" line="849" />
       <source>(none)</source>
       <translation>(keine)</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="864" />
+      <location filename="..\gui\stage_items.py" line="854" />
       <source>Delete element</source>
       <translation>Element löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="879" />
+      <location filename="..\gui\stage_items.py" line="869" />
       <source>Truss Height</source>
       <translation>Truss-Höhe</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="880" />
+      <location filename="..\gui\stage_items.py" line="870" />
       <source>Hang height (m), for the truss and the fixtures on it:</source>
       <translation>Höhe (m) für die Truss und ihre Fixtures:</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="891" />
+      <location filename="..\gui\stage_items.py" line="881" />
       <source>Element Label</source>
       <translation>Elementbeschriftung</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="892" />
+      <location filename="..\gui\stage_items.py" line="882" />
       <source>Label:</source>
       <translation>Beschriftung:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="23" />
+      <source>Truss Length...</source>
+      <translation>Truss-Länge...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="25" />
+      <source>Arm Length...</source>
+      <translation>Schenkellänge...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="27" />
+      <source>Diameter...</source>
+      <translation>Durchmesser...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="29" />
+      <source>Tower Size...</source>
+      <translation>Tower-Größe...</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\element_size_dialog.py" line="30" />
+      <source>Element Size...</source>
+      <translation>Elementgröße...</translation>
+    </message>
+    <message>
+      <source>Truss Length</source>
+      <translation type="vanished">Truss-Länge</translation>
+    </message>
+    <message>
+      <source>Element Size</source>
+      <translation type="vanished">Elementgröße</translation>
+    </message>
+    <message>
+      <source>Length (m):</source>
+      <translation type="vanished">Länge (m):</translation>
+    </message>
+    <message>
+      <source>Width (m):</source>
+      <translation type="vanished">Breite (m):</translation>
+    </message>
+    <message>
+      <source>Depth (m):</source>
+      <translation type="vanished">Tiefe (m):</translation>
     </message>
     <message>
       <source>Hang height (m) - moves every fixture on this truss's layer:</source>
@@ -9529,7 +9601,7 @@ Bedienung:
       <translation>3D-Vorschau einklappen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2853" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2867" />
       <location filename="..\gui\tabs\stage_tab.py" line="1293" />
       <source>No fixture selected</source>
       <translation>Kein Fixture ausgewählt</translation>
@@ -9800,7 +9872,7 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
       <translation>Fixtures von '{0}' auf dem Plan auswählen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2833" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2847" />
       <location filename="..\gui\tabs\stage_tab.py" line="2293" />
       <source>No layer</source>
       <translation>Kein Layer</translation>
@@ -9882,29 +9954,29 @@ Rechtsklick: ein-/ausblenden, bearbeiten, löschen.</translation>
       <translation>Bühnen-Layer hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2685" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2686" />
       <location filename="..\gui\tabs\stage_tab.py" line="2651" />
       <source>Layer Exists</source>
       <translation>Layer existiert bereits</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2686" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2687" />
       <location filename="..\gui\tabs\stage_tab.py" line="2652" />
       <source>A layer named '{0}' already exists.</source>
       <translation>Es gibt schon einen Layer namens '{0}'.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2678" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2679" />
       <source>Edit Stage Layer</source>
       <translation>Bühnen-Layer bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2731" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2745" />
       <source>Delete layer?</source>
       <translation>Layer löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2732" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2746" />
       <source>'{0}' has {1} fixture(s) and {2} stage element(s).
 
 Delete the layer? They keep their place and height and are on no layer then.</source>
@@ -9913,7 +9985,7 @@ Delete the layer? They keep their place and height and are on no layer then.</so
 Layer löschen? Platz und Höhe bleiben, sie sind dann auf keinem Layer.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2858" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2872" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
     </message>
@@ -10134,22 +10206,22 @@ Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
   <context>
     <name>StageView</name>
     <message>
-      <location filename="..\gui\stage_move.py" line="183" />
+      <location filename="..\gui\stage_move.py" line="190" />
       <source>Hangs on {1} at {2:g} m</source>
       <translation>Hängt an {1} auf {2:g} m</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_move.py" line="186" />
+      <location filename="..\gui\stage_move.py" line="193" />
       <source>{0} hang on {1} at {2:g} m</source>
       <translation>{0} hängen an {1} auf {2:g} m</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="597" />
+      <location filename="..\gui\StageView.py" line="600" />
       <source>Delete Truss?</source>
       <translation>Truss löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="599" />
+      <location filename="..\gui\StageView.py" line="602" />
       <source>{0} carries {1} fixture(s).
 
 Delete the truss anyway? They stay where they are, but hang on nothing.</source>
@@ -10158,27 +10230,42 @@ Delete the truss anyway? They stay where they are, but hang on nothing.</source>
 Truss trotzdem löschen? Die Fixtures bleiben, wo sie sind, hängen aber an nichts mehr.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="664" />
+      <location filename="..\gui\StageView.py" line="667" />
       <source>Layer Exists</source>
       <translation>Layer existiert bereits</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="666" />
+      <location filename="..\gui\StageView.py" line="669" />
       <source>A layer named '{0}' already exists. The truss and its layer keep their name.</source>
       <translation>Einen Layer '{0}' gibt es schon. Truss und Layer behalten ihren Namen.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="806" />
+      <location filename="..\gui\StageView.py" line="818" />
       <source>{0} fixture(s) moved to the end of the truss.</source>
       <translation>{0} Fixture(s) ans Ende der Truss verschoben.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="918" />
+      <location filename="..\gui\StageView.py" line="821" />
+      <source>{0} fixture(s) moved onto the truss.</source>
+      <translation>{0} Fixture(s) auf die Truss verschoben.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="860" />
+      <source>{0} fixture(s) on {1} moved down to its top.</source>
+      <translation>{0} Fixture(s) an {1} auf die Oberkante gesenkt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="870" />
+      <source>{0} is {1:g} m high.</source>
+      <translation>{0} ist {1:g} m hoch.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="961" />
       <source>Delete Mark?</source>
       <translation>Marker löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="920" />
+      <location filename="..\gui\StageView.py" line="963" />
       <source>{0} movement block(s) in the songs aim at {1}.
 
 Delete anyway? They then use the position stored in the block instead.</source>
@@ -10187,82 +10274,82 @@ Delete anyway? They then use the position stored in the block instead.</source>
 Trotzdem löschen? Sie nutzen dann die im Block gespeicherte Position.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1098" />
+      <location filename="..\gui\StageView.py" line="1141" />
       <source>A U D I E N C E</source>
       <translation>P U B L I K U M</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1395" />
+      <location filename="..\gui\StageView.py" line="1438" />
       <source>Set Orientation...</source>
       <translation>Ausrichtung festlegen...</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1402" />
+      <location filename="..\gui\StageView.py" line="1445" />
       <source>Assign to Layer</source>
       <translation>Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1408" />
+      <location filename="..\gui\StageView.py" line="1451" />
       <source>None</source>
       <translation>Keine</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1417" />
+      <location filename="..\gui\StageView.py" line="1460" />
       <source>Duplicate...</source>
       <translation>Duplizieren...</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1423" />
+      <location filename="..\gui\StageView.py" line="1466" />
       <source>Select All Fixtures</source>
       <translation>Alle Fixtures auswählen</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1429" />
+      <location filename="..\gui\StageView.py" line="1472" />
       <source>Deselect All</source>
       <translation>Auswahl aufheben</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="83" />
+      <location filename="..\gui\stage_arrange.py" line="88" />
       <source>Fixtures on a truss move along it, up to its end.</source>
       <translation>Fixtures an einer Truss bewegen sich nur an ihr entlang, bis zum Ende.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="285" />
+      <location filename="..\gui\stage_arrange.py" line="345" />
       <source>Not enough room on {0}: {1} fixtures need {2:.1f} m, it has {3:g} m.</source>
       <translation>Zu wenig Platz auf {0}: {1} Fixtures brauchen {2:.1f} m, es sind {3:g} m.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="291" />
+      <location filename="..\gui\stage_arrange.py" line="351" />
       <source>Some fixtures on {0} overlap: others hang there already.</source>
       <translation>Fixtures auf {0} überlappen sich: dort hängen schon andere.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="338" />
+      <location filename="..\gui\stage_arrange.py" line="401" />
       <source>Copies that hang on no truss: {0}</source>
       <translation>Kopien, die an keiner Truss hängen: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="391" />
+      <location filename="..\gui\stage_arrange.py" line="454" />
       <source>Align in a row</source>
       <translation>In eine Reihe</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="393" />
+      <location filename="..\gui\stage_arrange.py" line="456" />
       <source>Align in a column</source>
       <translation>In eine Spalte</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="401" />
+      <location filename="..\gui\stage_arrange.py" line="464" />
       <source>Spread evenly</source>
       <translation>Gleichmäßig verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="407" />
+      <location filename="..\gui\stage_arrange.py" line="470" />
       <source>Spread along {0}</source>
       <translation>Auf {0} verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="411" />
+      <location filename="..\gui\stage_arrange.py" line="474" />
       <source>Spread along truss</source>
       <translation>Auf Truss verteilen</translation>
     </message>

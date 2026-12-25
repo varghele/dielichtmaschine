@@ -7,8 +7,8 @@ the stage-plan canvas, and the printable plot all consume this one
 table, so adding an element is one line (plus the SVG, which the
 handoff already ships for all of these).
 
-Fixtures dock to the trusses (gui/StageView.py). A truss has a height of
-its own, StageElement.z_height.
+Fixtures dock to the trusses (gui/stage_move.py). A truss has a height of
+its own, StageElement.z_height; that of a tower is its top (``height_on``).
 """
 
 from dataclasses import dataclass
@@ -71,6 +71,38 @@ def symbol_path(kind: str) -> str:
 def is_truss(kind: str) -> bool:
     spec = CATALOG.get(kind)
     return spec is not None and spec.category == CATEGORY_TRUSS
+
+
+def is_tower(kind: str) -> bool:
+    return kind == "truss-tower"
+
+
+def height_on(truss, z_m: float) -> float:
+    """How high a lamp hangs on a truss. On a straight truss, a corner or a
+    ring at the height of the truss. The height of a tower is its top: a
+    lamp keeps its own height ``z_m`` between the floor and there."""
+    if is_tower(truss.kind):
+        return min(max(z_m, 0.0), truss.z_height)
+    return truss.z_height
+
+
+def height_set(config, lamp, z_m: float) -> float:
+    """The height a lamp (or its item) gets when the user sets ``z_m``: on a
+    tower between the floor and its top."""
+    tower = next((e for e in config.stage_elements if lamp.docked_to
+                  and e.element_id == lamp.docked_to and is_tower(e.kind)),
+                 None) if config else None
+    return z_m if tower is None else height_on(tower, z_m)
+
+
+def goes_with(truss, z_m: float):
+    """Which of its lamps get the new height ``z_m`` of a truss, before it
+    has it: a function of the height of the lamp. All of them, on a tower
+    only those that hang above a lower top."""
+    if is_tower(truss.kind):
+        lower = z_m < truss.z_height
+        return lambda lamp_z: lower and lamp_z > z_m
+    return lambda lamp_z: True
 
 
 def make_element(kind: str, x: float = 0.0, y: float = 0.0):

@@ -8,16 +8,18 @@ its answer while the lamp is on its way and the release writes the same one
 ``put`` gives lamps places without the mouse, by the same rules.
 """
 
-from math import cos, hypot, radians, sin
+from math import cos, radians, sin
 from typing import NamedTuple
 
 from PyQt6.QtCore import QCoreApplication, QPointF
 
+from config.models import Fixture, primary_group
 from gui.stage_items import FixtureItem, StageElementItem
 from gui.stage_undo import name_of
-from utils.stage_element_catalog import is_truss
+from utils.stage_element_catalog import height_on, is_tower, is_truss
+from utils.truss_shape import shape_of
 
-#: How far beside its outline a truss still catches a lamp.
+#: How far beside its metal a truss still catches a lamp.
 CATCH_M = 0.3
 
 
@@ -29,67 +31,71 @@ class Docking(NamedTuple):
     changes: dict = {}      # what is written into its item: name, value
 
 
-def on_truss(truss_item, place) -> QPointF:
-    """A place of the scene along (x) and across (y) a truss."""
-    local = truss_item.mapFromScene(place)
-    # The item turns in paint(), mapFromScene does not know of it.
+def into(truss_item, way: QPointF) -> tuple:
+    """A way in the scene as (x, y) in metres of a truss before it is turned:
+    the frame of utils/truss_shape.py."""
     angle = radians(-truss_item.element.rotation)
-    return QPointF(local.x() * cos(angle) - local.y() * sin(angle),
-                   local.x() * sin(angle) + local.y() * cos(angle))
+    x, y = way.x() / truss_item.ppm, way.y() / truss_item.ppm
+    return x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle)
 
 
-def direction_of(truss_item) -> QPointF:
-    """Along a truss, from its middle to one end, one pixel long."""
+def out_of(truss_item, x: float, y: float) -> QPointF:
+    """``into`` backwards."""
     angle = radians(truss_item.element.rotation)
-    return QPointF(cos(angle), sin(angle))
+    return QPointF(x * cos(angle) - y * sin(angle),
+                   x * sin(angle) + y * cos(angle)) * truss_item.ppm
 
 
-def half_length(truss_item) -> float:
-    return truss_item.element.width * truss_item.ppm / 2
+def on_truss(truss_item, place) -> tuple:
+    """A place of the scene in metres of a truss, from its middle."""
+    # The item turns in paint(), its own transform does not know of it.
+    return into(truss_item, place - truss_item.pos())
 
 
-def _on_line(truss_item, place) -> QPointF:
-    """The nearest place on the line of a straight truss."""
-    half = half_length(truss_item)
-    along = max(-half, min(half, on_truss(truss_item, place).x()))
-    return truss_item.mapToScene(direction_of(truss_item) * along)
+def place_on(truss_item, x: float, y: float) -> QPointF:
+    """``on_truss`` backwards."""
+    return truss_item.pos() + out_of(truss_item, x, y)
 
 
-def _distance(truss_item, place) -> float:
-    """Metres to the line of a straight truss, else to its middle."""
-    if truss_item.element.kind == "truss-straight":
-        way = place - _on_line(truss_item, place)
-    else:
-        way = place - truss_item.pos()
-    return round(hypot(way.x(), way.y()) / truss_item.ppm, 2)
+def nearest_metal(truss_item, place) -> QPointF:
+    """Where a lamp hangs that is let go at ``place``: the nearest place of
+    the line, the arms or the ring, on a tower of its square."""
+    return place_on(truss_item, *shape_of(truss_item.element).nearest(
+        *on_truss(truss_item, place)))
 
 
 def trusses_at(view, place, alone=True) -> list:
-    """The items of the trusses that have a place under them, or beside
-    them by no more than CATCH_M. ``alone`` is False for one of several
-    lamps: pulled back to the end of a straight truss they would lie on
-    each other there, so beyond its end they are not at it."""
+    """The items of the trusses that have a place on their metal, or beside
+    it by no more than CATCH_M. ``alone`` is False for one of several lamps:
+    pulled back to the end of a truss, or to the edge of a tower, they would
+    lie on each other there, so beyond it they are not at it."""
     found = []
     for item in view.stage_element_items:
         element = item.element
-        if is_truss(element.kind) and element.element_id:
-            local = on_truss(item, place)
-            pad = CATCH_M * item.ppm
-            end = pad if alone or element.kind != "truss-straight" \
-                else 0.01 * item.ppm
-            if abs(local.x()) <= element.width * item.ppm / 2 + end \
-                    and abs(local.y()) <= element.depth * item.ppm / 2 + pad:
-                found.append(item)
+        if is_truss(element.kind) and element.element_id \
+                and shape_of(element).reaches(
+                    *on_truss(item, place), CATCH_M,
+                    CATCH_M if alone else 0.01):
+            found.append(item)
     return found
 
 
-def hang_on(truss, place) -> Docking:
+def hang_on(truss, place, z_m) -> Docking:
     """A lamp that hangs on ``truss`` at ``place`` takes its layer and its
-    height."""
+    height. On a tower it keeps its own, ``z_m``, between the floor and the
+    top."""
     element = truss.element
     return Docking(place, truss, element, {
         "docked_to": element.element_id, "layer": element.layer,
-        "z_height": element.z_height, "z_uses_group_default": False})
+        "z_height": height_on(element, z_m),
+        "z_uses_group_default": False})
+
+
+def _height_of(view, lamp) -> float:
+    """Of an item, or of a new copy that has none yet."""
+    if isinstance(lamp, Fixture):
+        return lamp.get_effective_z(primary_group(view.config, lamp))
+    return lamp.z_height
 
 
 def docking_at(view, lamp, place, pass_trusses=False, but=(),
@@ -98,14 +104,14 @@ def docking_at(view, lamp, place, pass_trusses=False, but=(),
     ``place``, and what that changes.
 
     The nearest one does; of equally near ones that on which it hangs, then
-    the one drawn on top. A hidden or locked truss catches nothing, so
+    a truss before the tower it lies on, then the one drawn on top. A hidden or locked truss catches nothing, so
     while a layer is active only its own trusses do; a lamp that hangs on
     such a truss and stays over it keeps hanging. ``pass_trusses`` (Alt)
     lets the lamp pass all of them, and also takes it off. ``but``: these
     trusses do not count. ``alone``: see ``trusses_at``.
 
-    A lamp that is caught takes the layer and the height of the truss and
-    goes to the line of a straight one. A lamp that comes off gives back
+    A lamp that is caught takes the layer and the height of the truss (see
+    ``hang_on``) and goes to the nearest place of its metal. A lamp that comes off gives back
     the layer of its truss, if it still has that one; place and height
     stay."""
     held_by = lamp.docked_to
@@ -115,9 +121,10 @@ def docking_at(view, lamp, place, pass_trusses=False, but=(),
                 if item.isVisible() and not item.ghosted]
     if catching:
         truss = min(catching, key=lambda item: (
-            _distance(item, place), item.element.element_id != held_by))
-        return hang_on(truss, _on_line(truss, place)
-                       if truss.element.kind == "truss-straight" else place)
+            round(shape_of(item.element).off(*on_truss(item, place)), 2),
+            item.element.element_id != held_by, is_tower(item.element.kind)))
+        return hang_on(truss, nearest_metal(truss, place),
+                       _height_of(view, lamp))
     if not held_by:
         return Docking(place)
     for item in trusses:
@@ -218,7 +225,7 @@ class Move:
 
     def show(self, way: QPointF, pass_trusses=False) -> None:
         """Put them ``way`` (in the scene) from where they were, lamps that
-        will hang on the line of their truss, and light that truss up."""
+        will hang on the metal of their truss, and light that truss up."""
         if (way, pass_trusses) == (self.way, self.pass_trusses):
             return
         self.way, self.pass_trusses = way, pass_trusses

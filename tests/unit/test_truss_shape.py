@@ -1,7 +1,7 @@
 """Where the metal of a truss is: places along its centre line and the one
 nearest to a place beside it (utils/truss_shape.py)."""
 
-from math import hypot, pi
+from math import cos, hypot, pi, radians, sin
 
 import pytest
 
@@ -75,3 +75,50 @@ def test_a_small_truss_keeps_its_gap():
     (0.1, 1), (0.5, 1), (0.74, 1), (0.75, 2), (3.0, 6), (8.0, 16)])
 def test_bays_leave_no_rest(length, count):
     assert bays(length) == count
+
+
+@pytest.mark.parametrize("kind, width, depth", TRUSSES)
+@pytest.mark.parametrize("angle", range(0, 360, 15))
+def test_pushed_along_the_metal_and_never_back(kind, width, depth, angle):
+    """It stays on the metal, never goes farther than it was pushed, gets
+    nearer to where it is pushed to, and comes to rest."""
+    shape = TrussShape(kind, width, depth)
+    push = 0.4 * cos(radians(angle)), 0.4 * sin(radians(angle))
+    for n in range(9):
+        x, y = shape.at(shape.length * (n + 0.3) / 9)
+        for _ in range(60):
+            (dx, dy), = shape.pushed([(x, y)], *push)
+            assert hypot(dx, dy) <= 0.4 + 1e-6
+            x, y = x + dx, y + dy
+            assert shape.off(x, y) < 1e-3
+        assert shape.pushed([(x, y)], *push)[0] == pytest.approx(
+            (0.0, 0.0), abs=1e-3)
+
+
+@pytest.mark.parametrize("kind, width, depth", TRUSSES)
+def test_crossings_are_on_the_metal(kind, width, depth):
+    shape = TrussShape(kind, width, depth)
+    found = 0
+    for angle in range(0, 180, 15):
+        a, b = cos(radians(angle)), sin(radians(angle))
+        for value in (-1.0, -0.2, 0.0, 0.7, 9.0):
+            for x, y in shape.crossings(a, b, value):
+                found += 1
+                assert x * a + y * b == pytest.approx(value, abs=1e-6)
+                assert shape.off(x, y) < 1e-3
+    assert found > 10
+
+
+@pytest.mark.parametrize("kind, width, depth", [
+    *TRUSSES, ("truss-tower", 0.5, 0.5)])
+def test_what_it_reaches(kind, width, depth):
+    """Everywhere on the metal and 0.2 m beside it, nowhere else."""
+    shape = TrussShape(kind, width, depth)
+    for i in range(-60, 61):
+        for j in range(-60, 61):
+            x, y = i / 10 + 0.013, j / 10 + 0.017
+            off = shape.off(x, y)
+            if off < 0.199:
+                assert shape.reaches(x, y, 0.2, 0.2)
+            elif off > (0.2 + shape.profile / 2) * 2 ** 0.5:
+                assert not shape.reaches(x, y, 0.2, 0.2)

@@ -120,10 +120,12 @@ class Hand(Plan):
         for name in names:
             self.item(name).setSelected(True)
 
-    def menu(self, name, entry):
-        """Right-click the thing and choose. ``entry`` None: close it."""
-        pos = self.item(name).pos()
-        point = self.view.mapFromScene(pos)
+    def menu(self, name, entry, beside=(0.0, 0.0)):
+        """Right-click the thing and choose. ``entry`` None: close it.
+        ``beside``: metres to the right and up from its middle."""
+        item = self.item(name)
+        point = self.view.mapFromScene(item.pos() + QPointF(
+            beside[0], -beside[1]) * self.view.pixels_per_meter)
         viewport = self.view.viewport()
         self.menus.choose(entry)
         self.send(QEvent.Type.MouseButtonPress, point, RIGHT, RIGHT)
@@ -281,15 +283,58 @@ def edit_a_layer(hand):
     hand.layer("Truss 1", hand.tab.edit_layer_btn)
 
 
+def size(ok=OK, **values):
+    """Fill the dialog for the size of an element."""
+    def fill(dialog):
+        for name, value in values.items():
+            field = getattr(dialog, name)
+            (field.setChecked if isinstance(value, bool)
+             else field.setValue)(value)
+        return ok
+    return lambda hand: hand.dialogs.on("ElementSizeDialog", fill)
+
+
+def with_a(kind, act, *lamps, heights=(), **values):
+    """Another truss at the left, with the lamps on it, as if it had been
+    in the project from the start; then the action."""
+    def run(hand):
+        element = hand.view.add_stage_element_at(kind, *OTHER)
+        element.label = "Other"
+        hand.item("Other").set_geometry(**values)
+        for n, name in enumerate(lamps):
+            lamp, z = hand.lamp(name), (*heights, *[4.0] * len(lamps))[n]
+            lamp.docked_to, lamp.layer, lamp.z, lamp.z_uses_group_default = \
+                element.element_id, element.layer, z, False
+            lamp.x, lamp.y = (
+                a + b for a, b in zip(OTHER, METAL[kind][n]))
+        hand.tab.update_from_config()
+        hand.window._write_tabs_to_config()
+        hand.undo_list.clear()
+        hand.window._mark_config_clean()
+        hand.before = whole(hand.window)
+        act(hand)
+    return run
+
+
+#: The truss of ``with_a``, where its lamps hang, and metal without a lamp.
+OTHER = (-3.4, 0.3)
+METAL = {"truss-circle": [(-1.35, 0.0), (0.0, 1.35)],
+         "truss-corner": [(0.0, 1.35), (-1.35, -1.0)],
+         "truss-tower": [(0.1, 0.0), (0.2, 0.0)]}
+FREE = {"truss-circle": (1.35, 0.0), "truss-corner": (0.8, 1.35),
+        "truss-tower": (-0.28, 0.0)}
+RING = CORNER = {"width": 3.0, "depth": 3.0}
+
+
 def answer(title, value):
     return lambda hand: hand.inputs.answer(title, value)
 
 
-def menu(name, entry, prepare=None):
+def menu(name, entry, prepare=None, beside=(0.0, 0.0)):
     def act(hand):
         if prepare is not None:
             prepare(hand)
-        hand.menu(name, entry)
+        hand.menu(name, entry, beside)
     return act
 
 
@@ -409,11 +454,50 @@ ACTIONS = {
     "turn a truss": (menu("Truss 1", "Rotate +45°"), "Turn Truss 1"),
     "turn an element": (menu("riser", "Rotate -45°"), "Turn Riser"),
     "shorten a truss": (
-        menu("Truss 1", "Truss Length...", answer("Truss Length", 2.0)),
+        menu("Truss 1", "Truss Length...", size(width=2.0)),
         "Resize Truss 1"),
     "resize an element": (
-        menu("riser", "Element Size...", answer("Element Size", 1.25)),
+        menu("riser", "Element Size...", size(width=1.25, depth=1.0)),
         "Resize Riser"),
+    "arms of a corner": (with_a("truss-corner", menu(
+        "Other", "Arm Length...", size(width=1.5), FREE["truss-corner"]), "PAR 1",
+        "PAR 2", **CORNER), "Resize Other"),
+    "arms of different length": (with_a("truss-corner", menu(
+        "Other", "Arm Length...", size(arms_differ=True, depth=1.5),
+        FREE["truss-corner"]),
+        "PAR 1", "PAR 2", **CORNER), "Resize Other"),
+    "diameter of a circle": (with_a("truss-circle", menu(
+        "Other", "Diameter...", size(width=2.0), FREE["truss-circle"]), "PAR 1",
+        "PAR 2", **RING), "Resize Other"),
+    "size of a tower": (with_a("truss-tower", menu(
+        "Other", "Tower Size...", size(width=0.3, height=2.0),
+        FREE["truss-tower"]), "PAR 1", "PAR 2", heights=(1.0, 3.5)), "Resize Other"),
+    "hang a lamp on a circle": (with_a(
+        "truss-circle", lambda h: h.drag((1, -1), (-2, 0)), **RING),
+        "Move PAR 3"),
+    "hang a lamp on a tower": (with_a(
+        "truss-tower", lambda h: h.drag((-3, -1), (-3.5, 0.5))), "Move PAR 1"),
+    "arrow keys around a circle": (with_a(
+        "truss-circle", lambda h: keys(h, "PAR 1", "PAR 2", press=[
+            Qt.Key.Key_Right] * 3), "PAR 1", "PAR 2", **RING),
+        "Move 2 fixtures"),
+    "type an X on a circle": (with_a(
+        "truss-circle", lambda h: type_a_place(h, "x", "-3", "PAR 1"),
+        "PAR 1", **RING), "Move PAR 1"),
+    "spread along a circle": (with_a(
+        "truss-circle", arrange("Spread along Other", "PAR 1", "PAR 1",
+                                "PAR 2"), "PAR 1", "PAR 2", **RING),
+        "Spread 2 fixtures"),
+    "wheel over a lamp on a tower": (with_a(
+        "truss-tower", lambda h: h.wheel(-3.3, 0.3, 3), "PAR 1", heights=[3.85]),
+        "Set height of PAR 1"),
+    "type a height on a tower": (with_a(
+        "truss-tower", lambda h: h.type(h.panel("PAR 1").z_spin, "2.5"),
+        "PAR 1"), "Set height of PAR 1"),
+    "lower the layer of a tower": (with_a("truss-tower", lambda h: (
+        h.layer_dialog("Edit Stage Layer", height=2.0),
+        h.layer(h.element("Other").layer, h.tab.edit_layer_btn)),
+        "PAR 1", "PAR 2", heights=(1.0, 3.0)), "Edit Truss 2"),
     "height of a truss": (
         menu("Truss 1", "Truss Height...", answer("Truss Height", 5.5)),
         "Set height of Truss 1"),
@@ -734,7 +818,7 @@ def cancelled_copies(hand):
     lambda h: type_a_place(h, "x", "-3", "PAR 1"), cancelled_copies,
     arrange("Align in a row", "PAR 1", "PAR 1", "PAR 2"),
     cancelled_dialog, cancelled_orientation,
-    menu("Truss 1", "Truss Length...", cancel("Truss Length")),
+    menu("Truss 1", "Truss Length...", size(CANCEL, width=2.0)),
     menu("Truss 1", "Truss Height...", cancel("Truss Height")),
     menu("Truss 1", "Set Label...", cancel("Element Label")),
     menu("Truss 1", "Truss Height...", answer("Truss Height", 4.0)),
@@ -1466,3 +1550,22 @@ class TestAfterwards:
         window._autosave_write_async(path)
         window._autosave_worker.wait()
         assert Configuration.load(path).fixtures[0].x == -2.0
+
+
+def test_heights_on_a_tower_in_the_panel_and_of_its_layer(hand):
+    """No higher than its top, and the status bar says why."""
+    with_a("truss-tower", lambda h: h.type(h.panel("PAR 1").z_spin, "9"),
+           "PAR 1", "PAR 2", heights=(2.0, 3.0))(hand)
+    hand.tab._refresh_panel()
+    assert hand.lamp("PAR 1").z == 4.0
+    assert hand.tab.orientation_panel.z_spin.value() == 4.0
+    assert hand.window.statusBar().currentMessage() == "Other is 4 m high."
+    hand.layer_dialog("Edit Stage Layer", height=2.5)
+    hand.layer(hand.element("Other").layer, hand.tab.edit_layer_btn)
+    assert [hand.lamp(f"PAR {n}").z for n in (1, 2)] == [2.5, 2.5]
+    assert hand.window.statusBar().currentMessage() \
+        == "2 fixture(s) on Other moved down to its top."
+    hand.layer_dialog("Edit Stage Layer", height=6.0)
+    hand.layer(hand.element("Other").layer, hand.tab.edit_layer_btn)
+    assert hand.element("Other").z_height == 6.0
+    assert [hand.lamp(f"PAR {n}").z for n in (1, 2)] == [2.5, 2.5]

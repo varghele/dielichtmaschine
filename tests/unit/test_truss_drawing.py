@@ -280,7 +280,10 @@ class TestClicks:
         assert item.boundingRect().contains(inside.boundingRect())
         a = radians(turn)
         # Above the metal in the middle of its upper edge.
-        for beside, hit in ((0, True), (3.5, True), (4.5, False)):
+        # A tower is smaller than a lamp on it and has a wider edge.
+        edge = 10 if kind == "truss-tower" else 4
+        for beside, hit in ((0, True), (edge - 0.5, True),
+                            (edge + 0.5, False)):
             x, y = 0.0, -spec.depth * 25 - beside
             assert inside.contains(QPointF(
                 x * cos(a) - y * sin(a), x * sin(a) + y * cos(a))) is hit

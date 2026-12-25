@@ -391,6 +391,44 @@ def main(project, folder):
                 field.text(),
                 [round(f.x, 2) for f in window.config.fixtures[8:]]]
 
+    def take_all_back():
+        while window.rig_undo.stack.index():
+            window.undo_action.trigger()
+            yield 40
+
+    def ring_and_tower():
+        """PAR 1 to 4 around a circle and into its middle, PAR 7 and 8 at a
+        tower, one of them higher; then the tower gets lower."""
+        view.add_stage_element_at("truss-circle", -2.5, 1.0)
+        tower = view.add_stage_element_at("truss-tower", 3.0, 1.0)
+        view.scene.clearSelection()
+        yield 200
+        for start, end in ((-3.5, (-2.5, 2.5)), (-2.5, (-2.5, 1.0))):
+            yield from drag(at(start, -2.0), at(*end))
+        result["ring"] = [lamp(1), lamp(2)]
+        yield from drag(at(-4.0, -2.7), at(-0.1, -1.4))     # PAR 3 and 4
+        yield from menu(at(-1.5, -2.0), "Spread along Truss 1")
+        picture("ring")
+        result["ring spread"] = [lamp(3), lamp(4)]
+        yield from click(at(-2.5, 2.35))                    # PAR 1
+        yield from press(*[RIGHT_KEY] * 9)
+        result["around the ring"] = lamp(1)
+        window.config.fixtures[7].z = 3.0
+        view.update_from_config()
+        yield from drag(at(2.5, -2.0), at(3.0, 1.0))
+        yield from drag(at(3.5, -2.0), at(3.5, 1.0))
+        result["tower"] = [lamp(7), lamp(8)]
+        yield from menu(at(2.62, 1.0), "Tower Size...")
+        dialog = app.activeModalWidget()
+        dialog.height.setFocus()
+        dialog.height.selectAll()
+        picture("tower size")
+        yield from press(0x32, RETURN)
+        yield 300
+        result["lower tower"] = [tower.width, tower.z_height, lamp(7),
+                                 lamp(8), window.statusBar().currentMessage()]
+        picture("tower")
+
     def run():
         for _ in range(100):
             if window.config.fixtures:
@@ -403,9 +441,11 @@ def main(project, folder):
         result["3D preview"] = window.stage_tab._right_splitter.sizes()
         yield from eight_on_a_truss()
         yield from keys_on_the_plan()
-        while window.rig_undo.stack.index():
-            window.undo_action.trigger()
-            yield 40
+        yield from take_all_back()
+        yield from ring_and_tower()
+        yield from take_all_back()
+        window.config.fixtures[7].z = 0.5       # was no step
+        view.update_from_config()
         yield from delete_changed_trusses()
         yield from touch_things()
         yield from undo_in_the_way()

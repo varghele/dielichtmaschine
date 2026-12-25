@@ -93,32 +93,45 @@ class TestTrussLength:
         loaded = Configuration.load(path)
         assert loaded.stage_elements[0].width == 8.0
 
+    @staticmethod
+    def _answer(accept, **values):
+        """For the exec of the dialog: fill these fields. The dialogs that
+        opened are in ``seen``."""
+        from gui.dialogs.element_size_dialog import ElementSizeDialog
+        seen = []
+
+        def run(dialog):
+            seen.append(set(dialog.__dict__))
+            for name, value in values.items():
+                getattr(dialog, name).setValue(value)
+            return dialog.DialogCode(accept)
+        return patch.object(ElementSizeDialog, "exec", run), seen
+
     def test_straight_truss_prompts_for_length_only(self, view):
         """Depth is the truss profile; only length is asked for."""
-        from gui.widgets import decimal_spin_box
         view.add_stage_element("truss-straight")
         item = view.stage_element_items[0]
-        with patch.object(decimal_spin_box, "get_double",
-                          return_value=(9.0, True)) as prompt:
+        prompt, seen = self._answer(1, width=9.0)
+        with prompt:
             assert item._edit_size() is True
-        assert prompt.call_count == 1          # length only
-        assert item.element.width == 9.0
+        assert len(seen) == 1 and "depth" not in seen[0]
+        assert (item.element.width, item.element.depth) == (9.0, 0.3)
 
     def test_non_truss_prompts_for_width_and_depth(self, view):
-        from gui.widgets import decimal_spin_box
+        """In one dialog; it took two."""
         view.add_stage_element("drum-riser")
         item = view.stage_element_items[0]
-        with patch.object(decimal_spin_box, "get_double",
-                          side_effect=[(3.0, True), (2.5, True)]) as prompt:
+        prompt, seen = self._answer(1, width=3.0, depth=2.5)
+        with prompt:
             assert item._edit_size() is True
-        assert prompt.call_count == 2
+        assert len(seen) == 1
         assert (item.element.width, item.element.depth) == (3.0, 2.5)
 
     def test_cancelling_leaves_the_size_alone(self, view):
-        from gui.widgets import decimal_spin_box
         view.add_stage_element("truss-straight")
         item = view.stage_element_items[0]
-        with patch.object(decimal_spin_box, "get_double", return_value=(0.0, False)):
+        prompt, _ = self._answer(0, width=9.0)
+        with prompt:
             assert item._edit_size() is False
         assert item.element.width == 3.0
 

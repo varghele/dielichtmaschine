@@ -1,8 +1,8 @@
 """Where the metal of a truss is, for each kind, in metres.
 
 The one place that knows it: the drawing asks for the bays
-(gui/truss_drawing.py), docking and spreading can ask for the nearest place
-on the metal and for places along it.
+(gui/truss_drawing.py), docking, spreading, the arrow keys and typed numbers
+for the nearest place on the metal and for places along it.
 
 Everything is in the frame of the truss itself: its middle is 0/0, x to the
 right and y down the plan, towards the audience, before the truss is turned.
@@ -22,11 +22,15 @@ two differ is an oval.
 
 from bisect import bisect_right
 from functools import lru_cache
-from math import atan2, cos, hypot, pi, sin
+from math import acos, atan2, cos, hypot, pi, sin
 
 #: The drawing, not the lengths of real pieces.
 BAY_M = 0.5
 PROFILE_M = 0.3
+
+#: A push or a typed number moves a thing along a piece of truss only when that
+#: runs at least this much that way (the cosine of the angle between them).
+ALONG = 0.3
 
 #: Pieces an oval is measured in; a round ring is calculated.
 _PIECES = 720
@@ -111,6 +115,185 @@ class TrussShape:
             return (max(-self.width / 2, min(self.width / 2, x)),
                     max(-self.depth / 2, min(self.depth / 2, y)))
         return self.at(self.along(x, y))
+
+    def off(self, x: float, y: float) -> float:
+        """How far (x, y) is from the centre line, or from the square of a
+        tower."""
+        near_x, near_y = self.nearest(x, y)
+        return hypot(x - near_x, y - near_y)
+
+    def reaches(self, x: float, y: float, beside: float, end: float) -> bool:
+        """Whether (x, y) is on the metal, no more than ``beside`` next to
+        it, or ``end`` beyond an end of it. The middle of a ring and the
+        open side of a corner are neither. A tower is all ends."""
+        half_w, half_d = self.width / 2, self.depth / 2
+        if self.kind == "truss-tower":
+            return abs(x) <= half_w + end and abs(y) <= half_d + end
+        if self.kind == "truss-corner":
+            left, back = x + half_w, y + half_d     # from the outer corner
+            across, down = self.profile + beside, -beside
+            return (down <= back <= across and down <= left
+                    and x <= half_w + end) or (
+                        down <= left <= across and down <= back
+                        and y <= half_d + end)
+        if self.closed:
+            return (abs(x) <= half_w + beside and abs(y) <= half_d + beside
+                    and self.off(x, y) <= self.profile / 2 + beside)
+        return abs(x) <= half_w + end and abs(y) <= half_d + beside
+
+    def direction(self, along: float) -> tuple:
+        """The way the centre line runs at ``along``, one metre long."""
+        if self.closed:
+            angle = self.angle_at(along)
+            x, y = (-self._radii[0] * sin(angle), self._radii[1] * cos(angle))
+            return x / hypot(x, y), y / hypot(x, y)
+        for start, end, way in self._pieces():
+            if along <= end:
+                break
+        return way
+
+    def _pieces(self) -> list:
+        """The straight pieces of the centre line: where along it they
+        start and end, and which way they run."""
+        pieces, passed = [], 0.0
+        for (x0, y0), (x1, y1) in zip(self._points, self._points[1:]):
+            piece = hypot(x1 - x0, y1 - y0)
+            pieces.append((passed, passed + piece,
+                           ((x1 - x0) / piece, (y1 - y0) / piece)))
+            passed += piece
+        return pieces
+
+    def crossings(self, x: float, y: float, value: float) -> list:
+        """The places (a, b) of the centre line where a·x + b·y is
+        ``value``: those with a certain X or Y of the stage. Not on a piece
+        that hardly runs that way: there a centimetre would send a thing
+        metres along it."""
+        if self.closed:
+            a, b = self._radii[0] * x, self._radii[1] * y
+            reach = hypot(a, b)
+            if abs(value) > reach + 1e-6:
+                return []
+            aside = acos(max(-1.0, min(1.0, value / reach)))
+            return [self._on_ring(atan2(b, a) + turn)
+                    for turn in (-aside, aside)]
+        found = []
+        for (start, end, way), (x0, y0) in zip(self._pieces(), self._points):
+            runs = way[0] * x + way[1] * y
+            if abs(runs) >= ALONG:
+                along = (value - x0 * x - y0 * y) / runs
+                if -1e-6 <= along <= end - start + 1e-6:
+                    found.append((x0 + along * way[0], y0 + along * way[1]))
+        return found
+
+    # ── Pushed along ──────────────────────────────────────────────────
+
+    def pushed(self, places, x: float, y: float) -> list:
+        """How far things at ``places`` go, each (x, y), when all of them
+        are pushed by (x, y).
+
+        They go that far along the metal, to the side that is nearer to the
+        push, and stop at its end, or where a ring turns back. All by the
+        same way, so they keep their distances; none when they would have
+        to go to different sides. A thing beside the metal goes as the
+        place nearest to it. On a tower they go as pushed, up to the edge
+        of the square."""
+        if self.kind == "truss-tower":
+            share = 1.0
+            for place in places:
+                for at, way, half in zip(self.nearest(*place), (x, y),
+                                         (self.width / 2, self.depth / 2)):
+                    if way:
+                        room = half - at if way > 0 else half + at
+                        share = min(share, max(0.0, room) / abs(way))
+            return [(x * share, y * share)] * len(places)
+        alongs = [self.along(*place) for place in places]
+        if self.closed:
+            way = self._way_round(alongs, x, y)
+        else:
+            ways = [self._way_from(along, x, y) for along in alongs]
+            way = min(ways, key=abs)
+            if min(ways) < 0 < max(ways):
+                way = 0.0
+        if not way:
+            return [(0.0, 0.0)] * len(places)
+        moves = []
+        for along in alongs:
+            (x0, y0), (x1, y1) = self.at(along), self.at(along + way)
+            moves.append((x1 - x0, y1 - y0))
+        return moves
+
+    def _way_from(self, along: float, x: float, y: float) -> float:
+        """How far a push moves a thing on a line or on arms, negative
+        towards the start. It goes around the joint when the next arm runs
+        that way too."""
+        length, best = hypot(x, y), 0.0
+        for side in (1, -1):
+            at = along
+            for start, end, way in self._pieces()[::side]:
+                stop = end if side > 0 else start
+                if (stop - at) * side <= 1e-9:
+                    continue        # behind it
+                if side * (way[0] * x + way[1] * y) < ALONG * length:
+                    break
+                at += side * min((stop - at) * side,
+                                 length - abs(at - along))
+            if abs(at - along) > abs(best) + 1e-9:
+                best = at - along
+        return best
+
+    def _way_round(self, alongs, x: float, y: float) -> float:
+        """How far a push turns things on a ring, clockwise positive: until
+        their middle is where the ring reaches farthest that way. Not at
+        all when they are all around it, or just opposite."""
+        angles = [2 * pi * along / self.length for along in alongs]
+        middle = (sum(map(cos, angles)) / len(angles),
+                  sum(map(sin, angles)) / len(angles))
+        if hypot(*middle) < 0.05:
+            return 0.0
+        goal = 2 * pi * self._way_to(atan2(
+            self._radii[1] * y, self._radii[0] * x)) / self.length
+        turn = (goal - atan2(middle[1], middle[0]) + pi) % (2 * pi) - pi
+        if abs(turn) > pi - 1e-3:
+            return 0.0
+        way = turn * self.length / (2 * pi)
+        return max(-hypot(x, y), min(hypot(x, y), way))
+
+    # ── Another size ──────────────────────────────────────────────────
+
+    def place_after(self, x: float, y: float, after: "TrussShape") -> tuple:
+        """Where a thing that hangs at (x, y) is when the truss gets the
+        size of ``after``, in the frame of that one, and whether it had to
+        give way: it did not fit any more.
+
+        On a straight truss it stays where it is, on a corner as far from
+        the joint, on a ring at the same part of the way around it. What
+        does not fit goes to the end or to the edge. A thing beside the
+        metal (projects from before v1.6) stays while the box of the truss
+        still covers it."""
+        box = [(now / 2 + 2e-4 if now < old else float("inf")) for old, now in
+               ((self.width, after.width), (self.depth, after.depth))]
+        on_metal = self.off(x, y) <= self.profile / 2 + 0.01
+        if self.closed and on_metal:
+            return after.at(self.along(x, y) / self.length
+                            * after.length), False
+        if self.kind == "truss-corner":
+            # From the outer corner of the joint, which stays in its place.
+            corner = (after.width - self.width) / 2, \
+                (after.depth - self.depth) / 2
+            moved = x - corner[0], y - corner[1]
+            fits = moved[0] <= after.width / 2 + 2e-4 \
+                and moved[1] <= after.depth / 2 + 2e-4
+            if not on_metal or fits and after.profile == self.profile:
+                return (moved, False) if fits \
+                    else (after.nearest(*moved), True)
+            joint, way = after._pieces()[0][1], \
+                self.along(x, y) - self._pieces()[0][1]
+            return after.at(joint + way), not fits
+        if self.kind == "truss-straight":
+            box[1] = float("inf")   # the profile is the line
+        if abs(x) <= box[0] and abs(y) <= box[1]:
+            return (x, y), False
+        return after.nearest(x, y), True
 
     # ── The ring ──────────────────────────────────────────────────────
 
