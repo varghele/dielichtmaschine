@@ -52,6 +52,7 @@ from config.models import (
 )
 from gui.dialog_buttons import dialog_buttons
 from gui.group_palette import GROUP_PALETTE, saved_group_color
+from gui.stage_undo import RigUndo
 from gui.theme_tokens import THEMES
 from gui.theme_style import active_tokens
 from gui.ui_metrics import (
@@ -423,6 +424,8 @@ class FixturesTab(BaseTab):
         self._is_rebuilding = False
 
         super().__init__(config, parent)
+        # The shell gives it the list it shares with the Stage tab.
+        self.share_rig_undo(RigUndo(parent=self))
 
         self._notify_timer = QtCore.QTimer(self)
         self._notify_timer.setSingleShot(True)
@@ -442,6 +445,62 @@ class FixturesTab(BaseTab):
             self.color_index = 0
             self._selected_group = None
         self._config = config
+
+    # ------------------------------------------------------------------
+    # Undo (gui/stage_undo.py)
+    # ------------------------------------------------------------------
+    def share_rig_undo(self, rig_undo) -> None:
+        """The undo list this tab shares with the Stage tab."""
+        self.rig_undo = rig_undo
+        self._selected_before = []
+        rig_undo.stepping.connect(self._remember_selection)
+
+    def _step(self, what: str, about):
+        """Everything in ``with self._step(...)`` is one undo step."""
+        self.rig_undo.follow(self.config)
+        return self.rig_undo.step(what, about)
+
+    def _remember_selection(self) -> None:
+        """Before an undo: afterwards the rows are other fixtures."""
+        self._selected_before = [
+            self.config.fixtures[row] for row in self._selected_fixture_rows()]
+
+    def follow_undo(self, step) -> None:
+        """Show the table, the groups and the inspector after an undo or
+        redo, with the fixtures it was about selected. When none of them is
+        in the project, the selection stays."""
+        if step.change.touches_patch():
+            self.update_from_config(force=True)
+        for group in step.about:
+            if isinstance(group, FixtureGroup) \
+                    and self.config.groups.get(group.name) is group:
+                self._selected_group = group.name
+                self._refresh_groups_panel()
+        self._select_fixtures(step.about) \
+            or self._select_fixtures(self._selected_before)
+        # Also the field with the cursor: it may show another fixture.
+        self._refresh_inspector(force=True)
+
+    def _select_fixtures(self, fixtures) -> bool:
+        """Select their rows. Nothing changes when none has one."""
+        wanted = set(map(id, fixtures))
+        rows = [row for row, fixture in enumerate(self.config.fixtures)
+                if id(fixture) in wanted and row < self.table.rowCount()]
+        if not rows:
+            return False
+        self._select_rows(rows)
+        self.table.scrollToItem(self.table.item(rows[0], COL_NUM))
+        return True
+
+    def _select_rows(self, rows) -> None:
+        model = self.table.model()
+        selection = QtCore.QItemSelection()
+        last_col = self.table.columnCount() - 1
+        for row in rows:
+            selection.select(model.index(row, 0), model.index(row, last_col))
+        self.table.selectionModel().select(
+            selection,
+            QtCore.QItemSelectionModel.SelectionFlag.ClearAndSelect)
 
     # ------------------------------------------------------------------
     # Tab lifecycle
@@ -1235,21 +1294,11 @@ class FixturesTab(BaseTab):
         self._selected_group = name
         self._refresh_groups_panel()
 
-        model = self.table.model()
-        selection_model = self.table.selectionModel()
-        if model is None or selection_model is None:
-            return
-        selection = QtCore.QItemSelection()
-        last_col = self.table.columnCount() - 1
-        for row, fixture in enumerate(self.config.fixtures):
-            # Membership check spans the whole groups list, so clicking a
-            # group row selects secondary members too.
-            if name in fixture.groups and row < self.table.rowCount():
-                selection.select(model.index(row, 0),
-                                 model.index(row, last_col))
-        selection_model.select(
-            selection,
-            QtCore.QItemSelectionModel.SelectionFlag.ClearAndSelect)
+        # Membership check spans the whole groups list, so clicking a
+        # group row selects secondary members too.
+        self._select_rows([
+            row for row, fixture in enumerate(self.config.fixtures)
+            if name in fixture.groups and row < self.table.rowCount()])
 
     def _add_group(self):
         """The groups panel '+' flow: name + lighting role dialog."""
@@ -1274,6 +1323,10 @@ class FixturesTab(BaseTab):
 
     def _create_group(self, name: str, role: str = ""):
         """Create (or re-role) a group; empty groups persist until used."""
+        self._put_group(name, role)
+        self._show_new_group(name)
+
+    def _put_group(self, name: str, role: str = ""):
         if name not in self.config.groups:
             # Newly created groups order spatially by default (v1.5
             # topology decision); imported/derived groups stay manual.
@@ -1282,6 +1335,8 @@ class FixturesTab(BaseTab):
             self._ensure_group_color(name)
         elif role:
             self.config.groups[name].lighting_role = role
+
+    def _show_new_group(self, name: str):
         self._selected_group = name
         self._refresh_groups_panel()
         self._refresh_inspector()
@@ -1346,12 +1401,12 @@ class FixturesTab(BaseTab):
                 if model else {item.row() for item in self.table.selectedItems()})
         return sorted(r for r in rows if 0 <= r < len(self.config.fixtures))
 
-    def _refresh_inspector(self):
+    def _refresh_inspector(self, force: bool = False):
         """Load the selected fixture into the inspector.
 
         Signals stay blocked during population; widgets the user is
         typing into (focus) are skipped so a refresh never fights the
-        caret or a half-typed value.
+        caret or a half-typed value, unless ``force`` is set.
         """
         row = self._selected_fixture_row()
         fixture = self.config.fixtures[row] if row >= 0 else None
@@ -1382,19 +1437,19 @@ class FixturesTab(BaseTab):
         self.inspector_source.setText(
             f"{fixture.manufacturer} · {fixture.model} · {source}")
 
-        if not self.insp_name.hasFocus():
+        if force or not self.insp_name.hasFocus():
             self.insp_name.blockSignals(True)
             self.insp_name.setText(fixture.name)
             self.insp_name.blockSignals(False)
 
         for spin, value in ((self.insp_universe, fixture.universe),
                             (self.insp_address, fixture.address)):
-            if not spin.hasFocus():
+            if force or not spin.hasFocus():
                 spin.blockSignals(True)
                 spin.setValue(value)
                 spin.blockSignals(False)
 
-        if not self.insp_mode.hasFocus():
+        if force or not self.insp_mode.hasFocus():
             self.insp_mode.blockSignals(True)
             self.insp_mode.clear()
             if fixture.available_modes:
@@ -1408,7 +1463,7 @@ class FixturesTab(BaseTab):
                 self.insp_mode.addItem(fixture.current_mode)
             self.insp_mode.blockSignals(False)
 
-        if not self.insp_group.hasFocus():
+        if force or not self.insp_group.hasFocus():
             self.insp_group.blockSignals(True)
             self.insp_group.clear()
             self.insp_group.addItem("")
@@ -1417,7 +1472,7 @@ class FixturesTab(BaseTab):
             self.insp_group.setCurrentText(primary_group_name(fixture))
             self.insp_group.blockSignals(False)
 
-        if not self.insp_role.hasFocus():
+        if force or not self.insp_role.hasFocus():
             group = primary_group(self.config, fixture)
             role = getattr(group, "lighting_role", "") if group else ""
             self.insp_role.blockSignals(True)
@@ -1886,17 +1941,25 @@ class FixturesTab(BaseTab):
         if source is None:
             return
         new_name = self._unique_group_name(f"{name} copy")
-        self._create_group(new_name, getattr(source, "lighting_role", ""))
+        with self._step("duplicate", []) as step:
+            self._put_group(new_name, source.lighting_role)
+            step.named = [source]
+            step.about = [self.config.groups[new_name]]
+        self._show_new_group(new_name)
 
     def _delete_group(self, name: str):
         """Delete a group: remove that MEMBERSHIP from every fixture that
         lists it (the fixtures themselves survive, keeping their other
         memberships; the next listed group becomes primary where this
         was groups[0]), then drop the group itself."""
-        for fixture in self.config.fixtures:
-            if name in fixture.groups:
-                fixture.groups[:] = [g for g in fixture.groups if g != name]
-        self.config.groups.pop(name, None)
+        group = self.config.groups.get(name)
+        with self._step("delete", [group] if group else []):
+            for fixture in self.config.fixtures:
+                if name in fixture.groups:
+                    fixture.groups[:] = [
+                        g for g in fixture.groups if g != name]
+            self.config.groups.pop(name, None)
+            self._update_groups()
         self.group_colors.pop(name, None)
         if self._selected_group == name:
             self._selected_group = None
@@ -2183,9 +2246,10 @@ class FixturesTab(BaseTab):
         row = self._selected_fixture_row()
         if row < 0:
             return
-        self.config.fixtures.pop(row)
-        self._update_groups()
-        self.config.ensure_universes_for_fixtures()
+        with self._step("delete", [self.config.fixtures[row]]):
+            self.config.fixtures.pop(row)
+            self._update_groups()
+            self.config.ensure_universes_for_fixtures()
         self.update_from_config(force=True)
         self._notify_main_window()
 
@@ -2288,14 +2352,12 @@ class FixturesTab(BaseTab):
         new_fixture.universe = new_universe
         new_fixture.address = new_address
 
-        # Add to configuration
-        self.config.fixtures.append(new_fixture)
-
-        # Add to every group it is a member of (derived lists).
-        for group_name in new_fixture.groups:
-            if group_name in self.config.groups:
-                self.config.groups[group_name].fixtures.append(new_fixture)
-                self.config.groups[group_name].apply_fixture_order()
+        with self._step("duplicate", [new_fixture]) as step:
+            step.named = [original_fixture]
+            self.config.fixtures.append(new_fixture)
+            self._update_groups()
+            # The next free address may be in a new universe.
+            self.config.ensure_universes_for_fixtures()
 
         # Refresh table
         self.update_from_config(force=True)

@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QDoubleSpinBox, QLineEdit,
 from config.models import (
     Configuration, Fixture, FixtureGroup, FixtureMode, LightBlock, LightLane,
     MidiBoardMap, MovementBlock, ShowPart, Song, Spot, StageElement,
-    StageLayer, TimelineData, Universe)
+    StageLayer, TimelineData, Universe, primary_group)
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
 from tests.e2e.conftest import (
     MH_MFR, MH_MODEL, PAR_MFR, PAR_MODEL, TAB_FIXTURES, TAB_SHOWS, TAB_STAGE,
@@ -173,6 +173,8 @@ class Hand(Plan):
     def key(self, name):
         QTest.keyClick(self.window, Qt.Key.Key_Z if name == "undo"
                        else Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
+        # Let go of Ctrl: tables ask for it when a row is selected.
+        QTest.keyRelease(self.window, Qt.Key.Key_Control)
         return self.window.statusBar().currentMessage()
 
     def panel(self, *names):
@@ -391,9 +393,14 @@ def yes(monkeypatch):
 
 @pytest.fixture
 def hand(main_window, tmp_path, dialogs, menus, inputs, yes):
+    yield at_work(main_window, tmp_path, rig(), dialogs, menus, inputs)
+    main_window.hide()
+
+
+def at_work(window, tmp_path, config, dialogs, menus, inputs):
+    """The project saved, opened again and shown on the Stage tab."""
     path = str(tmp_path / "rig.lms")
-    rig().save(path)
-    window = main_window
+    config.save(path)
     window.resize(1600, 1000)
     window.show()
     window._pending_config_path = path
@@ -405,8 +412,7 @@ def hand(main_window, tmp_path, dialogs, menus, inputs, yes):
     # group have it written into them.
     window._write_tabs_to_config()
     window._mark_config_clean()
-    yield Hand(window, dialogs, menus, inputs)
-    window.hide()
+    return Hand(window, dialogs, menus, inputs)
 
 
 def whole(window):
@@ -426,7 +432,7 @@ def shows_the_project(hand):
     assert {id(i.fixture) for i in fixtures} == set(map(id, config.fixtures))
     for item in fixtures:
         lamp = item.fixture
-        group = config.groups.get(lamp.groups[0])
+        group = primary_group(config, lamp)
         assert (item.pos().x(), item.pos().y()) == pytest.approx(
             view.meters_to_pixels(lamp.x, lamp.y))
         assert (item.layer, item.docked_to) == (lamp.layer, lamp.docked_to)

@@ -1,0 +1,514 @@
+"""Undo of Delete and Duplicate on the Fixtures tab, lamps and groups
+(gui/stage_undo.py, stage 5 of docs/stage-setup-plan.md), through the real
+MainWindow. The list is the one of the Stage tab: tests/e2e/test_stage_undo.py
+has its rig, its hand and everything that is done on the plan."""
+from __future__ import annotations
+
+import pytest
+from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QMenu
+
+from config.models import FixtureGroup, MatrixGrid
+from gui.tabs.fixtures_tab import COL_ADDRESS, COL_FIXTURE, COL_GROUP
+from tests.e2e.conftest import TAB_FIXTURES, TAB_STAGE, goto_tab
+from tests.e2e.test_output_follows_rig import (
+    LEVEL, Wire, fake_audio_input, make_config, open_config, par, play,
+    settle, start_auto, wait_for)
+from tests.e2e.test_stage_undo import (     # noqa: F401 (fixtures)
+    _lamp, at_work, rig, shows_the_project, slot_errors, whole, yes)
+
+
+def rig_with_groups():
+    """The rig of the Stage tab, and: lamps in two groups, a group with a
+    grid and rows by hand, one with a single lamp, an empty one, a lamp in no
+    group, one in a universe that was deleted, and a full universe."""
+    config = rig()
+    lamps = {f.name: f for f in config.fixtures}
+    loose = _lamp("Loose", 4.0, -2.0, 60)
+    loose.groups = []
+    solo = _lamp("Solo", 4.0, -1.0, 70)
+    solo.groups = ["Single"]
+    dark = _lamp("Dark", 4.0, 0.0, 1)
+    dark.groups, dark.universe = ["Pars"], 4
+    last = _lamp("Last", 4.0, 1.0, 1)
+    last.groups, last.universe = [], 3
+    last.current_mode = last.available_modes[0].name = "Full"
+    last.available_modes[0].channels = 512
+    config.fixtures += [loose, solo, dark, last]
+    config.groups["Pars"].fixtures.append(dark)
+    surface = [lamps["Hung 2"], lamps["MH 1"], lamps["PAR 1"]]
+    for lamp in surface:
+        lamp.groups.append("Surface")
+    config.groups["Surface"] = FixtureGroup(
+        "Surface", surface, color="#123456", lighting_role="accent",
+        export_intensity=170, matrix=MatrixGrid(rows={"MH 1": 2}))
+    config.groups["Single"] = FixtureGroup(
+        "Single", [solo], color="#654321", default_z_height=1.25)
+    config.groups["Nobody"] = FixtureGroup("Nobody", [])
+    config.ensure_universes_for_fixtures()
+    config.remove_universe(4)
+    return config
+
+
+@pytest.fixture
+def hand(main_window, tmp_path, dialogs, menus, inputs, yes,    # noqa: F811
+         monkeypatch):
+    def choose(menu, *_):
+        chosen = menus._exec(menu)
+        if chosen is not None:
+            chosen.trigger()        # as the real one does
+        return chosen
+    monkeypatch.setattr(QMenu, "exec", choose)
+    hand = at_work(main_window, tmp_path, rig_with_groups(), dialogs, menus,
+                   inputs)
+    goto_tab(main_window, TAB_FIXTURES)
+    # The table is filled a moment after the tab is shown.
+    assert wait_for(lambda: table(hand).table.rowCount() == 11)
+    yield hand
+    main_window.hide()
+
+
+def table(hand):
+    return hand.window.fixtures_tab
+
+
+def select(hand, *names):
+    tab = table(hand)
+    tab._select_rows([row for row, f in enumerate(hand.config.fixtures)
+                      if f.name in names])
+
+
+def selected(hand):
+    tab = table(hand)
+    return [hand.config.fixtures[row].name
+            for row in tab._selected_fixture_rows()]
+
+
+def rename(hand, name):
+    field = table(hand).insp_name
+    field.selectAll()
+    QTest.keyClicks(field, name)
+
+
+def button(name, which):
+    def act(hand):
+        select(hand, name)
+        getattr(table(hand), which).click()
+    return act
+
+
+def menu(name, entry):
+    """Right-click the row and choose."""
+    def act(hand):
+        tab = table(hand)
+        row = next(row for row, f in enumerate(hand.config.fixtures)
+                   if f.name == name)
+        hand.menus.choose(entry)
+        QApplication.processEvents()        # the rows get their places
+        tab.table.customContextMenuRequested.emit(
+            tab.table.visualItemRect(tab.table.item(row, COL_FIXTURE)).center())
+    return act
+
+
+def group_menu(name, entry):
+    def act(hand):
+        hand.menus.choose(entry)
+        table(hand)._show_group_context_menu(name, QPoint(0, 0))
+    return act
+
+
+#: what: (the action, the name of its step)
+ACTIONS = {
+    "delete a lamp": (button("PAR 2", "remove_btn"), "Delete PAR 2"),
+    "delete from the menu": (menu("Loose", "Delete"), "Delete Loose"),
+    "delete a hung lamp in two groups": (
+        button("Hung 2", "remove_btn"), "Delete Hung 2"),
+    "delete a lamp of the grid": (button("MH 1", "remove_btn"), "Delete MH 1"),
+    "delete the only lamp of a group": (
+        button("Solo", "remove_btn"), "Delete Solo"),
+    "delete the only lamp of a deleted universe": (
+        button("Dark", "remove_btn"), "Delete Dark"),
+    "duplicate a lamp": (button("PAR 1", "duplicate_btn"), "Duplicate PAR 1"),
+    "duplicate from the menu": (
+        menu("Hung 1", "Duplicate"), "Duplicate Hung 1"),
+    "duplicate into a new universe": (
+        button("Last", "duplicate_btn"), "Duplicate Last"),
+    "delete a group": (group_menu("Pars", "Delete group"), "Delete Pars"),
+    "delete a second group": (
+        group_menu("Surface", "Delete group"), "Delete Surface"),
+    "delete a group of one": (
+        group_menu("Single", "Delete group"), "Delete Single"),
+    "delete an empty group": (
+        group_menu("Nobody", "Delete group"), "Delete Nobody"),
+    "duplicate a group": (
+        group_menu("Surface", "Duplicate group"), "Duplicate Surface"),
+}
+
+
+def shows_the_table(hand):
+    """The table, the group rows and the inspector show the project."""
+    tab, config = table(hand), hand.config
+    assert [tab.table.item(row, COL_FIXTURE).text()
+            for row in range(tab.table.rowCount())] == [
+                f.name for f in config.fixtures]
+    for row, lamp in enumerate(config.fixtures):
+        shown = tab.table.item(row, COL_GROUP).text()
+        assert (shown.split(" · ") if lamp.groups else []) == [
+            name.upper() for name in lamp.groups] or not lamp.groups
+        assert tab.table.item(row, COL_ADDRESS).text().startswith(
+            f"{lamp.address:03d}")
+    rows = [tab._groups_layout.itemAt(n).widget()
+            for n in range(tab._groups_layout.count())]
+    assert [row._group_name for row in rows] == list(config.groups)
+    lamp = config.fixtures[tab._selected_fixture_row()]
+    assert tab.insp_name.text() == lamp.name
+    assert tab.insp_address.value() == lamp.address
+
+
+@pytest.mark.parametrize("name", ACTIONS)
+def test_every_action(hand, name):
+    act, text = ACTIONS[name]
+    window = hand.window
+    before = whole(window)
+    objects = {id(x) for x in (*hand.config.fixtures,
+                               *hand.config.groups.values())}
+    assert not window.is_config_dirty()
+
+    act(hand)
+    QApplication.processEvents()
+    after = whole(window)
+    assert after[0] != before[0]
+    assert hand.undo_list.count() == 1
+    assert window.undo_action.text() == f"Undo {text}"
+    for _ in range(2):
+        assert hand.key("undo") == f"Undone: {text}"
+        assert whole(window)[0] == before[0]
+        assert not window.is_config_dirty()
+        assert {id(x) for x in (*hand.config.fixtures,
+                                *hand.config.groups.values())} == objects
+        shows_the_project(hand)
+        shows_the_table(hand)
+        assert hand.key("redo") == f"Redone: {text}"
+        assert whole(window)[0] == after[0]
+        assert window.is_config_dirty()
+        shows_the_project(hand)
+        shows_the_table(hand)
+    window._write_tabs_to_config()              # as a save would
+    hand.key("undo")
+    window._write_tabs_to_config()
+    assert whole(window)[0] == before[0]
+    assert not window.is_config_dirty()
+
+
+def test_one_list_with_the_stage_tab(hand):
+    """Deleted, moved and duplicated in turns, all the way back and forward."""
+    window = hand.window
+    states = [whole(window)[0]]
+
+    def on_the_stage(act):
+        goto_tab(window, TAB_STAGE)
+        hand.view.fit_to_stage()
+        QApplication.processEvents()
+        act()
+        goto_tab(window, TAB_FIXTURES)
+    for act in (
+            lambda: on_the_stage(lambda: hand.drag((-3, -1), (-2, 0))),
+            lambda: button("PAR 1", "duplicate_btn")(hand),
+            lambda: group_menu("Surface", "Delete group")(hand),
+            lambda: on_the_stage(lambda: hand.menu(
+                "Truss 1", "Delete element")),
+            lambda: button("Hung 1", "remove_btn")(hand),
+            lambda: button("PAR 1", "remove_btn")(hand),
+            lambda: group_menu("Pars", "Delete group")(hand)):
+        act()
+        QApplication.processEvents()
+        window._write_tabs_to_config()
+        states.append(whole(window)[0])
+        assert hand.undo_list.count() == len(states) - 1, \
+            window.undo_action.text()
+    for state in reversed(states[:-1]):
+        hand.key("undo")
+        window._write_tabs_to_config()
+        assert whole(window)[0] == state
+        shows_the_table(hand)
+    for state in states[1:]:
+        hand.key("redo")
+        window._write_tabs_to_config()
+        assert whole(window)[0] == state
+
+
+def test_the_songs_still_aim_at_the_group(hand):
+    """Deleting a group leaves the lanes alone, so undo finds them."""
+    window = hand.window
+    lanes = [lane for song in hand.config.songs.values()
+             for lane in song.timeline_data.lanes]
+    group_menu("Heads", "Delete group")(hand)
+    assert [lane.fixture_targets for lane in lanes] == [["Heads"]] * 2
+    hand.key("undo")
+    from utils.target_resolver import resolve_targets_unique
+    assert [f.name for f in resolve_targets_unique(
+        lanes[0].fixture_targets, window.config)] == ["MH 1", "MH 2"]
+
+
+def test_nothing_selected_is_no_step(hand):
+    table(hand).table.clearSelection()
+    table(hand)._remove_fixture()
+    group_menu("Nobody", None)
+    assert hand.undo_list.count() == 0
+
+
+class TestChangedInBetween:
+    def test_other_lamps_keep_what_they_got(self, hand):
+        """Address, name, mode, a new lamp, another group, a grid."""
+        config, tab = hand.config, table(hand)
+        button("PAR 2", "remove_btn")(hand)
+        select(hand, "PAR 1")
+        rename(hand, "Renamed")
+        tab.insp_address.setValue(200)
+        select(hand, "PAR 3")
+        tab._assign_selected_to_group("Surface")
+        tab._set_group_order_mode("Surface", False)
+        new = _lamp("New", 0.5, -2.0, 300)
+        config.fixtures.append(new)
+        tab.save_to_config()
+        config.groups["Pars"].matrix = grid = MatrixGrid()
+        hand.key("undo")
+        assert [f.name for f in config.fixtures[:3]] == [
+            "Renamed", "PAR 2", "PAR 3"]
+        assert config.fixtures[-1] is new
+        assert config.fixtures[0].address == 200
+        assert config.fixtures[2].groups == ["Pars", "Surface"]
+        assert config.groups["Pars"].matrix is grid
+        for group in config.groups.values():
+            assert group.fixture_order == [f.name for f in group.fixtures]
+            assert {id(f) for f in group.fixtures} == {
+                id(f) for f in config.fixtures if group.name in f.groups}
+        before = whole(hand.window)[0]
+        hand.window._write_tabs_to_config()
+        assert [g["fixture_order"] for g in before["groups"].values()] == [
+            g.fixture_order for g in config.groups.values()]
+        shows_the_table(hand)
+
+    def test_a_renamed_lamp_keeps_its_place_in_the_group(self, hand):
+        """The order by hand goes by name."""
+        config, tab = hand.config, table(hand)
+        select(hand, "Hung 2")
+        tab.remove_btn.click()
+        select(hand, "MH 1")
+        rename(hand, "First head")
+        hand.key("undo")
+        hand.window._write_tabs_to_config()
+        assert [f.name for f in config.groups["Surface"].fixtures] == [
+            "Hung 2", "First head", "PAR 1"]
+
+    def test_the_copy_keeps_its_edits_for_redo(self, hand):
+        tab = table(hand)
+        button("PAR 1", "duplicate_btn")(hand)
+        select(hand, "PAR 1 (Copy)")
+        rename(hand, "Twin")
+        tab.insp_address.setValue(400)
+        assert hand.key("undo") == "Undone: Duplicate PAR 1"
+        assert "Twin" not in [f.name for f in hand.config.fixtures]
+        hand.key("redo")
+        assert (hand.config.fixtures[-1].name,
+                hand.config.fixtures[-1].address) == ("Twin", 400)
+
+    def test_a_universe_in_use_stays(self, hand):
+        """It came with the copy; another lamp was patched there since."""
+        config, tab = hand.config, table(hand)
+        button("Last", "duplicate_btn")(hand)
+        number = config.fixtures[-1].universe
+        config.universes[number].output["parameters"]["ip"] = "127.0.0.9"
+        select(hand, "PAR 1")
+        tab.insp_universe.setValue(number)
+        hand.key("undo")
+        assert len(config.fixtures) == 11
+        assert config.universes[number].output["parameters"]["ip"] \
+            == "127.0.0.9"
+        hand.key("redo")
+        assert config.fixtures[-1].universe == number
+        assert list(config.universes).count(number) == 1
+
+    def test_a_universe_deleted_since_is_made_again(self, hand):
+        config = hand.config
+        button("Last", "remove_btn")(hand)
+        config.remove_universe(3)
+        hand.key("undo")
+        assert 3 in config.universes and not hand.config.dark_universes() - {4}
+
+    def test_refused_when_its_group_is_gone(self, hand):
+        """The only other lamp left the group, which is dropped then."""
+        config, tab = hand.config, table(hand)
+        button("MH 2", "remove_btn")(hand)
+        select(hand, "MH 1")
+        tab.insp_group.setCurrentText("Pars")
+        assert "Heads" not in config.groups
+        before = whole(hand.window)
+        assert "Heads is no longer in the project" in hand.key("undo")
+        assert whole(hand.window) == before
+        assert hand.undo_list.count() == 0
+
+    def test_refused_when_the_name_is_taken(self, hand):
+        group_menu("Single", "Delete group")(hand)
+        table(hand)._create_group("Single")
+        before = whole(hand.window)
+        assert "Nothing was changed" in hand.key("undo")
+        assert whole(hand.window) == before
+
+
+class TestSelection:
+    def test_what_came_back_is_selected(self, hand):
+        button("PAR 3", "remove_btn")(hand)
+        select(hand, "MH 1", "MH 2")
+        hand.key("undo")
+        assert selected(hand) == ["PAR 3"]
+        select(hand, "MH 1", "MH 2")
+        hand.key("redo")
+        assert selected(hand) == ["MH 1", "MH 2"]
+
+    def test_a_move_selects_the_row_and_shows_the_place(self, hand):
+        goto_tab(hand.window, TAB_STAGE)
+        hand.view.fit_to_stage()
+        QApplication.processEvents()
+        hand.drag((-3, -1), (-2, 0))
+        goto_tab(hand.window, TAB_FIXTURES)
+        select(hand, "MH 1")
+        hand.key("undo")
+        assert selected(hand) == ["PAR 1"]
+        assert "X -3.00" in table(hand).insp_position.text()
+
+    def test_the_group_is_highlighted(self, hand):
+        group_menu("Surface", "Delete group")(hand)
+        hand.key("undo")
+        assert table(hand)._selected_group == "Surface"
+
+    def test_the_field_with_the_cursor_shows_the_lamp_too(self, hand):
+        """Otherwise the next letter would rename another lamp."""
+        tab = table(hand)
+        button("PAR 1", "remove_btn")(hand)
+        select(hand, "MH 1")
+        hand.window.activateWindow()
+        tab.insp_name.setFocus()
+        QApplication.processEvents()
+        assert tab.insp_name.hasFocus()
+        hand.window.undo_action.trigger()
+        assert tab.insp_name.text() == "PAR 1"
+        QTest.keyClick(tab.insp_name, Qt.Key.Key_End)
+        QTest.keyClicks(tab.insp_name, "x")
+        assert [f.name for f in hand.config.fixtures if "x" in f.name] == [
+            "PAR 1x"]
+
+
+# -- what is not in the project ----------------------------------------------
+
+class TestLevels:
+    def test_a_group_comes_back_as_dim_as_it_was(self, hand):
+        window = hand.window
+        state, auto = window.live_tab.state, window.auto_tab
+        riff = auto._riff_constraints._rudiment_names[0]
+        auto.update_from_config()
+        state.set_submaster("Pars", 40)
+        auto._on_intensity_bar("Pars", 0.3)
+        auto._riff_constraints.set_constraint("Pars", {riff})
+        group_menu("Pars", "Delete group")(hand)
+        auto.update_from_config()               # looked at in between
+        assert "Pars" not in state.submasters
+        hand.key("undo")
+        assert state.submasters["Pars"] == 40
+        assert auto.group_settings("Pars") == (30, {riff})
+        assert auto._group_rows["Pars"].percent_label.text() == "30%"
+        state.set_submaster("Pars", 55)
+        hand.key("redo")
+        hand.key("undo")
+        assert state.submasters["Pars"] == 55
+
+    def test_what_ran_on_it_stays_off_and_is_named(self, hand):
+        state = hand.window.live_tab.state
+        state.set_selection(["Pars"])
+        state.stage_colour("red")
+        group_menu("Pars", "Delete group")(hand)
+        assert "Pars" not in state.colours
+        said = hand.key("undo")
+        assert said.startswith("Undone: Delete Pars · Not back on the Live")
+        assert said.endswith("of Pars")
+        assert "Pars" not in state.colours
+
+
+# -- the running output ------------------------------------------------------
+
+@pytest.fixture
+def playing(main_window, monkeypatch):
+    """Two PARs in a running song, on the Fixtures tab."""
+    wire = Wire()
+    monkeypatch.setattr("utils.artnet.arbiter.ArtNetSender", wire.sender)
+    open_config(main_window, make_config(
+        [par("P1", 1), par("P2", 11)], ip="127.0.0.5"))
+    main_window.shows_tab.artnet_enabled = True
+    goto_tab(main_window, 4)
+    main_window.wire = wire
+    main_window.lamp = lambda address: wire.value(address, ip="127.0.0.5")
+    yield main_window
+    if getattr(main_window, "_output_arbiter", None) is not None:
+        main_window._output_arbiter.shutdown()
+
+
+class TestTheRunningOutput:
+    def lamp(self, window, address, level):
+        return wait_for(lambda: window.lamp(address) == level)
+
+    def test_follows_a_lamp(self, playing):
+        window, tab = playing, playing.fixtures_tab
+        play(window)
+        assert self.lamp(window, 1, LEVEL) and self.lamp(window, 11, LEVEL)
+        tab.update_from_config(force=True)
+        tab._select_rows([1])
+        tab.remove_btn.click()
+        assert self.lamp(window, 11, 0)
+        window.config.fixtures[0].address = 31      # and elsewhere
+        window.on_groups_changed()
+        assert self.lamp(window, 31, LEVEL)
+        window.rig_undo.undo()
+        assert self.lamp(window, 11, LEVEL)
+        assert window.lamp(31) == LEVEL and window.lamp(1) == 0
+        window.rig_undo.redo()
+        assert self.lamp(window, 11, 0)
+        assert settle(window.wire)
+
+    def test_follows_a_copy(self, playing):
+        window, tab = playing, playing.fixtures_tab
+        play(window)
+        tab.update_from_config(force=True)
+        tab._select_rows([0])
+        tab.duplicate_btn.click()
+        address = window.config.fixtures[-1].address
+        assert self.lamp(window, address, LEVEL)
+        window.rig_undo.undo()
+        assert self.lamp(window, address, 0)
+        window.rig_undo.redo()
+        assert self.lamp(window, address, LEVEL)
+
+    def test_follows_a_group(self, playing):
+        window, tab = playing, playing.fixtures_tab
+        play(window)
+        assert self.lamp(window, 1, LEVEL)
+        tab._delete_group("Pars")
+        assert wait_for(lambda: window.lamp(1) != LEVEL)
+        window.rig_undo.undo()
+        assert self.lamp(window, 1, LEVEL) and self.lamp(window, 11, LEVEL)
+        assert window.lamp(2) == 255                # red
+
+    def test_auto_plays_the_group_at_its_level(self, playing, monkeypatch):
+        fake_audio_input(monkeypatch)
+        window = playing
+        assert start_auto(window, ip="127.0.0.6")
+        try:
+            window.auto_tab._on_intensity_bar("Pars", 0.25)
+            engine = window.auto_tab._engine
+            assert engine._group_submasters == {"Pars": 0.25}
+            window.fixtures_tab._delete_group("Pars")
+            assert engine._group_submasters == {}
+            window.rig_undo.undo()
+            assert engine._group_submasters == {"Pars": 0.25}
+        finally:
+            window.auto_tab._stop_btn.click()

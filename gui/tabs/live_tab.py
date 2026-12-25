@@ -563,6 +563,12 @@ class LiveState(QObject):
         self.held_look = bool(on)
         self.state_changed.emit()
 
+    def drives(self, group: str) -> bool:
+        """Whether a colour, effect, look or position runs on the group."""
+        return any(group in held for held in (
+            self.colours, self.colour_fx, self.intensities, self.shapes,
+            self.looks, self.positions))
+
     def group_level(self, group: str) -> float:
         """Resolved 0..1 output multiplier for a group.
 

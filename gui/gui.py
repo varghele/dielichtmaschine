@@ -751,6 +751,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         """Create and integrate tab components"""
         # Undo for the rig: one list, because both tabs change the lamps.
         self.rig_undo = RigUndo(self.config, self)
+        self.rig_undo.recorded.connect(self._keep_group_levels)
         self.rig_undo.stepped.connect(self._after_rig_step)
 
         # Create tab instances with shared configuration
@@ -764,6 +765,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.midi_tab = MidiTab(self.config, self.live_tab, self)
 
         self.stage_tab.share_rig_undo(self.rig_undo)
+        self.fixtures_tab.share_rig_undo(self.rig_undo)
         self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)
         self.stage_tab.morph_requested.connect(self.open_morph_screen)
 
@@ -1030,18 +1032,55 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         views, the running output and the marker for unsaved changes. The
         status bar names the step: the shown tab may not show it."""
         selected = self.stage_tab.stage_view.selected_models()
+        silent = []
         if step.change.touches_patch():
-            self.fixtures_tab.update_from_config(force=True)
+            self._keep_group_levels(step, forward)
+            silent = self._restore_group_levels(step, forward)
+            # A lamp that is back may be patched to a universe that was
+            # deleted meanwhile.
+            self.config.ensure_universes_for_fixtures()
+        self.fixtures_tab.follow_undo(step)
+        if step.change.touches_patch():
             self.on_groups_changed()
         self.stage_tab.follow_undo(step, forward, selected)
         self.sync_output_rig()
         self.on_visualizer_config_changed()
         self.shows_tab.refresh_viewer_feed()
         self._refresh_dirty_now()
-        self.statusBar().showMessage((
-            QCoreApplication.translate("MainWindow", "Redone: {0}")
-            if forward else QCoreApplication.translate(
-                "MainWindow", "Undone: {0}")).format(step.text()), 6000)
+        message = (QCoreApplication.translate("MainWindow", "Redone: {0}")
+                   if forward else QCoreApplication.translate(
+                       "MainWindow", "Undone: {0}")).format(step.text())
+        if silent:
+            message += " · " + QCoreApplication.translate(
+                "MainWindow", "Not back on the Live tab: colour, effects and "
+                "position of {0}").format(", ".join(silent))
+        self.statusBar().showMessage(message, 6000)
+
+    def _keep_group_levels(self, step, forward: bool = True) -> None:
+        """A group that goes takes its levels on the Live and Auto tabs
+        along, which are not in the project. The step keeps them: back at
+        full, the group would be brighter than it was."""
+        live = self.live_tab.state
+        for group in step.change.moves(forward, "groups")[0]:
+            step.levels[group.name] = (
+                live.submasters.get(group.name, 100),
+                self.auto_tab.group_settings(group.name),
+                live.drives(group.name))
+
+    def _restore_group_levels(self, step, forward: bool) -> list:
+        """The groups that come back get their levels before the output
+        drives them. Returns those that stay without what ran on them on the
+        Live tab: no light goes on because of an undo."""
+        silent = []
+        for group in step.change.moves(forward, "groups")[1]:
+            if group.name not in step.levels:
+                continue
+            level, auto, driven = step.levels[group.name]
+            self.live_tab.state.submasters[group.name] = level
+            self.auto_tab.restore_group_settings(group.name, auto)
+            if driven:
+                silent.append(group.name)
+        return silent
 
     def _on_undo_index_changed(self, _index: int) -> None:
         shows_tab = getattr(self, "shows_tab", None)

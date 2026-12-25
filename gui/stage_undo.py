@@ -6,6 +6,8 @@ How an action becomes a step:
     with self.rig_undo.step("delete", [element]):
         ...change the project as always...
 
+Only the project belongs in there; the tabs and the output are told after it.
+
 ``step`` looks at the rig before and after and keeps what differs, field by
 field and list by list, never a copy of the project. An action that changed
 nothing leaves no step, a step inside a step is part of the outer one. A
@@ -213,8 +215,11 @@ class RigChange:
                     setattr(thing, name, was)
         for name, was in before.members.items():
             now = _members(config, name)
-            if [(key, id(thing)) for key, thing in was] != [
-                    (key, id(thing)) for key, thing in now]:
+            # The very key too: the marker for unsaved changes tells equal
+            # strings apart, and a group is filed under that of its first
+            # lamp.
+            if [(id(key), id(thing)) for key, thing in was] != [
+                    (id(key), id(thing)) for key, thing in now]:
                 self.members[name] = (was, now)
         moved = {id(thing) for thing, name, *_ in self.fields.values()
                  if isinstance(thing, Fixture) and name in ("x", "y")}
@@ -358,6 +363,16 @@ class RigChange:
         if name not in self.members:
             return list(now)
         leave, enter = self.way(forward, name)
+        if name == "universes":
+            # Made for a lamp of this step, but others are patched there by
+            # now: it stays, with its ArtNet address.
+            going = set(map(id, self.moves(forward, "fixtures")[0]))
+            used = {lamp.universe for lamp in self.config.fixtures
+                    if id(lamp) not in going}
+            here = {id(thing) for _key, thing in enter}
+            enter = (*enter, *(
+                (key, thing) for key, thing in leave
+                if key in used and id(thing) not in here))
         old, keys = ({id(thing): key for key, thing in pairs}
                      for pairs in (leave, enter))
         for key, thing in now:
@@ -369,6 +384,7 @@ class RigChange:
             [thing for _key, thing in enter])]
 
     def write(self, forward: bool) -> None:
+        mixed = []      # groups that were also changed elsewhere since
         for thing, name, was, now in self.fields.values():
             have, want = (was, now) if forward else (now, was)
             if not isinstance(want, _Contents):
@@ -380,6 +396,9 @@ class RigChange:
             if isinstance(have, _Contents):
                 items = _merged(tuple(current.items() if table else current),
                                 have.items, want.items)
+                if name in ("fixtures", "fixture_order") and not _same(
+                        _hold(current), have):
+                    mixed.append(thing)
             if table:
                 setattr(thing, name, dict(items))
             else:
@@ -393,6 +412,9 @@ class RigChange:
                 setattr(self.config, name, dict(table))
             else:
                 getattr(self.config, name)[:] = [x for _key, x in table]
+        for group in mixed:
+            # The order by name follows; names may repeat or be new.
+            group.fixture_order = [lamp.name for lamp in group.fixtures]
         for group, order in self.orders:
             if list(map(id, group.fixtures)) != order:
                 group.apply_fixture_order()
@@ -449,6 +471,8 @@ class RigStep(QUndoCommand):
                  pause=MERGE_PAUSE_S):
         super().__init__(text)
         self.about, self.change, self.parts = about, change, list(parts)
+        #: {group: what the shell keeps of it outside the project}
+        self.levels = {}
         self._run, self._pause = run, pause
         self._last = time.monotonic()
         self._done = True
@@ -489,12 +513,17 @@ class _OpenStep:
     def __init__(self, state, what, about, run, pause):
         self.state, self.what, self.about = state, what, list(about)
         self.run, self.pause, self.parts = run, pause, []
+        #: What the name of the step says, if not ``about``: a copy is
+        #: named after its original.
+        self.named = None
 
 
 class RigUndo(QObject):
     """The undo list of the rig. The shell owns the one that the tabs
     share; a plan without a shell has its own."""
 
+    #: A step was done and goes on the list; the tabs have not heard of it.
+    recorded = pyqtSignal(object)
     #: Before an undo or redo writes to the project. The scene of the plan
     #: has to hear of new outlines before they are there.
     stepping = pyqtSignal()
@@ -546,10 +575,13 @@ class RigUndo(QObject):
             about = [thing for thing in about if id(thing) in touched] \
                 or about
         what = open_step.what
-        self.stack.push(RigStep(
-            step_text(what, about) if what else QCoreApplication.translate(
-                "StageUndo", "Change the stage"),
-            about, change, open_step.parts, open_step.run, open_step.pause))
+        step = RigStep(
+            step_text(what, open_step.named or about) if what
+            else QCoreApplication.translate("StageUndo", "Change the stage"),
+            about, change, open_step.parts, open_step.run, open_step.pause)
+        # First: a step that merges into the one before is deleted by push.
+        self.recorded.emit(step)
+        self.stack.push(step)
 
     @contextmanager
     def step(self, what="", about=(), run=None, pause=MERGE_PAUSE_S):

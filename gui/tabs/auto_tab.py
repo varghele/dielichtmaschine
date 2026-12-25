@@ -1328,6 +1328,27 @@ class AutoTab(BaseTab):
             else:
                 row.set_riff(self._last_logged_riffs.get(name), False)
 
+    def group_settings(self, name: str) -> tuple:
+        """(submaster 0-100, allowed riffs or None) of a group."""
+        return (self._submasters.get_values().get(name, 100),
+                self._riff_constraints.get_constraints().get(name))
+
+    def restore_group_settings(self, name: str, settings: tuple) -> None:
+        """A deleted group is back (undo): its row and the running engine
+        get what they had, before the output drives it again."""
+        level, allowed = settings
+        self._rebuild_group_panels()        # only if it was built without
+        self._submasters.set_value(name, level / 100.0)
+        self._riff_constraints.set_constraint(name, allowed)
+        row = self._group_rows.get(name)
+        if row is not None:
+            row.set_intensity(level / 100.0)
+        self._refresh_group_rows()
+        if self._engine is not None:
+            self._engine.refresh_from_config(self.config)
+        self._on_submaster_changed(name, level / 100.0)
+        self._on_constraints_changed(name, allowed)
+
     # -- Group-row interactions --------------------------------------------
 
     def _on_mode_chip(self, group_name: str, mode: str) -> None:
