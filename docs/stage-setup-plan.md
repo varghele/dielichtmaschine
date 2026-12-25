@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stage 7 on 2026-12-26, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -16,6 +16,11 @@ Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, the res
 2. A truss has its own height. The layer is only for showing and hiding. Old projects take the height from the layer.
 3. The plot leaves out hidden layers and names them in a line such as "Not shown: Front Truss (16 lamps)". A tick box "Include hidden layers" prints them.
 4. When a truss gets shorter, lamps that no longer fit move to the new end, and the app says how many.
+
+Decided on 2026-12-26 (questions 5 and 8 below):
+
+5. A tower gets a height, and each lamp on it keeps its own height between the floor and the top. A straight truss stays lying.
+6. The drawing has one bay every 0.5 m and a profile of 0.3 m. It is only the drawing, not the stock lengths.
 
 ## Findings
 
@@ -264,6 +269,8 @@ High, size M, stage 11. From: plot-5, plot-11, plot-18.
 
 ### 19. Trusses are drawn too short and stretched
 
+**Done in stage 7 (2026-12-26).**
+
 Medium, size M, stage 7. From: truss-5, truss-6, plot-8.
 
 - **Steps:** An 8 m truss measures 6.7 m on the plan and on the plot. Lamps at its ends hang in the air. Every length has the same five diagonals, almost flat from 6 m on. A 10 m truss measures 8.3 m on paper that prints a scale.
@@ -311,6 +318,8 @@ Medium, size M, stage 6. From: truss-11.
 - **Fix:** While dragging: light up the truss, put the lamp on its line, show the new height. A small hook sign on docked lamps. A status line "Hung on Truss 1 at 4 m".
 
 ### 24. Towers, corners and circles take lamps in the wrong places
+
+**Done in stage 7 (2026-12-26).**
 
 Medium, size M, stage 7. From: truss-13.
 
@@ -525,6 +534,8 @@ Low, size S, stage 8. From: layers-16, layers-19, layers-20, layers-21, layers-2
 - **Fix:** L skips hidden layers. Sort by height (this changes L1, L2 on the plot when a height changes). A legend that matches the plan. OK is off for an empty or used name. DEFINE is off with ALL.
 
 ### 49. Wrong words for truss sizes
+
+**Done in stage 7 (2026-12-26).**
 
 Low, size S, stage 7. From: truss-25.
 
@@ -777,6 +788,28 @@ Built on 2026-12-25: dragging a selection (14), no more pile (15), seeing the do
 - **Also changed on many-universes:** `gui/tabs/fixtures_tab.py`
 
 ### Stage 7: Real trusses
+
+Built on 2026-12-26: the drawing (19), then catching and towers (24) and the sizes (49). Tests: `test_truss_shape.py`, `test_truss_drawing.py` (measured in the picture), `test_truss_metal.py`, the table `ACTIONS` of `tests/e2e/test_stage_undo.py`, `tests/desk/test_stage_window.py`. Settled on the way:
+
+- `utils/truss_shape.py` is the one place that knows where the metal is. The drawing, docking, arrow keys, typed numbers, spreading, copies and another size ask it.
+- Width and depth of a truss are its outer sizes, over the metal. Lamps hang on the centre line: on a circle of 3 m that is a ring of 2.7 m.
+- Bays are equal and about 0.5 m, a corner has a joint with a diagonal, a tower is a square with a cross. Zoomed out, bays are halved before they blur. The other elements lost the empty margin of their picture.
+- A lamp is caught on the metal and 30 cm beside it, as before. The middle of a circle and the open side of a corner catch nothing and cannot be clicked.
+- Where a straight truss lies on a tower, a lamp on its line hangs on the truss, one beside the line on the tower.
+- Old projects: lamps that count as hung, but are in the middle of a circle, stay there and stay hung. They go with their truss. A drag or a typed place brings them to the metal or takes them off; the arrow keys, as always, do neither.
+- The height of a tower is the height every truss has already (`StageElement.z_height`), so the project file did not change. It is the top. Old towers keep theirs, mostly 4 m.
+- The wheel, the panel, the orientation dialog and the pre-flight stop at the top of the tower, the status bar says "Truss 2 is 4 m high.". A lower tower brings the lamps above it down and says how many, also when its layer gets lower. A higher one leaves them. An old lamp above the top stays until its height or the tower is changed.
+- On the plot a tower says "Top 4 m", not "H 4 m". Lamps say their own height unless it is the one the legend gives for the layer.
+- A tower is half a metre, the symbol of a lamp 60 cm: a lamp in its middle would hide it. Its click area is therefore 10 px wider than the metal, not 4.
+- Arrow keys go around a ring until the lamp is at the side of the arrow, and stop there. Several go by the same way until their middle is there; lamps all around a ring stay. On a corner they go around the joint when the next arm runs that way too. On a tower they go as pressed, up to the edge.
+- A typed X or Y of one lamp takes the nearest point of the ring or arm with that number.
+- Spread along a ring puts the first lamp at the back and the others clockwise. Those that hang on it already keep their order. On a corner the row goes over both arms. Spread evenly on a ring leaves its widest gap open. A tower is not offered.
+- "Not enough room" counts a lamp that is no bar as equally wide in every direction. On a slanted truss it counted too little.
+- The size has one dialog: Length, Arm length (a tick for arms of different length, because the model has always held them), Diameter, Profile and Height of a tower, else Width and Depth. Truss Height... is not in the menu of a tower.
+- A circle stays round. An oval from an old project is left alone until OK in the dialog, which says before that it makes it round.
+- Another length of the arms leaves the joint in its place, so the lamps stay where they are. On a ring the lamps go along with it. A smaller tower keeps its lamps on it.
+- The 3D view draws no trusses at all (ROADMAP v1.12), so nothing there had to follow.
+- Left: two lamps on one point of a tower are still one symbol on the plan (stage 8) and on the plot (stage 11).
 
 - **Findings:** 19, 24, 49
 - **What:** Drawn in metres with bays. Ring, arms and towers catch lamps where the metal is.

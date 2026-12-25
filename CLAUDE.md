@@ -121,7 +121,7 @@ calculation on by default; the faster 3D view and the output in its own process
 without either of them the output can still drop to 14 packets a second while
 the 3D view is open. **In progress: v1.6 stage
 refinement** on branch `v1.6-stage-refinement` (from the matrix branch),
-stages 1 to 6 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
+stages 1 to 7 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
@@ -282,9 +282,15 @@ misreporting state, so a green suite does not mean a working surface.
   `test_fixtures_undo.py`; what changes the rig as a whole runs in
   `rig_undo.outside()`. A change that is no step makes an older step refuse
   when both touch the same value, and then the whole list is gone.
-- A truss has its own height (`StageElement.z_height`, schema 4); the layer
-  only shows and hides, its height is for lamps put on it by hand. Symbols on
-  plan and plot turn only through `utils/orientation.plan_symbol_angle`.
+- A truss has its own height (`StageElement.z_height`, schema 4), a tower its
+  top: a lamp on a tower keeps its own height below it, so never write the
+  height of a truss into its lamps yourself (`height_on`, `height_set`,
+  `goes_with` in `utils/stage_element_catalog.py`). The layer
+  only shows and hides, its height is for lamps put on it by hand.
+- Where the metal of a truss is knows only `utils/truss_shape.py` (metres, y
+  DOWN the plan, not turned); from and to the scene with `on_truss` and
+  `place_on` of `gui/stage_move.py`. Symbols on plan and
+  plot turn only through `utils/orientation.plan_symbol_angle`.
 - Things on the plan move only through `gui/stage_move.py` (a drag, or `put` for
   places without the mouse) and `gui/stage_arrange.py` (keys, align, spread,
   copies); which truss catches a lamp decides `docking_at` alone. New lamps

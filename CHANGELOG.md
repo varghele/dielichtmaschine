@@ -59,6 +59,21 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   hangs them on the truss, with half a gap at both ends, keeps off lamps that
   hang there already, and says so when there is not enough room. Right-click a
   truss: Spread fixtures evenly.
+- **Trusses and stage elements have their true size** on the Stage plan and on
+  the printed plot. An 8 m truss measured 6.7 m. A truss has a bay every half
+  metre instead of one stretched picture; the drawing says nothing about the
+  lengths of real pieces. An empty circle or the open side of a corner can no
+  longer be clicked by mistake.
+- **Lamps hang where the metal is.** On a circle they sit on the ring, on a
+  corner on its two arms; the empty middle catches nothing. Arrow keys, typed
+  X and Y, Spread along Truss and Spread fixtures evenly follow the ring and
+  both arms. Lamps of older projects stay where they are until they are moved.
+- **Towers have a height,** and each lamp on a tower keeps its own between the
+  floor and the top. A lower tower brings the lamps above it down and says how
+  many. On the plot a tower names its top.
+- **The size of a truss is asked for in the right words:** length, arm length,
+  diameter, or profile and height of a tower, each in one dialog. A circle
+  stays round.
 - **Menu entries that cannot be used are grey** and no longer look like the
   others.
 - **Duplicate at a distance on the Stage tab.** Ctrl+D or right-click >
