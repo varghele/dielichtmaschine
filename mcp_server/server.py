@@ -5,6 +5,7 @@ listed in THEMES. A tool is a plain function; it raises AuthoringError for
 what the caller can put right and returns ``answers.answer(...)``. What can
 take long goes through long_work.py."""
 
+import inspect
 import logging
 import sys
 from contextlib import asynccontextmanager, redirect_stdout
@@ -40,6 +41,12 @@ class Server(MCPServer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.jobs = Jobs()
+
+    def add_tool(self, fn, *args, description=None, **kwargs):
+        """Before Python 3.13 a docstring keeps the indentation of the code,
+        and every client would pay for it."""
+        super().add_tool(fn, *args, description=description
+                         or inspect.cleandoc(fn.__doc__ or ""), **kwargs)
 
     async def call_tool(self, name, arguments, context=None):
         """The SDK drops arguments it does not know and answers errors in

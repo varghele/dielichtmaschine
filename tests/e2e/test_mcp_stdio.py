@@ -344,6 +344,19 @@ def test_every_tool_and_nothing_else_happens(tmp_path, folder, gl):
     assert len(_children(tmp_path)) >= 3
 
 
+def test_descriptions_come_without_the_indentation_of_the_code():
+    """Python strips it from docstrings only from 3.13 on."""
+    from mcp_server.server import Server
+
+    def tool():
+        pass
+    tool.__doc__ = "One line\n        and the next."
+    server = Server("test")
+    server.tool()(tool)
+    found, = anyio.run(server.list_tools)
+    assert found.description == "One line\nand the next."
+
+
 def test_stdout_carries_only_the_protocol(tmp_path, folder):
     """Without the client of the SDK, which skips what it cannot read."""
     messages = [
