@@ -131,8 +131,7 @@ def test_a_save_that_fails_keeps_the_project(project, answer, monkeypatch):
 
     def fail(*a, **k):
         raise OSError("disk full")
-    monkeypatch.setattr(project.config, "save", fail, raising=False)
-    monkeypatch.setattr(Configuration, "save", fail)
+    monkeypatch.setattr("authoring.project_store.atomic_write", fail)
     shown = []
     monkeypatch.setattr(QMessageBox, "critical", staticmethod(
         lambda parent, title, text, *a: shown.append(text)))

@@ -203,3 +203,14 @@ def test_saving_works_without_a_folder_for_histories(
     monkeypatch.setattr(versions, "histories_folder",
                         lambda: str(tmp_path / "file"))
     assert window.save_configuration() and asked == []
+
+
+def test_saving_works_with_a_full_temporary_folder(
+        window, asked, monkeypatch):
+    def full(*_args, **_more):
+        raise OSError("No space left on device")
+    monkeypatch.setattr(project_store.tempfile, "TemporaryDirectory", full)
+    window.config.stage_width = 11.0
+    assert window.save_configuration() and window.save_configuration()
+    assert Configuration.load(window.config_path).stage_width == 11.0
+    assert asked == []

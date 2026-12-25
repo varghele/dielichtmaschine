@@ -218,14 +218,21 @@ def save_of_window(config: Configuration, path: str, seen: SeenFile,
     the file since the window saw it, and nothing was written; ``over`` is
     the hash of a content the user agreed to lose. ``check`` False: the
     user chose the file in a dialog, which has asked."""
-    data = _bytes_of(config)            # can take long, so before the lock
+    try:
+        data = _bytes_of(config)        # can take long, so before the lock
+    except OSError:
+        data = None                     # the temporary folder is full
     with _lock_if_possible(path):
         if check and seen.changed_outside(path) \
                 and content_hash(path) != over:
             return False
-        atomic_write(path, lambda file: file.write(data), binary=True)
-        # What was written, not what the file holds by now.
-        seen.remember(path, revision_of(data))
+        if data is None:
+            config.write_copy(path)
+            seen.remember(path)
+        else:
+            atomic_write(path, lambda file: file.write(data), binary=True)
+            # What was written, not what the file holds by now.
+            seen.remember(path, revision_of(data))
     config._loaded_from = os.path.abspath(path)     # Configuration.save
     return True
 
