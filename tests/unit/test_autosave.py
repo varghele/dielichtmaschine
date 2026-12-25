@@ -136,7 +136,9 @@ def test_end_to_end_with_a_real_config(tmp_path):
 
 def _fake_window():
     from config.models import Configuration
+    from utils.project_file import SeenFile
     return types.SimpleNamespace(
+        _seen_file=SeenFile(),
         config=Configuration(), config_path=None,
         _rebind_tabs_to_config=MagicMock(),
         show_pages=MagicMock())

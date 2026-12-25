@@ -11,6 +11,7 @@ from PyQt6.QtGui import QUndoStack, QKeySequence, QAction
 from config.models import Configuration, retarget_spot
 from utils import app_identity
 from utils.create_workspace import create_qlc_workspace
+from utils.project_file import SeenFile, content_hash
 from gui.Ui_MainWindow import Ui_MainWindow
 from gui.tabs import (ConfigurationTab, FixturesTab, AutoTab, LiveTab, MidiTab,
                        ShowsTab, StageTab, StructureTab)
@@ -292,6 +293,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.setup_dir = os.path.join(self.project_root, "setup")
         self.config_path = None
+        # The project file as last read or written here (_ask_about_outside_change).
+        self._seen_file = SeenFile()
 
     def output_arbiter(self):
         """The ONE shared OutputArbiter (docs/output-sync-plan.md):
@@ -1259,6 +1262,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if hasattr(self, "_autosave"):
             self._autosave.adopt(backup)
         self.config_path = last or None  # None keeps it an untitled project
+        self._seen_file.remember(self.config_path)
         self._rebind_tabs_to_config()
         # Leave it dirty (no prime) so the recovered work keeps autosaving
         # until the user saves it. Show the tab pages instead of Home.
@@ -1661,10 +1665,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 if not file_path:
                     return False
                 self.config_path = app_identity.ensure_project_ext(file_path)
+            elif self._seen_file.changed_outside(self.config_path):
+                answer = self._ask_about_outside_change()
+                if answer == QMessageBox.StandardButton.Save:
+                    return self.save_configuration_as()
+                if answer != QMessageBox.StandardButton.Yes:
+                    return False
 
             # Save configuration
             self._carry_audio_bundle(self.config_path)
             self.config.save(self.config_path)
+            self._seen_file.remember(self.config_path)
             self._clear_autosave()
             self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)
@@ -1685,6 +1696,29 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             )
             logger.exception(f"Error saving configuration: {e}")
             return False
+
+    def _ask_about_outside_change(self):
+        """Another window or program wrote the project file since it was
+        read here. Save: under another name (loses nothing, the default),
+        Yes: overwrite the other change, Cancel."""
+        buttons = QMessageBox.StandardButton
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(QCoreApplication.translate(
+            "MainWindow", "Project Changed on Disk"))
+        box.setText(QCoreApplication.translate(
+            "MainWindow", "\"{0}\" was changed by another window or program "
+            "since you opened it.\n\n"
+            "Overwriting it loses those changes.").format(
+                os.path.basename(self.config_path)))
+        box.setStandardButtons(buttons.Save | buttons.Yes | buttons.Cancel)
+        box.button(buttons.Save).setText(QCoreApplication.translate(
+            "MainWindow", "Save As..."))
+        box.button(buttons.Yes).setText(QCoreApplication.translate(
+            "MainWindow", "Overwrite"))
+        box.setDefaultButton(buttons.Save)
+        box.setEscapeButton(buttons.Cancel)
+        return box.exec()
 
     def _name_bundled_audio(self) -> None:
         """Old projects refer to files of their own bundle by full path;
@@ -1767,8 +1801,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         only fires on an untouched session)."""
         self.open_recent_config(path)
 
-    def save_configuration_as(self):
-        """Save configuration to a new YAML file (always prompts for location)"""
+    def save_configuration_as(self) -> bool:
+        """Save configuration to a new YAML file (always prompts for
+        location); True when it was written."""
         try:
             # Save all tabs to configuration
             self._write_tabs_to_config()
@@ -1782,7 +1817,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 app_identity.project_save_filter()
             )
             if not file_path:
-                return
+                return False
 
             # Update the current config path to the new location
             self.config_path = app_identity.ensure_project_ext(file_path)
@@ -1790,6 +1825,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             # Save configuration
             self._carry_audio_bundle(self.config_path)
             self.config.save(self.config_path)
+            self._seen_file.remember(self.config_path)
             self._clear_autosave()
             self.structure_tab.delete_unused_audio()
             self._record_recent_config(self.config_path)
@@ -1799,6 +1835,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 QCoreApplication.translate("MainWindow", "Project saved to {0}").format(self.config_path)
             )
             logger.info(f"Configuration saved to {self.config_path}")
+            return True
 
         except Exception as e:
             QMessageBox.critical(
@@ -1807,6 +1844,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 QCoreApplication.translate("MainWindow", "The project could not be saved: {0}").format(str(e))
             )
             logger.exception(f"Error saving configuration: {e}")
+            return False
 
     def new_from_template(self):
         """File -> New from Template: start a project from a starter rig.
@@ -1961,9 +1999,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                     load_from = backup
                     recovered = True
             from utils import user_warnings
+            seen = content_hash(file_path)
             with user_warnings.operation("Load project"):
                 self.config = Configuration.load(load_from)
             self.config_path = file_path
+            self._seen_file.remember(file_path, seen)
             if hasattr(self, "_autosave") and recovered:
                 self._autosave.adopt(backup)
             if hasattr(self, "_autosave") and not recovered:
