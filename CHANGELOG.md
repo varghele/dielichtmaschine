@@ -438,9 +438,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   stay as they are; move them on the Stage tab if they are wrong.
 - **Heads aimed at a stage plane hit it.** Floor, Ceiling, Front, Back, Left and
   Right were aimed at half a stage too far back: on a stage 6 m deep, "Front"
-  was its middle and "Back" 3 m behind it. Auto mode's target plane now aims
-  where the 3D view shows the plane. Songs whose movement blocks aim at a
-  plane play and export other pan and tilt values.
+  was its middle and "Back" 3 m behind it. The same goes for the target plane
+  of Auto mode. Songs whose movement blocks aim at a plane play and export
+  other pan and tilt values.
 - **Stills and videos aim like the show.** Movement at a stage plane used the
   raw pan and tilt there.
 - **Stills and videos render on Linux without a display.**
