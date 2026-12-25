@@ -42,7 +42,8 @@ def place_new_lamps(config, lamps) -> None:
     """Give new lamps places in a free row at the front edge, in their
     order, centred and evenly spaced, with a further row behind it when one
     is full. When there is no row left for all of them together, they fill
-    the free places between the lamps that are there. They may be in ``config.fixtures`` already or not."""
+    the free places between the lamps that are there. The new ones may be in
+    ``config.fixtures`` already or not."""
     lamps = list(lamps)
     if not lamps:
         return

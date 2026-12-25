@@ -1,4 +1,3 @@
-from math import cos, radians, sin
 
 from PyQt6 import QtWidgets, QtGui, QtCore
 from PyQt6.QtCore import pyqtProperty, QCoreApplication

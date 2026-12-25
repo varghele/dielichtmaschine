@@ -9,7 +9,7 @@ from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox
 
-from config.models import Configuration, StageElement, StageLayer
+from config.models import Configuration, StageLayer
 from gui import stage_arrange
 from gui.dialogs.duplicate_dialog import DuplicateDialog
 from gui.widgets.place_field import PlaceField
