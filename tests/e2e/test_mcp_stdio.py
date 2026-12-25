@@ -174,8 +174,14 @@ def _run(tmp_path, folder, talk, code=None):
                 return (text, result.content[1]) if picture else text
             return await talk(call, client)
     # pytest replaces sys.stderr by something without a descriptor.
-    with open(tmp_path / "stderr.txt", "w", encoding="utf-8") as errors:
-        done = anyio.run(main, errors)
+    log = tmp_path / "stderr.txt"
+    with open(log, "w", encoding="utf-8") as errors:
+        try:
+            done = anyio.run(main, errors)
+        except BaseException:
+            # Why the server went away; it has a faulthandler.
+            print("The server said:", log.read_text("utf-8", "replace")[-8000:])
+            raise
     assert _noted(tmp_path, "network") == []
     return done
 
