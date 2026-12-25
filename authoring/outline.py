@@ -63,7 +63,7 @@ def song_outline(config, song_name: str,
                     for start, end in windows):
                 hidden += 1
                 continue
-            out.append("  " + _envelope_line(name, envelope, clock))
+            out.append("  " + envelope_line(name, envelope, clock))
         if hidden:
             out.append(f"  ({hidden} more in other parts)")
     if len(wanted) < len(everything):
@@ -71,7 +71,8 @@ def song_outline(config, song_name: str,
     return "\n".join(out)
 
 
-def block_details(config, song_name: str, handles: Sequence[str]) -> List[dict]:
+def block_details(config, song_name: str,
+                  handles: Sequence[str]) -> List[dict]:
     """Every field of the named blocks, times as seconds and place."""
     song = find_song(config, song_name)
     clock = SongClock(song)
@@ -92,7 +93,7 @@ def block_details(config, song_name: str, handles: Sequence[str]) -> List[dict]:
                     entry[key] = getattr(found.envelope, key)
         entry["blocks"] = [
             {"handle": name, "kind": kind, **_span(block, clock),
-             **{f.name: _plain(f.name, getattr(block, f.name))
+             **{f.name: plain_value(f.name, getattr(block, f.name))
                 for f in fields(block)
                 if f.name not in ("start_time", "end_time")}}
             for name, kind, block in named]
@@ -107,7 +108,7 @@ def _span(block, clock) -> dict:
             "end": str(clock.place(block.end_time))}
 
 
-def _plain(name, value):
+def plain_value(name, value):
     if name == "look_picture" and value:
         return f"<picture, {len(value)} characters>"
     return value
@@ -133,15 +134,16 @@ def _wanted(everything, lanes) -> set:
     return wanted
 
 
-def _envelope_line(handle, envelope, clock) -> str:
+def envelope_line(handle, envelope, clock) -> str:
+    """The line of an effect block in the outline."""
     texts = []
     for name, kind, block in blocks_of(handle, envelope):
-        text = _TEXTS[kind](block)
+        text = BLOCK_TEXTS[kind](block)
         if abs(block.start_time - envelope.start_time) > SAME_S \
                 or abs(block.end_time - envelope.end_time) > SAME_S:
-            text += f" @{_range(block, clock)}"
+            text += f" @{time_range(block, clock)}"
         texts.append(f"{name.rsplit('.', 1)[-1]} {text}")
-    line = f"{handle} {_range(envelope, clock)}: " \
+    line = f"{handle} {time_range(envelope, clock)}: " \
         + ("; ".join(texts) or "empty")
     if envelope.name:
         line += f" '{envelope.name}'"
@@ -150,7 +152,7 @@ def _envelope_line(handle, envelope, clock) -> str:
     return line
 
 
-def _range(block, clock) -> str:
+def time_range(block, clock) -> str:
     """"Verse 1.1-3.1": the part is named once when both ends are in it,
     and the end of a part as its last bar + 1."""
     start, end = clock.place(block.start_time), clock.place(block.end_time)
@@ -231,5 +233,6 @@ def _special(block) -> str:
             f"zoom {block.zoom:.0f}{' prism' if block.prism_enabled else ''}")
 
 
-_TEXTS = {"dimmer": _dimmer, "colour": _colour, "movement": _movement,
+#: Kind of a block -> it in a few words.
+BLOCK_TEXTS = {"dimmer": _dimmer, "colour": _colour, "movement": _movement,
           "special": _special}

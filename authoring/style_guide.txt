@@ -1,0 +1,30 @@
+Style guide for light shows. Edit this file to your taste; the server reads
+it anew each time. These are rules of thumb, the user's wishes come first.
+
+The whole song
+- Build the strongest part first, usually the last chorus, then thin out the others. A peak only works against something smaller.
+- One palette of two or three colours for a song. Bring a new colour with a new part, not in the middle of one.
+- Equal parts may repeat, but let each return add one thing: a group, a movement, more brightness.
+- Verses calm and darker, choruses bright and wide. Keep blinders, strobe and full white for a few moments.
+
+Timing
+- Changes sit on the first beat of a bar. Large ones sit on the first bar of a part.
+- Leave a look standing for at least four bars before it changes, unless the music changes.
+- A bar of darkness or one single lamp before a drop is stronger than another effect.
+- Slow music wants fades, not hard cuts.
+
+Groups
+- Give each group a job: base light, accent, movement, background. Not every group plays all the time.
+- The singer needs light on the face whenever there are vocals.
+- Two groups with the same fast effect fight each other. Let one be busy and the others calm.
+
+Moving heads
+- Move heads to a new place while they are dark, then light them.
+- Aim at marks and planes, not at raw pan and tilt.
+- Small slow shapes for verses, larger and faster ones for choruses.
+
+Strobe
+- Short, a few beats at a time, never over a whole part. Tell the user about every place with more than three flashes a second.
+
+Checking
+- After an edit look at project_check, show_analyze and show_look together. Numbers do not see taste, pictures do not show movement or strobe. The user decides in the 3D view.

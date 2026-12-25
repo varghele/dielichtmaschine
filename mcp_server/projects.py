@@ -11,9 +11,10 @@ import threading
 from collections import OrderedDict
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Iterator, List, Optional, Sequence
+from typing import Iterator, List, NamedTuple, Optional, Sequence
 
 from authoring.errors import AuthoringError, unknown
+from authoring.project_store import ProjectStore
 from utils import user_warnings
 from utils.app_identity import PROJECT_EXTENSIONS
 from utils.project_file import content_hash
@@ -38,8 +39,19 @@ class Project:
     messages: Sequence[str] = ()
 
 
+class Heading(NamedTuple):
+    """What an answer says about its project."""
+    name: str
+    revision: str
+
+
 class Projects:
-    def __init__(self, folders: Sequence[str]):
+    """``store`` writes, ``writable`` False refuses that."""
+
+    def __init__(self, folders: Sequence[str], writable: bool = True,
+                 store: Optional[ProjectStore] = None):
+        self.store = store or ProjectStore()
+        self._writable = writable
         # As given and resolved: a client may name a file either way.
         self._folders = [(os.path.abspath(f), os.path.realpath(f))
                          for f in folders]
@@ -67,8 +79,10 @@ class Projects:
                     return names
         return names
 
-    def locate(self, given: str) -> str:
-        """The resolved path of a project named by a client."""
+    def locate(self, given: str, writing: bool = False,
+               damaged: bool = False) -> str:
+        """The resolved path of a project named by a client. ``damaged``: a
+        file that is no project any more will do, if it has a history."""
         if "\0" in given:
             raise self._refused(given)
         path = None
@@ -86,11 +100,21 @@ class Projects:
             raise self._refused(given)
         if not os.path.isfile(real):
             raise unknown("project", given, self.names())
-        if not _is_project(real):
+        if not _is_project(real) and not (
+                damaged and _has_ending(path, real)
+                and self.store.history(real)):
             raise AuthoringError(
                 "not_a_project", f"'{given}' is no project file "
                 f"({', '.join(PROJECT_EXTENSIONS)})")
+        if writing and not self._writable:
+            raise AuthoringError(
+                "read_only", "The demos of the program are only read. The "
+                "user allows a folder for editing with --allow at the start "
+                "of the server")
         return real
+
+    def heading(self, path: str, revision: str) -> Heading:
+        return Heading(self._name_of(path), revision)
 
     def _inside(self, path: str) -> Optional[str]:
         """The path with links resolved, None when it leads outside."""
@@ -101,7 +125,7 @@ class Projects:
     def _refused(self, given: str) -> AuthoringError:
         return AuthoringError(
             "not_allowed", f"'{given}' is not in a folder this server may "
-            f"read. The user allows folders with --allow at its start",
+            f"use. The user allows folders with --allow at its start",
             self.names()[:10])
 
     def _name_of(self, path: str) -> str:
@@ -195,12 +219,14 @@ def _is_below(path: str, folder: str) -> bool:
         return False
 
 
+def _has_ending(*paths: str) -> bool:
+    return all(p.lower().endswith(PROJECT_EXTENSIONS) for p in paths)
+
+
 def _is_project(path: str) -> bool:
-    if not path.lower().endswith(PROJECT_EXTENSIONS) \
-            or not os.path.isfile(path):
-        return False
     # Also where a link leads: settings.lms -> secrets.txt is none.
-    if not os.path.realpath(path).lower().endswith(PROJECT_EXTENSIONS):
+    if not _has_ending(path, os.path.realpath(path)) \
+            or not os.path.isfile(path):
         return False
     try:
         with open(path, "rb") as file:

@@ -5,6 +5,7 @@ import copy
 import os
 import pickle
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -642,6 +643,32 @@ class TestSongEdit:
         assert compare_projects(old, new.config) == [
             "added song 'B'", "removed song 'Song'",
             "outside of the songs: stage width"]
+
+    def test_another_order_of_the_lanes_is_a_difference(self, store, path):
+        """The lower one wins."""
+        song_edit(store, path, store.revision(path), "Song",
+                  [{"op": "add_lane", "targets": ["Movers"]}])
+        old, new = store.load(path).config, store.load(path).config
+        song = new.songs["Song"]
+        song.timeline_data.lanes.reverse()
+        assert compare_songs(old.songs["Song"], song) == [
+            "the lanes have another order: "
+            + ", ".join(lane.name for lane in song.timeline_data.lanes)]
+
+    def test_a_file_in_an_older_format_is_named(self, store, path):
+        with open(path, encoding="utf-8") as file:
+            text = file.read()
+        assert "\nschema_version: " in "\n" + text
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(re.sub(r"(?m)^schema_version: .*\n", "", text))
+        for word, dry_run in (("would be", True), ("is saved", False)):
+            done = song_edit(store, path, store.revision(path), "Song",
+                             [{"op": "remove_lane", "lane": "L1"}], dry_run)
+            note, = [n for n in done.notes if "format 0" in n]
+            assert word in note
+        done = song_edit(store, path, done.revision, "Song",
+                         [{"op": "add_lane", "targets": ["Movers"]}])
+        assert done.written and done.notes == []
 
     def test_without_qt(self, path, tmp_path):
         code = f"""

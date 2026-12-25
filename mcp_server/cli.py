@@ -1,6 +1,7 @@
 """python main.py mcp --allow DIR: serve projects over stdin and stdout.
 
-Without --allow only the demos of the program can be read. The folder the
+Without --allow only the demos of the program can be read, and nothing can
+be written. The folder the
 client happens to start the server in is no safe default: that can be the
 whole home folder."""
 
@@ -19,10 +20,11 @@ def run_mcp_cli(argv) -> int:
                     "stdout and is started by the client.")
     parser.add_argument(
         "--allow", action="append", metavar="DIR",
-        help="folder with projects that may be read, with everything below "
-             "it; can be given several times. Default: only the demos")
-    folders = parser.parse_args(argv).allow \
-        or [os.path.join(get_project_root(), "demos")]
+        help="folder with projects that may be read and edited, with "
+             "everything below it; can be given several times. Default: "
+             "only the demos, only to read")
+    allowed = parser.parse_args(argv).allow
+    folders = allowed or [os.path.join(get_project_root(), "demos")]
     for folder in folders:
         if not os.path.isdir(folder):
             parser.error(f"--allow: there is no folder {folder}")
@@ -38,7 +40,7 @@ def run_mcp_cli(argv) -> int:
             return 1
         from mcp_server.projects import Projects
         from mcp_server.server import build_server
-        server = build_server(Projects(folders))
+        server = build_server(Projects(folders, writable=bool(allowed)))
     try:
         server.run()
     except KeyboardInterrupt:

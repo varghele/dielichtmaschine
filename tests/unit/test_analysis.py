@@ -15,11 +15,12 @@ import numpy as np
 import pytest
 
 from analysis.cache import Cache, content_key
-from analysis.compare import compare_blocks, compare_light, light_text
+from analysis.compare import compare_light, light_text
 from analysis.lamps import lamp_light
 from analysis.measures import (Limits, _flashes, analyze, as_text,
                                colour_name)
-from analysis.music import against_music, analyze_music, music_text
+from analysis.music import (against_music, against_text, analyze_music,
+                            music_text)
 from analysis.sampler import HZ, Sampler
 from authoring.errors import AuthoringError
 from authoring.song_time import SongClock
@@ -402,46 +403,9 @@ def test_muted_lanes_give_no_light(config):
 # -- two versions --------------------------------------------------------
 
 def test_nothing_differs_from_itself(config):
-    assert compare_blocks(config, copy.deepcopy(config), "Demo") == []
     report = analyze(config, "Demo")
     assert light_text(compare_light(report, report)) \
         == "The light is the same"
-
-
-def test_blocks_added_removed_and_changed_are_named(config):
-    new = copy.deepcopy(config)
-    lanes = _lanes(new)
-    lanes[0].muted = True
-    changed = lanes[1].light_blocks[1]
-    changed.dimmer_blocks[0].intensity = 12.0
-    del lanes[2].light_blocks[0]
-    gone = lanes.pop(3)
-    _put(new, ["Front Wash"], 1.0, 2.0, name="Extra",
-         dimmer=[_dimmer(1.0, 2.0, "pulse", 99.0)])
-    new.songs["Demo"].parts[0].bpm = 190.0
-    text = "\n".join(compare_blocks(config, new, "Demo"))
-    assert "~ part prechorus1: 8 bars 4/4, 192 BPM instant -> " in text
-    assert "~ muted on" in text
-    assert " 12" in next(line for line in text.splitlines()
-                         if line.startswith("  ~ L2.B2.D1"))
-    assert "  - L3.B1 " in text and "L3.B2" not in text
-    assert f"- L4 '{gone.name}' with " in text
-    assert "+ L4 'Extra' -> Front Wash" in text and "pulse 99" in text
-
-
-def test_a_field_the_outline_does_not_show_is_named_too(config):
-    new = copy.deepcopy(config)
-    block = _lanes(new)[0].light_blocks[0].dimmer_blocks[0]
-    block.phase_offset_per_fixture = not block.phase_offset_per_fixture
-    line, = compare_blocks(config, new, "Demo")[1:]
-    assert "phase_offset_per_fixture False -> True" in line
-
-
-def test_lanes_keep_their_partner_when_they_move(config):
-    new = copy.deepcopy(config)
-    _lanes(new).reverse()
-    assert compare_blocks(config, new, "Demo") \
-        == ["~ the order of the lanes changed"]
 
 
 def test_the_measures_that_moved(config):
@@ -532,6 +496,23 @@ def test_missing_and_broken_audio_is_an_error_without_a_folder(
     assert "secret" not in str(error.value)
 
 
+def test_listening_can_be_cancelled(song_with_music):
+    with pytest.raises(AuthoringError) as error:
+        analyze_music(song_with_music, "Demo", 0.0, cancelled=lambda: True)
+    assert error.value.code == "cancelled"
+
+
+def test_audio_on_another_computer_is_not_looked_for(config, monkeypatch):
+    looked = []
+    monkeypatch.setattr(os.path, "isfile",
+                        lambda path: looked.append(path) or False)
+    for path in (r"\\host\share\a.wav", "//host/share/a.wav"):
+        config.songs["Demo"].timeline_data.audio_file_path = path
+        with pytest.raises(AuthoringError, match="'a.wav'"):
+            analyze_music(config, "Demo", 0.0)
+    assert not [path for path in looked if path and "host" in str(path)]
+
+
 def test_light_against_music():
     def light(*values):
         return {"parts": [{"part": str(n), "rig": {"brightness": v},
@@ -543,6 +524,9 @@ def test_light_against_music():
     assert with_it["follows"] == 1 and with_it["against"] == []
     not_with_it = against_music(light(.8, .3, .5, .2), music)
     assert not_with_it["follows"] == -1
+    assert against_text(not_with_it).splitlines()[1] \
+        == "  0 to 1: music +0.30, light -0.50"
+    assert "-1.00" in against_text(not_with_it)
     assert [(s["from"], s["to"]) for s in not_with_it["against"]] \
         == [("0", "1"), ("1", "2"), ("2", "3")]
 
@@ -600,7 +584,7 @@ sys.meta_path.insert(0, Block())
 def no(*a, **k): raise AssertionError("network")
 socket.socket = socket.create_connection = no
 from config.models import Configuration
-from analysis import cache, compare, lamps, measures, music, sampler, stills
+from analysis import cache, child, compare, lamps, measures, music, sampler, stills
 config = Configuration.load(sys.argv[1])
 report = measures.analyze(config, "Demo", 10, 11, cache=cache.Cache())
 assert report["lamps"] and "moderngl" not in sys.modules

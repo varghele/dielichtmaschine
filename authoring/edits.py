@@ -110,6 +110,11 @@ def song_edit(store: ProjectStore, path: str, revision: str, song_name: str,
                       note or _description(song_name, operations), change,
                       dry_run)
     applied = state["applied"]
+    if done.old_format is not None:
+        applied.notes.append(
+            f"the project file {'is' if done.written else 'would be'} saved "
+            f"in the current format, it was in format {done.old_format}. An "
+            f"older version of the app may not read it any more")
     return EditResult(
         written=done.written, revision=done.revision,
         changes=compare_songs(state["song"], done.config.songs[song_name]),
@@ -236,7 +241,7 @@ class _Batch:
                                  "\"block\": \"L1.B2\"}")
         name = operation.get("op")
         if name not in OPERATIONS:
-            raise unknown("operation", name, OPERATIONS)
+            raise unknown("operation", name, OPERATIONS, every=True)
         needed, allowed = OPERATIONS[name]
         for key in operation:
             if key != "op" and key not in needed + allowed:
@@ -245,7 +250,7 @@ class _Batch:
                     raise AuthoringError(
                         "unknown_key", f"'{key}' is a field of the block, "
                         f"so it goes into \"set\": {{\"{key}\": ...}}")
-                raise unknown("key", key, needed + allowed)
+                raise unknown("key", key, needed + allowed, every=True)
         missing = [key for key in needed if key not in operation]
         if missing:
             raise AuthoringError(
@@ -624,7 +629,7 @@ class _Batch:
                     "not_offered", f"{name} cannot be set: "
                     f"{NOT_OFFERED[kind][name]}")
             if name not in specs:
-                raise unknown(f"{kind} field", name, specs)
+                raise unknown(f"{kind} field", name, specs, every=True)
             values[name] = self._value(kind, specs[name], value)
         for name, value in values.items():
             setattr(block, name, copy.copy(value))

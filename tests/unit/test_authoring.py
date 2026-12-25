@@ -246,6 +246,16 @@ class TestVocabulary:
         assert words.vocabulary("effects", "STROBE").startswith("strobe:")
         assert "Nothing" in words.vocabulary("looks", "zzz")
         assert "effects" in words.vocabulary()
+
+    def test_the_style_guide_can_be_edited(self, tmp_path, monkeypatch):
+        assert "palette" in words.vocabulary("style")
+        mine = tmp_path / "mine.txt"
+        monkeypatch.setattr(words, "STYLE_GUIDE", str(mine))
+        assert "cannot be read" in words.vocabulary("style")
+        mine.write_text("Only blue.\n", encoding="utf-8")
+        assert words.vocabulary("style") == "Only blue."
+
+    def test_unknown_kind(self):
         with pytest.raises(AuthoringError):
             words.vocabulary("effect")
 

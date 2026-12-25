@@ -10,6 +10,7 @@ wrong on the way, file and history are as they were.
 
 import logging
 import os
+import re
 import tempfile
 from dataclasses import dataclass
 from typing import Callable, List, NamedTuple, Optional
@@ -18,6 +19,7 @@ from authoring.difference import same
 from authoring.errors import AuthoringError
 from authoring.known_keys import refuse_unknown
 from authoring.versions import Version, Versions, revision_of
+from config.migrations import CURRENT_SCHEMA_VERSION
 from config.models import Configuration, atomic_write
 from utils.project_file import windows_with
 
@@ -38,6 +40,8 @@ class Written:
     revision: str               # of the project file now
     written: bool               # False: a dry run, or nothing to change
     version: Optional[int] = None       # number of the state before
+    #: The format the file had, when writing brings it to the current one.
+    old_format: Optional[int] = None
 
 
 class ProjectStore:
@@ -96,11 +100,16 @@ class ProjectStore:
             after = _bytes_of(config)
             loaded = _load_bytes(after, path)
             _refuse_other_content(config, loaded)
+            old_format = _format_of(before)
+            if old_format == CURRENT_SCHEMA_VERSION:
+                old_format = None
             if dry_run or after == before:
-                return Written(loaded, revision_of(before), False)
+                return Written(loaded, revision_of(before), False,
+                               old_format=old_format)
             number = self._publish(path, versions, before, after,
                                    description)
-            return Written(loaded, revision_of(after), True, number)
+            return Written(loaded, revision_of(after), True, number,
+                           old_format)
 
     def restore(self, path: str, revision: str, number: int) -> Written:
         """Bring back an earlier version, byte by byte, as a new one."""
@@ -197,6 +206,12 @@ def _load(path: str) -> Configuration:
             "unreadable_project", f"'{os.path.basename(path)}' is no "
             f"project, or it is damaged ({type(error).__name__})"
             ) from error
+
+
+def _format_of(data: bytes) -> int:
+    """The number of the file format, 0 before there was one."""
+    found = re.search(rb"^schema_version:\s*(\d+)", data, re.M)
+    return int(found[1]) if found else 0
 
 
 def _bytes_of(config: Configuration) -> bytes:

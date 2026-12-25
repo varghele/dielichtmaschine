@@ -6,21 +6,26 @@ loudest place of the same file: good for "more than the verse", not for
 comparing two songs. The vocal value is a guess from the sound."""
 
 import os
+import sys
 from types import SimpleNamespace
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 
+from analysis import child
 from analysis.cache import Cache, key_of
 from analysis.sampler import clock_of
 from authoring.errors import AuthoringError
 from authoring.outline import find_song
 
 PART, BAR = "part", "bar"
+#: Four minutes of audio take about 20 s.
+_LONGEST_S = 600.0
 
 
 def analyze_music(config, song_name: str, offset_s: float, by: str = PART,
-                  cache: Optional[Cache] = None) -> dict:
+                  cache: Optional[Cache] = None,
+                  cancelled: Optional[Callable[[], bool]] = None) -> dict:
     """``offset_s`` is the place in the audio file at which the song
     starts: 2.0 skips a click of two seconds, a negative one means that
     the file starts later than the song. In the app it is always 0, so it
@@ -33,7 +38,7 @@ def analyze_music(config, song_name: str, offset_s: float, by: str = PART,
     clock = clock_of(song)
 
     def work():
-        return _measure(path, song, clock, float(offset_s), by)
+        return _measure(path, song, clock, float(offset_s), by, cancelled)
     if cache is None:
         return work()
     from utils.morph.analysis_cache import audio_content_hash
@@ -52,6 +57,9 @@ def audio_path(config, song) -> str:
     if not stored:
         raise AuthoringError("no_audio", f"The song '{song.name}' has no "
                              f"audio file")
+    # On Windows looking at \\\\host\\share already talks to that computer.
+    if stored.startswith(("\\\\", "//")):
+        stored = _base(stored)
     path = resolve_audio_file(stored, config.audio_bundle_dir())
     if path is None or not os.path.isfile(path):
         raise AuthoringError(
@@ -61,39 +69,53 @@ def audio_path(config, song) -> str:
     return path
 
 
-def _measure(path, song, clock, offset, by) -> dict:
+def _measure(path, song, clock, offset, by, cancelled) -> dict:
     places = _places(clock, by)
-    # Seconds of the file. The analysis takes anything with these names
-    # for a part of a song.
-    windows = [SimpleNamespace(name="", start_time=start + offset,
-                               duration=end - start)
-               for _label, _bar, start, end in places]
+    order = {"path": path, "windows": [
+        (start + offset, end - start) for _label, _bar, start, end in places]}
     try:
-        from audio.spectral_analysis import analyze_song
-        found = analyze_song(path, SimpleNamespace(parts=windows))
-    except ImportError:
-        raise AuthoringError("no_librosa", "Audio cannot be measured: the "
-                             "package librosa is not installed") from None
-    except Exception:       # its text would name the folder
+        found = child.run("analysis.music", order, _LONGEST_S, cancelled)
+    except AuthoringError as error:
+        if error.code != child.CRASHED:
+            raise
         raise _unreadable(path) from None
+    duration = found["duration"]
     rows = []
-    for (label, bar, start, end), section in zip(places, found.sections):
+    for (label, bar, start, end), section in zip(places, found["sections"]):
         row = {"part": label}
         if bar:
             row["bar"] = bar
         row.update(start_s=round(start, 2), end_s=round(end, 2))
-        if start + offset < -0.05 or end + offset > found.duration + 0.05:
+        if start + offset < -0.05 or end + offset > duration + 0.05:
             row["beyond_file"] = True
-        if section.end_time > 0 and section.start_time < found.duration:
-            row.update(
-                energy=round(section.rms_energy, 3),
-                brightness_hz=int(round(section.spectral_centroid_avg)),
-                onsets_per_s=round(section.transient_sharpness * 10, 1),
-                vocal=round(section.vocal_presence, 3))
+        if end + offset > 0 and start + offset < duration:
+            row.update(section)
         rows.append(row)
     return {"song": song.name, "audio": os.path.basename(path),
-            "audio_s": round(found.duration, 2), "offset_s": offset,
+            "audio_s": round(duration, 2), "offset_s": offset,
             "by": by, "rows": rows}
+
+
+def _listen(order) -> dict:
+    """In the child."""
+    try:
+        from audio.spectral_analysis import LIBROSA_AVAILABLE, analyze_song
+    except ImportError:
+        LIBROSA_AVAILABLE = False
+    if not LIBROSA_AVAILABLE:
+        raise AuthoringError("no_librosa", "Audio cannot be measured: the "
+                             "package librosa is not installed")
+    # Seconds of the file. The analysis takes anything with these names
+    # for a part of a song.
+    found = analyze_song(order["path"], SimpleNamespace(parts=[
+        SimpleNamespace(name="", start_time=start, duration=length)
+        for start, length in order["windows"]]))
+    return {"duration": float(found.duration), "sections": [
+        {"energy": round(float(section.rms_energy), 3),
+         "brightness_hz": int(round(float(section.spectral_centroid_avg))),
+         "onsets_per_s": round(float(section.transient_sharpness) * 10, 1),
+         "vocal": round(float(section.vocal_presence), 3)}
+        for section in found.sections]}
 
 
 def _places(clock, by) -> list:
@@ -167,6 +189,17 @@ def against_music(light: dict, music: dict) -> dict:
                                          [r["energy"] for r in rows])}
 
 
+def against_text(against: dict) -> str:
+    follows = against["follows"]
+    out = ["Light against the energy of the music: " + (
+        "too few places to compare" if follows is None else
+        f"{follows:+.2f} (1: goes with it, 0: has nothing to do with it, "
+        f"-1: against it)")]
+    out += [f"  {step['from']} to {step['to']}: music {step['energy']:+.2f}, "
+            f"light {step['light']:+.2f}" for step in against["against"]]
+    return "\n".join(out)
+
+
 def _rank_correlation(one, two) -> Optional[float]:
     if len(one) < 4 or len(set(one)) < 2 or len(set(two)) < 2:
         return None
@@ -176,3 +209,7 @@ def _rank_correlation(one, two) -> Optional[float]:
         return np.array([(values < v).sum() + (values == v).sum() / 2
                          for v in values])
     return round(float(np.corrcoef(ranks(one), ranks(two))[0, 1]), 2)
+
+
+if __name__ == "__main__":
+    sys.exit(child.serve(_listen))

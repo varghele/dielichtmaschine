@@ -7,13 +7,16 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 
 from authoring.errors import AuthoringError
+from authoring.project_store import ProjectStore
 from config.models import Configuration, Fixture
 from mcp_server import projects as files
 from mcp_server.answers import LIMIT, LINE_LIMIT, answer
+from mcp_server.jobs import AT_ONCE, KEPT, MOST_OPEN, Jobs, Result
 from mcp_server.projects import Projects
 from mcp_server.rig import rig_text
 from utils.project_file import content_hash
@@ -124,6 +127,112 @@ class TestFiles:
         assert projects.locate(first) != projects.locate(other)
 
 
+    def test_the_demos_are_only_read(self, folder):
+        projects = Projects([str(folder)], writable=False)
+        projects.locate("tour/a.lms")
+        with pytest.raises(AuthoringError) as error:
+            projects.locate("tour/a.lms", writing=True)
+        assert error.value.code == "read_only"
+
+    def test_a_damaged_project_with_a_history_can_be_named(self, folder,
+                                                           tmp_path):
+        store = ProjectStore(str(tmp_path / "h"), str(tmp_path / "m"))
+        projects = Projects([str(folder)], store=store)
+        path = folder / "tour" / "a.lms"
+
+        def change(config):
+            config.stage_width += 1
+            return True
+        store.edit(str(path), store.revision(str(path)), "", change)
+        path.write_text("oh no")
+        (folder / "b.lms").write_text("oh no")
+        assert projects.locate("tour/a.lms", damaged=True) \
+            == os.path.realpath(path)
+        for name, damaged in (("tour/a.lms", False), ("b.lms", True)):
+            with pytest.raises(AuthoringError) as error:
+                projects.locate(name, damaged=damaged)
+            assert error.value.code == "not_a_project"
+
+
+class TestJobs:
+    """Work that waits for the test instead of taking long."""
+
+    @pytest.fixture
+    def jobs(self):
+        jobs = Jobs()
+        yield jobs
+        jobs.close()
+
+    @staticmethod
+    def _until_cancelled(job):
+        while True:
+            job.progress(1, 4)
+            time.sleep(0.01)
+
+    @staticmethod
+    def _wait(done):
+        end = time.monotonic() + 30
+        while not done():
+            assert time.monotonic() < end
+            time.sleep(0.01)
+
+    def test_result_and_error(self, jobs):
+        good, _new = jobs.start("a", "good", None, lambda job: Result("yes"))
+        fault = ZeroDivisionError()
+
+        def fail(_job):
+            raise fault
+        bad, _new = jobs.start("b", "bad", None, fail)
+        self._wait(lambda: good.ended and bad.ended)
+        assert good.result.text == "yes" and good.state() == "done"
+        assert bad.error is fault and bad.state() == "failed"
+        assert jobs.get("J1") is good
+        with pytest.raises(AuthoringError) as error:
+            jobs.get("J3")
+        assert sorted(error.value.candidates) == ["J1", "J2"]
+
+    def test_the_same_question_is_answered_once(self, jobs):
+        job, new = jobs.start("a", "", None, self._until_cancelled)
+        assert new
+        assert jobs.start("a", "", None, self._until_cancelled) \
+            == (job, False)
+        job.cancel()
+        other, new = jobs.start("a", "", None, lambda job: Result(""))
+        assert new and other is not job
+        self._wait(lambda: other.ended)
+        assert jobs.start("a", "", None, lambda job: Result(""))[1]
+
+    def test_turns_limit_and_cancel(self, jobs):
+        many = [jobs.start(n, "", None, self._until_cancelled)[0]
+                for n in range(MOST_OPEN)]
+        self._wait(lambda: sum("25%" in j.state() for j in many) == AT_ONCE)
+        waiting = [j for j in many if j.state() == "waiting for its turn"]
+        assert len(waiting) == MOST_OPEN - AT_ONCE
+        with pytest.raises(AuthoringError) as error:
+            jobs.start("x", "", None, self._until_cancelled)
+        assert error.value.code == "too_many_jobs"
+        for job in many:            # also those that never began
+            job.cancel()
+        self._wait(lambda: all(j.was_cancelled for j in many))
+        self._wait(lambda: jobs.start(
+            "y", "", None, lambda job: Result(""))[0].ended)
+
+    def test_few_ended_ones_are_kept(self, jobs):
+        for number in range(KEPT + 5):
+            job, _new = jobs.start(number, "", None, lambda job: Result(""))
+            self._wait(lambda: job.ended)
+        assert len(jobs.all()) <= KEPT + 1
+
+    def test_close_leaves_nothing(self):
+        jobs = Jobs()
+        many = [jobs.start(n, "", None, self._until_cancelled)[0]
+                for n in range(3)]
+        jobs.close()
+        assert all(job.was_cancelled for job in many)
+        with pytest.raises(AuthoringError):
+            jobs.start("late", "", None, lambda job: Result(""))
+
+
 class TestLoading:
     def test_loaded_once_until_the_file_changes(self, folder, monkeypatch):
         loads = []
@@ -224,6 +333,13 @@ class TestAnswers:
                 assert f"{3000 - line + 1} of 3000" in note
             seen += body
         assert seen == lines
+
+    def test_one_that_cannot_be_asked_for_again(self):
+        """An edit is not repeated to read the rest."""
+        text = answer("x" * 100 + ("\n" + "x" * 100) * 300, None, None,
+                      "read the song")
+        assert text.endswith("lines are missing; read the song)")
+        assert "from_line" not in text
 
     def test_a_short_answer_is_whole(self):
         assert answer("a\nb") == "a\nb"

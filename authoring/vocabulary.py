@@ -7,6 +7,7 @@ without a description. Fields that are stored but do nothing are listed in
 NOT_OFFERED with the reason, never in the vocabulary.
 """
 
+import os
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
@@ -161,7 +162,9 @@ LOOKS = {
     "picture": "a still picture, chosen in the app",
 }
 
-KINDS = ("effects", "shapes", "looks", "fields", "riffs")
+KINDS = ("effects", "shapes", "looks", "fields", "riffs", "style")
+#: Rules of taste, to be edited by whoever has other ones.
+STYLE_GUIDE = os.path.join(os.path.dirname(__file__), "style_guide.txt")
 
 
 def vocabulary(kind: Optional[str] = None, query: str = "",
@@ -176,11 +179,12 @@ def vocabulary(kind: Optional[str] = None, query: str = "",
             f"  shapes: {len(MOVEMENT_REGISTRY)} movements for heads",
             f"  looks: {len(LOOKS)} moving pictures for matrix groups",
             f"  fields: the fields of {', '.join(FIELDS)} blocks",
-            "  riffs: ready-made patterns, measured in beats"])
+            "  riffs: ready-made patterns, measured in beats",
+            "  style: what makes a good show, read it before building one"])
     if kind not in KINDS:
         raise unknown("kind of vocabulary", kind, KINDS)
     entries = {"effects": _effects, "shapes": _shapes, "looks": _looks,
-               "fields": _fields}.get(kind)
+               "fields": _fields, "style": _style}.get(kind)
     lines = entries() if entries else _riffs(riffs)
     wanted = query.lower()
     lines = [line for line in lines if wanted in line.lower()]
@@ -205,6 +209,14 @@ def _looks() -> List[str]:
 def _fields() -> List[str]:
     return [f"{kind}.{field.line()}"
             for kind, block in FIELDS.items() for field in block]
+
+
+def _style() -> List[str]:
+    try:
+        with open(STYLE_GUIDE, encoding="utf-8") as file:
+            return file.read().strip().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return ["The style guide cannot be read."]
 
 
 def _riffs(library) -> List[str]:

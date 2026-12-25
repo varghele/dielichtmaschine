@@ -3,7 +3,6 @@
 import json
 from typing import Annotated, List, Literal, Optional
 
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from authoring.check import ERROR, check_project, check_song
@@ -16,14 +15,8 @@ from authoring.vocabulary import KINDS
 from authoring.vocabulary import vocabulary as words
 from mcp_server.answers import answer
 from mcp_server.rig import rig_text
-
-ProjectName = Annotated[str, Field(
-    description="project file, as project_info lists it")]
-FromLine = Annotated[int, Field(
-    ge=1, description="go on in a cut answer")]
-
-READS = ToolAnnotations(read_only_hint=True, open_world_hint=False)
-
+from mcp_server.schemas import READS, FromLine, ProjectName
+from utils.timeline_sampling import legacy_overlap_count
 
 def register(server, projects) -> None:
     def tool(function):
@@ -41,7 +34,8 @@ def register(server, projects) -> None:
                           else "There is no project file in the allowed "
                           "folders.", from_line=from_line)
         with projects.open(project) as opened:
-            return answer(_info(opened.config), opened, from_line)
+            return answer(_info(opened.config) + _windows(
+                projects.store.open_windows(opened.path)), opened, from_line)
 
     @tool
     def rig_info(project: ProjectName,
@@ -61,7 +55,8 @@ def register(server, projects) -> None:
                        description="only entries that contain this")] = "",
                    from_line: FromLine = 1) -> str:
         """What a show can be made of: dimmer effects, movement shapes,
-        looks, riffs, and the fields of blocks with range and unit."""
+        looks, riffs, the fields of blocks with range and unit; and a style
+        guide."""
         return answer(words(kind, query), from_line=from_line,
                       narrow="use query")
 
@@ -124,6 +119,15 @@ def _info(config) -> str:
     return "\n".join(out)
 
 
+def _windows(windows) -> str:
+    if not windows:
+        return ""
+    if any(window.unsaved for window in windows):
+        return "\nOpen in the app with unsaved changes: it cannot be edited " \
+            "here until the user saves or discards them"
+    return "\nOpen in the app, everything is saved"
+
+
 def _details(config, song, handles) -> str:
     """One line per block, so that a long answer can be cut."""
     out = []
@@ -149,9 +153,12 @@ def _check(opened, song) -> str:
            + (f"song '{song}' and outside the songs" if song is not None
               else f"the project, {len(config.songs)} songs checked")]
     out.extend(where + str(problem) for where, problem in found)
-    # Loading runs the same check, without handles.
+    # Loading says the same without handles.
     known = set(told_by_load(config))
-    rest = [m for m in opened.messages if m not in known]
+    overlaps = [f"Song '{name}': {legacy_overlap_count(one)} overlapping "
+                for name, one in config.songs.items()]
+    rest = [m for m in opened.messages if m not in known
+            and not m.startswith(tuple(overlaps))]
     if rest:
         out.append("Said while loading (repairs are not in the file):")
         out.extend(f"  {message}" for message in rest)

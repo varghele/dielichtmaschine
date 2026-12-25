@@ -10,7 +10,8 @@ from typing import Dict, List, Sequence, Tuple
 
 from authoring.check import Problem
 from authoring.handles import SUBLANES, envelopes_of, lanes_of
-from authoring.outline import _TEXTS, _envelope_line, _plain, _range
+from authoring.outline import (BLOCK_TEXTS, envelope_line, plain_value,
+                               time_range)
 from authoring.song_time import SongClock
 
 #: A project file keeps the times inside of an effect block as a share of
@@ -86,7 +87,7 @@ def compare_songs(before, after, shown=SHOWN) -> List[str]:
         if handle not in partner:
             lines.append(f"added lane {handle} '{lane.name}' -> "
                          f"{', '.join(lane.fixture_targets) or 'no target'}")
-            lines += ["added " + _envelope_line(name, envelope, clock)
+            lines += ["added " + envelope_line(name, envelope, clock)
                       for name, envelope in envelopes_of(handle, lane)]
             continue
         old_handle, old = partner[handle]
@@ -100,6 +101,11 @@ def compare_songs(before, after, shown=SHOWN) -> List[str]:
                          + ", ".join(what))
         lines += _compare_lanes(old_handle, old, old_clock, handle, lane,
                                 clock)
+    kept = [partner[handle][0] for handle, _lane in new_lanes
+            if handle in partner]
+    if kept != [handle for handle, _lane in old_lanes if handle not in gone]:
+        lines.append("the lanes have another order: "
+                     + ", ".join(lane.name for _handle, lane in new_lanes))
     return _limited(lines, shown)
 
 
@@ -193,15 +199,15 @@ def _compare_lanes(old_handle, old, old_clock, handle, lane, clock):
         if share > 0 and old_name in olds and name in news:
             pairs.append((old_name, olds.pop(old_name), name,
                           news.pop(name)))
-    lines = ["removed " + _envelope_line(name, envelope, old_clock)
+    lines = ["removed " + envelope_line(name, envelope, old_clock)
              for name, envelope in olds.items()]
-    here = [(name, "added " + _envelope_line(name, envelope, clock))
+    here = [(name, "added " + envelope_line(name, envelope, clock))
             for name, envelope in news.items()]
     for old_name, a, name, b in pairs:
         what = _changes(a, old_clock, b, clock)
         if what:
             here.append((name, f"changed {_now(name, old_name)} "
-                         f"{_range(b, clock)}: {what}"))
+                         f"{time_range(b, clock)}: {what}"))
     here.sort(key=lambda item: int(item[0].rsplit("B", 1)[1]))
     return lines + [line for _name, line in here]
 
@@ -232,7 +238,7 @@ def _shared_time(a, b) -> float:
 def _changes(a, old_clock, b, clock) -> str:
     shift = b.start_time - a.start_time
     if abs(shift) > TIME_S and _content(a) == _content(b):
-        return f"moved here from {_range(a, old_clock)}"
+        return f"moved here from {time_range(a, old_clock)}"
     what = []
     if a.name != b.name:
         what.append(f"name {a.name!r} -> {b.name!r}")
@@ -251,11 +257,12 @@ def _changes(a, old_clock, b, clock) -> str:
             what.append(f"{_now(name, old_name)} " + ", ".join(
                 _field_changes(old, old_clock, block, clock)))
             del olds[old_name], news[name]
-        what += [f"removed {name} {_TEXTS[kind](block)} "
-                 f"@{_range(block, old_clock)}"
+        what += [f"removed {name} {BLOCK_TEXTS[kind](block)} "
+                 f"@{time_range(block, old_clock)}"
                  for name, block in olds.items()]
-        what += [f"added {name} {_TEXTS[kind](block)} "
-                 f"@{_range(block, clock)}" for name, block in news.items()]
+        what += [f"added {name} {BLOCK_TEXTS[kind](block)} "
+                 f"@{time_range(block, clock)}"
+                 for name, block in news.items()]
     return "; ".join(what)
 
 
@@ -276,7 +283,7 @@ def _field_changes(old, old_clock, new, clock) -> List[str]:
 
 
 def _text(name, value) -> str:
-    value = _plain(name, value)
+    value = plain_value(name, value)
     if isinstance(value, float):
         return f"{value:.4g}"
     return "none" if value in (None, "") else str(value)
