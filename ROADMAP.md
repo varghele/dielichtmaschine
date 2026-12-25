@@ -336,6 +336,21 @@ Plan, decisions, stages and status log: `docs/timeline-ramps-plan.md` (written 2
 
 ---
 
+## v1.7b - Show building with an LLM (MCP)
+
+An LLM client reads a project, builds and edits songs in it and checks the result with analysis tools. Works on project files and sends nothing to lamps. Plan, decisions, tools and stages: `docs/mcp-plan.md`.
+
+- [ ] **Read core.** Outline of a song, vocabulary of effects and riffs, check of a project
+- [ ] **Server, reading only.** `main.py mcp` for Claude Code and other clients
+- [ ] **Analysis.** Brightness, colours, gaps, strobe, unused groups and the match with the music, plus stills of the 3D view
+- [ ] **Safe files and edits.** Batches that apply fully or not at all, a backup of every version, a reload notice in the app
+- [ ] **Building songs.** Structure from CSV, autogen as a first draft, QLC+ export
+- [ ] **Test with an LLM, tune, release**
+
+Later: the connection to the running app. Control of real light needs a decision of its own.
+
+---
+
 ## v1.8 - Live operations and clock sync
 
 A show that runs from a button press is fine until the band restarts the song, the bassist breaks a string, or the singer holds a note three bars long. Today the playhead is fire-and-forget (except for the LTC chase, which ships with v1.4). This milestone adds the operator-side surface and the rest of the clock plumbing.
