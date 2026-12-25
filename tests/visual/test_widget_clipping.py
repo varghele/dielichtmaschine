@@ -117,3 +117,22 @@ def test_no_button_glyph_is_clipped(qapp, sample_configuration, theme, tab_name)
                 raise AssertionError(f"[{theme}/{tab_name}.{name}] {e}") from e
     finally:
         tab.deleteLater()
+
+
+def test_a_button_that_shrinks_without_its_text_is_measured(qapp):
+    """Seen on Windows, where the fallback font is wider."""
+    from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+    from tests.visual.harness import glyph_ink_bbox
+    parent = QWidget()
+    button = QPushButton("DISMISS")
+    button.setStyleSheet("padding: 4px; min-width: 0; min-height: 0;")
+    layout = QHBoxLayout(parent)
+    layout.addWidget(button)
+    layout.addStretch()         # the button gets what its text needs
+    parent.resize(300, 40)
+    button.adjustSize()
+    before = button.minimumSize(), button.maximumSize()
+    assert glyph_ink_bbox(button) is not None
+    assert button.text() == "DISMISS"
+    assert (button.minimumSize(), button.maximumSize()) == before
+    parent.deleteLater()

@@ -65,14 +65,20 @@ def glyph_ink_bbox(button, threshold: int = 30):
     nothing at all.
     """
     text = button.text()
-    with_text = qimage_to_array(button.grab().toImage()).astype(np.int16)
-    button.setText("")
+    smallest, largest = button.minimumSize(), button.maximumSize()
+    # In a layout it would shrink without its text, and nothing could be
+    # compared.
+    button.setFixedSize(button.size())
     try:
-        without_text = qimage_to_array(button.grab().toImage()).astype(np.int16)
+        with_text = qimage_to_array(button.grab().toImage()).astype(np.int16)
+        button.setText("")
+        without_text = qimage_to_array(
+            button.grab().toImage()).astype(np.int16)
     finally:
         button.setText(text)
-    if with_text.shape != without_text.shape:
-        return None
+        button.setMinimumSize(smallest)
+        button.setMaximumSize(largest)
+    assert with_text.shape == without_text.shape
     diff = np.abs(with_text[:, :, :3] - without_text[:, :, :3]).max(axis=2)
     ys, xs = np.nonzero(diff > threshold)
     if len(xs) == 0:
