@@ -64,6 +64,39 @@ def test_csv_uses_six_column_layout(tmp_path: Path):
     assert header == CSV_FIELDNAMES
 
 
+@pytest.fixture
+def windows_code_page(monkeypatch):
+    """Files without an encoding are cp1252, as on a Windows PC."""
+    import builtins
+    from utils import show_io
+    real = builtins.open
+
+    def windows(path, mode="r", *args, encoding=None, **more):
+        if "b" not in mode:
+            encoding = encoding or "cp1252"
+        return real(path, mode, *args, encoding=encoding, **more)
+    monkeypatch.setattr(show_io, "open", windows, raising=False)
+
+
+def test_csv_is_utf8_on_every_system(tmp_path: Path, windows_code_page):
+    show = _make_show()
+    show.parts[0].name = "Refr\u00e4n \u0141"
+    path = tmp_path / "demo.csv"
+    write_show_structure_csv(str(path), show)
+    assert "Refr\u00e4n \u0141".encode("utf-8") in path.read_bytes()
+    assert read_show_structure_csv(str(path))[0].name == "Refr\u00e4n \u0141"
+
+
+def test_csv_of_an_older_version_on_windows_is_read(tmp_path: Path):
+    path = tmp_path / "demo.csv"
+    path.write_bytes((",".join(CSV_FIELDNAMES) + "\r\n"
+                      "Refr\u00e4n,4/4,120,8,instant,#ff0000\r\n"
+                      ).encode("cp1252"))
+    assert read_show_structure_csv(str(path))[0].name == "Refr\u00e4n"
+    with pytest.raises(UnicodeDecodeError):
+        read_show_structure_csv(str(path), only_utf8=True)
+
+
 def test_yaml_round_trip(tmp_path: Path):
     show = _make_show("YamlShow")
     path = tmp_path / "demo.yaml"

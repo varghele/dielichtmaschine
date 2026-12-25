@@ -456,6 +456,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **Song structures as CSV keep their umlauts on Windows.** The files are UTF-8
+  on every system now; files that an older version wrote on Windows still open.
 - **Lamps that were not moved keep their exact place.** Every change on the
   Stage tab wrote all places back through the pixels of the plan, which
   changed the last digits and marked the project as edited.
