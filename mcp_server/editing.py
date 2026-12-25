@@ -4,16 +4,22 @@ from typing import Annotated
 
 from pydantic import Field, WithJsonSchema
 
+from analysis.glance import brightness_moved
 from authoring.difference import SHOWN, compare_projects
 from authoring.edits import MOST_OPERATIONS, OPERATIONS
 from authoring.edits import song_edit as edit
 from authoring.errors import AuthoringError
+from authoring.vocabulary import FIELDS
 from mcp_server.answers import answer
 from mcp_server.schemas import (READS, TIME, TIME_TEXT, WRITES, FromLine,
                                 ProjectName)
 
 _TEXT, _FLAG = {"type": "string"}, {"type": "boolean"}
 _LIST = {"type": "array", "items": _TEXT}
+
+
+#: Parts whose brightness is told after an edit.
+_PARTS = 12
 
 
 def _says(schema: dict, text: str) -> dict:
@@ -32,7 +38,7 @@ _KEYS = {
     "ref": _says(_TEXT, "a word of yours that later operations use as lane"),
     "before": _says(_TEXT, "lane to put it above; else it goes last, where "
                     "it wins on shared channels"),
-    "lane": _says(_TEXT, "handle or ref"),
+    "lane": _says(_TEXT, "handle, name or ref"),
     "lanes": _says(_LIST, "only these; else all"),
     "block": _says(_TEXT, "handle"),
     "start": TIME, "end": TIME, "at": TIME,
@@ -43,6 +49,9 @@ _KEYS = {
             "scaling"},
     "set": _says({"type": "object"}, "fields to change, on a block such as "
                  "L1.B2.D1"),
+    "kind": {"enum": list(FIELDS)},
+    "scale": _says({"type": "object"}, 'numbers times a factor, as '
+                   '{"intensity": 0.75}'),
     "riff": _says(_TEXT, "name from vocabulary riffs"),
     "replace": _says(_FLAG, "true: delete what is in the way"),
     "from": _says(_TEXT, "part"), "to": _says(_TEXT, "part"),
@@ -57,6 +66,8 @@ _WHAT = {
     "add_block": "new effect block with at least one of dimmer, colour, "
                  "movement, special. Most lamps need dimmer and colour",
     "update_block": "move, resize or change a block",
+    "update_blocks": "change all blocks of one kind that begin in a part or "
+                     "time, else in the song",
     "remove_block": "delete an effect block, or one block inside of it",
     "insert_riff": "ready-made pattern",
     "copy_part": "copy the light of a part to another, beat by beat",
@@ -99,7 +110,7 @@ def register(server, projects) -> None:
         with what changed, read back from the file, and new problems."""
         path = projects.locate(project, writing=not dry_run)
         done = edit(store, path, revision, song, operations, dry_run, note)
-        return answer(_edited(done, dry_run)
+        return answer(_edited(done, dry_run) + _brightness(done, song)
                       + open_in_app(store, path, done.written),
                       projects.heading(path, done.revision), None,
                       "read the song, or use show_compare")
@@ -157,6 +168,19 @@ def _edited(done, dry_run: bool) -> str:
     elif done.changes:
         out.append("No new problems")
     return "\n".join(out)
+
+
+def _brightness(done, song: str) -> str:
+    """So that nobody has to ask whether "darker" became darker."""
+    moved = brightness_moved(done.config, song, done.before) \
+        if done.changes else []
+    if not moved:
+        return ""
+    return "\nBrightness of the rig, about, 0 to 1: " + ", ".join(
+        f"{part} {before:.2f} -> {now:.2f}"
+        for part, before, now in moved[:_PARTS]) + (
+        f" and {len(moved) - _PARTS} more parts" if len(moved) > _PARTS
+        else "")
 
 
 def _restored(store, path, done) -> str:

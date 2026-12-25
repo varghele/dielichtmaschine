@@ -339,7 +339,7 @@ def test_every_tool_and_nothing_else_happens(tmp_path, folder, gl):
     assert set(schema["properties"]) == set(PART_KEYS)
     # Every client pays for these in every conversation.
     assert sum(len(tool.model_dump_json(exclude_none=True))
-               for tool in tools) < 18500
+               for tool in tools) < 19000
     # The network was watched in the children as well.
     assert len(_children(tmp_path)) >= 3
 
@@ -460,8 +460,12 @@ def test_edit_stale_revision_and_undo(tmp_path, folder):
         # What it says is what is there.
         assert f"{handle}.B1 chorus1 1.1-3.1: D1 pulse 200" \
             in await call("song_outline", **song)
-        assert dry.replace("would be saved", "is saved").split("\n")[2:] \
-            == done.split("\n")[2:]
+        # The same words, but for the format of the file, which only
+        # writing changes.
+        assert dry.split("\n")[2:] == [
+            line for line in done.split("\n")[2:]
+            if "in the older format" not in line]
+        assert "Brightness of the rig" in done
 
         state = path.read_bytes()
         assert (await edit(first, batch))["code"] == "old_revision"

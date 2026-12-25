@@ -53,12 +53,10 @@ class Written:
 
     def format_note(self) -> List[str]:
         """What the user should know about the format, if anything."""
-        if self.old_format is None:
+        if self.old_format is None or not self.written:
             return []
-        return [f"the project file {'is' if self.written else 'would be'} "
-                f"saved in the current format, it was in format "
-                f"{self.old_format}. An older version of the app may not "
-                f"read it any more"]
+        return [f"the project file was in the older format "
+                f"{self.old_format} and is in the current one now"]
 
 
 class ProjectStore:

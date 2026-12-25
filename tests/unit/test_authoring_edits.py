@@ -312,6 +312,135 @@ class TestBlocks:
         assert len(config.songs["New"].timeline_data.lanes) == 1
 
 
+class TestManyBlocks:
+    def _levels(self, config):
+        return [block.intensity for envelope in _lanes(config)[0].light_blocks
+                for block in envelope.dimmer_blocks]
+
+    def test_all_that_begin_there(self, config):
+        assert self._levels(config) == [100, 255]
+        _run(config, {"op": "update_blocks", "kind": "dimmer",
+                      "part": "Chorus", "scale": {"intensity": 0.5}})
+        assert self._levels(config)[0] == 100
+        assert self._levels(config)[1] == pytest.approx(127.5, abs=1)
+        _run(config, {"op": "update_blocks", "kind": "dimmer",
+                      "set": {"intensity": 7}})
+        assert self._levels(config) == [7, 7]
+
+    def test_the_answer_says_what_it_left(self, config):
+        applied = _run(config, {
+            "op": "update_blocks", "kind": "dimmer", "start": 4, "end": 12,
+            "scale": {"intensity": 9}})
+        assert self._levels(config) == [100, 255]
+        text = " ".join(applied.notes)
+        assert "1 dimmer blocks" in text
+        assert "1 values would leave their range" in text
+        assert "1 blocks reach in from before" in text
+
+    def test_only_some_lanes_by_name(self, config):
+        _run(config, {"op": "add_lane", "targets": ["Blinder"], "ref": "b",
+                      "name": "Hits"},
+             {"op": "add_block", "lane": "b", "start": 0, "end": 1,
+              "dimmer": {"intensity": 50}})
+        _run(config, {"op": "update_blocks", "kind": "dimmer",
+                      "lanes": ["Hits"], "set": {"intensity": 60}})
+        assert self._levels(config) == [100, 255]
+        assert _find(config, "L2.B1.D1").intensity == 60
+
+    def test_two_lanes_of_one_name(self, config):
+        _run(config, {"op": "add_lane", "targets": ["Blinder"],
+                      "name": "Movers lane"})
+        error = _refused(config, {"op": "remove_lane",
+                                  "lane": "Movers lane"})
+        assert (error.code, error.candidates) == ("bad_handle", ["L1", "L2"])
+
+    @pytest.mark.parametrize("change, code", [
+        ({"kind": "dimmer"}, "missing_key"),
+        ({"kind": "dimmer", "scale": {"effect_type": 2}}, "bad_value"),
+        ({"kind": "dimmer", "scale": {"intensity": -1}}, "out_of_range"),
+        ({"kind": "dimmer", "scale": {"intensity": 2},
+          "set": {"intensity": 2}}, "bad_value"),
+        ({"kind": "movement", "set": {"pan": 3}}, "nothing_to_change"),
+        ({"kind": "dimmer", "start": 3, "set": {"intensity": 2}},
+         "missing_key")])
+    def test_refused(self, config, change, code):
+        assert _refused(config, {"op": "update_blocks", **change}).code == code
+
+
+class TestWords:
+    """Of the differences."""
+    def _many(self, config):
+        _run(config, *[{"op": "add_block", "lane": "L1", "start": at,
+                        "end": at + 0.5, "dimmer": {"intensity": 100}}
+                       for at in (13, 14, 15, 16, 17)])
+        return copy.deepcopy(config.songs["Song"])
+
+    def test_equal_changes_are_one_line(self, config):
+        before = self._many(config)
+        _run(config, {"op": "update_blocks", "kind": "dimmer", "start": 13,
+                      "end": 20, "scale": {"intensity": 0.5}})
+        line, = compare_songs(before, config.songs["Song"])
+        assert line.startswith("changed 5 blocks alike (L1.B3, L1.B4, ")
+        assert line.endswith("D1 intensity 100 -> 50")
+        assert len(compare_songs(before, config.songs["Song"],
+                                 shown=None)) == 5
+
+    def test_many_removed_are_one_line(self, config):
+        before = self._many(config)
+        _run(config, {"op": "clear_range", "start": 12.5, "end": 20})
+        line, = compare_songs(before, config.songs["Song"])
+        assert line.startswith("removed 5 blocks between ")
+        assert "L1.B3, L1.B4" in line
+
+    def test_a_new_block_is_added_not_moved(self, config):
+        """Even when one that looks like it goes at the same time."""
+        before = copy.deepcopy(config.songs["Song"])
+        applied = _run(config, {"op": "remove_block", "block": "L1.B2"}, {
+            "op": "add_block", "lane": "L1", "start": 20, "end": 22,
+            "dimmer": {}})
+        lines = compare_songs(before, config.songs["Song"],
+                              old_of=applied.old_of)
+        assert [line.split()[0] for line in lines] == ["removed", "added"]
+
+    def test_no_change_that_looks_like_none(self, config):
+        before = copy.deepcopy(config.songs["Song"])
+        block = _find(config, "L1.B1.D1")
+        block.ramp_in = block.ramp_in + 1e-6
+        block.intensity = 90
+        line, = compare_songs(before, config.songs["Song"])
+        assert "ramp_in" not in line and "intensity 100 -> 90" in line
+
+
+class TestBrightness:
+    def test_of_the_parts_that_changed(self, config):
+        from analysis.glance import brightness_moved
+        before = copy.deepcopy(config.songs["Song"])
+        assert brightness_moved(config, "Song", before) == []
+        _run(config, {"op": "update_blocks", "kind": "dimmer",
+                      "part": "Verse", "scale": {"intensity": 0.25}})
+        (part, was, now), = brightness_moved(config, "Song", before)
+        assert part == "Verse" and 0 < now < was / 2
+        # A part without light, and the light on its own lamps.
+        _run(config, {"op": "clear_range", "part": "Verse"})
+        (part, _was, now), = brightness_moved(config, "Song", before)
+        assert now == 0
+
+    def test_near_the_numbers_of_the_analysis(self):
+        from analysis.glance import brightness_moved
+        from analysis.measures import analyze
+        config = Configuration.load(DEMO)
+        song = next(iter(config.songs))
+        empty = copy.deepcopy(config.songs[song])
+        for lane in empty.timeline_data.lanes:
+            lane.light_blocks = []
+        exact = {part["part"]: part["rig"]["brightness"]
+                 for part in analyze(config, song)["parts"]}
+        moved = brightness_moved(config, song, empty)
+        assert len(moved) == len(exact)
+        for part, was, now in moved:
+            assert was == 0 and now == pytest.approx(exact[part], abs=0.05)
+
+
 class TestFieldsThatDecideAboutOthers:
     def _set(self, config, handle="L1.B1.C1", **fields):
         _run(config, {"op": "update_block", "block": handle, "set": fields})
@@ -661,11 +790,11 @@ class TestSongEdit:
         assert "\nschema_version: " in "\n" + text
         with open(path, "w", encoding="utf-8") as file:
             file.write(re.sub(r"(?m)^schema_version: .*\n", "", text))
-        for word, dry_run in (("would be", True), ("is saved", False)):
+        for dry_run in (True, False):
             done = song_edit(store, path, store.revision(path), "Song",
                              [{"op": "remove_lane", "lane": "L1"}], dry_run)
-            note, = [n for n in done.notes if "format 0" in n]
-            assert word in note
+            assert [n for n in done.notes if "format 0" in n] \
+                == ([] if dry_run else done.notes[-1:])
         done = song_edit(store, path, done.revision, "Song",
                          [{"op": "add_lane", "targets": ["Movers"]}])
         assert done.written and done.notes == []
@@ -753,6 +882,11 @@ def _random_operation(rng, song, riffs):
                 operation["end"] = time()
     elif name == "remove_block":
         operation["block"] = rng.choice(envelopes + inner)
+    elif name == "update_blocks":
+        kind = rng.choice(["dimmer", "colour"])
+        operation.update(kind=kind, set=fields(kind))
+        if rng.random() < 0.5:
+            operation["part"] = rng.choice(clock.labels)
     elif name == "insert_riff":
         operation.update(lane=rng.choice(lanes), at=time(),
                          riff=rng.choice(riffs),

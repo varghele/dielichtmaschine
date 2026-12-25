@@ -6,7 +6,7 @@ and not what somebody meant to do."""
 import json
 from collections import defaultdict
 from dataclasses import fields, is_dataclass
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from authoring.check import Problem
 from authoring.handles import SUBLANES, envelopes_of, lanes_of
@@ -19,6 +19,8 @@ from authoring.song_time import SongClock
 TIME_S = 1e-3
 #: Lines before the rest is only counted.
 SHOWN = 60
+#: More blocks of a lane than this with the same difference get one line.
+_ALIKE = 3
 
 _TIMES = ("start_time", "end_time", "ramp_in", "ramp_out")
 
@@ -62,9 +64,13 @@ def compare_projects(before, after, shown: int = SHOWN) -> List[str]:
     return _limited(lines, shown)
 
 
-def compare_songs(before, after, shown=SHOWN) -> List[str]:
+def compare_songs(before, after, shown=SHOWN,
+                  old_of: Optional[Dict[str, str]] = None) -> List[str]:
     """One line per difference, none for equal songs. What was removed has
-    the handle it had before, everything else the one it has now."""
+    the handle it had before, everything else the one it has now.
+    ``shown`` None: all of them, also those that say the same of many
+    blocks. ``old_of``: new handle -> old one, when it is known which block
+    was which; else that is guessed."""
     old_clock, clock = SongClock(before), SongClock(after)
     lines = []
     if not same(before.parts, after.parts):
@@ -100,7 +106,7 @@ def compare_songs(before, after, shown=SHOWN) -> List[str]:
             lines.append(f"changed lane {_now(handle, old_handle)}: "
                          + ", ".join(what))
         lines += _compare_lanes(old_handle, old, old_clock, handle, lane,
-                                clock)
+                                clock, shown is not None, old_of)
     kept = [partner[handle][0] for handle, _lane in new_lanes
             if handle in partner]
     if kept != [handle for handle, _lane in old_lanes if handle not in gone]:
@@ -176,13 +182,14 @@ def _lane_partners(old_lanes, new_lanes) -> Dict[str, Tuple[str, object]]:
     return partner
 
 
-def _compare_lanes(old_handle, old, old_clock, handle, lane, clock):
+def _compare_lanes(old_handle, old, old_clock, handle, lane, clock, short,
+                   old_of):
     olds = dict(envelopes_of(old_handle, old))
     news = dict(envelopes_of(handle, lane))
     pairs = []
     # The same block at the same time, then somewhere else, then one that
     # shares most of its time with it.
-    for key in (_whole, _content):
+    for key in (_whole,) if old_of is not None else (_whole, _content):
         waiting = defaultdict(list)
         for name, envelope in olds.items():
             waiting[key(envelope)].append(name)
@@ -191,23 +198,47 @@ def _compare_lanes(old_handle, old, old_clock, handle, lane, clock):
             if found:
                 pairs.append((found[0], olds.pop(found.pop(0)), name,
                               news.pop(name)))
+    for name in list(news) if old_of is not None else ():
+        old_name = old_of.get(name)
+        if old_name in olds:
+            pairs.append((old_name, olds.pop(old_name), name,
+                          news.pop(name)))
     shares = sorted(((_shared_time(a, b), old_name, name)
                      for old_name, a in olds.items()
                      for name, b in news.items()
-                     if a.riff_source == b.riff_source), reverse=True)
+                     if a.riff_source == b.riff_source), reverse=True) \
+        if old_of is None else ()
     for share, old_name, name in shares:
         if share > 0 and old_name in olds and name in news:
             pairs.append((old_name, olds.pop(old_name), name,
                           news.pop(name)))
     lines = ["removed " + envelope_line(name, envelope, old_clock)
              for name, envelope in olds.items()]
+    if short and len(lines) > _ALIKE:
+        first, last = min(e.start_time for e in olds.values()), \
+            max(e.end_time for e in olds.values())
+        lines = [f"removed {len(lines)} blocks between "
+                 f"{old_clock.place(first)} and {old_clock.place(last)}: "
+                 + ", ".join(olds)]
     here = [(name, "added " + envelope_line(name, envelope, clock))
             for name, envelope in news.items()]
+    changed = defaultdict(list)
     for old_name, a, name, b in pairs:
         what = _changes(a, old_clock, b, clock)
         if what:
-            here.append((name, f"changed {_now(name, old_name)} "
-                         f"{time_range(b, clock)}: {what}"))
+            changed[what].append((name, _now(name, old_name),
+                                  time_range(b, clock)))
+    order = {name: number for number, (name, _e) in enumerate(
+        envelopes_of(handle, lane))}
+    for what, blocks in changed.items():
+        blocks.sort(key=lambda block: order[block[0]])
+        if short and len(blocks) > _ALIKE:
+            here.append((blocks[0][0], f"changed {len(blocks)} blocks alike "
+                         f"({', '.join(now for _n, now, _t in blocks)}): "
+                         f"{what}"))
+            continue
+        here += [(name, f"changed {now} {times}: {what}")
+                 for name, now, times in blocks]
     here.sort(key=lambda item: int(item[0].rsplit("B", 1)[1]))
     return lines + [line for _name, line in here]
 
@@ -267,7 +298,9 @@ def _changes(a, old_clock, b, clock) -> str:
 
 
 def _field_changes(old, old_clock, new, clock) -> List[str]:
-    out = []
+    """Values that look the same with four digits are only told when there
+    is nothing else."""
+    out, close = [], []
     for field in fields(new):
         name = field.name
         a, b = getattr(old, name), getattr(new, name)
@@ -277,9 +310,11 @@ def _field_changes(old, old_clock, new, clock) -> List[str]:
         if name in ("start_time", "end_time"):
             out.append(f"{name[:-5]} {old_clock.place(a)} -> "
                        f"{clock.place(b)}")
+        elif _text(name, a) == _text(name, b):
+            close.append(f"{name} {a} -> {b}")
         else:
             out.append(f"{name} {_text(name, a)} -> {_text(name, b)}")
-    return out
+    return out or close
 
 
 def _text(name, value) -> str:

@@ -26,7 +26,7 @@ from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, List, Optional, Sequence
 
 from authoring.check import Problem, check_song
-from authoring.difference import compare_songs, new_problems
+from authoring.difference import compare_songs, new_problems, same
 from authoring.errors import AuthoringError, unknown
 from authoring.handles import SUBLANES, blocks_of, envelopes_of, lanes_of, \
     resolve
@@ -64,6 +64,8 @@ OPERATIONS = {
     "remove_lane": (("lane",), ()),
     "add_block": ((), ("lane", "block", "start", "end", "name", *FIELDS)),
     "update_block": (("block",), ("start", "end", "how", "name", "set")),
+    "update_blocks": (("kind",), ("part", "start", "end", "lanes", "set",
+                                  "scale")),
     "remove_block": (("block",), ()),
     "insert_riff": (("lane", "riff", "at"), ("replace",)),
     "copy_part": (("from", "to"), ("lanes", "replace")),
@@ -80,6 +82,8 @@ class EditResult:
     new_problems: List[Problem]
     lanes: Dict[str, str]       # ref -> handle of the new lane
     version: Optional[int] = None       # number of the state before
+    before: object = None       # the song as it was
+    config: object = None       # the project now
 
 
 @dataclass
@@ -104,7 +108,7 @@ def song_edit(store: ProjectStore, path: str, revision: str, song_name: str,
         state["problems"] = check_song(config, song_name)
         state["applied"] = apply_operations(config, song_name, operations,
                                             riffs)
-        return bool(compare_songs(song, config.songs[song_name]))
+        return not same(song, config.songs[song_name])
 
     done = store.edit(path, revision,
                       note or _description(song_name, operations), change,
@@ -113,11 +117,12 @@ def song_edit(store: ProjectStore, path: str, revision: str, song_name: str,
     applied.notes += done.format_note()
     return EditResult(
         written=done.written, revision=done.revision,
-        changes=compare_songs(state["song"], done.config.songs[song_name]),
+        changes=compare_songs(state["song"], done.config.songs[song_name],
+                              old_of=applied.old_of),
         notes=applied.notes, lanes=applied.lanes, version=done.version,
         new_problems=new_problems(
             state["problems"], check_song(done.config, song_name),
-            applied.old_of))
+            applied.old_of), before=state["song"], config=done.config)
 
 
 def apply_operations(config, song_name: str, operations: Sequence[dict],
@@ -476,6 +481,65 @@ class _Batch:
             raise AuthoringError("bad_time", "Nothing would be left of the "
                                  "block; use remove_block")
 
+    def _check_update_blocks(self, given):
+        kind = given["kind"]
+        if kind not in FIELDS:
+            raise unknown("kind", kind, FIELDS, every=True)
+        fields, factors = given.get("set", {}), given.get("scale", {})
+        if not isinstance(fields, dict) or not isinstance(factors, dict):
+            raise AuthoringError("bad_value", "set and scale are mappings "
+                                 "of fields")
+        if not fields and not factors:
+            raise AuthoringError("missing_key", "Say what to change: set or "
+                                 "scale")
+        specs = {spec.name: spec for spec in FIELDS[kind]}
+        for name, factor in factors.items():
+            if name not in specs:
+                raise unknown(f"{kind} field", name, specs, every=True)
+            if specs[name].range is None or name in fields:
+                raise AuthoringError("bad_value", f"{name} is in set too"
+                                     if name in fields else
+                                     f"{name} is no number to scale")
+            _number(f"the factor of {name}", factor, 0, 100)
+        low, high = self._range(given, whole=True)
+        lanes = self._lanes(given)
+
+        def update():
+            changed = reaching = cut = 0
+            for lane in self._still_there(lanes):
+                for envelope in lane.light_blocks:
+                    hit = False
+                    for block in getattr(envelope, _ATTRS[kind]):
+                        if not low - SAME_S <= block.start_time \
+                                < high - SAME_S:
+                            reaching += block.start_time < low \
+                                and block.end_time > low + SAME_S
+                            continue
+                        values = dict(fields)
+                        for name, factor in factors.items():
+                            least, most = specs[name].range
+                            old = getattr(block, name)
+                            new = old * factor
+                            cut += not least <= new <= most
+                            new = min(max(new, least), most)
+                            values[name] = round(new) \
+                                if isinstance(old, int) else new
+                        self._set_fields(kind, block, values)
+                        changed, hit = changed + 1, True
+                    if hit:
+                        touched(envelope)
+            if not changed:
+                raise AuthoringError("nothing_to_change", f"No {kind} block "
+                                     f"begins there on these lanes")
+            self._note(f"{changed} {kind} blocks")
+            if cut:
+                self._note(f"{cut} values would leave their range and stay "
+                           f"at its end")
+            if reaching:
+                self._note(f"{reaching} blocks reach in from before and "
+                           f"were left as they are")
+        return update
+
     def _check_remove_block(self, given):
         found = resolve(self.song, given["block"])
         if found.envelope is None:
@@ -592,18 +656,7 @@ class _Batch:
         return copy_part
 
     def _check_clear_range(self, given):
-        if "part" in given:
-            if "start" in given or "end" in given:
-                raise AuthoringError("unknown_key", "Give either part, or "
-                                     "start and end")
-            self._part(given["part"])
-            low, high = self.clock.bounds(given["part"])
-        elif "start" in given and "end" in given:
-            low, high = self._time(given["start"]), self._time(given["end"])
-            _refuse_short(low, high, SHORTEST_NEW_S)
-        else:
-            raise AuthoringError("missing_key",
-                                 "It needs part, or start and end")
+        low, high = self._range(given)
         lanes = self._lanes(given)
 
         def clear():
@@ -768,6 +821,22 @@ class _Batch:
         return min(near, key=lambda edge: abs(edge - seconds)) if near \
             else seconds
 
+    def _range(self, given, whole: bool = False):
+        """Of an operation that takes a part, or start and end."""
+        if "part" in given:
+            if "start" in given or "end" in given:
+                raise AuthoringError("unknown_key", "Give either part, or "
+                                     "start and end")
+            self._part(given["part"])
+            return self.clock.bounds(given["part"])
+        if "start" in given and "end" in given:
+            low, high = self._time(given["start"]), self._time(given["end"])
+            _refuse_short(low, high, SHORTEST_NEW_S)
+            return low, high
+        if whole and "start" not in given and "end" not in given:
+            return -math.inf, math.inf
+        raise AuthoringError("missing_key", "It needs part, or start and end")
+
     def _part(self, label) -> None:
         if not isinstance(label, str):
             raise AuthoringError("bad_value", "A part is named by its label "
@@ -777,6 +846,13 @@ class _Batch:
     def _lane(self, name) -> LightLane:
         if isinstance(name, str) and name in self.refs:
             return self.refs[name]
+        named = [handle for handle, item in self.before
+                 if isinstance(item, LightLane) and item.name == name]
+        if len(named) == 1:
+            name = named[0]
+        elif named:
+            raise AuthoringError("bad_handle", f"Several lanes are called "
+                                 f"'{name}': {', '.join(named)}", named)
         try:
             found = resolve(self.song, name)
         except AuthoringError as error:
