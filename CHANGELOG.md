@@ -27,12 +27,17 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   the mouse. Faders without a motor take over once they pass the level, so
   the light never jumps. Boards are found when plugged in, also in the middle
   of a show, and several work at once.
-- **Undo and redo on the Stage tab.** Moving, turning, hanging and unhooking
+- **Undo and redo on the Stage and Fixtures tabs.** Moving, turning, hanging and unhooking
   lamps, heights, orientation, layers, trusses and other elements, marks, the
   stage size and the grid size: one step per drag, menu entry, dialog or typed
-  number, named in the Edit menu. Ctrl+Z acts on the tab that is shown, so
-  the timeline keeps its own list. What was changed on the Fixtures tab in
-  between stays. Redo is on Ctrl+Y and on Ctrl+Shift+Z.
+  number, named in the Edit menu. On the Fixtures tab: Delete and Duplicate,
+  of fixtures and of groups. A group comes back with its settings, its
+  matrix grid, its fixtures and its submasters; what ran on it on the Live
+  tab stays off, and the status bar says so. Both tabs share one list, the
+  timeline keeps its own, and Ctrl+Z acts on the tab that is shown. Address,
+  name and mode changed in between stay. Redo is on Ctrl+Y and on
+  Ctrl+Shift+Z. A copy that lands in a new universe now goes to the ArtNet
+  node of the project at once; it was broadcast until the next save.
 - **A group can be a matrix.** Right-click a group on the Fixtures tab >
   Matrix grid...: the group as one surface seen from the audience, with every
   pixel of bars, strips and panels. Rows and columns come from the stage plan,

@@ -188,7 +188,7 @@ High, size S, stage 3. From: truss-9, setup-9, layers-7, truss-16, layers-8.
 
 **Partly done in stage 1 (2026-12-24):** Ctrl+Z outside the Timeline tab does nothing and says so. On the morph screen it belongs to the patchbay.
 
-**Done for the Stage tab in stage 5 (2026-12-25).** Delete and Duplicate on the Fixtures tab are open.
+**Done in stage 5 (2026-12-25)**, for the Stage tab and for Delete and Duplicate on the Fixtures tab.
 
 High, size L, stage 5. From: setup-3, truss-8, layers-3.
 
@@ -700,7 +700,7 @@ Built on 2026-12-24. Tests: `test_plot_truth.py`, `test_fixture_direction.py` (p
 
 ### Stage 5: Undo for the stage
 
-Part 1 built on 2026-12-25: the undo list and every action of the Stage tab. Part 2, Delete and Duplicate on the Fixtures tab, is open. Tests: `tests/e2e/test_stage_undo.py` (its table `ACTIONS` does every action like a user, takes it back and compares the whole project; a new action belongs into it), `tests/unit/test_stage_undo.py`, `tests/desk/test_stage_window.py`. Settled on the way:
+Built on 2026-12-25: the undo list, every action of the Stage tab, and Delete and Duplicate of fixtures and groups on the Fixtures tab. Tests: `tests/e2e/test_stage_undo.py` and `tests/e2e/test_fixtures_undo.py` (their tables `ACTIONS` do every action like a user, take it back and compare the whole project; a new action belongs into one of them), `tests/unit/test_stage_undo.py`, `tests/desk/test_stage_window.py`. Settled on the way:
 
 - One list for the rig, `gui/stage_undo.py`, shared by the Stage and the Fixtures tab: both change the same lamps in one order. Undo and Redo act on the list of the shown tab. Elsewhere they do nothing and say so. The timeline and the morph screen keep theirs.
 - An action is wrapped in `with rig_undo.step("move", [lamp]):`. The step keeps what differs, field by field, and writes it back into the same objects. Address, name, mode and groups edited in between stay as they are.
@@ -711,7 +711,13 @@ Part 1 built on 2026-12-25: the undo list and every action of the Stage tab. Par
 - Taking back a new mark that songs aim at asks like deleting it. A position on the Live tab that was cleared because its mark went does not come back with the mark.
 - Saving wrote places back that had gone through pixels, a hair beside the old ones. A lamp that was not moved keeps its numbers now.
 - Shift and wheel over a mark zooms. Its height cannot be set on the plan at all, which was so before (stage 9).
-- For part 2: `step("delete", ...)` and `step("duplicate", ...)` cover lamps, groups, their matrix grid and universes already (unit tests). Editing the groups of a lamp should be a step as well: a lamp duplicated and then put into another group would otherwise refuse to be taken back.
+- Deleting a lamp or a group leaves the songs alone: lanes aim at a group by its name and find it again. What goes along: the memberships, a group whose last lamp went, the note about a deleted universe. All of it comes back.
+- The submasters of a deleted group on the Live and Auto tabs, and its riff choice on Auto, are not in the project. The step keeps them, because the group would otherwise come back at full. Colour, effects and position that ran on it on the Live tab do not come back, the status bar says so: no light goes on because of an undo.
+- A universe made for a copy goes with the copy, unless another lamp was patched to it since.
+- Duplicate makes that universe in the same step. Before, it came with the next save, and the copy was broadcast until then instead of going to the node of the project.
+- Delete and Duplicate still take one lamp (finding 29, stage 10).
+- Not steps, but cheap with what is there: assigning lamps to groups and Make primary, adding fixtures, adding a group, the matrix grid, Untangle and Compact addresses, the fields of the inspector. Groups first: a copy that was put into another group, or a deleted lamp whose group was emptied since, cannot be taken back (nothing is changed, the list ends, the user is told).
+- The place shown in the inspector of the Fixtures tab stays old after a lamp was moved on the Stage tab, until another lamp is selected. After an undo it is right.
 
 - **Findings:** 11
 - **What:** Own undo list, one step per drag or dialog. Also for Delete and Duplicate on the Fixtures tab.
