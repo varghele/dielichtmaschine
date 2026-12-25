@@ -113,6 +113,7 @@
   "request": "The prechorus is too nervous. Make it calm and dark, one colour, so that the chorus hits harder.",
   "checks": [
    {"check": "flashes", "part": "prechorus1", "max": 3},
+   {"check": "brightness", "part": "prechorus1", "max_ratio": 1.05},
    {"check": "lit", "part": "prechorus1", "min": 0.5},
    {"check": "brighter_than", "part": "chorus1", "than": "prechorus1"},
    {"check": "same_light_outside", "parts": ["prechorus1"]}]},
