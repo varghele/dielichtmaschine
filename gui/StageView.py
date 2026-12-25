@@ -5,11 +5,14 @@ from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
 from gui.group_palette import NO_GROUP_COLOR
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
+from gui.stage_move import Move, docking_at
 from gui.stage_undo import MarkName, RigUndo
+from gui.theme_style import hold_theme
 from gui.theme_tokens import PAINTED
 from config.models import Spot, primary_group, primary_group_name
+from utils.free_places import beside_last
 from utils.orientation import turn_orientation
-from utils.stage_element_catalog import is_truss, make_element
+from utils.stage_element_catalog import CATALOG, is_truss, make_element
 
 
 # Fallback colours used only when QSS hasn't supplied a value yet (e.g.
@@ -60,6 +63,8 @@ class StageView(QtWidgets.QGraphicsView):
     layers_changed = QtCore.pyqtSignal()
     # Something to tell the user in the status bar
     notice = QtCore.pyqtSignal(str)
+    # What the lamps that are dragged will hang on; "" when that is over
+    drag_note = QtCore.pyqtSignal(str)
 
     # Signal emitted when user requests to set orientation for selected fixtures
     set_orientation_requested = QtCore.pyqtSignal(list)  # List of FixtureItem
@@ -162,6 +167,9 @@ class StageView(QtWidgets.QGraphicsView):
 
         # Click-to-aim mode (see aim_clicked). UI state, not persisted.
         self.aim_mode = False
+
+        # What the mouse drags (gui/stage_move.py), None without a drag.
+        self._drag = None
 
         # List to store fixture items
         self.fixtures = {}
@@ -294,6 +302,7 @@ class StageView(QtWidgets.QGraphicsView):
         """Update all fixtures from current configuration"""
         if not self.config:
             return
+        self.forget_drag()      # its items go
 
         # Clear and update fixtures
         for fixture in self.fixtures.values():
@@ -454,6 +463,8 @@ class StageView(QtWidgets.QGraphicsView):
         """
         if name and (not self.config or self.config.get_stage_layer(name) is None):
             name = None
+        if self._drag is not None:
+            self.end_drag()     # what it holds may be locked now
         self.active_layer = name
         self.apply_layer_visibility()
 
@@ -488,13 +499,13 @@ class StageView(QtWidgets.QGraphicsView):
             )
 
     def add_stage_element(self, kind):
-        """Place a catalog element at stage center; returns the model.
-
-        Palette click-to-place. Everything happens in
-        :meth:`add_stage_element_at` so the drag-and-drop path and this
-        one cannot drift apart.
-        """
-        return self.add_stage_element_at(kind, 0.0, 0.0)
+        """A click on a tile: place the element beside the last one and
+        select it; returns the model."""
+        spec = CATALOG[kind]
+        element = self.add_stage_element_at(
+            kind, *beside_last(self.config, spec.width, spec.depth))
+        self.select_models([element])
+        return element
 
     def add_stage_element_at(self, kind, x_m=0.0, y_m=0.0):
         """Place a catalog element at (x_m, y_m); returns the model.
@@ -545,7 +556,6 @@ class StageView(QtWidgets.QGraphicsView):
         """The catalog kind of a palette drag, '' when it is some other
         drag (fixture drags, file drops) - those fall through to the
         QGraphicsView default so nothing existing breaks."""
-        from utils.stage_element_catalog import CATALOG
         kind = element_kind_from_mime(event.mimeData())
         return kind if kind in CATALOG else ""
 
@@ -570,13 +580,13 @@ class StageView(QtWidgets.QGraphicsView):
         scene_pos = self.mapToScene(event.position().toPoint())
         scene_pos = self.snap_to_grid_position(scene_pos)
         x_m, y_m = self.pixels_to_meters(scene_pos.x(), scene_pos.y())
-        self.add_stage_element_at(kind, x_m, y_m)
+        self.select_models([self.add_stage_element_at(kind, x_m, y_m)])
         event.acceptProposedAction()
 
     def delete_stage_element(self, item):
         """The user deletes an element; asks first when lamps hang on it."""
         element = item.element
-        hung = len(self._docked_items(element))
+        hung = len(self.lamps_on(element))
         if hung:
             yes = QtWidgets.QMessageBox.StandardButton.Yes
             if QtWidgets.QMessageBox.question(
@@ -687,7 +697,7 @@ class StageView(QtWidgets.QGraphicsView):
         a truss go along. The heights stay."""
         with self.rig_undo.step("layer", [item.element]):
             item.element.layer = layer_name
-            for fixture_item in self._docked_items(item.element):
+            for fixture_item in self.lamps_on(item.element):
                 fixture_item.layer = layer_name
                 fixture_item.update()
             self.save_positions_to_config()
@@ -699,95 +709,57 @@ class StageView(QtWidgets.QGraphicsView):
             (e for e in (getattr(self.config, 'stage_elements', []) or [])
              if e.element_id == element_id), None)
 
-    def _docked_items(self, element):
+    def lamps_on(self, element):
         """The lamps that hang on a truss."""
         return [item for item in self.fixtures.values()
                 if element.element_id
                 and item.docked_to == element.element_id]
 
-    def _truss_items_at(self, scene_pos):
-        """The truss element items whose (rotated, padded) footprint
-        contains the scene position."""
-        pad_px = 0.3 * self.pixels_per_meter
-        found = []
-        for item in self.stage_element_items:
-            element = item.element
-            if not is_truss(element.kind) or not element.element_id:
-                continue
-            local = item.mapFromScene(scene_pos)
-            # mapFromScene does NOT undo the paint-time rotation (the
-            # item rotates in paint(), not via setRotation) - rotate
-            # the local point into the truss frame ourselves.
-            angle = radians(-element.rotation)
-            lx = local.x() * cos(angle) - local.y() * sin(angle)
-            ly = local.x() * sin(angle) + local.y() * cos(angle)
-            half_w = element.width * self.pixels_per_meter / 2 + pad_px
-            half_d = element.depth * self.pixels_per_meter / 2 + pad_px
-            if abs(lx) <= half_w and abs(ly) <= half_d:
-                found.append(item)
-        return found
-
     def handle_fixture_drop(self, fixture_item, pass_trusses=False):
-        """Dock/undock at the end of a drag: released over a truss -> dock
-        to it (take its layer and its height, snap onto the
-        truss axis for straight trusses); released elsewhere while docked
-        -> undock (clear docking AND the truss's layer; position and Z
-        stay). Manually assigned non-truss layers are never touched.
-
-        A hidden or locked truss catches nothing, so while a layer is
-        active only its own trusses do; a lamp that hangs on such a truss
-        and stays over it keeps hanging. ``pass_trusses`` (Alt) lets the
-        lamp pass all of them.
-        """
-        trusses = ([] if pass_trusses
-                   else self._truss_items_at(fixture_item.pos()))
-        truss_item = next((item for item in trusses
-                           if item.isVisible() and not item.ghosted), None)
-        was_docked = fixture_item.docked_to
-        stays = any(item.element.element_id == was_docked
-                    for item in trusses)
-
-        if truss_item is not None:
-            element = truss_item.element
-            fixture_item.docked_to = element.element_id
-            fixture_item.layer = element.layer
-            fixture_item.z_height = element.z_height
-            fixture_item.z_uses_group_default = False
-            if element.kind == "truss-straight":
-                fixture_item.setPos(self._project_onto_truss(
-                    truss_item, fixture_item.pos()))
-        elif was_docked and not stays:
-            fixture_item.docked_to = ""
-            truss = self.get_stage_element(was_docked)
-            # Only clear the layer if it is still the truss's own layer
-            # (the user may have reassigned manually since docking).
-            if truss is not None and fixture_item.layer == truss.layer:
-                fixture_item.layer = ""
-
-        fixture_item.update()   # its text, also when it did not move
+        """Dock or undock a lamp where it is (gui/stage_move.py has the
+        rules)."""
+        docking = docking_at(self, fixture_item, fixture_item.pos(),
+                             pass_trusses)
+        fixture_item.setPos(docking.place)
+        for name, value in docking.changes.items():
+            setattr(fixture_item, name, value)
+        fixture_item.update()
         self.save_positions_to_config()
         self.apply_layer_visibility()
 
-    def _project_onto_truss(self, truss_item, scene_pos):
-        """Scene position snapped onto a straight truss's length axis,
-        clamped to its span."""
-        element = truss_item.element
-        local = truss_item.mapFromScene(scene_pos)
-        angle = radians(-element.rotation)
-        lx = local.x() * cos(angle) - local.y() * sin(angle)
-        half_w = element.width * self.pixels_per_meter / 2
-        lx = max(-half_w, min(half_w, lx))
-        ly = 0.0  # on the axis
-        back = radians(element.rotation)
-        x = lx * cos(back) - ly * sin(back)
-        y = lx * sin(back) + ly * cos(back)
-        return truss_item.mapToScene(QtCore.QPointF(x, y))
+    # ── Moving ────────────────────────────────────────────────────────
 
-    def move_docked_fixtures(self, element, delta):
-        """Carry docked fixtures along with their truss (delta in
-        scene px). Called live from the truss item's drag."""
-        for fixture_item in self._docked_items(element):
-            fixture_item.setPos(fixture_item.pos() + delta)
+    def move_by(self, items, x_m, y_m, pass_trusses=False):
+        """Move items by one distance in metres of the stage, as a drag of
+        all of them does. No step of its own."""
+        move = Move(self, items)
+        move.show(QtCore.QPointF(x_m, -y_m) * self.pixels_per_meter,
+                  pass_trusses)
+        move.drop()
+
+    def drag_to(self, item, place, pass_trusses=False):
+        """The mouse holds ``item`` at ``place``. The item goes there, or
+        to the grid point next to it, and all that is selected with it goes
+        by the same distance."""
+        if self._drag is None:
+            self._drag = Move(self, [item, *self.scene.selectedItems()])
+        self._drag.show(self.snap_to_grid_position(place)
+                        - self._drag.starts[item], pass_trusses)
+
+    def drop(self, pass_trusses=False) -> bool:
+        """The mouse lets go. Returns whether anything was dragged."""
+        drag, self._drag = self._drag, None
+        if drag is None:
+            return False
+        drag.show(drag.way, pass_trusses)
+        drag.drop()
+        return drag.moved
+
+    def forget_drag(self) -> None:
+        """The item in the hand is gone from the plan."""
+        drag, self._drag = self._drag, None
+        if drag is not None:
+            drag.give_up()
 
     def turn_stage_element(self, item, degrees):
         """Turn an element clockwise about its centre. The lamps that hang
@@ -800,7 +772,7 @@ class StageView(QtWidgets.QGraphicsView):
         element = item.element
         item.set_geometry(rotation=(element.rotation + degrees) % 360)
         turn, centre = QtGui.QTransform().rotate(degrees), item.pos()
-        for lamp in self._docked_items(element):
+        for lamp in self.lamps_on(element):
             lamp.setPos(centre + turn.map(lamp.pos() - centre))
             lamp.mounting, lamp.rotation_angle, lamp.pitch, lamp.roll = \
                 turn_orientation(lamp.mounting, lamp.rotation_angle,
@@ -828,7 +800,7 @@ class StageView(QtWidgets.QGraphicsView):
             limits[1] = float("inf")
         turn, centre = QtGui.QTransform().rotate(element.rotation), item.pos()
         moved = 0
-        for lamp in self._docked_items(element):
+        for lamp in self.lamps_on(element):
             place = turn.inverted()[0].map(lamp.pos() - centre)
             kept = QtCore.QPointF(*(
                 max(-limit, min(limit, value)) for value, limit in
@@ -860,7 +832,7 @@ class StageView(QtWidgets.QGraphicsView):
             layer.z_height = z_m
             self.layers_changed.emit()
         element.z_height = z_m
-        for fixture_item in self._docked_items(element):
+        for fixture_item in self.lamps_on(element):
             fixture_item.z_height = z_m
             fixture_item.z_uses_group_default = False
             fixture_item.update()
@@ -1063,6 +1035,10 @@ class StageView(QtWidgets.QGraphicsView):
         if size_m is not None:
             self.grid_size_m = size_m
         self.viewport().update()
+
+    def paintEvent(self, event):
+        with hold_theme():
+            super().paintEvent(event)
 
     def drawBackground(self, painter, rect):
         """Draw stage and grid with dimension labels.
@@ -1588,8 +1564,8 @@ class StageView(QtWidgets.QGraphicsView):
         will not come here any more."""
         held = self.scene.mouseGrabberItem()
         if held is not None:
-            if isinstance(held, FixtureItem):
-                held.drop()
+            if self._drag is not None:      # as it is shown
+                self.drop(self._drag.pass_trusses)
             held.ungrabMouse()      # ends its step
         if self._is_rubber_band_selecting:
             self._rubber_band.hide()
@@ -1599,6 +1575,14 @@ class StageView(QtWidgets.QGraphicsView):
             self._panning = False
             self._pan_anchor = None
             self.viewport().unsetCursor()
+
+    def _cancel_drag(self) -> None:
+        """Esc: everything back to where it was, and no step."""
+        drag, self._drag = self._drag, None
+        drag.cancel()
+        held = self.scene.mouseGrabberItem()
+        if held is not None:
+            held.ungrabMouse()
 
     def event(self, event):
         """A dialog opens in front of the window (Ctrl+S)."""
@@ -1632,6 +1616,16 @@ class StageView(QtWidgets.QGraphicsView):
                 event.accept()
                 return
 
+        if self._drag is not None:
+            if event.key() == QtCore.Qt.Key.Key_Escape:
+                self._cancel_drag()
+                event.accept()
+                return
+            if event.key() == QtCore.Qt.Key.Key_Alt:
+                self._drag.show(self._drag.way, True)
+                event.accept()
+                return
+
         if event.key() == QtCore.Qt.Key.Key_Space and not event.isAutoRepeat():
             self._space_held = True
             # OpenHand = "you can grab"; ClosedHand only shows during the
@@ -1643,6 +1637,10 @@ class StageView(QtWidgets.QGraphicsView):
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event):
+        if self._drag is not None and event.key() == QtCore.Qt.Key.Key_Alt:
+            self._drag.show(self._drag.way, False)
+            event.accept()
+            return
         if event.key() == QtCore.Qt.Key.Key_Space and not event.isAutoRepeat():
             self._space_held = False
             if not self._panning:

@@ -128,22 +128,14 @@ class TestDocking:
 class TestTrussMoves:
     def test_moving_truss_carries_docked_fixture(self, view):
         stage_view, config = view
-        truss = stage_view.add_stage_element("truss-straight")
+        stage_view.add_stage_element("truss-straight")
         item = stage_view.fixtures["Mover 1"]
         _drop_at(stage_view, item, 0.5, 0.0)
 
-        truss_item = stage_view.stage_element_items[0]
-        from PyQt6.QtCore import QPointF
-        delta_px = QPointF(1.0 * stage_view.pixels_per_meter,
-                           -0.5 * stage_view.pixels_per_meter)
-        truss_item.setPos(truss_item.pos() + delta_px)
-        stage_view.move_docked_fixtures(truss, delta_px)
-        stage_view.save_positions_to_config()
+        stage_view.move_by(stage_view.stage_element_items[:1], 1.0, 0.5)
 
         fixture = config.fixtures[0]
         assert fixture.x == pytest.approx(1.5, abs=0.02)
-        # Screen Y is flipped (front = bottom): the -0.5 m screen-pixel
-        # nudge upward maps to +0.5 m toward the back.
         assert fixture.y == pytest.approx(0.5, abs=0.02)
         # Undocked fixture untouched
         assert config.fixtures[1].x == pytest.approx(3.0, abs=0.02)

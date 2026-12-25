@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, the Stage tab of stage 5 on 2026-12-25 (the Fixtures tab is open), the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stage 5 and the first half of stage 6 on 2026-12-25, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -218,6 +218,8 @@ High, size S, stage 1. From: truss-4, setup-14.
 
 ### 14. Several selected lamps do not move together
 
+**Done in stage 6 (2026-12-25).**
+
 High, size M, stage 6. From: setup-2, truss-10.
 
 - **Steps:** Draw a frame around 8 PARs and drag one. Only that one moves. Hanging 8 lamps takes 8 drags.
@@ -225,6 +227,8 @@ High, size M, stage 6. From: setup-2, truss-10.
 - **Fix:** The plan moves the whole selection by one common, snapped distance. At the release each lamp is checked for docking.
 
 ### 15. New lamps lie in one pile in the middle
+
+**Done in stage 6 (2026-12-25).**
 
 High, size M, stage 6. From: setup-6, truss-21.
 
@@ -295,6 +299,8 @@ Medium, size M, stage 8. From: layers-10, layers-11.
 - **Fix:** Draw higher lamps above lower ones. One helper finds the topmost lamp that is not dimmed. A second click goes to the next lamp below. The locked menu goes into stage 1, the rest into stage 8.
 
 ### 23. Nothing shows that a lamp will dock or is docked
+
+**Done in stage 6 (2026-12-25).**
 
 Medium, size M, stage 6. From: truss-11.
 
@@ -719,7 +725,7 @@ Built on 2026-12-25: the undo list, every action of the Stage tab, and on the Fi
 - Duplicate makes that universe in the same step. Before, it came with the next save, and the copy was broadcast until then instead of going to the node of the project.
 - Delete and Duplicate still take one lamp (finding 29, stage 10).
 - Assigning lamps to groups, Ungroup, Make primary, the primary group in the inspector and adding a group are steps as well: a copy is usually put into another group next, and Duplicate could not be taken back then. A group that comes back to a lamp gets in front only if it was the primary one.
-- Not steps, but cheap with what is there: adding fixtures, the role of a group in the inspector, its order, the matrix grid, Untangle and Compact addresses, the other fields of the inspector.
+- Not steps, but cheap with what is there: the role of a group in the inspector, its order, the matrix grid, Untangle and Compact addresses, the other fields of the inspector.
 - The place shown in the inspector of the Fixtures tab stays old after a lamp was moved on the Stage tab, until another lamp is selected. After an undo it is right.
 
 - **Findings:** 11
@@ -729,6 +735,20 @@ Built on 2026-12-25: the undo list, every action of the Stage tab, and on the Fi
 - **Also changed on many-universes:** `gui/gui.py`, `gui/tabs/fixtures_tab.py`
 
 ### Stage 6: Many lamps at once
+
+First half built on 2026-12-25: dragging a selection (14), no more pile (15), seeing the docking (23). Open: finding 16. Tests: `tests/unit/test_stage_group_drag.py`, `tests/unit/test_free_places.py`, `tests/e2e/test_new_lamp_places.py`, the tables `ACTIONS` of the undo tests, `tests/desk/test_stage_window.py`. Settled on the way:
+
+- `gui/stage_move.py` moves things on the plan. `StageView.move_by(items, x_m, y_m)` moves a set by a distance and hangs its lamps, for the keys and numbers of finding 16. `docking_at` says which truss catches a lamp and where, for the picture during a drag and for the release: what is shown is what happens.
+- The grabbed thing goes to the grid, the others keep their distance to it. Locked and hidden ones stay. A click on one of several still selects only that one.
+- A truss takes its lamps along once, also hidden or locked ones (stage 2). A truss that moves in the same drag catches none of the lamps that move with it.
+- Of several trusses the nearest line catches. When two are equally near, the one the lamp hangs on, then the one drawn on top. A corner, ring or tower counts from its middle until stage 7.
+- Esc puts everything back where it was, to the last digit, without a step. Alt works at once, also without moving the mouse. Changing the active layer during a drag ends it where it is, like a dialog.
+- Adding lamps is one undo step, "Add 5 fixtures".
+- A row for new lamps: Add Fixture, Duplicate on the Fixtures tab, the import of a QLC+ workspace and of a lighting table, which bring no places. Import Fixture List keeps the places of the file. Nothing else adds lamps. Lamps that are there never move, not even an old pile.
+- The row is half a metre from the front edge, one metre from lamp to lamp (bars 1.5 m), centred, or beside lamps that stand there. A further row comes behind it. A stage that is too small gets closer rows.
+- A copy made on the Fixtures tab comes off the truss of its original, because it stands at the front.
+- The step "Place fixtures" of the start screen is done when a lamp was moved or hung, not when it got its place in the row.
+- 100 of 480 lamps in a drag: the lamps of the 3D views are no longer built anew when only their place changed, and the plan looks up the theme once per picture.
 
 - **Findings:** 14, 15, 16, 23
 - **What:** Drag a group, see the docking, spread along a truss, type X and Y, arrow keys, no more pile.

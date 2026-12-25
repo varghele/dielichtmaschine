@@ -258,6 +258,26 @@ def test_every_action(hand, name):
     assert not window.is_config_dirty()
 
 
+def test_new_lamps_stand_in_a_row_that_can_be_dragged(hand):
+    """Added, seen on the Stage tab, hung together: the old lamps stay."""
+    old = [(f.x, f.y) for f in hand.config.fixtures]
+    add(PAR_MODEL, 4)(hand)
+    new = hand.config.fixtures[-4:]
+    assert [(f.x, f.y) for f in hand.config.fixtures[:-4]] == old
+    assert {f.y for f in new} == {-2.5}
+    assert [b.x - a.x for a, b in zip(new, new[1:])] == [1.0] * 3
+    goto_tab(hand.window, TAB_STAGE)
+    hand.view.fit_to_stage()
+    QApplication.processEvents()
+    hand.select(*(f.name for f in new))
+    middle = new[1]
+    hand.drag((middle.x, middle.y), (middle.x, 2.0))
+    assert [bool(f.docked_to) for f in new] == [abs(f.x) <= 3.3 for f in new]
+    assert any(f.docked_to for f in new)
+    shows_the_project(hand)
+    assert hand.undo_list.count() == 2
+
+
 def test_one_list_with_the_stage_tab(hand):
     """Deleted, moved and duplicated in turns, all the way back and forward."""
     window = hand.window

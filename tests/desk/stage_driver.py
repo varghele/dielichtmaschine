@@ -282,6 +282,37 @@ def main(project, folder):
         yield from with_control(Z)
         result["key in the field"] = width.value() - before
 
+    def many_at_once():
+        """PAR 5 to 8 in a frame, one of them dragged to a truss."""
+        view.add_stage_element_at("truss-straight", 1.0, 2.0)
+        view.stage_element_items[-1].set_size(4.0, 0.3)
+        yield 200
+        yield from drag(at(0.1, -2.7), at(4.0, -1.4))
+        result["framed"] = sorted(
+            f.name for f in view.selected_models())
+        before = [lamp(n) for n in range(5, 9)]
+        start, end = at(0.5, -2.0), at(0.5, 2.0)
+        for last in ("esc", "release"):
+            mouse.move(start)
+            yield 60
+            mouse.button(LEFT, True)
+            yield 60
+            for n in range(1, 9):
+                mouse.move(start + (end - start) * n / 8)
+                yield 30
+            result["said during it"] = window.statusBar().currentMessage()
+            picture("many")
+            if last == "esc":
+                mouse.key(ESCAPE, True)
+                mouse.key(ESCAPE, False)
+                yield 200
+                result["after esc"] = [lamp(n) for n in range(5, 9)] == before
+            mouse.button(LEFT, False)
+            yield 250
+        result["many"] = [lamp(n) for n in range(5, 9)]
+        result["the step"] = [
+            window.undo_action.text(), window.statusBar().currentMessage()]
+
     def run():
         for _ in range(100):
             if window.config.fixtures:
@@ -295,6 +326,7 @@ def main(project, folder):
         yield from delete_changed_trusses()
         yield from touch_things()
         yield from undo_in_the_way()
+        yield from many_at_once()
 
     steps = run()
 

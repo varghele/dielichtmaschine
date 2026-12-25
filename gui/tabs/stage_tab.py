@@ -301,6 +301,7 @@ class StageTab(BaseTab):
             parent: Parent widget (typically MainWindow)
         """
         self._tokens = active_tokens()
+        self._drag_note = ""    # what _show_drag_note shows
 
         super().__init__(config, parent)
 
@@ -1429,6 +1430,7 @@ class StageTab(BaseTab):
         self.stage_view.layers_changed.connect(self._refresh_layer_list)
         self.stage_view.layers_changed.connect(self._refresh_group_rows)
         self.stage_view.notice.connect(self._show_status)
+        self.stage_view.drag_note.connect(self._show_drag_note)
 
         # Marks: list managed like the layers list (add / delete / rename,
         # Delete key and a right-click menu on the list).
@@ -1552,6 +1554,19 @@ class StageTab(BaseTab):
         if bar is not None:
             bar.showMessage(message, timeout)
 
+    def _show_drag_note(self, text: str) -> None:
+        """What a dragged lamp will hang on, as long as it is true. Another
+        message is left alone when it is over."""
+        if text:
+            self._show_status(text, 0)
+        elif self._drag_note:
+            window = self.window()
+            bar = (window.statusBar() if hasattr(window, "statusBar")
+                   else None)
+            if bar is not None and bar.currentMessage() == self._drag_note:
+                bar.clearMessage()
+        self._drag_note = text
+
     def _on_aim_mode_toggled(self, checked: bool) -> None:
         self.stage_view.set_aim_mode(checked)
         if checked:
@@ -1661,7 +1676,7 @@ class StageTab(BaseTab):
                 "StageTab", "Collapse the 3D preview"))
 
     def _add_stage_element(self, kind: str):
-        """Palette click: place a static element at stage center. Drops
+        """Palette click: place a static element beside the last one. Drops
         go straight to StageView; both paths refresh the layer UI through
         the stage_element_added signal."""
         self.stage_view.add_stage_element(kind)

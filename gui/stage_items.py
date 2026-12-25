@@ -2,21 +2,19 @@ from PyQt6.QtWidgets import QApplication, QGraphicsItem
 from PyQt6.QtCore import QCoreApplication, QEvent, Qt, QRectF, QPointF
 from PyQt6.QtGui import (
     QPen, QBrush, QColor, QPainter, QPainterPath, QFontMetrics, QTransform)
+from functools import lru_cache
 from math import atan2, cos, degrees, radians, sin
 
 from utils.fixture_capabilities import chassis_from_legacy_type
-from utils.orientation import PLAN_VERTICAL, plan_axes, plan_symbol_angle
-from gui.theme_style import active_tokens
+from utils.orientation import (
+    BAR_TYPES, PLAN_VERTICAL, plan_axes, plan_symbol_angle)
+from gui.theme_style import active_tokens, token_color
 from gui.widgets import decimal_spin_box
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
     ACCENT_PIXELS,
     paint_fixture_icon,
 )
-
-
-#: Fixture types drawn as a bar, twice as long as the other symbols.
-BAR_TYPES = ("BAR", "PIXELBAR", "SUNSTRIP")
 
 
 class _Geometry:
@@ -46,37 +44,70 @@ def _outline(rect: QRectF, angle: float = 0.0) -> QPainterPath:
     return QTransform().rotate(angle).map(path)
 
 
+@lru_cache(maxsize=1024)
+def _hook_place(half_w: float, half_h: float, angle: float) -> tuple:
+    """The middle of the hook sign: 3 px outside the highest corner of a
+    box turned by ``angle``, the left one of two."""
+    turn = QTransform().rotate(angle)
+    x, y = min((turn.map(x, y) for x in (-half_w, half_w)
+                for y in (-half_h, half_h)),
+               key=lambda corner: (round(corner[1]), corner[0]))
+    return x + (3 if x > 1 else -3 if x < -1 else 0), y - 3
+
+
 class _Draggable:
     """Moving with the mouse, one way for lamps, elements and marks.
 
     A press without the usual drag distance is a click and moves nothing.
     From there on the item keeps the distance to the mouse it was grabbed
     with, and with Snap to grid its centre goes from grid point to grid
-    point."""
+    point. Everything else that is selected goes the same way with it
+    (gui/stage_move.py)."""
 
     _grab = QPointF()   # from the mouse to the centre, at the press
     _dragging = False   # the drag distance is passed
-    _moved = False      # and the item has left its place since the press
-    _step = None        # (undo list, its open step) while the button is held
+    _step = None        # (view, undo list, its open step) while it is held
 
     def mousePressEvent(self, event):
         super().mousePressEvent(event)
         if event.button() == Qt.MouseButton.LeftButton:
             self._grab = self.pos() - event.scenePos()
-            self._dragging = self._moved = False
+            self._dragging = False
             if event.isAccepted():      # a locked item does not hold it
                 view = self.scene().views()[0]
                 things = [view.model_of(self)]
                 things += [thing for thing in view.selected_models()
                            if thing is not things[0]]
-                self._step = (view.rig_undo,
+                self._step = (view, view.rig_undo,
                               view.rig_undo.begin("move", things))
+
+    def mouseMoveEvent(self, event):
+        if getattr(self, "ghosted", False):
+            # Locked under the mouse: this moves the item itself, so the
+            # cleared ItemIsMovable flag does not stop it.
+            event.ignore()
+        elif event.buttons() & Qt.MouseButton.LeftButton:
+            if self._is_drag(event):
+                self.scene().views()[0].drag_to(
+                    self, event.scenePos() + self._grab, _alt(event))
+            event.accept()
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        """The end of a drag. A mere click neither docks nor undocks."""
+        if event.button() == Qt.MouseButton.LeftButton \
+                and self.scene().views()[0].drop(_alt(event)):
+            event.accept()      # Qt would take it for a click when it is back
+        else:
+            super().mouseReleaseEvent(event)
 
     def sceneEvent(self, event):
         """The mouse lets go of the item, after the release and also when
         the item is taken away under it: the drag is one step."""
         if event.type() == QEvent.Type.UngrabMouse and self._step is not None:
-            (undo, step), self._step = self._step, None
+            (view, undo, step), self._step = self._step, None
+            view.forget_drag()
             if step is not None:
                 undo.end(step)
         return super().sceneEvent(event)
@@ -89,16 +120,9 @@ class _Draggable:
                               >= QApplication.startDragDistance())
         return self._dragging
 
-    def _drag(self, event) -> QPointF:
-        """Follow the mouse; returns the way the item went just now."""
-        if not self._is_drag(event):
-            return QPointF()
-        before = self.pos()
-        view = self.scene().views()[0]
-        self.setPos(view.snap_to_grid_position(event.scenePos() + self._grab))
-        way = self.pos() - before
-        self._moved = self._moved or not way.isNull()
-        return way
+
+def _alt(event) -> bool:
+    return bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
 
 
 class FixtureItem(_Draggable, QGraphicsItem):
@@ -108,6 +132,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
     show_orientation_axes = False
 
     WALL_MARK = 4       # px, the bar at the back of a wall mount
+    HOOK = 10           # px, the sign of a lamp that hangs on a truss
 
     fixture_type = _Geometry()
     rotation_angle = _Geometry()
@@ -136,6 +161,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
         # Active-layer editing: fixtures NOT on the active layer ghost to
         # a faint, locked reference (see StageView.set_active_layer).
         self.ghosted = False
+        self._preview = {}  # see set_preview
 
         # Enable dragging and mouse interaction
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
@@ -168,14 +194,17 @@ class FixtureItem(_Draggable, QGraphicsItem):
             # Use max of text width and fixture horizontal extent
             total_width = max(text_width, horizontal_extent * 2)
             total_height = vertical_extent + self.text_height + 3  # +3 for padding
-            return QRectF(-total_width / 2, -vertical_extent, total_width, total_height + vertical_extent)
+            return QRectF(-total_width / 2, -vertical_extent, total_width,
+                          total_height + vertical_extent).united(
+                              self._hook_rect())
 
         # The symbol turns inside paint(), its corners reach further then.
         angle = radians(self._paint_rotation())
         half = ((self.size / 2 + self.WALL_MARK)
                 * (abs(cos(angle)) + abs(sin(angle))))
         bottom = half + self.text_height
-        return QRectF(-text_width / 2, -half, text_width, half + bottom)
+        return QRectF(-text_width / 2, -half, text_width,
+                      half + bottom).united(self._hook_rect())
 
     def _symbol_rect(self):
         """The box of the symbol, before it is turned."""
@@ -183,6 +212,34 @@ class FixtureItem(_Draggable, QGraphicsItem):
         if self.fixture_type in BAR_TYPES:
             half_w, half_h = self.size, self.size * 0.62
         return QRectF(-half_w, -half_h, 2 * half_w, 2 * half_h)
+
+    def _hook_rect(self):
+        """Where the hook sign stands: upright at the highest corner of the
+        symbol. The corners are free, the front and the wall of a lamp are
+        in the middle of the sides, and they turn along."""
+        box = self._symbol_rect()
+        x, y = _hook_place(box.width() / 2, box.height() / 2,
+                           self._paint_rotation())
+        return QRectF(x - self.HOOK / 2, y - self.HOOK / 2,
+                      self.HOOK, self.HOOK)
+
+    def _draw_hook(self, painter):
+        """A lamp that hangs on a truss, also while it is dragged there."""
+        rect = self._hook_rect().adjusted(1, 1, -1, -1)
+        middle, bow = rect.center().x() + 1, rect.width() * 0.6
+        hook = QPainterPath(rect.topLeft())
+        hook.lineTo(rect.topRight())        # what it hangs on
+        hook.moveTo(middle, rect.top())
+        hook.lineTo(middle, rect.bottom() - bow / 2)
+        hook.arcTo(QRectF(middle - bow, rect.bottom() - bow, bow, bow),
+                   0, -200)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        # On a rim of the colour of the stage it stands out from a symbol.
+        for color, width in ((self._view_color(
+                "stageFillColor", "stage_fallback_fill"), 4),
+                (self._theme_text_color(), 1.5)):
+            painter.setPen(QPen(color, width, cap=Qt.PenCapStyle.RoundCap))
+            painter.drawPath(hook)
 
     def shape(self):
         """What a click hits: the symbol, not the text below it. The text
@@ -203,35 +260,14 @@ class FixtureItem(_Draggable, QGraphicsItem):
             self.setSelected(False)
         self.update()
 
-    def mouseMoveEvent(self, event):
-        """Handle mouse movement for dragging fixtures"""
-        if self.ghosted:
-            # Belt and braces on top of the cleared ItemIsMovable flag —
-            # this override moves the item itself, so it must not run.
-            event.ignore()
-            return
-        if Qt.MouseButton.LeftButton & event.buttons():
-            if not self._drag(event).isNull():
-                self.scene().views()[0].save_positions_to_config()
-            event.accept()
-            return
+    def set_preview(self, changes: dict) -> None:
+        """What the end of the drag will change, shown already now."""
+        if changes != self._preview:
+            self._preview = changes
+            self.update()
 
-        super().mouseMoveEvent(event)
-
-    def mouseReleaseEvent(self, event):
-        """The end of a drag = dock/undock check against truss elements
-        (the view owns the rules; see StageView.handle_fixture_drop). A
-        mere click neither docks nor undocks."""
-        super().mouseReleaseEvent(event)
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.drop(pass_trusses=bool(
-                event.modifiers() & Qt.KeyboardModifier.AltModifier))
-
-    def drop(self, pass_trusses=False):
-        """The lamp stays here, if it was dragged at all."""
-        if self._moved and not self.ghosted:
-            self._moved = False
-            self.scene().views()[0].handle_fixture_drop(self, pass_trusses)
+    def _shown(self, name):
+        return self._preview.get(name, getattr(self, name))
 
     def paint(self, painter, option, widget):
         painter.save()  # Save the current painter state
@@ -292,6 +328,9 @@ class FixtureItem(_Draggable, QGraphicsItem):
 
         painter.restore()
 
+        if self._shown("docked_to"):
+            self._draw_hook(painter)
+
         # Draw text (not rotated) - name and Z-height separately
         text_width = max(self.size * 3, 100)
 
@@ -337,9 +376,9 @@ class FixtureItem(_Draggable, QGraphicsItem):
         painter.setPen(QPen(self._theme_label_color()))
 
         z_rect = QRectF(-text_width / 2, text_y_offset + 11, text_width, 12)
-        z_label = f"Z {self.z_height:.1f}m"
-        if self.layer:
-            z_label += f" · {self.layer}"
+        z_label = f"Z {self._shown('z_height'):.1f}m"
+        if self._shown("layer"):
+            z_label += f" · {self._shown('layer')}"
         painter.drawText(z_rect, Qt.AlignmentFlag.AlignCenter, z_label)
 
     def wheelEvent(self, event):
@@ -464,28 +503,23 @@ class FixtureItem(_Draggable, QGraphicsItem):
         rule, so adding a new theme is just a matter of adding the
         right ``qproperty-fixtureTextColor`` line.
         """
+        return self._view_color("fixtureTextColor", "plan_text_fallback")
+
+    def _view_color(self, name, fallback):
+        """A colour the theme gives the plan, else a token."""
         scene = self.scene()
         if scene is not None:
             views = scene.views()
             if views:
-                view = views[0]
-                color = getattr(view, "fixtureTextColor", None)
+                color = getattr(views[0], name, None)
                 if color is not None and color.isValid():
                     return color
-        return QColor(active_tokens()["plan_text_fallback"])
+        return QColor(active_tokens()[fallback])
 
     def _theme_label_color(self):
         """The quieter secondary label colour (StageView's
         ``stageLabelColor`` qproperty), for the Z/layer readout."""
-        scene = self.scene()
-        if scene is not None:
-            views = scene.views()
-            if views:
-                view = views[0]
-                color = getattr(view, "stageLabelColor", None)
-                if color is not None and color.isValid():
-                    return color
-        return QColor(active_tokens()["plan_label_fallback"])
+        return self._view_color("stageLabelColor", "plan_label_fallback")
 
     def _draw_orientation_axes(self, painter):
         """Draw the axes of the body as they lie in the 3D view, seen from
@@ -562,16 +596,6 @@ class SpotItem(_Draggable, QGraphicsItem):
         """What a click hits: the mark, not its label."""
         return _outline(QRectF(-self.size / 2, -self.size / 2,
                                self.size, self.size))
-
-    def mouseMoveEvent(self, event):
-        view = self.scene().views()[0]
-        if view.snap_enabled:
-            self._drag(event)
-        elif self._is_drag(event):
-            super().mouseMoveEvent(event)   # moves the whole selection
-        else:
-            return
-        view.save_positions_to_config()
 
     def wheelEvent(self, event):
         """Handle mouse wheel events for changing z-height (Shift+scroll)."""
@@ -670,6 +694,7 @@ class StageElementItem(_Draggable, QGraphicsItem):
         self.element = element
         self.ppm = pixels_per_meter
         self.ghosted = False
+        self._catching = False  # see set_catching
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setZValue(-1)  # under fixtures
@@ -715,6 +740,12 @@ class StageElementItem(_Draggable, QGraphicsItem):
             self.setSelected(False)
         self.update()
 
+    def set_catching(self, catching: bool) -> None:
+        """A truss lights up while a lamp is dragged that will hang on it."""
+        if catching != self._catching:
+            self._catching = catching
+            self.update()
+
     @staticmethod
     def _placeholder_color() -> str:
         """Dashed outline of an element whose SVG failed to load: the
@@ -732,6 +763,10 @@ class StageElementItem(_Draggable, QGraphicsItem):
                                 Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(self._body_rect())
+        if self._catching:
+            painter.setPen(QPen(token_color("accent"), 2))
+            painter.setBrush(token_color("accent", 90))
+            painter.drawRect(self._body_rect().adjusted(-3, -3, 3, 3))
         painter.restore()
 
         if self.isSelected():
@@ -760,22 +795,6 @@ class StageElementItem(_Draggable, QGraphicsItem):
                 if color is not None and color.isValid():
                     return color
         return QColor(active_tokens()["plan_label_fallback"])
-
-    def mouseMoveEvent(self, event):
-        if self.ghosted:
-            event.ignore()
-            return
-        if Qt.MouseButton.LeftButton & event.buttons():
-            way = self._drag(event)
-            if not way.isNull():
-                # A truss carries its docked fixtures (truss = its own
-                # layer; the fixtures hang on it).
-                view = self.scene().views()[0]
-                view.move_docked_fixtures(self.element, way)
-                view.save_positions_to_config()
-            event.accept()
-            return
-        super().mouseMoveEvent(event)
 
     def set_geometry(self, **values) -> None:
         """Change what boundingRect reads from the element (rotation,

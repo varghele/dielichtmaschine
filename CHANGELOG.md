@@ -32,14 +32,22 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   elements, marks, the stage size and the grid size: one step per drag, menu
   entry, dialog or typed number, named in the Edit menu. On the Fixtures tab:
   Delete and Duplicate, of fixtures and of groups, adding a group, assigning
-  fixtures to groups and the primary group. A group comes back with its
-  settings, its matrix grid, its fixtures and its submasters; what ran on it
+  fixtures to groups and the primary group, and adding fixtures. A group comes
+  back with its settings, its matrix grid, its fixtures and its submasters; what ran on it
   on the Live tab stays off, and the status bar says so. Both tabs share one
   list, the timeline keeps its own, and Ctrl+Z acts on the tab that is shown.
   Address, name and mode changed in between stay. In a field Ctrl+Z first
   takes back what was typed there. Redo is on Ctrl+Y and on Ctrl+Shift+Z. A
   copy that lands in a new universe now goes to the ArtNet node of the project
   at once; it was broadcast until the next save.
+- **Several things on the Stage plan move together.** Drag one of a selection
+  and all of it goes along by the same distance: lamps, marks, trusses with
+  their lamps, other elements. Each lamp that ends on a truss hangs on it. One
+  step of Undo; Esc during the drag puts everything back.
+- **The Stage plan shows where a lamp will hang.** During a drag the truss that
+  would catch it lights up, the lamp stands on its line, and the status bar
+  says "Hangs on Truss 1 at 4 m". Lamps that hang have a small hook on the
+  plan. The printed plot does not show it.
 - **A group can be a matrix.** Right-click a group on the Fixtures tab >
   Matrix grid...: the group as one surface seen from the audience, with every
   pixel of bars, strips and panels. Rows and columns come from the stage plan,
@@ -485,6 +493,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   between its lamps, and nothing jumps to the mouse when it is grabbed. The
   right-click menu belongs to the thing under the mouse, whatever was selected
   before; a lamp of a locked layer has none.
+- **New lamps no longer lie in one pile.** Added or duplicated ones, and those
+  of a QLC+ workspace or a lighting table, stand in a row at the front edge of
+  the stage. A new stage element stands beside the last one and is selected.
+  Lamps of existing projects stay where they are.
+- **A lamp hangs on the nearest truss** where several overlap, not on the
+  oldest.
 - **Switching Snap to grid on moves nothing.** It counts from the next drag.
 - **A lamp put on another layer comes off its truss** instead of moving on with
   it.

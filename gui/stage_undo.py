@@ -54,7 +54,7 @@ MERGE_PAUSE_S = 1.5
 def step_text(what: str, things=()) -> str:
     """The name of a step in the Edit menu, after "Undo"."""
     if len(things) == 1:
-        named = _name(things[0])
+        named = name_of(things[0])
     elif all(isinstance(thing, Fixture) for thing in things):
         named = QCoreApplication.translate(
             "StageUndo", "{0} fixtures").format(len(things))
@@ -84,7 +84,8 @@ def step_text(what: str, things=()) -> str:
     }[what].format(named)
 
 
-def _name(thing) -> str:
+def name_of(thing) -> str:
+    """What a thing of the rig is called in a message."""
     if isinstance(thing, StageElement):
         spec = CATALOG.get(thing.kind)
         return thing.label or (spec.label if spec else thing.kind)
@@ -315,13 +316,13 @@ class RigChange:
             leaving, entering = self.moves(forward, name)
             for thing in leaving:
                 if id(thing) not in here:
-                    return "gone", _name(thing)
+                    return "gone", name_of(thing)
             present |= here | set(map(id, entering))
             if name in TABLES and name in self.members:
                 taken = {}      # two of one name: one would be lost
                 for key, thing in self._table(forward, name):
                     if key in taken:
-                        return "changed", _name(taken[key])
+                        return "changed", name_of(taken[key])
                     taken[key] = thing
         groups = {key for key, _group in self._table(forward, "groups")}
         for lamp in self.moves(forward, "fixtures")[1]:
@@ -331,13 +332,13 @@ class RigChange:
         present |= {id(group.matrix) for group in config.groups.values()}
         for thing, name, was, now in self.fields.values():
             if id(thing) not in present:
-                return "gone", _name(thing)
+                return "gone", name_of(thing)
             if _follows_group(thing, name) or _same(was, now):
                 continue
             if not isinstance(now if forward else was, _Contents) \
                     and not _same(getattr(thing, name),
                                   was if forward else now):
-                return "changed", _name(thing)
+                return "changed", name_of(thing)
         return self._still_used(forward)
 
     def _still_used(self, forward: bool):
@@ -365,7 +366,7 @@ class RigChange:
                          *map(groups.get, value(thing, "groups").items)]
             for held in used:
                 if held is not None:
-                    return "changed", _name(held)
+                    return "changed", name_of(held)
         # A lamp that would go but that another group got since.
         for group in self.config.groups.values():
             *_, was, now = self.fields.get(
@@ -376,7 +377,7 @@ class RigChange:
             for lamp in group.fixtures:
                 if id(lamp) in going and id(lamp) not in taken \
                         and group.name not in groups:
-                    return "changed", _name(lamp)
+                    return "changed", name_of(lamp)
         return None
 
     # -- do it -----------------------------------------------------------

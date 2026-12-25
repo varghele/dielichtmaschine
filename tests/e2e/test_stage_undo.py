@@ -278,6 +278,15 @@ ACTIONS = {
         lambda h: h.drag((3, 0.5), (2, 1.5)), "Move Riser"),
     "drag a mark": (
         lambda h: h.drag((0, 0), (1, 1)), "Move Singer"),
+    "drag selected lamps": (
+        lambda h: (h.select("PAR 1", "PAR 2", "MH 1"),
+                   h.drag((-3, -1), (-2, 0))), "Move 3 fixtures"),
+    "hang selected lamps on a truss": (
+        lambda h: (h.select("PAR 1", "PAR 2", "PAR 3"),
+                   h.drag((1, -1), (1, 2))), "Move 3 fixtures"),
+    "drag lamps, a mark, a truss and an element": (
+        lambda h: (h.select("PAR 2", "Hung 1", "Crowd", "Truss 1", "riser"),
+                   h.drag((0, 2), (0.5, 1))), "Move 5 objects"),
     "drag selected marks without snap": (
         lambda h: (h.tab.snap_to_grid.setChecked(False),
                    h.select("Singer", "Crowd"),
@@ -587,6 +596,21 @@ def there_and_back(hand):
     hand.drag((-3, -1), (0, 0), (-3, -1))
 
 
+def taken_back_with_esc(hand):
+    """Lamps off the grid too, a hung one, a mark and the riser."""
+    hand.select("PAR 1", "PAR 2", "Hung 1", "Crowd", "riser")
+    start, end = hand.at(-3, -1), hand.at(0, 2)
+    hand.press(start)
+    for n in range(1, 9):
+        hand.move(start + (end - start) * n / 8)
+    assert hand.window.statusBar().currentMessage() == \
+        "2 hang on Truss 1 at 4 m"
+    QTest.keyClick(hand.view, Qt.Key.Key_Escape)
+    assert hand.window.statusBar().currentMessage() == ""
+    hand.release(end)
+    assert not hand.window.is_config_dirty()
+
+
 def typed_and_back(hand):
     spin = hand.panel("PAR 3").z_spin
     hand.type(spin, "2.5")
@@ -597,7 +621,7 @@ def typed_and_back(hand):
     lambda h: h.click(-3, -1), lambda h: h.click(-3, -1, wobble=3),
     lambda h: h.click(0, 2), lambda h: h.click(0, 0),
     lambda h: h.click(4.5, 2.8), lambda h: h.drag((-4.5, -2.8), (4, 2.5)),
-    there_and_back, typed_and_back, cancelled_dialog, cancelled_orientation,
+    there_and_back, taken_back_with_esc, typed_and_back, cancelled_dialog, cancelled_orientation,
     menu("Truss 1", "Truss Length...", cancel("Truss Length")),
     menu("Truss 1", "Truss Height...", cancel("Truss Height")),
     menu("Truss 1", "Set Label...", cancel("Element Label")),
@@ -608,7 +632,7 @@ def typed_and_back(hand):
     lambda h: h.tab.snap_to_grid.setChecked(False),
     lambda h: h.tab.show_axes_checkbox.click(),
 ], ids=["click", "wobbling click", "click on a truss", "click on a mark",
-        "click on nothing", "rubber band", "there and back", "typed and back",
+        "click on nothing", "rubber band", "there and back", "esc", "typed and back",
         "cancelled layer", "cancelled orientation", "cancelled length",
         "cancelled height", "cancelled label", "the same height",
         "the same layer", "select all", "active layer", "hide a layer",

@@ -19,6 +19,7 @@ dynamic property); ``tests/unit/test_theme_lint.py`` keeps colour
 literals out of every ``setStyleSheet`` call.
 """
 
+from contextlib import contextmanager
 from typing import Callable
 
 from PyQt6.QtCore import QEvent, QObject
@@ -31,6 +32,23 @@ _BUILD_ATTR = "_theme_style_build"
 _FILTER_ATTR = "_theme_style_filtered"
 
 
+#: Set while something is painted (hold_theme).
+_held = None
+
+
+@contextmanager
+def hold_theme():
+    """For painting many items: the theme is looked up once and not for
+    every one of them. The lookup copies the whole stylesheet, which took a
+    third of the time to paint a plan of 480 lamps."""
+    global _held
+    before, _held = _held, active_theme_name()
+    try:
+        yield
+    finally:
+        _held = before
+
+
 def active_theme_name() -> str:
     """Name of the theme currently applied to the app.
 
@@ -41,6 +59,8 @@ def active_theme_name() -> str:
     ThemeManager.current(): View > Theme applies BEFORE it persists, so
     a StyleChange handler reading the settings store sees the old theme.
     """
+    if _held is not None:
+        return _held
     app = QApplication.instance()
     qss = app.styleSheet() if app is not None else ""
     light = THEMES.get("light")

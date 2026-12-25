@@ -130,3 +130,14 @@ def test_the_key_waits_for_a_menu_and_passes_a_field(result):
     assert result["key after the menu"] == [0, -2.0]
     assert result["arrow"] > 0
     assert result["key in the field"] == 0
+
+
+def test_a_group_is_dragged_to_a_truss(result):
+    """Four lamps in a frame; three get below the truss. Esc first."""
+    assert result["framed"] == ["PAR 5", "PAR 6", "PAR 7", "PAR 8"]
+    assert result["said during it"] == "3 hang on Truss 2 at 4 m"
+    assert result["after esc"]
+    assert result["many"] == [
+        [0.5, 2.0, 4.0, "Truss 2", True], [1.5, 2.0, 4.0, "Truss 2", True],
+        [2.5, 2.0, 4.0, "Truss 2", True], [3.5, 2.0, 0.5, "", False]]
+    assert result["the step"] == ["Undo Move 4 fixtures", ""]
