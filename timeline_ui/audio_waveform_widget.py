@@ -147,6 +147,16 @@ class AudioWaveformWidget(QWidget):
         self.generator_thread.error_occurred.connect(self._on_generator_error)
         self.generator_thread.start()
 
+    def clear(self) -> None:
+        """No audio file any more. An analysis that still runs is parked,
+        as for another file."""
+        park_running_thread(self.generator_thread)
+        self.generator_thread = None
+        self.audio_file = self.waveform_data = self.load_error = None
+        self.is_loading = False
+        self._render_cache = None
+        self.update()
+
     def _from_current_generator(self) -> bool:
         sender = self.sender()
         return sender is not None and sender is self.generator_thread

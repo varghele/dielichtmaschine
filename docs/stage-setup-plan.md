@@ -927,7 +927,7 @@ Built on 2026-12-26: several lamps in the table and the mode box of the fixture 
 - An old project may hold 192.168.1.100, which an older version made up. It cannot be told from a typed one, so it stays and says READY.
 - In a small window the destination is cut with "…". Before, the status was out of sight behind a scroll bar.
 - There is one dialog and one menu entry, New Project... with Ctrl+N, in place of "New from Template...". The size counts for the empty stage only, with the limits of the Stage tab.
-- The empty project has no file and is not unsaved until something is changed. It opens on the Universes tab, OUTPUT goes off, and the Live tab starts over with its queue, blackout and grandmaster.
+- The empty project has no file and is not unsaved until something is changed. It opens on the Universes tab, OUTPUT goes off, and the Live tab starts over with its queue, blackout, grandmaster, tempo and all choices.
 - The names of the fixtures are read from the top of the files (`utils/fixture_names.py`), kept until the library changes. After 0.1 s a thread does the rest, and the file names stand there until then. The stored names still come from the parse, with every space.
 - Of several files with the same maker and model the browser shows only the one that `get_definition` takes. The modes of the others gave lamps without channels.
 - Joined words are found too ("movinghead", "par64"), but only from the beginning of a word and not from the maker into the model: otherwise short words hit across the ends of words.

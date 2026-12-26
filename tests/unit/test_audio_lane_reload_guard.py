@@ -90,3 +90,39 @@ class TestSamePathGuard:
         lane.audio_file = object.__new__(AudioFile)  # "loaded" marker
         lane.load_audio_file(wav)
         assert lane.audio_loader_thread is first_thread
+
+
+class TestTheWaveformGoes:
+    """It stayed drawn under a song, or a new project, without audio."""
+
+    @pytest.fixture
+    def drawn(self, lane):
+        wave = lane.timeline_widget.waveform_widget
+        wave.audio_file, wave.waveform_data = object(), object()
+        wave._render_cache = ("key", None)
+        return wave
+
+    def test_when_the_audio_is_cleared(self, lane, drawn):
+        lane.clear_audio()
+        assert drawn.audio_file is None and drawn.waveform_data is None
+        assert drawn._render_cache is None and not drawn.is_loading
+
+    def test_when_the_next_file_cannot_be_read(self, lane, drawn):
+        lane._on_audio_load_error("broken")
+        assert drawn.audio_file is None and drawn.waveform_data is None
+
+    def test_an_analysis_that_still_runs_is_let_go(self, lane, drawn):
+        class Runs:
+            def isRunning(self):
+                return True
+
+            def wait(self, _ms=0):
+                return True
+        from timeline_ui import audio_waveform_widget as module
+        generator = drawn.generator_thread = Runs()
+        try:
+            lane.clear_audio()
+            assert drawn.generator_thread is None
+            assert generator in module._PARKED_THREADS
+        finally:
+            module._PARKED_THREADS.remove(generator)

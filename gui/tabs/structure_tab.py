@@ -3514,6 +3514,7 @@ class StructureTab(BaseTab):
             self._stop_playback()
             self._opened_audio = None
             self.audio_lane.clear_audio()
+            self.total_time_label.setText("/ 00:00")
             self._rebuild_parts_strip()
             self.audio_lane.set_song_structure(None)
             self.master_timeline.timeline_widget.set_song_structure(None)

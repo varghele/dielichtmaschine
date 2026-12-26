@@ -10,6 +10,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QFileDialog
 
 from config.models import Configuration, MidiBoardMap
+from gui.tabs.live_tab import LiveState
 from tests.e2e.conftest import TAB_FIXTURES, goto_tab, project_path
 from tests.e2e.test_project_file_safety import wait_audio
 from tests.e2e.test_unsaved_work import Button, _load, answer  # noqa: F401
@@ -61,6 +62,11 @@ def test_nothing_of_the_former_project_is_left(show, dialogs, answer):
     live.stage_colour("red")
     live.set_dbo(True)
     live.set_grandmaster(20)
+    live.set_strobe_rate(90)
+    live.set_shape_size(0.2)
+    live.set_shape_stagger(3)
+    live.set_bpm(90)
+    live.set_fade("4s", 4.0)
     live.next_up.append({"kind": "scene", "key": "x", "label": "X"})
     window.config.midi_boards["x"] = MidiBoardMap()
     assert stage.active_layer and window.rig_undo.stack.count()
@@ -81,9 +87,16 @@ def test_nothing_of_the_former_project_is_left(show, dialogs, answer):
     assert window.midi_tab.undo_stack.count() == 0
     assert not (live.colours or live.next_up or live.dbo or live.selected)
     assert live.grandmaster == 100
+    new = LiveState()
+    for name in ("strobe_rate", "shape_size", "shape_stagger", "bpm",
+                 "fade_key", "fade_seconds"):
+        assert getattr(live, name) == getattr(new, name), name
     assert window.fixtures_tab.table.rowCount() == 0
     for tab in (window.shows_tab, window.structure_tab):
         assert tab.audio_lane.get_audio_file_path() == ""
+        wave = tab.audio_lane.timeline_widget.waveform_widget
+        assert wave.audio_file is None and wave.waveform_data is None
+        assert tab.total_time_label.text() == "/ 00:00"
         assert tab.show_combo.count() == 0
         assert not tab.is_playing
     assert not window.shows_tab.lane_widgets

@@ -196,8 +196,8 @@ def _wait_audio_quiescent(window):
                                       and loader.isRunning()):
             return False
         waveform = lane.timeline_widget.waveform_widget
-        if waveform is None:
-            return True
+        if waveform is None or not window.config.songs:
+            return True         # no song, no audio to wait for
         generator = waveform.generator_thread
         return (not waveform.is_loading
                 and waveform.waveform_data is not None

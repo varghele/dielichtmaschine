@@ -536,12 +536,19 @@ class LiveState(QObject):
         self.state_changed.emit()
 
     def start_over(self) -> None:
-        """A new project: nothing runs, waits or is held back."""
+        """A new project: nothing runs, waits or is held back, and every
+        fader and choice is as after the start of the app."""
         self.next_up.clear()
         self.flash.clear()
         self.position_labels.clear()
         self.blackout = self.dbo = self.held_look = self.strobe_on = False
         self.grandmaster = 100
+        self.strobe_rate = 50
+        self.bpm = DEFAULT_LIVE_BPM
+        self.shape_size = DEFAULT_SHAPE_SIZE_M
+        self.shape_stagger = 0
+        self.fade_key = DEFAULT_FADE_KEY
+        self.fade_seconds = DEFAULT_FADE_SECONDS
         self.release_all()
 
     # -- masters / output scale -----------------------------------------

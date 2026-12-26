@@ -55,8 +55,12 @@ class AudioTimelineWidget(TimelineWidget):
     def load_audio(self, audio_file):
         """Load audio file for waveform display."""
         self.audio_file = audio_file
-        if self.waveform_widget and audio_file:
+        if self.waveform_widget is None:
+            return
+        if audio_file:
             self.waveform_widget.load_audio_file(audio_file)
+        else:
+            self.waveform_widget.clear()
 
     def paintEvent(self, event):
         """Draw timeline with waveform overlay."""
@@ -459,6 +463,7 @@ class AudioLaneWidget(QFrame):
         """Handle audio loading error"""
         self._is_loading_audio = False
         self.audio_file = None
+        self.timeline_widget.load_audio(None)   # that of the file before
         self.file_path_edit.setText(QCoreApplication.translate("AudioLaneWidget", "Error loading file").format())
         self.file_path_edit.setToolTip(error_message)
         self.load_button.setEnabled(True)

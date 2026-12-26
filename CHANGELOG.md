@@ -69,8 +69,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   with the number of channels. It was always the first one.
 - **An empty new project.** NEW PROJECT, and New Project... in the File menu
   (Ctrl+N), begin with "Empty stage" and its width and depth. The starter rigs
-  stand below it. Nothing of the project before stays, and the first save asks
-  for a name.
+  stand below it. Nothing of the project before stays, also not its waveform or
+  the choices on the Live tab, and the first save asks for a name.
 - **The fixture browser finds what you type:** words in any order, with or
   without hyphens and blanks, in maker, model and type ("retro flat",
   "movinghead", "par stairville"). It shows the real names in place of file

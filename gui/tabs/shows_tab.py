@@ -1558,6 +1558,7 @@ class ShowsTab(BaseTab):
         """Clear all timeline data."""
         self.current_song_name = ""
         self.song_structure = None
+        self.total_time_label.setText("/ 00:00")
         self._clear_light_lanes()
         self.master_timeline.timeline_widget.set_song_structure(None)
         self.audio_lane.set_song_structure(None)
