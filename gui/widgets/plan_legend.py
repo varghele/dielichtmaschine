@@ -13,8 +13,8 @@ from PyQt6.QtWidgets import QWidget
 from config.models import StageElement
 from gui import truss_drawing
 from gui.stage_items import (
-    AXES, GHOST_OPACITY, LINE_PX, SMALLEST_BAY_PX, FixtureItem, draw_axis,
-    draw_spike_mark)
+    AXES, GHOST_OPACITY, LINE_PX, LOOSE_OPACITY, SMALLEST_BAY_PX, FixtureItem,
+    draw_axis, draw_spike_mark)
 from gui.theme_style import active_tokens, token_color
 from gui.typography import mono_font
 from utils.stage_element_catalog import is_truss
@@ -49,9 +49,11 @@ def _found(view) -> list:
     elements = [item for item in view.stage_element_items if item.isVisible()]
     found = []
     if view.active_layer:
-        ghosted = {item.ghosted for item in lamps + elements}
-        found += [("layer", other) for other in (False, True)
-                  if other in ghosted]
+        looks = {"other" if item.ghosted else
+                 "none" if getattr(item, "loose", False) else "active"
+                 for item in lamps + elements}
+        found += [("layer", look) for look in ("active", "none", "other")
+                  if look in looks]
     mounts = set()
     for item in lamps:
         wall = item.mounting in _WALLS
@@ -65,6 +67,9 @@ def _found(view) -> list:
               for tilted in (False, True) if (name, tilted) in mounts]
     if any(item.shown("docked_to") for item in lamps):
         found.append(("hook",))
+    view.find_stacks()
+    if any(item.here > 1 for item in lamps):
+        found.append(("count",))
     if any(is_truss(item.element.kind) for item in elements):
         found.append(("truss",))
     if any(item.isVisible() for item in view.spots.values()):
@@ -77,11 +82,16 @@ def _found(view) -> list:
 def _entry(sign) -> tuple:
     """The text of a sign and the width of its mark."""
     if sign[0] == "layer":
-        return (QCoreApplication.translate("PlanLegend", "OTHER LAYERS")
-                if sign[1] else
-                QCoreApplication.translate("PlanLegend", "ACTIVE LAYER")), 16
+        return {
+            "active": QCoreApplication.translate(
+                "PlanLegend", "ACTIVE LAYER"),
+            "none": QCoreApplication.translate("PlanLegend", "NO LAYER"),
+            "other": QCoreApplication.translate(
+                "PlanLegend", "OTHER LAYERS")}[sign[1]], 16
     if sign[0] == "hook":
         return QCoreApplication.translate("PlanLegend", "ON A TRUSS"), 12
+    if sign[0] == "count":
+        return QCoreApplication.translate("PlanLegend", "STACKED"), 12
     if sign[0] == "truss":
         return (QCoreApplication.translate("PlanLegend", "TRUSS"),
                 TRUSS_WIDTH)
@@ -160,13 +170,18 @@ class PlanLegend(QWidget):
     def _draw(self, painter, sign, width) -> None:
         """The mark of a sign around 0/0, as on the plan."""
         if sign[0] == "layer":
-            painter.setOpacity(GHOST_OPACITY if sign[1] else 1.0)
+            painter.setOpacity({"none": LOOSE_OPACITY,
+                                "other": GHOST_OPACITY}.get(sign[1], 1.0))
             painter.setPen(QPen(token_color("text"), 2))
             painter.drawEllipse(QPointF(0, 0), 6, 6)
         elif sign[0] == "hook":
             sample = _Sample(self._view)
             painter.translate(-sample._hook_rect().center())
             sample._draw_hook(painter)
+        elif sign[0] == "count":
+            sample = _Sample(self._view)
+            painter.translate(-sample._count_rect(2).center())
+            sample._draw_count(painter, 2)
         elif sign[0] == "truss":
             piece = StageElement(kind="truss-straight", width=1.0, depth=0.3)
             truss_drawing.draw(painter, piece, width, token_color("plan_truss"),

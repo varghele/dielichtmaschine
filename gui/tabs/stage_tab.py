@@ -57,7 +57,7 @@ from gui.ui_metrics import (
 )
 from gui import stage_arrange
 from gui.StageView import StageView
-from gui.stage_items import FixtureItem
+from gui.stage_items import GHOST_OPACITY, FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
 from gui.widgets.decimal_spin_box import DecimalSpinBox
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
@@ -385,7 +385,9 @@ class StageTab(BaseTab):
         # drop-down does not move away when a layer is chosen.
         self.layer_lock_hint = MicroLabel(
             QCoreApplication.translate(
-                "StageTab", "Others: 25% · locked"), point_size=8, tracking_em=0.12)
+                "StageTab", "Others: {0}% · locked").format(
+                    round(GHOST_OPACITY * 100)),
+            point_size=8, tracking_em=0.12)
         self.layer_lock_hint.setContentsMargins(0, 0, 16, 0)
         self.layer_lock_hint.setVisible(False)
         strip_row.addWidget(self.layer_lock_hint)
@@ -1270,7 +1272,9 @@ class StageTab(BaseTab):
                 "StageTab",
                 "Only elements on the active layer are selectable and "
                 "movable. To move fixtures on other layers, switch layer or "
-                "reassign the fixture."))
+                "reassign the fixture. Fixtures on no layer are half "
+                "visible when they can be hung on a truss of the active "
+                "layer."))
         self.selection_hint.setObjectName("StageSelectionHint")
         self.selection_hint.setWordWrap(True)
         hint_font = self.selection_hint.font()
@@ -1370,6 +1374,8 @@ class StageTab(BaseTab):
         self.stage_view.layers_changed.connect(self._refresh_group_rows)
         self.stage_view.notice.connect(self._show_status)
         self.stage_view.drag_note.connect(self._show_drag_note)
+        self.stage_view.stack_note.connect(
+            lambda text: self._show_drag_note(text, 5000))
 
         # Marks: list managed like the layers list (add / delete / rename,
         # Delete key and a right-click menu on the list).
@@ -1477,6 +1483,11 @@ class StageTab(BaseTab):
             if isinstance(thing, StageLayer) and name == "name" \
                     and view.active_layer == (before if forward else after):
                 view.active_layer = after if forward else before
+        # A new truss made its layer the active one: without the truss it is
+        # the one before, and with it again the truss is not locked.
+        if step.active_layer and view.active_layer and (
+                forward or view.active_layer == step.active_layer[1]):
+            view.active_layer = step.active_layer[forward]
 
     def select_after_undo(self, step, selected) -> None:
         """Select what the step was about, on the plan and in the lists.
@@ -1498,11 +1509,12 @@ class StageTab(BaseTab):
         if bar is not None:
             bar.showMessage(message, timeout)
 
-    def _show_drag_note(self, text: str) -> None:
-        """What a dragged lamp will hang on, as long as it is true. Another
-        message is left alone when it is over."""
+    def _show_drag_note(self, text: str, timeout: int = 0) -> None:
+        """What a dragged lamp will hang on, or which lamp of several in one
+        place is selected, as long as it is true. Another message is left
+        alone when it is over."""
         if text:
-            self._show_status(text, 0)
+            self._show_status(text, timeout)
         elif self._drag_note:
             window = self.window()
             bar = (window.statusBar() if hasattr(window, "statusBar")

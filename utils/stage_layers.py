@@ -1,0 +1,51 @@
+"""What a stage layer does to a lamp, the same on the Stage tab and on the
+Fixtures tab: which lamps are locked while one layer is edited, and what a
+lamp gets that is put on a layer."""
+
+from utils.stage_element_catalog import height_on, is_truss
+
+
+def has_truss(config, layer_name: str) -> bool:
+    """Whether lamps can be hung on a truss of this layer."""
+    return any(is_truss(element.kind) and element.element_id
+               and element.layer == layer_name
+               for element in config.stage_elements or [])
+
+
+def locks(config, active, layer_name: str) -> bool:
+    """Whether a lamp on ``layer_name`` ("" = on none) is locked while the
+    layer ``active`` is edited (None: all are). One on no layer is not when
+    it can be hung on a truss of the active one."""
+    return bool(active) and layer_name != active and (
+        bool(layer_name) or not has_truss(config, active))
+
+
+def put_on(config, lamp, z_m: float, layer_name: str) -> dict:
+    """What changes when the user puts a lamp, a fixture or its item on the
+    plan, on a layer ("" = on none): {name: value} with the names of the
+    item, ``z_height`` for the height.
+
+    A layer is a Z-plane: the lamp goes to its height. On no layer it keeps
+    its own, ``z_m``. A lamp that hangs on a truss of another layer comes
+    off; on the layer of its truss it keeps hanging, at the height of the
+    truss (on a tower at its own)."""
+    layer = config.get_stage_layer(layer_name) if layer_name else None
+    changes = {"layer": layer.name if layer is not None else ""}
+    truss = next((element for element in config.stage_elements or []
+                  if lamp.docked_to
+                  and element.element_id == lamp.docked_to), None)
+    if truss is not None and truss.layer == changes["layer"]:
+        changes["z_height"] = height_on(truss, z_m)
+    else:
+        changes["docked_to"] = ""
+        if layer is not None:
+            changes["z_height"] = layer.z_height
+    if "z_height" in changes:
+        changes["z_uses_group_default"] = False
+    return changes
+
+
+def write(fixture, changes: dict) -> None:
+    """The changes for an item of the plan, into a fixture itself."""
+    for name, value in changes.items():
+        setattr(fixture, "z" if name == "z_height" else name, value)

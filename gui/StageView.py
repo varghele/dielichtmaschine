@@ -1,4 +1,6 @@
 
+import itertools
+
 from PyQt6 import QtWidgets, QtGui, QtCore
 from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
@@ -10,11 +12,11 @@ from gui.stage_undo import MarkName, RigUndo, name_of
 from gui.theme_style import hold_theme
 from gui.theme_tokens import PAINTED
 from config.models import Spot, primary_group, primary_group_name
-from utils.free_places import beside_last
+from utils.free_places import APART_M, beside_last
 from utils.orientation import turn_orientation
 from utils.stage_element_catalog import (
-    CATALOG, goes_with, height_on, height_set, is_tower, is_truss,
-    make_element)
+    CATALOG, goes_with, height_set, is_tower, is_truss, make_element)
+from utils.stage_layers import locks, put_on
 from utils.truss_shape import shape_of
 
 
@@ -70,6 +72,8 @@ class StageView(QtWidgets.QGraphicsView):
     patch_changed = QtCore.pyqtSignal()
     # What the lamps that are dragged will hang on; "" when that is over
     drag_note = QtCore.pyqtSignal(str)
+    # Which of several things in one place is selected; "" when that is over
+    stack_note = QtCore.pyqtSignal(str)
 
     # Signal emitted when user requests to set orientation for selected fixtures
     set_orientation_requested = QtCore.pyqtSignal(list)  # List of FixtureItem
@@ -169,12 +173,21 @@ class StageView(QtWidgets.QGraphicsView):
         # faint, locked reference. None = normal editing. UI state, not
         # persisted to the config.
         self.active_layer = None
+        # The lamps and elements that left it by what the user did last.
+        # They stay free until something else is selected.
+        self._stacked = []      # the lamps with one of them in one place
+        self._still_free = []
+        self.scene.selectionChanged.connect(self._on_selection_changed)
 
         # Click-to-aim mode (see aim_clicked). UI state, not persisted.
         self.aim_mode = False
 
         # What the mouse drags (gui/stage_move.py), None without a drag.
         self._drag = None
+
+        # The left button is down: the item it is meant for, everything a
+        # click there reaches (_Click), and the click before it.
+        self._meant = self._click = self._last_click = None
 
         # List to store fixture items
         self.fixtures = {}
@@ -256,6 +269,7 @@ class StageView(QtWidgets.QGraphicsView):
             # A different project: the active-layer editing mode belongs
             # to the previous config's layer set.
             self.active_layer = None
+            self._still_free, self._last_click = [], None
         self.config = config
         self.update_from_config()
 
@@ -392,7 +406,7 @@ class StageView(QtWidgets.QGraphicsView):
                     key += "\0"
                 self.fixtures[key] = fixture_item
 
-        self.apply_layer_visibility()
+        self._show_layers()
 
         # Update spots
         if hasattr(self.config, 'spots'):
@@ -461,19 +475,45 @@ class StageView(QtWidgets.QGraphicsView):
         """Enter/leave active-layer editing mode (None leaves).
 
         While a layer is active, its fixtures stay fully interactive and
-        every other fixture (other layers AND unassigned) ghosts: faint,
-        unselectable, undraggable — visible enough to place the active
-        layer's fixtures relative to them, locked so they can't be moved
-        by accident.
+        those of other layers ghost: faint, unselectable, undraggable —
+        visible enough to place the active layer's fixtures relative to
+        them, locked so they can't be moved by accident. Fixtures on no
+        layer are locked too, unless the active layer has a truss they can
+        be hung on: then they are half visible and free.
         """
         if name and (not self.config or self.config.get_stage_layer(name) is None):
             name = None
         if self._drag is not None:
             self.end_drag()     # what it holds may be locked now
         self.active_layer = name
-        self.apply_layer_visibility()
+        self._still_free = []
+        self._show_layers()
 
     def apply_layer_visibility(self):
+        """Show the layers after the user changed something on the plan.
+        What was free until now and lost the active layer by that stays
+        free, until something else is selected."""
+        if self.active_layer:
+            known = set(map(id, self._still_free))
+            self._still_free += [
+                thing for item in (*self.fixtures.values(),
+                                   *self.stage_element_items)
+                if not item.ghosted
+                and (thing := self.model_of(item)).layer != self.active_layer
+                # A loose one was on no layer before.
+                and (thing.layer or not getattr(item, "loose", False))
+                and id(thing) not in known]
+        self._show_layers()
+
+    def _on_selection_changed(self) -> None:
+        self.stack_note.emit("")
+        if self._still_free:
+            free = set(map(id, self._still_free))
+            if any(id(thing) not in free for thing in self.selected_models()):
+                self._still_free = []
+                self._show_layers()
+
+    def _show_layers(self):
         """Show/hide fixture items according to their stage layer's
         visible flag, and apply active-layer ghosting. Invisible
         QGraphicsItems are excluded from itemAt / rubber-band hits, so
@@ -484,13 +524,19 @@ class StageView(QtWidgets.QGraphicsView):
         if active and self.config.get_stage_layer(active) is None:
             # Layer was deleted underneath us.
             active = self.active_layer = None
+        if not active:
+            self._still_free = []
+        free = set(map(id, self._still_free))
+        locked = {name: locks(self.config, active, name) for name in
+                  {fixture.layer for fixture in self.config.fixtures}}
         for fixture_item in self.fixtures.values():
-            config_fixture = fixture_item.fixture
-            if config_fixture is not None:
-                fixture_item.setVisible(self.config.is_fixture_visible(config_fixture))
-                fixture_item.set_ghosted(
-                    active is not None and config_fixture.layer != active
-                )
+            fixture = fixture_item.fixture
+            if fixture is not None:
+                fixture_item.setVisible(self.config.is_fixture_visible(fixture))
+                bound = id(fixture) not in free
+                fixture_item.set_dimmed(
+                    bound and locked.get(fixture.layer, False),
+                    bound and bool(active) and not fixture.layer)
 
         # Stage elements follow the same layer rules as fixtures:
         # hidden layer -> hidden, active-layer mode -> non-members ghost.
@@ -501,7 +547,145 @@ class StageView(QtWidgets.QGraphicsView):
             item.setVisible(visible)
             item.set_ghosted(
                 active is not None and item.element.layer != active
+                and id(item.element) not in free
             )
+
+    # ── Several things in one place ───────────────────────────────────
+
+    def find_stacks(self) -> None:
+        """Tell the lamps that stand in one place, closer than can be told
+        apart: the top one shows how many there are, and only one shows its
+        text, the selected one or else the top one. Asked for each picture,
+        so it looks at neighbours only."""
+        for item in self._stacked:
+            item.here, item.covered, item.left_out = 1, False, False
+        self._stacked = []
+        size = APART_M * self.pixels_per_meter
+        cells, wide = {}, 1 << 20       # one number is a faster key
+        for item in self.fixtures.values():
+            if item.isVisible():
+                place = item.pos()
+                x, y = place.x(), place.y()
+                key = x // size * wide + y // size
+                if key in cells:
+                    cells[key].append((x, y, item))
+                else:
+                    cells[key] = [(x, y, item)]
+        near = {}
+        for key, lamps in cells.items():
+            # Below, and the three on the right: each pair of cells once.
+            beside = [cells[other] for other in (
+                key + 1, key + wide - 1, key + wide, key + wide + 1)
+                if other in cells]
+            if beside or len(lamps) > 1:
+                for lamp in itertools.chain(lamps, *beside):
+                    near[id(lamp[2])] = lamp
+        if not near:
+            return
+        # From the top to the bottom; of equal ones the later is above.
+        order = {id(item): n for n, item in enumerate(self.fixtures.values())}
+        stacks = []
+        for x, y, item in sorted(near.values(), reverse=True, key=lambda lamp: (
+                lamp[2].zValue(), order[id(lamp[2])])):
+            for stack in stacks:
+                if abs(stack[0] - x) < size and abs(stack[1] - y) < size:
+                    stack[2].append(item)
+                    break
+            else:
+                stacks.append((x, y, [item]))
+        for _x, _y, lamps in stacks:
+            # As many as a click reaches.
+            top = lamps[0]
+            top.here = sum(lamp.ghosted == top.ghosted for lamp in lamps)
+            if len(lamps) == 1:
+                continue
+            self._stacked += lamps
+            named = next((lamp for lamp in lamps if lamp.isSelected()),
+                         top)
+            for lamp in lamps:
+                lamp.covered = lamp is not named
+                lamp.left_out = (
+                    lamp is not top and lamp is not named
+                    and (lamp.ghosted or lamp.loose)
+                    and (lamp.ghosted, lamp.loose) == (top.ghosted, top.loose))
+
+    def _reached_at(self, point) -> list:
+        """The items under a point of the view that are not locked, from
+        the top to the bottom."""
+        return [item for item in self.items(point)
+                if not getattr(item, "ghosted", False)]
+
+    def thing_at(self, point, selected_first=True):
+        """What the mouse means at a point of the view: the topmost item
+        that is not locked, or None. When that is a lamp or mark and one of
+        those below it is selected, it means the selected one: it was
+        reached by a second click, and is dragged, turned or raised now."""
+        things = self._reached_at(point)
+        top = next(iter(things), None)
+        if selected_first and isinstance(top, self.STACKED):
+            return next((item for item in things if item.isSelected()
+                         and isinstance(item, self.STACKED)), top)
+        return top
+
+    #: What a second click can reach below another one.
+    STACKED = (FixtureItem, SpotItem)
+
+    def is_meant(self, item) -> bool:
+        """Whether a press of the left button is for this item, of all that
+        lie there."""
+        return self._meant is None or self._meant is item
+
+    def _pressed(self, event) -> None:
+        """The left button goes down on the plan."""
+        point = event.position().toPoint()
+        self._meant = meant = self.thing_at(point, not (
+            event.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier))
+        self._click = None
+        if isinstance(meant, self.STACKED) and event.modifiers() \
+                == QtCore.Qt.KeyboardModifier.NoModifier:
+            stack = [item for item in self._reached_at(point)
+                     if isinstance(item, self.STACKED)]
+            again = False
+            if self._last_click is not None:
+                place, thing = self._last_click
+                way = self.mapFromScene(place) - point
+                again = (thing is self.model_of(meant)
+                         and self.scene.selectedItems() == [meant]
+                         and way.manhattanLength()
+                         < QtWidgets.QApplication.startDragDistance())
+            self._click = (self.mapToScene(point), stack, meant, again)
+        self._last_click = None
+
+    def _clicked(self) -> None:
+        """The button is up again and nothing was dragged. The first click
+        selects the topmost lamp or mark there, each further one in the same
+        place the next one below, and after the last the topmost again."""
+        place, stack, meant, again = self._click
+        chosen = stack[(stack.index(meant) + 1) % len(stack)] if again \
+            else stack[0]
+        if self.scene.selectedItems() != [chosen]:
+            self.select_models([self.model_of(chosen)])
+        self._last_click = place, self.model_of(chosen)
+        if len(stack) > 1:
+            self.stack_note.emit(self._place_in(stack, chosen))
+
+    @staticmethod
+    def _place_in(stack, item) -> str:
+        return QCoreApplication.translate(
+            "StageView", "{0} · {1:g} m · {2} of {3} here").format(
+                getattr(item, "fixture_name", None) or item.name,
+                round(item.z_height, 2), stack.index(item) + 1, len(stack))
+
+    def viewportEvent(self, event):
+        """The tooltip of a place names all that lies there."""
+        if event.type() == QtCore.QEvent.Type.ToolTip:
+            stack = [item for item in self._reached_at(event.pos())
+                     if isinstance(item, self.STACKED)]
+            if len(stack) > 1:
+                QtWidgets.QToolTip.showText(event.globalPos(), "\n".join(
+                    [self._place_in(stack, item) for item in stack]), self)
+                return True
+        return super().viewportEvent(event)
 
     def add_stage_element(self, kind):
         """A click on a tile: place the element beside the last one and
@@ -517,14 +701,18 @@ class StageView(QtWidgets.QGraphicsView):
         """Place a catalog element at (x_m, y_m); returns the model.
 
         Placing a truss makes a layer of the same unique name "Truss N"
-        for it, which docked fixtures join.
+        for it, which docked fixtures join. While a layer is active, the
+        new one becomes the active one, or the truss would be locked.
 
         Any other element joins the layer currently being edited (if
         any), so a placed element is never born ghosted.
         """
         element = make_element(kind, x=float(x_m), y=float(y_m))
-        with self.rig_undo.step("add", [element]):
+        before = self.active_layer
+        with self.rig_undo.step("add", [element]) as step:
             self._place_element(element)
+            if step is not None and self.active_layer != before:
+                step.active_layer = before, self.active_layer
         return element
 
     def _place_element(self, element):
@@ -552,7 +740,10 @@ class StageView(QtWidgets.QGraphicsView):
         item.setPos(x_px, y_px)
         self.scene.addItem(item)
         self.stage_element_items.append(item)
-        self.apply_layer_visibility()
+        if self.active_layer:
+            self.set_active_layer(element.layer)
+        else:
+            self._show_layers()
         self.stage_element_added.emit(element)
         self.fixtures_changed.emit()
 
@@ -641,8 +832,8 @@ class StageView(QtWidgets.QGraphicsView):
                             [*self.config.fixtures,
                              *self.config.stage_elements])):
             self.config.stage_layers.remove(layer)
-            self.apply_layer_visibility()
             self.layers_changed.emit()
+        self.apply_layer_visibility()
         self.fixtures_changed.emit()
 
     # ── Names and layers of elements ──────────────────────────────────
@@ -737,6 +928,7 @@ class StageView(QtWidgets.QGraphicsView):
         to the grid point next to it, and all that is selected with it goes
         by the same distance."""
         if self._drag is None:
+            self._click = None
             self._drag = Move(self, [item, *self.scene.selectedItems()])
         self._drag.show(self.snap_to_grid_position(place)
                         - self._drag.starts[item], pass_trusses)
@@ -889,17 +1081,11 @@ class StageView(QtWidgets.QGraphicsView):
             self._assign_to_layer(selected, layer_name)
 
     def _assign_to_layer(self, fixture_items, layer_name):
-        layer = self.config.get_stage_layer(layer_name) if (self.config and layer_name) else None
         for fixture_item in fixture_items:
-            fixture_item.layer = layer_name if layer is not None else ""
-            truss = self.get_stage_element(fixture_item.docked_to)
-            if truss is None or truss.layer != fixture_item.layer:
-                fixture_item.docked_to = ""
-                truss = None
-            if truss is not None or layer is not None:
-                fixture_item.z_height = layer.z_height if truss is None \
-                    else height_on(truss, fixture_item.z_height)
-                fixture_item.z_uses_group_default = False
+            for name, value in put_on(self.config, fixture_item,
+                                      fixture_item.z_height,
+                                      layer_name).items():
+                setattr(fixture_item, name, value)
             fixture_item.update()
         self.save_positions_to_config()
         self.apply_layer_visibility()
@@ -1074,6 +1260,7 @@ class StageView(QtWidgets.QGraphicsView):
         self.viewport().update()
 
     def paintEvent(self, event):
+        self.find_stacks()
         with hold_theme():
             super().paintEvent(event)
 
@@ -1311,10 +1498,10 @@ class StageView(QtWidgets.QGraphicsView):
             event.accept()
             return
 
-        # Check if clicking on empty space (not on an item)
-        item_at_pos = self.itemAt(event.pos())
-
         if event.button() == QtCore.Qt.MouseButton.LeftButton:
+            # Empty space is also where only locked items are.
+            self._pressed(event)
+            item_at_pos = self._meant
             if item_at_pos is None:
                 # Start rubber band selection on empty space
                 self._rubber_band_origin = event.pos()
@@ -1344,6 +1531,13 @@ class StageView(QtWidgets.QGraphicsView):
             return
 
         super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        """The second of two quick clicks is a click like the first."""
+        if event.button() == QtCore.Qt.MouseButton.LeftButton \
+                and not self._space_held and not self.aim_mode:
+            self._pressed(event)
+        super().mouseDoubleClickEvent(event)
 
     def mouseMoveEvent(self, event):
         """Handle mouse move for rubber band selection or panning."""
@@ -1407,6 +1601,11 @@ class StageView(QtWidgets.QGraphicsView):
                 self._rubber_band.hide()
             self._is_rubber_band_selecting = False
             self._rubber_band_origin = None
+        elif event.button() == QtCore.Qt.MouseButton.LeftButton:
+            super().mouseReleaseEvent(event)
+            if self._click is not None:
+                self._clicked()
+            self._meant = self._click = None
         else:
             super().mouseReleaseEvent(event)
 
@@ -1420,8 +1619,7 @@ class StageView(QtWidgets.QGraphicsView):
         if event.reason() == event.Reason.Keyboard:
             item = next(iter(self.get_selected_fixtures()), None)
         else:
-            item = next((item for item in self.items(event.pos())
-                         if not getattr(item, "ghosted", False)), None)
+            item = self.thing_at(event.pos())
         if item is not None and not item.isSelected():
             self.scene.clearSelection()
             item.setSelected(True)
@@ -1510,9 +1708,12 @@ class StageView(QtWidgets.QGraphicsView):
         action.setShortcutVisibleInContextMenu(True)
 
     def select_all_fixtures(self) -> None:
-        """All that can be reached: not hidden, not locked."""
+        """All that can be reached: not hidden, not locked. While a layer
+        is active only what is on it, not the lamps that could be hung
+        there."""
         self.select_models([item.fixture for item in
-                            stage_arrange.reachable(self.fixtures.values())])
+                            stage_arrange.reachable(self.fixtures.values())
+                            if not item.loose])
 
     def duplicate_selected(self) -> None:
         """Asks how many copies of the selected fixtures, and how far."""
@@ -1537,30 +1738,24 @@ class StageView(QtWidgets.QGraphicsView):
         return stage_arrange.reachable(self.lamps_on(truss_item.element))
 
     def wheelEvent(self, event):
-        """Handle wheel for: Shift+wheel ⇒ multi-select Z-height, plain
-        wheel ⇒ zoom around the cursor.
-
-        Single-fixture Z-height adjustment is still handled inside the
-        individual ``FixtureItem`` (the ``super().wheelEvent`` path); only
-        plain wheel on empty stage area / multi-select-without-Shift
-        flows through to zoom.
+        """Handle wheel for: Shift+wheel ⇒ the height of the selected
+        fixtures, or of the one under the mouse; plain wheel ⇒ zoom around
+        the cursor, but nothing over a fixture.
         """
-        # Check if we have multiple fixtures selected
-        selected_fixtures = [
-            item for item in self.scene.selectedItems()
-            if isinstance(item, FixtureItem)
-        ]
-
-        # If Shift is held and we have selected fixtures, adjust Z-height for all
-        if (event.modifiers() & QtCore.Qt.KeyboardModifier.ShiftModifier) and len(selected_fixtures) > 1:
-            delta = event.angleDelta().y() / 120.0
-            z_step = 0.1
-
-            with self.height_step(selected_fixtures):
-                for fixture_item in selected_fixtures:
+        raised = self.get_selected_fixtures()
+        shift = event.modifiers() & QtCore.Qt.KeyboardModifier.ShiftModifier
+        if len(raised) <= 1:
+            item = self.thing_at(event.position().toPoint())
+            raised = [item] if isinstance(item, FixtureItem) else []
+            if raised and not shift:
+                event.accept()
+                return
+        if shift and raised and event.angleDelta().y():
+            z_step = 0.1 if event.angleDelta().y() > 0 else -0.1
+            with self.height_step(raised):
+                for fixture_item in raised:
                     fixture_item.z_height = self.height_for(
-                        fixture_item, max(0.0, fixture_item.z_height + (
-                            z_step if delta > 0 else -z_step)))
+                        fixture_item, max(0.0, fixture_item.z_height + z_step))
                     # Mark that user has set a custom Z value
                     fixture_item.z_uses_group_default = False
                     fixture_item.update()
@@ -1568,18 +1763,6 @@ class StageView(QtWidgets.QGraphicsView):
                 # Save changes
                 self.save_positions_to_config()
             event.accept()
-            return
-
-        # If the wheel happened over a single fixture, let the item's
-        # own wheelEvent (which adjusts that fixture's Z) win. Otherwise
-        # treat the wheel as a zoom request — that covers the empty-
-        # stage case (most common) and the multi-select-without-Shift
-        # case (no item-level handler).
-        item_at_pos = self.itemAt(event.position().toPoint())
-        if (isinstance(item_at_pos, FixtureItem)
-                and not item_at_pos.ghosted
-                and len(selected_fixtures) <= 1):
-            super().wheelEvent(event)
             return
 
         # Zoom around cursor. AnchorUnderMouse (set in __init__) keeps
@@ -1652,6 +1835,7 @@ class StageView(QtWidgets.QGraphicsView):
     def end_drag(self) -> None:
         """Let go of what the mouse holds, where it is now: the release
         will not come here any more."""
+        self._click = None
         held = self.scene.mouseGrabberItem()
         if held is not None:
             if self._drag is not None:      # as it is shown

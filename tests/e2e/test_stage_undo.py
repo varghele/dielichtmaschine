@@ -450,6 +450,19 @@ ACTIONS = {
     "add a truss": (
         lambda h: h.tab.element_buttons["truss-straight"].click(),
         "Add Truss 2"),
+    "add a truss while a layer is active": (
+        lambda h: (h.tab._set_active_layer("Truss 1"),
+                   h.tab.element_buttons["truss-straight"].click()),
+        "Add Truss 2"),
+    "take a lamp off the active truss": (
+        lambda h: (h.tab._set_active_layer("Truss 1"),
+                   h.drag((1.5, 2), (1.5, 0))), "Move Hung 2"),
+    "hang a lamp on the active truss": (
+        lambda h: (h.tab._set_active_layer("Truss 1"),
+                   h.drag((-3, -1), (0, 2))), "Move PAR 1"),
+    "duplicate a lamp of the active layer": (
+        lambda h: (h.tab._set_active_layer("Truss 1"),
+                   duplicate(h, "Hung 1")), "Duplicate Hung 1"),
     "drop a truss": (
         lambda h: h.drop("truss-circle", -2.0, 0.0), "Add Truss 2"),
     "turn a truss": (menu("Truss 1", "Rotate +45°"), "Turn Truss 1"),
@@ -1488,6 +1501,49 @@ class TestAfterwards:
         assert hand.view.active_layer == "Truss 1"
         hand.key("redo")
         assert hand.view.active_layer == "Sky"
+
+    def test_the_active_layer_of_a_new_truss(self, hand):
+        """It became the active one, and goes with the truss."""
+        view = hand.view
+        hand.tab._set_active_layer("Ground")
+        hand.tab.element_buttons["truss-straight"].click()
+        for _ in range(2):
+            assert view.active_layer == "Truss 2"
+            assert hand.tab.layer_picker._active.name == "Truss 2"
+            assert not hand.item("Truss 2").ghosted
+            assert hand.item("PAR 3").ghosted
+            hand.key("undo")
+            assert view.active_layer == "Ground"
+            assert hand.tab.layer_picker._active.name == "Ground"
+            assert not hand.item("PAR 3").ghosted
+            shows_the_project(hand)
+            hand.key("redo")
+
+    @pytest.mark.parametrize("chosen", [None, "Truss 1"])
+    def test_unless_another_one_was_chosen_since(self, hand, chosen):
+        hand.tab._set_active_layer("Ground")
+        hand.tab.element_buttons["truss-straight"].click()
+        hand.tab._set_active_layer(chosen)
+        hand.key("undo")
+        assert hand.view.active_layer == chosen
+        hand.key("redo")
+        assert hand.view.active_layer == (chosen and "Truss 2")
+
+    def test_with_all_a_new_truss_leaves_all(self, hand):
+        hand.tab.element_buttons["truss-straight"].click()
+        assert hand.view.active_layer is None
+        hand.key("undo")
+        hand.key("redo")
+        assert hand.view.active_layer is None
+
+    def test_the_layer_before_was_renamed_or_deleted(self, hand):
+        hand.tab._set_active_layer("Empty")
+        hand.tab.element_buttons["truss-straight"].click()
+        hand.layer("Empty", hand.tab.remove_layer_btn)
+        hand.key("undo")
+        assert hand.view.active_layer == "Truss 2"
+        hand.key("undo")
+        assert hand.view.active_layer == "Empty"
 
     def test_the_active_layer_can_go(self, hand):
         add_a_layer(hand)

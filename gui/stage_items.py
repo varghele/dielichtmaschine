@@ -41,6 +41,13 @@ class _Geometry:
 
 #: How faint the things of the other layers are while one is active.
 GHOST_OPACITY = 0.18
+#: A lamp on no layer, while a layer with a truss is active: it can be hung
+#: there, so it is not locked and stands out from those that are.
+LOOSE_OPACITY = 0.5
+#: Higher things are drawn over lower ones: elements, locked lamps, lamps on
+#: no layer (see LOOSE_OPACITY), the others, marks. Within one kind of lamp
+#: the height in metres is added.
+ELEMENT_Z, LAMP_Z, LOOSE_Z, LOCKED_Z, MARK_Z = -1.0, 2e4, 1e4, 0.0, 1e6
 
 #: The colours of the axes X, Y and Z of a lamp.
 AXES = ("plan_axis_red", "plan_axis_green", "plan_axis_blue")
@@ -86,6 +93,9 @@ class _Draggable:
     _step = None        # (view, undo list, its open step) while it is held
 
     def mousePressEvent(self, event):
+        if not self.scene().views()[0].is_meant(self):
+            event.ignore()      # Qt asks the next one below
+            return
         super().mousePressEvent(event)
         if event.button() == Qt.MouseButton.LeftButton:
             self._grab = self.pos() - event.scenePos()
@@ -150,6 +160,14 @@ class FixtureItem(_Draggable, QGraphicsItem):
 
     WALL_MARK = 4       # px, the bar at the back of a wall mount
     HOOK = 9            # px, the sign of a lamp that hangs on a truss
+    COUNT = 11          # px, the box for the number of lamps in one place
+
+    #: How many lamps stand here (the number is drawn at the top one),
+    #: whether the text here is that of another one, and whether the lamp is
+    #: left out: dimmed ones that lie on each other would add up to a clear
+    #: one. StageView.find_stacks sets them.
+    here, covered, left_out = 1, False, False
+    _bounds_of = _bounds = None
 
     fixture_type = _Geometry()
     rotation_angle = _Geometry()
@@ -165,7 +183,6 @@ class FixtureItem(_Draggable, QGraphicsItem):
         self.fixture_type = fixture_type
         self.channel_color = channel_color
         self.rotation_angle = 0  # Yaw rotation
-        self.z_height = 0
 
         # Orientation fields (new)
         self.mounting = "hanging"  # "hanging", "standing", "wall_left", "wall_right", "wall_back", "wall_front"
@@ -178,7 +195,10 @@ class FixtureItem(_Draggable, QGraphicsItem):
         # Active-layer editing: fixtures NOT on the active layer ghost to
         # a faint, locked reference (see StageView.set_active_layer).
         self.ghosted = False
+        self.loose = False  # see set_dimmed
         self._preview = {}  # see set_preview
+
+        self.z_height = 0
 
         # Enable dragging and mouse interaction
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
@@ -191,7 +211,30 @@ class FixtureItem(_Draggable, QGraphicsItem):
         # Text height
         self.text_height = 25  # Height reserved for text
 
+    @property
+    def z_height(self) -> float:
+        return self._z_height
+
+    @z_height.setter
+    def z_height(self, metres: float) -> None:
+        self._z_height = metres
+        self._stack()
+
+    def _stack(self) -> None:
+        """Take the place in the drawing order that belongs to the height."""
+        self.setZValue((LOCKED_Z if self.ghosted else
+                        LOOSE_Z if self.loose else LAMP_Z)
+                       + max(0.0, self._z_height))
+
     def boundingRect(self):
+        # Qt asks for it several times per lamp and picture.
+        key = (self.rotation_angle, self.pitch, self.roll, self.fixture_type,
+               self.size, self.text_height)
+        if key != self._bounds_of:
+            self._bounds_of, self._bounds = key, self._bounds_now()
+        return self._bounds
+
+    def _bounds_now(self):
         # Include the main fixture symbol plus text area (wider for long names)
         text_width = max(self.size * 3, 100)  # At least 100px wide for text
 
@@ -213,7 +256,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
             total_height = vertical_extent + self.text_height + 3  # +3 for padding
             return QRectF(-total_width / 2, -vertical_extent, total_width,
                           total_height + vertical_extent).united(
-                              self._hook_rect())
+                              self._signs_rect())
 
         # The symbol turns inside paint(), its corners reach further then.
         angle = radians(self._paint_rotation())
@@ -221,7 +264,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
                 * (abs(cos(angle)) + abs(sin(angle))))
         bottom = half + self.text_height
         return QRectF(-text_width / 2, -half, text_width,
-                      half + bottom).united(self._hook_rect())
+                      half + bottom).united(self._signs_rect())
 
     def _symbol_rect(self):
         """The box of the symbol, before it is turned."""
@@ -241,6 +284,37 @@ class FixtureItem(_Draggable, QGraphicsItem):
         x, y = _hook_place(reach, self._paint_rotation())
         return QRectF(x - self.HOOK / 2, y - self.HOOK / 2,
                       self.HOOK, self.HOOK)
+
+    def _signs_rect(self):
+        """Room for the hook, and for the number beside it."""
+        return self._hook_rect().united(
+            self._count_rect(10).adjusted(-1, -1, 1, 1))
+
+    def _count_rect(self, count: int):
+        """Where the number of lamps in this place stands: as high as the
+        hook, on the other side of the symbol."""
+        hook, size = self._hook_rect(), self.COUNT
+        return QRectF(max(-hook.center().x() - size / 2, hook.right() + 1),
+                      hook.center().y() - size / 2,
+                      size if count < 10 else size + 6, size)
+
+    def _draw_count(self, painter, count: int):
+        """A filled box with the number. Of dimmed lamps only its outline:
+        through a dimmed box the number would not be seen."""
+        rect = self._count_rect(count)
+        ink = self._theme_text_color()
+        if self.ghosted or self.loose:
+            painter.setPen(QPen(ink, 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(ink)
+            ink = self._view_color("stageFillColor", "stage_fallback_fill")
+        painter.drawRect(rect)
+        painter.setPen(ink)
+        painter.setFont(_small_font(7))
+        painter.drawText(rect.adjusted(-4, -4, 4, 4),
+                         Qt.AlignmentFlag.AlignCenter, str(min(count, 99)))
 
     def _draw_hook(self, painter):
         """A lamp that hangs on a truss, also while it is dragged there: a
@@ -263,18 +337,23 @@ class FixtureItem(_Draggable, QGraphicsItem):
         is up to two metres wide and would cover the neighbours."""
         return _outline(self._symbol_rect(), self._paint_rotation())
 
-    def set_ghosted(self, ghosted: bool):
-        """Ghost = barely visible + locked. Applied while another stage
-        layer is active for editing: the fixture stays on the plot as a
-        spatial reference but can't be selected, dragged, or wheel-edited."""
-        if ghosted == self.ghosted:
+    def set_dimmed(self, ghosted: bool, loose: bool = False):
+        """How the lamp looks and reacts while a stage layer is edited.
+
+        Ghosted, on another layer: barely visible and locked. It stays on
+        the plan as a reference, but can't be selected, dragged or edited.
+        Loose, on no layer: half visible and not locked, so that it can be
+        hung on the truss of the active layer."""
+        if (ghosted, loose) == (self.ghosted, self.loose):
             return
-        self.ghosted = ghosted
-        self.setOpacity(GHOST_OPACITY if ghosted else 1.0)
+        self.ghosted, self.loose = ghosted, loose
+        self.setOpacity(GHOST_OPACITY if ghosted else
+                        LOOSE_OPACITY if loose else 1.0)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not ghosted)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, not ghosted)
         if ghosted:
             self.setSelected(False)
+        self._stack()
         self.update()
 
     def set_preview(self, changes: dict) -> None:
@@ -288,6 +367,8 @@ class FixtureItem(_Draggable, QGraphicsItem):
         return self._preview.get(name, getattr(self, name))
 
     def paint(self, painter, option, widget):
+        if self.left_out:
+            return
         painter.save()  # Save the current painter state
 
         # Apply rotation transformation
@@ -348,6 +429,10 @@ class FixtureItem(_Draggable, QGraphicsItem):
 
         if self.shown("docked_to"):
             self._draw_hook(painter)
+        if self.here > 1:
+            self._draw_count(painter, self.here)
+        if self.covered:
+            return      # several names in one place cannot be read
 
         # Draw text (not rotated) - name and Z-height separately
         text_width = max(self.size * 3, 100)
@@ -399,40 +484,9 @@ class FixtureItem(_Draggable, QGraphicsItem):
         painter.drawText(z_rect, Qt.AlignmentFlag.AlignCenter, z_label)
 
     def wheelEvent(self, event):
-        """Handle mouse wheel events for changing z-height (Shift+scroll)."""
-        if self.ghosted:
-            event.ignore()
-            return
-        modifiers = event.modifiers()
-
-        # Only handle Z-height adjustment with Shift modifier
-        # Rotation is now handled via the Orientation Dialog
-        if modifiers & Qt.KeyboardModifier.ShiftModifier:
-            if hasattr(event, 'angleDelta'):
-                delta = event.angleDelta().y()
-            else:
-                delta = event.delta()
-
-            delta = delta / 120.0
-
-            z_step = 0.1
-            view = self.scene().views()[0]
-            with view.height_step([self]):
-                self.z_height = view.height_for(self, max(
-                    0.0, self.z_height + (z_step if delta > 0 else -z_step)))
-
-                # Mark that user has set a custom Z value (don't use group default anymore)
-                self.z_uses_group_default = False
-
-                self.update()
-
-                # Auto-save to config after z-height change
-                view.save_positions_to_config()
-
-            event.accept()
-        else:
-            # Pass to parent for default handling
-            event.ignore()
+        """Shift and wheel set the height; the view does it
+        (StageView.wheelEvent), for the lamp that is meant."""
+        event.ignore()
 
     def _wall_mark(self):
         """The bar on the wall side of a wall mount, before it is turned,
@@ -608,6 +662,7 @@ class SpotItem(_Draggable, QGraphicsItem):
         self.size = 32  # Symbol box (the SVG spans the whole box)
         self.name = name
         self.z_height = 0.0  # Z height in meters (for 3D targeting)
+        self.setZValue(MARK_Z)
 
     def _label_fonts(self):
         from gui.typography import mono_font
@@ -717,7 +772,7 @@ class StageElementItem(_Draggable, QGraphicsItem):
         self._catching = False  # see set_catching
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
-        self.setZValue(-1)  # under fixtures
+        self.setZValue(ELEMENT_Z)   # under fixtures
 
     def boundingRect(self):
         # Rotation happens inside paint(): the turned shape, which is the

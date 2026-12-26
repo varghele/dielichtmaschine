@@ -21,6 +21,7 @@ from utils.fixture_library import get_definition
 from utils.matrix_grid import size_m
 from utils.orientation import BAR_TYPES, plan_axes
 from utils.stage_element_catalog import is_tower, is_truss
+from utils.stage_layers import locks
 from utils.truss_shape import shape_of
 
 #: A lamp or bar without a known size, in metres.
@@ -382,7 +383,9 @@ def duplicate(view, lamps, count: int, x_m: float, y_m: float) -> list:
     """Copies of lamps, each set ``x_m`` and ``y_m`` from the one before.
     The copy of a lamp that hangs does so too where it is over a truss, and
     the status bar says how many are not; the copy of one on the floor stays
-    there. Returns the new fixtures."""
+    there. A copy is on the layer of its original. While a layer is active it
+    goes on that one when it would be locked at once, or when it came off
+    the truss. Returns the new fixtures."""
     originals = [item.fixture for item in in_order(view, lamps)]
     off = 0     # copies of hung lamps that do not hang
     with view.rig_undo.step("duplicate") as step:
@@ -396,6 +399,10 @@ def duplicate(view, lamps, count: int, x_m: float, y_m: float) -> list:
                 if lamp.docked_to:
                     _hang_copy(view, lamp)
                     off += not lamp.docked_to
+                if locks(view.config, view.active_layer, lamp.layer) or (
+                        view.active_layer and original.layer
+                        and not lamp.layer):
+                    lamp.layer = view.active_layer
         settle(view.config)
         step.about, step.named = copies, originals
     view.update_from_config()
@@ -418,8 +425,6 @@ def _hang_copy(view, lamp) -> None:
             docking.place.x(), docking.place.y())
     for name, value in docking.changes.items():
         setattr(lamp, "z" if name == "z_height" else name, value)
-    if view.active_layer and not lamp.layer:
-        lamp.layer = view.active_layer      # else it would be locked
 
 
 def distance_for(view, lamps) -> tuple:

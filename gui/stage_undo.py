@@ -516,6 +516,7 @@ class RigStep(QUndoCommand):
         self._what, self._named, self._all_about = (
             action.what, action.named, action.about)
         self._describe()
+        self.active_layer = action.active_layer
         #: {group: what the shell keeps of it outside the project}
         self.levels = {}
         #: {group: the mark or element its Live position was at}
@@ -577,6 +578,8 @@ class _OpenStep:
         #: What the name of the step says, if not ``about``: a copy is
         #: named after its original.
         self.named = None
+        #: The active layer before and after, when the action chose another.
+        self.active_layer = None
 
 
 class RigUndo(QObject):

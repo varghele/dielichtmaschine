@@ -465,6 +465,33 @@ def main(project, folder):
         config.stage_layers.clear()
         tab.update_from_config()
 
+    def stacked():
+        """PAR 1 to 3 in one place, PAR 2 the highest: clicked again and
+        again, then the reached one is dragged away."""
+        lamps = window.config.fixtures[:3]
+        before = [(f.x, f.y, f.z, f.z_uses_group_default) for f in lamps]
+        for fixture, metres in zip(lamps, (1.0, 3.0, 2.0)):
+            fixture.x, fixture.y, fixture.z = 0.0, 0.5, metres
+            fixture.z_uses_group_default = False
+        view.update_from_config()
+        yield 300
+        picture("stacked")
+        seen = result["stacked"] = []
+        for _ in range(5):
+            yield from click(at(0.0, 0.5))
+            seen.append([[item.fixture.name for item in
+                          view.get_selected_fixtures()],
+                         window.statusBar().currentMessage()])
+            yield 400       # no double click
+        yield from drag(at(0.0, 0.5), at(2.0, 0.5))
+        result["pulled out"] = [lamp(1)[:3], lamp(2)[:3], lamp(3)[:3]]
+        yield from take_all_back()
+        for fixture, (x, y, z, default) in zip(lamps, before):
+            fixture.x, fixture.y, fixture.z = x, y, z
+            fixture.z_uses_group_default = default
+        view.update_from_config()
+        result["names"] = [f.name for f in lamps]
+
     def run():
         for _ in range(100):
             if window.config.fixtures:
@@ -476,6 +503,7 @@ def main(project, folder):
         yield 200
         result["3D preview"] = window.stage_tab._right_splitter.sizes()
         yield from layers()
+        yield from stacked()
         yield from eight_on_a_truss()
         yield from keys_on_the_plan()
         yield from take_all_back()

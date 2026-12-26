@@ -436,14 +436,17 @@ class TestRightClick:
         assert menus == [["Select All Fixtures", "Deselect All"]]
         assert plan.selected() == ["PAR 1"]
 
-    def test_a_lamp_below_a_locked_one(self, plan, menus, asked):
+    def test_a_lamp_in_the_place_of_a_locked_one(self, plan, menus, asked):
         for name in ("PAR 1", "PAR 2"):
             lamp = plan.lamp(name)
             lamp.x, lamp.y = 0.0, 1.0
         plan.lamp("PAR 1").layer = "Ground"
+        plan.lamp("PAR 2").z = 9.0
+        plan.lamp("PAR 2").z_uses_group_default = False
         plan.view.update_from_config()
+        assert plan.hit(0.0, 1.0) == "PAR 2"
         plan.view.set_active_layer("Ground")
-        assert plan.hit(0.0, 1.0) == "PAR 2"    # the locked one is on top
+        assert plan.hit(0.0, 1.0) == "PAR 1"    # above the locked one now
         menus.pick = "Set Orientation..."
         right_click(plan, 0.0, 1.0)
         assert asked == [["PAR 1"]]

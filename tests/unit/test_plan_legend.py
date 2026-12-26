@@ -107,6 +107,30 @@ def test_the_entries_of_the_layers_need_an_active_one(make_tab):
     assert texts(tab) == ["ACTIVE LAYER"] + ALL
 
 
+def test_lamps_on_no_layer_that_can_be_hung_on_the_active_truss(make_tab):
+    config = full_config()
+    config.stage_elements[0].layer = config.fixtures[6].layer = "Sky"
+    tab = make_tab(config)
+    tab._set_active_layer("Sky")
+    assert texts(tab) == ["ACTIVE LAYER", "NO LAYER"] + ALL
+    config.fixtures[1].layer = "Floor"
+    tab.update_from_config()
+    assert texts(tab) == ["ACTIVE LAYER", "NO LAYER", "OTHER LAYERS"] + ALL
+
+
+def test_lamps_in_one_place(make_tab):
+    config = Configuration(fixtures=[lamp(1), lamp(2)])
+    tab = make_tab(config)
+    assert texts(tab) == ["HANGING"]
+    config.fixtures[1].x = config.fixtures[0].x
+    tab.update_from_config()
+    assert texts(tab) == ["HANGING", "STACKED"]
+    config.stage_layers = [StageLayer("Sky", 5.0, visible=False)]
+    config.fixtures[1].layer = "Sky"
+    tab.update_from_config()
+    assert texts(tab) == ["HANGING"]
+
+
 def test_a_hidden_layer_is_not_on_the_plan(make_tab, monkeypatch):
     from PyQt6.QtWidgets import QMessageBox
     monkeypatch.setattr(QMessageBox, "question",

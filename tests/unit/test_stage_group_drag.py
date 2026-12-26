@@ -362,9 +362,9 @@ class TestSeeingIt:
         plan.view.update_from_config()
         for _ in range(4):
             select(plan, *rng.sample([f"PAR {n}" for n in range(1, 7)], 4))
-            grabbed = plan.view.get_selected_fixtures()[0]
-            grabbed.setZValue(9)        # some lie on each other by now
-            start = plan.place(grabbed.fixture_name)
+            # Not the first of the selection: that has no order, and now and
+            # then its way was too short for a drag.
+            start = plan.place(plan.selected()[0])
             end = hold(plan, start, (rng.uniform(-3, 3), rng.uniform(-2, 2)))
             alt = rng.random() < 0.3
             if alt:
@@ -387,7 +387,6 @@ class TestSeeingIt:
             assert {e.label for e in plan.config.stage_elements
                     if e.element_id in new} <= set(caught)
             assert not (alt and caught)
-            grabbed.setZValue(0)
 
 
 class TestTheEndOfADrag:

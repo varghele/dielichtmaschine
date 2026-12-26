@@ -210,3 +210,15 @@ def test_the_drop_down_of_the_layers(result):
         ["open", True], ["eye", True, False], ["button", False],
         ["row", False, "Sky"], ["keys", False, None], ["arrow", True],
         ["esc", False, None]]
+
+
+def test_stacked_lamps_are_reached_by_clicking_again(result):
+    """From the highest down, around to the top, and the drag takes the one
+    that was reached."""
+    one, two, three = result["names"]
+    down = [[[two], f"{two} · 3 m · 1 of 3 here"],
+            [[three], f"{three} · 2 m · 2 of 3 here"],
+            [[one], f"{one} · 1 m · 3 of 3 here"]]
+    assert result["stacked"] == down + down[:2]
+    assert result["pulled out"] == [
+        [0.0, 0.5, 1.0], [0.0, 0.5, 3.0], [2.0, 0.5, 2.0]]
