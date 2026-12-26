@@ -54,6 +54,7 @@ def make_tab(qapp):
     FixtureItem.show_orientation_axes = axes
     for tab in tabs:
         tab.deleteLater()
+    ThemeManager().apply(qapp, "dark")      # the next test expects it
 
 
 def texts(tab):

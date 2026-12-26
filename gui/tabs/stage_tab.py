@@ -386,6 +386,7 @@ class StageTab(BaseTab):
         self.layer_lock_hint = MicroLabel(
             QCoreApplication.translate(
                 "StageTab", "Others: 25% · locked"), point_size=8, tracking_em=0.12)
+        self.layer_lock_hint.setContentsMargins(0, 0, 16, 0)
         self.layer_lock_hint.setVisible(False)
         strip_row.addWidget(self.layer_lock_hint)
 

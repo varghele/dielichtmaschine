@@ -53,6 +53,7 @@ def make_tab(qapp):
         tab.hide()
         tab.cleanup()
         tab.deleteLater()
+    ThemeManager().apply(qapp, "dark")      # the next test expects it
 
 
 @pytest.fixture
