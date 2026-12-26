@@ -139,12 +139,17 @@ class TestArrowKeys:
         plan.release(start)
         assert plan.place("PAR 1") == (-3.0, -2.0)
 
-    def test_without_a_selection_the_key_is_not_taken(self, plan):
+    def test_without_a_selection_the_key_moves_nothing(self, plan):
+        """Taken all the same: Qt would scroll the plan with it."""
         event = QKeyEvent(QEvent.Type.KeyPress, RIGHT_KEY,
                           Qt.KeyboardModifier.NoModifier)
-        assert not plan.view._arrange_key(event)
+        before = [(f.x, f.y) for f in plan.config.fixtures]
+        assert plan.view._arrange_key(event)
+        assert before == [(f.x, f.y) for f in plan.config.fixtures]
+        assert not plan.view.rig_undo.stack.canUndo()
         select(plan, "PAR 1")
         assert plan.view._arrange_key(event)
+        assert plan.place("PAR 1") == (-2.5, -2.0)
         for modifier in (CONTROL, Qt.KeyboardModifier.AltModifier):
             assert not plan.view._arrange_key(QKeyEvent(
                 QEvent.Type.KeyPress, RIGHT_KEY, modifier))

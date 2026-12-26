@@ -8,6 +8,7 @@ tests/visual/test_720p_layout.py."""
 
 import pytest
 from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtGui import QContextMenuEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
@@ -444,6 +445,45 @@ class TestSeveralAtOnce:
             right_click(hand, *place)
         assert ticked == [["Truss 1"], ["(none)"], ["Truss 1 (4 m)"],
                           ["None"]]
+
+    def test_a_tick_is_for_the_elements_too(self, hand, monkeypatch):
+        """The menu and the field of a lamp move the elements that are
+        selected with it."""
+        from PyQt6.QtWidgets import QMenu
+        ticked, combo = [], hand.tab.layer_combo
+        monkeypatch.setattr(QMenu, "exec", lambda menu, *_: ticked.append([
+            a.text() for sub in menu.actions() if sub.menu()
+            for a in sub.menu().actions() if a.isChecked()]))
+        lamp = next(f for f in hand.config.fixtures
+                    if (f.x, f.y) == (-3.0, -2.0))      # on no layer
+        hand.select(lamp.name)
+        assert combo.currentIndex() == combo.findData("")
+        for element, layers in (("Truss 1", []), ("riser", ["None"])):
+            hand.select(lamp.name, element)
+            right_click(hand, -3.0, -2.0)
+            assert ticked.pop() == layers
+            assert combo.currentIndex() == (
+                combo.findData("") if layers else -1)
+
+    @pytest.mark.parametrize("names,entry", [
+        (["Truss 1"], "Truss Height..."),
+        (["riser"], "Set Label..."),
+        (["Truss 1", "riser"], "Rotate +45°"),
+        (["Lamp", "Truss 1"], "Set Orientation...")])
+    @pytest.mark.parametrize("pointer", [(-3.0, -2.0), (4.0, -2.5)])
+    def test_the_menu_key_asks_for_the_selection(
+            self, hand, menus, names, entry, pointer):      # noqa: F811
+        """Wherever the pointer is: over a lamp, or over nothing."""
+        lamp = next(f.name for f in hand.config.fixtures
+                    if (f.x, f.y) == (-3.0, -2.0))
+        names = [lamp if name == "Lamp" else name for name in names]
+        hand.select(*names)
+        before = hand.names()
+        QApplication.sendEvent(hand.view.viewport(), QContextMenuEvent(
+            QContextMenuEvent.Reason.Keyboard, hand.at(*pointer)))
+        (entries,) = menus
+        assert entry in entries and "Number all fixtures" not in entries
+        assert hand.names() == before
 
 
 class TestDelete:

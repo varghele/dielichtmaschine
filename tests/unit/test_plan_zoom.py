@@ -99,6 +99,30 @@ def test_a_wheel_that_does_nothing_is_no_zoom(plan):    # noqa: F811
     assert scale(view) != before
 
 
+@pytest.mark.parametrize("zoomed", [False, True])
+def test_no_key_scrolls_the_plan(plan, zoomed):     # noqa: F811
+    """There is room all around the stage: Page Down five times and the
+    plan was 60 m away. Nothing is selected here."""
+    view = plan.view
+    view.scene.clearSelection()
+    if zoomed:
+        wheel(view, view.viewport().rect().center(), 5)
+    before, zoom = middle(view), scale(view)
+    for key in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up,
+                Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown,
+                Qt.Key.Key_Home, Qt.Key.Key_End):
+        for modifier in (Qt.KeyboardModifier.NoModifier,
+                         Qt.KeyboardModifier.ShiftModifier,
+                         Qt.KeyboardModifier.ControlModifier,
+                         Qt.KeyboardModifier.AltModifier):
+            for _ in range(3):
+                QTest.keyClick(view, key, modifier)
+            assert middle(view) == before, (key, modifier)
+    assert view._moved is zoomed
+    view.resize(700, 500)
+    assert (scale(view) == zoom) is zoomed
+
+
 def test_the_wheel_keeps_the_place_under_it(plan):      # noqa: F811
     """Also zoomed out, where the plan is smaller than the view."""
     view = plan.view

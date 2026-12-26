@@ -1897,14 +1897,15 @@ class StageView(QtWidgets.QGraphicsView):
         for the selection."""
         self.end_drag()     # the menu takes the mouse away
         if event.reason() == event.Reason.Keyboard:
-            item = next(iter(self.get_selected_fixtures()), None)
+            item = next(iter((*self.get_selected_fixtures(),
+                              *self.selected_elements())), None)
         else:
             item = self.thing_at(event.pos())
         if item is not None and not item.isSelected():
             self.scene.clearSelection()
             item.setSelected(True)
         if isinstance(item, StageElementItem):
-            super().contextMenuEvent(event)     # its own menu
+            item.open_menu(self, event.globalPos())
         elif not isinstance(item, SpotItem):
             self._show_context_menu(
                 event.globalPos(),
@@ -1946,7 +1947,9 @@ class StageView(QtWidgets.QGraphicsView):
         if selected_fixtures and self.config and self.config.stage_layers:
             layer_menu = menu.addMenu(QCoreApplication.translate(
                 "StageView", "Assign to Layer"))
-            present = {item.layer for item in selected_fixtures}
+            # assign_selected_to_layer takes the elements along.
+            present = {item.layer for item in selected_fixtures} | {
+                item.element.layer for item in self.selected_elements()}
             for layer in self.config.layers_by_height():
                 action = layer_menu.addAction(f"{layer.name} ({layer.z_height:g} m)")
                 strike_hidden(action, layer)
@@ -2207,9 +2210,7 @@ class StageView(QtWidgets.QGraphicsView):
         shift = modifiers == QtCore.Qt.KeyboardModifier.ShiftModifier
         arrow = self.ARROWS.get(event.key())
         if arrow and (shift or not modifiers):
-            if not self.scene.selectedItems():
-                return False
-            if not self.rig_undo.busy():
+            if self.scene.selectedItems() and not self.rig_undo.busy():
                 step = self.FINE_STEP_M if shift else self.grid_size_m
                 stage_arrange.nudge(self, arrow[0] * step, arrow[1] * step)
             return True
@@ -2270,11 +2271,13 @@ class StageView(QtWidgets.QGraphicsView):
                 self.viewport().setCursor(QtCore.Qt.CursorShape.OpenHandCursor)
             event.accept()
             return
+        # Page Up, Ctrl+arrow and others would scroll in Qt, with ROOM around
+        # the stage far beyond everything. Panning is Space and drag.
         bars = self.horizontalScrollBar(), self.verticalScrollBar()
         before = [bar.value() for bar in bars]
         super().keyPressEvent(event)
-        if before != [bar.value() for bar in bars]:     # Page Up and others
-            self._user_moved()
+        for bar, value in zip(bars, before):
+            bar.setValue(value)
 
     def keyReleaseEvent(self, event):
         if self._drag is not None and event.key() == QtCore.Qt.Key.Key_Alt:

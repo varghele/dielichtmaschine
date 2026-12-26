@@ -179,12 +179,8 @@ class TestDeletedItemsLeaveTheScene:
             dialog.width_field.setValue(1.0), dialog.DialogCode.Accepted)[1])
         before = item.boundingRect()
 
-        class Event:
-            screenPos = staticmethod(QPoint)
-            accept = ignore = staticmethod(lambda: None)
-
         found = self._found_after_removal(
-            view, item, lambda: item.contextMenuEvent(Event()),
+            view, item, lambda: item.open_menu(view, QPoint()),
             view.remove_stage_element)
         assert item.boundingRect() != before
         assert not found

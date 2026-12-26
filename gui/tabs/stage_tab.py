@@ -2926,9 +2926,13 @@ class StageTab(BaseTab):
 
     def _sync_layer_combo_to_selection(self):
         """Point the combo at the selection's layer; mixed selection or
-        no selection shows no entry."""
+        no selection shows no entry. It is for the elements that are
+        selected with the lamps, too."""
         selected = self._selected_fixture_items()
         layers = {item.shown("layer") for item in selected}
+        if selected:
+            layers |= {item.element.layer
+                       for item in self.stage_view.selected_elements()}
         self.layer_combo.blockSignals(True)
         if len(layers) == 1:
             index = self.layer_combo.findData(layers.pop())

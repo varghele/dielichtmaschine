@@ -848,17 +848,12 @@ class StageElementItem(_Draggable, QGraphicsItem):
         finally:
             dialog.deleteLater()
 
-    def contextMenuEvent(self, event):
+    def open_menu(self, view, global_pos) -> None:
         """The menu of this element. When others are selected with it, only
         what can be done with all of them at once."""
-        if self.out_of_reach:
-            event.ignore()
-            return
-        event.accept()
-        view = self.scene().views()[0]
         menu = QMenu()
         does = self._fill_menu(menu, view)
-        chosen = menu.exec(event.screenPos())
+        chosen = menu.exec(global_pos)
         if chosen in does:
             does[chosen]()
 

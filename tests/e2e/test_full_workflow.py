@@ -375,10 +375,8 @@ def _right_click(view, item):
 
 
 def _item_context_menu(view, item):
-    """Deliver a real QContextMenuEvent so QGraphicsView routes it to the
-    item under the cursor, which is how StageElementItem.contextMenuEvent
-    fires in the app. QGraphicsSceneContextMenuEvent cannot be built directly
-    in PyQt6, so we go in through the viewport as Windows does."""
+    """Deliver a real QContextMenuEvent through the viewport, as Windows does:
+    the plan opens the menu of the item under the cursor."""
     from PyQt6.QtGui import QContextMenuEvent
     from PyQt6.QtWidgets import QApplication
     pos = _viewport_pos(view, item)
