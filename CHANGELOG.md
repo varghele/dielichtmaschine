@@ -98,7 +98,19 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   many. On the plot a tower names its top. A tower of an older project
   reaches at least up to its highest lamp.
 - **Names on the printed plot keep off the trusses,** and where there is no
-  free place they have a white edge.
+  free place they have a white ground.
+- **The printed plot can be measured.** It has a usual scale (1:50, 1:75) that
+  is true on the paper, a centre line, numbers from there and from the front
+  edge, and STAGE RIGHT and STAGE LEFT as the performer sees them. Every truss
+  says how far it is from the front edge and from the centre line. The scale bar
+  is always at the foot of the legend.
+- **The plot shows what hangs and what stands.** Bars have their real length and
+  depth from the fixture file, an upright one is only its foot. A line shows
+  where the light goes, straight down or up has none. Lamps that stand have a
+  double edge. Lamps above each other are one symbol with a table from the top
+  down.
+- **Groups have letters on the plot,** at the lamp and in the legend, for prints
+  in black and white. A long legend goes into columns and stays on the page.
 - **The size of a truss is asked for in the right words:** length, arm length,
   diameter, or profile and height of a tower, each in one dialog. A circle
   stays round.

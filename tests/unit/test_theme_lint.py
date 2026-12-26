@@ -603,9 +603,6 @@ NUMERIC_ALLOWLIST = {
         "_METRIC_COLORS", "rgb(255, 100, 100)", "rgb(100, 255, 100)",
         "rgb(100, 100, 255)", "rgb(255, 200, 50)", "rgb(200, 100, 255)",
         "rgb(50, 220, 220)", "rgb(255, 150, 50)"),
-    # Group data-colour default when a fixture's group is missing.
-    "gui/stage_plot.py": _in("StagePlotRenderer._draw_fixtures",
-                             "rgb(160, 160, 160)"),
     # The pixel-bar icon's RGB pixel cue: light colours.
     "gui/widgets/fixture_icons.py": _in(
         "_draw_pixel_accents", "rgb(255, 100, 100)", "rgb(100, 255, 100)",

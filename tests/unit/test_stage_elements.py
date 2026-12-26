@@ -271,9 +271,10 @@ class TestStagePlot:
         import numpy as np
         a = qimage_to_array(QImage(hidden_path)).astype(int)
         b = qimage_to_array(QImage(empty_path)).astype(int)
-        # Below the title block, which names what is not shown.
-        below = round(21 * 100 / 25.4)
-        assert not (np.abs(a - b)[below:] > 20).any(), (
+        # Below the title block and beside the legend, which name what is
+        # not shown.
+        below, legend = (round(mm * 100 / 25.4) for mm in (21, 297 - 63))
+        assert not (np.abs(a - b)[below:, :legend] > 20).any(), (
             "hidden-layer element painted on the plot")
 
 

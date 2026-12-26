@@ -94,15 +94,10 @@ def on_the_plan(element, ppm=100.0):
 def on_the_plot(element, dpi=300, stage=(8.0, 6.0)):
     """The elements of a real page, at its own scale and without its other
     ink. The scale comes from the stage as printed."""
-    seen = {}
 
     class Page(StagePlotRenderer):
-        def _draw_stage(self, painter, ox, oy, width, depth, ppm, *rest):
-            seen.update(ppm=ppm, middle=(ox, oy))
-            super()._draw_stage(painter, ox, oy, width, depth, ppm, *rest)
-
-        def _draw_stage_elements(self, painter, *where):
-            seen["where"] = where
+        def _draw_stage_elements(self, painter):
+            pass
 
         def _draw_truss_text(self, *args):
             pass
@@ -112,8 +107,7 @@ def on_the_plot(element, dpi=300, stage=(8.0, 6.0)):
     size = int(297 * dpi / 25.4), int(210 * dpi / 25.4)
     page = Page(config, "rig")
     for draw in (lambda p: page._paint(p, *size, dpi / 25.4),
-                 lambda p: StagePlotRenderer._draw_stage_elements(
-                     page, p, *seen["where"])):
+                 lambda p: StagePlotRenderer._draw_stage_elements(page, p)):
         image = QImage(*size, QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.transparent)
         painter = QPainter(image)
@@ -122,7 +116,9 @@ def on_the_plot(element, dpi=300, stage=(8.0, 6.0)):
             draw(painter)
         finally:
             painter.end()
-    return Picture(image, element, seen["ppm"], seen["middle"])
+    middle = page.sheet.middle
+    return Picture(image, element, page.sheet.metre,
+                   (middle.x(), middle.y()))
 
 
 SURFACES = pytest.mark.parametrize("surface", [on_the_plan, on_the_plot])
@@ -209,7 +205,8 @@ class TestBays:
                  radius * sin(start + 2 * pi * n / 9000))
                 for n in range(9000)]
         assert picture.lines_on(ring) == 2 * count
-        assert picture.lines_on(straight_way((0, 0), (radius - 0.2, 0))) == 0
+        # The plot has a small cross in the middle.
+        assert picture.lines_on(straight_way((0.1, 0), (radius - 0.2, 0))) == 0
 
     def test_of_a_tower(self, qapp, surface):
         """A square with a cross."""

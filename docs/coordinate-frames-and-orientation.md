@@ -27,7 +27,9 @@ bug in this document.
 
 **Stage frame** (config space, what the user thinks in, metres):
 
-- `+X` stage right, centred on 0
+- `+X` stage right, centred on 0. That is the right of somebody in the
+  AUDIENCE. The printed plot names the sides as the performer sees them, so
+  there `-X` is STAGE RIGHT (`gui/plot_sheet.side_of`).
 - `+Y` upstage / away from the crowd. **The audience is at negative Y.**
 - `+Z` up
 - Right-handed.

@@ -32,20 +32,15 @@ MM = 4      # pixels
 
 
 class Paper(QPainter):
-    """Notes the texts and lines of the page, with their place on it."""
+    """Notes the texts of the page, with their place on it."""
 
     def __init__(self, image):
         super().__init__(image)
-        self.texts, self.lines = {}, []
+        self.texts = {}
 
     def drawText(self, rect, flags, text):
         self.texts[text] = self.transform().mapRect(QRectF(rect))
         super().drawText(rect, flags, text)
-
-    def drawLine(self, *line):
-        if len(line) == 1:      # a tick; the grid is drawn in numbers
-            self.lines.append(line[0])
-        super().drawLine(*line)
 
 
 def page(config, paper="A4", **options):
@@ -53,19 +48,23 @@ def page(config, paper="A4", **options):
     image = QImage(int(width), int(height), QImage.Format.Format_ARGB32)
     painter = Paper(image)
     renderer = StagePlotRenderer(config, "rig", **options)
-    find = renderer._metal
-
-    def metal(*place):      # the outlines of the trusses on the page
-        found = find(*place)
-        painter.metal = [path for _, path in found]
-        return found
-    renderer._metal = metal
     try:
         renderer._paint(painter, width, height, MM)
     finally:
         painter.end()   # an open one takes the process down
     painter.sheet = QRectF(0, 0, width, height)
+    painter.plot = renderer
+    painter.metal = [shape.path for shape in renderer.shapes.of("metal")]
+    painter.lines = [tick for symbol in renderer.symbols
+                     for tick in symbol.ticks]
     return painter
+
+
+def lamp_at(sheet, name):
+    """The middle of a lamp on the page."""
+    return next(symbol.turn.map(QPointF(0, 0)) for symbol in
+                sheet.plot.symbols for lamp in symbol.stack.lamps
+                if lamp.fixture.name == name)
 
 
 def lamp(name, x, y, z=0.5, kind="PAR", **more):
@@ -110,7 +109,11 @@ class TestDirections:
     def test_the_plot_points_where_the_3d_view_does(
             self, qapp, kind, mounting, turn):
         fixture = posed(kind, mounting, turn)
-        tick, = page(Configuration(fixtures=[fixture])).lines
+        lines = page(Configuration(fixtures=[fixture])).lines
+        if mounting in ("hanging", "standing"):
+            assert not lines    # straight down or up (finding 41)
+            return
+        tick, = lines
         assert (tick.dx() / tick.length(), tick.dy() / tick.length()) == \
             pytest.approx(front_in_3d(fixture), abs=0.01)
 
@@ -227,9 +230,12 @@ class TestHeights:
     def test_every_height_is_on_the_paper(self, rig):
         """At the lamp, unless the legend gives it for its layer."""
         texts = page(rig).texts
-        lines = [t for t in texts if t.startswith("U1.1")]
-        assert sorted(lines) == ["U1.1  H 2.25 m", "U1.1  H 4.5 m",
-                                 "U1.1  L1", "U1.1  L1  H 4.5 m"]
+        assert "U1.1" in texts
+        plot = page(rig).plot
+        lines = [[cell.text for cell in caption.lines[1]]
+                 for caption, _box in plot.captions]
+        assert sorted(lines) == [["U1.1", "H 2.25 m"], ["U1.1", "H 4.5 m"],
+                                 ["U1.1", "L1"], ["U1.1", "L1", "H 4.5 m"]]
         assert "L1 = Front (2.6 m, 2)" in texts
         assert "H = height above the stage floor" in texts
 
@@ -248,7 +254,7 @@ class TestHeights:
         fixture.z_uses_group_default = True
         rig.groups = {"G": FixtureGroup("G", rig.fixtures,
                                         default_z_height=3.75)}
-        assert "U1.1  H 3.75 m" in page(rig).texts
+        assert "H 3.75 m" in page(rig).texts
 
     @pytest.mark.parametrize("rotation", (0, 45, 90, 135, -45, 180))
     def test_a_truss_has_its_height_beside_it(self, rig, rotation):
@@ -257,12 +263,11 @@ class TestHeights:
         truss.rotation = rotation
         rig.stage_height = 10.0
         paper = page(rig)
-        text = paper.texts["Mid · H 4.5 m"]
+        text = paper.texts["Mid · H 4.5 m · D 6 m"]
         assert paper.sheet.contains(text)
         assert not text.adjusted(4, 4, -4, -4).intersects(paper.texts["Hung"])
-        # The lamp hangs in the middle of the truss, its tick points up.
-        middle = paper.lines[3].p1() + QPointF(0, 2.75 * MM)
-        metre = (paper.lines[1].x1() - paper.lines[0].x1()) / 2
+        # The lamp hangs in the middle of the truss.
+        middle, metre = lamp_at(paper, "Hung"), paper.plot.sheet.metre
         way = text.center() - middle
         angle = math.radians(rotation)
         beside = abs(way.y() * math.cos(angle) - way.x() * math.sin(angle))
@@ -278,8 +283,7 @@ class TestHeights:
                 StageElement("truss-straight", 0, 1.45, width=8.0, depth=0.3,
                              z_height=5.0)])
         sheet = page(config)
-        a, b = (line.y1() + 2.75 * MM for line in sheet.lines)
-        metre = (a - b) / 2
+        a, metre = lamp_at(sheet, "A").y(), sheet.plot.sheet.metre
         text = sheet.texts["H 4 m"]
         assert (text.top() > a - 1.3 * metre
                 or text.bottom() < a - 1.6 * metre)
@@ -292,12 +296,15 @@ class TestHeights:
             z_height=4.0)])
         sheet = page(config)
         path, = sheet.metal
-        middle = sheet.texts["H 4 m"].center()
+        middles = [box.center() for text, box in sheet.texts.items()
+                   if text == "H 4 m" or text.startswith("D ")
+                   and "=" not in text]
+        assert len(middles) == 2
 
         def near(mm):
-            box = QRectF(middle, middle).adjusted(
-                *[side * mm * MM for side in (-1, -1, 1, 1)])
-            return path.intersects(box)
+            return any(path.intersects(QRectF(middle, middle).adjusted(
+                *[side * mm * MM for side in (-1, -1, 1, 1)]))
+                for middle in middles)
         assert near(3.5) and not near(0.5)
 
     def test_the_legend_explains_the_top_of_a_tower(self, qapp):
@@ -326,19 +333,27 @@ class TestHeights:
         for n in range(len(places)):
             assert not sheet.metal[0].intersects(sheet.texts[f"PAR {n}"])
 
-    def test_a_name_that_must_stand_on_metal_has_a_white_edge(
-            self, qapp, monkeypatch):
+    def test_a_name_that_must_stand_on_metal_has_a_white_ground(self, qapp):
         """Trusses side by side leave no free place."""
         config = Configuration(
             fixtures=[lamp("PAR", 0, 0, 4.0)],
             stage_elements=[StageElement("truss-straight", 0, n * 0.3,
                                          width=8.0, depth=0.3)
                             for n in range(-8, 9)])
-        seen = []
-        monkeypatch.setattr(Paper, "strokePath", lambda _, path, pen:
-                            seen.append(pen.color().name()), raising=False)
-        page(config)
-        assert "#ffffff" in seen
+        width, height = (int(mm * MM) for mm in PAPER_PRESETS["A4"][:2])
+        image = QImage(width, height, QImage.Format.Format_ARGB32)
+        painter = QPainter(image)
+        plot = StagePlotRenderer(config, "rig")
+        try:
+            plot._paint(painter, width, height, MM)
+        finally:
+            painter.end()
+        (_caption, box), = plot.captions
+        assert plot.shapes.under(box, ("metal",))
+        # A column of pixels beside the letters: the trusses would cross it.
+        x = int(box.left()) + 1
+        assert {image.pixelColor(x, y).name() for y in range(
+            int(box.top()) + 1, int(box.bottom()) - 1)} == {"#ffffff"}
 
     def test_without_heights_no_explanation(self, qapp):
         config = Configuration(
@@ -358,10 +373,9 @@ class TestNothingIsLost:
             lamp("In", 0, 0), lamp("Out", x, y),
             lamp("Bar", x, y + 1, kind="BAR")])
         sheet = page(config, paper)
-        for tick in sheet.lines:
-            assert sheet.sheet.contains(tick.p1())
-            assert sheet.sheet.contains(tick.p2())
-        assert len(sheet.lines) == 3
+        for symbol in sheet.plot.symbols:
+            assert sheet.sheet.contains(symbol.box())
+        assert len(sheet.plot.symbols) == 3
         for text in ("In", "Out", "Bar", "▼  AUDIENCE  ▼"):
             assert sheet.sheet.contains(sheet.texts[text]), text
 
@@ -388,8 +402,8 @@ class TestNothingIsLost:
         for config in (one, row):
             sheet = page(config)
             marker = sheet.texts["▼  AUDIENCE  ▼"]
-            for tick in sheet.lines:
-                assert not marker.contains(tick.p1())
+            for symbol in sheet.plot.symbols:
+                assert not marker.intersects(symbol.box())
 
     @pytest.mark.parametrize("paper", PAPER_PRESETS)
     @pytest.mark.parametrize("desk", (-7, -12))
@@ -403,8 +417,9 @@ class TestNothingIsLost:
                 StageElement("foh", 0, desk, width=2.0, depth=1.0)])
         sheet = page(config, paper)
         marker = sheet.texts["▼  AUDIENCE  ▼"]
-        hung, middle = (line.y1() + 2.75 * MM for line in sheet.lines)
-        metre = (hung - middle) / 3.7
+        hung, middle = (lamp_at(sheet, name).y()
+                        for name in ("Truss", "Middle"))
+        metre = sheet.plot.sheet.metre
         assert (marker.top() > hung + 0.15 * metre
                 or marker.bottom() < hung - 0.15 * metre)
         assert marker.bottom() < middle + (-desk - 0.5) * metre
@@ -443,9 +458,11 @@ class TestHiddenLayers:
 
     def test_left_out_and_named(self, rig):
         sheet = page(rig)
-        assert len(sheet.lines) == 1
+        assert len(sheet.plot.symbols) == 1
         assert "Back" in sheet.texts and "F0" not in sheet.texts
-        assert not any(t.startswith("Front Truss") for t in sheet.texts)
+        assert not any(t.startswith("Front Truss ·") for t in sheet.texts)
+        # In the legend too, with the count (finding 52).
+        assert {"Not shown", "Front Truss (3 lamps)"} <= set(sheet.texts)
         assert "Not shown: Front Truss (3 lamps)" in sheet.texts
 
     def test_the_counts_are_those_of_the_page(self, rig):
@@ -457,8 +474,8 @@ class TestHiddenLayers:
 
     def test_included_on_request(self, rig):
         sheet = page(rig, include_hidden=True)
-        assert len(sheet.lines) == 4
-        assert "Front Truss · H 4 m" in sheet.texts
+        assert len(sheet.plot.symbols) == 4
+        assert "Front Truss · H 4 m · D 1 m" in sheet.texts
         assert "Front (3)" in sheet.texts
         assert "L3 = Front Truss (4 m, 3)" in sheet.texts
         assert any("4 fixtures" in t and " of " not in t for t in sheet.texts)

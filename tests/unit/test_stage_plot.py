@@ -1,6 +1,6 @@
 """Stage plot export (gui/stage_plot.py).
 
-Covers the pure layout helpers (label collision avoidance, meter-label
+Covers the pure layout helpers (free places for texts, meter-label
 stepping) and end-to-end headless rendering: PNG output has real ink on
 it, PDF output is a valid PDF, both work from a rig with groups, layers,
 a bar fixture, and spots — and from an empty config without crashing.
@@ -16,51 +16,60 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QRectF
+from PyQt6.QtCore import QPointF, QRectF
+from PyQt6.QtGui import QPolygonF
 
 from config.models import (
     Configuration, Fixture, FixtureGroup, FixtureMode, Spot, StageLayer, Universe,
 )
-from gui.stage_plot import (
-    PAPER_PRESETS,
-    StagePlotRenderer,
-    choose_label_rect,
-    nice_label_step,
-)
+from gui.plot_sheet import Shapes, around, best_place
+from gui.stage_plot import PAPER_PRESETS, StagePlotRenderer, nice_label_step
+
+from tests.unit.test_plot_truth import lamp_at, page as plot_page
 
 
-class TestChooseLabelRect:
+class TestBestPlace:
+    """A text looks for the first free place around its lamp."""
 
     ANCHOR = QRectF(100, 100, 20, 20)
+    PAGE = QRectF(0, 0, 400, 400)
 
-    def test_prefers_below_when_free(self):
-        rect = choose_label_rect(self.ANCHOR, 30, 10, occupied=[])
-        assert rect.top() > self.ANCHOR.bottom()
+    def place(self, *taken, kind="text", page=PAGE):
+        shapes = Shapes(50)
+        for box in taken:
+            shapes.add(kind, box)
+        return best_place(shapes, around(self.ANCHOR, 30, 10, 2), page)
+
+    def test_below_when_free(self):
+        rect, cost = self.place()
+        assert not cost and rect.top() > self.ANCHOR.bottom()
         assert rect.center().x() == pytest.approx(self.ANCHOR.center().x())
 
-    def test_falls_back_to_above_when_below_is_taken(self):
-        below = QRectF(80, 122, 60, 20)
-        rect = choose_label_rect(self.ANCHOR, 30, 10, occupied=[below])
-        assert rect.bottom() < self.ANCHOR.top()
+    def test_above_when_below_is_taken(self):
+        rect, cost = self.place(QRectF(80, 122, 60, 20))
+        assert not cost and rect.bottom() < self.ANCHOR.top()
 
-    def test_returns_below_when_everything_collides(self):
-        everything = [QRectF(0, 0, 400, 400)]
-        rect = choose_label_rect(self.ANCHOR, 30, 10, occupied=everything)
-        assert rect.top() > self.ANCHOR.bottom()  # overlap beats missing
+    def test_on_what_matters_least(self):
+        """A text over a truss rather than over another text."""
+        shapes = Shapes(50)
+        shapes.add("text", self.PAGE)
+        shapes.add("metal", QRectF(0, 0, 400, 90))
+        rect, cost = best_place(
+            shapes, around(self.ANCHOR, 30, 10, 2), self.PAGE)
+        assert cost and rect.top() > self.ANCHOR.bottom()
 
-    def test_placed_labels_do_not_overlap_each_other(self):
-        occupied = [self.ANCHOR]
-        rects = []
-        for _ in range(6):
-            rect = choose_label_rect(self.ANCHOR, 30, 10, occupied)
-            # Only the final fallback may overlap; before that, each new
-            # label must clear everything placed so far.
-            if not any(rect.intersects(o) for o in occupied):
-                rects.append(rect)
-            occupied.append(rect)
-        for i, a in enumerate(rects):
-            for b in rects[i + 1:]:
-                assert not a.intersects(b)
+    def test_not_off_the_page(self):
+        rect, cost = self.place(page=QRectF(0, 0, 400, 125))
+        assert not cost and rect.bottom() < self.ANCHOR.top()
+
+    def test_what_is_turned_is_no_box(self):
+        """The corner of the box around a turned truss is free."""
+        shapes = Shapes(50)
+        shapes.add("metal", QPolygonF([QPointF(0, 0), QPointF(10, 0),
+                                       QPointF(200, 190), QPointF(190, 190)]))
+        assert not shapes.under(QRectF(150, 10, 20, 20))
+        assert shapes.under(QRectF(90, 90, 20, 20))
+        assert not shapes.under(QRectF(90, 90, 20, 20), kinds=("text",))
 
 
 class TestNiceLabelStep:
@@ -162,51 +171,6 @@ class TestAudienceAtBottom:
     a front fixture plots to a LARGER page-Y than a back fixture, and the
     AUDIENCE marker lands in the lower band."""
 
-    def _render_calls(self, config):
-        """Render through a QPainter spy, capturing the y of every drawn
-        fixture symbol (via translate) and the AUDIENCE text position."""
-        from gui.stage_plot import StagePlotRenderer
-
-        translate_ys = []
-        audience_rects = []
-
-        renderer = StagePlotRenderer(config, title="probe")
-
-        # Wrap _draw_fixtures to record each fixture's page-Y. The renderer
-        # translates the painter to (x, y) before painting each symbol.
-        orig_draw_fixtures = renderer._draw_fixtures
-
-        def spy_fixtures(painter, ox, oy, ppm, mm, black):
-            for f in config.fixtures:
-                translate_ys.append(("fix", f.name, oy - f.y * ppm))
-            return orig_draw_fixtures(painter, ox, oy, ppm, mm, black)
-
-        renderer._draw_fixtures = spy_fixtures  # type: ignore[assignment]
-
-        orig_draw_stage = renderer._draw_stage
-
-        def spy_stage(painter, ox, oy, stage_w, stage_d, ppm, mm, black, gray):
-            hd = stage_d / 2 * ppm
-            audience_rects.append(("stage_bottom", oy + hd))
-            audience_rects.append(("stage_top", oy - hd))
-            audience_rects.append(("stage_center", oy))
-            return orig_draw_stage(painter, ox, oy, stage_w, stage_d, ppm, mm,
-                                   black, gray)
-
-        renderer._draw_stage = spy_stage  # type: ignore[assignment]
-
-        import tempfile
-        import os as _os
-        fd, path = tempfile.mkstemp(suffix=".png")
-        _os.close(fd)
-        try:
-            renderer.render(path, paper="A4", dpi=100)
-        finally:
-            if _os.path.exists(path):
-                _os.remove(path)
-        return dict(((n, y) for _, n, y in translate_ys)), dict(
-            ((n, y) for n, y in audience_rects))
-
     def test_front_fixture_below_back_fixture(self, qapp):
         fixtures = [
             Fixture(universe=1, address=1, manufacturer="M", model="X",
@@ -223,11 +187,11 @@ class TestAudienceAtBottom:
             universes={1: Universe(id=1, name="U1", output={})},
             stage_width=10.0, stage_height=6.0,
         )
-        fys, stage = self._render_calls(config)
+        page = plot_page(config)
+        front, back = (lamp_at(page, n).y() for n in ("FRONT", "BACK"))
+        stage = page.plot._stage_rect()
         # Front (negative y) is lower on the page => larger page-Y.
-        assert fys["FRONT"] > fys["BACK"]
-        # Both inside the stage rectangle.
-        assert stage["stage_top"] < fys["BACK"] < fys["FRONT"] < stage["stage_bottom"]
+        assert stage.top() < back < front < stage.bottom()
 
     def test_audience_marker_below_stage(self):
         """The AUDIENCE marker rect sits below the stage's bottom edge,
