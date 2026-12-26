@@ -101,9 +101,8 @@ def set_place(view, lamps, axis: str, metres: float) -> None:
 
     A single lamp that hangs on a turned truss, a corner or a ring goes to
     the nearest point of the truss with that number, if there is one.
-    Several would all go to the
-    same point, so the rule of a drag is for them. Says so when a truss
-    holds all of them where they are."""
+    Several would all go to the same point, so the rule of a drag is for
+    them. Says so when a truss holds all of them where they are."""
     x_px, y_px = view.meters_to_pixels(metres, metres)
     places = {lamp: QPointF(x_px, lamp.y()) if axis == "x"
               else QPointF(lamp.x(), y_px) for lamp in lamps}

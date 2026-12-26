@@ -286,11 +286,10 @@ class TrussShape:
         give way: it did not fit any more.
 
         On a straight truss it stays where it is, on a corner as far from
-        the joint, on a ring at the same part of the way around it, also as
-        far beside the line as before. What
-        does not fit goes to the end or to the edge. A thing beside the
-        metal (projects from before v1.6) stays while the box of the truss
-        still covers it."""
+        the joint, on a ring at the same part of the way around it and as
+        far beside the line as before. What does not fit goes to the end or
+        to the edge. A thing beside the metal (projects from before v1.6)
+        stays while the box of the truss still covers it."""
         box = [(now / 2 + 2e-4 if now < old else float("inf")) for old, now in
                ((self.width, after.width), (self.depth, after.depth))]
         on_metal = self.off(x, y) <= self.profile / 2 + 0.01

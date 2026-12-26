@@ -113,9 +113,9 @@ def docking_at(view, lamp, place, pass_trusses=False, but=(),
     trusses do not count. ``alone``: see ``trusses_at``.
 
     A lamp that is caught takes the layer and the height of the truss (see
-    ``hang_on``) and goes to the nearest place of its metal. A lamp that comes off gives back
-    the layer of its truss, if it still has that one; place and height
-    stay."""
+    ``hang_on``) and goes to the nearest place of its metal. A lamp that
+    comes off gives back the layer of its truss, if it still has that one;
+    place and height stay."""
     held_by = lamp.docked_to
     trusses = [] if pass_trusses else [
         item for item in trusses_at(view, place, alone) if item not in but]
@@ -152,8 +152,8 @@ def dockings_at(view, places: dict, pass_trusses=False, but=(),
 
     A row does not end half on a truss and half on a tower it lies on: when
     the truss catches one of them, it also catches those that are at hand
-    for it, but nearer to a tower. A lamp that hangs on that tower
-    stays there."""
+    for it, but nearer to a tower. A lamp that hangs on that tower stays
+    there."""
     if alone is None:
         alone = len(places) == 1
     dockings = {lamp: docking_at(view, lamp, place, pass_trusses, but, alone)

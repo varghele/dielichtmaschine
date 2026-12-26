@@ -170,8 +170,8 @@ def _ink(image: QImage) -> QRectF:
 def draw(painter, element, ppm: float, colour, line: float, smallest: float,
          missing=None) -> None:
     """Draw an element. A truss and a backdrop get lines of ``colour``,
-    ``line`` pixels wide, a truss no bay narrower than ``smallest`` pixels. ``missing`` is the
-    pen for an element without a picture."""
+    ``line`` pixels wide, a truss no bay narrower than ``smallest`` pixels.
+    ``missing`` is the pen for an element without a picture."""
     painter.setBrush(Qt.BrushStyle.NoBrush)
     if element.kind == "backdrop":
         body = _box(element.width, element.depth, ppm)
