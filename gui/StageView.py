@@ -145,6 +145,12 @@ class StageView(QtWidgets.QGraphicsView):
         self._space_held = False
         self._panning = False
         self._pan_anchor = None  # last mouse position during a pan drag
+        # The user zoomed or panned since the last fit, and what is in the
+        # middle of the view since then. Before that a new size of the view
+        # fits again.
+        self._moved, self._middle = False, QtCore.QPointF()
+        # What the last fit took in, and the size of the view then.
+        self._fitted = QtCore.QRectF(), QtCore.QSize()
 
         # Scrollbars stay off — large stages would otherwise show bars
         # even when fitted, and AsNeeded was unreliable under some
@@ -1275,26 +1281,62 @@ class StageView(QtWidgets.QGraphicsView):
 
         # Update scene rect with padding
         self.scene.setSceneRect(0, 0, total_width, total_depth)
+        # Qt lets nobody look beyond this. With room all around the middle
+        # can be anywhere, also beside the stage.
+        self.setSceneRect(self.scene.sceneRect().adjusted(
+            -self.ROOM, -self.ROOM, self.ROOM, self.ROOM))
 
         # Re-fit so a dimension change always lands on a clean baseline.
-        # User-applied zoom resets when the stage is resized — same
-        # behaviour as the historical ``fitInView`` call.
         self.fit_to_stage()
 
+    #: How far beyond the stage the view can be moved, in scene pixels.
+    ROOM = 1e5
+
+    def everything(self) -> QtCore.QRectF:
+        """The stage with its numbers, and what stands beside it, with room
+        for the labels there. What a hidden layer hides does not count."""
+        stage, room = self.scene.sceneRect(), self.padding
+        all_of_it = QtCore.QRectF(stage)
+        for item in (*self.fixtures.values(), *self.spots.values(),
+                     *self.stage_element_items):
+            if item.isVisible():
+                box = item.shape().boundingRect().translated(item.pos())
+                if not stage.contains(box):
+                    all_of_it |= box.adjusted(-room, -room / 2, room, room)
+        return all_of_it
+
     def fit_to_stage(self):
-        """Reset zoom + pan so the full stage fits in the viewport.
+        """Reset zoom + pan so that the stage and everything placed beside
+        it fits in the viewport.
 
         Public so the Stage tab's ``Fit View`` button and ``F`` shortcut
         can call it directly. Also used by ``updateStage`` whenever the
         scene rect changes.
         """
+        everything = self.everything()
+        self._fitted = everything, self.contentsRect().size()
+        self._moved = False
         self.resetTransform()
         self._zoom = 1.0
-        self.fitInView(
-            self.scene.sceneRect(),
-            QtCore.Qt.AspectRatioMode.KeepAspectRatio,
-        )
+        self.fitInView(everything,
+                       QtCore.Qt.AspectRatioMode.KeepAspectRatio)
+        # On whole pixels as Qt centres a scene in a larger view: another
+        # pixel would blur the thin lines in another way.
+        size, now = self._fitted[1], self.viewportTransform()
+        shown = self.transform().mapRect(everything).center()
+        self._scroll_by(now.dx() - int(size.width() // 2 - shown.x()),
+                        now.dy() - int(size.height() // 2 - shown.y()))
         self.viewport().update()
+
+    def _scroll_by(self, right: float, down: float) -> None:
+        for bar, way in ((self.horizontalScrollBar(), right),
+                         (self.verticalScrollBar(), down)):
+            bar.setValue(bar.value() + round(way))
+
+    def _user_moved(self) -> None:
+        """The user chose what the view shows: it stays that way."""
+        self._moved = True
+        self._middle = self.mapToScene(self.viewport().rect().center())
 
     def updateGrid(self, visible=None, size_m=None):
         """Update grid properties"""
@@ -1386,12 +1428,14 @@ class StageView(QtWidgets.QGraphicsView):
             QCoreApplication.translate("StageView", "A U D I E N C E"))
 
     def audience_rect(self) -> QtCore.QRect:
-        """Where that word is in the view while the whole stage is fitted
-        into it. Also right while the view gets another size, before it is
+        """Where that word is in the view while everything is fitted into
+        it. Also right while the view gets another size, before it is
         fitted anew."""
         font, *word = self._audience()
         rect = QtGui.QFontMetricsF(font, self.viewport()).boundingRect(*word)
-        scene, room = self.scene.sceneRect(), self.contentsRect()
+        room, (scene, size) = self.contentsRect(), self._fitted
+        if size != room.size():
+            scene = self.everything()
         # fitInView leaves 2 pixels on each side.
         scale = max(0.0, min((room.width() - 4) / scene.width(),
                              (room.height() - 4) / scene.height()))
@@ -1500,9 +1544,13 @@ class StageView(QtWidgets.QGraphicsView):
             y_m -= label_interval_m
 
     def resizeEvent(self, event):
-        """Handle window resize"""
+        """The window or a splitter gave the view another size. What the
+        user has zoomed or moved to stays, with the same middle."""
         super().resizeEvent(event)
-        self.updateStage()
+        if self._moved:
+            self.centerOn(self._middle)
+        else:
+            self.fit_to_stage()
 
     def changeEvent(self, event):
         """Repaint when the active QSS theme changes.
@@ -1631,6 +1679,7 @@ class StageView(QtWidgets.QGraphicsView):
                 )
                 self.translate(delta.x() / scale, delta.y() / scale)
                 self.setTransformationAnchor(prev_anchor)
+                self._user_moved()
             event.accept()
             return
         if self._is_rubber_band_selecting and self._rubber_band is not None:
@@ -1832,8 +1881,7 @@ class StageView(QtWidgets.QGraphicsView):
             event.accept()
             return
 
-        # Zoom around cursor. AnchorUnderMouse (set in __init__) keeps
-        # the point under the pointer fixed in screen space.
+        # Zoom around cursor: what is under the pointer stays there.
         delta = event.angleDelta().y()
         if delta == 0:
             return
@@ -1845,8 +1893,17 @@ class StageView(QtWidgets.QGraphicsView):
         # away from the recorded zoom level.
         applied = new_zoom / self._zoom
         if applied != 1.0:
+            point = event.position().toPoint()
+            place = self.mapToScene(point)
+            anchor = self.transformationAnchor()
+            self.setTransformationAnchor(
+                QtWidgets.QGraphicsView.ViewportAnchor.NoAnchor)
             self.scale(applied, applied)
+            self.setTransformationAnchor(anchor)
+            off = self.mapFromScene(place) - point
+            self._scroll_by(off.x(), off.y())
             self._zoom = new_zoom
+            self._user_moved()
         event.accept()
 
     # ── Undo ──────────────────────────────────────────────────────────
@@ -2011,7 +2068,11 @@ class StageView(QtWidgets.QGraphicsView):
                 self.viewport().setCursor(QtCore.Qt.CursorShape.OpenHandCursor)
             event.accept()
             return
+        bars = self.horizontalScrollBar(), self.verticalScrollBar()
+        before = [bar.value() for bar in bars]
         super().keyPressEvent(event)
+        if before != [bar.value() for bar in bars]:     # Page Up and others
+            self._user_moved()
 
     def keyReleaseEvent(self, event):
         if self._drag is not None and event.key() == QtCore.Qt.Key.Key_Alt:

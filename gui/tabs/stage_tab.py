@@ -848,7 +848,7 @@ class StageTab(BaseTab):
         self.fit_view_btn.setToolTip(
             QCoreApplication.translate(
                 "StageTab",
-                "Reset zoom and pan to fit the whole stage.\n"
+                "Show the whole stage and what stands beside it.\n"
                 "\nStage controls:\n  - Mouse wheel: zoom (around cursor)\n"
                 "  - Space + left-drag: pan\n  - F: fit view\n"
                 "  - Arrow keys: move the selection by one grid step\n"
@@ -1700,8 +1700,9 @@ class StageTab(BaseTab):
                 size = (float(self.config.stage_width),
                         float(self.config.stage_height))
                 # It also resets the zoom, which an undo must not.
-                if new_project or size != (self.stage_view.stage_width_m,
-                                           self.stage_view.stage_depth_m):
+                fit = new_project or size != (self.stage_view.stage_width_m,
+                                              self.stage_view.stage_depth_m)
+                if fit:
                     self.stage_view.updateStage(*size)
                 if hasattr(self.config, 'grid_size'):
                     self.stage_view.updateGrid(size_m=float(self.config.grid_size))
@@ -1711,6 +1712,8 @@ class StageTab(BaseTab):
                 # the real dimensions - otherwise a 12 m stage draws (and,
                 # on the next save, stores) its fixtures at 10 m spacing.
                 self.stage_view.update_from_config()
+                if fit:     # with what stands beside the stage
+                    self.stage_view.fit_to_stage()
 
             self._refresh_layer_list()
             self._refresh_group_rows()
@@ -1741,6 +1744,7 @@ class StageTab(BaseTab):
         self.stage_view.updateStage(float(self.config.stage_width),
                                     float(self.config.stage_height))
         self.stage_view.update_from_config()
+        self.stage_view.fit_to_stage()
 
         # Notify TCP server if running (for live visualizer updates)
         self._notify_tcp_update()
