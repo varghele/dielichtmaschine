@@ -61,7 +61,8 @@ def test_a_new_size_fits_again(plan):       # noqa: F811
     view, seen = plan.view, set()
     for size in SIZES:
         view.resize(*size)
-        assert near(middle(view), view.scene.sceneRect().center())
+        assert near(middle(view), view.scene.sceneRect().center(),
+                    1.5 / scale(view))
         seen.add(round(scale(view), 3))
     assert len(seen) == len(SIZES)
 
@@ -84,7 +85,8 @@ def test_a_new_size_leaves_what_the_user_chose(plan, how):      # noqa: F811
         assert scale(view) == zoom
         assert near(middle(view), seen, 1.5 / zoom)
     view.fit_to_stage()
-    assert near(middle(view), view.scene.sceneRect().center())
+    assert near(middle(view), view.scene.sceneRect().center(),
+                1.5 / scale(view))
     view.resize(900, 600)       # and from now on it fits again
     fitted = scale(view)
     view.fit_to_stage()
@@ -127,10 +129,11 @@ def test_the_wheel_keeps_the_place_under_it(plan):      # noqa: F811
     """Also zoomed out, where the plan is smaller than the view."""
     view = plan.view
     point = view.viewport().rect().bottomRight() - QPoint(150, 130)
-    for notches in (-6, 9, -2):
+    for notch in [-1] * 6 + [1] * 9 + [-1] * 2:
         place = view.mapToScene(point)
-        wheel(view, point, notches)
-        assert near(view.mapToScene(point), place, 3 / scale(view))
+        wheel(view, point, notch)
+        # The view moves by whole pixels.
+        assert near(view.mapToScene(point), place, 1.5 / scale(view))
 
 
 def test_fit_takes_in_what_stands_beside_the_stage(plan):       # noqa: F811
@@ -211,7 +214,8 @@ class TestTheTab:
         tab.stage_width.editingFinished.emit()
         assert view.stage_width_m == 20.0
         assert shows(view, tab.config.fixtures[0])
-        assert near(middle(view), view.everything().center(), 3)
+        assert near(middle(view), view.everything().center(),
+                    1.5 / scale(view))
 
     def test_the_word_at_the_front_edge_is_found(self, tab, qapp):
         """The legend keeps clear of it, also when more is fitted."""

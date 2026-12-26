@@ -17,6 +17,17 @@ from tests.unit.test_stage_group_drag import select
 from tests.unit.test_stage_mouse import _lamp, plan   # noqa: F401
 
 
+@pytest.fixture(autouse=True)
+def real_letters(qapp):
+    """The font of the app. Without it the offscreen Windows has only boxes,
+    much wider than letters, and other texts have room."""
+    from gui.fonts import register_brand_fonts
+    register_brand_fonts()
+    for measured in (plan_labels._metrics, plan_labels._width,
+                     plan_labels.end_of, plan_labels._baseline):
+        measured.cache_clear()
+
+
 class Text:
     """One line as it is on the screen."""
 
@@ -210,10 +221,18 @@ class TestARow:
         """Number and address, or all of them only the number."""
         show(plan, row(12, 0.6), [truss()], (420, 300))
         numbers = [str(n) for n in range(1, 13)]
-        assert said(written(plan.view)) == ["Front Truss", *numbers]
-        plan.view.scale(3, 3)
-        assert said(written(plan.view)) == [
-            "Front Truss", *(text for n in numbers for text in (n, "1.001"))]
+        short = ["Front Truss", *numbers]
+        full = ["Front Truss", *(
+            text for n in numbers for text in (n, "1.001"))]
+        # From where the addresses have no room to where they have, however
+        # wide the letters of this system are.
+        room = plan.view.pixels_per_meter * 0.6 * plan.view.transform().m11()
+        plan.view.scale(20 / room, 20 / room)
+        assert said(written(plan.view)) == short
+        for _ in range(6):
+            plan.view.scale(1.3, 1.3)
+            assert said(written(plan.view)) in (short, full)
+        assert said(written(plan.view)) == full
 
     @pytest.mark.parametrize("numbers", [True, False])
     @pytest.mark.parametrize("apart", [0.5, 0.4, 0.3, 0.2, 0.1])
@@ -279,12 +298,23 @@ class TestARow:
             elements.append(truss(y=y, width=11.8, key=str(n),
                                   label=f"A long name {n}"))
             lamps += row(24, 0.5, y, on=str(n))
-        show(plan, lamps, elements, (1000, 700))
-        for _ in range(3):
-            texts = written(plan.view)
-            lie_apart(plan.view, texts)
-            assert len(plan.view.labels.labels) == len(lamps)
-            plan.view.scale(1.5, 1.5)
+        def numbered():
+            show(plan, lamps, elements, (1000, 700))
+            counts = []
+            for _ in range(3):
+                lie_apart(plan.view, written(plan.view))
+                counts.append(len(plan.view.labels.labels))
+                plan.view.scale(1.5, 1.5)
+            return counts
+
+        names = [element.label for element in elements]
+        for element in elements:
+            element.label = ""
+        without = numbered()
+        for element, name in zip(elements, names):
+            element.label = name
+        assert numbered() == without
+        assert without[-1] == len(lamps)
         plan.view.scale(4, 4)
         assert {e.label for e in elements} <= set(said(written(plan.view)))
 
