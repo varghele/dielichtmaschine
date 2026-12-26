@@ -64,8 +64,19 @@ def plan(tab):
     return Plan(tab.stage_view, tab.config)
 
 
+def wait_for_the_panel(tab):
+    """The changes of a drag are collected for a moment. A time alone is
+    not enough: a computer that stands still in it skips the refresh."""
+    QTest.qWait(60)
+    for _ in range(100):
+        if not tab._panel_timer.isActive():
+            return
+        QTest.qWait(20)
+    raise AssertionError("the panel was never refreshed")
+
+
 def panel(tab):
-    QTest.qWait(120)        # the changes of a drag are collected
+    wait_for_the_panel(tab)
     return (tab.stat_x.text(), tab.stat_y.text(), tab.stat_z.text(),
             tab.layer_combo.currentText(), tab.orientation_panel.z_spin.value())
 

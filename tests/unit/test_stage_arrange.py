@@ -16,6 +16,7 @@ from gui.widgets.place_field import PlaceField
 from tests.unit.test_stage_group_drag import hold, select
 from tests.unit.test_stage_mouse import (     # noqa: F401 (fixtures)
     LEFT, Plan, _lamp, menus, plan, right_click)
+from tests.unit.test_stage_shows_truth import wait_for_the_panel
 
 SHIFT, CONTROL = (Qt.KeyboardModifier.ShiftModifier,
                   Qt.KeyboardModifier.ControlModifier)
@@ -501,7 +502,7 @@ class TestThePlaceFields:
         QTest.keyClicks(field.lineEdit(), text)
         if end:
             QTest.keyClick(field, end)
-        QTest.qWait(80)         # the panel follows
+        wait_for_the_panel(field.window())
 
     def test_show_what_the_selection_has(self, tab, plan):
         assert not tab.stat_x.isEnabled()
