@@ -2534,7 +2534,9 @@ class StageTab(BaseTab):
         self._broadcast_visualizer_refresh()
 
     def _layer_dialog(self, title, name="", z_height=3.0):
-        """Small name + height dialog. Returns (name, z_height) or None."""
+        """Small name + height dialog. Returns (name, z_height) or None.
+        ``name`` is the one the layer has. OK is off while the name is empty
+        or that of another layer, and the dialog says so."""
         dialog = QtWidgets.QDialog(self)
         dialog.setWindowTitle(title)
         layout = QtWidgets.QFormLayout(dialog)
@@ -2552,15 +2554,41 @@ class StageTab(BaseTab):
         layout.addRow(QCoreApplication.translate(
             "StageTab", "Height (m):"), z_spin)
 
+        # A page for each reason and an empty one: nothing jumps.
+        reasons = QtWidgets.QStackedWidget()
+        reasons.addWidget(QtWidgets.QWidget())
+        for text in (QCoreApplication.translate(
+                         "StageTab", "The layer needs a name."),
+                     QCoreApplication.translate(
+                         "StageTab", "Another layer has this name.")):
+            why = QtWidgets.QLabel(text)
+            why.setProperty("role", "hint-info")
+            reasons.addWidget(why)
+        layout.addRow(reasons)
+
         buttons = dialog_buttons(dialog)
         layout.addRow(buttons)
 
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-            return None
-        new_name = name_edit.text().strip()
-        if not new_name:
-            return None
-        return new_name, z_spin.value()
+        def check(text):
+            text = text.strip()
+            used = text != name and (
+                self.config.get_stage_layer(text) is not None)
+            reasons.setCurrentIndex(2 if used else 0 if text else 1)
+            buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok
+                           ).setEnabled(bool(text) and not used)
+            name_edit.setProperty("state", "invalid" if used else "")
+            name_edit.style().unpolish(name_edit)
+            name_edit.style().polish(name_edit)
+
+        name_edit.textChanged.connect(check)
+        check(name)
+
+        try:
+            if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+                return None
+            return name_edit.text().strip(), z_spin.value()
+        finally:
+            dialog.deleteLater()
 
     def _add_layer(self):
         result = self._layer_dialog(QCoreApplication.translate(
@@ -2568,14 +2596,6 @@ class StageTab(BaseTab):
         if result is None:
             return
         name, z_height = result
-        if self.config.get_stage_layer(name) is not None:
-            QtWidgets.QMessageBox.warning(
-                self, QCoreApplication.translate(
-                    "StageTab", "Layer Exists"), QCoreApplication.translate(
-                        "StageTab", "A layer named '{0}' already exists.").format(
-                            name)
-            )
-            return
         layer = StageLayer(name=name, z_height=z_height)
         with self.stage_view.rig_undo.step("add", [layer]):
             self.config.stage_layers.append(layer)
@@ -2604,15 +2624,6 @@ class StageTab(BaseTab):
         if result is None:
             return
         new_name, new_z = result
-        if new_name != layer.name and self.config.get_stage_layer(new_name) is not None:
-            QtWidgets.QMessageBox.warning(
-                self, QCoreApplication.translate(
-                    "StageTab", "Layer Exists"), QCoreApplication.translate(
-                        "StageTab", "A layer named '{0}' already exists.").format(
-                            new_name)
-            )
-            return
-
         with self.stage_view.rig_undo.step("edit", [layer]):
             said = self._change_layer(layer, new_name, new_z)
         self.stage_view.say(said)

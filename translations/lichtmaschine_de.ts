@@ -9619,7 +9619,7 @@ Bedienung:
       <translation>3D-Vorschau einklappen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2791" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2802" />
       <location filename="..\gui\tabs\stage_tab.py" line="1251" />
       <source>No fixture selected</source>
       <translation>Kein Fixture ausgewählt</translation>
@@ -9890,7 +9890,7 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
       <translation>Fixtures von '{0}' auf dem Plan auswählen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2771" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2782" />
       <location filename="..\gui\tabs\stage_tab.py" line="2251" />
       <source>No layer</source>
       <translation>Kein Layer</translation>
@@ -9906,7 +9906,7 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
       <translation>Marker umbenennen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2545" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2547" />
       <location filename="..\gui\tabs\stage_tab.py" line="2306" />
       <source>Name:</source>
       <translation>Name:</translation>
@@ -9943,44 +9943,42 @@ Details stehen in der Logdatei (Hilfe &gt; Log-Ordner öffnen).</translation>
       <translation>Bearbeitung: nur {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2543" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2545" />
       <source>e.g. Top truss</source>
       <translation>z. B. obere Truss</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2552" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2554" />
       <source>Height (m):</source>
       <translation>Höhe (m):</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2566" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2560" />
+      <source>The layer needs a name.</source>
+      <translation>Der Layer braucht einen Namen.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2562" />
+      <source>Another layer has this name.</source>
+      <translation>Ein anderer Layer heißt schon so.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\stage_tab.py" line="2594" />
       <source>Add Stage Layer</source>
       <translation>Bühnen-Layer hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2609" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2573" />
-      <source>Layer Exists</source>
-      <translation>Layer existiert bereits</translation>
-    </message>
-    <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2610" />
-      <location filename="..\gui\tabs\stage_tab.py" line="2574" />
-      <source>A layer named '{0}' already exists.</source>
-      <translation>Es gibt schon einen Layer namens '{0}'.</translation>
-    </message>
-    <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2602" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2622" />
       <source>Edit Stage Layer</source>
       <translation>Bühnen-Layer bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2669" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2680" />
       <source>Delete layer?</source>
       <translation>Layer löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2670" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2681" />
       <source>'{0}' has {1} fixture(s) and {2} stage element(s).
 
 Delete the layer? They keep their place and height and are on no layer then.</source>
@@ -9989,9 +9987,17 @@ Delete the layer? They keep their place and height and are on no layer then.</so
 Layer löschen? Platz und Höhe bleiben, sie sind dann auf keinem Layer.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\stage_tab.py" line="2796" />
+      <location filename="..\gui\tabs\stage_tab.py" line="2807" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
+    </message>
+    <message>
+      <source>Layer Exists</source>
+      <translation type="vanished">Layer existiert bereits</translation>
+    </message>
+    <message>
+      <source>A layer named '{0}' already exists.</source>
+      <translation type="vanished">Es gibt schon einen Layer namens '{0}'.</translation>
     </message>
     <message>
       <source>ALL</source>
