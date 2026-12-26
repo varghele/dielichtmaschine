@@ -115,8 +115,9 @@ def mounting_sign(mounting: str, yaw: float, pitch: float,
 
     The angles count. ``mounting``, the label, says only what a lamp was
     before it was tilted, or that a wall mount turned with its truss is
-    still one. All zeros are angles nobody has set yet
-    (:func:`migrate_orientation_angles`), and no wall in front."""
+    still one. All zeros are angles nobody has set yet: they stand for the
+    preset of the label, as in the panel and after loading
+    (:func:`migrate_orientation_angles`), and not for a wall in front."""
     unset = not (yaw or pitch or roll)
     name = "" if unset else preset_of(yaw, pitch, roll)
     if name in ('hanging', 'standing'):
@@ -124,7 +125,7 @@ def mounting_sign(mounting: str, yaw: float, pitch: float,
     if name or mounting.startswith('wall_'):
         return "wall", False
     if mounting in ('hanging', 'standing'):
-        return mounting, True
+        return mounting, not unset
     return ("wall", False) if unset else ("own", True)
 
 

@@ -270,7 +270,9 @@ SIGNS = {
     ("custom", -180, 0, 0): ("wall", False),        # as +180
     ("custom", 45, 0, 0): ("own", True),            # which wall is that?
     ("wall_left", 45, 0, 0): ("wall", False),       # turned with its truss
-    ("hanging", 0, 0, 0): ("hanging", True),        # nobody set them yet
+    # Nobody set them yet: a lamp that was just added.
+    ("hanging", 0, 0, 0): ("hanging", False),
+    ("standing", 0, 0, 0): ("standing", False),
 }
 
 
