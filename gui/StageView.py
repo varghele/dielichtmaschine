@@ -678,7 +678,6 @@ class StageView(QtWidgets.QGraphicsView):
             again = False
             if self._last_click is not None:
                 place, thing = self._last_click
-                way = self.mapFromScene(place) - point
                 again = (thing is self.model_of(meant)
                          and self.scene.selectedItems() == [meant]
                          and self._is_near(place, point))
@@ -1367,21 +1366,39 @@ class StageView(QtWidgets.QGraphicsView):
 
         # AUDIENCE marker at the front edge, drawn along the BOTTOM band
         # of the plan (negative Y = front now maps to the bottom).
-        try:
-            from gui.typography import mono_font as _mono_font
-            painter.setFont(_mono_font(8, tracking_em=0.2))
-        except Exception:
-            pass
+        font, *word = self._audience()
+        painter.setFont(font)
         painter.setPen(QtGui.QPen(self._stage_label_color, 1))
-        painter.drawText(
-            QtCore.QRectF(stage.left(), stage.bottom() + 4,
-                          width_px, self.padding - 4),
-            QtCore.Qt.AlignmentFlag.AlignHCenter |
-            QtCore.Qt.AlignmentFlag.AlignBottom,
-            QCoreApplication.translate("StageView", "A U D I E N C E"))
+        painter.drawText(*word)
 
         # Draw dimension labels
         self._draw_dimension_labels(painter, width_px, depth_px, center_x_px, center_y_px)
+
+    def _audience(self) -> tuple:
+        """The word at the front edge: its font, room, place and text."""
+        from gui.typography import mono_font
+        return (mono_font(8, tracking_em=0.2), QtCore.QRectF(
+            self.padding,
+            self.padding + self.stage_depth_m * self.pixels_per_meter + 4,
+            self.stage_width_m * self.pixels_per_meter, self.padding - 4),
+            QtCore.Qt.AlignmentFlag.AlignHCenter
+            | QtCore.Qt.AlignmentFlag.AlignBottom,
+            QCoreApplication.translate("StageView", "A U D I E N C E"))
+
+    def audience_rect(self) -> QtCore.QRect:
+        """Where that word is in the view while the whole stage is fitted
+        into it. Also right while the view gets another size, before it is
+        fitted anew."""
+        font, *word = self._audience()
+        rect = QtGui.QFontMetricsF(font, self.viewport()).boundingRect(*word)
+        scene, room = self.scene.sceneRect(), self.contentsRect()
+        # fitInView leaves 2 pixels on each side.
+        scale = max(0.0, min((room.width() - 4) / scene.width(),
+                             (room.height() - 4) / scene.height()))
+        middle = QtCore.QRectF(room).center()
+        return QtCore.QRectF(
+            middle + (rect.topLeft() - scene.center()) * scale,
+            rect.size() * scale).toAlignedRect()
 
     def _grid_lines(self, centre_px, length_px):
         """Where the grid lines cross an edge of the stage: from its

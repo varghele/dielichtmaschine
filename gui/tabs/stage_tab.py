@@ -41,8 +41,8 @@ import sys
 import os
 
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication,
-                          pyqtSignal)
+from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication, QPoint,
+                          QRect, pyqtSignal)
 
 from utils.app_settings import app_settings
 from utils.stage_element_catalog import goes_with, is_tower, is_truss
@@ -1013,18 +1013,26 @@ class StageTab(BaseTab):
         self.title_block.move(
             max(14, width - self.title_block.width() - 14),
             max(0, height - self.title_block.height() - 12))
-        # The legend stands left of the title block, or above it where it
-        # then reaches less far up or an entry is too wide for the left.
-        legend = self.plan_legend
-        beside, above = self.title_block.x() - 14 - 16, width - 28
-        legend.fit(above)
-        top = self.title_block.y() - 8 - legend.height()
-        legend.fit(beside)
-        if legend.width() > beside or height - 12 - legend.height() < top:
-            legend.fit(above)
-        else:
-            top = height - 12 - legend.height()
-        legend.move(14, max(0, top))
+        # The legend stands left of the title block or above it, over its
+        # whole width or left of the word AUDIENCE: where it covers neither,
+        # and of those where it reaches least far up.
+        legend, title = self.plan_legend, self.title_block.geometry()
+        word = self.stage_view.audience_rect().adjusted(-16, -2, 16, 2)
+        best = None
+        for room, bottom in ((title.x() - 30, height - 12),
+                             (word.x() - 14, height - 12),
+                             (width - 28, title.y() - 8),
+                             (word.x() - 14, title.y() - 8),
+                             (width - 28, min(word.y(), title.y() - 8))):
+            legend.fit(room)
+            place = QRect(QPoint(14, bottom - legend.height()), legend.size())
+            cost = (place.top() < 0, place.right() >= width,
+                    place.intersects(title), place.intersects(word),
+                    -place.top())
+            if best is None or cost < best[0]:
+                best = cost, room, place
+        legend.fit(best[1])
+        legend.move(14, max(0, best[2].top()))
 
     def _fit_active_badge(self, room: int) -> None:
         """The text of the badge, with a name cut so that it fits the

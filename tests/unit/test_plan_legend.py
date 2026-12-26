@@ -8,19 +8,19 @@ finding 48.
 
 import pytest
 from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QColor, QFontMetrics
+from PyQt6.QtGui import QColor, QFontMetrics, QFontMetricsF
 
 from config.models import (
     Configuration, Fixture, FixtureMode, Spot, StageElement, StageLayer)
 from gui.stage_items import FixtureItem
 
 
-def lamp(n, mounting="hanging", pitch=90.0, layer="", **more):
+def lamp(n, mounting="hanging", pitch=90.0, layer="", x_m=None, **more):
     return Fixture(
         universe=1, address=n, manufacturer="M", model="X", name=f"P{n}",
         groups=[], current_mode="S",
         available_modes=[FixtureMode(name="S", channels=4)], type="PAR",
-        x=n - 4.0, y=0.0, z=1.0, z_uses_group_default=False,
+        x=n - 4.0 if x_m is None else x_m, y=0.0, z=1.0, z_uses_group_default=False,
         orientation_uses_group_default=False, mounting=mounting, pitch=pitch,
         layer=layer, **more)
 
@@ -183,6 +183,48 @@ def test_no_text_is_cut_and_nothing_covers_it(qapp, make_tab, german, width):
             assert not any(rect.intersects(other[3])
                            for other in places[n + 1:])
         assert (legend.texts()[0] == "ACTIVE LAYER") != german
+    finally:
+        qapp.removeTranslator(translator)
+
+
+@pytest.mark.parametrize("german", [False, True])
+@pytest.mark.parametrize("size", [
+    (1920, 1000), (1920, 960), (1600, 820), (1280, 640), (2560, 1360)])
+def test_it_does_not_cover_the_word_at_the_front_edge(
+        qapp, make_tab, german, size):
+    """In the window of a normal screen, with every sign on the plan."""
+    from gui.fonts import register_brand_fonts
+    from tests.visual.test_german_dialogs import _German
+    register_brand_fonts()
+    translator = _German()
+    if german:
+        qapp.installTranslator(translator)
+    try:
+        config = full_config()
+        config.stage_width, config.stage_height = 16.0, 12.0
+        config.fixtures.append(lamp(8, x_m=-3.0))
+        tab = make_tab(config)
+        tab.resize(*size)
+        tab.show()
+        qapp.processEvents()
+        view, legend = tab.stage_view, tab.plan_legend
+        font, *word = view._audience()
+        for axes, layer in ((False, None), (False, "Sky"), (True, "Sky")):
+            tab.show_axes_checkbox.setChecked(axes)
+            tab._set_active_layer(layer)
+            qapp.processEvents()
+            word_rect = view.mapFromScene(QFontMetricsF(
+                font, view.viewport()).boundingRect(*word)).boundingRect()
+            for _, text, _, rect in legend._places:
+                assert not rect.translated(legend.pos()).intersects(
+                    word_rect), text
+            # The view knows its place also before it is fitted anew.
+            assert view.audience_rect().adjusted(-2, -2, 2, 2).contains(
+                word_rect)
+            assert view.rect().contains(legend.geometry())
+            assert not legend.geometry().intersects(
+                tab.title_block.geometry())
+        tab.hide()
     finally:
         qapp.removeTranslator(translator)
 
