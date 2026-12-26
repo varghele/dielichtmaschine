@@ -9,7 +9,8 @@ from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QMenu
 
-from config.models import FixtureGroup, MatrixGrid, primary_group
+from config.models import (
+    Configuration, FixtureGroup, MatrixGrid, primary_group)
 from gui.tabs.fixtures_tab import (
     COL_ADDRESS, COL_FIXTURE, COL_GROUP, COL_LAYER, COL_NUM)
 from gui.widgets.number_field import NumberField
@@ -765,3 +766,23 @@ def test_the_layer_in_the_table_is_the_one_in_the_panel(hand):
     hand.view.assign_selected_to_layer("Empty")
     assert whole(hand.window)[0] == in_the_table
     shows_the_project(hand)
+
+
+def test_an_open_number_is_saved(hand):
+    """Ctrl+S while a number is typed in its cell, without Enter."""
+    tab, window = table(hand), hand.window
+    lamp = hand.lamp("PAR 2")
+    select(hand, "PAR 2")
+    tab.table.cellDoubleClicked.emit(tab._selected_fixture_row(), COL_NUM)
+    QTest.keyClicks(tab.table.findChild(NumberField), "5")
+    assert lamp.number is None
+    assert window.save_configuration(quiet=True)
+    loaded = Configuration.load(window.config_path)
+    assert {f.name: f.number for f in loaded.fixtures}["PAR 2"] == 5
+    assert not window.is_config_dirty()
+    # Enter, or Esc, afterwards changes nothing any more.
+    QTest.keyClick(tab.table.findChild(NumberField), Qt.Key.Key_Return)
+    QApplication.processEvents()
+    assert lamp.number == 5 and not window.is_config_dirty()
+    hand.key("undo")
+    assert lamp.number is None and window.is_config_dirty()

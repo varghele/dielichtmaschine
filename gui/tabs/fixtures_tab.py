@@ -1099,6 +1099,13 @@ class FixturesTab(BaseTab):
         for name in self.config.groups:
             self._ensure_group_color(name)
 
+    def take_typed(self) -> None:
+        """A number that is typed in its cell without Enter counts now. The
+        cell stays open."""
+        field = self.table.findChild(NumberField)
+        if field is not None:
+            self._number_delegate.commitData.emit(field)
+
     def save_to_config(self, item=None):
         """Sync derived config state (groups, universes).
 

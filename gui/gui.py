@@ -1769,6 +1769,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         """Let every tab write what it still holds to the config."""
         # First: the Fixtures tab sorts groups by the places.
         self.stage_tab.take_typed_places()
+        self.fixtures_tab.take_typed()
         self.config_tab.save_to_config()
         self.fixtures_tab.save_to_config()
         self.stage_tab.save_to_config()
