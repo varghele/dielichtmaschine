@@ -231,12 +231,6 @@ RULES = {rule.__name__: rule
 
 #: {rule: {file: {(scope, what): number of places}}}
 ALLOWED = {
-    # The mark for a round fixture symbol in the legend of the plan.
-    "radius": {
-        "gui/tabs/stage_tab.py": {
-            ("StageTab._build_legend", "border-radius: 6px"): 1,
-        },
-    },
     # Emoji of the riff library, arrows and state marks; the stage plot is a
     # printed page.
     "glyph": {

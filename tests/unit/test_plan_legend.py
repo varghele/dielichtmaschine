@@ -1,0 +1,191 @@
+"""The legend on the stage plan: an entry for each sign that is on the plan
+and for no other, drawn as it is there, and no text is cut.
+
+It showed dashed lines that are nowhere on the plan, did not explain the dots,
+and the title block covered its end. Stage 8 of docs/stage-setup-plan.md,
+finding 48.
+"""
+
+import pytest
+from PyQt6.QtCore import QRect
+from PyQt6.QtGui import QColor, QFontMetrics
+
+from config.models import (
+    Configuration, Fixture, FixtureMode, Spot, StageElement, StageLayer)
+from gui.stage_items import FixtureItem
+
+
+def lamp(n, mounting="hanging", pitch=90.0, layer="", **more):
+    return Fixture(
+        universe=1, address=n, manufacturer="M", model="X", name=f"P{n}",
+        groups=[], current_mode="S",
+        available_modes=[FixtureMode(name="S", channels=4)], type="PAR",
+        x=n - 4.0, y=0.0, z=1.0, z_uses_group_default=False,
+        orientation_uses_group_default=False, mounting=mounting, pitch=pitch,
+        layer=layer, **more)
+
+
+def full_config():
+    return Configuration(
+        fixtures=[lamp(1, layer="Sky"), lamp(2, "standing", -90.0),
+                  lamp(3, pitch=45.0), lamp(4, "wall_back", 0.0),
+                  lamp(5, "standing", -20.0), lamp(6, "custom", 33.0),
+                  lamp(7, docked_to="t")],
+        stage_layers=[StageLayer("Sky", 5.0), StageLayer("Floor", 0.0)],
+        stage_elements=[StageElement(kind="truss-straight", x=3.0, y=0.0,
+                                     width=3.0, depth=0.3, element_id="t")],
+        spots={"A": Spot(name="A", x=-3.0, y=-2.0)})
+
+
+@pytest.fixture
+def make_tab(qapp):
+    from gui.tabs.stage_tab import StageTab
+    from gui.theme_manager import ThemeManager
+    ThemeManager().apply(qapp, "dark")
+    tabs = []
+
+    def make(config):
+        tab = StageTab(config)
+        tab.update_from_config()
+        tabs.append(tab)
+        return tab
+    axes = FixtureItem.show_orientation_axes
+    yield make
+    FixtureItem.show_orientation_axes = axes
+    for tab in tabs:
+        tab.deleteLater()
+
+
+def texts(tab):
+    """The legend, brought up to date as after a change on the plan."""
+    if tab._panel_timer.isActive():
+        tab._panel_timer.stop()
+        tab._refresh_panel()
+    return tab.plan_legend.texts()
+
+
+ALL = ["HANGING", "HANGING, TILTED", "STANDING", "STANDING, TILTED", "WALL",
+       "OWN ANGLE", "ON A TRUSS", "TRUSS", "MARK"]
+
+
+def test_an_empty_plan_has_no_legend(make_tab):
+    tab = make_tab(Configuration())
+    assert texts(tab) == [] and tab.plan_legend.isHidden()
+
+
+def test_everything_on_the_plan_has_an_entry(make_tab):
+    tab = make_tab(full_config())
+    assert texts(tab) == ALL
+    tab.show_axes_checkbox.setChecked(True)
+    assert texts(tab) == ALL + ["X", "Y", "Z"]
+    tab.show_axes_checkbox.setChecked(False)
+    assert texts(tab) == ALL
+
+
+def test_only_what_is_there(make_tab):
+    tab = make_tab(Configuration(fixtures=[lamp(1)]))
+    assert texts(tab) == ["HANGING"]
+    tab = make_tab(Configuration(stage_elements=[
+        StageElement(kind="drum-riser", element_id="d")]))
+    assert texts(tab) == []         # a picture explains itself
+
+
+def test_the_entries_of_the_layers_need_an_active_one(make_tab):
+    config = full_config()
+    tab = make_tab(config)
+    tab._set_active_layer("Sky")
+    assert texts(tab) == ["ACTIVE LAYER", "OTHER LAYERS"] + ALL
+    tab._set_active_layer("Floor")      # nothing is on it
+    assert texts(tab) == ["OTHER LAYERS"] + ALL
+    tab._set_active_layer(None)
+    for fixture in config.fixtures:
+        fixture.layer = "Sky"
+    config.stage_elements[0].layer = "Sky"
+    tab.update_from_config()
+    tab._set_active_layer("Sky")
+    assert texts(tab) == ["ACTIVE LAYER"] + ALL
+
+
+def test_a_hidden_layer_is_not_on_the_plan(make_tab, monkeypatch):
+    from PyQt6.QtWidgets import QMessageBox
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **k: QMessageBox.StandardButton.Yes)
+    config = Configuration(
+        fixtures=[lamp(1, layer="Sky"), lamp(2, "standing", -90.0)],
+        stage_layers=[StageLayer("Sky", 5.0)])
+    tab = make_tab(config)
+    assert texts(tab) == ["HANGING", "STANDING"]
+    tab.layer_picker.eye_clicked.emit("Sky")
+    assert texts(tab) == ["STANDING"]
+    tab._select_layer_row("Sky")
+    tab._remove_layer()         # its lamps are back, without a layer
+    assert texts(tab) == ["HANGING", "STANDING"]
+
+
+def test_it_follows_changes_on_the_plan(make_tab):
+    config = Configuration(fixtures=[lamp(1)])
+    tab = make_tab(config)
+    view = tab.stage_view
+    view.add_stage_element_at("truss-straight", 0.0, 2.0)
+    assert texts(tab) == ["HANGING", "TRUSS"]
+    view.add_spot(0.0, 0.0)
+    assert texts(tab) == ["HANGING", "TRUSS", "MARK"]
+    view.delete_spots(list(config.spots))
+    assert texts(tab) == ["HANGING", "TRUSS"]
+
+
+@pytest.mark.parametrize("german", [False, True])
+@pytest.mark.parametrize("width", [1400, 900, 560, 420])
+def test_no_text_is_cut_and_nothing_covers_it(qapp, make_tab, german, width):
+    from tests.visual.test_german_dialogs import _German
+    translator = _German()
+    if german:
+        qapp.installTranslator(translator)
+    try:
+        tab = make_tab(full_config())
+        tab.show_axes_checkbox.setChecked(True)
+        tab._set_active_layer("Sky")
+        view, legend = tab.stage_view, tab.plan_legend
+        view.setFixedSize(width, 500)
+        tab._position_plan_overlays()
+        assert view.rect().contains(legend.geometry())
+        assert not legend.geometry().intersects(tab.title_block.geometry())
+        metrics = QFontMetrics(legend.font())
+        places = legend._places
+        for n, (_, text, mark, rect) in enumerate(places):
+            assert legend.rect().contains(rect)
+            assert rect.width() >= mark + metrics.horizontalAdvance(text)
+            assert not any(rect.intersects(other[3])
+                           for other in places[n + 1:])
+        assert (legend.texts()[0] == "ACTIVE LAYER") != german
+    finally:
+        qapp.removeTranslator(translator)
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_marks_have_the_colours_of_the_plan(qapp, make_tab, theme):
+    from gui.theme_manager import ThemeManager
+    from gui.theme_style import active_tokens
+    from tests.visual.harness import qimage_to_array
+    tab = make_tab(full_config())
+    tab.show_axes_checkbox.setChecked(True)
+    ThemeManager().apply(qapp, theme)       # a switch reaches it
+    tokens = active_tokens()
+    legend = tab.plan_legend
+    picture = legend.grab().toImage()
+
+    def shows(text, token):
+        place = next(p for p in legend._places if p[1] == text)
+        rect = QRect(place[3].topLeft(), place[3].size())
+        rect.setWidth(place[2])
+        rgb = qimage_to_array(picture.copy(rect))[:, :, :3].astype(int)
+        want = QColor(tokens[token]).getRgb()[:3]
+        return (abs(rgb - want).max(axis=2) <= 30).any()
+    for text, token in (
+            ("HANGING", "mount_hanging"), ("HANGING, TILTED", "mount_hanging"),
+            ("STANDING", "mount_standing"), ("WALL", "mount_wall"),
+            ("OWN ANGLE", "mount_unknown"), ("TRUSS", "plan_truss"),
+            ("X", "plan_axis_red"), ("Y", "plan_axis_green"),
+            ("Z", "plan_axis_blue")):
+        assert shows(text, token), (text, token)
+    assert not shows("STANDING", "mount_hanging")

@@ -39,6 +39,13 @@ class _Geometry:
             setattr(item, self._slot, value)
 
 
+#: How faint the things of the other layers are while one is active.
+GHOST_OPACITY = 0.18
+
+#: The colours of the axes X, Y and Z of a lamp.
+AXES = ("plan_axis_red", "plan_axis_green", "plan_axis_blue")
+
+
 def _outline(rect: QRectF, angle: float = 0.0) -> QPainterPath:
     """The shape of an item: ``rect`` turned by ``angle`` degrees."""
     path = QPainterPath()
@@ -263,7 +270,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
         if ghosted == self.ghosted:
             return
         self.ghosted = ghosted
-        self.setOpacity(0.18 if ghosted else 1.0)
+        self.setOpacity(GHOST_OPACITY if ghosted else 1.0)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not ghosted)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, not ghosted)
         if ghosted:
@@ -534,33 +541,52 @@ class FixtureItem(_Draggable, QGraphicsItem):
         above: X red, Y green, Z blue. An axis that is tilted is shorter,
         one that points up is a circle with a dot (out of the page), one
         that points down a circle with a cross."""
-        axis_length = self.size * 0.6
-        arrow_size = 4
-        tokens = active_tokens()
         axes = plan_axes(self.rotation_angle, self.pitch, self.roll)
-        for (x, y, up), token in zip(axes, (
-                "plan_axis_red", "plan_axis_green", "plan_axis_blue")):
-            color = QColor(tokens[token])
-            painter.save()
-            painter.setPen(QPen(color, 2))
-            if x * x + y * y >= PLAN_VERTICAL ** 2:
-                tip = QPointF(x, y) * axis_length
-                painter.drawLine(QPointF(0, 0), tip)
-                painter.translate(tip)
-                painter.rotate(degrees(atan2(y, x)))
-                for side in (-1, 1):
-                    painter.drawLine(QPointF(0, 0), QPointF(
-                        -arrow_size, side * arrow_size / 2))
-            else:
-                painter.translate(axis_length * 0.4, axis_length * 0.4)
-                painter.drawEllipse(QRectF(-4, -4, 8, 8))
-                if up > 0:
-                    painter.setBrush(QBrush(color))
-                    painter.drawEllipse(QRectF(-2, -2, 4, 4))
-                else:
-                    painter.drawLine(QPointF(-2.4, -2.4), QPointF(2.4, 2.4))
-                    painter.drawLine(QPointF(-2.4, 2.4), QPointF(2.4, -2.4))
-            painter.restore()
+        for (x, y, up), token in zip(axes, AXES):
+            draw_axis(painter, self.size * 0.6, x, y, up, token)
+
+
+def draw_axis(painter, length: float, x: float, y: float, up: float,
+              token: str) -> None:
+    """One axis of a lamp from 0/0, see _draw_orientation_axes."""
+    color = QColor(active_tokens()[token])
+    arrow_size = 4
+    painter.save()
+    painter.setPen(QPen(color, 2))
+    if x * x + y * y >= PLAN_VERTICAL ** 2:
+        tip = QPointF(x, y) * length
+        painter.drawLine(QPointF(0, 0), tip)
+        painter.translate(tip)
+        painter.rotate(degrees(atan2(y, x)))
+        for side in (-1, 1):
+            painter.drawLine(QPointF(0, 0), QPointF(
+                -arrow_size, side * arrow_size / 2))
+    else:
+        painter.translate(length * 0.4, length * 0.4)
+        painter.drawEllipse(QRectF(-4, -4, 8, 8))
+        if up > 0:
+            painter.setBrush(QBrush(color))
+            painter.drawEllipse(QRectF(-2, -2, 4, 4))
+        else:
+            painter.drawLine(QPointF(-2.4, -2.4), QPointF(2.4, 2.4))
+            painter.drawLine(QPointF(-2.4, 2.4), QPointF(2.4, -2.4))
+    painter.restore()
+
+
+def draw_spike_mark(painter, size: float) -> None:
+    """A stage mark around 0/0, always in the brand accent: the SVG, or an
+    X when the asset is missing."""
+    from gui.widgets.fixture_icons import _paint_symbol_icon
+    ink = QColor(active_tokens()["accent"])
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(ink))
+    if not _paint_symbol_icon(painter, SpotItem.SYMBOL, size):
+        painter.setPen(QPen(ink, 2))
+        half = size / 2
+        painter.drawLine(QPointF(-half, -half), QPointF(half, half))
+        painter.drawLine(QPointF(-half, half), QPointF(half, -half))
+    painter.restore()
 
 
 class SpotItem(_Draggable, QGraphicsItem):
@@ -634,13 +660,9 @@ class SpotItem(_Draggable, QGraphicsItem):
             event.ignore()
 
     def paint(self, painter, option, widget):
-        from gui.widgets.fixture_icons import _paint_symbol_icon
-
         tokens = active_tokens()
         selected = self.isSelected()
-        # Spike marks always wear the brand accent; selection adds a
-        # ring in the text colour around the mark.
-        ink = QColor(tokens["accent"])
+        # Selection adds a ring in the text colour around the mark.
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if selected:
             painter.setPen(QPen(QColor(tokens["text"]), 1.5))
@@ -648,19 +670,7 @@ class SpotItem(_Draggable, QGraphicsItem):
             ring = self.size / 2 + 3
             painter.drawEllipse(QRectF(-ring, -ring, ring * 2, ring * 2))
 
-        # The spike-mark symbol (SVG recolored to the ink), with the old
-        # primitive X as the fallback if the asset is missing.
-        painter.save()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(ink))
-        drew_symbol = _paint_symbol_icon(painter, self.SYMBOL, self.size)
-        painter.restore()
-        if not drew_symbol:
-            painter.setPen(QPen(ink, 2))
-            painter.drawLine(QPointF(-self.size / 2, -self.size / 2),
-                             QPointF(self.size / 2, self.size / 2))
-            painter.drawLine(QPointF(-self.size / 2, self.size / 2),
-                             QPointF(self.size / 2, -self.size / 2))
+        draw_spike_mark(painter, self.size)
 
         # Labels: name + Z height, brand mono, centered under the mark.
         name_font, z_font = self._label_fonts()
@@ -733,7 +743,7 @@ class StageElementItem(_Draggable, QGraphicsItem):
         if ghosted == self.ghosted:
             return
         self.ghosted = ghosted
-        self.setOpacity(0.18 if ghosted else 1.0)
+        self.setOpacity(GHOST_OPACITY if ghosted else 1.0)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not ghosted)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, not ghosted)
         if ghosted:

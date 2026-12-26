@@ -64,6 +64,7 @@ from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from gui.widgets.layer_picker import LayerPicker
 from gui.widgets.metre_spin_box import MetreSpinBox
 from gui.widgets.place_field import PlaceField
+from gui.widgets.plan_legend import PlanLegend
 
 logger = logging.getLogger(__name__)
 
@@ -941,55 +942,9 @@ class StageTab(BaseTab):
         self.hidden_note = badge("info", "text")
         self.active_layer_badge = badge("accent", "accent_line")
 
-        self.plan_legend = overlay(self._build_legend())
+        self.plan_legend = overlay(PlanLegend(self.stage_view))
         self.title_block = overlay(self._build_title_block())
         return self.stage_view
-
-    def _swatch(self, style, width: int, height: int) -> QtWidgets.QWidget:
-        """A legend swatch; ``style(tokens)`` returns its declarations."""
-        swatch = QtWidgets.QWidget()
-        swatch.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        swatch.setFixedSize(width, height)
-        bind_style(swatch, lambda t: f"QWidget {{ {style(t)} }}")
-        return swatch
-
-    def _build_legend(self) -> QtWidgets.QWidget:
-        """Bottom-left legend row (mono 9px, four swatched entries)."""
-        from gui.typography import mono_font
-
-        legend = QtWidgets.QWidget()
-        row = QtWidgets.QHBoxLayout(legend)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(16)
-
-        def entry(swatch, text):
-            holder = QtWidgets.QWidget()
-            inner = QtWidgets.QHBoxLayout(holder)
-            inner.setContentsMargins(0, 0, 0, 0)
-            inner.setSpacing(6)
-            inner.addWidget(swatch)
-            label = QtWidgets.QLabel(text)
-            label.setFont(mono_font(7, tracking_em=0.05))
-            bind_style(label, lambda t: f"color: {t['text_secondary']};")
-            inner.addWidget(label)
-            row.addWidget(holder)
-            return label
-
-        self.legend_active_label = entry(
-            self._swatch(lambda t: f"border-top: 2px solid {t['stage_outline']};",
-                         20, 3),
-            QCoreApplication.translate("StageTab", "ALL LAYERS"))
-        entry(self._swatch(
-            lambda t: f"border-top: 2px dashed {t['text_disabled']};", 20, 3),
-              QCoreApplication.translate("StageTab", "OTHER LAYERS"))
-        entry(self._swatch(
-            lambda t: (f"border: 2px dashed {t['text_disabled']};"
-                       " border-radius: 6px;"), 12, 12),
-            QCoreApplication.translate("StageTab", "FIXTURE (OTHER LAYER)"))
-        entry(self._swatch(
-            lambda t: f"border: 2px solid {t['stage_outline']};", 14, 9),
-              QCoreApplication.translate("StageTab", "FIXTURE (ACTIVE)"))
-        return legend
 
     def _build_title_block(self) -> QtWidgets.QWidget:
         """Bottom-right 2x2 mono title block (drawing-sheet convention)."""
@@ -1036,7 +991,7 @@ class StageTab(BaseTab):
         height = self.stage_view.height()
         self._fit_active_badge(width - 28)
         for widget in (self.plan_caption, self.active_layer_badge,
-                       self.hidden_note, self.plan_legend, self.title_block):
+                       self.hidden_note, self.title_block):
             widget.adjustSize()
         self.plan_caption.move(14, 10)
         self.active_layer_badge.move(
@@ -1051,11 +1006,21 @@ class StageTab(BaseTab):
         beside = x > self.plan_caption.geometry().right() + 8
         self.plan_caption.setVisible(beside or not noted)
         self.hidden_note.move(x if beside else 14, 8 if x >= 14 else 32)
-        self.plan_legend.move(
-            14, max(0, height - self.plan_legend.height() - 12))
         self.title_block.move(
             max(14, width - self.title_block.width() - 14),
             max(0, height - self.title_block.height() - 12))
+        # The legend stands left of the title block, or above it where it
+        # then reaches less far up or an entry is too wide for the left.
+        legend = self.plan_legend
+        beside, above = self.title_block.x() - 14 - 16, width - 28
+        legend.fit(above)
+        top = self.title_block.y() - 8 - legend.height()
+        legend.fit(beside)
+        if legend.width() > beside or height - 12 - legend.height() < top:
+            legend.fit(above)
+        else:
+            top = height - 12 - legend.height()
+        legend.move(14, max(0, top))
 
     def _fit_active_badge(self, room: int) -> None:
         """The text of the badge, with a name cut so that it fits the
@@ -1089,14 +1054,11 @@ class StageTab(BaseTab):
         layer = self.config.get_stage_layer(active) if active else None
         if layer is not None:
             self.active_layer_badge.setVisible(True)
-            self.legend_active_label.setText(
-                f"{layer.name.upper()} {layer.z_height:g} m")
         else:
             self.active_layer_badge.setVisible(False)
-            self.legend_active_label.setText(QCoreApplication.translate(
-                "StageTab", "ALL LAYERS"))
 
         self._refresh_hidden_note()
+        self.plan_legend.follow()
 
         loaded_from = getattr(self.config, "_loaded_from", None)
         name = (os.path.splitext(os.path.basename(loaded_from))[0]
@@ -1117,6 +1079,10 @@ class StageTab(BaseTab):
         if text != self.hidden_note.text():
             self.hidden_note.setText(text)
             self.hidden_note.setVisible(bool(text))
+            self._position_plan_overlays()
+
+    def _refresh_legend(self) -> None:
+        if self.plan_legend.follow():
             self._position_plan_overlays()
 
     # -- right column: 3D preview + inspector ----------------------------
@@ -1415,6 +1381,7 @@ class StageTab(BaseTab):
         self.marks_list.customContextMenuRequested.connect(
             self._show_marks_menu)
         self.stage_view.spots_changed.connect(self._refresh_marks_list)
+        self.stage_view.spots_changed.connect(self._refresh_legend)
         self._marks_delete_shortcut = QShortcut(
             QKeySequence(QKeySequence.StandardKey.Delete), self.marks_list)
         self._marks_delete_shortcut.setContext(
@@ -1774,6 +1741,7 @@ class StageTab(BaseTab):
         self.orientation_panel.refresh()
         self._refresh_group_readouts()
         self._refresh_hidden_note()
+        self._refresh_legend()
         self._refresh_outside_hint()
 
     def _update_grid_size(self, value: float):
@@ -2530,6 +2498,7 @@ class StageTab(BaseTab):
             self.stage_view.set_active_layer(None)
         self._update_active_layer_ui()
         self.stage_view.apply_layer_visibility()
+        self._refresh_legend()
         self._notify_tcp_update()
         self._broadcast_visualizer_refresh()
 
@@ -2631,6 +2600,7 @@ class StageTab(BaseTab):
         self._refresh_layer_list()
         self._refresh_group_rows()
         self.stage_view.update_from_config()
+        self._refresh_legend()
         self._notify_tcp_update()
         self._broadcast_visualizer_refresh()
 
@@ -2706,6 +2676,7 @@ class StageTab(BaseTab):
         self._refresh_layer_list()
         self._refresh_group_rows()
         self.stage_view.update_from_config()
+        self._refresh_legend()
         self._notify_tcp_update()
         self._broadcast_visualizer_refresh()
 
@@ -2726,6 +2697,7 @@ class StageTab(BaseTab):
         for item in scene.items():
             item.update()
         scene.update()
+        self._refresh_legend()
 
     def _on_set_orientation_requested(self, fixture_items: list):
         """Handle right-click "Set Orientation...".

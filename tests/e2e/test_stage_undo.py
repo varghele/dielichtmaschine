@@ -631,6 +631,8 @@ def shows_the_project(hand):
     nobody holds an item that is no longer on the plan."""
     QApplication.processEvents()
     config, view, tab = hand.config, hand.view, hand.tab
+    # The legend is right already, or will be in a moment.
+    assert tab._panel_timer.isActive() or not tab.plan_legend.follow()
     tab._refresh_panel()
     items = view.scene.items()
     fixtures = [i for i in items if isinstance(i, FixtureItem)]

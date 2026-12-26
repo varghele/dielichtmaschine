@@ -143,8 +143,6 @@ class TestSwitchedSurfaces:
         assert LIGHT["border"] in stage.title_name.styleSheet()
         assert LIGHT["text"] in stage.title_name.styleSheet()
         assert LIGHT["accent_line"] in stage.active_layer_badge.styleSheet()
-        assert LIGHT["text_secondary"] in \
-            stage.legend_active_label.styleSheet()
         for section in stage.sections.values():
             assert section._color == LIGHT["text_secondary"]
         assert _icon_ink(stage.export_rider_btn.icon()) == \

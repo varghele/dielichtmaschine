@@ -225,6 +225,7 @@ Set a property on a widget that is already visible, and it needs
 | Nothing there yet | a label with role `hint-box` that says what to do | none |
 | A fact, an explanation | role `hint-info`, `hint-accent` | none |
 | One choice out of a list that can get long, in a strip (the stage layers) | one drop-down of a fixed width (`gui/widgets/layer_picker.py`), never a row of buttons: neither number nor length of the names may widen the window. Closed it shows the choice as typed, ending in "…" where it does not fit, whole in the tooltip, with the accent outline when it is not ALL, and a crossed eye with the number of hidden ones. Open: the chosen row has the accent bar and tint, an eye at the left hides or shows without closing the list, a right-click has the rest, the buttons are below, more than 14 rows scroll. Arrows, Enter, Esc, and Space for the eye. It does not move when something is chosen | `test_layer_picker.py`, `test_720p_layout.py::test_many_layers_need_no_width` |
+| The legend on the stage plan | an entry for each sign that is on the plan now and none for others, its mark drawn by the code of the plan (`gui/widgets/plan_legend.py`); the entries wrap, no names, no cut text | `test_plan_legend.py` |
 | The order of the stage layers | the lowest first, equal heights in the order they were made, in every list, menu and on the plot (`Configuration.layers_by_height`) | `test_layer_order.py` |
 | A name that is too long for its panel | `ElidedLabel`, or in a list an elided item; the whole name in the tooltip | `test_layer_picker.py` |
 | Something is missing in a view on purpose (hidden layers) | a note in every view: `hint-info` above the 3D view, on the stage plan a badge with an `info` border, which takes the place of the caption when both do not fit | `test_stage_shows_truth.py` |
@@ -314,8 +315,6 @@ Leave these or fix them; do not copy them.
 - **Title Case** in menus and some buttons: "Add Layer", "Delete Fixture",
   "Continue Anyway".
 - **Tooltips:** M and S of a lane have none.
-- **Rounded corners:** a legend mark on the Stage tab, which stands for a
-  round symbol.
 - **Off the spacing scale:** 1, 3, 5, 7, 9, 13, 15, 18, 28, 30, 32, together
   5 %.
 - **Theme tokens:** `ink_on_fill` in the morph patchbay is a third ink next to

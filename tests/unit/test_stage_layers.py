@@ -761,11 +761,6 @@ class TestPlanOverlays:
         tab._set_active_layer(None)
         assert tab.active_layer_badge.isHidden()
 
-    def test_legend_first_entry_follows_the_active_layer(self, tab):
-        assert tab.legend_active_label.text() == "ALL LAYERS"
-        tab._set_active_layer("Ground")
-        assert tab.legend_active_label.text() == "GROUND 0 m"
-
     def test_title_block_is_honest_about_the_project(self, tab, rig_config):
         import datetime
         assert tab.title_name.text() == "STAGE PLAN · UNTITLED"
