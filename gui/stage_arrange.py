@@ -483,9 +483,14 @@ def duplicate(view, items, count: int, x_m: float, y_m: float,
     (view.patch_changed if lamps else view.fixtures_changed).emit()
     view.select_models(copies)
     if off:
-        view.notice.emit(QCoreApplication.translate(
-            "StageView", "Copies that hang on no truss: {0}").format(off))
+        view.notice.emit(came_off(off))
     return copies
+
+
+def came_off(count: int) -> str:
+    """What the app says about copies of hung lamps that do not hang."""
+    return QCoreApplication.translate(
+        "StageView", "Copies that hang on no truss: {0}").format(count)
 
 
 def _hang_copy(view, lamp) -> None:

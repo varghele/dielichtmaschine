@@ -186,22 +186,22 @@ class TestNewLamps:
             copy = tab.config.fixtures[-1]
             # One on no layer can be hung on the active truss as it is.
             assert (copy.layer, copy.docked_to, copy.z) == (
-                ("", "", copy.z) if row == 0 else ("Truss 1", "", 4.0)), name
+                [("", "", copy.z), ("Truss 1", "", 4.0),
+                 ("Truss 1", "t", 4.0)][row]), name
         tab.active_layer = lambda: "B&O"
         tab._select_rows([0])
         tab.duplicate_btn.click()
         assert (tab.config.fixtures[-1].layer,
                 tab.config.fixtures[-1].z) == ("B&O", 2.0)
 
-    def test_a_copy_that_comes_off_a_tower_keeps_its_height(self, tab):
-        """As on the plan: test_active_layer.py."""
+    def test_a_copy_on_a_tower_hangs_below_its_original(self, tab):
         tab.config.stage_elements[0].kind = "truss-tower"
         tab.config.fixtures[2].z = 1.5
         tab.active_layer = lambda: "Truss 1"
         tab._select_rows([2])
         tab.duplicate_btn.click()
         copy = tab.config.fixtures[-1]
-        assert (copy.layer, copy.docked_to, copy.z) == ("Truss 1", "", 1.5)
+        assert (copy.layer, copy.docked_to, copy.z) == ("Truss 1", "t", 1.0)
 
     def test_with_all_it_is_as_before(self, tab):
         for row, layer in enumerate(("", "Ground")):

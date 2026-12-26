@@ -2609,376 +2609,446 @@ Neu nummerieren? Aufkleber an den echten Fixtures und gedruckte Listen passen da
   <context>
     <name>FixturesTab</name>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="86" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="96" />
       <source>FIXTURE</source>
       <translation>FIXTURE</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="87" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="97" />
       <source>TYPE</source>
       <translation>TYP</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="88" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="98" />
       <source>MODE</source>
       <translation>MODUS</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="89" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="99" />
       <source>UNI</source>
       <translation>UNI</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="90" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="100" />
       <source>ADDRESS</source>
       <translation>ADRESSE</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="91" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="101" />
       <source>GROUP</source>
       <translation>GRUPPE</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="92" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="102" />
       <source>LAYER</source>
       <translation>LAYER</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="188" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="198" />
       <source>Role: {0}</source>
       <translation>Rolle: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="196" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="206" />
       <source>Matrix</source>
       <translation>Matrix</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="322" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="332" />
       <source>{0} (primary)</source>
       <translation>{0} (Hauptgruppe)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="620" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="632" />
       <source>+ ADD FIXTURE</source>
       <translation>+ FIXTURE</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="624" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="636" />
       <source>Add Fixture</source>
       <translation>Fixture hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="684" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="696" />
       <source>Groups</source>
       <translation>Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="689" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="701" />
       <source>Add Group</source>
       <translation>Gruppe hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="716" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="728" />
       <source>Groups are what the timeline, Autogenerate and the Live tab address. Keep them role-based.</source>
       <translation>Timeline, Autogen und der Tab Live arbeiten mit Gruppen. Am besten nach Rolle gliedern.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1546" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="856" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1588" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="888" />
       <source>No fixture</source>
       <translation>Kein Fixture</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="869" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="901" />
       <source>Capabilities</source>
       <translation>Funktionen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="874" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="906" />
       <source>No definition found</source>
       <translation>Keine Definition gefunden</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1656" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="882" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1741" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="914" />
       <source>Channel map</source>
       <translation>Kanalbelegung</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="904" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="936" />
       <source>Name</source>
       <translation>Name</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="913" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="945" />
       <source>Universe</source>
       <translation>Universum</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="922" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="954" />
       <source>Address</source>
       <translation>Adresse</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="931" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="963" />
       <source>Mode</source>
       <translation>Modus</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="943" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="976" />
       <source>Primary group</source>
       <translation>Hauptgruppe</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="951" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="985" />
       <source>Role</source>
       <translation>Rolle</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="961" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="996" />
       <source>Position</source>
       <translation>Position</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1915" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="971" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2074" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1006" />
       <source>Duplicate</source>
       <translation>Duplizieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="972" />
-      <source>Duplicate Fixture</source>
-      <translation>Fixture duplizieren</translation>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1007" />
+      <source>Duplicate the selected fixtures (Ctrl+D)</source>
+      <translation>Ausgewählte Fixtures duplizieren (Strg+D)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1917" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="974" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2080" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1009" />
       <source>Delete</source>
       <translation>Löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="976" />
-      <source>Delete Fixture</source>
-      <translation>Fixture löschen</translation>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1011" />
+      <source>Delete the selected fixtures (Del)</source>
+      <translation>Ausgewählte Fixtures löschen (Entf)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1176" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1214" />
       <source>Hidden, its DMX goes on.</source>
       <translation>Ausgeblendet, DMX läuft weiter.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1332" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1370" />
       <source>Overlaps '{0}' on universe {1}, channels {2}-{3}</source>
       <translation>Überlappt mit '{0}' in Universum {1}, Kanäle {2}-{3}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1335" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1373" />
       <source>Runs past the end of universe {0} (ends at channel {1}, max {2})</source>
       <translation>Passt nicht in Universum {0} (endet bei Kanal {1}, max. {2})</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1372" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1410" />
       <source>1 DMX addressing issue</source>
       <translation>1 DMX-Adressproblem</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1375" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1413" />
       <source>{0} DMX addressing issues</source>
       <translation>{0} DMX-Adressprobleme</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1425" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1463" />
       <source>{0} FIX</source>
       <translation>{0} FIX</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1455" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1493" />
       <source>Add New Group</source>
       <translation>Neue Gruppe</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1458" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1496" />
       <source>Group Name:</source>
       <translation>Gruppenname:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1462" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1500" />
       <source>Lighting Role:</source>
       <translation>Lichtrolle:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1662" />
-      <source>Channel map · mode {0} CH</source>
-      <translation>Kanalbelegung · Modus {0} CH</translation>
-    </message>
-    <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1828" />
-      <source>1 fixture</source>
-      <translation>1 Fixture</translation>
-    </message>
-    <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1830" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1987" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1624" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1833" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1633" />
+      <source>{0} models</source>
+      <translation>{0} Modelle</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1747" />
+      <source>Channel map · mode {0} CH</source>
+      <translation>Kanalbelegung · Modus {0} CH</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1840" />
+      <source>Nothing was changed: no room for {0} channels in universe {1}.</source>
+      <translation>Nichts geändert: kein Platz für {0} Kanäle in Universum {1}.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1851" />
+      <source>New address for {0} fixture(s).</source>
+      <translation>Neue Adresse für {0} Fixture(s).</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1858" />
+      <source>{0} fixture(s) do not have this mode and stay as they are.</source>
+      <translation>{0} Fixture(s) haben diesen Modus nicht und bleiben, wie sie sind.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1971" />
+      <source>{0} fixture(s) are in no group and have no role.</source>
+      <translation>{0} Fixture(s) sind in keiner Gruppe und haben keine Rolle.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1985" />
+      <source>1 fixture</source>
+      <translation>1 Fixture</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1990" />
       <source>1 group</source>
       <translation>1 Gruppe</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1835" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="1992" />
       <source>{0} groups</source>
       <translation>{0} Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1848" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2005" />
       <source>NO OUTPUT: {0} (deleted in Setup)</source>
       <translation>KEIN OUTPUT: {0} (im Setup gelöscht)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1876" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2033" />
       <source>Add fixture...</source>
       <translation>Fixture hinzufügen...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1883" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2040" />
       <source>Untangle addresses</source>
       <translation>Adresskonflikte lösen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1885" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2042" />
       <source>Move only the conflicting fixtures to the nearest free addresses; everything else stays put.</source>
       <translation>Verschiebt nur kollidierende Fixtures auf die nächsten freien Adressen.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1890" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2047" />
       <source>Compact addresses</source>
       <translation>Adresslücken schließen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1892" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2049" />
       <source>Repack each universe to consecutive addresses with no gaps, keeping the current order.</source>
       <translation>Packt jedes Universum lückenlos, die Reihenfolge bleibt.</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1898" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2055" />
       <source>Number all fixtures</source>
       <translation>Alle Fixtures nummerieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1907" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2064" />
       <source>Number {0} fixtures</source>
       <translation>{0} Fixtures nummerieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1928" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2075" />
+      <source>Duplicate {0} fixtures</source>
+      <translation>{0} Fixtures duplizieren</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2081" />
+      <source>Delete {0} fixtures</source>
+      <translation>{0} Fixtures löschen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2095" />
       <source>Assign to group</source>
       <translation>Gruppe zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1930" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2097" />
       <source>Assign {0} to group</source>
       <translation>{0} einer Gruppe zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1940" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2107" />
       <source>New group...</source>
       <translation>Neue Gruppe...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1944" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2111" />
       <source>Ungroup</source>
       <translation>Aus Gruppe lösen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1949" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2116" />
       <source>Assign to layer</source>
       <translation>Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1951" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2118" />
       <source>Assign {0} to layer</source>
       <translation>{0} einem Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1961" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2128" />
       <source>Make primary</source>
       <translation>Als Hauptgruppe</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="1979" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2146" />
       <source>None</source>
       <translation>Kein Layer</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2085" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2251" />
       <source>Addresses</source>
       <translation>Adressen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2086" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2252" />
       <source>No free address range fits these fixtures in their universe; they were left unchanged:
 {0}</source>
       <translation>Kein freier Adressbereich im Universum für diese Fixtures; sie bleiben unverändert:
 {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2145" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2311" />
       <source>New Group</source>
       <translation>Neue Gruppe</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2145" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2311" />
       <source>Group name:</source>
       <translation>Gruppenname:</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2279" />
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2227" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2445" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2393" />
       <source>Add group...</source>
       <translation>Gruppe hinzufügen...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2229" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2395" />
       <source>Duplicate group</source>
       <translation>Gruppe duplizieren</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2232" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2398" />
       <source>Delete group</source>
       <translation>Gruppe löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2239" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2405" />
       <source>Order spatially (stage X, Y)</source>
       <translation>Räumlich ordnen (Bühne X, Y)</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2245" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2411" />
       <source>Matrix grid...</source>
       <translation>Matrix-Raster...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2447" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2613" />
       <source>Loading Fixture</source>
       <translation>Fixture wird geladen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2457" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2623" />
       <source>Loading {0} {1}...</source>
       <translation>Lade {0} {1}...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2522" />
-      <source>No Selection</source>
-      <translation>Keine Auswahl</translation>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2676" />
+      <source>Delete Fixture?</source>
+      <translation>Fixture löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2523" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2678" />
+      <source>Delete {0} from the project?
+
+Undo brings it back.</source>
+      <translation>{0} aus dem Projekt löschen?
+
+Rückgängig holt es zurück.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2683" />
+      <source>Delete Fixtures?</source>
+      <translation>Fixtures löschen?</translation>
+    </message>
+    <message>
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2685" />
+      <source>Delete {0} fixtures from the project?
+
+Undo brings them back.</source>
+      <translation>{0} Fixtures aus dem Projekt löschen?
+
+Rückgängig holt sie zurück.</translation>
+    </message>
+    <message>
+      <source>Duplicate Fixture</source>
+      <translation type="vanished">Fixture duplizieren</translation>
+    </message>
+    <message>
+      <source>Delete Fixture</source>
+      <translation type="vanished">Fixture löschen</translation>
+    </message>
+    <message>
+      <source>No Selection</source>
+      <translation type="vanished">Keine Auswahl</translation>
+    </message>
+    <message>
       <source>Please select a fixture to duplicate.</source>
-      <translation>Zuerst ein Fixture auswählen.</translation>
+      <translation type="vanished">Zuerst ein Fixture auswählen.</translation>
     </message>
     <message>
       <source>Remove</source>
@@ -10496,126 +10566,146 @@ Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
     </message>
     <message>
       <location filename="..\gui\stage_undo.py" line="62" />
+      <source>{0} groups</source>
+      <translation>{0} Gruppen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_undo.py" line="65" />
       <source>{0} objects</source>
       <translation>{0} Objekte</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="65" />
+      <location filename="..\gui\stage_undo.py" line="68" />
       <source>Add {0}</source>
       <translation>{0} hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="66" />
+      <location filename="..\gui\stage_undo.py" line="69" />
       <source>Delete {0}</source>
       <translation>{0} löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="67" />
+      <location filename="..\gui\stage_undo.py" line="70" />
       <source>Duplicate {0}</source>
       <translation>{0} duplizieren</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="68" />
+      <location filename="..\gui\stage_undo.py" line="71" />
       <source>Move {0}</source>
       <translation>{0} verschieben</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="69" />
+      <location filename="..\gui\stage_undo.py" line="72" />
       <source>Align {0}</source>
       <translation>{0} ausrichten</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="70" />
+      <location filename="..\gui\stage_undo.py" line="73" />
       <source>Spread {0}</source>
       <translation>{0} verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="71" />
+      <location filename="..\gui\stage_undo.py" line="74" />
       <source>Turn {0}</source>
       <translation>{0} drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="72" />
+      <location filename="..\gui\stage_undo.py" line="75" />
       <source>Resize {0}</source>
       <translation>Größe von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="73" />
+      <location filename="..\gui\stage_undo.py" line="76" />
       <source>Rename {0}</source>
       <translation>{0} umbenennen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="74" />
+      <location filename="..\gui\stage_undo.py" line="77" />
       <source>Edit {0}</source>
       <translation>{0} bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="75" />
+      <location filename="..\gui\stage_undo.py" line="78" />
       <source>Set height of {0}</source>
       <translation>Höhe von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="76" />
+      <location filename="..\gui\stage_undo.py" line="79" />
       <source>Set layer of {0}</source>
       <translation>Layer von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="77" />
+      <location filename="..\gui\stage_undo.py" line="80" />
       <source>Number {0}</source>
       <translation>{0} nummerieren</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="78" />
+      <location filename="..\gui\stage_undo.py" line="81" />
       <source>Set number of {0}</source>
       <translation>Nummer von {0} setzen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="80" />
+      <location filename="..\gui\stage_undo.py" line="83" />
       <source>Set orientation of {0}</source>
       <translation>Ausrichtung von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="82" />
+      <location filename="..\gui\stage_undo.py" line="85" />
+      <source>Set mode of {0}</source>
+      <translation>Modus von {0} ändern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_undo.py" line="86" />
+      <source>Set universe of {0}</source>
+      <translation>Universum von {0} ändern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_undo.py" line="88" />
+      <source>Set role of {0}</source>
+      <translation>Rolle von {0} ändern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_undo.py" line="89" />
       <source>Set groups of {0}</source>
       <translation>Gruppen von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="83" />
+      <location filename="..\gui\stage_undo.py" line="90" />
       <source>Set primary group of {0}</source>
       <translation>Primärgruppe von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="85" />
+      <location filename="..\gui\stage_undo.py" line="92" />
       <source>Change stage size</source>
       <translation>Bühnengröße ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="87" />
+      <location filename="..\gui\stage_undo.py" line="94" />
       <source>Change grid size</source>
       <translation>Rastergröße ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="98" />
+      <location filename="..\gui\stage_undo.py" line="105" />
       <source>Stage</source>
       <translation>Bühne</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="542" />
+      <location filename="..\gui\stage_undo.py" line="549" />
       <source>Change the stage</source>
       <translation>Bühne ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="677" />
+      <location filename="..\gui\stage_undo.py" line="684" />
       <source>The rig was changed as a whole. The undo list is empty now.</source>
       <translation>Das Rig wurde als Ganzes geändert. Die Rückgängig-Liste ist jetzt leer.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="704" />
+      <location filename="..\gui\stage_undo.py" line="711" />
       <source>"{0}" is not possible any more: {1} is no longer in the project. Nothing was changed, the undo list is empty now.</source>
       <translation>"{0}" geht nicht mehr: {1} ist nicht mehr im Projekt. Es wurde nichts geändert, die Rückgängig-Liste ist jetzt leer.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="708" />
+      <location filename="..\gui\stage_undo.py" line="715" />
       <source>"{0}" is not possible any more: {1} was changed or used elsewhere since. Nothing was changed, the undo list is empty now.</source>
       <translation>"{0}" geht nicht mehr: {1} wurde inzwischen anderswo geändert oder benutzt. Es wurde nichts geändert, die Rückgängig-Liste ist jetzt leer.</translation>
     </message>
@@ -10791,27 +10881,27 @@ Trotzdem löschen? Sie nutzen dann die im Block gespeicherte Position.</translat
       <translation>Fixtures auf {0} überlappen sich: dort hängen schon andere.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="486" />
+      <location filename="..\gui\stage_arrange.py" line="492" />
       <source>Copies that hang on no truss: {0}</source>
       <translation>Kopien, die an keiner Truss hängen: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="555" />
+      <location filename="..\gui\stage_arrange.py" line="560" />
       <source>Spread evenly</source>
       <translation>Gleichmäßig verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="561" />
+      <location filename="..\gui\stage_arrange.py" line="566" />
       <source>Spread along {0}</source>
       <translation>Auf {0} verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="565" />
+      <location filename="..\gui\stage_arrange.py" line="570" />
       <source>Spread along truss</source>
       <translation>Auf Truss verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_arrange.py" line="570" />
+      <location filename="..\gui\stage_arrange.py" line="575" />
       <source>Number fixtures</source>
       <translation>Fixtures nummerieren</translation>
     </message>

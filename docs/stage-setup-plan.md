@@ -896,6 +896,18 @@ Built on 2026-12-26: dots and legend (51), zoom (50), numbers (44), names (36), 
 
 ### Stage 10: Start of a project
 
+Part 1 built on 2026-12-26: several lamps in the table (29, 30) and the mode box of the fixture browser. Tests: `tests/unit/test_several_fixtures.py`, `tests/unit/test_repatch.py`, `tests/unit/test_fixture_browser.py`, the table `ACTIONS` of `tests/e2e/test_fixtures_undo.py`, `do_patch_several` in `tests/e2e/twin.py`. Open: 33, 37, 38. Settled on the way:
+
+- Delete asks for a single lamp too: with the key it is easily hit by mistake. After it the row that took the place of the first one is selected.
+- A copy made on the Fixtures tab no longer goes to the front edge (stage 6). It stands one grid step to the right of its original, or to the left, behind, in front, or as many steps as it takes; a row goes together. On a truss it goes along the metal, on a tower down. When a truss is full, copies hang between the lamps, up to 25 cm apart, then they come off, and the status bar counts them as on the Stage tab. The Stage tab still asks for the distance.
+- New addresses (`utils/repatch.py`): a lamp stays where it fits, else it goes to the next free place behind, else before. The order of the selected lamps stays. Lamps that share an address keep sharing it, and an overlap that is there already may stay. A mode never moves a lamp to another universe: then there is no room.
+- A universe counts when it is finished (Enter, leaving the field, the arrows, a save), not digit by digit: on the way to 12 the lamps would go through universe 1. Going through several with the arrows, each is looked at from the addresses at the start, so those that are passed leave no mark.
+- A single lamp gets a free address too. Before, it kept its own and lay on another one.
+- With several models selected the mode box lists the modes of each, with the model behind the name. A mode of the same name of another model is another mode.
+- The role is that of the primary group, so the step is named after the groups. Lamps in no group are counted.
+- The primary group in the inspector is for all selected rows as well: with "4 fixtures" above it, it could not mean the first one only. Name and address are off with several.
+- Still no steps: name and address in the inspector, the order of a group, the matrix grid, Untangle and Compact addresses.
+
 - **Findings:** 29, 30, 33, 37, 38
 - **What:** Empty project, universes, fixture browser, several lamps in the table.
 - **Files:** `gui/gui.py`, `gui/tabs/configuration_tab.py`, `gui/tabs/fixtures_tab.py`, `gui/dialogs/fixture_browser_dialog.py`, `utils/fixture_library.py`

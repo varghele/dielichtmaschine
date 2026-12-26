@@ -36,7 +36,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   back with its settings, its matrix grid, its fixtures and its submasters; what ran on it
   on the Live tab stays off, and the status bar says so. Both tabs share one
   list, the timeline keeps its own, and Ctrl+Z acts on the tab that is shown.
-  Address, name and mode changed in between stay. In a field Ctrl+Z first
+  Address and name changed in between stay. In a field Ctrl+Z first
   takes back what was typed there. Redo is on Ctrl+Y and on Ctrl+Shift+Z. A
   copy that lands in a new universe now goes to the ArtNet node of the project
   at once; it was broadcast until the next save.
@@ -54,6 +54,16 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Arrow keys on the Stage plan.** They move what is selected by one grid
   step, with Shift by 1 cm. Fixtures on a truss go along it. Ctrl+A selects
   all fixtures that are neither hidden nor locked.
+- **Several fixtures at once on the Fixtures tab.** Delete (button, menu, Del
+  key) works on all selected rows and asks once, with their number. Duplicate
+  (button, menu, Ctrl+D) copies all of them, each beside its original or along
+  its truss, never on another lamp, and selects the copies; they used to stand
+  at the front edge and hang on nothing. Universe, mode, primary group and role
+  change for all selected rows, "-" means that they differ. Another universe or
+  a wider mode brings free addresses along: fixtures that fit stay, the others
+  keep their order, and when there is no room nothing changes and the status
+  bar says so. Fixtures without the chosen mode stay as they are and are
+  counted. Universe, mode and role can be undone.
 - **A mode when adding fixtures.** The fixture browser has it beside Quantity,
   with the number of channels. It was always the first one.
 - **Align and spread fixtures.** Right-click selected fixtures: Align in a
@@ -578,7 +588,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   between its lamps, and nothing jumps to the mouse when it is grabbed. The
   right-click menu belongs to the thing under the mouse, whatever was selected
   before; a lamp of a locked layer has none.
-- **New lamps no longer lie in one pile.** Added or duplicated ones, and those
+- **New lamps no longer lie in one pile.** Added ones, and those
   of a QLC+ workspace, a lighting table or a fixture list without X and Y,
   stand in a row at the front edge of the stage. A new stage element stands
   beside the last one and is selected. Lamps of existing projects stay where

@@ -26,7 +26,7 @@ HIGHEST = 999
 UPRIGHT = 0.17
 
 
-def _turned(x: float, y: float, degrees: float) -> tuple:
+def turned(x: float, y: float, degrees: float) -> tuple:
     """Clockwise on the plan, with y down the plan."""
     angle = radians(degrees)
     return x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle)
@@ -41,14 +41,14 @@ def order_on(truss, x: float, y: float, z: float) -> tuple:
     if is_tower(truss.kind):
         return -round(z, 2), round(x, 2), -round(y, 2)
     shape = shape_of(truss)
-    way = shape.along(*_turned(x - truss.x, truss.y - y, -truss.rotation))
+    way = shape.along(*turned(x - truss.x, truss.y - y, -truss.rotation))
     if shape.closed:
-        back = shape.along(*_turned(0.0, -1e6, -truss.rotation))
+        back = shape.along(*turned(0.0, -1e6, -truss.rotation))
         # A hair before the back is still at the back.
         way = (way - back + 0.005) % shape.length
     else:
         (x0, y0), (x1, y1) = shape.at(0.0), shape.at(shape.length)
-        right, down = _turned(x1 - x0, y1 - y0, truss.rotation)
+        right, down = turned(x1 - x0, y1 - y0, truss.rotation)
         upright = abs(right) <= UPRIGHT * hypot(right, down)
         if (down if upright else right) < 0:
             way = shape.length - way

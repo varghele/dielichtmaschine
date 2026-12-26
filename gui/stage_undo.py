@@ -58,6 +58,9 @@ def step_text(what: str, things=()) -> str:
     elif all(isinstance(thing, Fixture) for thing in things):
         named = QCoreApplication.translate(
             "StageUndo", "{0} fixtures").format(len(things))
+    elif all(isinstance(thing, FixtureGroup) for thing in things):
+        named = QCoreApplication.translate(
+            "StageUndo", "{0} groups").format(len(things))
     else:
         named = QCoreApplication.translate(
             "StageUndo", "{0} objects").format(len(things))
@@ -79,6 +82,10 @@ def step_text(what: str, things=()) -> str:
             "StageUndo", "Set number of {0}"),
         "orientation": QCoreApplication.translate(
             "StageUndo", "Set orientation of {0}"),
+        "mode": QCoreApplication.translate("StageUndo", "Set mode of {0}"),
+        "universe": QCoreApplication.translate(
+            "StageUndo", "Set universe of {0}"),
+        "role": QCoreApplication.translate("StageUndo", "Set role of {0}"),
         "groups": QCoreApplication.translate("StageUndo", "Set groups of {0}"),
         "primary": QCoreApplication.translate(
             "StageUndo", "Set primary group of {0}"),

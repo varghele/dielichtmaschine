@@ -541,10 +541,9 @@ def test_duplicate_creates_conflict_free_copy(qapp, sample_configuration):
         tab.deleteLater()
 
 
-def test_a_copy_stands_at_the_front_and_hangs_on_nothing(
-        qapp, sample_configuration):
-    """Not on top of its original. The layer of the truss goes, as when a
-    lamp is pulled off it; height and direction stay."""
+def test_a_copy_hangs_beside_its_original(qapp, sample_configuration):
+    """Along the truss, not on top of the original, and a further one where
+    there is room."""
     from config.models import StageElement, StageLayer
     config = sample_configuration
     original = config.fixtures[0]
@@ -552,17 +551,16 @@ def test_a_copy_stands_at_the_front_and_hangs_on_nothing(
     original.layer, original.docked_to = "Truss 1", "t1"
     config.stage_layers = [StageLayer("Truss 1", 4.0)]
     config.stage_elements = [StageElement(
-        "truss-straight", y=1.0, layer="Truss 1", element_id="t1")]
+        "truss-straight", y=1.0, width=4.0, layer="Truss 1",
+        element_id="t1", z_height=4.0)]
     tab = _make_tab(qapp, config)
     try:
         for _ in range(2):
             tab._select_rows([0])
             tab.duplicate_btn.click()
-        front = -config.stage_height / 2 + 0.5
         assert [(f.x, f.y, f.z, f.layer, f.docked_to)
                 for f in config.fixtures] == [
-            (1.0, 1.0, 4.0, "Truss 1", "t1"),
-            (0.0, front, 4.0, "", ""), (1.0, front, 4.0, "", "")]
+            (x, 1.0, 4.0, "Truss 1", "t1") for x in (1.0, 1.5, 0.5)]
     finally:
         tab.deleteLater()
 
@@ -581,7 +579,7 @@ def test_duplicate_copies_every_property(qapp, sample_configuration):
         tab.duplicate_btn.click()
         before, after = (asdict(f) for f in sample_configuration.fixtures)
         assert {k for k in before if before[k] != after[k]} == {
-            "name", "address", "x", "y", "docked_to"}
+            "name", "address", "x", "docked_to"}    # there is no truss
         after = sample_configuration.fixtures[1]
         assert after.groups is not original.groups
         assert after.calibration is not original.calibration
@@ -589,7 +587,11 @@ def test_duplicate_copies_every_property(qapp, sample_configuration):
         tab.deleteLater()
 
 
-def test_remove_deletes_selected_fixture(qapp, sample_configuration):
+def test_remove_deletes_selected_fixture(qapp, sample_configuration,
+                                         monkeypatch):
+    from PyQt6.QtWidgets import QMessageBox
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(
+        lambda *a, **k: QMessageBox.StandardButton.Yes))
     tab = _make_tab(qapp, sample_configuration)
     try:
         tab.remove_btn.click()

@@ -93,6 +93,10 @@ class RowOutlineTableWidget(QTableWidget):
         self._overlay.show()
         self._overlay.raise_()
 
+    def is_editing(self) -> bool:
+        """Whether something is being typed in a cell."""
+        return self.state() == self.State.EditingState
+
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         # Keep the overlay covering the full viewport, and on top of any

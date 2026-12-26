@@ -539,6 +539,23 @@ class Twin:
         self._apart(tab, lamp, before)
         return lamp.current_mode
 
+    def do_patch_several(self):
+        """Another universe or mode for some lamps at once."""
+        tab, lamp = self._pick_lamp()
+        rows = [row for row, other in enumerate(self.config.fixtures)
+                if other is lamp or self.choose.random() < 0.4]
+        tab._select_rows(rows)
+        if self.choose.random() < 0.5:
+            tab.insp_universe.setValue(self.choose.choice(
+                list(self.config.universes)))
+        elif tab.insp_mode.count():
+            tab.insp_mode.setCurrentIndex(
+                self.choose.randrange(tab.insp_mode.count()))
+        if not self.overlaps:
+            assert not lint_dmx_addresses(self.config.fixtures).conflicts
+        return [(f.name, f.universe, f.address, f.current_mode)
+                for f in (self.config.fixtures[row] for row in rows)]
+
     def do_rename_lamp(self):
         tab, lamp = self._pick_lamp()
         tab._on_inspector_name(f"Lamp {self.choose.randrange(10 ** 6)}")
@@ -546,7 +563,7 @@ class Twin:
 
     def do_remove_lamp(self):
         tab, lamp = self._pick_lamp()
-        tab._remove_fixture()
+        tab.delete_fixtures([lamp])
         return lamp.name
 
     def do_membership(self):

@@ -542,7 +542,8 @@ class TestRigEditsReachTheOutput:
         goto_tab(main_window, TAB_SHOWS)
         play(main_window)
         assert wait_for(lambda: wire.value(11) == LEVEL)
-        self._select(main_window, row=1)._remove_fixture()
+        self._select(main_window, row=1).delete_fixtures(
+            [main_window.config.fixtures[1]])
         assert wait_for(lambda: wire.value(11) == 0)
         assert settle(wire)
         assert wire.value(1) == LEVEL
@@ -1304,8 +1305,7 @@ class TestDeletedUniverse:
         goto_tab(rig, TAB_FIXTURES)
         tab = rig.fixtures_tab
         if emptied_by == "delete":
-            tab.table.selectRow(1)
-            tab.remove_btn.click()
+            tab.delete_fixtures([rig.config.fixtures[1]])
             tab.table.selectRow(0)
             tab.insp_universe.setValue(2)
             address = 1

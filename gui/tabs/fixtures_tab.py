@@ -35,10 +35,16 @@ the layers. All other editing happens in the inspector; the table is a
 display of config.fixtures (row index == config index, no sorting). Inspector
 editors write straight into the config, then refresh the affected table
 row(s), the DMX lint, the groups panel and the status strip.
+
+With several rows selected the inspector is for all of them: universe, mode,
+primary group and role change for each, "-" means that they differ, and name
+and address are off. Another mode or universe brings free addresses along
+(utils/repatch.py).
 """
 
 import logging
 import math
+import time
 
 from PyQt6 import QtWidgets, QtCore, QtGui
 from PyQt6.QtWidgets import (
@@ -54,7 +60,9 @@ from gui.dialog_buttons import dialog_buttons
 from gui.fixture_numbering import double_note, number_lamps
 from gui.group_palette import GROUP_PALETTE, saved_group_color
 from gui.hidden_layers import strike_hidden
-from gui.stage_undo import RigUndo
+from gui.StageView import StageView
+from gui.stage_arrange import came_off
+from gui.stage_undo import MERGE_PAUSE_S, RigUndo
 from gui.theme_tokens import THEMES
 from gui.theme_style import active_tokens
 from gui.ui_metrics import (
@@ -62,10 +70,12 @@ from gui.ui_metrics import (
 )
 from gui.widgets.group_row_delegate import GroupRowDelegate
 from gui.widgets.number_field import NumberField
+from gui.widgets.place_field import PlaceField
 from utils.fixture_copies import add_copy, refresh_groups, settle
 from utils.fixture_numbers import doubles, number_copies
-from utils.free_places import place_new_lamps
+from utils.free_places import place_copies, place_new_lamps
 from utils.fixture_utils import get_cached_fixture_definitions
+from utils.repatch import channels_needed, free_addresses
 from utils.stage_layers import layer_of_copy, put_on, write
 from utils.dmx_conflicts import (
     AddressConflict,
@@ -447,6 +457,8 @@ class FixturesTab(BaseTab):
         self.existing_groups = set()
         # Groups-panel selection (independent of the table selection).
         self._selected_group = None
+        # What _repatch did last, for a step that goes on from there.
+        self._repatched = None
         # (manufacturer, model) -> legacy definition dict or None.
         self._definition_memo = {}
         self._tokens = None
@@ -496,10 +508,10 @@ class FixturesTab(BaseTab):
         self._selected_before = []
         rig_undo.stepping.connect(self._remember_selection)
 
-    def _step(self, what: str, about):
+    def _step(self, what: str, about, run=None):
         """Everything in ``with self._step(...)`` is one undo step."""
         self.rig_undo.follow(self.config)
-        return self.rig_undo.step(what, about)
+        return self.rig_undo.step(what, about, run)
 
     def _remember_selection(self) -> None:
         """Before an undo: afterwards the rows are other fixtures."""
@@ -809,11 +821,31 @@ class FixturesTab(BaseTab):
         self._fit_columns()
         header.sectionResized.connect(self._on_column_resized)
         self.table.viewport().installEventFilter(self)
+        self.table.installEventFilter(self)
 
     def eventFilter(self, watched, event):
         if event.type() == QtCore.QEvent.Type.Resize:
             self._fit_columns()
+        elif event.type() == QtCore.QEvent.Type.KeyPress \
+                and watched is self.table and self._table_key(event):
+            return True
         return super().eventFilter(watched, event)
+
+    DUPLICATE = StageView.DUPLICATE
+
+    def _table_key(self, event) -> bool:
+        """Delete and Ctrl+D, while the table has the focus and nothing is
+        typed in a cell of it."""
+        if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            act = self._remove_fixture
+        elif event.keyCombination() == QtGui.QKeySequence(self.DUPLICATE)[0]:
+            act = self._duplicate_fixture
+        else:
+            return False
+        if not self.table.is_editing() and not self.rig_undo.busy() \
+                and not event.isAutoRepeat():
+            act()
+        return True
 
     def _fit_columns(self):
         """Give the columns their widths for the room there is, unless the
@@ -912,8 +944,8 @@ class FixturesTab(BaseTab):
         uni_col.setSpacing(4)
         uni_col.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Universe"), point_size=8,
                                      tracking_em=0.1))
-        self.insp_universe = QtWidgets.QSpinBox()
-        self.insp_universe.setRange(0, 16)
+        self.insp_universe = PlaceField(lowest=0, highest=16, step=1)
+        self.insp_universe.setDecimals(0)
         self.insp_universe.valueChanged.connect(self._on_inspector_universe)
         uni_col.addWidget(self.insp_universe)
         patch_row.addLayout(uni_col)
@@ -930,6 +962,7 @@ class FixturesTab(BaseTab):
 
         layout.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Mode"), point_size=8, tracking_em=0.1))
         self.insp_mode = QtWidgets.QComboBox()
+        self.insp_mode.setPlaceholderText("-")
         self.insp_mode.currentIndexChanged.connect(self._on_inspector_mode)
         layout.addWidget(self.insp_mode)
 
@@ -943,6 +976,7 @@ class FixturesTab(BaseTab):
         group_col.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Primary group"), point_size=8,
                                        tracking_em=0.1))
         self.insp_group = QtWidgets.QComboBox()
+        self.insp_group.setPlaceholderText("-")
         self.insp_group.currentTextChanged.connect(self._on_inspector_group)
         group_col.addWidget(self.insp_group)
         group_role_row.addLayout(group_col, 1)
@@ -951,6 +985,7 @@ class FixturesTab(BaseTab):
         role_col.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Role"), point_size=8,
                                       tracking_em=0.1))
         self.insp_role = QtWidgets.QComboBox()
+        self.insp_role.setPlaceholderText("-")
         self.insp_role.addItems(list(LIGHTING_ROLES))
         self.insp_role.currentTextChanged.connect(self._on_inspector_role)
         role_col.addWidget(self.insp_role)
@@ -969,11 +1004,11 @@ class FixturesTab(BaseTab):
         footer = QtWidgets.QHBoxLayout()
         footer.setSpacing(8)
         self.duplicate_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Duplicate"))
-        self.duplicate_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Duplicate Fixture"))
+        self.duplicate_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Duplicate the selected fixtures (Ctrl+D)"))
         footer.addWidget(self.duplicate_btn, 1)
         self.remove_btn = QtWidgets.QPushButton(QCoreApplication.translate("FixturesTab", "Delete"))
         self.remove_btn.setProperty("role", "destructive-outline")
-        self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Delete Fixture"))
+        self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Delete the selected fixtures (Del)"))
         footer.addWidget(self.remove_btn, 1)
         layout.addLayout(footer)
 
@@ -992,7 +1027,9 @@ class FixturesTab(BaseTab):
         self.remove_btn.clicked.connect(self._remove_fixture)
         self.duplicate_btn.clicked.connect(self._duplicate_fixture)
         self.group_add_btn.clicked.connect(self._add_group)
-        self.table.itemSelectionChanged.connect(self._refresh_inspector)
+        # Also the field with the cursor: it is for other fixtures now.
+        self.table.itemSelectionChanged.connect(
+            lambda: self._refresh_inspector(force=True))
         self.table.customContextMenuRequested.connect(
             self._show_table_context_menu)
         self.table.cellDoubleClicked.connect(self._on_cell_double_clicked)
@@ -1100,8 +1137,9 @@ class FixturesTab(BaseTab):
             self._ensure_group_color(name)
 
     def take_typed(self) -> None:
-        """A number that is typed in its cell without Enter counts now. The
-        cell stays open."""
+        """A number that is typed in its cell or in the field for the
+        universe without Enter counts now. The cell stays open."""
+        self.insp_universe.interpretText()
         field = self.table.findChild(NumberField)
         if field is not None:
             self._number_delegate.commitData.emit(field)
@@ -1526,23 +1564,27 @@ class FixturesTab(BaseTab):
                 if model else {item.row() for item in self.table.selectedItems()})
         return sorted(r for r in rows if 0 <= r < len(self.config.fixtures))
 
+    def _selected_fixtures(self) -> list:
+        return [self.config.fixtures[row]
+                for row in self._selected_fixture_rows()]
+
     def _refresh_inspector(self, force: bool = False):
-        """Load the selected fixture into the inspector.
+        """Load the selected fixtures into the inspector.
 
         Signals stay blocked during population; widgets the user is
         typing into (focus) are skipped so a refresh never fights the
         caret or a half-typed value, unless ``force`` is set.
         """
-        row = self._selected_fixture_row()
-        fixture = self.config.fixtures[row] if row >= 0 else None
-
-        enabled = fixture is not None
+        lamps = self._selected_fixtures()
+        lamp = lamps[0] if len(lamps) == 1 else None    # the only one
         for editor in self._inspector_editors:
-            editor.setEnabled(enabled)
-        self.duplicate_btn.setEnabled(enabled)
-        self.remove_btn.setEnabled(enabled)
+            editor.setEnabled(bool(lamps))
+        for editor in (self.insp_name, self.insp_address):
+            editor.setEnabled(lamp is not None)
+        self.duplicate_btn.setEnabled(bool(lamps))
+        self.remove_btn.setEnabled(bool(lamps))
 
-        if fixture is None:
+        if not lamps:
             self.inspector_title.setText(QCoreApplication.translate("FixturesTab", "No fixture"))
             self.inspector_source.setText("")
             self.insp_position.setText("")
@@ -1557,61 +1599,104 @@ class FixturesTab(BaseTab):
             self._refresh_capabilities_and_map(None)
             return
 
-        self.inspector_title.setText(fixture.name or fixture.model)
-        source = "GDTF" if fixture.definition_source == "gdtf" else "QXF"
-        self.inspector_source.setText(
-            f"{fixture.manufacturer} · {fixture.model} · {source}")
+        self._show_heading(lamps)
+        for editor, show in (
+                (self.insp_name, self._show_name),
+                (self.insp_universe, self._show_universe),
+                (self.insp_address, self._show_address),
+                (self.insp_mode, self._show_modes),
+                (self.insp_group, self._show_primary_groups),
+                (self.insp_role, self._show_role)):
+            if force or not editor.hasFocus():
+                editor.blockSignals(True)
+                show(lamps)
+                editor.blockSignals(False)
+        self._show_position(lamps)
+        alike = len({(f.manufacturer, f.model, f.current_mode)
+                     for f in lamps}) == 1
+        self._refresh_capabilities_and_map(lamps[0] if alike else None)
 
-        if force or not self.insp_name.hasFocus():
-            self.insp_name.blockSignals(True)
-            self.insp_name.setText(fixture.name)
-            self.insp_name.blockSignals(False)
+    # Each of these shows what the selected fixtures (at least one) have.
+    def _show_heading(self, lamps):
+        lamp = lamps[0]
+        self.inspector_title.setText(
+            lamp.name or lamp.model if len(lamps) == 1
+            else QCoreApplication.translate(
+                "FixturesTab", "{0} fixtures").format(len(lamps)))
+        models = {(f.manufacturer, f.model, f.definition_source)
+                  for f in lamps}
+        if len(models) == 1:
+            source = "GDTF" if lamp.definition_source == "gdtf" else "QXF"
+            self.inspector_source.setText(
+                f"{lamp.manufacturer} · {lamp.model} · {source}")
+        else:
+            self.inspector_source.setText(QCoreApplication.translate(
+                "FixturesTab", "{0} models").format(len(models)))
 
-        for spin, value in ((self.insp_universe, fixture.universe),
-                            (self.insp_address, fixture.address)):
-            if force or not spin.hasFocus():
-                spin.blockSignals(True)
-                spin.setValue(value)
-                spin.blockSignals(False)
+    def _show_name(self, lamps):
+        self.insp_name.setText(lamps[0].name if len(lamps) == 1 else "-")
 
-        if force or not self.insp_mode.hasFocus():
-            self.insp_mode.blockSignals(True)
-            self.insp_mode.clear()
-            if fixture.available_modes:
-                for mode in fixture.available_modes:
-                    self.insp_mode.addItem(f"{mode.name} ({mode.channels}ch)")
-                index = next(
-                    (i for i, mode in enumerate(fixture.available_modes)
-                     if mode.name == fixture.current_mode), 0)
-                self.insp_mode.setCurrentIndex(index)
-            else:
-                self.insp_mode.addItem(fixture.current_mode)
-            self.insp_mode.blockSignals(False)
+    def _show_universe(self, lamps):
+        universes = [lamp.universe for lamp in lamps]
+        field = self.insp_universe
+        field.drop_typing()
+        field.setMaximum(max(16, *universes, *(self.config.universes or ())))
+        field.show_places(universes)
 
-        if force or not self.insp_group.hasFocus():
-            self.insp_group.blockSignals(True)
-            self.insp_group.clear()
-            self.insp_group.addItem("")
-            for group in sorted(self.config.groups.keys()):
-                self.insp_group.addItem(group)
-            self.insp_group.setCurrentText(primary_group_name(fixture))
-            self.insp_group.blockSignals(False)
+    def _show_address(self, lamps):
+        # Below the lowest one stands "-".
+        one = len(lamps) == 1
+        self.insp_address.setMinimum(1 if one else 0)
+        self.insp_address.setSpecialValueText("" if one else "-")
+        self.insp_address.setValue(lamps[0].address if one else 0)
 
-        if force or not self.insp_role.hasFocus():
-            group = primary_group(self.config, fixture)
-            role = getattr(group, "lighting_role", "") if group else ""
-            self.insp_role.blockSignals(True)
-            index = self.insp_role.findText(role or "")
-            self.insp_role.setCurrentIndex(index if index >= 0 else 0)
-            self.insp_role.blockSignals(False)
-            self.insp_role.setEnabled(bool(fixture.groups))
+    def _show_modes(self, lamps):
+        """The modes of each model that is selected. The data of an entry is
+        (manufacturer, model, name of the mode)."""
+        models = {(lamp.manufacturer, lamp.model): lamp for lamp in
+                  reversed(lamps)}
+        self.insp_mode.clear()
+        for (maker, model), lamp in reversed(models.items()):
+            for mode in lamp.available_modes:
+                text = f"{mode.name} ({mode.channels}ch)"
+                if len(models) > 1:
+                    text += f" · {model}"
+                self.insp_mode.addItem(text, (maker, model, mode.name))
+        now = {lamp.current_mode for lamp in lamps}
+        if len(models) > 1 or len(now) > 1:
+            self.insp_mode.setCurrentIndex(-1)
+        elif self.insp_mode.count():
+            self.insp_mode.setCurrentIndex(next(
+                (i for i, mode in enumerate(lamps[0].available_modes)
+                 if mode.name in now), 0))
+        else:
+            self.insp_mode.addItem(lamps[0].current_mode)
 
-        group = primary_group(self.config, fixture)
-        z = fixture.get_effective_z(group)
-        self.insp_position.setText(
-            f"X {fixture.x:.2f}   Y {fixture.y:.2f}   Z {z:.2f} m")
+    def _show_primary_groups(self, lamps):
+        self.insp_group.clear()
+        self.insp_group.addItem("")
+        for group in sorted(self.config.groups.keys()):
+            self.insp_group.addItem(group)
+        names = {primary_group_name(lamp) for lamp in lamps}
+        self.insp_group.setCurrentIndex(
+            self.insp_group.findText(names.pop()) if len(names) == 1 else -1)
 
-        self._refresh_capabilities_and_map(fixture)
+    def _show_role(self, lamps):
+        """The role is that of the primary group."""
+        roles = {(getattr(group, "lighting_role", "") if group else "") or ""
+                 for group in (primary_group(self.config, lamp)
+                               for lamp in lamps)}
+        self.insp_role.setCurrentIndex(
+            max(0, self.insp_role.findText(roles.pop()))
+            if len(roles) == 1 else -1)
+        self.insp_role.setEnabled(any(lamp.groups for lamp in lamps))
+
+    def _show_position(self, lamps):
+        places = [{f"{value:.2f}" for value in values} for values in zip(*(
+            (lamp.x, lamp.y, lamp.get_effective_z(
+                primary_group(self.config, lamp))) for lamp in lamps))]
+        self.insp_position.setText("X {0}   Y {1}   Z {2} m".format(*(
+            place.pop() if len(place) == 1 else "-" for place in places)))
 
     # -- capabilities + channel map ------------------------------------
     def _resolve_definition(self, fixture):
@@ -1704,22 +1789,100 @@ class FixturesTab(BaseTab):
         self._sync_fingerprint()
         self._notify_main_window_soon()
 
-    def _on_inspector_universe(self, value: int):
-        row = self._selected_fixture_row()
-        if row < 0 or self._is_rebuilding:
+    def _on_inspector_universe(self, value: float):
+        """Another universe for all selected fixtures."""
+        value = int(value)
+        lamps = [lamp for lamp in self._selected_fixtures()
+                 if lamp.universe != value]
+        if not lamps or self._is_rebuilding:
             return
-        fixture = self.config.fixtures[row]
-        if fixture.universe == value:
+        self._repatch("universe", lamps, lambda lamp: (
+            value, lamp.current_mode, fixture_channel_count(lamp)))
+
+    def _repatch(self, what: str, lamps: list, change, left: int = 0):
+        """Another mode or universe for these fixtures, one undo step.
+        ``change(lamp)`` is its (universe, mode, number of channels). All get
+        free addresses, or nothing changes. Then everything shows it, and the
+        status bar says what else happened. ``left`` were selected too, but
+        do not have the mode."""
+        def patch():
+            return {id(lamp): (lamp.universe, lamp.address,
+                               lamp.current_mode) for lamp in lamps}
+
+        def write_patch(values):
+            for lamp in lamps:
+                (lamp.universe, lamp.address,
+                 lamp.current_mode) = values[id(lamp)]
+
+        before = now = patch()
+        if self._repatched is not None:
+            # On the way through the universes or modes with an arrow each
+            # one is looked at from where the fixtures came from. Otherwise
+            # those that are passed would leave their mark on the addresses.
+            last, when, was, became = self._repatched
+            if last == what and became == now \
+                    and time.monotonic() - when <= MERGE_PAUSE_S:
+                before = was
+        with self._step(what, lamps, run=(what, *now)):
+            wanted = {id(lamp): change(lamp) for lamp in lamps}
+            write_patch(before)
+            asked = [(lamp, wanted[id(lamp)][0], wanted[id(lamp)][2])
+                     for lamp in lamps]
+            found = free_addresses(self.config.fixtures, asked)
+            if found.addresses is None:
+                write_patch(now)
+            else:
+                write_patch({key: (universe, found.addresses[key], mode)
+                             for key, (universe, mode, _n) in wanted.items()})
+                self.config.ensure_universes_for_fixtures()
+        if found.addresses is None:
+            self._refresh_inspector(force=True)
+            self._say(QCoreApplication.translate(
+                "FixturesTab", "Nothing was changed: no room for {0} "
+                "channels in universe {1}.").format(
+                    channels_needed(asked, found.full), found.full))
             return
-        fixture.universe = value
-        self.config.ensure_universes_for_fixtures()
-        item = self.table.item(row, COL_UNI)
-        if item is not None:
-            item.setText(f"U{value}")
+        self._repatched = what, time.monotonic(), before, patch()
+        self._show_patch()
+        self._refresh_inspector(force=True)
+        self._notify_main_window()
+        moved = sum(before[id(lamp)][1] != lamp.address for lamp in lamps)
+        self._say(*filter(None, (
+            moved and QCoreApplication.translate(
+                "FixturesTab", "New address for {0} fixture(s).").format(
+                    moved),
+            self._left_alone(left))))
+
+    @staticmethod
+    def _left_alone(count: int) -> str:
+        return count and QCoreApplication.translate(
+            "FixturesTab", "{0} fixture(s) do not have this mode and stay "
+            "as they are.").format(count) or ""
+
+    def _say(self, *texts) -> None:
+        """In the status bar of the window. Without a text what stands there
+        goes: it was about something before."""
+        window = self.window()
+        if hasattr(window, "statusBar"):
+            window.statusBar().showMessage(
+                " · ".join(filter(None, texts)), 8000)
+
+    def _show_patch(self):
+        """The MODE, UNI and ADDRESS cells again, and what goes with them."""
+        for row, fixture in enumerate(
+                self.config.fixtures[:self.table.rowCount()]):
+            channels = fixture_channel_count(fixture)
+            for column, text in (
+                    (COL_MODE, f"{channels} CH"),
+                    (COL_UNI, f"U{fixture.universe}"),
+                    (COL_ADDRESS, format_address_range(
+                        fixture.address, channels))):
+                item = self.table.item(row, column)
+                if item is not None and item.text() != text:
+                    item.setText(text)
         self._update_conflict_indicators()
         self._update_status_strip()
         self._sync_fingerprint()
-        self._notify_main_window_soon()
 
     def _on_inspector_address(self, value: int):
         row = self._selected_fixture_row()
@@ -1738,31 +1901,32 @@ class FixturesTab(BaseTab):
         self._notify_main_window_soon()
 
     def _on_inspector_mode(self, index: int):
-        row = self._selected_fixture_row()
-        if row < 0 or self._is_rebuilding or index < 0:
+        """Another mode for the selected fixtures of its model."""
+        chosen = self.insp_mode.itemData(index)
+        if chosen is None or self._is_rebuilding:
             return
-        fixture = self.config.fixtures[row]
-        if not (0 <= index < len(fixture.available_modes)):
-            return
-        mode = fixture.available_modes[index]
-        if fixture.current_mode == mode.name:
-            return
-        fixture.current_mode = mode.name
-        mode_item = self.table.item(row, COL_MODE)
-        if mode_item is not None:
-            mode_item.setText(f"{mode.channels} CH")
-        address_item = self.table.item(row, COL_ADDRESS)
-        if address_item is not None:
-            address_item.setText(
-                format_address_range(fixture.address, mode.channels))
-        self._update_conflict_indicators()
-        self._refresh_capabilities_and_map(fixture)
-        self._update_status_strip()
-        self._sync_fingerprint()
-        self._notify_main_window()
+        maker, model, name = chosen
+        lamps = self._selected_fixtures()
+        channels = {}
+        for lamp in lamps:
+            if (lamp.manufacturer, lamp.model) == (maker, model):
+                mode = next((mode for mode in lamp.available_modes
+                             if mode.name == name), None)
+                if mode is not None:
+                    channels[id(lamp)] = mode.channels
+        left = len(lamps) - len(channels)
+        lamps = [lamp for lamp in lamps if id(lamp) in channels
+                 and lamp.current_mode != name]
+        if lamps:
+            self._repatch("mode", lamps, lambda lamp: (
+                lamp.universe, name, channels[id(lamp)]), left)
+        else:
+            self._refresh_inspector(force=True)
+            self._say(self._left_alone(left))
 
     def _on_inspector_group(self, text: str):
-        """The inspector's "Primary group" combo: edits groups[0] ONLY.
+        """The inspector's "Primary group" combo: edits groups[0] ONLY, of
+        every selected fixture.
 
         Secondary memberships survive (only groups[0] is replaced).
         Picking a group
@@ -1772,48 +1936,41 @@ class FixturesTab(BaseTab):
         group, matching the old clear behavior for single-group
         fixtures. Membership add/remove lives in the table context menu.
         """
-        row = self._selected_fixture_row()
-        if row < 0 or self._is_rebuilding:
+        lamps = [lamp for lamp in self._selected_fixtures()
+                 if primary_group_name(lamp) != text]
+        if not lamps or self._is_rebuilding:
             return
-        fixture = self.config.fixtures[row]
-        if primary_group_name(fixture) == text:
-            return
-        rest = [g for g in fixture.groups[1:] if g != text]
-        with self._step("primary", [fixture]):
-            fixture.groups = ([text] + rest) if text else rest
+        with self._step("primary", lamps):
+            for lamp in lamps:
+                rest = [g for g in lamp.groups[1:] if g != text]
+                lamp.groups = ([text] + rest) if text else rest
             self._update_groups()
-        item = self.table.item(row, COL_GROUP)
-        if item is not None:
-            item.setText(group_column_text(fixture))
-            item.setToolTip(group_column_tooltip(fixture))
-        self._refresh_all_row_visuals()
-        self._update_conflict_indicators()
-        if self._selected_group not in self.config.groups:
-            self._selected_group = None
-        self._refresh_groups_panel()
-        self._update_status_strip()
-        # Role editor follows the (possibly new) group.
-        group = primary_group(self.config, fixture)
-        role = getattr(group, "lighting_role", "") if group else ""
-        self.insp_role.blockSignals(True)
-        index = self.insp_role.findText(role or "")
-        self.insp_role.setCurrentIndex(index if index >= 0 else 0)
-        self.insp_role.blockSignals(False)
-        self.insp_role.setEnabled(bool(fixture.groups))
-        self._sync_fingerprint()
-        self._notify_main_window()
+        self._after_group_assignment("")
+        # The other editors follow the (possibly new) group.
+        self._refresh_inspector(force=True)
 
     def _on_inspector_role(self, text: str):
-        row = self._selected_fixture_row()
-        if row < 0 or self._is_rebuilding:
+        """The role of the primary group of each selected fixture."""
+        if self._is_rebuilding:
             return
-        fixture = self.config.fixtures[row]
-        group = primary_group(self.config, fixture)
-        if group is None or group.lighting_role == text:
-            return
-        group.lighting_role = text
-        self._refresh_groups_panel()
-        self._sync_fingerprint()
+        lamps = self._selected_fixtures()
+        groups = {id(group): group for group in (
+            primary_group(self.config, lamp) for lamp in lamps)
+            if group is not None}
+        groups = [group for group in groups.values()
+                  if group.lighting_role != text]
+        if groups:
+            with self._step("role", groups):
+                for group in groups:
+                    group.lighting_role = text
+            self._refresh_groups_panel()
+            self._sync_fingerprint()
+            self._refresh_inspector(force=True)
+            self._notify_main_window()
+        without = sum(not lamp.groups for lamp in lamps)
+        self._say(without and QCoreApplication.translate(
+            "FixturesTab", "{0} fixture(s) are in no group and have no "
+            "role.").format(without))
 
     # ------------------------------------------------------------------
     # Status strip
@@ -1912,10 +2069,20 @@ class FixturesTab(BaseTab):
                             self._selected_fixture_rows()]))
         menu.addSeparator()
 
-        duplicate_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Duplicate"))
+        count = len(self._selected_fixture_rows())
+        duplicate_action = menu.addAction(
+            QCoreApplication.translate("FixturesTab", "Duplicate")
+            if count <= 1 else QCoreApplication.translate(
+                "FixturesTab", "Duplicate {0} fixtures").format(count))
         duplicate_action.triggered.connect(self._duplicate_fixture)
-        remove_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Delete"))
+        StageView.show_key(duplicate_action, self.DUPLICATE)
+        remove_action = menu.addAction(
+            QCoreApplication.translate("FixturesTab", "Delete")
+            if count <= 1 else QCoreApplication.translate(
+                "FixturesTab", "Delete {0} fixtures").format(count))
         remove_action.triggered.connect(self._remove_fixture)
+        StageView.show_key(remove_action,
+                           QtGui.QKeySequence.StandardKey.Delete)
 
         # Assign to group: MEMBERSHIP editing over every selected row.
         # Entries are checkable and reflect the selection's membership
@@ -2042,9 +2209,8 @@ class FixturesTab(BaseTab):
     def _after_numbers(self, said: str) -> None:
         self._refresh_numbers()
         self._notify_main_window()      # the plan shows them too
-        window = self.window()
-        if said and hasattr(window, "statusBar"):
-            window.statusBar().showMessage(said, 5000)
+        if said:
+            self._say(said)
 
     @staticmethod
     def _layer_state(fixtures) -> list:
@@ -2502,52 +2668,68 @@ class FixturesTab(BaseTab):
         logger.info(f"Added {quantity}x fixture: {manufacturer} {model}")
 
     def _remove_fixture(self):
-        """Remove the selected fixture from the configuration."""
-        row = self._selected_fixture_row()
-        if row < 0:
+        """Delete the selected fixtures. Asks once."""
+        lamps = self._selected_fixtures()
+        if not lamps:
             return
-        with self._step("delete", [self.config.fixtures[row]]):
-            self.config.fixtures.pop(row)
+        if len(lamps) == 1:
+            title = QCoreApplication.translate(
+                "FixturesTab", "Delete Fixture?")
+            text = QCoreApplication.translate(
+                "FixturesTab", "Delete {0} from the project?\n\n"
+                "Undo brings it back.").format(
+                    lamps[0].name or lamps[0].model)
+        else:
+            title = QCoreApplication.translate(
+                "FixturesTab", "Delete Fixtures?")
+            text = QCoreApplication.translate(
+                "FixturesTab", "Delete {0} fixtures from the project?\n\n"
+                "Undo brings them back.").format(len(lamps))
+        yes = QtWidgets.QMessageBox.StandardButton.Yes
+        if QtWidgets.QMessageBox.question(
+                self, title, text,
+                yes | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No) == yes:
+            self.delete_fixtures(lamps)
+
+    def delete_fixtures(self, lamps: list):
+        """Delete fixtures without a question, one undo step. The row that
+        takes the place of the first one is selected then."""
+        gone = set(map(id, lamps))
+        row = next(n for n, lamp in enumerate(self.config.fixtures)
+                   if id(lamp) in gone)
+        with self._step("delete", lamps):
+            self.config.fixtures[:] = [
+                lamp for lamp in self.config.fixtures if id(lamp) not in gone]
             self._update_groups()
             self.config.ensure_universes_for_fixtures()
         self.update_from_config(force=True)
+        if self.config.fixtures:
+            self._select_fixtures([self.config.fixtures[
+                min(row, len(self.config.fixtures) - 1)]])
         self._notify_main_window()
 
     def _duplicate_fixture(self):
-        """Duplicate the selected fixture at the next available address."""
-        row = self._selected_fixture_row()
-        if row < 0:
-            QtWidgets.QMessageBox.warning(
-                self,
-                QCoreApplication.translate("FixturesTab", "No Selection"),
-                QCoreApplication.translate("FixturesTab", "Please select a fixture to duplicate."),
-                QtWidgets.QMessageBox.StandardButton.Ok
-            )
+        """Copy the selected fixtures, to free addresses and beside their
+        originals. The copies are selected then."""
+        originals = self._selected_fixtures()
+        if not originals:
             return
-
-        original_fixture = self.config.fixtures[row]
         with self._step("duplicate", []) as step:
-            new_fixture = add_copy(self.config, original_fixture)
-            # The copy stands at the front like every new lamp, not on top
-            # of the original. So it hangs on no truss and is not on the
-            # layer of one.
-            truss = next((element for element in self.config.stage_elements
-                          if original_fixture.docked_to and element.element_id
-                          == original_fixture.docked_to), None)
-            if truss is not None and new_fixture.layer == truss.layer:
-                new_fixture.layer = ""
-            new_fixture.docked_to = ""
-            layer_of_copy(self.config, self.active_layer(), new_fixture,
-                          original_fixture)
-            place_new_lamps(self.config, [new_fixture])
-            number_copies(self.config, [(new_fixture, original_fixture)])
+            pairs = [(add_copy(self.config, original), original)
+                     for original in originals]
+            place_copies(self.config, pairs)
+            for copy, original in pairs:
+                layer_of_copy(self.config, self.active_layer(), copy,
+                              original)
+            number_copies(self.config, pairs)
             settle(self.config)
-            step.about, step.named = [new_fixture], [original_fixture]
-
-        # Refresh table
+            step.about = [copy for copy, _original in pairs]
+            step.named = originals
         self.update_from_config(force=True)
-
-        # Notify main window of changes
+        self._select_fixtures(step.about)
         self._notify_main_window()
-
-        logger.info(f"Duplicated fixture: {original_fixture.manufacturer} {original_fixture.model}")
+        off = sum(bool(original.docked_to and not copy.docked_to)
+                  for copy, original in pairs)
+        self._say(came_off(off) if off else "")
+        logger.info(f"Duplicated {len(pairs)} fixture(s)")

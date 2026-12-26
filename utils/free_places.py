@@ -1,15 +1,18 @@
 """Places for what is new on the stage, so that it does not lie in one pile.
 
-New lamps stand in a row at the front edge of the stage, a new stage element
-stands beside the last one. Only what is new gets a place here: nothing that
+New lamps stand in a row at the front edge of the stage, a copy made on the
+Fixtures tab beside its original, a new stage element beside the last one. Only what is new gets a place here: nothing that
 is in the project already is ever moved. Everything is in metres of the stage
 (centre 0/0, the front is negative y).
 """
 
-from math import ceil, cos, floor, radians, sin
+from math import ceil, cos, floor, hypot, radians, sin
 
 from config.models import primary_group
+from utils.fixture_numbers import turned
 from utils.orientation import BAR_TYPES, plan_symbol_angle
+from utils.stage_element_catalog import is_tower, is_truss
+from utils.truss_shape import shape_of
 
 #: The distance of the first row to the front edge, and of all of them to
 #: the sides and the back.
@@ -145,6 +148,202 @@ def _fill_gaps(columns, rows, step, taken, count):
         if len(places) == count:
             return places
     return None
+
+
+# -- copies ------------------------------------------------------------------
+
+#: Copies go this far aside, or as many times as it takes, when the grid of
+#: the project is no use for that.
+STEP_M = 0.5
+#: So far the symbols of two lamps may overlap: half a metre is far enough.
+TOUCH_M = 0.1
+
+
+def place_copies(config, pairs) -> None:
+    """Give new copies, [(copy, original)], places beside their originals:
+    one step of the grid to the right, or else to the left, behind or in
+    front, or as many steps as it takes. All go the same way if they can, so
+    a row stays a row. The copy of a lamp that hangs goes along the truss, on
+    a tower down or up. When there is no room on it, it comes off and stands
+    beside. None lies on another lamp."""
+    trusses = {element.element_id: element
+               for element in config.stage_elements or []
+               if element.element_id and is_truss(element.kind)}
+    new = {id(copy) for copy, _original in pairs}
+    taken = [lamp for lamp in config.fixtures if id(lamp) not in new]
+    loose, hung = [], {}
+    for copy, original in pairs:
+        copy.x, copy.y = original.x, original.y
+        if copy.docked_to in trusses:
+            hung.setdefault(copy.docked_to, []).append(copy)
+        else:
+            copy.docked_to = ""
+            loose.append(copy)
+    for key, copies in hung.items():
+        truss = trusses[key]
+        spread = _up_and_down if is_tower(truss.kind) else _along
+        off = spread(config, truss, copies, taken)
+        for copy in off:
+            copy.docked_to = ""
+            if copy.layer == truss.layer:
+                copy.layer = ""
+        loose += off
+        taken += _without(copies, off)
+    place_new_lamps(config, _aside(config, loose, taken))
+
+
+def _without(lamps, others) -> list:
+    """Two lamps can be equal, so they are told apart by what they are."""
+    gone = set(map(id, others))
+    return [lamp for lamp in lamps if id(lamp) not in gone]
+
+
+def _ways(config, reach: float) -> list:
+    """[(distances, whether the lamps may overlap)] to look for room at, up
+    to ``reach`` metres."""
+    grid = config.grid_size
+    step = grid if 0.1 <= grid <= 2 else STEP_M
+    return [([n * way for n in range(1, int(reach / way + _EPS) + 1)], tight)
+            for way, tight in ((step, False), (min(step, STEP_M / 2), True))]
+
+
+def _put(config, copies, ways, place_of, taken) -> list:
+    """Move copies to the first free place: all of them by the same way, or
+    else each by its own. ``place_of(copy, shift)`` is a place on the plan,
+    with its height where that counts, or None. ``taken`` are the lamps not
+    to lie on. Returns the copies that found no place."""
+    half_sizes, there = {}, {}      # there: by squares of 2 BAR_M
+
+    def half_size(lamp):
+        if id(lamp) not in half_sizes:
+            half_sizes[id(lamp)] = (*_half_size(config, lamp), LAMP_M)
+        return half_sizes[id(lamp)]
+
+    def square(place):
+        return floor(place[0] / (2 * BAR_M)), floor(place[1] / (2 * BAR_M))
+
+    def lay(lamp, place):
+        there.setdefault(square(place), []).append((place, half_size(lamp)))
+
+    def free(copy, place, tight):
+        half, (column, row) = half_size(copy), square(place)
+        for other, other_half in (
+                known for n in range(9) for known in
+                there.get((column + n % 3 - 1, row + n // 3 - 1), ())):
+            if _too_near([abs(a - b) for a, b in zip(place, other)],
+                         half, other_half, tight):
+                return False
+        return True
+
+    left = list(copies)
+    if not left:
+        return left
+    dimensions = len(place_of(left[0], 0.0))
+    for lamp in taken:
+        lay(lamp, _place(config, lamp)[:dimensions])
+    for alone in (False, True):
+        for shifts, tight in ways:
+            for some in [[copy] for copy in left] if alone else [left]:
+                for shift in shifts:
+                    places = [place_of(copy, shift) for copy in some]
+                    if None in places or not all(
+                            free(copy, place, tight)
+                            for copy, place in zip(some, places)) \
+                            or not _apart(places):
+                        continue
+                    left = _without(left, some)
+                    for copy, place in zip(some, places):
+                        lay(copy, place)
+                        copy.x, copy.y = place[:2]
+                        if len(place) == 3:
+                            copy.z = place[2]
+                            copy.z_uses_group_default = False
+                    break
+            if not left:
+                return left
+    return left
+
+
+def _too_near(away, half, other_half, tight) -> bool:
+    """Whether two lamps so far apart in each direction, with these halves
+    of their symbols, are too near to each other. ``tight``: they may
+    overlap, but still have to be told apart."""
+    if tight:
+        return hypot(*away) < APART_M - _EPS
+    if max(*half, *other_half) <= LAMP_M:       # no bars
+        return hypot(*away) < 2 * LAMP_M - TOUCH_M - 1e-3   # they are rounded
+    return all(way < a + b - TOUCH_M - _EPS
+               for way, a, b in zip(away, half, other_half))
+
+
+def _place(config, lamp) -> tuple:
+    return lamp.x, lamp.y, lamp.get_effective_z(primary_group(config, lamp))
+
+
+def _apart(places) -> bool:
+    """Whether none of the places is on another one."""
+    return not any(hypot(*(a - b for a, b in zip(one, other)))
+                   < APART_M - _EPS
+                   for n, one in enumerate(places) for other in places[:n])
+
+
+def _aside(config, copies, taken) -> list:
+    """On the floor, or in the air. A lamp beside the stage may have its copy
+    there too."""
+    width, depth = config.stage_width, config.stage_height
+    was = {id(copy): (copy.x, copy.y) for copy in copies}
+
+    def place_of(copy, shift):
+        way, (across, back) = shift or (0.0, (0, 0))
+        x, y = was[id(copy)]
+        place = round(x + way * across, 4), round(y + way * back, 4)
+        if any(abs(now) > max(size / 2, abs(old)) + _EPS for now, old, size
+               in zip(place, (x, y), (width, depth))):
+            return None
+        return place
+
+    sides = (1, 0), (-1, 0), (0, 1), (0, -1)
+    return _put(config, copies, [
+        ([(way, side) for way in ways for side in sides], tight)
+        for ways, tight in _ways(config, max(width, depth))],
+        place_of, taken)
+
+
+def _along(config, truss, copies, taken) -> list:
+    """Along the metal of a truss, first to the right as seen on the plan."""
+    shape = shape_of(truss)
+    was = {id(copy): shape.along(*turned(
+        copy.x - truss.x, truss.y - copy.y, -truss.rotation))
+        for copy in copies}
+    right, down = turned(*shape.direction(was[id(copies[0])]), truss.rotation)
+    side = 1 if right > 1e-6 or right > -1e-6 and down > 0 else -1
+
+    def place_of(copy, shift):
+        way = was[id(copy)] + shift
+        if not shape.closed and not -_EPS <= way <= shape.length + _EPS:
+            return None
+        right, down = turned(*shape.at(way), truss.rotation)
+        return round(truss.x + right, 4), round(truss.y - down, 4)
+
+    return _put(config, copies, [
+        ([way * to for way in ways for to in (side, -side)], tight)
+        for ways, tight in _ways(config, shape.length)], place_of, taken)
+
+
+def _up_and_down(config, truss, copies, taken) -> list:
+    """On a tower, first below."""
+    was = {id(copy): _place(config, copy) for copy in copies}
+
+    def place_of(copy, shift):
+        x, y, z = was[id(copy)]
+        if not -_EPS <= z + shift <= truss.z_height + _EPS:
+            return None
+        return x, y, round(z + shift, 4)
+
+    return _put(config, copies, [
+        ([way * to for way in ways for to in (-1, 1)], tight)
+        for ways, tight in _ways(config, truss.z_height)], place_of,
+        [lamp for lamp in taken if lamp.docked_to == truss.element_id])
 
 
 def is_new_place(config, lamp) -> bool:

@@ -10,10 +10,12 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QMenu
 
 from config.models import (
-    Configuration, FixtureGroup, MatrixGrid, primary_group)
+    Configuration, FixtureGroup, FixtureMode, MatrixGrid, primary_group)
 from gui.tabs.fixtures_tab import (
-    COL_ADDRESS, COL_FIXTURE, COL_GROUP, COL_LAYER, COL_NUM)
+    COL_ADDRESS, COL_FIXTURE, COL_GROUP, COL_LAYER, COL_MODE, COL_NUM,
+    COL_UNI)
 from gui.widgets.number_field import NumberField
+from utils.dmx_conflicts import fixture_channel_count, lint_dmx_addresses
 from tests.e2e.conftest import (
     MH_MODEL, PAR_MODEL, TAB_FIXTURES, TAB_STAGE, goto_tab)
 from tests.e2e.test_output_follows_rig import (
@@ -263,6 +265,95 @@ ACTIONS = {
 }
 
 
+def two_modes(hand):
+    """As if the PARs could do more than one mode from the start, two of
+    them in a group with a role."""
+    for lamp in hand.config.fixtures:
+        if lamp.model == PAR_MODEL and lamp.name != "Last":
+            lamp.available_modes = [
+                *lamp.available_modes, FixtureMode("Wide", 40)]
+    hand.config.groups["Pars"].lighting_role = "wash"
+    table(hand).save_to_config()
+    table(hand).update_from_config(force=True)
+    hand.window._mark_config_clean()
+    hand.before = whole(hand.window)
+
+
+def set_mode(text, *names):
+    def act(hand):
+        two_modes(hand)
+        select(hand, *names)
+        combo = table(hand).insp_mode
+        combo.setCurrentIndex(combo.findText(text))
+    return act
+
+
+def set_universe(number, *names):
+    """Typed, as a user does it."""
+    def act(hand):
+        select(hand, *names)
+        field = table(hand).insp_universe
+        field.selectAll()
+        QTest.keyClicks(field, str(number))
+        QTest.keyClick(field, Qt.Key.Key_Return)
+    return act
+
+
+def set_role(role, *names):
+    def act(hand):
+        two_modes(hand)
+        select(hand, *names)
+        table(hand).insp_role.setCurrentText(role)
+    return act
+
+
+def key(key, *names, modifiers=Qt.KeyboardModifier.NoModifier):
+    """Press a key in the table."""
+    def act(hand):
+        select(hand, *names)
+        QTest.keyClick(table(hand).table, key, modifiers)
+    return act
+
+
+DELETE = Qt.Key.Key_Delete
+CTRL = Qt.KeyboardModifier.ControlModifier
+
+ACTIONS.update({
+    "delete several lamps with the key": (
+        key(DELETE, "PAR 1", "PAR 3", "Hung 2", "Solo"), "Delete 4 fixtures"),
+    "delete all lamps but one": (
+        key(DELETE, *(f.name for f in rig().fixtures), "Solo", "Dark", "Last"),
+        "Delete 10 fixtures"),
+    "duplicate several lamps with the key": (
+        key(Qt.Key.Key_D, "PAR 1", "Hung 1", "Hung 2", "MH 1", "Dark",
+            modifiers=CTRL), "Duplicate 5 fixtures"),
+    "duplicate with an active layer": (
+        lambda h: (h.tab._set_active_layer("Ground"),
+                   key(Qt.Key.Key_D, "PAR 1", "PAR 3", "Hung 1",
+                       modifiers=CTRL)(h)), "Duplicate 3 fixtures"),
+    "mode of a lamp": (set_mode("Wide (40ch)", "PAR 2"), "Set mode of PAR 2"),
+    "mode of several lamps": (
+        set_mode("Wide (40ch)", "PAR 1", "PAR 2", "Hung 1", "Hung 2"),
+        "Set mode of 4 fixtures"),
+    "mode of one of two models": (
+        set_mode(f"Wide (40ch) · {PAR_MODEL}", "PAR 1", "PAR 2", "MH 1"),
+        "Set mode of 2 fixtures"),
+    "universe of a lamp": (
+        set_universe(2, "PAR 1"), "Set universe of PAR 1"),
+    "universe of several lamps": (
+        set_universe(12, "PAR 1", "Hung 1", "MH 2", "Dark"),
+        "Set universe of 4 fixtures"),
+    "role of a lamp": (set_role("key", "MH 1"), "Set role of Heads"),
+    "role of several lamps": (
+        set_role("texture", "PAR 1", "PAR 2", "MH 1", "Loose"),
+        "Set role of 2 groups"),
+    "primary group of several lamps": (
+        lambda h: (select(h, "PAR 1", "PAR 2", "MH 1"),
+                   table(h).insp_group.setCurrentText("Surface")),
+        "Set primary group of 3 fixtures"),
+})
+
+
 def shows_the_table(hand):
     """The table, the group rows and the inspector show the project."""
     tab, config = table(hand), hand.config
@@ -275,12 +366,28 @@ def shows_the_table(hand):
             name.upper() for name in lamp.groups] or not lamp.groups
         assert tab.table.item(row, COL_ADDRESS).text().startswith(
             f"{lamp.address:03d}")
+        assert tab.table.item(row, COL_UNI).text() == f"U{lamp.universe}"
+        assert tab.table.item(row, COL_MODE).text() \
+            == f"{fixture_channel_count(lamp)} CH"
         assert tab.table.item(row, COL_LAYER).text() == lamp.layer
         assert tab.table.item(row, COL_NUM).text() == str(lamp.number or "")
     rows = [tab._groups_layout.itemAt(n).widget()
             for n in range(tab._groups_layout.count())]
     assert [row._group_name for row in rows] == list(config.groups)
-    lamp = config.fixtures[tab._selected_fixture_row()]
+    lamps = [config.fixtures[row] for row in tab._selected_fixture_rows()]
+    lamp = lamps[0]
+    assert (tab.insp_universe.text() == f"{lamp.universe}") == (
+        len({f.universe for f in lamps}) == 1)
+    assert (tab.insp_mode.currentIndex() >= 0) == (
+        len({(f.model, f.current_mode) for f in lamps}) == 1)
+    roles = {getattr(primary_group(config, f), "lighting_role", "")
+             for f in lamps}
+    assert (tab.insp_role.currentIndex() >= 0) == (len(roles) == 1)
+    assert tab.insp_role.currentText() in ("", *roles)
+    if len(lamps) > 1:
+        assert tab.inspector_title.text().lower() == f"{len(lamps)} fixtures"
+        assert not tab.insp_name.isEnabled()
+        return
     assert tab.insp_name.text() == lamp.name
     assert tab.insp_address.value() == lamp.address
     assert f"Z {lamp.get_effective_z(primary_group(config, lamp)):.2f}" \
@@ -460,8 +567,8 @@ class TestChangedInBetween:
         button("Last", "duplicate_btn")(hand)
         number = config.fixtures[-1].universe
         config.universes[number].output["parameters"]["ip"] = "127.0.0.9"
-        select(hand, "PAR 1")
-        tab.insp_universe.setValue(number)
+        config.fixtures[0].universe = number    # by something that is no step
+        tab.update_from_config()
         hand.key("undo")
         assert len(config.fixtures) == 11
         assert config.universes[number].output["parameters"]["ip"] \
@@ -674,8 +781,7 @@ class TestTheRunningOutput:
         play(window)
         assert self.lamp(window, 1, LEVEL) and self.lamp(window, 11, LEVEL)
         tab.update_from_config(force=True)
-        tab._select_rows([1])
-        tab.remove_btn.click()
+        tab.delete_fixtures([window.config.fixtures[1]])
         assert self.lamp(window, 11, 0)
         window.config.fixtures[0].address = 31      # and elsewhere
         window.on_groups_changed()
@@ -699,6 +805,33 @@ class TestTheRunningOutput:
         assert self.lamp(window, address, 0)
         window.rig_undo.redo()
         assert self.lamp(window, address, LEVEL)
+
+    def test_follows_another_universe_and_mode(self, playing):
+        """Both PARs at once, there, back and there again."""
+        window, tab = playing, playing.fixtures_tab
+        for lamp in window.config.fixtures:
+            lamp.available_modes.append(FixtureMode("8 Channel", 8))
+        play(window)
+        tab.update_from_config(force=True)
+        tab._select_rows([0, 1])
+
+        def at(address, universe):
+            return window.wire.value(address, universe=universe - 1,
+                                     ip="127.0.0.5")
+        tab.insp_universe.setValue(3)
+        assert wait_for(lambda: at(1, 3) == at(11, 3) == LEVEL)
+        assert wait_for(lambda: at(1, 1) == at(11, 1) == 0)
+        window.config.fixtures[1].address = 7       # so that it has to move
+        window.on_groups_changed()
+        tab.insp_mode.setCurrentIndex(1)
+        assert [(f.address, f.current_mode) for f in window.config.fixtures] \
+            == [(1, "8 Channel"), (9, "8 Channel")]
+        assert wait_for(lambda: tab.insp_mode.currentText()
+                        == "8 Channel (8ch)" and at(7, 3) != LEVEL)
+        window.rig_undo.undo()
+        assert self.lamp(window, 1, 0)
+        assert wait_for(lambda: at(1, 3) == at(7, 3) == LEVEL)
+        assert settle(window.wire)
 
     def test_follows_a_group(self, playing):
         window, tab = playing, playing.fixtures_tab
