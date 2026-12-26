@@ -33,16 +33,11 @@ def _turned(x: float, y: float, degrees: float) -> tuple:
 
 
 def order_on(truss, x: float, y: float, z: float) -> tuple:
-    """Where a lamp comes in its series, to sort by. ``truss`` is the element
-    it hangs on or None.
+    """Where a lamp comes among those on its truss, to sort by.
 
     From left to right on the plan, on a truss that runs from the front to
     the back from the back to the front, on a corner along both arms, on a
-    ring clockwise from its back, on a tower from the top down. Lamps on
-    nothing from left to right, and in one column from the back to the
-    front."""
-    if truss is None:
-        return round(x, 1), -round(y, 2), -round(z, 2)
+    ring clockwise from its back, on a tower from the top down."""
     if is_tower(truss.kind):
         return -round(z, 2), round(x, 2), -round(y, 2)
     shape = shape_of(truss)
@@ -58,6 +53,25 @@ def order_on(truss, x: float, y: float, z: float) -> tuple:
         if (down if upright else right) < 0:
             way = shape.length - way
     return round(way, 2), -round(z, 2)
+
+
+#: Lamps on nothing are one column when it is no further from each to the
+#: next, across the stage (metres).
+COLUMN = 0.1
+
+
+def in_columns(places) -> list:
+    """The places (x, y, z) of lamps that hang on nothing, as they are
+    counted: from left to right, and in one column from the back to the
+    front."""
+    columns, before = [], None
+    for place in sorted(places):
+        if before is None or place[0] - before > COLUMN + 1e-6:
+            columns.append([])
+        columns[-1].append(place)
+        before = place[0]
+    return [place for column in columns for place in sorted(
+        column, key=lambda p: (-round(p[1], 2), -round(p[2], 2), p[0]))]
 
 
 def free_numbers(taken):
@@ -88,9 +102,15 @@ def _series(config, lamps) -> dict:
             lamp.docked_to if lamp.docked_to in trusses else "",
             []).append(lamp)
     for key, row in series.items():
-        row.sort(key=lambda lamp: order_on(
-            trusses.get(key), lamp.x, lamp.y,
-            lamp.get_effective_z(primary_group(config, lamp))))
+        places = [(lamp.x, lamp.y, lamp.get_effective_z(
+            primary_group(config, lamp))) for lamp in row]
+        if key:
+            order = [order_on(trusses[key], *place) for place in places]
+        else:
+            nth = {place: n for n, place in enumerate(in_columns(places))}
+            order = [nth[place] for place in places]
+        series[key] = [row[n] for n in sorted(range(len(row)),
+                                              key=order.__getitem__)]
     return series
 
 

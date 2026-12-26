@@ -99,6 +99,15 @@ class TestTheOrder:
             config, config.fixtures)} == {
                 "Back": 1, "Front": 2, "Right": 3, "Lost": 4, "Hung": 1}
 
+    @pytest.mark.parametrize("x", [1.20, 1.24, 1.25, 1.26, -0.05, 3.349])
+    def test_a_column_is_one_wherever_it_stands(self, x):
+        """Two of its lamps stand 2 cm beside the others."""
+        config = Configuration(fixtures=[
+            _lamp("C", x, -1.0), _lamp("A", x, 3.0), _lamp("E", x + 0.5, 3.0),
+            _lamp("D", x + 0.02, -3.0), _lamp("B", x + 0.02, 1.0)])
+        assert "".join(lamp.name for lamp, _ in new_numbers(
+            config, config.fixtures)) == "ABCDE"
+
     def test_numbers_of_the_others_are_left_out(self):
         config = Configuration(fixtures=[
             _lamp("A", 0, 0), _lamp("B", 1, 0, number=2), _lamp("C", 2, 0)])
