@@ -355,7 +355,7 @@ class PlanLabels:
         element, t, ppm = item.element, self._t, self.view.pixels_per_meter
         wide, high = _width(element.label, TRUSS) * t, LINE * t
         shape = shape_of(element)
-        half = shape.profile * ppm / 2
+        half = shape.profile * ppm / 2 + 3      # the frame of a selected one
         turn = QTransform().rotate(element.rotation)
         if shape.closed or is_tower(element.kind):
             box = item.shape().boundingRect()
