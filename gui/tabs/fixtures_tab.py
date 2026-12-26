@@ -51,6 +51,7 @@ from config.models import (
 )
 from gui.dialog_buttons import dialog_buttons
 from gui.group_palette import GROUP_PALETTE, saved_group_color
+from gui.hidden_layers import strike_hidden
 from gui.stage_undo import RigUndo
 from gui.theme_tokens import THEMES
 from gui.theme_style import active_tokens
@@ -1887,13 +1888,17 @@ class FixturesTab(BaseTab):
         that all selected fixtures are on is checked."""
         on = {self.config.fixtures[row].layer
               for row in self._selected_fixture_rows()}
-        for name, text in [
-                *((layer.name, f"{layer.name} ({layer.z_height:g} m)")
-                  for layer in self.config.layers_by_height()),
-                ("", QCoreApplication.translate("FixturesTab", "None"))]:
-            if not name:
+        for layer in [*self.config.layers_by_height(), None]:
+            if layer is None:
                 menu.addSeparator()
+                name, text = "", QCoreApplication.translate(
+                    "FixturesTab", "None")
+            else:
+                name = layer.name
+                text = f"{name} ({layer.z_height:g} m)"
             action = menu.addAction(text.replace("&", "&&"))
+            if layer is not None:
+                strike_hidden(action, layer)
             action.setCheckable(True)
             action.setChecked(on == {name})
             action.triggered.connect(

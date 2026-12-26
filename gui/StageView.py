@@ -6,6 +6,7 @@ from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
 from gui import stage_arrange
 from gui.group_palette import NO_GROUP_COLOR
+from gui.hidden_layers import strike_hidden
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
 from gui.stage_move import Move, docking_at, on_truss, place_on, take
 from gui.stage_undo import MarkName, RigUndo, name_of
@@ -1655,6 +1656,7 @@ class StageView(QtWidgets.QGraphicsView):
                 "StageView", "Assign to Layer"))
             for layer in self.config.layers_by_height():
                 action = layer_menu.addAction(f"{layer.name} ({layer.z_height:g} m)")
+                strike_hidden(action, layer)
                 layer_actions[action] = layer.name
             layer_menu.addSeparator()
             clear_layer_action = layer_menu.addAction(QCoreApplication.translate(

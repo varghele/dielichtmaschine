@@ -200,7 +200,7 @@ Check: `test_timeline_looks.py`, `test_content_looks.py`.
 | On (checked) | accent outline and tint; `segment` and the mode chips fill; BO and DBO fill red | `test_button_states.py` |
 | Focus | accent border on fields; buttons show none | none |
 | Invalid input | `state="invalid"` on a `QLineEdit`: orange border, the old value stays. In a dialog OK is off meanwhile, and a `hint-info` above the buttons says why, in a place that is kept for it | `test_structure_tab.py`, the start time; `test_layer_dialog.py` |
-| Switched off, still there (a hidden layer) | struck out and `text_disabled` in every list, in the drop-down with a crossed eye | `test_stage_shows_truth.py`, `test_layer_picker.py` |
+| Switched off, still there (a hidden layer) | struck out and `text_disabled` in every list, in the drop-down with a crossed eye; in a menu only struck out (`gui/hidden_layers.strike_hidden`) | `test_stage_shows_truth.py`, `test_layer_picker.py`, `test_layer_column.py` |
 | On or off of the engine | `status` or `state` property on the label, never a colour in code | `test_theme_lint.py` |
 
 A control that has nothing to act on is disabled, not silent. Undo and Redo

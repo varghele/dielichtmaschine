@@ -111,6 +111,13 @@ class TestChoosing:
         action.menu().actions()[2].trigger()
         assert places(tab)[1:] == [("Truss 1", "", 4.0), ("Truss 1", "t", 4.0)]
 
+    def test_hidden_ones_are_struck_out(self, tab):
+        tab.config.get_stage_layer("B&O").visible = False
+        tab._select_rows([0])
+        menu, action = layer_menu(tab)
+        assert [a.text() for a in action.menu().actions()
+                if a.font().strikeOut()] == ["B&&O (2 m)"]
+
     def test_a_double_click_on_the_cell(self, tab, monkeypatch):
         opened = []
         monkeypatch.setattr(QMenu, "exec", lambda menu, *_: (

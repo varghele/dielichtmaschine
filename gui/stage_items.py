@@ -10,6 +10,7 @@ from utils.orientation import (
     BAR_TYPES, PLAN_VERTICAL, plan_axes, plan_symbol_angle)
 from gui.theme_style import active_tokens, token_color
 from gui import truss_drawing
+from gui.hidden_layers import strike_hidden
 from gui.widgets import decimal_spin_box
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
@@ -913,7 +914,9 @@ class StageElementItem(_Draggable, QGraphicsItem):
         layer_actions = {}
         clear_action = layer_menu.addAction(QCoreApplication.translate("StageItems", "(none)"))
         for layer in view.config.layers_by_height():
-            layer_actions[layer_menu.addAction(layer.name)] = layer.name
+            action = layer_menu.addAction(layer.name)
+            strike_hidden(action, layer)
+            layer_actions[action] = layer.name
         menu.addSeparator()
         remove = menu.addAction(QCoreApplication.translate("StageItems", "Delete element"))
 

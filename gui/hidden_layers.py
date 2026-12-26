@@ -13,6 +13,15 @@ def hidden_fixture_count(config) -> int:
     return sum(f.layer in hidden for f in config.fixtures) if hidden else 0
 
 
+def strike_hidden(action, layer) -> None:
+    """An entry of a menu for a layer: struck out when that is hidden. What
+    is put on it vanishes from the plan."""
+    if not layer.visible:
+        font = action.font()
+        font.setStrikeOut(True)
+        action.setFont(font)
+
+
 def hidden_layers_note(config) -> str:
     """The note beside a view of the stage, "" while nothing is hidden."""
     layers = len(hidden_layer_names(config))
