@@ -202,3 +202,11 @@ def test_lamps_on_a_tower(result):
     assert (width, height) == (0.5, 2.0)
     assert (low[2], high[2]) == (0.5, 2.0) and low[4] and high[4]
     assert said == "1 fixture(s) on Truss 2 moved down to its top."
+
+
+def test_the_drop_down_of_the_layers(result):
+    """A click on its button closes it and does not open it again."""
+    assert result["layers"] == [
+        ["open", True], ["eye", True, False], ["button", False],
+        ["row", False, "Sky"], ["keys", False, None], ["arrow", True],
+        ["esc", False, None]]

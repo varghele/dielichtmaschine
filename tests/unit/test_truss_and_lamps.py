@@ -16,6 +16,7 @@ from config.models import (Configuration, FixtureGroup, MatrixGrid,
                            StageElement)
 from gui.dialogs.element_size_dialog import ElementSizeDialog
 from gui.widgets import decimal_spin_box
+from tests.unit.test_layer_picker import layer_names
 from tests.unit.test_stage_mouse import (  # noqa: F401 (fixtures)
     Plan, _lamp, menus, plan, right_click)
 from utils.matrix_grid import build_grid
@@ -417,7 +418,7 @@ class TestTheTab:
     def rows(self, tab):
         return ([tab.layer_list.item(n).text()
                  for n in range(tab.layer_list.count())],
-                list(tab.layer_chips))
+                layer_names(tab))
 
     def test_the_list_follows_what_the_truss_does(self, tab):
         view = tab.stage_view

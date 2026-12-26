@@ -24,6 +24,7 @@ from PyQt6 import QtWidgets
 from config.models import (
     Configuration, Fixture, FixtureGroup, FixtureMode, StageLayer, Universe,
 )
+from tests.unit.test_layer_picker import layer_names
 
 
 def make_fixture(name, layer="", z=0.0, group=""):
@@ -331,12 +332,7 @@ class TestActiveLayerTab:
         assert tab.stage_view.fixtures["Top Wash"].ghosted is True
 
 
-class TestLayerChipRow:
-    """North Star 5a layer chip row above the canvas: one checkable chip
-    per layer ('NAME · <z>M' mono caps), an ALL chip (= no active layer)
-    and a + LAYER chip. Chips drive the same active-layer editing mode
-    as the panel list."""
-
+class TestLayerRows:
     @pytest.fixture
     def tab(self, qapp, layered_config):
         from gui.tabs.stage_tab import StageTab
@@ -344,69 +340,6 @@ class TestLayerChipRow:
         tab.update_from_config()
         yield tab
         tab.deleteLater()
-
-    def test_chips_reflect_layers(self, tab):
-        assert set(tab.layer_chips) == {"Ground", "Top truss"}
-        assert tab.layer_chips["Ground"].text() == "GROUND · 0M"
-        assert tab.layer_chips["Top truss"].text() == "TOP TRUSS · 5M"
-        # No active layer -> ALL is the checked (accent) chip.
-        assert tab.all_layers_chip.isChecked()
-        assert tab.layer_lock_hint.isHidden()
-
-    def test_chip_click_activates_layer(self, tab):
-        tab.layer_chips["Ground"].click()
-        assert tab.stage_view.active_layer == "Ground"
-        assert tab.layer_chips["Ground"].isChecked()
-        assert not tab.all_layers_chip.isChecked()
-        assert not tab.layer_lock_hint.isHidden()
-        # Ghosting applied exactly like the list double-click path.
-        assert tab.stage_view.fixtures["Floater"].ghosted is True
-
-    def test_chip_click_on_hidden_layer_forces_it_visible(self, tab, layered_config):
-        assert layered_config.get_stage_layer("Top truss").visible is False
-        tab.layer_chips["Top truss"].click()
-        assert layered_config.get_stage_layer("Top truss").visible is True
-        assert tab.stage_view.fixtures["Top Wash"].isVisible()
-
-    def test_all_chip_returns_to_all_layers(self, tab):
-        tab.layer_chips["Ground"].click()
-        tab.all_layers_chip.click()
-        assert tab.stage_view.active_layer is None
-        assert tab.all_layers_chip.isChecked()
-        assert tab.layer_lock_hint.isHidden()
-        assert all(not i.ghosted for i in tab.stage_view.fixtures.values())
-
-    def test_external_activation_syncs_chips(self, tab):
-        # L-shortcut / list double-click path must reflect on the chips.
-        tab._cycle_active_layer()  # all -> Ground
-        assert tab.layer_chips["Ground"].isChecked()
-        tab._set_active_layer(None)
-        assert tab.all_layers_chip.isChecked()
-
-    def test_add_layer_chip_uses_add_flow(self, tab, layered_config, monkeypatch):
-        monkeypatch.setattr(tab, "_layer_dialog", lambda *a, **k: ("Booms", 1.5))
-        tab.add_layer_chip.click()
-        assert layered_config.get_stage_layer("Booms") is not None
-        assert "Booms" in tab.layer_chips
-        assert tab.layer_chips["Booms"].text() == "BOOMS · 1.5M"
-
-    def test_chips_follow_rename_and_remove(self, tab, layered_config, monkeypatch):
-        from PyQt6 import QtWidgets
-
-        monkeypatch.setattr(tab, "_layer_dialog", lambda *a, **k: ("Deck", 0.8))
-        tab.layer_list.setCurrentRow(0)  # Ground
-        tab._edit_layer()
-        assert "Ground" not in tab.layer_chips
-        assert tab.layer_chips["Deck"].text() == "DECK · 0.8M"
-
-        # Removing goes through a confirm when fixtures are assigned.
-        monkeypatch.setattr(
-            QtWidgets.QMessageBox, "question",
-            lambda *a, **k: QtWidgets.QMessageBox.StandardButton.Yes,
-        )
-        tab.layer_list.setCurrentRow(0)  # Deck
-        tab._remove_layer()
-        assert "Deck" not in tab.layer_chips
 
     def test_set_layer_visible_reuses_checkbox_path(self, tab, layered_config):
         tab._set_layer_visible("Top truss", True)
@@ -623,7 +556,7 @@ class TestLibraryPanel:
     def test_truss_tile_creates_its_layer_and_chip(self, tab, rig_config):
         tab.element_buttons["truss-straight"].click()
         assert rig_config.get_stage_layer("Truss 1") is not None
-        assert "Truss 1" in tab.layer_chips
+        assert "Truss 1" in layer_names(tab)
 
     def test_truss_hint_uses_the_theme_hint_box(self, tab):
         assert tab.truss_hint.property("role") == "hint-box"
@@ -776,18 +709,6 @@ class TestActionStrip:
         strip = tab.findChild(QWidget, "StageActionStrip")
         assert strip.height() == ACTION_STRIP_HEIGHT == 38
 
-    def test_active_chip_is_accent_filled_not_just_bordered(self, tab):
-        """The chip wears role="segment"; the theme's rule fills the
-        checked segment with the accent (widget-local CSS would race
-        the app-wide font/colour rules, see docs/qt-gotchas.md)."""
-        from gui.theme_tokens import THEMES, render_theme
-
-        assert tab.layer_chips["Ground"].property("role") == "segment"
-        rule = render_theme("dark").split(
-            'QPushButton[role="segment"]:checked {', 1)[1].split("}", 1)[0]
-        assert THEMES["dark"]["accent"] in rule
-        assert THEMES["dark"]["on_accent"] in rule
-
     def test_place_mark_tooltip_says_what_a_click_does(self, tab):
         # A click drops a mark; it stopped pointing a movement block
         # 2026-08-09, and Shift keeps the mode armed.
@@ -804,27 +725,6 @@ class TestActionStrip:
         tab.export_rider_btn.clicked.connect(tab._export_stage_plot)
         tab.export_rider_btn.click()
         assert calls == ["export"]
-
-    def test_define_chip_edits_the_active_layer(self, tab, monkeypatch):
-        seen = {}
-
-        def fake_dialog(title, name="", z_height=3.0):
-            seen["name"] = name
-            return None
-
-        monkeypatch.setattr(tab, "_layer_dialog", fake_dialog)
-        tab._set_active_layer("Top truss")
-        tab.define_layer_chip.click()
-        assert seen["name"] == "Top truss"
-
-    def test_define_chip_disabled_without_layers(self, qapp):
-        from gui.tabs.stage_tab import StageTab
-        tab = StageTab(Configuration(), parent=None)
-        try:
-            assert not tab.define_layer_chip.isEnabled()
-        finally:
-            tab.deleteLater()
-
 
 class TestPlanOverlays:
     """Overlay chrome on the plan: caption, badge, legend, title block."""

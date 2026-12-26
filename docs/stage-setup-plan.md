@@ -17,10 +17,11 @@ Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stage 7
 3. The plot leaves out hidden layers and names them in a line such as "Not shown: Front Truss (16 lamps)". A tick box "Include hidden layers" prints them.
 4. When a truss gets shorter, lamps that no longer fit move to the new end, and the app says how many.
 
-Decided on 2026-12-26 (questions 5 and 8 below):
+Decided on 2026-12-26 (questions 5, 8 and 9 below):
 
 5. A tower gets a height, and each lamp on it keeps its own height between the floor and the top. A straight truss stays lying.
 6. The drawing has one bay every 0.5 m and a profile of 0.3 m. It is only the drawing, not the stock lengths.
+7. The row of layer buttons becomes one drop-down. The key L stays (question 9).
 
 ## Findings
 

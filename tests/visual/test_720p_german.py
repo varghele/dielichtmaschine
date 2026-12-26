@@ -5,6 +5,7 @@ import pytest
 from tests.visual.harness import CUT_OFF, cut_off_buttons
 from tests.visual.test_720p_layout import (
     TABS, W, _open_tab, assert_a_busy_live_tab_is_whole,
+    assert_many_layers_need_no_width,
     assert_song_header_is_whole, open_small_window)
 from tests.visual.test_german_dialogs import _German
 
@@ -50,6 +51,10 @@ def test_long_device_names_do_not_widen_the_window(german_window):
     finally:
         combo.removeItem(combo.count() - 1)
         auto._input_value.setText(text)
+
+
+def test_many_layers_need_no_width(german_window):
+    assert_many_layers_need_no_width(german_window)
 
 
 def test_the_song_info_is_whole(german_window):

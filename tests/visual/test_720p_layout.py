@@ -581,6 +581,68 @@ def test_a_busy_live_tab_is_whole(small_window):
     assert_a_busy_live_tab_is_whole(small_window)
 
 
+def assert_many_layers_need_no_width(window):
+    from PyQt6.QtWidgets import QApplication
+    from config.models import StageLayer
+    from tests.visual.harness import CUT_OFF, cut_off_buttons
+    config, tab = window.config, window.stage_tab
+    before = list(config.stage_layers), [f.layer for f in config.fixtures]
+    assert config.fixtures
+
+    def show(layers, active):
+        config.stage_layers[:] = layers
+        for n, fixture in enumerate(config.fixtures):
+            fixture.layer = layers[n % len(layers)].name if layers else ""
+        tab.update_from_config()
+        window.fixtures_tab.update_from_config()
+        for section in tab.sections.values():
+            section.set_expanded(True)
+        tab._set_active_layer(active)
+        widths = {}
+        for index, slug, _ in TABS:
+            widths[slug] = _open_tab(window, index).minimumSizeHint().width()
+            if slug == "stage":
+                assert cut_off_buttons(window) == [], CUT_OFF
+                area = tab.layer_picker.rect().translated(
+                    tab.layer_picker.mapTo(window, tab.rect().topLeft()))
+                assert window.rect().contains(area)
+                library = tab.control_panel.layout().itemAt(0).widget()
+                assert library.widget().minimumSizeHint().width() \
+                    <= library.viewport().width()
+        QApplication.processEvents()
+        return widths, window.minimumSizeHint().width()
+
+    expanded = {key: section.toggle.isChecked()
+                for key, section in tab.sections.items()}
+    many = [StageLayer(f"Front of house delay tower, audience left, "
+                       f"upper deck {n}", 12.25 - n, visible=n % 3 > 0)
+            for n in range(12)]
+    try:
+        none = show([], None)
+        assert none[1] <= W
+        assert show(many, None) == none
+        # The hint "Others: 25%" comes with every active layer.
+        assert show(many, many[1].name) == show(
+            [StageLayer("A", 0.0)], "A")
+        assert window.minimumSizeHint().width() <= W
+    finally:
+        show([], None)
+        config.stage_layers[:] = before[0]
+        for fixture, layer in zip(config.fixtures, before[1]):
+            fixture.layer = layer
+        for key, was in expanded.items():
+            tab.sections[key].set_expanded(was)
+        tab.update_from_config()
+        window.fixtures_tab.update_from_config()
+        QApplication.processEvents()
+
+
+def test_many_layers_need_no_width(small_window):
+    """With twelve of them the row of buttons made the window 2055 px wide,
+    on every tab."""
+    assert_many_layers_need_no_width(small_window)
+
+
 def test_window_minimum_fits_a_720p_screen(small_window):
     """The WM-enforced window minimum (minimumSizeHint with no
     explicit override) fits a 1280x720 display - THE small-screen

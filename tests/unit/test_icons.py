@@ -9,12 +9,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from gui.icons import icons_dir, line_icon, shell_icon
 
 SHELL_ICONS = ["save", "open", "import", "export", "morph", "audio",
-               "settings", "menu"]
+               "settings", "menu", "eye", "eye-off"]
 
 # Timeline-chrome icons (Shows tab transport + 3D-pane chevron, North
 # Star card 4a). Authored in-repo in the same 16px/stroke-1.5 line
 # style; they get the same file/style/render checks as the shell set.
-TRANSPORT_ICONS = ["play", "pause", "stop", "chevron-left", "chevron-right"]
+TRANSPORT_ICONS = ["play", "pause", "stop", "chevron-left", "chevron-right",
+                   "chevron-down"]
 
 ALL_ICONS = SHELL_ICONS + TRANSPORT_ICONS
 

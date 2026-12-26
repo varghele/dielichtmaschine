@@ -80,13 +80,13 @@ class MicroLabel(_CapsLabel):
         self.setText(text)
 
 
-class StatusLabel(MicroLabel):
-    """A status line that ends in "…" where the window ends, instead of
-    making the window as wide as its text. ``text()`` stays whole; put it
-    into the tooltip as well."""
+class ElidedLabel(QLabel):
+    """A line that ends in "…" where its room ends, instead of making the
+    window or panel as wide as its text. ``text()`` stays whole; put it into
+    the tooltip as well."""
 
-    def __init__(self, text: str = "", parent=None):
-        super().__init__(text, point_size=8, tracking_em=0.1, parent=parent)
+    def __init__(self, *args, **options):
+        super().__init__(*args, **options)
         self.setMinimumWidth(1)
         self.setSizePolicy(QSizePolicy.Policy.Maximum,
                            QSizePolicy.Policy.Preferred)
@@ -101,3 +101,10 @@ class StatusLabel(MicroLabel):
         self.style().drawItemText(
             QPainter(self), room, int(self.alignment()), self.palette(),
             self.isEnabled(), cut, self.foregroundRole())
+
+
+class StatusLabel(ElidedLabel, MicroLabel):
+    """A status line at the bottom of a tab."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, point_size=8, tracking_em=0.1, parent=parent)

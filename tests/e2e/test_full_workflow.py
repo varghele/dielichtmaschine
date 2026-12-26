@@ -120,9 +120,9 @@ def step3_place_on_stage(window, dialogs, inputs, menus):
     view = tab.stage_view
     view.resize(900, 700)  # give the view a viewport so hit-testing resolves
 
-    # --- a stage layer, through the real "+ LAYER" chip and its dialog ----
+    # --- a stage layer, through the real "+ LAYER" and its dialog ----
     dialogs.on("Add Stage Layer", _layer_dialog_handler(WASH_LAYER, 2.5))
-    tab.add_layer_chip.click()
+    tab.layer_picker.add_button.click()
 
     # --- a stage element and a straight truss from the palette -----------
     # Both land at stage centre; drag the riser clear so the truss is the

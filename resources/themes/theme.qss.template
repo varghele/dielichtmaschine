@@ -761,7 +761,7 @@ QPushButton[role="destructive-outline"][caps="true"] {
     font-weight: 600;
 }
 
-/* Segmented chip groups (layer picker, mode selectors): the ACTIVE
+/* Segmented chip groups (grid, mode selectors): the ACTIVE
    segment is accent-FILLED with on-accent text (output-select only
    gives an accent outline). [divider="true"] adds a left hairline
    between logical segment groups. */
@@ -781,11 +781,14 @@ QPushButton[role="segment"]:checked {
 QPushButton[role="segment"][divider="true"] {
     border-left: 1px solid $border$;
 }
-/* What the segment stands for is switched off (a hidden stage layer). */
-QPushButton[role="segment"][struck="true"] {
-    color: $text_disabled$;
-    text-decoration: line-through;
-}
+
+/* The open drop-down of the stage layers (gui/widgets/layer_picker.py).
+   Its rows are painted. The buttons below them can be reached with the
+   arrow keys, so they show where the keys are. */
+#LayerPopup { background-color: $panel$; border: 1px solid $border$; }
+#LayerPopup QListWidget { border: none; }
+#LayerPopupFoot { border-top: 1px solid $border$; }
+#LayerPopupFoot QPushButton:focus { color: $text$; background-color: $raised$; }
 
 /* Accent-bordered field (the reference's active LAYER combo). */
 QComboBox[role="accent-field"] {

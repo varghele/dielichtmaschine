@@ -5,9 +5,8 @@ docs/design/screens/04-setup-stage.html.
 Anatomy (top to bottom, left to right):
 
 - a slim 38px action strip. Right-aligned: the "ACTIVE LAYER" micro
-  caption, a bordered segmented chip group (ALL + one chip per stage
-  layer + "+ LAYER" + "DEFINE..."), the "OTHERS: 25% · LOCKED" hint,
-  a disabled "MORPH..." button and "EXPORT RIDER PDF".
+  caption, the drop-down of the stage layers (gui/widgets/
+  layer_picker.py), the "OTHERS: 25% · LOCKED" hint, a "MORPH..." button and "EXPORT RIDER PDF".
 - a 260px LIBRARY panel on the left, top to bottom: an expanded
   "STAGE SETTINGS" section (itself split into STAGE / MARKS / LAYERS
   collapsibles - STAGE combines dimensions, grid and view, and it is
@@ -30,7 +29,7 @@ Anatomy (top to bottom, left to right):
 
 Every control that used to live in the left rail kept its attribute
 name; the tab's public contract (update_from_config / save_to_config,
-layer chips, active-layer editing, element palette, truss docking, 3D
+layer drop-down, active-layer editing, element palette, truss docking, 3D
 preview + pop-out, TCP notify + visualizer broadcast) is unchanged.
 """
 
@@ -62,6 +61,7 @@ from gui.stage_items import FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
 from gui.widgets.decimal_spin_box import DecimalSpinBox
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
+from gui.widgets.layer_picker import LayerPicker
 from gui.widgets.metre_spin_box import MetreSpinBox
 from gui.widgets.place_field import PlaceField
 
@@ -363,14 +363,12 @@ class StageTab(BaseTab):
     # -- action strip ---------------------------------------------------
 
     def _build_action_strip(self) -> QtWidgets.QWidget:
-        """38px strip: ACTIVE LAYER chips, lock hint, MORPH, EXPORT."""
+        """38px strip: ACTIVE LAYER drop-down, lock hint, MORPH, EXPORT."""
         from PyQt6.QtGui import QFont
         from gui.icons import line_icon
-        from gui.typography import MicroLabel, display_font, mono_font
+        from gui.typography import MicroLabel, display_font
 
         tokens = self._tokens
-        self._chip_font = mono_font(8, tracking_em=0.05)
-
         self.action_strip = strip = QtWidgets.QWidget()
         strip.setObjectName("StageActionStrip")
         strip.setProperty("role", "tab-page")
@@ -381,68 +379,21 @@ class StageTab(BaseTab):
         strip_row.setSpacing(8)
         strip_row.addStretch(1)
 
-        strip_row.addWidget(
-            MicroLabel(QCoreApplication.translate(
-                "StageTab", "Active layer"), point_size=8, tracking_em=0.12))
-
-        # Bordered segmented chip group. role="card" supplies the panel
-        # background + 1px border; each segment is borderless and paints
-        # accent-filled when checked (widget-local, see NEEDED-QSS).
-        self.layer_bar = QtWidgets.QWidget()
-        self.layer_bar.setProperty("role", "card")
-        self.layer_bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground,
-                                    True)
-        bar_layout = QtWidgets.QHBoxLayout(self.layer_bar)
-        bar_layout.setContentsMargins(0, 0, 0, 0)
-        bar_layout.setSpacing(0)
-
-        self._layer_chip_group = QtWidgets.QButtonGroup(self)
-        self._layer_chip_group.setExclusive(True)
-
-        self.all_layers_chip = QtWidgets.QPushButton(QCoreApplication.translate(
-            "StageTab", "ALL"))
-        self.all_layers_chip.setCheckable(True)
-        self.all_layers_chip.setChecked(True)
-        self.all_layers_chip.setToolTip(
-            QCoreApplication.translate(
-                "StageTab", "Edit all layers (no active-layer ghosting)"))
-        self._style_segment(self.all_layers_chip)
-        self._layer_chip_group.addButton(self.all_layers_chip)
-        bar_layout.addWidget(self.all_layers_chip)
-
-        # Per-layer chips are rebuilt from the config in
-        # _refresh_layer_chips; this sub-layout keeps them grouped
-        # between the ALL chip and the + LAYER chip.
-        self._chip_host = QtWidgets.QHBoxLayout()
-        self._chip_host.setSpacing(0)
-        bar_layout.addLayout(self._chip_host)
-        self.layer_chips = {}
-
-        self.add_layer_chip = QtWidgets.QPushButton(QCoreApplication.translate(
-            "StageTab", "+ LAYER"))
-        self.add_layer_chip.setToolTip(QCoreApplication.translate(
-            "StageTab", "Add a stage layer (named Z-plane)"))
-        self._style_segment(self.add_layer_chip, divider=True)
-        bar_layout.addWidget(self.add_layer_chip)
-
-        self.define_layer_chip = QtWidgets.QPushButton(QCoreApplication.translate(
-            "StageTab", "DEFINE..."))
-        self.define_layer_chip.setToolTip(
-            QCoreApplication.translate(
-                "StageTab",
-                "Rename the active layer or move it to another height"))
-        self._style_segment(self.define_layer_chip, divider=True)
-        bar_layout.addWidget(self.define_layer_chip)
-
-        strip_row.addWidget(self.layer_bar)
-
         # Mirrors the reference's "ANDERE: 25 % · GESPERRT" hint - only
-        # shown while a layer is active.
+        # shown while a layer is active. It stands in front, so that the
+        # drop-down does not move away when a layer is chosen.
         self.layer_lock_hint = MicroLabel(
             QCoreApplication.translate(
                 "StageTab", "Others: 25% · locked"), point_size=8, tracking_em=0.12)
         self.layer_lock_hint.setVisible(False)
         strip_row.addWidget(self.layer_lock_hint)
+
+        strip_row.addWidget(
+            MicroLabel(QCoreApplication.translate(
+                "StageTab", "Active layer"), point_size=8, tracking_em=0.12))
+
+        self.layer_picker = LayerPicker()
+        strip_row.addWidget(self.layer_picker)
 
         strip_font = display_font(11, QFont.Weight.DemiBold, tracking_em=0.08)
 
@@ -489,16 +440,6 @@ class StageTab(BaseTab):
                 "StageTab", "Export the rig as a PDF or PNG stage plot"))
         strip_row.addWidget(self.export_rider_btn)
         return strip
-
-    def _style_segment(self, chip: QtWidgets.QPushButton,
-                       divider: bool = False) -> None:
-        """Segmented-chip chrome, theme-owned: QPushButton[role="segment"]
-        is borderless, accent-FILLED when checked, and grows a left
-        hairline with [divider="true"]."""
-        chip.setProperty("role", "segment")
-        chip.setProperty("divider", "true" if divider else "false")
-        chip.setFont(self._chip_font)
-        chip.setCursor(Qt.CursorShape.PointingHandCursor)
 
     # -- left library panel ---------------------------------------------
 
@@ -663,7 +604,7 @@ class StageTab(BaseTab):
         """STAGE SETTINGS: expanded by default, split into three sibling
         collapsibles - STAGE (dimensions + grid + view, opened first),
         MARKS, and LAYERS. Attribute names unchanged."""
-        from gui.typography import MicroLabel, mono_font
+        from gui.typography import ElidedLabel, MicroLabel, mono_font
 
         # The outer section keeps the historical settings_toggle /
         # settings_container attribute names; its content is a stack of
@@ -829,18 +770,20 @@ class StageTab(BaseTab):
                 "that layer: its fixtures stay live, everything else "
                 "ghosts\nto a faint locked reference.")
         )
+        # A long name is cut in the middle: the height behind it stays.
+        self.layer_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.layer_list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         layers_section.addWidget(self.layer_list)
 
-        self.active_layer_label = QtWidgets.QLabel(QCoreApplication.translate(
+        self.active_layer_label = ElidedLabel(QCoreApplication.translate(
             "StageTab", "Editing: all layers"))
         self.active_layer_label.setFont(mono_font(8))
-        self.active_layer_label.setToolTip(
-            QCoreApplication.translate(
-                "StageTab",
-                "Active-layer editing. Double-click a layer or press L to "
-                "cycle;\ndouble-click the active layer again to return to "
-                "all layers.")
-        )
+        self._active_layer_tip = QCoreApplication.translate(
+            "StageTab",
+            "Active-layer editing. Double-click a layer or press L to "
+            "cycle;\ndouble-click the active layer again to return to "
+            "all layers.")
         layers_section.addWidget(self.active_layer_label)
 
         layer_btn_row = QtWidgets.QHBoxLayout()
@@ -1091,6 +1034,7 @@ class StageTab(BaseTab):
             return
         width = self.stage_view.width()
         height = self.stage_view.height()
+        self._fit_active_badge(width - 28)
         for widget in (self.plan_caption, self.active_layer_badge,
                        self.hidden_note, self.plan_legend, self.title_block):
             widget.adjustSize()
@@ -1113,6 +1057,24 @@ class StageTab(BaseTab):
             max(14, width - self.title_block.width() - 14),
             max(0, height - self.title_block.height() - 12))
 
+    def _fit_active_badge(self, room: int) -> None:
+        """The text of the badge, with a name cut so that it fits the
+        plan."""
+        layer = self.config.get_stage_layer(self.stage_view.active_layer or "")
+        if layer is None:
+            return
+        badge, name = self.active_layer_badge, layer.name.upper()
+        text = QCoreApplication.translate(
+            "StageTab", "ACTIVE LAYER: {0} {1:g} M · OTHERS DIMMED")
+        badge.setText(text.format(name, layer.z_height))
+        over = badge.sizeHint().width() - room
+        if over > 0 and self.stage_view.isVisible():    # its width is real
+            metrics = badge.fontMetrics()
+            badge.setText(text.format(metrics.elidedText(
+                name, Qt.TextElideMode.ElideRight,
+                max(0, metrics.horizontalAdvance(name) - over - 4)),
+                layer.z_height))
+
     def _refresh_plan_overlays(self) -> None:
         """Reload the overlay texts from the config + active layer."""
         if not hasattr(self, "title_block"):
@@ -1126,10 +1088,6 @@ class StageTab(BaseTab):
         active = getattr(self.stage_view, "active_layer", None)
         layer = self.config.get_stage_layer(active) if active else None
         if layer is not None:
-            self.active_layer_badge.setText(
-                QCoreApplication.translate(
-                    "StageTab", "ACTIVE LAYER: {0} {1:g} M · OTHERS DIMMED").format(
-                        layer.name.upper(), layer.z_height))
             self.active_layer_badge.setVisible(True)
             self.legend_active_label.setText(
                 f"{layer.name.upper()} {layer.z_height:g} m")
@@ -1437,7 +1395,7 @@ class StageTab(BaseTab):
         self.stage_view.fixtures_changed.connect(self._queue_panel_refresh)
 
         # A placed element may have created a stage layer (trusses do),
-        # so the layer list / chips / combo need a rebuild. Fires for
+        # so the layer list / drop-down / combo need a rebuild. Fires for
         # palette clicks and palette drops alike.
         self.stage_view.stage_element_added.connect(
             lambda _element: self._refresh_layer_list())
@@ -1471,14 +1429,14 @@ class StageTab(BaseTab):
         self.layer_list.itemChanged.connect(self._on_layer_item_changed)
         self.layer_list.itemDoubleClicked.connect(self._on_layer_double_clicked)
 
-        # Layer chip row: ALL leaves active-layer editing, + LAYER runs
+        # Layer drop-down: ALL leaves active-layer editing, + LAYER runs
         # the same add flow as the panel's + button, DEFINE... opens the
-        # edit dialog for the active (or first) layer. Per-layer chips
-        # connect their own clicked handlers when built.
-        self.all_layers_chip.clicked.connect(
-            lambda: self._set_active_layer(None))
-        self.add_layer_chip.clicked.connect(self._add_layer)
-        self.define_layer_chip.clicked.connect(self._define_layer)
+        # edit dialog for the active layer.
+        self.layer_picker.layer_chosen.connect(self._set_active_layer)
+        self.layer_picker.eye_clicked.connect(self._click_layer_eye)
+        self.layer_picker.menu_requested.connect(self._show_layer_menu)
+        self.layer_picker.add_button.clicked.connect(self._add_layer)
+        self.layer_picker.define_button.clicked.connect(self._define_layer)
 
         # Inspector layer combo - activated (user picks) only, so
         # programmatic syncs never trigger an assignment.
@@ -2372,7 +2330,7 @@ class StageTab(BaseTab):
             self._remove_selected_mark()
 
     def _refresh_layer_list(self):
-        """Rebuild the layer list widget, the chip row, the inspector's
+        """Rebuild the layer list widget, the drop-down, the inspector's
         LAYERS section and the layer combo. The current row stays on its
         layer when another height moves it."""
         current = self._selected_layer()
@@ -2385,11 +2343,13 @@ class StageTab(BaseTab):
                 Qt.CheckState.Checked if layer.visible else Qt.CheckState.Unchecked
             )
             item.setData(Qt.ItemDataRole.UserRole, layer.name)
+            if self.layer_list.fontMetrics().horizontalAdvance(
+                    item.text()) > LIBRARY_WIDTH // 2:      # it may be cut
+                item.setToolTip(item.text())
             self.layer_list.addItem(item)
             if layer is current:
                 self.layer_list.setCurrentItem(item)
         self.layer_list.blockSignals(False)
-        self._refresh_layer_chips()
         self._refresh_layer_rows()
         self._refresh_layer_combo_items()
         self._update_active_layer_ui()
@@ -2422,42 +2382,14 @@ class StageTab(BaseTab):
             self._layer_row_labels[layer.name] = (name_label, height_label)
             self._layer_rows_layout.addWidget(row)
 
-    # ── Layer chip row ────────────────────────────────────────────────
+    # ── Layer drop-down ───────────────────────────────────────────────
 
-    @staticmethod
-    def _chip_text(layer) -> str:
-        """Mono-caps chip label per the reference: 'NAME · <z>M'."""
-        return f"{layer.name} · {layer.z_height:g}M".upper()
-
-    def _refresh_layer_chips(self):
-        """Rebuild the per-layer chips between ALL and + LAYER."""
-        for chip in self.layer_chips.values():
-            self._layer_chip_group.removeButton(chip)
-            self._chip_host.removeWidget(chip)
-            chip.deleteLater()
-        self.layer_chips = {}
-        if not self.config:
-            return
-        for layer in self.config.layers_by_height():
-            chip = QtWidgets.QPushButton(self._chip_text(layer))
-            chip.setCheckable(True)
-            self._style_segment(chip)
-            chip.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            chip.clicked.connect(
-                lambda _=False, n=layer.name: self._set_active_layer(n))
-            chip.customContextMenuRequested.connect(
-                lambda pos, n=layer.name, c=chip:
-                self._show_layer_chip_menu(c, n, pos))
-            self._layer_chip_group.addButton(chip)
-            self._chip_host.addWidget(chip)
-            self.layer_chips[layer.name] = chip
-
-    def _show_layer_chip_menu(self, chip, name, pos):
-        """Right-click menu on a layer chip: visibility / edit / remove."""
+    def _show_layer_menu(self, name, global_pos):
+        """Right-click menu on a layer: visibility / edit / remove."""
         layer = self.config.get_stage_layer(name)
         if layer is None:
             return
-        menu = QtWidgets.QMenu(self)
+        menu = QtWidgets.QMenu(self.layer_picker.popup)
         vis_action = menu.addAction(
             QCoreApplication.translate(
                 "StageTab", "Hide layer") if layer.visible else QCoreApplication.translate(
@@ -2466,24 +2398,28 @@ class StageTab(BaseTab):
             "StageTab", "Edit..."))
         remove_action = menu.addAction(QCoreApplication.translate(
             "StageTab", "Delete"))
-        action = menu.exec(chip.mapToGlobal(pos))
+        action = menu.exec(global_pos)
+        menu.deleteLater()
         if action is vis_action:
             self._set_layer_visible(name, not layer.visible)
         elif action is edit_action:
+            self.layer_picker.popup.hide()
             self._select_layer_row(name)
             self._edit_layer()
         elif action is remove_action:
+            self.layer_picker.popup.hide()
             self._select_layer_row(name)
             self._remove_layer()
 
+    def _click_layer_eye(self, name):
+        self._set_layer_visible(
+            name, not self.config.get_stage_layer(name).visible)
+
     def _define_layer(self):
-        """DEFINE... segment: edit the active layer (or the first one)."""
-        if not self.config.stage_layers:
-            return
-        name = (self.stage_view.active_layer
-                or self.config.stage_layers[0].name)
-        self._select_layer_row(name)
-        self._edit_layer()
+        """DEFINE...: edit the active layer. With ALL the button is off."""
+        if self.stage_view.active_layer:
+            self._select_layer_row(self.stage_view.active_layer)
+            self._edit_layer()
 
     def _select_layer_row(self, name):
         """Point the panel list's current row at the named layer (the
@@ -2495,7 +2431,7 @@ class StageTab(BaseTab):
 
     def _set_layer_visible(self, name, visible):
         """Flip a layer's visibility through the panel checkbox so the
-        chip menu and the list share one code path
+        drop-down and the list share one code path
         (_on_layer_item_changed)."""
         for i in range(self.layer_list.count()):
             item = self.layer_list.item(i)
@@ -2544,7 +2480,7 @@ class StageTab(BaseTab):
         self._set_active_layer(order[(idx + 1) % len(order)])
 
     def _update_active_layer_ui(self):
-        """Sync the chip row, bold the active layer's row, update the
+        """Sync the drop-down, bold the active layer's row, update the
         status label, the lock hint and the plan overlays."""
         active = self.stage_view.active_layer if hasattr(self, "stage_view") else None
         self.active_layer_label.setText(
@@ -2553,6 +2489,8 @@ class StageTab(BaseTab):
                     active) if active else QCoreApplication.translate(
                     "StageTab", "Editing: all layers")
         )
+        self.active_layer_label.setToolTip(
+            self.active_layer_label.text() + "\n\n" + self._active_layer_tip)
         # setFont emits itemChanged; these are not check-state edits.
         self.layer_list.blockSignals(True)
         for i in range(self.layer_list.count()):
@@ -2564,35 +2502,13 @@ class StageTab(BaseTab):
         self.layer_list.blockSignals(False)
         self._mark_hidden_layers()
 
-        # Chips: checked = accent fill (exclusive group unchecks the
-        # rest). Programmatic setChecked doesn't emit clicked, so no
-        # feedback loop into _set_active_layer.
-        target = self.layer_chips.get(active) if active else self.all_layers_chip
-        if target is not None:
-            target.setChecked(True)
+        self.layer_picker.show_layers(self.config.layers_by_height(), active)
         self.layer_lock_hint.setVisible(active is not None)
-        self.define_layer_chip.setEnabled(bool(self.config.stage_layers))
         self._refresh_plan_overlays()
 
     def _mark_hidden_layers(self) -> None:
-        """Strike out the chip and the row of every hidden layer."""
+        """Strike out the inspector's row of every hidden layer."""
         hidden = set(hidden_layer_names(self.config))
-        for name, chip in self.layer_chips.items():
-            off = name in hidden
-            chip.setToolTip((QCoreApplication.translate(
-                "StageTab",
-                "'{0}' is hidden, its DMX goes on. Click to show it and "
-                "edit only it.\nRight-click for visibility / edit / "
-                "remove.") if off else QCoreApplication.translate(
-                    "StageTab",
-                    "Edit only '{0}' (others ghost to a locked reference).\n"
-                    "Right-click for visibility / edit / remove.")).format(
-                        name))
-            value = "true" if off else "false"
-            if chip.property("struck") != value:
-                chip.setProperty("struck", value)
-                chip.style().unpolish(chip)
-                chip.style().polish(chip)
         for name, labels in self._layer_row_labels.items():
             off = name in hidden
             for label, token in zip(labels, ("text_secondary", "text")):

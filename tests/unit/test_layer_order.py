@@ -10,6 +10,7 @@ import pytest
 from PyQt6.QtWidgets import QMenu
 
 from config.models import Configuration, StageLayer
+from tests.unit.test_layer_picker import layer_names
 from tests.unit.test_plot_truth import page
 from tests.unit.test_stage_mouse import Plan, _lamp, right_click
 
@@ -45,7 +46,7 @@ def every_list(tab):
     """What each place that lists the layers shows, by its name."""
     config, layer_list, combo = tab.config, tab.layer_list, tab.layer_combo
     return {
-        "chips": list(tab.layer_chips),
+        "drop-down": layer_names(tab),
         "side panel": names(layer_list.item(n).text()
                             for n in range(layer_list.count())),
         "inspector": list(tab._layer_row_labels),

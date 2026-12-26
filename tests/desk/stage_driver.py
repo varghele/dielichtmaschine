@@ -22,7 +22,7 @@ LEFT, RIGHT = 1, 3
 ALT, CONTROL, Y, Z = 0xffe9, 0xffe3, 0x79, 0x7a      # key symbols of X11
 S, RETURN, ESCAPE = 0x73, 0xff0d, 0xff1b
 A, D, SHIFT = 0x61, 0x64, 0xffe1
-LEFT_KEY, UP_KEY, RIGHT_KEY = 0xff51, 0xff52, 0xff53
+LEFT_KEY, UP_KEY, RIGHT_KEY, DOWN_KEY = 0xff51, 0xff52, 0xff53, 0xff54
 
 
 class Mouse:
@@ -429,6 +429,42 @@ def main(project, folder):
                                  lamp(8), window.statusBar().currentMessage()]
         picture("tower")
 
+    def layers():
+        """The drop-down of the layers, with the mouse and the keys."""
+        from config.models import StageLayer
+        tab, config = window.stage_tab, window.config
+        picker = tab.layer_picker
+        rows, opened = picker.layer_list, picker.popup.isVisible
+        config.stage_layers += [StageLayer("Sky", 5.0),
+                                StageLayer("Floor", 0.0)]
+        tab.update_from_config()
+
+        def row(n, x):
+            place = rows.visualItemRect(rows.item(n)).center()
+            return rows.viewport().mapToGlobal(QPoint(x, place.y()))
+        button = picker.mapToGlobal(picker.rect().center())
+        seen = result["layers"] = []
+        yield from click(button)
+        picture("layers")
+        seen.append(["open", opened()])
+        yield from click(row(1, 16))
+        seen.append(["eye", opened(), config.get_stage_layer(
+            "Floor").visible])
+        yield from click(button)
+        seen.append(["button", opened()])
+        yield from click(button)
+        yield from click(row(2, 80))
+        seen.append(["row", opened(), view.active_layer])
+        yield from click(button)
+        yield from press(UP_KEY, UP_KEY, RETURN)
+        seen.append(["keys", opened(), view.active_layer])
+        yield from press(DOWN_KEY)
+        seen.append(["arrow", opened()])
+        yield from press(ESCAPE)
+        seen.append(["esc", opened(), view.active_layer])
+        config.stage_layers.clear()
+        tab.update_from_config()
+
     def run():
         for _ in range(100):
             if window.config.fixtures:
@@ -439,6 +475,7 @@ def main(project, folder):
         window.activateWindow()
         yield 200
         result["3D preview"] = window.stage_tab._right_splitter.sizes()
+        yield from layers()
         yield from eight_on_a_truss()
         yield from keys_on_the_plan()
         yield from take_all_back()

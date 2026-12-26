@@ -145,27 +145,24 @@ def hide_layer(tab, name, hidden=True):
 
 class TestHiddenLayers:
     def struck(self, tab, name):
-        chip = tab.layer_chips[name]
         labels = tab._layer_row_labels[name]
         row = next(tab.layer_list.item(n)
                    for n in range(tab.layer_list.count())
                    if tab.layer_list.item(n).data(
                        Qt.ItemDataRole.UserRole) == name)
-        marks = {chip.font().strikeOut(), row.font().strikeOut(),
+        marks = {row.font().strikeOut(),
                  *(label.font().strikeOut() for label in labels)}
         assert len(marks) == 1
         return marks.pop()
 
-    def test_the_chip_and_the_rows_are_struck_out(self, tab):
+    def test_the_rows_are_struck_out(self, tab):
         assert not self.struck(tab, "Ground")
         hide_layer(tab, "Ground")
         assert self.struck(tab, "Ground") and not self.struck(tab, "Air")
-        assert "hidden" in tab.layer_chips["Ground"].toolTip()
         tab._refresh_layer_list()       # they are built anew
         assert self.struck(tab, "Ground")
         hide_layer(tab, "Ground", False)
         assert not self.struck(tab, "Ground")
-        assert "hidden" not in tab.layer_chips["Ground"].toolTip()
 
     def test_the_plan_and_the_3d_view_say_so(self, tab):
         notes = tab.hidden_note, tab.embedded_visualizer._hidden_note
@@ -351,14 +348,12 @@ class TestTheGrid:
         assert told == [0.25]
 
 
-def test_the_struck_chip_is_grey_in_both_themes(qapp, make_tab):
+def test_the_struck_row_is_grey_in_both_themes(qapp, make_tab):
     from gui.theme_manager import ThemeManager
     tab = make_tab()
     hide_layer(tab, "Ground")
     for theme in ("light", "dark"):
         ThemeManager().apply(qapp, theme)
         qapp.processEvents()
-        ink = tab.layer_chips["Ground"].palette().buttonText().color()
-        assert ink == QColor(THEMES[theme]["text_disabled"])
         assert tab._layer_row_labels["Ground"][0].palette().windowText(
             ).color() == QColor(THEMES[theme]["text_disabled"])

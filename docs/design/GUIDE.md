@@ -31,8 +31,8 @@ button and no error (`test_guide_lint.py` [role]).
 | `success` | PLAY of the transport, nothing else | icon or word | 36 | play on Timeline |
 | `destructive` | STOP, and the last confirmation before a loss | icon or word | 36 | stop, KILL |
 | `destructive-outline` | delete in a panel; a kill switch that fills while on | as its row | 36, lane 20 | Delete Part, BO, DBO |
-| `output-select` | chips: options, toggles, small console actions | CAPS, Barlow 8 | 28 | SNAP, LOCK, BPM AUTO |
-| `segment` | one choice out of a joined group | CAPS, Barlow 8 | 22 | grid, layer picker |
+| `output-select` | chips: options, toggles, small console actions | CAPS, Barlow 8 | 28 | SNAP, LOCK, BPM AUTO, the closed layer drop-down |
+| `segment` | one choice out of a joined group | CAPS, Barlow 8 | 22 | grid, + LAYER |
 | `mode-chip`, `bias-chip` | the mode of a group, the plane bias, in Auto | CAPS, mono 9 and 8 | 28, 24 | CURATED |
 | `lane-chip`, `lane-chip-accent` | the header of a timeline lane | CAPS, mono 9 px | 18 | M, S, + BLOCK |
 | `pane-icon` | the header of a pane | CAPS or icon | 18, icon 20 | POP OUT, chevron |
@@ -200,7 +200,7 @@ Check: `test_timeline_looks.py`, `test_content_looks.py`.
 | On (checked) | accent outline and tint; `segment` and the mode chips fill; BO and DBO fill red | `test_button_states.py` |
 | Focus | accent border on fields; buttons show none | none |
 | Invalid input | `state="invalid"` on a `QLineEdit`: orange border, the old value stays | `test_structure_tab.py`, the start time |
-| Switched off, still there (a hidden layer) | struck out and `text_disabled`: `struck="true"` on a `segment`, a struck font on its rows | `test_stage_shows_truth.py` |
+| Switched off, still there (a hidden layer) | struck out and `text_disabled` in every list, in the drop-down with a crossed eye | `test_stage_shows_truth.py`, `test_layer_picker.py` |
 | On or off of the engine | `status` or `state` property on the label, never a colour in code | `test_theme_lint.py` |
 
 A control that has nothing to act on is disabled, not silent. Undo and Redo
@@ -224,6 +224,9 @@ Set a property on a widget that is already visible, and it needs
 | Table cells with own colours | no `::item` rule in the theme (`docs/qt-gotchas.md` #1) | none |
 | Nothing there yet | a label with role `hint-box` that says what to do | none |
 | A fact, an explanation | role `hint-info`, `hint-accent` | none |
+| One choice out of a list that can get long, in a strip (the stage layers) | one drop-down of a fixed width (`gui/widgets/layer_picker.py`), never a row of buttons: neither number nor length of the names may widen the window. Closed it shows the choice as typed, ending in "…" where it does not fit, whole in the tooltip, with the accent outline when it is not ALL, and a crossed eye with the number of hidden ones. Open: the chosen row has the accent bar and tint, an eye at the left hides or shows without closing the list, a right-click has the rest, the buttons are below, more than 14 rows scroll. Arrows, Enter, Esc, and Space for the eye. It does not move when something is chosen | `test_layer_picker.py`, `test_720p_layout.py::test_many_layers_need_no_width` |
+| The order of the stage layers | the lowest first, equal heights in the order they were made, in every list, menu and on the plot (`Configuration.layers_by_height`) | `test_layer_order.py` |
+| A name that is too long for its panel | `ElidedLabel`, or in a list an elided item; the whole name in the tooltip | `test_layer_picker.py` |
 | Something is missing in a view on purpose (hidden layers) | a note in every view: `hint-info` above the 3D view, on the stage plan a badge with an `info` border, which takes the place of the caption when both do not fit | `test_stage_shows_truth.py` |
 | The front of a lamp on plan and plot | the tick of its symbol, turned by `plan_symbol_angle`; on the plan a wall mount has a bar at its back | `test_plot_truth.py` |
 | A lamp in the hand will hang on a truss | the truss gets the `accent` border and tint, the lamp stands on its metal (the line, the arms, the ring; on a tower inside its square) with the new height, on a tower its own, the status bar says "Hangs on Truss 1 at 4 m", and the panel shows the new height and layer. Shown is what letting go does, and all of it goes with the drag | `test_stage_group_drag.py`, `test_truss_metal.py` |

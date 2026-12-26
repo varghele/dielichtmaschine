@@ -26,6 +26,7 @@ from gui.stage_items import FixtureItem, SpotItem, StageElementItem
 from tests.e2e.conftest import (
     MH_MFR, MH_MODEL, PAR_MFR, PAR_MODEL, TAB_FIXTURES, TAB_SHOWS, TAB_STAGE,
     TAB_STRUCTURE, goto_tab)
+from tests.unit.test_layer_picker import layer_names
 from tests.unit.test_stage_mouse import ALT, LEFT, NONE, PLAIN, RIGHT, Plan
 
 NO_KEY = Qt.KeyboardModifier.NoModifier
@@ -652,7 +653,7 @@ def shows_the_project(hand):
             for n in range(tab.layer_list.count())] == [
                 f"{layer.name} ({layer.z_height:g} m)"
                 for layer in config.layers_by_height()]
-    assert list(tab.layer_chips) == [
+    assert layer_names(tab) == [
         x.name for x in config.layers_by_height()]
     assert tab.stage_width.value() == config.stage_width
     assert tab.stage_height.value() == config.stage_height

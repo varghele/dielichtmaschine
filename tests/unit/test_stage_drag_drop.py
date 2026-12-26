@@ -26,6 +26,7 @@ from config.models import Configuration, StageLayer
 from gui.StageView import (
     ELEMENT_MIME_TYPE, element_kind_from_mime, element_mime_data,
 )
+from tests.unit.test_layer_picker import layer_names
 
 
 @pytest.fixture
@@ -195,7 +196,7 @@ class TestDropCreatesElementAtTheDropPosition:
         assert config.get_stage_layer("Truss 1") is not None
         assert element.y == pytest.approx(-2.0, abs=0.05)
         # The tab's layer UI followed the drop (stage_element_added).
-        assert "Truss 1" in tab.layer_chips
+        assert "Truss 1" in layer_names(tab)
 
     def test_foreign_drop_is_ignored(self, view, config):
         from PyQt6.QtCore import QMimeData
