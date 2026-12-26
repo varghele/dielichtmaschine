@@ -788,7 +788,11 @@ QPushButton[role="segment"][divider="true"] {
 #LayerPopup { background-color: $panel$; border: 1px solid $border$; }
 #LayerPopup QListWidget { border: none; }
 #LayerPopupFoot { border-top: 1px solid $border$; }
-#LayerPopupFoot QPushButton:focus { color: $text$; background-color: $raised$; }
+#LayerPopupFoot QPushButton:focus {
+    color: $text$;
+    background-color: $raised$;
+    outline: none;      /* no rounded frame in the colour of the system */
+}
 
 /* Accent-bordered field (the reference's active LAYER combo). */
 QComboBox[role="accent-field"] {

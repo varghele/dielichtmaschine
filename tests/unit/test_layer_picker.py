@@ -348,6 +348,24 @@ class TestManyLayers:
         bar = rows.verticalScrollBar()
         assert bar.value() == bar.maximum()
 
+    @pytest.mark.parametrize("off", [500, 700])
+    def test_it_opens_upwards_where_more_of_it_fits(self, make_tab, off):
+        """A window that hangs over the lower edge of the screen."""
+        tab = make_tab([(f"L {n}", float(n)) for n in range(12)])
+        screen, button = tab.screen().availableGeometry(), tab.layer_picker
+        tab.move(0, screen.bottom() - button.mapTo(
+            tab, QPoint(0, 0)).y() - (720 - off))
+        rows, popup = open_list(tab), tab.layer_picker.popup
+        top = button.mapToGlobal(QPoint(0, 0)).y()
+        assert screen.contains(popup.geometry())
+        assert rows.verticalScrollBar().maximum() == 0      # all 13
+        assert popup.geometry().bottom() < top
+        assert popup.geometry().bottom() > top - 6
+        popup.hide()
+        tab.move(0, 0)
+        open_list(tab)
+        assert popup.y() > button.mapToGlobal(QPoint(0, 0)).y()
+
     def test_few_layers_need_no_scroll_bar(self, make_tab):
         for layers in ((), [("Ground", 0.0)], [("A", 0.0), ("B", 1.0)]):
             tab = make_tab(layers)
@@ -390,6 +408,27 @@ def test_a_hidden_layer_is_grey_and_struck_out(qapp, tab, theme):
     assert max(sum(QColor(line.pixel(x, y)).name() == grey
                    for x in range(36, 80))
                for y in range(middle - 4, middle + 5)) >= 15
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_a_button_reached_with_the_keys_has_no_foreign_frame(
+        qapp, tab, theme):
+    from gui.theme_manager import ThemeManager
+    ThemeManager().apply(qapp, theme)
+    tab._set_active_layer("Mid")
+    rows, picker = open_list(tab), tab.layer_picker
+    QTest.keyClick(rows, Qt.Key.Key_End)
+    QTest.keyClick(rows, Qt.Key.Key_Down)
+    QTest.keyClick(picker.add_button, Qt.Key.Key_Tab)
+    qapp.processEvents()
+    button = picker.define_button
+    assert button.hasFocus()
+    image = button.grab().toImage()
+    # Its ground is that of the buttons under the mouse, up to the edge.
+    raised = QColor(THEMES[theme]["raised"]).name()
+    for y in range(1, 5):
+        assert {QColor(image.pixel(x, y)).name()
+                for x in range(3, image.width() - 1)} == {raised}
 
 
 def test_it_stays_in_its_place_when_a_layer_is_chosen(qapp, tab):

@@ -349,13 +349,14 @@ class LayerPicker(QPushButton):
     # -- opening and choosing -----------------------------------------------
 
     def open(self) -> None:
-        """The list below the button, as high as the screen allows."""
+        """The list below the button, or above it when more of it fits
+        there."""
         self.setChecked(self._active is not None)   # the click turned it
         rows, screen = self.layer_list, self.screen().availableGeometry()
         self.popup.ensurePolished()
         rows.setCurrentRow(self._layers.index(self._active) + 1
                            if self._active is not None else 0)
-        below = self.mapToGlobal(QPoint(0, self.height() + 2))
+        button = QRect(self.mapToGlobal(QPoint(0, 0)), self.size())
         bold = rows.font()
         bold.setBold(True)
         metrics = type(self.fontMetrics())(bold)
@@ -363,17 +364,21 @@ class LayerPicker(QPushButton):
                                                 height_text(layer))
                       for layer in self._layers), default=0)
         foot = self.popup.sizeHint().height() - rows.sizeHint().height()
-        room = max(3 * ROW_HEIGHT, screen.bottom() - below.y() - foot)
-        shown = min(rows.count(), MOST_ROWS, room // ROW_HEIGHT)
+        wanted = min(rows.count(), MOST_ROWS)
+        below, above = ((room - 2 - foot) // ROW_HEIGHT for room in (
+            screen.bottom() - button.bottom(), button.y() - screen.y()))
+        upwards = below < min(wanted, above)
+        shown = min(wanted, max(3, above if upwards else below))
         scrolls = shown < rows.count()
         width = min(MOST_WIDTH, max(WIDTH, widest + EYE_WIDTH + 24 + (
             rows.verticalScrollBar().sizeHint().width() if scrolls else 0)))
         rows.setFixedHeight(shown * ROW_HEIGHT + 2 * rows.frameWidth())
         self.popup.layout().activate()
-        below.setX(max(screen.left(), min(
-            below.x(), screen.right() + 1 - width)))
-        self.popup.setGeometry(QRect(
-            below, QSize(width, self.popup.sizeHint().height())))
+        height = self.popup.sizeHint().height()
+        self.popup.setGeometry(
+            max(screen.x(), min(button.x(), screen.right() + 1 - width)),
+            button.y() - 2 - height if upwards else button.bottom() + 3,
+            width, height)
         # Before it opens: Qt gives the keys to the focus of a new popup.
         rows.setFocus(Qt.FocusReason.PopupFocusReason)
         self.popup.show()
