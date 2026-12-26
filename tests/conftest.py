@@ -176,6 +176,23 @@ def _flush_deferred_deletes():
     flush_deferred_deletes()
 
 
+@pytest.fixture(autouse=True)
+def _let_go_of_the_keys():
+    """QTest.keyClick with Ctrl or Shift leaves it pressed for Qt. In the next
+    test ``table.selectRow`` then takes the row in or out instead of
+    selecting it, depending on the order of the tests."""
+    yield
+    if "PyQt6.QtWidgets" not in sys.modules:
+        return
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QApplication, QWidget
+    if QApplication.instance() is None or QApplication.keyboardModifiers() \
+            == Qt.KeyboardModifier.NoModifier:
+        return
+    from PyQt6.QtTest import QTest
+    QTest.keyRelease(QWidget(), Qt.Key.Key_Control)
+
+
 # ---------------------------------------------------------------------------
 # No MIDI board that happens to be plugged in: a test that wants one puts
 # tests/midi_fakes.FakePorts here.
