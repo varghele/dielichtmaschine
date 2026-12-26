@@ -2528,37 +2528,48 @@ wie eine atmende Welle über die Gruppe</translation>
       <translation>Anzahl Kopien, gepatcht auf aufeinanderfolgende freie Adressen.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="142" />
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="116" />
+      <source>Mode:</source>
+      <translation>Modus:</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="118" />
+      <source>The fixtures are added in this mode.</source>
+      <translation>Die Fixtures werden in diesem Modus hinzugefügt.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="154" />
       <source>[bundled]</source>
       <translation>[mitgeliefert]</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="146" />
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="158" />
       <source>[user]</source>
       <translation>[eigene]</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="191" />
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="205" />
       <source>Could not read this fixture definition.</source>
       <translation>Fixture-Definition nicht lesbar.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="198" />
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="217" />
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="212" />
       <source>{0} ch</source>
       <translation>{0} Kan.</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="201" />
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="220" />
       <source>(no modes)</source>
       <translation>(keine Modi)</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="205" />
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="224" />
       <source>Type: &lt;b&gt;{0}&lt;/b&gt;</source>
       <translation>Typ: &lt;b&gt;{0}&lt;/b&gt;</translation>
     </message>
     <message>
-      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="206" />
+      <location filename="..\gui\dialogs\fixture_browser_dialog.py" line="225" />
       <source>Modes</source>
       <translation>Modi</translation>
     </message>
@@ -2950,22 +2961,22 @@ Neu nummerieren? Aufkleber an den echten Fixtures und gedruckte Listen passen da
       <translation>Matrix-Raster...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2445" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2447" />
       <source>Loading Fixture</source>
       <translation>Fixture wird geladen</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2455" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2457" />
       <source>Loading {0} {1}...</source>
       <translation>Lade {0} {1}...</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2520" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2522" />
       <source>No Selection</source>
       <translation>Keine Auswahl</translation>
     </message>
     <message>
-      <location filename="..\gui\tabs\fixtures_tab.py" line="2521" />
+      <location filename="..\gui\tabs\fixtures_tab.py" line="2523" />
       <source>Please select a fixture to duplicate.</source>
       <translation>Zuerst ein Fixture auswählen.</translation>
     </message>

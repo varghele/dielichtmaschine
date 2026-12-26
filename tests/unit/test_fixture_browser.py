@@ -93,7 +93,23 @@ class TestBrowserDialog:
     def test_selection_returns_path_and_quantity(self, dialog):
         dialog.list_widget.setCurrentRow(1)
         dialog.quantity_spin.setValue(6)
-        assert dialog.selection() == (SPOT_QXF, 6)
+        assert dialog.selection() == (SPOT_QXF, 6, dialog.mode_combo.itemData(0))
+
+    def test_the_modes_to_choose_from(self, dialog):
+        """Those of the selected fixture with their channels, the first one
+        chosen. They change with the selection."""
+        combo = dialog.mode_combo
+        assert not combo.isEnabled() and not combo.count()
+        dialog.list_widget.setCurrentRow(0)
+        assert combo.isEnabled() and combo.currentIndex() == 0
+        assert combo.itemText(combo.findData("8 Channel")) \
+            == "8 Channel · 8 ch"
+        combo.setCurrentIndex(combo.findData("8 Channel"))
+        assert dialog.selection() == (PAR_QXF, 1, "8 Channel")
+        dialog.list_widget.setCurrentRow(1)
+        modes = [mode for mode, _n in dialog._summary_for(SPOT_QXF)["modes"]]
+        assert [combo.itemData(n) for n in range(combo.count())] == modes
+        assert dialog.selection() == (SPOT_QXF, 1, modes[0])
 
     def test_no_selection_returns_none(self, dialog):
         assert dialog.selection() is None
@@ -143,5 +159,22 @@ class TestMultiAdd:
 
             # Consecutively patched, and the whole config lints clean.
             assert lint_dmx_addresses(fixtures).is_clean
+        finally:
+            tab.deleteLater()
+
+    def test_in_the_chosen_mode(self, qapp, sample_configuration):
+        """With the steps of its channels, not of those of the first one."""
+        from gui.dialogs.fixture_browser_dialog import parse_qxf_summary
+        from gui.tabs.fixtures_tab import FixturesTab
+        modes = parse_qxf_summary(PAR_QXF)["modes"]
+        name, channels = max(modes, key=lambda mode: mode[1])
+        assert channels != modes[0][1]
+        sample_configuration.fixtures.clear()
+        tab = FixturesTab(sample_configuration, parent=None)
+        try:
+            tab._add_fixtures_from_qxf(PAR_QXF, 3, name)
+            assert [(f.current_mode, f.address)
+                    for f in sample_configuration.fixtures] == [
+                (name, 1 + n * channels) for n in range(3)]
         finally:
             tab.deleteLater()

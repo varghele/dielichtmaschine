@@ -9,8 +9,8 @@ Upgrades for onboarding:
   the right definition without opening QLC+.
 - Source tag: entries from the bundled ``custom_fixtures/`` are marked,
   since those are guaranteed to exist on every machine.
-- Quantity: add N copies in one go; the caller patches them at
-  consecutive free addresses.
+- Quantity and mode: add N copies in one go, all in the chosen mode; the
+  caller patches them at consecutive free addresses.
 - GDTF SHARE tab (Phase 4): when the caller passes a ``share_pane``
   (gui/dialogs/gdtf_share_pane.GDTFSharePane), the library view and the
   Share browser sit in two tabs; a Share download triggers ``rescan``
@@ -112,7 +112,19 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
             QCoreApplication.translate("FixtureBrowserDialog", "Add this many copies, patched at consecutive free "
               "addresses."))
         bottom.addWidget(self.quantity_spin)
-        bottom.addStretch()
+        bottom.addSpacing(8)
+        bottom.addWidget(QtWidgets.QLabel(QCoreApplication.translate("FixtureBrowserDialog", "Mode:")))
+        self.mode_combo = QtWidgets.QComboBox()
+        self.mode_combo.setToolTip(QCoreApplication.translate(
+            "FixtureBrowserDialog", "The fixtures are added in this mode."))
+        # As wide as there is room, whatever the modes are called.
+        self.mode_combo.setSizeAdjustPolicy(
+            QtWidgets.QComboBox.SizeAdjustPolicy
+            .AdjustToMinimumContentsLengthWithIcon)
+        self.mode_combo.setMinimumContentsLength(16)
+        self.mode_combo.setEnabled(False)
+        bottom.addWidget(self.mode_combo, stretch=1)
+        bottom.addSpacing(8)
 
         buttons = dialog_buttons(self)
         self._ok_button = buttons.button(
@@ -180,6 +192,8 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
 
     def _update_details(self, current, _previous=None):
         self._ok_button.setEnabled(current is not None)
+        self.mode_combo.clear()
+        self.mode_combo.setEnabled(False)
         if current is None:
             self.details.clear()
             return
@@ -193,6 +207,11 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
             )
             self._ok_button.setEnabled(False)
             return
+        for name, channels in summary['modes']:
+            self.mode_combo.addItem(
+                f"{name} · " + QCoreApplication.translate(
+                    "FixtureBrowserDialog", "{0} ch").format(channels), name)
+        self.mode_combo.setEnabled(self.mode_combo.count() > 0)
         mode_rows = "".join(
             f"<tr><td>{name}</td><td align='right'>"
             + QCoreApplication.translate("FixtureBrowserDialog", "{0} ch").format(channels)
@@ -207,10 +226,11 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
             f"<table width='100%' cellpadding='2'>{mode_rows}</table>"
         )
 
-    def selection(self) -> Optional[Tuple[str, int]]:
-        """(qxf_path, quantity) of the accepted pick, or None."""
+    def selection(self) -> Optional[Tuple[str, int, Optional[str]]]:
+        """(qxf_path, quantity, name of the mode) of the accepted pick, or
+        None. The mode is None when the definition has none."""
         item = self.list_widget.currentItem()
         if item is None:
             return None
         return (item.data(QtCore.Qt.ItemDataRole.UserRole),
-                self.quantity_spin.value())
+                self.quantity_spin.value(), self.mode_combo.currentData())

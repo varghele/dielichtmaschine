@@ -2314,8 +2314,7 @@ class FixturesTab(BaseTab):
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 selected = dialog.selection()
                 if selected:
-                    path, quantity = selected
-                    self._add_fixtures_from_qxf(path, quantity)
+                    self._add_fixtures_from_qxf(*selected)
 
         except Exception as e:
             user_warnings.warn(f"Adding the fixture failed: {e}", category="fixture-library")
@@ -2380,8 +2379,10 @@ class FixturesTab(BaseTab):
             n += 1
         return f"{base_name} ({n})"
 
-    def _add_fixtures_from_qxf(self, fixture_path: str, quantity: int = 1):
-        """Parse a .qxf and add ``quantity`` fixtures to the config.
+    def _add_fixtures_from_qxf(self, fixture_path: str, quantity: int = 1,
+                               mode_name: str = None):
+        """Parse a .qxf and add ``quantity`` fixtures to the config, in the
+        mode of that name, else in the first one.
 
         Each copy is patched at the next free (universe, address) slot -
         the free-slot search re-runs after every append, so multi-adds
@@ -2399,13 +2400,14 @@ class FixturesTab(BaseTab):
             {'name': mode.name, 'channels': len(mode.channels)}
             for mode in defn.modes
         ]
-        first_mode_channels = mode_data[0]['channels'] if mode_data else 1
+        chosen = next((mode for mode in mode_data
+                       if mode['name'] == mode_name), mode_data[0])
 
         added = []
         with self._step("add", added) as step:
             for _ in range(quantity):
                 universe, address = self._find_next_available_address(
-                    first_mode_channels)
+                    chosen['channels'])
                 added.append(Fixture(
                     universe=universe,
                     address=address,
@@ -2413,7 +2415,7 @@ class FixturesTab(BaseTab):
                     model=model,
                     name=self._unique_fixture_name(model),
                     group="",
-                    current_mode=mode_data[0]['name'],
+                    current_mode=chosen['name'],
                     available_modes=[
                         FixtureMode(name=mode['name'],
                                     channels=mode['channels'])

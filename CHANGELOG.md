@@ -54,6 +54,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Arrow keys on the Stage plan.** They move what is selected by one grid
   step, with Shift by 1 cm. Fixtures on a truss go along it. Ctrl+A selects
   all fixtures that are neither hidden nor locked.
+- **A mode when adding fixtures.** The fixture browser has it beside Quantity,
+  with the number of channels. It was always the first one.
 - **Align and spread fixtures.** Right-click selected fixtures: Align in a
   row, Align in a column, Spread evenly, Spread along Truss 1. The last one
   hangs them on the truss, with half a gap at both ends, keeps off lamps that
