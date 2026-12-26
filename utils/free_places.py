@@ -1,9 +1,10 @@
 """Places for what is new on the stage, so that it does not lie in one pile.
 
 New lamps stand in a row at the front edge of the stage, a copy made on the
-Fixtures tab beside its original, a new stage element beside the last one. Only what is new gets a place here: nothing that
-is in the project already is ever moved. Everything is in metres of the stage
-(centre 0/0, the front is negative y).
+Fixtures tab beside its original, a new stage element beside the last one.
+Only what is new gets a place here: nothing that is in the project already is
+ever moved. Everything is in metres of the stage (centre 0/0, the front is
+negative y).
 """
 
 from math import ceil, cos, floor, hypot, radians, sin
