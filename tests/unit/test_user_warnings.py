@@ -34,6 +34,19 @@ class TestRecording:
             user_warnings.warn("lost fixture", category="output")
         assert "[output] lost fixture" in caplog.text
 
+    def test_quiet_records_nothing_from_this_thread(self, fresh_log):
+        """The once-key is not used up either."""
+        import threading
+        with user_warnings.quiet():
+            user_warnings.warn("looked at", once_key="k")
+            other = threading.Thread(
+                target=lambda: user_warnings.warn("from the output"))
+            other.start()
+            other.join()
+        user_warnings.warn("sent", once_key="k")
+        assert [entry.message for entry in fresh_log.entries()] == [
+            "from the output", "sent"]
+
     def test_capped_at_max_entries(self, fresh_log):
         for i in range(MAX_ENTRIES + 25):
             fresh_log.warn(f"w{i}")

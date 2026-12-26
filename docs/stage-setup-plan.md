@@ -922,7 +922,8 @@ Built on 2026-12-26: several lamps in the table and the mode box of the fixture 
 - The primary group in the inspector is for all selected rows as well: with "4 fixtures" above it, it could not mean the first one only. Name and address are off with several.
 - Still no steps: name and address in the inspector, the order of a group, the matrix grid, Untangle and Compact addresses.
 - A new universe is ArtNet and takes the node of the one before, as many-universes built it. Without one the address stays empty, also when a new fixture makes the universe (it was 255.255.255.255, which said READY). The app sends the same packets for both.
-- READY means that the app sends the universe where the user said: ArtNet with a whole address, or Broadcast ticked. A universe for QLC+ says EXPORT. The panel says where the app sends it meanwhile.
+- READY means that the app sends the universe where the user said: ArtNet with a whole IP address, or Broadcast ticked, on the number entered. CHECK: the Target IP is no IP address (a name may work, but the app cannot know it), or the number is taken or not usable; then the card names the number that is sent. A universe for QLC+ says EXPORT.
+- A look at another type keeps the parameters of the one before, as long as the panel shows the same universe. The panel says where the app sends it meanwhile.
 - An old project may hold 192.168.1.100, which an older version made up. It cannot be told from a typed one, so it stays and says READY.
 - In a small window the destination is cut with "…". Before, the status was out of sight behind a scroll bar.
 - There is one dialog and one menu entry, New Project... with Ctrl+N, in place of "New from Template...". The size counts for the empty stage only, with the limits of the Stage tab.

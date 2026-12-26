@@ -24,10 +24,12 @@ from gui.theme_style import active_tokens
 from gui.theme_tokens import PAINTED
 from gui.ui_metrics import ACTION_STRIP_HEIGHT
 from utils.artnet.arbiter import (
-    artnet_targets_from_config, broadcast_universes, universe_list)
+    artnet_targets_from_config, broadcast_universes, universe_list,
+    universe_mapping_from_config)
 from utils.dmx_device_detection import (
     get_device_display_names, get_device_port_by_display_name,
 )
+from utils.user_warnings import quiet
 from .base_tab import BaseTab
 
 logger = logging.getLogger(__name__)
@@ -71,13 +73,37 @@ def fixtures_on_universe(config, universe_id: int) -> list:
             if f.universe == universe_id]
 
 
-def destination_summary(universe: Universe) -> str:
-    """The mono one-liner describing where a universe goes."""
+def sent_numbers(config) -> dict:
+    """{universe id: the ArtNet number the app sends it on}."""
+    with quiet():       # the output says it when it sends
+        return universe_mapping_from_config(config)
+
+
+def sent_elsewhere(universe: Universe, sent: int = None) -> bool:
+    """Whether the app sends an ArtNet universe on another number (``sent``)
+    than the one entered: that one is taken or cannot be used."""
+    if sent is None or export_only(universe):
+        return False
+    params = universe.output.get("parameters", {}) or {}
+    try:
+        return int(str(params.get("subnet") or "0")) * 16 \
+            + int(str(params.get("universe", ""))) != sent
+    except ValueError:
+        return True
+
+
+def destination_summary(universe: Universe, sent: int = None) -> str:
+    """The mono one-liner describing where a universe goes. ``sent``: the
+    ArtNet number the app uses, named when it is not the one entered."""
     protocol = universe.output.get("plugin", "E1.31")
     params = universe.output.get("parameters", {}) or {}
     if protocol == "ArtNet":
         ip = (params.get("ip") or "").strip() or QCoreApplication.translate(
             "ConfigurationTab", "whole network")
+        if sent_elsewhere(universe, sent):
+            return QCoreApplication.translate(
+                "ConfigurationTab", "sent as uni {0} (0-based) · {1}").format(
+                    sent, ip)       # the end is cut in a small window
         return (QCoreApplication.translate(
             "ConfigurationTab", "{0} · subnet {1} · uni {2} (0-based)").format(
                 ip, params.get('subnet', '0'), params.get('universe', '0')))
@@ -109,17 +135,37 @@ def has_destination(universe: Universe) -> bool:
     if protocol == "DMX USB":
         return bool(params.get("device"))
     ip = (params.get("ip") or "").strip()
-    if protocol == "ArtNet" and ip.replace(".", "").isdigit():
+    if protocol == "ArtNet":
         try:
-            ipaddress.IPv4Address(ip)
-        except ValueError:
-            return False        # "192.168.1", still being typed
+            return int(ipaddress.IPv4Address(ip)) != 0
+        except ValueError:      # still being typed, or a name
+            return False
     return bool(ip)
 
 
-def is_ready(universe: Universe) -> bool:
-    """Whether the app sends this universe where the user said."""
-    return has_destination(universe) and not export_only(universe)
+def is_ready(universe: Universe, sent: int = None) -> bool:
+    """Whether the app sends this universe where the user said. ``sent``:
+    the ArtNet number it uses."""
+    return has_destination(universe) and not export_only(universe) \
+        and not sent_elsewhere(universe, sent)
+
+
+def universe_status(universe: Universe, sent: int = None) -> tuple:
+    """(the word on the card, why)."""
+    params = universe.output.get("parameters", {}) or {}
+    if is_ready(universe, sent):
+        return QCoreApplication.translate("ConfigurationTab", "READY"), ""
+    if not export_only(universe) and (params.get("ip") or "").strip():
+        return QCoreApplication.translate("ConfigurationTab", "CHECK"), (
+            QCoreApplication.translate(
+                "ConfigurationTab", "This number is taken or cannot be used. "
+                "The app sends the universe as {0}.").format(sent)
+            if has_destination(universe) else QCoreApplication.translate(
+                "ConfigurationTab", "The Target IP is no IP address. Nothing "
+                "is sent, unless it is a name that the network knows."))
+    if has_destination(universe):
+        return QCoreApplication.translate("ConfigurationTab", "EXPORT"), ""
+    return QCoreApplication.translate("ConfigurationTab", "UNSET"), ""
 
 
 class StatusDot(QtWidgets.QWidget):
@@ -269,24 +315,20 @@ class UniverseRowCard(QtWidgets.QWidget):
         layout.addWidget(status_widget)
 
     def update_data(self, universe: Universe, used: int,
-                    selected: bool) -> None:
+                    selected: bool, sent: int = None) -> None:
         self.name_label.setText(universe.name or QCoreApplication.translate(
             "ConfigurationTab", "Universe {0}").format(universe.id))
         protocol = universe.output.get("plugin", "E1.31")
         self.output_chip.setText(protocol.upper())
-        self.destination_label.setText(destination_summary(universe))
+        self.destination_label.setText(destination_summary(universe, sent))
         self.destination_label.setToolTip(self.destination_label.text())
         self.used_label.setText(f"{used}/512")
         self.channel_bar.set_state(used / 512.0, selected)
         self.export_mark.setVisible(export_only(universe))
-        self.status_dot.set_ok(is_ready(universe))
-        if not has_destination(universe):
-            status = QCoreApplication.translate("ConfigurationTab", "UNSET")
-        elif export_only(universe):
-            status = QCoreApplication.translate("ConfigurationTab", "EXPORT")
-        else:
-            status = QCoreApplication.translate("ConfigurationTab", "READY")
+        self.status_dot.set_ok(is_ready(universe, sent))
+        status, why = universe_status(universe, sent)
         self.status_label.setText(status)
+        self.status_label.setToolTip(why)
         self.set_selected(selected)
 
     def set_selected(self, selected: bool) -> None:
@@ -316,6 +358,9 @@ class ConfigurationTab(BaseTab):
     def __init__(self, config: Configuration, parent=None):
         self._selected_id = None
         self._cards = {}
+        #: {type: parameters} of the selected universe, while its panel is
+        #: open: a look at another type does not cost the typed address.
+        self._left_types = {}
         super().__init__(config, parent)
 
     # ------------------------------------------------------------------
@@ -457,7 +502,7 @@ class ConfigurationTab(BaseTab):
         chips_row = QtWidgets.QHBoxLayout()
         chips_row.setSpacing(4)
         self.protocol_buttons = {}
-        group = QtWidgets.QButtonGroup(panel)
+        group = self._protocol_group = QtWidgets.QButtonGroup(panel)
         group.setExclusive(True)
         for protocol in PROTOCOLS:
             button = QtWidgets.QPushButton(protocol.upper())
@@ -667,6 +712,7 @@ class ConfigurationTab(BaseTab):
     # ------------------------------------------------------------------
     def update_from_config(self):
         """Rebuild the card list from the configuration."""
+        self._left_types = {}
         while self.card_container.count():
             item = self.card_container.takeAt(0)
             widget = item.widget()
@@ -690,12 +736,14 @@ class ConfigurationTab(BaseTab):
         self._load_inspector()
 
     def _refresh_cards(self):
+        sent = sent_numbers(self.config)
         for universe_id, card in self._cards.items():
             universe = self.config.universes.get(universe_id)
             if universe is None:
                 continue
             card.update_data(universe, channels_used(self.config, universe_id),
-                             universe_id == self._selected_id)
+                             universe_id == self._selected_id,
+                             sent.get(universe_id))
         if hasattr(self, "status_line"):
             self._refresh_status_strip()
 
@@ -715,7 +763,7 @@ class ConfigurationTab(BaseTab):
         if universe is None:
             self.inspector_title.setText(QCoreApplication.translate(
                 "ConfigurationTab", "No universe"))
-            self.name_edit.setText("")
+            self._empty_form()
             self.numbering_hint.setVisible(False)
             self.export_hint.setVisible(False)
             return
@@ -772,6 +820,22 @@ class ConfigurationTab(BaseTab):
                 self.device_combo.setCurrentIndex(index)
             self.device_combo.blockSignals(False)
 
+    def _empty_form(self) -> None:
+        """No universe: nothing of the one before is left in the fields."""
+        for edit in (self.name_edit, self.artnet_ip, self.artnet_subnet,
+                     self.artnet_universe, self.e131_ip, self.e131_port,
+                     self.e131_universe):
+            self._set_text_silent(edit, "")
+        for box in (self.artnet_broadcast, self.e131_multicast):
+            box.blockSignals(True)
+            box.setChecked(False)
+            box.blockSignals(False)
+        self._protocol_group.setExclusive(False)    # else one stays marked
+        for button in self.protocol_buttons.values():
+            button.setChecked(False)
+        self._protocol_group.setExclusive(True)
+        self.param_stack.setCurrentIndex(0)
+
     def _refresh_export_hint(self, universe: Universe) -> None:
         """Where the app sends a universe that is not ArtNet."""
         self.export_hint.setVisible(export_only(universe))
@@ -796,6 +860,8 @@ class ConfigurationTab(BaseTab):
     # Interaction
     # ------------------------------------------------------------------
     def _on_card_clicked(self, universe_id: int):
+        if universe_id != self._selected_id:
+            self._left_types = {}
         self._selected_id = universe_id
         self._refresh_cards()
         self._load_inspector()
@@ -813,11 +879,14 @@ class ConfigurationTab(BaseTab):
             return
         if universe.output.get("plugin") != protocol:
             node = self.config.node_for_new_universe(universe.id)
+            left = universe.output.get("plugin", "E1.31")
             universe.output["plugin"] = protocol
             params = universe.output.setdefault("parameters", {})
+            self._left_types[left] = dict(params)
             params.clear()
-            params.update(_PROTOCOL_DEFAULTS[protocol])
-            if protocol == "ArtNet":
+            params.update(self._left_types.get(
+                protocol, _PROTOCOL_DEFAULTS[protocol]))
+            if protocol == "ArtNet" and protocol not in self._left_types:
                 params["universe"] = str(max(0, universe.id - 1))
                 params["ip"] = node
         self._load_inspector()

@@ -312,9 +312,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 - **New universes are ArtNet,** also the first one: that is what the app sends.
   No address is made up. Until you enter one, the universe goes to the whole
-  network and says UNSET; READY means ArtNet with an address. E1.31 and DMX USB
-  are marked "QLC+ export only". Universes of existing projects stay as they
-  are. In a small window the status is no longer out of sight.
+  network and says UNSET; READY means ArtNet with an IP address. CHECK stands
+  there when the address is none ("127.0.0,5"), or when the ArtNet number is
+  taken or not usable, with the number the app sends instead. E1.31 and DMX USB
+  are marked "QLC+ export only"; a look at them no longer costs the typed
+  address. Universes of existing projects stay as they are. In a small window
+  the status is no longer out of sight.
 - **Each universe goes to its own ArtNet node.** So far everything went to the
   Target IP of the first universe, and further nodes got nothing. Now the
   Target IP of each universe counts (Setup > Universes). **Check the addresses

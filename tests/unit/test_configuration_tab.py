@@ -14,6 +14,8 @@ from __future__ import annotations
 import os
 from unittest.mock import patch
 
+import pytest
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
@@ -579,7 +581,7 @@ class TestTheAppSendsArtNet:
             for letter in "2.0.0.17":
                 QTest.keyClicks(tab.artnet_ip, letter)
                 status.append(tab._cards[1].status_label.text())
-            assert status == ["UNSET"] * 6 + ["READY"] * 2
+            assert status == ["CHECK"] * 6 + ["READY"] * 2
             tab.artnet_broadcast.setChecked(True)   # what the user wants
             assert tab._cards[1].status_label.text() == "READY"
         finally:
@@ -602,9 +604,6 @@ class TestTheAppSendsArtNet:
             assert "whole network" in tab.export_hint.text()
             tab.protocol_buttons["ArtNet"].click()
             assert tab.export_hint.isHidden()
-            # Nobody typed one, and the old one is gone.
-            assert tab.artnet_ip.text() == ""
-            tab.artnet_ip.setText("")
             tab._on_param_edited("ip", "2.0.0.5")
             tab._on_card_clicked(2)
             assert "to 2.0.0.5" in tab.export_hint.text()
@@ -612,6 +611,117 @@ class TestTheAppSendsArtNet:
                 assert "export only" in tab.protocol_buttons[name].toolTip()
         finally:
             tab.deleteLater()
+
+    @pytest.mark.parametrize("ip", [
+        "127.0.0,5", "127.0.0.5x", "127.0.0.l5", "node", "0.0.0.0",
+        "127.0.0", "127.0.0.300"])
+    def test_what_is_no_address_is_not_ready(self, qapp, ip):
+        """Nothing was sent there, and the card said READY."""
+        tab = _make_tab(qapp)
+        try:
+            tab._on_param_edited("ip", ip)
+            card = tab._cards[1]
+            assert card.status_label.text() == "CHECK"
+            assert "no IP address" in card.status_label.toolTip()
+            assert not card.status_dot._ok
+            assert "0 CONFIGURED" in tab.status_line.text()
+            tab._on_param_edited("ip", " 127.0.0.5 ")   # sent without them
+            assert card.status_label.text() == "READY"
+            assert card.status_label.toolTip() == ""
+        finally:
+            tab.deleteLater()
+
+    @pytest.mark.parametrize("number", ["0", "", "abc", "40000", "-1"])
+    def test_another_number_than_the_one_entered(self, qapp, number):
+        """Taken by the universe before it, or not usable: the card names the
+        number the app sends."""
+        from utils import user_warnings
+        from utils.artnet.arbiter import universe_mapping_from_config
+        tab = _make_tab(qapp, ("ArtNet", "ArtNet"))
+        try:
+            known = len(user_warnings._log.entries())
+            tab._on_card_clicked(2)
+            tab.artnet_universe.setText(number)
+            tab._on_param_edited("universe", number)
+            first, second = tab._cards[1], tab._cards[2]
+            assert first.status_label.text() == "READY"
+            assert second.status_label.text() == "CHECK"
+            assert not second.status_dot._ok
+            assert "sent as uni 1" in second.destination_label.text()
+            # Only looked at: the output reports it when it sends.
+            assert len(user_warnings._log.entries()) == known
+            assert universe_mapping_from_config(tab.config)[2] == 1
+            tab._on_param_edited("universe", "7")
+            assert second.status_label.text() == "READY"
+            assert "uni 7" in second.destination_label.text()
+        finally:
+            tab.deleteLater()
+
+    def test_a_look_at_another_type_keeps_the_address(self, qapp):
+        tab = _make_tab(qapp, ("ArtNet", "ArtNet"))
+        try:
+            before = dict(tab.config.universes[1].output["parameters"])
+            for name in ("E1.31", "DMX USB", "ArtNet"):
+                tab.protocol_buttons[name].click()
+            assert tab.config.universes[1].output["parameters"] == before
+            assert tab.artnet_ip.text() == before["ip"]
+            # Not that of another universe.
+            tab.protocol_buttons["E1.31"].click()
+            tab._on_card_clicked(2)
+            tab.config.universes[2].output["parameters"]["ip"] = "127.0.0.9"
+            tab.protocol_buttons["DMX USB"].click()
+            tab.protocol_buttons["ArtNet"].click()
+            assert tab.artnet_ip.text() == "127.0.0.9"
+        finally:
+            tab.deleteLater()
+
+    @pytest.mark.parametrize("last", ["ArtNet", "E1.31"])
+    def test_no_universe_leaves_an_empty_form(self, qapp, last):
+        tab = _make_tab(qapp, ("ArtNet", "E1.31"))
+        try:
+            tab._on_card_clicked(2)
+            tab._on_card_clicked(1)
+            tab.protocol_buttons[last].click()
+            tab.config.universes = {}
+            tab.update_from_config()
+            assert not any(button.isChecked()
+                           for button in tab.protocol_buttons.values())
+            assert not any(edit.text() for edit in (
+                tab.name_edit, tab.artnet_ip, tab.artnet_subnet,
+                tab.artnet_universe, tab.e131_ip, tab.e131_port,
+                tab.e131_universe))
+            assert not tab.e131_multicast.isChecked()
+            assert not tab.artnet_broadcast.isChecked()
+            tab.add_universe_btn.click()
+            assert [name for name, button in tab.protocol_buttons.items()
+                    if button.isChecked()] == ["ArtNet"]
+        finally:
+            tab.deleteLater()
+
+    @pytest.mark.parametrize("german", [False, True])
+    def test_the_status_is_not_cut(self, qapp, german):
+        """NICHT GESETZT was, on each new universe."""
+        from gui.fonts import register_brand_fonts
+        from tests.visual.test_german_dialogs import _German
+        register_brand_fonts()
+        translator = _German()
+        if german:
+            qapp.installTranslator(translator)
+        tab = _make_tab(qapp, ("ArtNet",) * 3 + ("E1.31",))
+        try:
+            for uid, ip in ((2, ""), (3, "x")):
+                tab.config.universes[uid].output["parameters"]["ip"] = ip
+            tab.update_from_config()
+            tab.resize(1280, 580)
+            tab.show()
+            qapp.processEvents()
+            labels = [card.status_label for card in tab._cards.values()]
+            assert len({label.text() for label in labels}) == 4
+            for label in labels:
+                assert label.width() >= label.sizeHint().width(), label.text()
+        finally:
+            tab.deleteLater()
+            qapp.removeTranslator(translator)
 
     def test_the_universe_of_new_fixtures_has_no_address_either(self, qapp):
         from config.models import Configuration

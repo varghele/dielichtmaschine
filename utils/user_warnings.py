@@ -60,12 +60,15 @@ class UserWarningsLog:
         self._run_counter: int = 0
         self._once: dict = {}  # (run_id, once_key) -> WarningEntry
         self._listeners: list = []
+        self._quiet: set = set()    # ids of threads
 
     # -- recording --------------------------------------------------------
 
     def warn(self, message: str, category: str = "general",
              once_key: str = None) -> None:
         """Record one user-visible warning; also writes the file log."""
+        if threading.get_ident() in self._quiet:
+            return
         with self._lock:
             stack = self._op_stacks.get(threading.get_ident())
             operation, run_id = stack[-1] if stack else ("", 0)
@@ -89,6 +92,17 @@ class UserWarningsLog:
                 listener(entry)
             except Exception:
                 logger.exception("warning listener failed")
+
+    @contextmanager
+    def quiet(self):
+        """Nothing from this thread is recorded in here: the UI only looks
+        what would happen, perhaps with a number that is half typed."""
+        thread_id = threading.get_ident()
+        self._quiet.add(thread_id)
+        try:
+            yield
+        finally:
+            self._quiet.discard(thread_id)
 
     @contextmanager
     def operation(self, name: str):
@@ -164,3 +178,7 @@ def warn(message: str, category: str = "general",
 
 def operation(name: str):
     return _log.operation(name)
+
+
+def quiet():
+    return _log.quiet()
