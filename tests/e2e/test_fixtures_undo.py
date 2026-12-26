@@ -343,6 +343,10 @@ ACTIONS.update({
     "universe of several lamps": (
         set_universe(12, "PAR 1", "Hung 1", "MH 2", "Dark"),
         "Set universe of 4 fixtures"),
+    "universe with the arrows, past new and full ones": (
+        lambda h: (select(h, "PAR 1", "PAR 2"),
+                   [table(h).insp_universe.stepUp() for _ in range(6)]),
+        "Set universe of 2 fixtures"),
     "role of a lamp": (set_role("key", "MH 1"), "Set role of Heads"),
     "role of several lamps": (
         set_role("texture", "PAR 1", "PAR 2", "MH 1", "Loose"),

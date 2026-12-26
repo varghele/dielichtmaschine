@@ -150,6 +150,10 @@ def _fields(thing) -> dict:
             if name not in skip}
 
 
+def _pair_ids(members) -> list:
+    return [(id(key), id(thing)) for key, thing in members]
+
+
 def _members(config, name) -> tuple:
     """(key, thing) of a table, (None, thing) of a list."""
     holder = getattr(config, name)
@@ -256,8 +260,7 @@ class RigChange:
             # The very key too: the marker for unsaved changes tells equal
             # strings apart, and a group is filed under that of its first
             # lamp.
-            if [(id(key), id(thing)) for key, thing in was] != [
-                    (id(key), id(thing)) for key, thing in now]:
+            if _pair_ids(was) != _pair_ids(now):
                 self.members[name] = (was, now)
         moved = {id(thing) for thing, name, *_ in self.fields.values()
                  if isinstance(thing, Fixture) and name in ("x", "y")}
@@ -282,6 +285,22 @@ class RigChange:
                     setattr(mine[0], mine[1], mine[2])
                 del self.fields[key]
         self.orders = self.orders or later.orders
+        for name, (was, now) in later.members.items():
+            if name in self.members:
+                was = self.members[name][0]
+            if _pair_ids(was) == _pair_ids(now):
+                self.members.pop(name, None)
+            else:
+                self.members[name] = was, now
+
+    def goes_on_in(self, later: "RigChange") -> bool:
+        """Whether both can be one. Of the lists only the universes, which
+        come and go while fixtures walk through them, and only when nothing
+        else changed them in between."""
+        return {*self.members, *later.members} <= {"universes"} and (
+            not (self.members and later.members)
+            or _pair_ids(self.members["universes"][1])
+            == _pair_ids(later.members["universes"][0]))
 
     def way(self, forward: bool, name: str) -> tuple:
         """Members of a list before and after going that way."""
@@ -552,8 +571,8 @@ class RigStep(QUndoCommand):
         return -1 if self._run is None else 1
 
     def mergeWith(self, later):
-        if self._run != later._run or self.change.members \
-                or later.change.members:
+        if self._run != later._run \
+                or not self.change.goes_on_in(later.change):
             return False
         if self._pause is not None \
                 and later._last - self._last > self._pause:

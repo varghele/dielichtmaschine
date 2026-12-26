@@ -4,7 +4,8 @@ the window: tests/e2e/test_fixtures_undo.py. The addresses:
 test_repatch.py."""
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QPoint, QPointF, Qt
+from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMainWindow, QMessageBox
 
@@ -376,6 +377,99 @@ class TestUniverse:
         assert tab.insp_universe.value() == 1
         assert "no room for 16 channels in universe 2" in said(tab)
 
+    def test_the_arrows_go_past_a_full_one(self, tab):
+        for universe in (2, 3):
+            tab.config.fixtures.append(
+                lamp("Full", 1, "Big", (("m", 512),), universe=universe))
+        tab.update_from_config(force=True)
+        tab._select_rows([0])
+        tab.insp_universe.stepUp()
+        assert patch(tab)[0] == (4, 1, "8")
+        assert said(tab) == "Left out, no room: U2-U3."
+        tab.insp_universe.stepDown()
+        assert patch(tab)[0] == (1, 1, "8")
+
+    def test_the_arrows_with_no_room_anywhere(self, tab):
+        tab.config.fixtures += [
+            lamp("Full", 1, "Big", (("m", 512),), universe=universe)
+            for universe in range(2, 17)]
+        tab.update_from_config(force=True)
+        tab._select_rows([0])
+        before = patch(tab)
+        tab.insp_universe.stepUp()
+        assert patch(tab) == before and tab.insp_universe.value() == 1
+        assert "no room for 8 channels in universe 2" in said(tab)
+
+    def test_no_way_to_universe_0(self, tab):
+        """It took the ArtNet number of universe 1, for good."""
+        from utils.artnet.arbiter import universe_mapping_from_config
+        tab.save_to_config()
+        tab._select_rows([0])
+        before = patch(tab)
+        field = tab.insp_universe
+        field.stepDown()
+        field.selectAll()
+        QTest.keyClicks(field, "0")
+        QTest.keyClick(field, Qt.Key.Key_Return)
+        assert patch(tab) == before and set(tab.config.universes) == {1}
+        assert universe_mapping_from_config(tab.config) == {1: 0}
+
+    def test_a_lamp_in_universe_0_is_shown(self, tab):
+        tab.config.fixtures[0].universe = 0
+        tab.update_from_config(force=True)
+        tab._select_rows([0])
+        assert tab.insp_universe.text() == "0"
+        tab._select_rows([0, 1])
+        assert tab.insp_universe.text() == "-"
+        tab._select_rows([0])
+        tab.insp_universe.stepUp()
+        assert patch(tab)[0][0] == 1
+        tab.insp_universe.stepDown()
+        assert patch(tab)[0][0] == 1
+
+    def test_a_walk_leaves_no_universe_behind(self, tab):
+        """An empty one on the way took the number of universe 3, and each
+        step of the walk needed an undo of its own."""
+        from config.models import Universe
+        from utils.artnet.arbiter import universe_mapping_from_config
+        tab.config.universes = {uid: Universe(uid, str(uid), {
+            "plugin": "ArtNet", "line": "0", "parameters": {
+                "ip": "127.0.0.5", "subnet": "0", "universe": wire}})
+            for uid, wire in ((1, "0"), (3, "1"))}
+        before = dict(tab.config.universes)
+        tab._select_rows([0, 1])
+        for _ in range(2):
+            tab.insp_universe.stepUp()
+        assert universe_mapping_from_config(tab.config) == {1: 0, 3: 1}
+        for _ in range(4):
+            tab.insp_universe.stepUp()
+        assert set(tab.config.universes) == {1, 3, 7}
+        assert tab.rig_undo.stack.count() == 1
+        tab.rig_undo.undo()
+        assert tab.config.universes == before
+        assert patch(tab)[:2] == [(1, 1, "8"), (1, 9, "8")]
+        tab.rig_undo.redo()
+        assert set(tab.config.universes) == {1, 3, 7}
+        assert patch(tab)[:2] == [(7, 1, "8"), (7, 9, "8")]
+
+    def test_a_walk_and_back_is_no_step(self, tab):
+        tab.save_to_config()
+        tab._select_rows([0])
+        for step in ("stepUp", "stepUp", "stepDown", "stepDown"):
+            getattr(tab.insp_universe, step)()
+        assert patch(tab)[0] == (1, 1, "8")
+        assert set(tab.config.universes) == {1}
+        assert tab.rig_undo.stack.count() == 0
+
+    def test_a_universe_that_was_there_stays(self, tab):
+        """Also when it is empty and only passed."""
+        from config.models import Universe
+        tab.config.universes[2] = Universe(2, "Spare", {"plugin": "ArtNet"})
+        tab._select_rows([0])
+        for _ in range(2):
+            tab.insp_universe.stepUp()
+        assert set(tab.config.universes) == {1, 2, 3}
+
     def test_a_high_universe_is_shown(self, tab):
         tab.config.fixtures[0].universe = 20
         tab.update_from_config(force=True)
@@ -395,8 +489,116 @@ class TestRole:
                              "role.")
         assert tab.rig_undo.stack.count() == 1
 
+    def test_a_lamp_without_a_group_shows_no_role(self, tab):
+        """No group had to change, and the box showed the role for both."""
+        tab._select_rows([0, 5])
+        assert tab.insp_role.currentIndex() == -1
+        tab.insp_role.setCurrentText("wash")
+        assert tab.insp_role.currentIndex() == -1
+        assert "1 fixture(s) are in no group" in said(tab)
+
+
+class TestTheKeysAfterwards:
+    """The rows were outlined, but a button had the focus: Del and Ctrl+D did
+    nothing."""
+
+    @pytest.fixture(autouse=True)
+    def with_focus(self, tab):
+        tab.window().activateWindow()
+        assert QTest.qWaitForWindowActive(tab.window())
+
+    def test_after_the_duplicate_button(self, tab, asked):
+        tab._select_rows([1])
+        tab.duplicate_btn.setFocus()
+        tab.duplicate_btn.click()
+        QTest.keyClick(tab.window().focusWidget(), Qt.Key.Key_Delete)
+        assert "P1 (Copy)" in asked[0][1]
+        assert len(tab.config.fixtures) == 6
+
+    def test_after_the_delete_button(self, tab, asked):
+        tab._select_rows([1])
+        tab.remove_btn.setFocus()
+        tab.remove_btn.click()
+        QTest.keyClick(tab.window().focusWidget(), Qt.Key.Key_D, CTRL)
+        assert tab.config.fixtures[-1].name == "P2 (Copy)"
+
+    def test_after_adding(self, tab, monkeypatch):
+        """The new ones are selected, as copies are."""
+        from PyQt6.QtWidgets import QDialog
+        from gui.dialogs import fixture_browser_dialog as browser
+        from tests.unit.test_fixture_browser import PAR_QXF
+
+        monkeypatch.setattr(browser.FixtureBrowserDialog, "exec",
+                            lambda self: QDialog.DialogCode.Accepted)
+        monkeypatch.setattr(browser.FixtureBrowserDialog, "selection",
+                            lambda self: (PAR_QXF, 2, None))
+        tab.add_btn.setFocus()
+        tab._add_fixture()
+        assert tab._selected_fixture_rows() == [6, 7]
+        QTest.keyClick(tab.window().focusWidget(), Qt.Key.Key_D, CTRL)
+        assert len(tab.config.fixtures) == 10
+
 
 class TestTheInspector:
+    @pytest.mark.parametrize("name", [
+        "insp_mode", "insp_universe", "insp_address", "insp_group",
+        "insp_role"])
+    def test_the_wheel_changes_nothing_by_the_way(self, tab, name):
+        """Scrolled over without a click, it changed all selected fixtures.
+        With the focus the wheel still works."""
+        tab.window().activateWindow()
+        assert QTest.qWaitForWindowActive(tab.window())
+        tab.config.fixtures[0].universe = 3
+        tab.update_from_config(force=True)
+        tab._select_rows([0])
+        field = getattr(tab, name)
+
+        def turn(notches):
+            middle = QPointF(field.rect().center())
+            QApplication.sendEvent(field, QWheelEvent(
+                middle, QPointF(field.mapToGlobal(middle)), QPoint(),
+                QPoint(0, 120 * notches), Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+                Qt.ScrollPhase.NoScrollPhase, False))
+
+        def state():
+            return patch(tab), {name: group.lighting_role for name, group
+                                in tab.config.groups.items()}, [
+                list(f.groups) for f in tab.config.fixtures]
+        assert not field.focusPolicy() & Qt.FocusPolicy.WheelFocus \
+            & ~Qt.FocusPolicy.StrongFocus
+        tab.table.setFocus()
+        before = state()
+        for notches in (-1, 1, 1):
+            turn(notches)
+        assert state() == before
+        field.setFocus()
+        turn(1)
+        if state() == before:       # the first entry already
+            turn(-1)
+        assert state() != before
+
+    def test_the_status_bar_stays_on_a_small_screen(self, tab):
+        """Two rows of capabilities made the window higher than 720 pixels,
+        and what the app answers stands at its lower edge."""
+        from gui.widgets.chip import Chip
+        from tests.unit.test_fixture_browser import SPOT_QXF
+        tab._add_fixtures_from_qxf(SPOT_QXF, 1)
+        for text in ("PAN/TILT", "GOBO", "SHUTTER", "PRISM", "COLOUR WHEEL",
+                     "RGBW", "ZOOM", "FOCUS", "FROST", "IRIS"):
+            tab._caps_flow.addWidget(Chip(text, variant="neutral"))
+        QApplication.processEvents()
+        assert tab._caps_container.height() > 40
+        # The shell above and below the tab takes 145 pixels.
+        assert tab.minimumSizeHint().height() <= 720 - 145 - 40
+        # What the inspector cannot show is there to scroll to.
+        tab.window().resize(1280, 400)
+        QApplication.processEvents()
+        area = tab.inspector_area
+        assert area.verticalScrollBar().maximum() > 0
+        assert tab.remove_btn.visibleRegion().contains(
+            tab.remove_btn.rect().center())
+
     def test_what_they_share(self, tab):
         tab._select_rows([0, 1])
         assert tab.inspector_title.text() == "2 FIXTURES"

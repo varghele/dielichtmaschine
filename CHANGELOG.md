@@ -62,8 +62,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   change for all selected rows, "-" means that they differ. Another universe or
   a wider mode brings free addresses along: fixtures that fit stay, the others
   keep their order, and when there is no room nothing changes and the status
-  bar says so. Fixtures without the chosen mode stay as they are and are
-  counted. Universe, mode and role can be undone.
+  bar says so. The arrows of the universe go past a full one, and those passed
+  on the way are not left in the project. Fixtures without the chosen mode stay
+  as they are and are counted. Universe, mode and role can be undone.
 - **A mode when adding fixtures.** The fixture browser has it beside Quantity,
   with the number of channels. It was always the first one.
 - **An empty new project.** NEW PROJECT, and New Project... in the File menu
@@ -542,6 +543,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The waveform goes with the audio.** A song without audio, or whose file
+  cannot be read, still showed the waveform of the song before.
+- **The UNIVERSE field begins at 1.** A visit to universe 0 moved universe 1 to
+  another ArtNet number, and its fixtures went dark.
+- **The mouse wheel no longer changes the fixture inspector by the way.** A field
+  has to be clicked first.
+- **The status bar stays on a 720p screen** when a fixture with many capabilities
+  is selected. The inspector scrolls instead.
 - **The Structure tab lets go of the audio file** when a project without songs
   is opened; it kept the one of the project before.
 - **The light calculation no longer falls back to the slow one** when a group is

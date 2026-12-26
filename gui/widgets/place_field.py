@@ -30,6 +30,9 @@ class PlaceField(MetreSpinBox):
         self.setKeyboardTracking(False)
         self.editingFinished.connect(self._finished)
         self._typed = None      # the text after the last key
+        #: While an arrow or the wheel changes the number: the steps, up or
+        #: down (negative). 0 for a number that was typed.
+        self.stepping = 0
         self.lineEdit().textEdited.connect(self._keep_typed)
         self.lineEdit().installEventFilter(self)
 
@@ -96,6 +99,13 @@ class PlaceField(MetreSpinBox):
         value = super().valueFromText(text)
         return value if text == self.specialValueText() \
             else max(self._lowest, value)
+
+    def stepBy(self, steps: int) -> None:
+        self.stepping = steps
+        try:
+            super().stepBy(steps)
+        finally:
+            self.stepping = 0
 
     def stepEnabled(self):
         """No arrows on "-": there is no number to step from."""

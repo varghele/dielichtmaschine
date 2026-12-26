@@ -71,10 +71,12 @@ from gui.ui_metrics import (
 from gui.widgets.group_row_delegate import GroupRowDelegate
 from gui.widgets.number_field import NumberField
 from gui.widgets.place_field import PlaceField
+from gui.widgets.wheel_needs_focus import wheel_needs_focus
 from utils.fixture_copies import add_copy, refresh_groups, settle
 from utils.fixture_numbers import doubles, number_copies
 from utils.free_places import place_copies, place_new_lamps
 from utils.fixture_utils import get_cached_fixture_definitions
+from utils.artnet.arbiter import universe_list
 from utils.repatch import channels_needed, free_addresses
 from utils.stage_layers import layer_of_copy, put_on, write
 from utils.dmx_conflicts import (
@@ -880,8 +882,20 @@ class FixturesTab(BaseTab):
         panel.setProperty("role", "inspector")
         panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         panel.setFixedWidth(380)
-        layout = QtWidgets.QVBoxLayout(panel)
-        layout.setContentsMargins(16, 14, 16, 14)
+        outer = QtWidgets.QVBoxLayout(panel)
+        outer.setContentsMargins(16, 14, 16, 14)
+        outer.setSpacing(8)
+        # Scrolls when the window is low. Otherwise a fixture with many
+        # capabilities pushed the status bar off a 720p screen.
+        self.inspector_area = QtWidgets.QScrollArea()
+        self.inspector_area.setWidgetResizable(True)
+        self.inspector_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body = QtWidgets.QWidget()
+        self.inspector_area.setWidget(body)
+        outer.addWidget(self.inspector_area, 1)
+        layout = QtWidgets.QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
         # Header: "MHX-50 MOVING HEAD · L" / "mhx-50.qxf · QLC+ LIBRARY".
@@ -927,7 +941,11 @@ class FixturesTab(BaseTab):
         # The map area is the one vertically compressible section: it
         # absorbs shortfall (scrolls) so the editors below keep their
         # natural heights on short windows.
-        self.channel_map_area.setMinimumHeight(48)
+        self.channel_map_area.setMinimumHeight(28)
+        # What it would like to have must not make the inspector scroll.
+        self.channel_map_area.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Ignored)
         layout.addWidget(self.channel_map_area, 1)
 
         layout.addSpacing(4)
@@ -944,7 +962,7 @@ class FixturesTab(BaseTab):
         uni_col.setSpacing(4)
         uni_col.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Universe"), point_size=8,
                                      tracking_em=0.1))
-        self.insp_universe = PlaceField(lowest=0, highest=16, step=1)
+        self.insp_universe = PlaceField(lowest=1, highest=16, step=1)
         self.insp_universe.setDecimals(0)
         self.insp_universe.valueChanged.connect(self._on_inspector_universe)
         uni_col.addWidget(self.insp_universe)
@@ -1010,7 +1028,7 @@ class FixturesTab(BaseTab):
         self.remove_btn.setProperty("role", "destructive-outline")
         self.remove_btn.setToolTip(QCoreApplication.translate("FixturesTab", "Delete the selected fixtures (Del)"))
         footer.addWidget(self.remove_btn, 1)
-        layout.addLayout(footer)
+        outer.addLayout(footer)
 
         self._inspector_editors = (self.insp_name, self.insp_universe,
                                    self.insp_address, self.insp_mode,
@@ -1019,6 +1037,8 @@ class FixturesTab(BaseTab):
         # (the channel-map scroll area is the compressible section).
         for editor in self._inspector_editors:
             editor.setMinimumHeight(26)
+        # For all selected fixtures, so not by the way.
+        wheel_needs_focus(*self._inspector_editors[1:])
         return panel
 
     def connect_signals(self):
@@ -1640,6 +1660,9 @@ class FixturesTab(BaseTab):
         universes = [lamp.universe for lamp in lamps]
         field = self.insp_universe
         field.drop_typing()
+        # An old project may have fixtures in universe 0. Nobody gets there
+        # any more: it moves the others to other ArtNet numbers.
+        field.set_lowest(min(1, *universes))
         field.setMaximum(max(16, *universes, *(self.config.universes or ())))
         field.show_places(universes)
 
@@ -1790,21 +1813,29 @@ class FixturesTab(BaseTab):
         self._notify_main_window_soon()
 
     def _on_inspector_universe(self, value: float):
-        """Another universe for all selected fixtures."""
+        """Another universe for all selected fixtures. The arrows go past
+        those that have no room."""
         value = int(value)
         lamps = [lamp for lamp in self._selected_fixtures()
                  if lamp.universe != value]
         if not lamps or self._is_rebuilding:
             return
-        self._repatch("universe", lamps, lambda lamp: (
-            value, lamp.current_mode, fixture_channel_count(lamp)))
+        field, way = self.insp_universe, self.insp_universe.stepping
+        universes = [value] if not way else range(
+            value, int(field.maximum()) + 1) if way > 0 else range(
+                value, int(field.minimum()) - 1, -1)
+        self._repatch("universe", lamps, [
+            lambda lamp, universe=universe: (
+                universe, lamp.current_mode, fixture_channel_count(lamp))
+            for universe in universes])
 
-    def _repatch(self, what: str, lamps: list, change, left: int = 0):
+    def _repatch(self, what: str, lamps: list, changes: list, left: int = 0):
         """Another mode or universe for these fixtures, one undo step.
-        ``change(lamp)`` is its (universe, mode, number of channels). All get
-        free addresses, or nothing changes. Then everything shows it, and the
-        status bar says what else happened. ``left`` were selected too, but
-        do not have the mode."""
+        ``change(lamp)`` is its (universe, mode, number of channels), the
+        first of ``changes`` with room counts. All get free addresses, or
+        nothing changes. Then everything shows it, and the status bar says
+        what else happened. ``left`` were selected too, but do not have the
+        mode."""
         def patch():
             return {id(lamp): (lamp.universe, lamp.address,
                                lamp.current_mode) for lamp in lamps}
@@ -1815,43 +1846,67 @@ class FixturesTab(BaseTab):
                  lamp.current_mode) = values[id(lamp)]
 
         before = now = patch()
+        made = set()        # universes that this walk made
         if self._repatched is not None:
             # On the way through the universes or modes with an arrow each
             # one is looked at from where the fixtures came from. Otherwise
             # those that are passed would leave their mark on the addresses.
-            last, when, was, became = self._repatched
+            last, when, was, became, new = self._repatched
             if last == what and became == now \
                     and time.monotonic() - when <= MERGE_PAUSE_S:
-                before = was
+                before, made = was, new
+        full = []       # (universe, channels) without room
         with self._step(what, lamps, run=(what, *now)):
-            wanted = {id(lamp): change(lamp) for lamp in lamps}
             write_patch(before)
-            asked = [(lamp, wanted[id(lamp)][0], wanted[id(lamp)][2])
-                     for lamp in lamps]
-            found = free_addresses(self.config.fixtures, asked)
+            for change in changes:
+                wanted = {id(lamp): change(lamp) for lamp in lamps}
+                asked = [(lamp, wanted[id(lamp)][0], wanted[id(lamp)][2])
+                         for lamp in lamps]
+                found = free_addresses(self.config.fixtures, asked)
+                if found.addresses is not None:
+                    break
+                full.append((found.full, channels_needed(asked, found.full)))
             if found.addresses is None:
                 write_patch(now)
             else:
                 write_patch({key: (universe, found.addresses[key], mode)
                              for key, (universe, mode, _n) in wanted.items()})
-                self.config.ensure_universes_for_fixtures()
+                made = self._universes_on_the_way(made)
         if found.addresses is None:
             self._refresh_inspector(force=True)
+            universe, channels = full[0]
             self._say(QCoreApplication.translate(
                 "FixturesTab", "Nothing was changed: no room for {0} "
-                "channels in universe {1}.").format(
-                    channels_needed(asked, found.full), found.full))
+                "channels in universe {1}.").format(channels, universe))
             return
-        self._repatched = what, time.monotonic(), before, patch()
+        self._repatched = what, time.monotonic(), before, patch(), made
         self._show_patch()
         self._refresh_inspector(force=True)
         self._notify_main_window()
         moved = sum(before[id(lamp)][1] != lamp.address for lamp in lamps)
         self._say(*filter(None, (
+            full and QCoreApplication.translate(
+                "FixturesTab", "Left out, no room: {0}.").format(
+                    universe_list(universe for universe, _n in full)),
             moved and QCoreApplication.translate(
                 "FixturesTab", "New address for {0} fixture(s).").format(
                     moved),
             self._left_alone(left))))
+
+    def _universes_on_the_way(self, made: set) -> set:
+        """Make the universes the fixtures need now, and take those away
+        that this walk made (``made``) and left again: an empty one can take
+        the ArtNet number of another. Returns those it made that are left."""
+        config = self.config
+        passed = made - {lamp.universe for lamp in config.fixtures}
+        if passed:
+            # A new table: the output reads the old one meanwhile.
+            config.universes = {uid: universe for uid, universe
+                                in config.universes.items()
+                                if uid not in passed}
+        there = set(config.universes)
+        config.ensure_universes_for_fixtures()
+        return made - passed | set(config.universes) - there
 
     @staticmethod
     def _left_alone(count: int) -> str:
@@ -1918,8 +1973,8 @@ class FixturesTab(BaseTab):
         lamps = [lamp for lamp in lamps if id(lamp) in channels
                  and lamp.current_mode != name]
         if lamps:
-            self._repatch("mode", lamps, lambda lamp: (
-                lamp.universe, name, channels[id(lamp)]), left)
+            self._repatch("mode", lamps, [lambda lamp: (
+                lamp.universe, name, channels[id(lamp)])], left)
         else:
             self._refresh_inspector(force=True)
             self._say(self._left_alone(left))
@@ -1965,8 +2020,10 @@ class FixturesTab(BaseTab):
                     group.lighting_role = text
             self._refresh_groups_panel()
             self._sync_fingerprint()
-            self._refresh_inspector(force=True)
             self._notify_main_window()
+        # Also when no group changed: the box shows what was chosen, but a
+        # fixture in no group did not get it.
+        self._refresh_inspector(force=True)
         without = sum(not lamp.groups for lamp in lamps)
         self._say(without and QCoreApplication.translate(
             "FixturesTab", "{0} fixture(s) are in no group and have no "
@@ -2481,6 +2538,7 @@ class FixturesTab(BaseTab):
                 selected = dialog.selection()
                 if selected:
                     self._add_fixtures_from_qxf(*selected)
+                    self.table.setFocus()       # for Del and Ctrl+D
 
         except Exception as e:
             user_warnings.warn(f"Adding the fixture failed: {e}", category="fixture-library")
@@ -2661,6 +2719,7 @@ class FixturesTab(BaseTab):
 
         # Refresh table
         self.update_from_config()
+        self._select_fixtures(added)
 
         # Notify main window of changes
         self._notify_main_window()
@@ -2691,6 +2750,7 @@ class FixturesTab(BaseTab):
                 yes | QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No) == yes:
             self.delete_fixtures(lamps)
+            self.table.setFocus()
 
     def delete_fixtures(self, lamps: list):
         """Delete fixtures without a question, one undo step. The row that
@@ -2728,6 +2788,7 @@ class FixturesTab(BaseTab):
             step.named = originals
         self.update_from_config(force=True)
         self._select_fixtures(step.about)
+        self.table.setFocus()       # the button had it: for Del and Ctrl+D
         self._notify_main_window()
         off = sum(bool(original.docked_to and not copy.docked_to)
                   for copy, original in pairs)
