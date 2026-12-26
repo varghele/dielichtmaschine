@@ -452,25 +452,26 @@ class TestHiddenLayers:
     def test_the_counts_are_those_of_the_page(self, rig):
         texts = page(rig).texts
         assert any("1 of 4 fixtures" in t for t in texts)
-        assert "Back (1)" in texts and "L2 = Drums (0 m, 0)" in texts
-        assert not any(t.startswith(("Front (", "L1 =")) for t in texts)
+        assert "Back (1)" in texts and "L1 = Drums (0 m, 0)" in texts
+        assert not any(t.startswith(
+            ("Front (", "L2 =", "L3 =")) for t in texts)
 
     def test_included_on_request(self, rig):
         sheet = page(rig, include_hidden=True)
         assert len(sheet.lines) == 4
         assert "Front Truss · H 4 m" in sheet.texts
         assert "Front (3)" in sheet.texts
-        assert "L1 = Front Truss (4 m, 3)" in sheet.texts
+        assert "L3 = Front Truss (4 m, 3)" in sheet.texts
         assert any("4 fixtures" in t and " of " not in t for t in sheet.texts)
         assert not any("Not shown" in t for t in sheet.texts)
 
     def test_elements_are_named_too(self, rig):
         rig.stage_layers[1].visible = False
         assert StagePlotRenderer(rig).not_shown() == \
-            "Not shown: Front Truss (3 lamps), Drums (1 element)"
+            "Not shown: Drums (1 element), Front Truss (3 lamps)"
         rig.fixtures = rig.fixtures[3:]
         assert StagePlotRenderer(rig).not_shown() == \
-            "Not shown: Front Truss (1 truss), Drums (1 element)"
+            "Not shown: Drums (1 element), Front Truss (1 truss)"
 
     def test_many_layers_give_the_sum(self, rig):
         """Names that do not fit the row are not cut off in silence."""

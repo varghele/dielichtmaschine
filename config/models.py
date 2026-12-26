@@ -2171,6 +2171,12 @@ class Configuration:
     def get_stage_layer(self, name: str) -> Optional[StageLayer]:
         return next((l for l in self.stage_layers if l.name == name), None)
 
+    def layers_by_height(self) -> List[StageLayer]:
+        """The stage layers as every list, menu and plot shows them: the
+        lowest first, equal heights in the order they were made. The order
+        in the project stays as it is."""
+        return sorted(self.stage_layers, key=lambda layer: layer.z_height)
+
     def is_fixture_visible(self, fixture: Fixture) -> bool:
         """False only when the fixture sits on a hidden stage layer.
 

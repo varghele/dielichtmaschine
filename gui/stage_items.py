@@ -847,8 +847,7 @@ class StageElementItem(_Draggable, QGraphicsItem):
         layer_menu = menu.addMenu(QCoreApplication.translate("StageItems", "Assign to Layer"))
         layer_actions = {}
         clear_action = layer_menu.addAction(QCoreApplication.translate("StageItems", "(none)"))
-        config = getattr(view, "config", None)
-        for layer in getattr(config, "stage_layers", []) or []:
+        for layer in view.config.layers_by_height():
             layer_actions[layer_menu.addAction(layer.name)] = layer.name
         menu.addSeparator()
         remove = menu.addAction(QCoreApplication.translate("StageItems", "Delete element"))

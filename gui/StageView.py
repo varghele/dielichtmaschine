@@ -1451,7 +1451,7 @@ class StageView(QtWidgets.QGraphicsView):
         if selected_fixtures and self.config and self.config.stage_layers:
             layer_menu = menu.addMenu(QCoreApplication.translate(
                 "StageView", "Assign to Layer"))
-            for layer in self.config.stage_layers:
+            for layer in self.config.layers_by_height():
                 action = layer_menu.addAction(f"{layer.name} ({layer.z_height:g} m)")
                 layer_actions[action] = layer.name
             layer_menu.addSeparator()

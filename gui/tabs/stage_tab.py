@@ -1488,7 +1488,7 @@ class StageTab(BaseTab):
             field.valueChanged.connect(
                 lambda metres, axis=axis: self._set_place(axis, metres))
 
-        # L cycles the active layer (all -> layer 1 -> ... -> all), scoped
+        # L cycles the active layer (all -> the lowest -> ... -> all), scoped
         # to the Stage tab like the F fit-view shortcut.
         from PyQt6.QtGui import QShortcut, QKeySequence
         self._layer_cycle_shortcut = QShortcut(QKeySequence("L"), self)
@@ -2373,10 +2373,12 @@ class StageTab(BaseTab):
 
     def _refresh_layer_list(self):
         """Rebuild the layer list widget, the chip row, the inspector's
-        LAYERS section and the layer combo from config.stage_layers."""
+        LAYERS section and the layer combo. The current row stays on its
+        layer when another height moves it."""
+        current = self._selected_layer()
         self.layer_list.blockSignals(True)
         self.layer_list.clear()
-        for layer in self.config.stage_layers:
+        for layer in self.config.layers_by_height():
             item = QtWidgets.QListWidgetItem(f"{layer.name} ({layer.z_height:g} m)")
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(
@@ -2384,6 +2386,8 @@ class StageTab(BaseTab):
             )
             item.setData(Qt.ItemDataRole.UserRole, layer.name)
             self.layer_list.addItem(item)
+            if layer is current:
+                self.layer_list.setCurrentItem(item)
         self.layer_list.blockSignals(False)
         self._refresh_layer_chips()
         self._refresh_layer_rows()
@@ -2403,7 +2407,7 @@ class StageTab(BaseTab):
                 widget.deleteLater()
 
         self._layer_row_labels = {}
-        for layer in self.config.stage_layers:
+        for layer in self.config.layers_by_height():
             row = QtWidgets.QWidget()
             row.setObjectName("GroupRow")  # theme hairline
             row.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -2434,7 +2438,7 @@ class StageTab(BaseTab):
         self.layer_chips = {}
         if not self.config:
             return
-        for layer in self.config.stage_layers:
+        for layer in self.config.layers_by_height():
             chip = QtWidgets.QPushButton(self._chip_text(layer))
             chip.setCheckable(True)
             self._style_segment(chip)
@@ -2529,8 +2533,10 @@ class StageTab(BaseTab):
             self._set_active_layer(name)
 
     def _cycle_active_layer(self):
-        """L shortcut: all layers -> first layer -> ... -> all layers."""
-        order = [None] + [layer.name for layer in self.config.stage_layers]
+        """L shortcut: all layers -> the lowest -> ... -> all layers. A
+        hidden layer is passed over: the key would show it again."""
+        order = [None] + [layer.name for layer in
+                          self.config.layers_by_height() if layer.visible]
         if len(order) == 1:
             return
         current = self.stage_view.active_layer
@@ -2842,14 +2848,14 @@ class StageTab(BaseTab):
     # ── Selection inspector (layer field) ─────────────────────────────
 
     def _refresh_layer_combo_items(self):
-        """Rebuild the inspector's layer combo from config.stage_layers.
+        """Rebuild the inspector's layer combo, the lowest layer first.
         Item data carries the layer name ('' = no layer)."""
         self.layer_combo.blockSignals(True)
         self.layer_combo.clear()
         self.layer_combo.addItem(QCoreApplication.translate(
             "StageTab", "No layer"), "")
         if self.config:
-            for layer in self.config.stage_layers:
+            for layer in self.config.layers_by_height():
                 self.layer_combo.addItem(
                     f"{layer.name} · {layer.z_height:g} m", layer.name)
         self.layer_combo.blockSignals(False)

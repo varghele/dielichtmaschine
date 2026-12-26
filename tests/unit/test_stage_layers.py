@@ -278,6 +278,7 @@ class TestActiveLayerTab:
         tab.deleteLater()
 
     def test_cycle_goes_all_then_each_layer_then_all(self, tab):
+        tab._set_layer_visible("Top truss", True)   # L skips hidden ones
         assert tab.stage_view.active_layer is None
         tab._cycle_active_layer()
         assert tab.stage_view.active_layer == "Ground"

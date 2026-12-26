@@ -202,7 +202,8 @@ class StagePlotRenderer:
                     f"({amount(lamps, elements)})")
         return "Not shown: " + ", ".join(
             f"{layer.name} ({amount(*hidden[layer.name])})"
-            for layer in self.config.stage_layers if layer.name in hidden)
+            for layer in self.config.layers_by_height()
+            if layer.name in hidden)
 
     def height_text(self, fixture) -> str:
         """"H 4.5 m", or "" for a lamp at the height the legend gives for
@@ -618,10 +619,11 @@ class StagePlotRenderer:
                       stage_rect.width(), 4 * mm)
 
     def _layer_index(self) -> dict:
-        """Layer name -> short marker ('L1', 'L2', ...)."""
+        """Layer name -> short marker ('L1', 'L2', ...), the lowest first.
+        A hidden layer keeps its number."""
         return {
             layer.name: f"L{i + 1}"
-            for i, layer in enumerate(getattr(self.config, 'stage_layers', []))
+            for i, layer in enumerate(self.config.layers_by_height())
         }
 
     def _place_symbol(self, fixture, ox, oy, ppm, mm) -> _Symbol:
@@ -814,7 +816,7 @@ class StagePlotRenderer:
                 row(f"{name} ({count}{role})", color=group.color)
             y += 2 * mm
 
-        layers = [layer for layer in self.config.stage_layers
+        layers = [layer for layer in self.config.layers_by_height()
                   if layer.visible or self.include_hidden]
         if layers:
             heading("Layers")

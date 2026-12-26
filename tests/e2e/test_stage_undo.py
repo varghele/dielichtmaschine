@@ -651,8 +651,9 @@ def shows_the_project(hand):
     assert [tab.layer_list.item(n).text()
             for n in range(tab.layer_list.count())] == [
                 f"{layer.name} ({layer.z_height:g} m)"
-                for layer in config.stage_layers]
-    assert list(tab.layer_chips) == [x.name for x in config.stage_layers]
+                for layer in config.layers_by_height()]
+    assert list(tab.layer_chips) == [
+        x.name for x in config.layers_by_height()]
     assert tab.stage_width.value() == config.stage_width
     assert tab.stage_height.value() == config.stage_height
     assert (view.stage_width_m, view.stage_depth_m) == (
