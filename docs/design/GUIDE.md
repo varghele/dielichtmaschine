@@ -222,6 +222,7 @@ Set a property on a widget that is already visible, and it needs
 |---|---|---|
 | A table | `apply_modern_table_style(table)` | `test_modern_table.py`, its use `test_guide_lint.py` [table] |
 | Table cells with own colours | no `::item` rule in the theme (`docs/qt-gotchas.md` #1) | none |
+| The columns of the fixture table | they give way in a small window so that all fit without scrolling, the name keeps the rest; a width set by the user stays. LAYER is chosen by a double-click on its cell or with a right-click for all selected rows | `test_layer_column.py`, `test_720p_layout.py` |
 | Nothing there yet | a label with role `hint-box` that says what to do | none |
 | A fact, an explanation | role `hint-info`, `hint-accent` | none |
 | One choice out of a list that can get long, in a strip (the stage layers) | one drop-down of a fixed width (`gui/widgets/layer_picker.py`), never a row of buttons: neither number nor length of the names may widen the window. Closed it shows the choice as typed, ending in "…" where it does not fit, whole in the tooltip, with the accent outline when it is not ALL, and a crossed eye with the number of hidden ones. Open: the chosen row has the accent bar and tint, an eye at the left hides or shows without closing the list, a right-click has the rest, the buttons are below, more than 14 rows scroll. Arrows, Enter, Esc, and Space for the eye. It does not move when something is chosen | `test_layer_picker.py`, `test_720p_layout.py::test_many_layers_need_no_width` |

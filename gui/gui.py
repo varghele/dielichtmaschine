@@ -770,6 +770,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         self.stage_tab.share_rig_undo(self.rig_undo)
         self.fixtures_tab.share_rig_undo(self.rig_undo)
+        self.fixtures_tab.active_layer = (
+            lambda: self.stage_tab.stage_view.active_layer)
         for tab in (self.stage_tab, self.fixtures_tab):
             share_undo_keys(tab)
         self.stage_tab.stage_view.spot_renamed.connect(self._on_mark_renamed)

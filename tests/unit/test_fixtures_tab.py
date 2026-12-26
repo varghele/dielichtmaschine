@@ -97,7 +97,7 @@ def test_table_headers_reference_order_mono_caps(qapp, sample_configuration):
         headers = [tab.table.horizontalHeaderItem(c).text()
                    for c in range(tab.table.columnCount())]
         assert headers == ["#", "FIXTURE", "TYPE", "MODE", "UNI",
-                           "ADDRESS", "GROUP"]
+                           "ADDRESS", "GROUP", "LAYER"]
     finally:
         tab.deleteLater()
 

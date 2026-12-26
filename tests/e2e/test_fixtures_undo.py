@@ -9,8 +9,9 @@ from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QMenu
 
-from config.models import FixtureGroup, MatrixGrid
-from gui.tabs.fixtures_tab import COL_ADDRESS, COL_FIXTURE, COL_GROUP
+from config.models import FixtureGroup, MatrixGrid, primary_group
+from gui.tabs.fixtures_tab import (
+    COL_ADDRESS, COL_FIXTURE, COL_GROUP, COL_LAYER)
 from tests.e2e.conftest import (
     MH_MODEL, PAR_MODEL, TAB_FIXTURES, TAB_STAGE, goto_tab)
 from tests.e2e.test_output_follows_rig import (
@@ -132,6 +133,25 @@ def assign(group, *names):
     return act
 
 
+def layer(entry, *names):
+    """Choose a layer in the menu of the selected rows."""
+    def act(hand):
+        select(hand, *names)
+        hand.menus.choose(entry)
+        cell = table(hand)._selected_fixture_row()
+        table(hand).table.cellDoubleClicked.emit(cell, COL_LAYER)
+    return act
+
+
+def on_the_active(name, act):
+    """While a layer is active on the Stage tab."""
+    def run(hand):
+        hand.tab._set_active_layer(name)
+        act(hand)
+        assert {f.layer for f in hand.config.fixtures[11:]} == {name}
+    return run
+
+
 def add(model, count):
     """Add Fixture..., choose in the list and say how many."""
     def fill(dialog):
@@ -196,6 +216,18 @@ ACTIONS = {
         lambda h: (select(h, "PAR 1"),
                    table(h)._make_selected_primary("Surface")),
         "Set primary group of PAR 1"),
+    "layer of a lamp": (
+        layer("Empty (2 m)", "PAR 1"), "Set layer of PAR 1"),
+    "layer of several lamps": (
+        layer("Ground (0 m)", "PAR 1", "Hung 1", "MH 1"),
+        "Set layer of 3 fixtures"),
+    "no layer for a hung lamp": (
+        layer("None", "Hung 2"), "Set layer of Hung 2"),
+    "add lamps to the active layer": (
+        on_the_active("Truss 1", add(PAR_MODEL, 3)), "Add 3 fixtures"),
+    "duplicate to the active layer": (
+        on_the_active("Truss 1", button("Hung 1", "duplicate_btn")),
+        "Duplicate Hung 1"),
     "primary group in the inspector": (
         lambda h: (select(h, "MH 1"),
                    table(h).insp_group.setCurrentText("Pars")),
@@ -215,12 +247,15 @@ def shows_the_table(hand):
             name.upper() for name in lamp.groups] or not lamp.groups
         assert tab.table.item(row, COL_ADDRESS).text().startswith(
             f"{lamp.address:03d}")
+        assert tab.table.item(row, COL_LAYER).text() == lamp.layer
     rows = [tab._groups_layout.itemAt(n).widget()
             for n in range(tab._groups_layout.count())]
     assert [row._group_name for row in rows] == list(config.groups)
     lamp = config.fixtures[tab._selected_fixture_row()]
     assert tab.insp_name.text() == lamp.name
     assert tab.insp_address.value() == lamp.address
+    assert f"Z {lamp.get_effective_z(primary_group(config, lamp)):.2f}" \
+        in tab.insp_position.text()
 
 
 @pytest.mark.parametrize("name", ACTIONS)
@@ -660,3 +695,45 @@ class TestTheRunningOutput:
             assert engine._group_submasters == {"Pars": 0.25}
         finally:
             window.auto_tab._stop_btn.click()
+
+
+def test_the_layer_column_follows_the_stage_tab(hand):
+    """Hung, moved to another layer, a layer renamed, hidden, and all of it
+    taken back while the table is shown."""
+    def column():
+        goto_tab(hand.window, TAB_FIXTURES)
+        shows_the_table(hand)
+        tab = table(hand).table
+        return {tab.item(row, COL_FIXTURE).text():
+                (tab.item(row, COL_LAYER).text(),
+                 tab.item(row, COL_LAYER).font().strikeOut())
+                for row in range(tab.rowCount())}
+    assert column()["PAR 1"] == ("", False)
+    goto_tab(hand.window, TAB_STAGE)
+    hand.view.fit_to_stage()
+    QApplication.processEvents()
+    hand.drag((-3, -1), (0, 2))
+    assert column()["PAR 1"] == ("Truss 1", False)
+    goto_tab(hand.window, TAB_STAGE)
+    hand.layer_dialog("Edit Stage Layer", name="Sky", height=5.0)
+    hand.layer("Truss 1", hand.tab.edit_layer_btn)
+    hand.tab._set_layer_visible("Sky", False)
+    assert column()["PAR 1"] == ("Sky", True)
+    hand.key("undo")
+    shows_the_table(hand)
+    hand.key("undo")
+    shows_the_table(hand)
+    assert column()["PAR 1"] == ("", False)
+
+
+def test_the_layer_in_the_table_is_the_one_in_the_panel(hand):
+    """The same lamps, the same layer, on both tabs: the same project."""
+    names = ("PAR 1", "PAR 3", "Hung 1", "MH 1")
+    layer("Empty (2 m)", *names)(hand)
+    in_the_table = whole(hand.window)[0]
+    hand.key("undo")
+    goto_tab(hand.window, TAB_STAGE)
+    hand.select(*names)
+    hand.view.assign_selected_to_layer("Empty")
+    assert whole(hand.window)[0] == in_the_table
+    shows_the_project(hand)

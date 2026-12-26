@@ -584,6 +584,7 @@ def test_a_busy_live_tab_is_whole(small_window):
 def assert_many_layers_need_no_width(window):
     from PyQt6.QtWidgets import QApplication
     from config.models import StageLayer
+    from gui.tabs.fixtures_tab import COL_LAYER
     from tests.visual.harness import CUT_OFF, cut_off_buttons
     config, tab = window.config, window.stage_tab
     before = list(config.stage_layers), [f.layer for f in config.fixtures]
@@ -601,6 +602,12 @@ def assert_many_layers_need_no_width(window):
         widths = {}
         for index, slug, _ in TABS:
             widths[slug] = _open_tab(window, index).minimumSizeHint().width()
+            if slug == "fixtures":
+                table = window.fixtures_tab.table
+                assert table.horizontalScrollBar().maximum() == 0
+                assert table.item(0, COL_LAYER).text() == (
+                    layers[0].name if layers else "")
+                assert min(map(table.columnWidth, range(8))) >= 40
             if slug == "stage":
                 assert cut_off_buttons(window) == [], CUT_OFF
                 area = tab.layer_picker.rect().translated(
@@ -621,7 +628,7 @@ def assert_many_layers_need_no_width(window):
         none = show([], None)
         assert none[1] <= W
         assert show(many, None) == none
-        # The hint "Others: 25%" comes with every active layer.
+        # The hint "Others: 18%" comes with every active layer.
         assert show(many, many[1].name) == show(
             [StageLayer("A", 0.0)], "A")
         assert window.minimumSizeHint().width() <= W

@@ -60,6 +60,7 @@ from gui.ui_metrics import (
 from utils.fixture_copies import add_copy, refresh_groups, settle
 from utils.free_places import place_new_lamps
 from utils.fixture_utils import get_cached_fixture_definitions
+from utils.stage_layers import locks, put_on, write
 from utils.dmx_conflicts import (
     AddressConflict,
     DMX_MAX_ADDRESS,
@@ -72,8 +73,8 @@ from utils import user_warnings
 logger = logging.getLogger(__name__)
 
 # Table columns, reference order.
-COL_NUM, COL_FIXTURE, COL_TYPE, COL_MODE, COL_UNI, COL_ADDRESS, COL_GROUP = \
-    range(7)
+(COL_NUM, COL_FIXTURE, COL_TYPE, COL_MODE, COL_UNI, COL_ADDRESS, COL_GROUP,
+ COL_LAYER) = range(8)
 # Marked with QT_TRANSLATE_NOOP, translated where the header is set.
 TABLE_HEADERS = ("#",
                  QT_TRANSLATE_NOOP("FixturesTab", "FIXTURE"),
@@ -81,7 +82,14 @@ TABLE_HEADERS = ("#",
                  QT_TRANSLATE_NOOP("FixturesTab", "MODE"),
                  QT_TRANSLATE_NOOP("FixturesTab", "UNI"),
                  QT_TRANSLATE_NOOP("FixturesTab", "ADDRESS"),
-                 QT_TRANSLATE_NOOP("FixturesTab", "GROUP"))
+                 QT_TRANSLATE_NOOP("FixturesTab", "GROUP"),
+                 QT_TRANSLATE_NOOP("FixturesTab", "LAYER"))
+# The width of a column with enough room, and in a small window; the fixture
+# has the rest, and at least FIXTURE_WIDTH while the others can give way.
+COLUMN_WIDTHS = {COL_NUM: (44, 40), COL_TYPE: (130, 84), COL_MODE: (80, 62),
+                 COL_UNI: (56, 46), COL_ADDRESS: (100, 84),
+                 COL_GROUP: (150, 90), COL_LAYER: (130, 90)}
+FIXTURE_WIDTH = 200
 
 # Row tint: the group color at the reference's rgba(...,0.17).
 GROUP_TINT_ALPHA = 43
@@ -424,6 +432,11 @@ class FixturesTab(BaseTab):
         self._is_activating = False
         self._is_rebuilding = False
 
+        # The layer that is edited on the Stage tab, or None (the shell sets
+        # it), and whether the user gave a column another width.
+        self.active_layer = lambda: None
+        self._columns_by_hand = False
+
         super().__init__(config, parent)
         # The shell gives it the list it shares with the Stage tab.
         self.share_rig_undo(RigUndo(parent=self))
@@ -472,6 +485,8 @@ class FixturesTab(BaseTab):
         in the project, the selection stays."""
         if step.change.touches_patch():
             self.update_from_config(force=True)
+        else:
+            self._refresh_layer_column()
         for group in step.about:
             if isinstance(group, FixtureGroup) \
                     and self.config.groups.get(group.name) is group:
@@ -539,6 +554,9 @@ class FixturesTab(BaseTab):
                 self.update_from_config(force=True)
             else:
                 self.update_from_config()
+                # The Stage tab may have moved them, or hidden a layer.
+                self._refresh_layer_column()
+                self._refresh_inspector()
         finally:
             self._is_activating = False
 
@@ -757,15 +775,34 @@ class FixturesTab(BaseTab):
         header.setStretchLastSection(False)
         header.setSectionResizeMode(
             QtWidgets.QHeaderView.ResizeMode.Interactive)
-        # Reference grid: 44px / 1.6fr / 1fr / 0.7fr / 0.6fr / 0.8fr / 1fr.
-        self.table.setColumnWidth(COL_NUM, 44)
-        self.table.setColumnWidth(COL_TYPE, 130)
-        self.table.setColumnWidth(COL_MODE, 80)
-        self.table.setColumnWidth(COL_UNI, 56)
-        self.table.setColumnWidth(COL_ADDRESS, 100)
-        self.table.setColumnWidth(COL_GROUP, 150)
         header.setSectionResizeMode(
             COL_FIXTURE, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self._fit_columns()
+        header.sectionResized.connect(self._on_column_resized)
+        self.table.viewport().installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QtCore.QEvent.Type.Resize:
+            self._fit_columns()
+        return super().eventFilter(watched, event)
+
+    def _fit_columns(self):
+        """Give the columns their widths for the room there is, unless the
+        user chose one."""
+        if self._columns_by_hand:
+            return
+        wide, small = (sum(widths) for widths in zip(*COLUMN_WIDTHS.values()))
+        room = self.table.viewport().width() - FIXTURE_WIDTH - small
+        share = min(1.0, max(0.0, room / (wide - small)))
+        self._columns_by_hand = None    # not the user
+        for column, (most, least) in COLUMN_WIDTHS.items():
+            self.table.setColumnWidth(
+                column, int(least + (most - least) * share))
+        self._columns_by_hand = False
+
+    def _on_column_resized(self, column, _old, _new):
+        if self._columns_by_hand is False and column != COL_FIXTURE:
+            self._columns_by_hand = True
 
     def _build_inspector(self) -> QtWidgets.QWidget:
         """The right-hand inspector (reference detail column).
@@ -929,6 +966,7 @@ class FixturesTab(BaseTab):
         self.table.itemSelectionChanged.connect(self._refresh_inspector)
         self.table.customContextMenuRequested.connect(
             self._show_table_context_menu)
+        self.table.cellDoubleClicked.connect(self._on_cell_double_clicked)
 
     # ------------------------------------------------------------------
     # Config sync
@@ -1011,8 +1049,7 @@ class FixturesTab(BaseTab):
             self._populate_row(row, fixture)
         self.table.blockSignals(False)
 
-        self._refresh_all_row_visuals()
-        self._update_conflict_indicators()
+        self._update_conflict_indicators()      # with the look of each row
 
         if self._selected_group not in self.config.groups:
             self._selected_group = None
@@ -1052,7 +1089,7 @@ class FixturesTab(BaseTab):
     # Table population + visuals
     # ------------------------------------------------------------------
     def _populate_row(self, row: int, fixture: Fixture):
-        """Create the 7 read-only display items of one table row."""
+        """Create the read-only display items of one table row."""
         from gui.typography import mono_font
 
         mono = mono_font(8)
@@ -1082,6 +1119,43 @@ class FixturesTab(BaseTab):
         # width, the tooltip carries the whole list.
         group_item = make(COL_GROUP, group_column_text(fixture), group_font)
         group_item.setToolTip(group_column_tooltip(fixture))
+        make(COL_LAYER, "", self.table.font())
+        self._show_layer(row, fixture)
+
+    def _show_layer(self, row: int, fixture: Fixture):
+        """The LAYER cell. A hidden layer is struck out, as in every list."""
+        item = self.table.item(row, COL_LAYER)
+        if item is None:
+            return
+        hidden = not self.config.is_fixture_visible(fixture)
+        if item.text() != fixture.layer:
+            item.setText(fixture.layer)
+        if item.font().strikeOut() != hidden:
+            font = item.font()
+            font.setStrikeOut(hidden)
+            item.setFont(font)
+        tip = fixture.layer and (
+            f"{fixture.layer}\n" + QCoreApplication.translate(
+                "FixturesTab", "Hidden, its DMX goes on.")
+            if hidden else fixture.layer)
+        if item.toolTip() != tip:
+            item.setToolTip(tip)
+
+    def _refresh_layer_column(self):
+        """What the Stage tab changed: the layers, not the patch."""
+        for row, fixture in enumerate(
+                self.config.fixtures[:self.table.rowCount()]):
+            self._show_layer(row, fixture)
+            self._color_layer(row, fixture)
+
+    def _color_layer(self, row: int, fixture: Fixture):
+        tokens = self._tokens or active_tokens()
+        color = QtGui.QColor(tokens[
+            "text_secondary" if self.config.is_fixture_visible(fixture)
+            else "text_disabled"])
+        item = self.table.item(row, COL_LAYER)
+        if item is not None and item.foreground().color() != color:
+            item.setForeground(QtGui.QBrush(color))
 
     def _refresh_all_row_visuals(self):
         for row in range(min(self.table.rowCount(),
@@ -1129,6 +1203,9 @@ class FixturesTab(BaseTab):
             COL_ADDRESS: tokens["text_secondary"],
             COL_GROUP: (group_color.name() if group_color is not None
                         else tokens["text_disabled"]),
+            COL_LAYER: tokens[
+                "text_secondary" if self.config.is_fixture_visible(fixture)
+                else "text_disabled"],
         }
         for col in range(self.table.columnCount()):
             table_item = self.table.item(row, col)
@@ -1203,6 +1280,8 @@ class FixturesTab(BaseTab):
         conflict_fg = QtGui.QBrush(QtGui.QColor(CONFLICT_FG))
         for row in range(min(self.table.rowCount(), len(fixtures))):
             findings = findings_by_fixture.get(row)
+            # Restores group tint/foregrounds and clears tooltips.
+            self._apply_row_visuals(row)
             if findings:
                 tooltip = "\n".join(
                     self._describe_dmx_finding(row, f, fixtures)
@@ -1213,9 +1292,6 @@ class FixturesTab(BaseTab):
                         table_item.setBackground(conflict_bg)
                         table_item.setForeground(conflict_fg)
                         table_item.setToolTip(tooltip)
-            else:
-                # Restores group tint/foregrounds and clears tooltips.
-                self._apply_row_visuals(row)
 
         issue_count = len(lint.conflicts) + len(lint.overflows)
         if issue_count:
@@ -1783,6 +1859,13 @@ class FixturesTab(BaseTab):
         clear_action.triggered.connect(
             lambda: self._assign_selected_to_group(""))
 
+        if self.config.stage_layers:
+            layer_menu = menu.addMenu(QCoreApplication.translate(
+                "FixturesTab", "Assign to layer") if len(rows) == 1
+                else QCoreApplication.translate(
+                    "FixturesTab", "Assign {0} to layer").format(len(rows)))
+            self._add_layer_entries(layer_menu)
+
         # Make primary: reorder a single fixture's membership so the
         # picked group becomes groups[0] ("first group wins" for data
         # color, orientation defaults, role and export intensity). Only
@@ -1797,6 +1880,65 @@ class FixturesTab(BaseTab):
                 act.triggered.connect(
                     lambda _checked, g=name: self._make_selected_primary(g))
         return menu
+
+    # -- the layer ------------------------------------------------------
+    def _add_layer_entries(self, menu):
+        """An entry per layer, the lowest first, and one for none; the one
+        that all selected fixtures are on is checked."""
+        on = {self.config.fixtures[row].layer
+              for row in self._selected_fixture_rows()}
+        for name, text in [
+                *((layer.name, f"{layer.name} ({layer.z_height:g} m)")
+                  for layer in self.config.layers_by_height()),
+                ("", QCoreApplication.translate("FixturesTab", "None"))]:
+            if not name:
+                menu.addSeparator()
+            action = menu.addAction(text.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(on == {name})
+            action.triggered.connect(
+                lambda _checked, name=name: self._assign_selected_to_layer(
+                    name))
+
+    def _on_cell_double_clicked(self, row: int, column: int):
+        """The layers to choose from, at the cell."""
+        if column != COL_LAYER or not self.config.stage_layers:
+            return
+        menu = QtWidgets.QMenu(self.table)
+        self._add_layer_entries(menu)
+        cell = self.table.visualItemRect(self.table.item(row, column))
+        menu.exec(self.table.viewport().mapToGlobal(cell.bottomLeft()))
+        menu.deleteLater()
+
+    def _assign_selected_to_layer(self, name: str):
+        """The same as on the Stage tab: to the height of the layer, and
+        off a truss of another one. One undo step."""
+        fixtures = [self.config.fixtures[row]
+                    for row in self._selected_fixture_rows()]
+        if not fixtures:
+            return
+        before = self._layer_state(fixtures)
+        with self._step("layer", fixtures):
+            for fixture in fixtures:
+                write(fixture, put_on(
+                    self.config, fixture, fixture.get_effective_z(
+                        primary_group(self.config, fixture)), name))
+        if self._layer_state(fixtures) == before:
+            return
+        self._refresh_layer_column()
+        self._refresh_inspector()
+        self._notify_main_window()
+
+    @staticmethod
+    def _layer_state(fixtures) -> list:
+        return [(f.layer, f.docked_to, f.z, f.z_uses_group_default)
+                for f in fixtures]
+
+    def _join_active_layer(self, fixture: Fixture):
+        """A new fixture stands on the layer that is edited, at its height:
+        anywhere else it would be locked or look as if it were."""
+        write(fixture, put_on(self.config, fixture, fixture.z,
+                              self.active_layer()))
 
     def _untangle_addresses(self):
         """Resolve DMX overlaps by moving only the offenders (pure
@@ -2166,6 +2308,9 @@ class FixturesTab(BaseTab):
                 ))
                 self.config.fixtures.append(added[-1])
             place_new_lamps(self.config, added)
+            if self.active_layer():
+                for fixture in added:
+                    self._join_active_layer(fixture)
             # The next free address may be in a new universe.
             self.config.ensure_universes_for_fixtures()
             step.about = added
@@ -2273,6 +2418,10 @@ class FixturesTab(BaseTab):
             if truss is not None and new_fixture.layer == truss.layer:
                 new_fixture.layer = ""
             new_fixture.docked_to = ""
+            active = self.active_layer()
+            if active and (new_fixture.layer != original_fixture.layer
+                           or locks(self.config, active, new_fixture.layer)):
+                self._join_active_layer(new_fixture)
             place_new_lamps(self.config, [new_fixture])
             settle(self.config)
             step.about, step.named = [new_fixture], [original_fixture]
