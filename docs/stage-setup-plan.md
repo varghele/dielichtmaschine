@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, the first part of stage 11 on 2026-12-27, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -23,6 +23,10 @@ Decided on 2026-12-26 (questions 5, 8, 9 and 6 below):
 6. The drawing has one bay every 0.5 m and a profile of 0.3 m. It is only the drawing, not the stock lengths.
 7. The row of layer buttons becomes one drop-down. The key L stays (question 9).
 8. Lamps are numbered from 1 on each truss, left to right as seen on the plan. Every number can be edited, is stored, and stays when the lamp is moved (question 6).
+
+Decided on 2026-12-27 (question 7):
+
+9. On the plot, stage left and right are named as the performer sees them, facing the audience, and depth is measured from the front edge. On the plot only: the Stage tab keeps counting from the middle.
 
 ## Findings
 
@@ -483,6 +487,8 @@ Medium, size L, stage 12. From: plot-4.
 
 ### 40. Lamps above each other are one symbol on the plot
 
+**Done in stage 11 (2026-12-27).**
+
 Medium, size M, stage 11. From: plot-12.
 
 - **Steps:** A side tower with lamps at 2, 4, 6 and 8 m prints one symbol with four names around it. Nobody can tell which address goes where.
@@ -490,6 +496,8 @@ Medium, size M, stage 11. From: plot-12.
 - **Fix:** One symbol with a small list from top to bottom: height, name, address.
 
 ### 41. Hanging and standing lamps look the same on the plot
+
+**Done in stage 11 (2026-12-27).**
 
 Medium, size M, stage 11. From: plot-7.
 
@@ -499,6 +507,8 @@ Medium, size M, stage 11. From: plot-7.
 
 ### 42. Bars do not have their real length
 
+**Done in stage 11 (2026-12-27).**
+
 Medium, size M, stage 11. From: plot-19.
 
 - **Steps:** Every bar is 11 mm long on paper, at any scale. An upright bar is drawn lying down. The plan also uses a fixed size.
@@ -506,6 +516,8 @@ Medium, size M, stage 11. From: plot-19.
 - **Fix:** Take length and depth from the fixture file, with a smallest readable size. An upright bar becomes a small square.
 
 ### 43. Odd scales such as 1:49 and 1:78
+
+**Done in stage 11 (2026-12-27).**
 
 Medium, size S, stage 11. From: plot-13.
 
@@ -532,6 +544,8 @@ Medium, size M, stage 12. From: plot-14.
 - **Fix:** Show, venue, name with contact, version and a line for notes, saved in the project.
 
 ### 46. No centre line, no stage left and right, no dimensions
+
+**Done in stage 11 (2026-12-27).**
 
 Medium, size S to M, stage 11. From: plot-20.
 
@@ -591,6 +605,8 @@ Low, size S, stage 9. From: setup-23.
 
 ### 52. The scale bar or the legend runs off the page
 
+**Done in stage 11 (2026-12-27).**
+
 Low, size S, stage 11. From: plot-16, plot-17.
 
 - **Steps:** club_band at A2: the scale bar ends at the paper edge. With 40 groups the layers and the scale bar are gone.
@@ -598,6 +614,8 @@ Low, size S, stage 11. From: plot-16, plot-17.
 - **Fix:** Allow shorter bars. Draw the scale bar at a fixed place. Put a long list into columns.
 
 ### 53. Group colours fail in black and white
+
+**Done in stage 11 (2026-12-27).**
 
 Low, size S, stage 11. From: plot-15.
 
@@ -942,6 +960,23 @@ Built on 2026-12-26: several lamps in the table and the mode box of the fixture 
 - **Also changed on many-universes:** `gui/gui.py`, `gui/tabs/configuration_tab.py`, `gui/tabs/fixtures_tab.py`. No change in `utils/artnet`
 
 ### Stage 11: A plot that can be read
+
+Part 1 built on 2026-12-27: scale (43), sides and distances (46), bars (42), hanging and standing (41), stacks (40), group letters (53) and the legend (52). Part 2 is the texts (18, 54). Tests: `test_plot_page.py` (lengths measured in the finished PDF and PNG), `test_fixture_size.py`, `test_plot_truth.py`, `test_stage_plot.py`. Settled on the way:
+
+- The code is in four files: `gui/plot_sheet.py` (scale, the way from metres to the page, and `Shapes`), `gui/plot_lamps.py`, `gui/plot_legend.py`, and `gui/stage_plot.py`, which puts them together.
+- `Shapes` has the outline of everything that is drawn, with its kind and its owner, texts too. `best_place` takes the first place that lies on nothing, else the one that lies on the least important thing. Part 2 can build on both, and on `Caption`, whose cells say what they are (group, name, address, layer, height).
+- The page fits the stage, all elements and the symbols in their size on paper. Below 1:500 it goes on with 1:1000, 1:1250.
+- The numbers stand along the back and the left side, or outside of what is there. The grid across starts at the front edge, where depth is 0.
+- Distances of a truss are those of its middle, however it is turned, of a corner those of the middle of its joint. They stand with its height, in a second line when one would be longer than the truss. No dimension lines. "SR 2 m" is missing on the centre line.
+- The comments in the code call +X stage right. That is the right of the audience. A test works the sides out from the coordinate document.
+- The size of a lamp is the box of the 3D view (`fixture_library.body_m`), turned and seen from above. A bar whose body is long in its height, such as the LED BAR, lies from front to back when its mounting is "standing", as in the 3D view; upright it is as a wall mount.
+- A lamp that is no bar keeps a symbol, as wide as the narrower side of its body, at least 4 mm. The symbols are drawn as lines now, because the pictures of the plan have the line for the light in them.
+- "Stands" is the mounting, or a light that goes straight up. A tilted one has the second edge and the line.
+- Lamps in one place are those of the plan (stage 8, 20 cm). The symbol is that of the top one, with a line for each side a light goes to. Stacks of more than 12 have a table in columns. When some hang and some stand, the table says which.
+- Group letters go by the names, not by the order in the project: that one changes with saving. A new group can therefore move letters; a hidden one keeps its own. A lamp in several groups has all their letters, the primary one first.
+- The legend takes at most half of the page. The drawing gets smaller for its columns.
+- All texts of the plot can be translated now. STAGE RIGHT, STAGE LEFT, SR, SL, D and H are the same in German.
+- Left: the pictures of risers and amps still stretch.
 
 - **Findings:** 18, 40, 41, 42, 43, 46, 52, 53, 54
 - **What:** Labels, usual scales, stacks, floor lamps, real bar lengths, centre line.
