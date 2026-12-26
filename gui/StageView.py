@@ -832,8 +832,12 @@ class StageView(QtWidgets.QGraphicsView):
                             [*self.config.fixtures,
                              *self.config.stage_elements])):
             self.config.stage_layers.remove(layer)
-            self.layers_changed.emit()
+        else:
+            layer = None
         self.apply_layer_visibility()
+        if layer is not None:
+            # Last: it may have been the active one.
+            self.layers_changed.emit()
         self.fixtures_changed.emit()
 
     # ── Names and layers of elements ──────────────────────────────────

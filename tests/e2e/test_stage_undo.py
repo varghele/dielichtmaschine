@@ -1519,6 +1519,32 @@ class TestAfterwards:
             shows_the_project(hand)
             hand.key("redo")
 
+    def test_a_hidden_layer_does_not_become_the_active_one(self, hand):
+        """Nothing on the plan could be reached then."""
+        view = hand.view
+        hand.tab._set_active_layer("Ground")
+        hand.tab.element_buttons["truss-straight"].click()
+        hand.tab._click_layer_eye("Ground")
+        assert view.active_layer == "Truss 2"
+        hand.key("undo")
+        assert view.active_layer is None
+        assert not hand.config.get_stage_layer("Ground").visible
+        assert hand.tab.layer_picker._active is None
+        assert not hand.item("PAR 1").ghosted
+        shows_the_project(hand)
+
+    def test_the_layer_of_a_deleted_truss_is_not_the_active_one(self, hand):
+        hand.tab._set_active_layer("Ground")
+        hand.tab.element_buttons["truss-straight"].click()
+        assert "Truss 2" in hand.tab.active_layer_label.text()
+        hand.menu("Truss 2", "Delete element")
+        tab = hand.tab
+        assert hand.view.active_layer is None
+        assert tab.layer_picker._active is None
+        assert "all layers" in tab.active_layer_label.text()
+        assert tab.layer_lock_hint.isHidden()
+        shows_the_project(hand)
+
     @pytest.mark.parametrize("chosen", [None, "Truss 1"])
     def test_unless_another_one_was_chosen_since(self, hand, chosen):
         hand.tab._set_active_layer("Ground")

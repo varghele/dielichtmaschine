@@ -1487,7 +1487,10 @@ class StageTab(BaseTab):
         # the one before, and with it again the truss is not locked.
         if step.active_layer and view.active_layer and (
                 forward or view.active_layer == step.active_layer[1]):
-            view.active_layer = step.active_layer[forward]
+            # A hidden one cannot be the active one, as everywhere: then ALL.
+            layer = self.config.get_stage_layer(step.active_layer[forward])
+            view.active_layer = (layer.name if layer is not None
+                                 and layer.visible else None)
 
     def select_after_undo(self, step, selected) -> None:
         """Select what the step was about, on the plan and in the lists.
