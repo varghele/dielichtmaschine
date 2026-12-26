@@ -151,7 +151,7 @@ def step3_place_on_stage(window, dialogs, inputs, menus):
     # --- truss length, through the item's real context menu --------------
     menus.choose("Truss Length...")
     dialogs.on("ElementSizeDialog", lambda dialog: (
-        dialog.width.setValue(6.0), dialog.DialogCode.Accepted)[1])
+        dialog.width_field.setValue(6.0), dialog.DialogCode.Accepted)[1])
     _item_context_menu(view, truss_item)
 
     # --- truss height ----------------------------------------------------

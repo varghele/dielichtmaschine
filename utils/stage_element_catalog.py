@@ -86,9 +86,11 @@ def height_on(truss, z_m: float) -> float:
     return truss.z_height
 
 
-def height_set(config, lamp, z_m: float) -> float:
-    """The height a lamp (or its item) gets when the user sets ``z_m``: on a
-    tower between the floor and its top."""
+def height_set(config, lamp, now: float, z_m: float) -> float:
+    """The height a lamp (or its item) gets when the user sets ``z_m`` and
+    it is at ``now``: on a tower between the floor and its top. The height it
+    has, as a dialog shows it, is no other one: an old lamp above the top
+    stays there while only its angle is changed."""
     tower = next((e for e in config.stage_elements if lamp.docked_to
                   and e.element_id == lamp.docked_to and is_tower(e.kind)),
                  None) if config else None

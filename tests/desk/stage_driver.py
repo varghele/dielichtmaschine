@@ -420,8 +420,8 @@ def main(project, folder):
         result["tower"] = [lamp(7), lamp(8)]
         yield from menu(at(2.62, 1.0), "Tower Size...")
         dialog = app.activeModalWidget()
-        dialog.height.setFocus()
-        dialog.height.selectAll()
+        dialog.height_field.setFocus()
+        dialog.height_field.selectAll()
         picture("tower size")
         yield from press(0x32, RETURN)
         yield 300

@@ -32,7 +32,9 @@ def size_entry(kind: str) -> str:
 
 class ElementSizeDialog(QDialog):
     """``size()`` is what to give the element. A number that was not
-    touched stays what it is, also beyond the two decimals shown."""
+    touched stays what it is, also beyond the two decimals shown. The
+    fields: ``width_field``, ``depth_field``, ``height_field``, those the
+    kind has."""
 
     def __init__(self, element, parent=None):
         super().__init__(parent)
@@ -46,26 +48,26 @@ class ElementSizeDialog(QDialog):
         self.arms_differ = None
 
         if element.kind == "truss-straight":
-            self.width = self._field(QCoreApplication.translate(
+            self.width_field = self._field(QCoreApplication.translate(
                 "ElementSizeDialog", "Length:"), element.width)
         elif element.kind == "truss-corner":
-            self.width = self._field(QCoreApplication.translate(
+            self.width_field = self._field(QCoreApplication.translate(
                 "ElementSizeDialog", "Arm length:"), element.width)
             self.arms_differ = QCheckBox(QCoreApplication.translate(
                 "ElementSizeDialog", "Arms of different length"))
             self.arms_differ.setChecked(not round_one)
             self._form.addRow(self.arms_differ)
-            self.depth = self._field(QCoreApplication.translate(
+            self.depth_field = self._field(QCoreApplication.translate(
                 "ElementSizeDialog", "Second arm:"), element.depth)
-            self.depth.setEnabled(not round_one)
-            self.arms_differ.toggled.connect(self.depth.setEnabled)
+            self.depth_field.setEnabled(not round_one)
+            self.arms_differ.toggled.connect(self.depth_field.setEnabled)
         elif element.kind == "truss-circle":
             if not round_one:
                 self._note(layout, QCoreApplication.translate(
                     "ElementSizeDialog",
                     "This circle is an oval of {0:g} x {1:g} m. OK makes it "
                     "round."))
-            self.width = self._field(QCoreApplication.translate(
+            self.width_field = self._field(QCoreApplication.translate(
                 "ElementSizeDialog", "Diameter:"), element.width)
         elif element.kind == "truss-tower":
             if not round_one:
@@ -73,24 +75,24 @@ class ElementSizeDialog(QDialog):
                     "ElementSizeDialog",
                     "The profile of this tower is {0:g} x {1:g} m. OK makes "
                     "it square."))
-            self.width = self._field(QCoreApplication.translate(
+            self.width_field = self._field(QCoreApplication.translate(
                 "ElementSizeDialog", "Profile:"), element.width)
-            self.height = self._field(QCoreApplication.translate(
+            self.height_field = self._field(QCoreApplication.translate(
                 "ElementSizeDialog", "Height:"), element.z_height, 30.0)
-            self.height.setToolTip(QCoreApplication.translate(
+            self.height_field.setToolTip(QCoreApplication.translate(
                 "ElementSizeDialog",
                 "The top of the tower. Fixtures on it hang between the floor "
                 "and there, each at its own height"))
         else:
-            self.width = self._field(QCoreApplication.translate(
+            self.width_field = self._field(QCoreApplication.translate(
                 "ElementSizeDialog", "Width:"), element.width)
-            self.depth = self._field(QCoreApplication.translate(
+            self.depth_field = self._field(QCoreApplication.translate(
                 "ElementSizeDialog", "Depth:"), element.depth)
 
         layout.addLayout(self._form)
         layout.addWidget(dialog_buttons(self))
-        self.width.setFocus()
-        self.width.selectAll()
+        self.width_field.setFocus()
+        self.width_field.selectAll()
 
     def _field(self, caption, value, maximum=100.0):
         field = MetreSpinBox()
@@ -113,13 +115,13 @@ class ElementSizeDialog(QDialog):
         return value if field.value() == shown else field.value()
 
     def size(self) -> Size:
-        width, kind = self._value(self.width), self._element.kind
+        width, kind = self._value(self.width_field), self._element.kind
         if kind == "truss-straight":
             return Size(width, self._element.depth)
         if kind == "truss-tower":
-            return Size(width, width, self._value(self.height))
+            return Size(width, width, self._value(self.height_field))
         if kind == "truss-circle" or (
                 self.arms_differ is not None
                 and not self.arms_differ.isChecked()):
             return Size(width, width)
-        return Size(width, self._value(self.depth))
+        return Size(width, self._value(self.depth_field))

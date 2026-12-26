@@ -6,21 +6,25 @@ Stage 7 of docs/stage-setup-plan.md, findings 24 and 49. Straight trusses are
 in test_truss_docking.py, test_truss_and_lamps.py and test_stage_arrange.py,
 the undo of all of it in tests/e2e/test_stage_undo.py."""
 
-from math import hypot, pi
+from math import cos, hypot, pi, radians, sin
 
 import pytest
 from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtWidgets import QApplication, QLabel
 
-from config.models import Configuration, StageElement
+from config.models import Configuration, StageElement, StageLayer
+from gui import stage_arrange, stage_move
 from gui.dialogs.element_size_dialog import ElementSizeDialog
+from gui.stage_move import on_truss, place_on
 from tests.unit.test_stage_arrange import (     # noqa: F401 (fixtures)
     DOWN, LEFT_KEY, RIGHT_KEY, SHIFT, UP, choose, hung_on, places, press,
     said)
 from tests.unit.test_stage_group_drag import hold, lit, select
 from tests.unit.test_stage_mouse import (       # noqa: F401 (fixtures)
-    ALT, Plan, menus, plan, right_click)
+    ALT, Plan, _lamp, menus, plan, right_click)
+from utils.stage_element_catalog import height_set
+from utils.truss_shape import shape_of
 
 #: Of the centre line of a ring of 3 m.
 R = 1.35
@@ -85,7 +89,8 @@ def fill(monkeypatch):
         it.title = dialog.windowTitle()
         it.texts = [label.text() for label in dialog.findChildren(QLabel)]
         for name, value in it.values.items():
-            field = getattr(dialog, name)
+            field = getattr(dialog, name if name == "arms_differ"
+                            else f"{name}_field")
             (field.setChecked if isinstance(value, bool)
              else field.setValue)(value)
         return dialog.DialogCode(int(it.ok))
@@ -158,6 +163,86 @@ class TestCatching:
         plan.drag((-3.0, -2.0), (1.9, 0.5))
         plan.drag((-2.0, -2.0), (1.9, 0.7))
         assert hung_on(plan)[:2] == ["Truss 1", "Truss 2"]
+
+    @staticmethod
+    def goal_post(plan, rotation=0.0):
+        """A truss of 4 m, a tower at each end of it."""
+        plan.view.set_snap_to_grid(False)
+        plan.truss(0.0, 0.5, 4.0, rotation)
+        for side in (-1.75, 1.75):
+            add(plan, "truss-tower", x=side * cos(radians(rotation)),
+                y=0.5 - side * sin(radians(rotation)), rotation=rotation)
+
+    @pytest.mark.parametrize("rotation", [0.0, 30.0])
+    @pytest.mark.parametrize("aside", [0.004, 0.01, 0.05, 0.14, -0.14])
+    def test_over_the_metal_of_the_truss_it_counts(self, plan, rotation,
+                                                   aside):
+        """Not only on its centre line: a pixel of the hand is 12 mm."""
+        self.goal_post(plan, rotation)
+        truss = plan.view.stage_element_items[0]
+        stage_move.put(plan.view, {plan.view.fixtures["PAR 1"]:
+                                   place_on(truss, 1.8, aside)})
+        assert hung_on(plan)[0] == "Truss 1"
+        assert plan.lamp("PAR 1").z == 4.0
+
+    @pytest.mark.parametrize("aside", [0.056, 0.2])
+    def test_a_row_ends_on_one_line(self, plan, aside):
+        """At 20 cm the outer ones are over the towers and beside the metal
+        of the truss."""
+        self.goal_post(plan)
+        for n in range(5):
+            plan.config.fixtures[n].x = -1.8 + 0.9 * n
+        plan.view.update_from_config()
+        select(plan, *[f"PAR {n}" for n in range(1, 6)])
+        plan.drag((0.0, -2.0), (0.0, 0.5 + aside))
+        assert hung_on(plan)[:5] == ["Truss 1"] * 5
+        assert {(round(f.y, 6), f.z) for f in plan.config.fixtures[:5]} == {
+            (0.5, 4.0)}
+
+    def test_beyond_the_end_of_the_truss_the_tower_counts(self, plan):
+        plan.view.set_snap_to_grid(False)
+        plan.truss(0.0, 0.5, 4.0)
+        add(plan, "truss-tower", x=2.0)
+        plan.drag((-3.0, -2.0), (2.15, 0.5))
+        assert hung_on(plan)[0] == "Truss 2"
+
+    def test_what_hangs_stays_on_its_own_one(self, plan):
+        """Slid along the truss over the tower, and moved on the tower
+        below the truss."""
+        self.goal_post(plan)
+        put_on(plan, plan.config.stage_elements[0], (0.0, 0.5))
+        tower = plan.config.stage_elements[2]
+        lamp = plan.lamp("PAR 2")
+        lamp.x, lamp.y, lamp.z = 1.9, 0.5, 1.0
+        lamp.docked_to, lamp.layer = tower.element_id, tower.layer
+        plan.view.update_from_config()
+        plan.drag((1.9, 0.5), (1.6, 0.52))
+        plan.drag((0.0, 0.5), (1.75, 0.52))
+        assert hung_on(plan)[:2] == ["Truss 1", "Truss 3"]
+        assert plan.lamp("PAR 2").z == 1.0
+
+    def test_outside_the_joint_several_do_not_end_on_one_point(self, plan):
+        names = "PAR 1", "PAR 2", "PAR 3"
+        plan.view.set_snap_to_grid(False)
+        corner(plan)
+        for name, place in zip(names, ((-1.75, -2.0), (-1.4, -2.0),
+                                       (-1.4, -2.35))):
+            lamp = plan.lamp(name)
+            lamp.x, lamp.y = place
+        plan.view.update_from_config()
+        select(plan, *names)
+        plan.drag((-1.75, -2.0), (-1.75, 2.25))
+        assert len(set(places(plan, *names))) == 3
+
+    def test_along_an_arm_the_one_at_the_joint_hangs_too(self, plan):
+        plan.view.set_snap_to_grid(False)
+        corner(plan)
+        for n in range(3):
+            plan.config.fixtures[n].x = -1.45 + n * 0.9
+        plan.view.update_from_config()
+        select(plan, "PAR 1", "PAR 2", "PAR 3")
+        plan.drag((-1.45, -2.0), (-1.45, 1.92))
+        assert hung_on(plan)[:3] == ["Truss 1"] * 3
 
 
 class TestAnOldProject:
@@ -313,6 +398,26 @@ class TestTypedPlaces:
         self.type(plan, "x", 3.0, "PAR 1")
         assert plan.place("PAR 1")[0] == 3.0 and hung_on(plan)[0] == ""
 
+    @pytest.mark.parametrize("axis, sign", [
+        ("x", 1), ("x", -1), ("y", 1), ("y", -1)])
+    def test_a_little_beyond_the_ring_it_is_its_side(self, plan, said, axis,
+                                                     sign):
+        """Half the diameter is the number to type; the line of the lamps is
+        15 cm further in."""
+        element = ring(plan, rotation=30.0)
+        middle = 0.0 if axis == "x" else 0.5
+        for beyond in (1.36, 1.5, 1.79):
+            put_on(plan, element, (R * C, 0.5 + R * C))
+            self.type(plan, axis, middle + sign * beyond, "PAR 1")
+            assert hung_on(plan)[0] == "Truss 1"
+            side = (sign * R, 0.5) if axis == "x" else (0.0, 0.5 + sign * R)
+            assert plan.place("PAR 1") == pytest.approx(side, abs=0.006)
+        assert not said
+        self.type(plan, axis, middle + sign * 1.6, "PAR 1")
+        assert said         # it is there already
+        self.type(plan, axis, middle + sign * 1.82, "PAR 1")
+        assert hung_on(plan)[0] == ""
+
     def test_along_the_arm_of_a_corner(self, plan):
         put_on(plan, corner(plan), (0.0, 1.85), (-1.35, 1.0))
         self.type(plan, "x", 1.0, "PAR 1")
@@ -365,6 +470,25 @@ class TestSpreading:
         self.spread(plan, menus, "PAR 1", "PAR 2", "PAR 3")
         assert places(plan, "PAR 1", "PAR 2", "PAR 3") == [
             (-1.35, -0.05), (-1.35, 1.85), (0.55, 1.85)]
+
+    @pytest.mark.parametrize("width, depth, rotation, ways", [
+        (4.0, 2.0, 0.0, (2.99, 3.91, 4.53, 5.65)),
+        (4.0, 2.0, 180.0, (4.25, 4.58, 4.79, 5.17)),
+        (2.0, 5.0, 135.0, (0.02, 0.81, 1.35, 1.71))])
+    def test_on_unequal_arms_those_that_hang_keep_their_order(
+            self, plan, width, depth, rotation, ways):
+        element = corner(plan, width=width, depth=depth, rotation=rotation)
+        shape = shape_of(element)
+        item = plan.view.stage_element_items[-1]
+        put_on(plan, element, *[plan.view.pixels_to_meters(p.x(), p.y())
+                                for p in (place_on(item, *shape.at(way))
+                                          for way in ways)])
+        item = plan.view.stage_element_items[-1]
+        lamps = [plan.view.fixtures[f"PAR {n}"] for n in range(1, 5)]
+        stage_arrange.spread_along(plan.view, item, lamps)
+        now = [shape.along(*on_truss(item, lamp.pos())) for lamp in lamps]
+        assert now == pytest.approx(
+            [shape.length * (n + 0.5) / 4 for n in range(4)], abs=0.01)
 
     def test_around_those_that_stay(self, plan, menus, said):
         element = ring(plan)
@@ -482,6 +606,55 @@ class TestATower:
             plan.view, [plan.view.fixtures["PAR 1"]], 1, 0.2, 0.0)
         assert (copy.z, copy.docked_to) == (1.5, tower.element_id)
 
+    def test_a_layer_on_the_floor_leaves_it_its_height(self, qapp):
+        """At 0 m it would hold no lamp above the floor."""
+        from gui.tabs.stage_tab import StageTab
+        config = Configuration(stage_layers=[StageLayer("L", 4.0)])
+        config.stage_elements = [StageElement(
+            "truss-tower", layer="L", element_id="t", z_height=4.0)]
+        tab = StageTab(config, parent=None)
+        try:
+            tab._change_layer(config.stage_layers[0], "L", 0.0)
+            assert config.stage_elements[0].z_height == 4.0
+            tab._change_layer(config.stage_layers[0], "L", 4.0)
+            tab._change_layer(config.stage_layers[0], "L", 3.0)
+            assert config.stage_elements[0].z_height == 3.0
+        finally:
+            tab.deleteLater()
+
+    def test_another_angle_leaves_a_lamp_above_the_top(self, qapp):
+        """The dialog writes angle and height; only a new height counts."""
+        from gui.tabs.stage_tab import StageTab
+        config = Configuration(fixtures=[_lamp("PAR 1", 0.0, 0.5)])
+        lamp, = config.fixtures
+        config.stage_elements = [StageElement(
+            "truss-tower", y=0.5, label="T", element_id="t", z_height=4.0)]
+        lamp.docked_to, lamp.z, lamp.z_uses_group_default = "t", 6.0, False
+        tab = StageTab(config, parent=None)
+        try:
+            tab.stage_view.set_config(config)
+            item = tab.stage_view.fixtures["PAR 1"]
+            values = {"mounting": "custom", "yaw": 45.0, "pitch": 0.0,
+                      "roll": 0.0, "z_height": 6.0}
+            tab._apply_orientation_to_fixtures([item], values)
+            assert (lamp.yaw, lamp.z) == (45.0, 6.0)
+            tab._apply_orientation_to_fixtures([item], {
+                **values, "z_height": 5.0})
+            assert lamp.z == 4.0
+        finally:
+            tab.deleteLater()
+
+    def test_so_does_the_pre_flight(self):
+        config = Configuration(fixtures=[_lamp("PAR 1", 0.0, 0.5)])
+        lamp, = config.fixtures
+        config.stage_elements = [StageElement(
+            "truss-tower", element_id="t", z_height=4.0)]
+        lamp.docked_to = "t"
+        assert height_set(config, lamp, 6.0, 6.0) == 6.0
+        assert height_set(config, lamp, 6.0, 5.0) == 4.0
+        lamp.docked_to = ""
+        assert height_set(config, lamp, 6.0, 5.0) == 5.0
+
     def test_an_old_lamp_above_the_top_stays_there(self, plan, tower):
         put_on(plan, tower, (0.0, 0.5), z=7.0)
         plan.view.save_positions_to_config()
@@ -545,6 +718,21 @@ class TestSizes:
             (round(r * C, 2), round(0.5 + r * C, 2))]
         assert not said
 
+    def test_ok_without_a_change_moves_nothing(self, plan, menus, fill):
+        """Lamps of an old project, 10 cm beside the line of the ring; with
+        another size they stay as far beside it."""
+        put_on(plan, ring(plan), (0.0, 1.95), (1.25, 0.5))
+        self.edit(plan, menus, fill, "Diameter...", (-R, 0.5))
+        assert places(plan, "PAR 1", "PAR 2") == [(0.0, 1.95), (1.25, 0.5)]
+        self.edit(plan, menus, fill, "Diameter...", (-R, 0.5), width=5.0)
+        assert places(plan, "PAR 1", "PAR 2") == [(0.0, 2.95), (2.25, 0.5)]
+
+    def test_the_fields_do_not_hide_the_size_of_the_dialog(self, qapp):
+        for kind in ("riser", "truss-tower"):
+            dialog = ElementSizeDialog(StageElement(kind))
+            assert dialog.width() > 0 and dialog.height() > 0
+            dialog.deleteLater()
+
     def test_an_oval_stays_one_until_it_is_edited(self, plan, menus, fill,
                                                   tmp_path):
         element = ring(plan, depth=2.0)
@@ -570,7 +758,7 @@ class TestSizes:
     def test_a_number_that_is_not_touched_stays(self, qapp):
         element = StageElement("riser", width=1.2345, depth=2.0)
         dialog = ElementSizeDialog(element)
-        dialog.depth.setValue(3.0)
+        dialog.depth_field.setValue(3.0)
         assert dialog.size() == (1.2345, 3.0, None)
         dialog.deleteLater()
 

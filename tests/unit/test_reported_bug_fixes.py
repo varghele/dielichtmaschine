@@ -103,7 +103,7 @@ class TestTrussLength:
         def run(dialog):
             seen.append(set(dialog.__dict__))
             for name, value in values.items():
-                getattr(dialog, name).setValue(value)
+                getattr(dialog, f"{name}_field").setValue(value)
             return dialog.DialogCode(accept)
         return patch.object(ElementSizeDialog, "exec", run), seen
 
@@ -114,7 +114,7 @@ class TestTrussLength:
         prompt, seen = self._answer(1, width=9.0)
         with prompt:
             assert item._edit_size() is True
-        assert len(seen) == 1 and "depth" not in seen[0]
+        assert len(seen) == 1 and "depth_field" not in seen[0]
         assert (item.element.width, item.element.depth) == (9.0, 0.3)
 
     def test_non_truss_prompts_for_width_and_depth(self, view):

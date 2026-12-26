@@ -68,9 +68,13 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   corner on its two arms; the empty middle catches nothing. Arrow keys, typed
   X and Y, Spread along Truss and Spread fixtures evenly follow the ring and
   both arms. Lamps of older projects stay where they are until they are moved.
+  Where a truss lies on a tower, a lamp over the truss hangs on the truss.
 - **Towers have a height,** and each lamp on a tower keeps its own between the
   floor and the top. A lower tower brings the lamps above it down and says how
-  many. On the plot a tower names its top.
+  many. On the plot a tower names its top. A tower of an older project
+  reaches at least up to its highest lamp.
+- **Names on the printed plot keep off the trusses,** and where there is no
+  free place they have a white edge.
 - **The size of a truss is asked for in the right words:** length, arm length,
   diameter, or profile and height of a tower, each in one dialog. A circle
   stays round.

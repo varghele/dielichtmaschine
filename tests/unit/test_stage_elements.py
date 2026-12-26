@@ -176,7 +176,7 @@ class TestDeletedItemsLeaveTheScene:
         monkeypatch.setattr(QMenu, "exec", lambda menu, *a: next(
             action for action in menu.actions() if action.text() == entry))
         monkeypatch.setattr(ElementSizeDialog, "exec", lambda dialog: (
-            dialog.width.setValue(1.0), dialog.DialogCode.Accepted)[1])
+            dialog.width_field.setValue(1.0), dialog.DialogCode.Accepted)[1])
         before = item.boundingRect()
 
         class Event:

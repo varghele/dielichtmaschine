@@ -122,16 +122,34 @@ class TrussShape:
         near_x, near_y = self.nearest(x, y)
         return hypot(x - near_x, y - near_y)
 
+    def beside(self, x: float, y: float) -> float:
+        """How far (x, y) is from the drawn metal, 0 anywhere on it."""
+        if self.closed:
+            return max(0.0, self.off(x, y) - self.profile / 2)
+        # From the corner at the back left; an arm of a corner is a box.
+        left, back = x + self.width / 2, y + self.depth / 2
+        boxes = [(self.width, self.depth)]
+        if self.kind == "truss-corner":
+            boxes = [(self.width, self.profile), (self.profile, self.depth)]
+        return min(hypot(max(0.0, -left, left - width),
+                         max(0.0, -back, back - depth))
+                   for width, depth in boxes)
+
     def reaches(self, x: float, y: float, beside: float, end: float) -> bool:
         """Whether (x, y) is on the metal, no more than ``beside`` next to
         it, or ``end`` beyond an end of it. The middle of a ring and the
-        open side of a corner are neither. A tower is all ends."""
+        open side of a corner are neither. A tower is all ends, and so is
+        the outside of the joint of a corner: all of it leads to one
+        point."""
         half_w, half_d = self.width / 2, self.depth / 2
         if self.kind == "truss-tower":
             return abs(x) <= half_w + end and abs(y) <= half_d + end
         if self.kind == "truss-corner":
             left, back = x + half_w, y + half_d     # from the outer corner
             across, down = self.profile + beside, -beside
+            if min(left, back) < -end \
+                    and max(left, back) < self.profile / 2 - end:
+                return False
             return (down <= back <= across and down <= left
                     and x <= half_w + end) or (
                         down <= left <= across and down <= back
@@ -163,15 +181,17 @@ class TrussShape:
             passed += piece
         return pieces
 
-    def crossings(self, x: float, y: float, value: float) -> list:
+    def crossings(self, x: float, y: float, value: float,
+                  beyond: float = 0.0) -> list:
         """The places (a, b) of the centre line where a·x + b·y is
         ``value``: those with a certain X or Y of the stage. Not on a piece
         that hardly runs that way: there a centimetre would send a thing
-        metres along it."""
+        metres along it. A ring turns back without an end: up to ``beyond``
+        past its farthest place that way it is this place."""
         if self.closed:
             a, b = self._radii[0] * x, self._radii[1] * y
             reach = hypot(a, b)
-            if abs(value) > reach + 1e-6:
+            if abs(value) > reach + max(1e-6, beyond):
                 return []
             aside = acos(max(-1.0, min(1.0, value / reach)))
             return [self._on_ring(atan2(b, a) + turn)
@@ -266,7 +286,8 @@ class TrussShape:
         give way: it did not fit any more.
 
         On a straight truss it stays where it is, on a corner as far from
-        the joint, on a ring at the same part of the way around it. What
+        the joint, on a ring at the same part of the way around it, also as
+        far beside the line as before. What
         does not fit goes to the end or to the edge. A thing beside the
         metal (projects from before v1.6) stays while the box of the truss
         still covers it."""
@@ -274,8 +295,11 @@ class TrussShape:
                ((self.width, after.width), (self.depth, after.depth))]
         on_metal = self.off(x, y) <= self.profile / 2 + 0.01
         if self.closed and on_metal:
-            return after.at(self.along(x, y) / self.length
-                            * after.length), False
+            near, there = self.nearest(x, y), after.at(
+                self.along(x, y) / self.length * after.length)
+            share = min(1.0, after.profile / self.profile)
+            return (there[0] + share * (x - near[0]),
+                    there[1] + share * (y - near[1])), False
         if self.kind == "truss-corner":
             # From the outer corner of the joint, which stays in its place.
             corner = (after.width - self.width) / 2, \

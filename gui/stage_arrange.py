@@ -13,8 +13,8 @@ from PyQt6.QtCore import QCoreApplication, QPointF
 
 from gui.stage_items import FixtureItem
 from gui.stage_move import (
-    Move, docking_at, dockings_for, hang_on, into, on_truss, out_of, place_on,
-    put, take)
+    CATCH_M, Move, docking_at, dockings_at, dockings_for, hang_on, into,
+    on_truss, out_of, place_on, put, take)
 from gui.stage_undo import name_of
 from utils.fixture_copies import add_copy, settle
 from utils.fixture_library import get_definition
@@ -107,6 +107,7 @@ def set_place(view, lamps, axis: str, metres: float) -> None:
     x_px, y_px = view.meters_to_pixels(metres, metres)
     places = {lamp: QPointF(x_px, lamp.y()) if axis == "x"
               else QPointF(lamp.x(), y_px) for lamp in lamps}
+    wanted = dict(places)
     if len(lamps) == 1:
         point = _on_its_truss(view, lamps[0], axis, places[lamps[0]])
         if point is not None:
@@ -122,25 +123,26 @@ def set_place(view, lamps, axis: str, metres: float) -> None:
 
     if all(lamp.docked_to and way(lamp.pos(), before[lamp]) < 0.001
            for lamp in lamps) \
-            and any(way(places[lamp], before[lamp]) > 0.005
+            and any(way(wanted[lamp], before[lamp]) > 0.005
                     for lamp in lamps):
         _say_along(view)
 
 
 def _on_its_truss(view, lamp, axis, place):
     """The point of the truss a lamp hangs on that has the X or Y of
-    ``place``, of several the nearest one. None when there is none, and on a
-    tower, where the lamp can go to ``place`` itself."""
+    ``place``, of several the nearest one. A little beyond the side of a
+    ring it is that side, as far as the ring catches lamps. None when there
+    is none, and on a tower, where the lamp can go to ``place`` itself."""
     truss = _truss_of(view, lamp)
     if truss is None or is_tower(truss.element.kind):
         return None
     way = place - truss.pos()
     across, wanted = ((1.0, 0.0), way.x()) if axis == "x" else (
         (0.0, 1.0), way.y())
-    ppm = truss.ppm
-    points = [place_on(truss, *point) for point in shape_of(
-        truss.element).crossings(*into(truss, QPointF(*across) * ppm),
-                                 wanted / ppm)]
+    ppm, shape = truss.ppm, shape_of(truss.element)
+    points = [place_on(truss, *point) for point in shape.crossings(
+        *into(truss, QPointF(*across) * ppm), wanted / ppm,
+        shape.profile / 2 + CATCH_M)]
     return min(points, default=None, key=lambda point: hypot(
         point.x() - lamp.x(), point.y() - lamp.y()))
 
@@ -241,7 +243,8 @@ def trusses_for(view, lamps) -> list:
                 and held == {"", item.element.element_id}):
             return [item]
     if held == {""}:
-        near = {docking_at(view, lamp, lamp.pos()).truss for lamp in lamps}
+        near = {docking.truss for docking in dockings_at(
+            view, {lamp: lamp.pos() for lamp in lamps}, alone=True).values()}
         if len(near) == 1 and near <= set(catching):
             return list(near)
     return catching
@@ -251,8 +254,8 @@ def spread_along(view, truss, lamps) -> None:
     """Hang lamps on a truss, evenly over its length: half a gap at both
     ends, so that the distances go on over the joint to the next truss.
     They keep their order from left to right, on a truss that runs to the
-    back from the back to the front. On a corner it is the order along both
-    arms.
+    back from the back to the front. When all of them hang on it already,
+    their order along it counts, on a corner over both arms.
 
     A ring has no end: one lamp is at its back, the others follow
     clockwise, all with the same gap. Those that hang on it keep their
@@ -307,6 +310,8 @@ def spread_along(view, truss, lamps) -> None:
         hang = {lamp: (in_row(lamp) + gap / 2) % length for lamp in lamps
                 if lamp.docked_to == truss.element.element_id}
         lamps.sort(key=lambda lamp: hang.get(lamp, length))
+    elif all(lamp.docked_to == truss.element.element_id for lamp in lamps):
+        lamps.sort(key=lambda lamp: round(in_row(lamp), 3))
     row = [(n + (0 if shape.closed else 0.5)) * gap
            for n in range(len(lamps))]
     sizes = [size(lamp, at) for at, lamp in zip(row, lamps)]

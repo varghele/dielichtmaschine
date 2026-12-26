@@ -795,6 +795,8 @@ class StageView(QtWidgets.QGraphicsView):
     def _resize_with_lamps(self, item, width_m, depth_m) -> str:
         """Returns what to tell the user, "" for nothing."""
         element = item.element
+        if (width_m, depth_m) == (element.width, element.depth):
+            return ""       # nor does a lamp beside the metal move
         if not is_truss(element.kind):
             item.set_size(width_m, depth_m)
             return ""
@@ -864,7 +866,7 @@ class StageView(QtWidgets.QGraphicsView):
     def height_for(self, lamp, z_m: float) -> float:
         """The height a lamp gets when the user sets ``z_m``: on a tower no
         more than its top, and the app says so."""
-        height = height_set(self.config, lamp, z_m)
+        height = height_set(self.config, lamp, lamp.z_height, z_m)
         if height < z_m - 1e-6:
             truss = self.get_stage_element(lamp.docked_to)
             self.notice.emit(QCoreApplication.translate(

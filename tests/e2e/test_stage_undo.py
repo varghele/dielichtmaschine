@@ -287,7 +287,8 @@ def size(ok=OK, **values):
     """Fill the dialog for the size of an element."""
     def fill(dialog):
         for name, value in values.items():
-            field = getattr(dialog, name)
+            field = getattr(dialog, name if name == "arms_differ"
+                            else f"{name}_field")
             (field.setChecked if isinstance(value, bool)
              else field.setValue)(value)
         return ok

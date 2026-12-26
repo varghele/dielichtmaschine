@@ -46,7 +46,7 @@ from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication,
                           pyqtSignal)
 
 from utils.app_settings import app_settings
-from utils.stage_element_catalog import goes_with, is_truss
+from utils.stage_element_catalog import goes_with, is_tower, is_truss
 from config.models import (
     Configuration, Spot, StageLayer, primary_group, primary_group_name)
 from .base_tab import BaseTab
@@ -2670,8 +2670,9 @@ class StageTab(BaseTab):
 
         Another height is for the fixtures put on it by hand and for the
         trusses that hang at the height of the layer, with their lamps. A
-        truss at another height keeps it. Lamps on a tower keep theirs, but
-        come down to a lower top.
+        truss at another height keeps it, and so does a tower when the layer
+        goes to the floor: it would hold no lamps. Lamps on a tower keep
+        theirs, but come down to a lower top.
         """
         layer = self._selected_layer()
         if layer is None:
@@ -2709,7 +2710,8 @@ class StageTab(BaseTab):
             down = {}       # the lamps that come down on a tower
             for element in self.config.stage_elements:
                 if is_truss(element.kind) and element.layer == layer.name \
-                        and element.z_height == layer.z_height:
+                        and element.z_height == layer.z_height \
+                        and (new_z > 0 or not is_tower(element.kind)):
                     going[element.element_id] = (
                         element, goes_with(element, new_z))
                     element.z_height = new_z

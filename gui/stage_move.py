@@ -103,9 +103,11 @@ def docking_at(view, lamp, place, pass_trusses=False, but=(),
     """Which truss catches the item ``lamp`` when it is let go at
     ``place``, and what that changes.
 
-    The nearest one does; of equally near ones that on which it hangs, then
-    a truss before the tower it lies on, then the one drawn on top. A hidden or locked truss catches nothing, so
-    while a layer is active only its own trusses do; a lamp that hangs on
+    The one whose metal is nearest does. When it is over the metal of
+    several, the tower it hangs on, then a truss before the tower it lies
+    on, then the one with the nearest line, then the one it hangs on, then
+    the one drawn on top. A hidden or locked truss catches nothing, so while
+    a layer is active only its own trusses do; a lamp that hangs on
     such a truss and stays over it keeps hanging. ``pass_trusses`` (Alt)
     lets the lamp pass all of them, and also takes it off. ``but``: these
     trusses do not count. ``alone``: see ``trusses_at``.
@@ -120,9 +122,15 @@ def docking_at(view, lamp, place, pass_trusses=False, but=(),
     catching = [item for item in reversed(trusses)
                 if item.isVisible() and not item.ghosted]
     if catching:
-        truss = min(catching, key=lambda item: (
-            round(shape_of(item.element).off(*on_truss(item, place)), 2),
-            item.element.element_id != held_by, is_tower(item.element.kind)))
+
+        def rank(item):
+            shape, at = shape_of(item.element), on_truss(item, place)
+            held = item.element.element_id == held_by
+            tower = is_tower(item.element.kind)
+            return (round(shape.beside(*at), 2),
+                    0 if tower and held else 2 if tower else 1,
+                    round(shape.off(*at), 2), not held)
+        truss = min(catching, key=rank)
         return hang_on(truss, nearest_metal(truss, place),
                        _height_of(view, lamp))
     if not held_by:
@@ -135,6 +143,35 @@ def docking_at(view, lamp, place, pass_trusses=False, but=(),
     if truss is not None and lamp.layer == truss.layer:
         changes["layer"] = ""
     return Docking(place, changes=changes)
+
+
+def dockings_at(view, places: dict, pass_trusses=False, but=(),
+                alone=None) -> dict:
+    """``docking_at`` for lamps that go to ``places`` ({item: place})
+    together: {item: docking}.
+
+    A row does not end half on a truss and half on a tower it lies on: when
+    the truss catches one of them, it also catches those that are at hand
+    for it, but nearer to a tower. A lamp that hangs on that tower
+    stays there."""
+    if alone is None:
+        alone = len(places) == 1
+    dockings = {lamp: docking_at(view, lamp, place, pass_trusses, but, alone)
+                for lamp, place in places.items()}
+    caught = {docking.truss for docking in dockings.values()
+              if docking.truss is not None}
+    towers = {item for item in caught if is_tower(item.element.kind)}
+    if not towers or towers == caught:
+        return dockings
+    for lamp, docking in dockings.items():
+        if docking.truss in towers \
+                and docking.truss.element.element_id != lamp.docked_to:
+            other = docking_at(view, lamp, places[lamp], False, {
+                item for item in view.stage_element_items
+                if item not in caught or item in towers}, alone)
+            if other.truss is not None:
+                dockings[lamp] = other
+    return dockings
 
 
 def take(lamp, docking) -> None:
@@ -155,8 +192,7 @@ def dockings_for(view, places: dict) -> dict:
               if (place - lamp.pos()).manhattanLength() > 1e-6}
     if not moving:
         return {}
-    dockings = {lamp: docking_at(view, lamp, place, alone=len(places) == 1)
-                for lamp, place in places.items()}
+    dockings = dockings_at(view, places)
     return {lamp: docking for lamp, docking in dockings.items()
             if lamp in moving or docking.changes.get(
                 "docked_to", lamp.docked_to) != lamp.docked_to}
@@ -232,10 +268,9 @@ class Move:
         self.moved = self.moved or not way.isNull()
         if not self.moved:
             return
-        for lamp in self.lamps:
-            self.dockings[lamp] = docking_at(
-                self.view, lamp, self.starts[lamp] + way, pass_trusses,
-                self.trusses, alone=len(self.lamps) == 1)
+        self.dockings = dockings_at(
+            self.view, {lamp: self.starts[lamp] + way for lamp in self.lamps},
+            pass_trusses, self.trusses)
         for item, start in self.starts.items():
             docking = self.dockings.get(item)
             item.setPos(docking.place if docking else start + way)

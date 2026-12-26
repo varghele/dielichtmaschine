@@ -38,7 +38,7 @@ def ask(monkeypatch):
     monkeypatch.setattr(decimal_spin_box, "get_double", lambda *a, **k: (
         ask.defaults.append(a[3]) or (ask.number, True)))
     monkeypatch.setattr(ElementSizeDialog, "exec", lambda dialog: (
-        dialog.width.setValue(ask.number), dialog.DialogCode.Accepted)[1])
+        dialog.width_field.setValue(ask.number), dialog.DialogCode.Accepted)[1])
     monkeypatch.setattr(QInputDialog, "getText",
                         lambda *a, **k: (ask.text, True))
 

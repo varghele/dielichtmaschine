@@ -580,7 +580,9 @@ class PreflightDialog(QtWidgets.QDialog):
             fixture.yaw = values["yaw"]
             fixture.pitch = values["pitch"]
             fixture.roll = values["roll"]
-            fixture.z = height_set(self.config, fixture, values["z_height"])
+            fixture.z = height_set(self.config, fixture,
+                                   fixture.get_effective_z(group),
+                                   values["z_height"])
             fixture.orientation_uses_group_default = False
             fixture.z_uses_group_default = False
             # The panel also carries the per-fixture DMX invert flags
