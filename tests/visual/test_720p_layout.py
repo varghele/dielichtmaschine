@@ -102,6 +102,9 @@ def open_small_window(qapp, tmp_path_factory):
     from gui.gui import MainWindow
     window = MainWindow()
     window.status_timer.stop()
+    # On a slow machine it wrote a recovery copy beside the demo project, and
+    # the next run waited for an answer to "Recover unsaved changes".
+    window._autosave_timer.stop()
     window.shows_tab.artnet_enabled = False
     window.shows_tab.tcp_enabled = False
     mp.setattr(window, "_launch_visualizer", lambda *a, **k: None,
