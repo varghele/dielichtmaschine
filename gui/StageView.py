@@ -475,7 +475,7 @@ class StageView(QtWidgets.QGraphicsView):
         """Enter/leave active-layer editing mode (None leaves).
 
         While a layer is active, its fixtures stay fully interactive and
-        those of other layers ghost: faint, unselectable, undraggable —
+        those of other layers ghost: faint, unselectable, undraggable;
         visible enough to place the active layer's fixtures relative to
         them, locked so they can't be moved by accident. Fixtures on no
         layer are locked too, unless the active layer has a truss they can
