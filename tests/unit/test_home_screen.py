@@ -58,7 +58,7 @@ class TestHomeScreenWidget:
         home = HomeScreen()
         try:
             fired = []
-            home.new_from_template_requested.connect(
+            home.new_project_requested.connect(
                 lambda: fired.append("template"))
             home.open_requested.connect(lambda: fired.append("open"))
             home.template_btn.click()

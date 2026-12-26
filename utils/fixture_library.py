@@ -536,7 +536,7 @@ def invalidate_fixture_caches() -> None:
             getattr(module, func_name)()
 
 
-def _read_header(path: str) -> Tuple[Optional[str], Optional[str]]:
+def read_header(path: str) -> Tuple[Optional[str], Optional[str]]:
     """Cheap (manufacturer, model) read, early exit; format-dispatched."""
     if path.lower().endswith('.gdtf'):
         return _read_gdtf_header(path)
@@ -587,7 +587,7 @@ def find_fixture_file(manufacturer: str, model: str) -> Optional[str]:
         if path in _scanned_paths:
             continue
         _scanned_paths.add(path)
-        header = _read_header(path)
+        header = read_header(path)
         if header[0] is None or header[1] is None:
             continue
         _path_index.setdefault(header, path)
@@ -672,7 +672,7 @@ def find_qxf_twin(manufacturer: str, model: str) -> Optional[str]:
     for path, _source in iter_fixture_files():
         if not path.lower().endswith('.qxf'):
             continue
-        header = _read_header(path)
+        header = read_header(path)
         if header == key:
             result = path
             break

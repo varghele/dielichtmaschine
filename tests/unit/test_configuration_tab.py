@@ -540,3 +540,114 @@ class TestContract:
             assert tab._cards[9].name_label.text() == "Late"
         finally:
             tab.deleteLater()
+
+
+class TestTheAppSendsArtNet:
+    """Finding 33: universes started as E1.31 with READY, but the app sends
+    ArtNet to the whole network."""
+
+    def _first(self, qapp):
+        from config.models import Configuration
+        return _make_tab(qapp, config=Configuration())
+
+    def test_the_first_universe_is_artnet_without_an_address(self, qapp):
+        from utils.artnet.arbiter import (
+            broadcast_universes, universe_mapping_from_config)
+        tab = self._first(qapp)
+        try:
+            tab.add_universe_btn.click()
+            output = tab.config.universes[1].output
+            assert output["plugin"] == "ArtNet"
+            assert output["parameters"] == {
+                "ip": "", "subnet": "0", "universe": "0"}
+            card = tab._cards[1]
+            assert card.status_label.text() == "UNSET"
+            assert "whole network" in card.destination_label.text()
+            assert card.export_mark.isHidden()
+            assert "U1 BROADCAST" in tab.status_line.text()
+            assert broadcast_universes(tab.config) == [1]
+            assert universe_mapping_from_config(tab.config) == {1: 0}
+        finally:
+            tab.deleteLater()
+
+    def test_ready_once_a_whole_address_is_typed(self, qapp):
+        from PyQt6.QtTest import QTest
+        tab = self._first(qapp)
+        try:
+            tab.add_universe_btn.click()
+            status = []
+            for letter in "2.0.0.17":
+                QTest.keyClicks(tab.artnet_ip, letter)
+                status.append(tab._cards[1].status_label.text())
+            assert status == ["UNSET"] * 6 + ["READY"] * 2
+            tab.artnet_broadcast.setChecked(True)   # what the user wants
+            assert tab._cards[1].status_label.text() == "READY"
+        finally:
+            tab.deleteLater()
+
+    def test_the_other_types_are_marked(self, qapp):
+        tab = _make_tab(qapp, ("ArtNet", "E1.31", "DMX USB"))
+        try:
+            tab.config.universes[3].output["parameters"]["device"] = "COM3"
+            tab.update_from_config()
+            cards = tab._cards
+            assert [cards[n].export_mark.isHidden() for n in (1, 2, 3)] \
+                == [True, False, False]
+            assert [cards[n].status_label.text() for n in (1, 2, 3)] \
+                == ["READY", "EXPORT", "EXPORT"]
+            assert [cards[n].status_dot._ok for n in (1, 2, 3)] \
+                == [True, False, False]
+            assert tab.export_hint.isHidden()
+            tab.protocol_buttons["E1.31"].click()
+            assert "whole network" in tab.export_hint.text()
+            tab.protocol_buttons["ArtNet"].click()
+            assert tab.export_hint.isHidden()
+            # Nobody typed one, and the old one is gone.
+            assert tab.artnet_ip.text() == ""
+            tab.artnet_ip.setText("")
+            tab._on_param_edited("ip", "2.0.0.5")
+            tab._on_card_clicked(2)
+            assert "to 2.0.0.5" in tab.export_hint.text()
+            for name in ("E1.31", "DMX USB"):
+                assert "export only" in tab.protocol_buttons[name].toolTip()
+        finally:
+            tab.deleteLater()
+
+    def test_the_universe_of_new_fixtures_has_no_address_either(self, qapp):
+        from config.models import Configuration
+        config = Configuration(fixtures=[_patch_fixture(1)])
+        assert config.ensure_universes_for_fixtures()
+        assert config.universes[1].output["parameters"]["ip"] == ""
+
+    def test_a_stored_output_is_only_shown(self, qapp):
+        """Also a made-up one of an older version."""
+        import copy
+        config = _make_config(("E1.31", "ArtNet"))
+        config.universes[1].output["parameters"]["ip"] = "192.168.1.1"
+        before = copy.deepcopy(config.universes)
+        tab = _make_tab(qapp, config=config)
+        try:
+            tab._on_card_clicked(2)
+            tab._on_card_clicked(1)
+            tab.save_to_config()
+            assert config.universes == before
+        finally:
+            tab.deleteLater()
+
+    def test_the_status_is_in_sight_in_a_small_window(self, qapp):
+        """The destination gives way, not the status."""
+        from PyQt6.QtCore import QPoint
+        tab = _make_tab(qapp, ("ArtNet", "E1.31"))
+        try:
+            tab.resize(1280, 580)
+            tab.show()
+            qapp.processEvents()
+            for card in tab._cards.values():
+                view = tab.card_list_host.parentWidget()
+                right = card.status_label.mapTo(
+                    tab, QPoint(card.status_label.width(), 0)).x()
+                assert right <= view.mapTo(tab, QPoint(view.width(), 0)).x()
+                assert card.destination_label.toolTip() \
+                    == card.destination_label.text()
+        finally:
+            tab.deleteLater()

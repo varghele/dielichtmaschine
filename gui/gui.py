@@ -45,6 +45,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         # Initialize configuration
         self.config = Configuration()
+        self._empty_project = False     # made with New Project
 
         # Set up UI from designer file
         self.setupUi(self)
@@ -110,8 +111,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self._refresh_dirty_marker(dirty)
             if getattr(self, 'config_path', None):
                 name = os.path.basename(self.config_path)
-            elif dirty:
-                # Edits exist but the project was never saved: own it.
+            elif dirty or self._empty_project:
+                # Edits exist, or New Project made it, but it was never
+                # saved: own it.
                 name = QCoreApplication.translate("MainWindow", "untitled")
             else:
                 # Reference screen 01: the filename slot reads
@@ -1440,7 +1442,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.actionImportShowsFromConfig.triggered.connect(self.import_shows_from_config_file)
         self.actionImportLegacyCsv.triggered.connect(self.import_legacy_csv_songs)
         self.actionMorphToVenue.triggered.connect(self.open_morph_screen)
-        self.actionNewFromTemplate.triggered.connect(self.new_from_template)
+        self.actionNewProject.triggered.connect(self.new_project)
         self.actionImportWorkspace.triggered.connect(self.import_workspace)
         self.actionCreateWorkspace.triggered.connect(self.create_workspace)
         self.actionExit.triggered.connect(self.close)
@@ -1510,7 +1512,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.actionAbout.triggered.connect(self.show_about)
 
         # Home screen quick actions + recents + checklist
-        self.home_screen.new_from_template_requested.connect(self.new_from_template)
+        self.home_screen.new_project_requested.connect(self.new_project)
         self.home_screen.open_requested.connect(self.load_configuration)
         self.home_screen.recent_requested.connect(self.open_recent_config)
         self.home_screen.go_to_screen.connect(self._go_to_tab)
@@ -2018,55 +2020,31 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             logger.exception(f"Error saving configuration: {e}")
             return False
 
-    def new_from_template(self):
-        """File -> New from Template: start a project from a starter rig.
+    def new_project(self):
+        """File > New Project: an empty stage, or a starter rig.
 
-        Copy-then-open, never open-in-place: the chosen template (rig
+        A rig is copied, never opened in place: the chosen template (rig
         only, or rig + demo show + audio) is copied to a user-picked
         location and THAT file becomes the project, so Ctrl+S can never
-        overwrite a bundled template or write into the install dir.
+        overwrite a bundled template or write into the install dir. An
+        empty stage has no file until it is saved.
         """
+        from gui.dialogs.new_project_dialog import NewProjectDialog
         from utils.templates import list_templates, instantiate_template
 
-        templates = list_templates()
-        if not templates:
-            QMessageBox.warning(
-                self, QCoreApplication.translate("MainWindow", "No Templates"),
-                QCoreApplication.translate("MainWindow", "No starter rigs found (demos/rigs/ is missing).")
-            )
+        dialog = NewProjectDialog(list_templates(), self)
+        try:
+            if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+                return
+            template = dialog.template()
+            include_show = dialog.include_show.isChecked()
+            size = dialog.width_field.value(), dialog.depth_field.value()
+        finally:
+            dialog.deleteLater()
+        if template is None:
+            if self._may_leave_project():
+                self._start_empty_project(*size)
             return
-
-        dialog = QtWidgets.QDialog(self)
-        dialog.setWindowTitle(QCoreApplication.translate("MainWindow", "New Project from Template"))
-        dialog.resize(560, 380)
-        layout = QtWidgets.QVBoxLayout(dialog)
-
-        layout.addWidget(QtWidgets.QLabel(QCoreApplication.translate("MainWindow", "Choose a starter rig:")))
-        template_list = QtWidgets.QListWidget()
-        for template in templates:
-            item = QtWidgets.QListWidgetItem(
-                QCoreApplication.translate("MainWindow", "{0}  ({1} fixtures)\n    {2}").format(template.name, template.fixture_count, template.description)
-            )
-            item.setData(Qt.ItemDataRole.UserRole, template)
-            template_list.addItem(item)
-        template_list.setCurrentRow(0)
-        layout.addWidget(template_list)
-
-        include_show_check = QtWidgets.QCheckBox(
-            QCoreApplication.translate("MainWindow", "Include the ready-to-play demo show + audio clip")
-        )
-        include_show_check.setChecked(True)
-        layout.addWidget(include_show_check)
-
-        buttons = dialog_buttons(dialog)
-        layout.addWidget(buttons)
-
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-            return
-        current = template_list.currentItem()
-        if current is None:
-            return
-        template = current.data(Qt.ItemDataRole.UserRole)
 
         dest_path, _ = QFileDialog.getSaveFileName(
             self,
@@ -2082,7 +2060,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         try:
             new_path = instantiate_template(
                 template, dest_path,
-                include_show=include_show_check.isChecked(),
+                include_show=include_show,
             )
         except Exception as e:
             QMessageBox.critical(
@@ -2106,6 +2084,22 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             dialog.repaint()
             QApplication.processEvents()
         QTimer.singleShot(100, self._do_load_configuration)
+
+    def _start_empty_project(self, width: float, depth: float) -> None:
+        """A project as after the start of the app, with this stage. It has
+        no file: the first save asks for a name."""
+        self.config = Configuration(stage_width=width, stage_height=depth)
+        self.config_path = None
+        self._empty_project = True
+        self._seen_file.remember(None)
+        self._rebind_tabs_to_config()
+        # Only now: the old rig is dark and hears nothing of it.
+        self.live_tab.state.start_over()
+        self._autosave.prime()
+        self._mark_config_clean()
+        self.home_screen.refresh_checklist(self.config)
+        self._update_toolbar_status()
+        self._go_to_tab(0)      # the first step: a universe
 
     def load_configuration(self):
         """Load a project (.lms, or a legacy .yaml/.yml)."""

@@ -2735,24 +2735,6 @@ class Configuration:
         except Exception as e:
             raise RuntimeError(f"Error parsing workspace file: {e}")
 
-    def initialize_default_universes(self):
-        """Initialize default universes with placeholder values"""
-        for i in range(1, 5):  # Create 4 universes
-            self.universes[i] = Universe(
-                id=i,
-                name=f"Universe {i}",
-                output={
-                    'plugin': 'E1.31',
-                    'line': '0',
-                    'parameters': {
-                        'ip': f'192.168.1.{i}',
-                        'port': '6454',
-                        'subnet': '0',
-                        'universe': str(i)
-                    }
-                }
-            )
-
     def node_for_new_universe(self, universe_id) -> str:
         """The ArtNet address of the universe before this one ("" when no
         universe has one): most likely the next output of the same node.
@@ -2774,7 +2756,8 @@ class Configuration:
 
         Creates universes automatically based on fixture assignments,
         never one that was deleted with fixtures on it (dark_universes).
-        They go to the ArtNet node of the project, or are broadcast.
+        They go to the ArtNet node of the project. Without one the address
+        stays empty, and the app broadcasts them.
 
         Returns:
             bool: True if any universes were created, False if all already existed
@@ -2807,8 +2790,7 @@ class Configuration:
                     'plugin': 'ArtNet',
                     'line': '0',
                     'parameters': {
-                        'ip': self.node_for_new_universe(universe_id)
-                        or '255.255.255.255',
+                        'ip': self.node_for_new_universe(universe_id),
                         'port': '6454',
                         'subnet': '0',
                         'universe': str(max(0, universe_id - 1))  # 0-based

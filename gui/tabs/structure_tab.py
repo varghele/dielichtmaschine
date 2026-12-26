@@ -3510,6 +3510,10 @@ class StructureTab(BaseTab):
             self.current_song_name = ""
             self.current_show = None
             self._selected_index = -1
+            # Of the song that was open, in another project perhaps.
+            self._stop_playback()
+            self._opened_audio = None
+            self.audio_lane.clear_audio()
             self._rebuild_parts_strip()
             self.audio_lane.set_song_structure(None)
             self.master_timeline.timeline_widget.set_song_structure(None)

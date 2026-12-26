@@ -66,6 +66,14 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   counted. Universe, mode and role can be undone.
 - **A mode when adding fixtures.** The fixture browser has it beside Quantity,
   with the number of channels. It was always the first one.
+- **An empty new project.** NEW PROJECT, and New Project... in the File menu
+  (Ctrl+N), begin with "Empty stage" and its width and depth. The starter rigs
+  stand below it. Nothing of the project before stays, and the first save asks
+  for a name.
+- **The fixture browser finds what you type:** words in any order, with or
+  without hyphens, in maker, model and type ("retro flat", "moving head", "par
+  stairville"). It shows the real names in place of file names, and says when
+  there is no hit. A fixture hidden by the search is no longer added by OK.
 - **Align and spread fixtures.** Right-click selected fixtures: Align in a
   row, Align in a column, Spread evenly, Spread along Truss 1. The last one
   hangs them on the truss, with half a gap at both ends, keeps off lamps that
@@ -301,6 +309,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Changed
 
+- **New universes are ArtNet,** also the first one: that is what the app sends.
+  No address is made up. Until you enter one, the universe goes to the whole
+  network and says UNSET; READY means ArtNet with an address. E1.31 and DMX USB
+  are marked "QLC+ export only". Universes of existing projects stay as they
+  are. In a small window the status is no longer out of sight.
 - **Each universe goes to its own ArtNet node.** So far everything went to the
   Target IP of the first universe, and further nodes got nothing. Now the
   Target IP of each universe counts (Setup > Universes). **Check the addresses
@@ -529,6 +542,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The Structure tab lets go of the audio file** when a project without songs
+  is opened; it kept the one of the project before.
 - **The light calculation no longer falls back to the slow one** when a group is
   added or removed at the moment a lane with an effect over its rows starts.
 - **Song structures as CSV keep their umlauts on Windows.** The files are UTF-8

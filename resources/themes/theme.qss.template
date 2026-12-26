@@ -850,6 +850,7 @@ QWidget[role="universe-card"][selected="true"] {
 #UniverseCardId { color: $text$; background: transparent; }
 #UniverseCardDestination { color: $text_secondary$; background: transparent; }
 #UniverseCardUsed { color: $text_secondary$; background: transparent; }
+#UniverseCardExportMark, #UniverseExportNote { color: $text_secondary$; background: transparent; }
 #UniverseCardStatus { color: $text_secondary$; background: transparent; }
 QLabel[role="output-chip"] {
     background-color: $raised$;

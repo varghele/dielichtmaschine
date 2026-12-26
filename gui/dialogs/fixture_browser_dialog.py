@@ -9,6 +9,9 @@ Upgrades for onboarding:
   the right definition without opening QLC+.
 - Source tag: entries from the bundled ``custom_fixtures/`` are marked,
   since those are guaranteed to exist on every machine.
+- Search: word by word in maker, model and type, in the names of the files
+  themselves (utils/fixture_names). They are read in a thread when that takes
+  longer than a moment; until then the folder and file names stand there.
 - Quantity and mode: add N copies in one go, all in the chosen mode; the
   caller patches them at consecutive free addresses.
 - GDTF SHARE tab (Phase 4): when the caller passes a ``share_pane``
@@ -24,6 +27,7 @@ the platform-specific search paths.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Dict, List, Optional, Tuple
 
 from PyQt6 import QtCore, QtGui, QtWidgets
@@ -31,6 +35,14 @@ from PyQt6.QtCore import QCoreApplication
 
 from gui.dialog_buttons import dialog_buttons
 from utils.fixture_library import parse_fixture_file
+from utils.fixture_names import (
+    known_names, matches, read_names, search_text, search_words)
+
+# As long as opening the dialog may wait for the names of the fixtures.
+NAMES_WAIT_S = 0.1
+
+_PATH = QtCore.Qt.ItemDataRole.UserRole
+_SEARCHED = QtCore.Qt.ItemDataRole.UserRole + 1
 
 
 def parse_qxf_summary(path: str) -> Dict:
@@ -58,6 +70,11 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
         self.setModal(True)
         self.resize(760, 560)
         self._summary_cache: Dict[str, Dict] = {}
+        self._files: List[dict] = []
+        self._names_reader: Optional[threading.Thread] = None
+        self._names_timer = QtCore.QTimer(self)
+        self._names_timer.setInterval(50)
+        self._names_timer.timeout.connect(self._look_for_names)
         self._rescan = rescan
         self.share_pane = share_pane
 
@@ -71,7 +88,7 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
 
         self.search_box = QtWidgets.QLineEdit()
         self.search_box.setPlaceholderText(
-            QCoreApplication.translate("FixtureBrowserDialog", "Search fixtures... (manufacturer or model)"))
+            QCoreApplication.translate("FixtureBrowserDialog", "Search fixtures... (manufacturer, model or type)"))
         font = QtGui.QFont()
         font.setPointSize(12)
         self.search_box.setFont(font)
@@ -83,8 +100,17 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
         self.list_widget = QtWidgets.QListWidget()
         self.list_widget.setFont(font)
         self.list_widget.setSpacing(2)
+        self.nothing_found = QtWidgets.QLabel()
+        self.nothing_found.setProperty("role", "hint-box")
+        self.nothing_found.setWordWrap(True)
+        # What was typed is no HTML.
+        self.nothing_found.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.nothing_found.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.list_stack = QtWidgets.QStackedWidget()
+        self.list_stack.addWidget(self.list_widget)
+        self.list_stack.addWidget(self.nothing_found)
         self.set_fixture_files(fixture_files)
-        split.addWidget(self.list_widget)
+        split.addWidget(self.list_stack)
 
         self.details = QtWidgets.QTextBrowser()
         self.details.setOpenExternalLinks(False)
@@ -142,13 +168,42 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
 
     def set_fixture_files(self, fixture_files: List[dict]) -> None:
         """(Re)populate the library list, sorted, with source tags."""
+        self._files = list(fixture_files)
+        if read_names([f['path'] for f in self._files], NAMES_WAIT_S):
+            self._names_timer.stop()
+        else:
+            self._names_reader = threading.Thread(
+                target=read_names, args=([f['path'] for f in self._files],),
+                name="fixture-names", daemon=True)
+            self._names_reader.start()
+            self._names_timer.start()
+        self._fill_list()
+
+    def _look_for_names(self) -> None:
+        """The thread is done: the real names take the place of the file
+        names. What is selected and typed stays."""
+        if not self._names_reader.is_alive():
+            self.set_fixture_files(self._files)
+
+    def reading_names(self) -> bool:
+        return self._names_timer.isActive()
+
+    def _fill_list(self) -> None:
+        rows = []
+        for entry in self._files:
+            names = known_names(entry['path'])
+            maker, model, kind = names or (
+                entry['manufacturer'], entry['model'], "")
+            rows.append((maker, model, kind, entry))
+        rows.sort(key=lambda row: (row[0].lower(), row[1].lower()))
+
+        chosen = self.list_widget.currentItem()
+        chosen = chosen.data(_PATH) if chosen is not None else None
+        self.list_widget.blockSignals(True)     # the same one stays chosen
         self.list_widget.clear()
-        fixture_files = sorted(
-            fixture_files,
-            key=lambda f: (f['manufacturer'].lower(), f['model'].lower()),
-        )
-        for entry in fixture_files:
-            label = f"{entry['manufacturer']} · {entry['model']}"
+        current = None
+        for maker, model, kind, entry in rows:
+            label = f"{maker} · {model}"
             source = entry.get('source')
             if source == 'bundled':
                 label += "   " + QCoreApplication.translate("FixtureBrowserDialog", "[bundled]")
@@ -157,8 +212,19 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
             elif source == 'user-qxf':
                 label += "   " + QCoreApplication.translate("FixtureBrowserDialog", "[user]")
             item = QtWidgets.QListWidgetItem(label)
-            item.setData(QtCore.Qt.ItemDataRole.UserRole, entry['path'])
+            item.setData(_PATH, entry['path'])
+            item.setData(_SEARCHED, search_text(label, kind))
             self.list_widget.addItem(item)
+            if entry['path'] == chosen:
+                current = item
+        if current is not None:
+            self.list_widget.setCurrentItem(current)
+        self.list_widget.blockSignals(False)
+        if chosen is not None and current is None:
+            self._update_details(None)
+        self._filter()
+        if current is not None:
+            self.list_widget.scrollToItem(current)
 
     def _on_share_downloaded(self, _paths: list) -> None:
         """A Share download landed in the user GDTF dir: rescan so the
@@ -172,14 +238,32 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
             logging.getLogger(__name__).warning(
                 "Library rescan after a GDTF Share download failed",
                 exc_info=True)
-        if self.search_box.text():
-            self._filter()
 
     def _filter(self):
-        needle = self.search_box.text().lower()
+        """Show the fixtures that have every typed word. One that is not
+        shown is not chosen either: OK would add it unseen."""
+        words = search_words(self.search_box.text())
+        found = 0
         for i in range(self.list_widget.count()):
             item = self.list_widget.item(i)
-            item.setHidden(needle not in item.text().lower())
+            hit = matches(words, item.data(_SEARCHED))
+            found += hit
+            if item.isHidden() == hit:
+                item.setHidden(not hit)
+        current = self.list_widget.currentItem()
+        if current is not None and current.isHidden():
+            self.list_widget.setCurrentItem(None)
+        nothing = bool(words) and not found
+        if nothing:
+            text = QCoreApplication.translate(
+                "FixtureBrowserDialog", "No fixture found for \"{0}\".").format(
+                    self.search_box.text().strip())
+            if self.reading_names():
+                text += "\n" + QCoreApplication.translate(
+                    "FixtureBrowserDialog",
+                    "The fixture library is still being read.")
+            self.nothing_found.setText(text)
+        self.list_stack.setCurrentIndex(int(nothing))
 
     def _summary_for(self, path: str) -> Optional[Dict]:
         if path not in self._summary_cache:
@@ -197,7 +281,7 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
         if current is None:
             self.details.clear()
             return
-        path = current.data(QtCore.Qt.ItemDataRole.UserRole)
+        path = current.data(_PATH)
         summary = self._summary_for(path)
         if summary is None:
             self.details.setHtml(
@@ -232,5 +316,5 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
         item = self.list_widget.currentItem()
         if item is None:
             return None
-        return (item.data(QtCore.Qt.ItemDataRole.UserRole),
+        return (item.data(_PATH),
                 self.quantity_spin.value(), self.mode_combo.currentData())

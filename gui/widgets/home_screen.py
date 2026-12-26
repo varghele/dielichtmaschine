@@ -87,7 +87,7 @@ def _has_timeline_content(config):
 def checklist_steps():
     return [
         (QCoreApplication.translate("Shell", "Add a universe, pick DMX output"),
-         QCoreApplication.translate("Shell", "E1.31, ArtNet or USB DMX - where the light goes."),
+         QCoreApplication.translate("Shell", "The app sends ArtNet. E1.31 and USB DMX are for QLC+."),
          "SETUP · UNIVERSES", 0, _has_universes),
         (QCoreApplication.translate("Shell", "Import fixtures, group them by role"),
          QCoreApplication.translate("Shell", "GDTF or QLC+ definitions, grouped the way you busk."),
@@ -208,7 +208,7 @@ class RecentRow(QWidget):
 class HomeScreen(QWidget):
     """Reference-faithful Home: hero column + checklist card."""
 
-    new_from_template_requested = pyqtSignal()
+    new_project_requested = pyqtSignal()
     open_requested = pyqtSignal()
     recent_requested = pyqtSignal(str)
     go_to_screen = pyqtSignal(int)  # tab index from the checklist
@@ -280,7 +280,7 @@ class HomeScreen(QWidget):
         self.template_btn.setFont(display_font(13, QFont.Weight.Bold,
                                                tracking_em=0.08))
         self.template_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.template_btn.clicked.connect(self.new_from_template_requested)
+        self.template_btn.clicked.connect(self.new_project_requested)
         ctas.addWidget(self.template_btn)
 
         self.open_btn = QPushButton(

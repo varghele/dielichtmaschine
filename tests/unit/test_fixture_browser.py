@@ -3,7 +3,7 @@ multi-add flow in FixturesTab.
 
 Contract:
 - parse_qxf_summary extracts manufacturer/model/type/modes from a .qxf.
-- The dialog filters on search text, shows a lazy details pane for the
+- The dialog finds word by word in the real names, says when there is no hit, shows a lazy details pane for the
   selected entry (modes + channel counts), tags bundled definitions,
   disables OK until something is selected, and returns (path, quantity).
 - FixturesTab._add_fixtures_from_qxf adds N copies with unique names at
@@ -32,6 +32,18 @@ def entries():
         {"manufacturer": "Varytec", "model": "Hero Spot 60",
          "path": SPOT_QXF, "source": "library"},
     ]
+
+
+def shown(dialog):
+    items = [dialog.list_widget.item(n)
+             for n in range(dialog.list_widget.count())]
+    return [item.text() for item in items if not item.isHidden()]
+
+
+def wait_for_the_names(dialog):
+    from PyQt6.QtTest import QTest
+    while dialog.reading_names():       # the test has a time limit
+        QTest.qWait(10)
 
 
 class TestParseSummary:
@@ -77,6 +89,81 @@ class TestBrowserDialog:
         dialog.search_box.setText("")
         assert not any(dialog.list_widget.item(i).isHidden()
                        for i in range(dialog.list_widget.count()))
+
+    @pytest.mark.parametrize("typed, model", [
+        ("retro flat", "Retro Flat Par"), ("Hero Spot", "Hero Spot 60"),
+        ("moving head varytec", "Hero Spot 60"),
+        ("par stairville", "Retro Flat Par")])
+    def test_the_search_of_the_bundled_fixtures(self, qapp, typed, model):
+        """Finding 38. They all had the maker "custom_fixtures"."""
+        from PyQt6.QtTest import QTest
+        from gui.dialogs.fixture_browser_dialog import FixtureBrowserDialog
+        from utils.fixture_library import (
+            all_fixture_files, project_custom_fixtures_dir)
+        dialog = FixtureBrowserDialog(
+            [entry for entry in all_fixture_files()
+             if entry["path"].startswith(project_custom_fixtures_dir())])
+        try:
+            wait_for_the_names(dialog)
+            QTest.keyClicks(dialog.search_box, typed)
+            found = shown(dialog)
+            assert any(model in text for text in found)
+            assert len(found) < dialog.list_widget.count() / 2
+            assert not any("custom_fixtures" in text for text in found)
+        finally:
+            dialog.deleteLater()
+
+    def test_nothing_found_is_said(self, dialog):
+        dialog.list_widget.setCurrentRow(0)
+        dialog.search_box.setText("<b>no such lamp</b>")
+        assert dialog.list_stack.currentWidget() is dialog.nothing_found
+        assert "<b>no such lamp</b>" in dialog.nothing_found.text()
+        dialog.search_box.setText("")
+        assert dialog.list_stack.currentWidget() is dialog.list_widget
+        assert len(shown(dialog)) == 2
+
+    def test_a_fixture_that_is_not_shown_is_not_added(self, dialog):
+        """The selection stayed behind the filter, and OK added it."""
+        dialog.list_widget.setCurrentRow(0)
+        dialog.search_box.setText("stairville")
+        assert dialog.selection()[0] == PAR_QXF
+        dialog.search_box.setText("hero")
+        assert dialog.selection() is None
+        assert not dialog._ok_button.isEnabled()
+
+    def test_a_slow_library_does_not_hold_the_dialog(self, qapp,
+                                                     monkeypatch):
+        """It opens with the names of the files. When the real ones are
+        there, what was typed and chosen stays."""
+        import threading
+        from gui.dialogs import fixture_browser_dialog as browser
+        from utils import fixture_library, fixture_names
+        fixture_library.clear_library_cache()
+        monkeypatch.setattr(browser, "NAMES_WAIT_S", 0)
+        read, go_on = fixture_names._read, threading.Event()
+        monkeypatch.setattr(fixture_names, "_read",
+                            lambda path: go_on.wait(60) and read(path))
+        files = [{**entry, "manufacturer": "folder"} for entry in entries()]
+        dialog = browser.FixtureBrowserDialog(files)
+        try:
+            assert dialog.reading_names()
+            assert all("folder" in text for text in shown(dialog))
+            dialog.search_box.setText("moving head")
+            assert "still being read" in dialog.nothing_found.text()
+            dialog.search_box.setText("spot")
+            dialog.list_widget.setCurrentRow(next(
+                n for n in range(2)
+                if not dialog.list_widget.item(n).isHidden()))
+            dialog.mode_combo.setCurrentIndex(1)
+            chosen = dialog.selection()
+            go_on.set()
+            wait_for_the_names(dialog)
+            assert shown(dialog) == ["Varytec · Hero Spot 60"]
+            assert dialog.selection() == chosen
+            assert chosen[0] == SPOT_QXF
+        finally:
+            go_on.set()
+            dialog.deleteLater()
 
     def test_ok_disabled_until_selection(self, dialog):
         assert not dialog._ok_button.isEnabled()

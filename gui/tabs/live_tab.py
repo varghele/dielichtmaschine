@@ -535,6 +535,15 @@ class LiveState(QObject):
         self.running.clear()
         self.state_changed.emit()
 
+    def start_over(self) -> None:
+        """A new project: nothing runs, waits or is held back."""
+        self.next_up.clear()
+        self.flash.clear()
+        self.position_labels.clear()
+        self.blackout = self.dbo = self.held_look = self.strobe_on = False
+        self.grandmaster = 100
+        self.release_all()
+
     # -- masters / output scale -----------------------------------------
     def set_grandmaster(self, level: int) -> None:
         self.grandmaster = max(0, min(100, int(level)))

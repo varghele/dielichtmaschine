@@ -121,7 +121,7 @@ calculation on by default; the faster 3D view and the output in its own process
 without either of them the output can still drop to 14 packets a second while
 the 3D view is open. **In progress: v1.6 stage
 refinement** on branch `v1.6-stage-refinement` (from the matrix branch),
-stages 1 to 9 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
+stages 1 to 10 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 

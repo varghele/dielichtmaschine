@@ -343,7 +343,7 @@ def screen_hints():
         0: QCoreApplication.translate(
             "Shell", "Add a universe and pick its output · Ctrl+S save · Ctrl+O open"),
         1: QCoreApplication.translate(
-            "Shell", "Red cells mark DMX address conflicts · Ctrl+N new from template"),
+            "Shell", "Red cells mark DMX address conflicts · Ctrl+N new project"),
         2: QCoreApplication.translate(
             "Shell", "L cycles the active layer · hold Space to pan · hold Alt to drag a lamp past a truss"),
         3: QCoreApplication.translate(

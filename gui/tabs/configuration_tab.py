@@ -13,6 +13,7 @@ Data contract unchanged: Universe.output = {'plugin', 'line',
 update_from_config()/save_to_config().
 """
 
+import ipaddress
 import logging
 from PyQt6 import QtWidgets, QtCore
 from PyQt6.QtGui import QBrush, QColor, QFont, QPainter
@@ -22,7 +23,8 @@ from config.models import Configuration, Universe
 from gui.theme_style import active_tokens
 from gui.theme_tokens import PAINTED
 from gui.ui_metrics import ACTION_STRIP_HEIGHT
-from utils.artnet.arbiter import broadcast_universes, universe_list
+from utils.artnet.arbiter import (
+    artnet_targets_from_config, broadcast_universes, universe_list)
 from utils.dmx_device_detection import (
     get_device_display_names, get_device_port_by_display_name,
 )
@@ -41,8 +43,9 @@ INSPECTOR_WIDTH = 420
 # The ArtNet "broadcast" destination convention (utils/artnet/README.md).
 BROADCAST_IP = "255.255.255.255"
 
+# No address for ArtNet: only the user knows the one of the node.
 _PROTOCOL_DEFAULTS = {
-    "ArtNet": {"ip": "192.168.1.100", "subnet": "0", "universe": "0"},
+    "ArtNet": {"ip": "", "subnet": "0", "universe": "0"},
     "E1.31": {"multicast": "true", "ip": "239.255.0.1", "port": "5568",
               "universe": "1"},
     "DMX USB": {"device": ""},
@@ -73,8 +76,8 @@ def destination_summary(universe: Universe) -> str:
     protocol = universe.output.get("plugin", "E1.31")
     params = universe.output.get("parameters", {}) or {}
     if protocol == "ArtNet":
-        ip = params.get("ip", "") or QCoreApplication.translate(
-            "ConfigurationTab", "no ip")
+        ip = (params.get("ip") or "").strip() or QCoreApplication.translate(
+            "ConfigurationTab", "whole network")
         return (QCoreApplication.translate(
             "ConfigurationTab", "{0} · subnet {1} · uni {2} (0-based)").format(
                 ip, params.get('subnet', '0'), params.get('universe', '0')))
@@ -93,13 +96,30 @@ def destination_summary(universe: Universe) -> str:
         "ConfigurationTab", "no device selected")
 
 
-def is_ready(universe: Universe) -> bool:
+def export_only(universe: Universe) -> bool:
+    """The app itself sends ArtNet only. The other types are for the QLC+
+    workspace; the app sends such a universe as ArtNet."""
+    return universe.output.get("plugin", "E1.31") != "ArtNet"
+
+
+def has_destination(universe: Universe) -> bool:
     """Whether the output has its essential destination configured."""
     protocol = universe.output.get("plugin", "E1.31")
     params = universe.output.get("parameters", {}) or {}
     if protocol == "DMX USB":
         return bool(params.get("device"))
-    return bool(params.get("ip"))
+    ip = (params.get("ip") or "").strip()
+    if protocol == "ArtNet" and ip.replace(".", "").isdigit():
+        try:
+            ipaddress.IPv4Address(ip)
+        except ValueError:
+            return False        # "192.168.1", still being typed
+    return bool(ip)
+
+
+def is_ready(universe: Universe) -> bool:
+    """Whether the app sends this universe where the user said."""
+    return has_destination(universe) and not export_only(universe)
 
 
 class StatusDot(QtWidgets.QWidget):
@@ -167,7 +187,7 @@ class UniverseRowCard(QtWidgets.QWidget):
 
     def __init__(self, universe_id: int, parent=None):
         super().__init__(parent)
-        from gui.typography import mono_font
+        from gui.typography import ElidedLabel, mono_font
 
         self.universe_id = universe_id
         self.setObjectName("UniverseCard")
@@ -198,10 +218,26 @@ class UniverseRowCard(QtWidgets.QWidget):
         self.output_chip.setProperty("role", "output-chip")
         self.output_chip.setFont(mono_font(9))
         self.output_chip.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.output_chip.setFixedWidth(self.COLUMN_WIDTHS[2])
-        layout.addWidget(self.output_chip)
+        self.export_mark = QtWidgets.QLabel(QCoreApplication.translate(
+            "ConfigurationTab", "QLC+ export only"))
+        self.export_mark.setObjectName("UniverseCardExportMark")
+        self.export_mark.setFont(mono_font(7))
+        self.export_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.export_mark.hide()
+        output_widget = QtWidgets.QWidget()
+        output_widget.setFixedWidth(self.COLUMN_WIDTHS[2])
+        output_box = QtWidgets.QVBoxLayout(output_widget)
+        output_box.setContentsMargins(0, 0, 0, 0)
+        output_box.setSpacing(2)
+        output_box.addWidget(self.output_chip, 1)
+        output_box.addWidget(self.export_mark)
+        layout.addWidget(output_widget)
 
-        self.destination_label = QtWidgets.QLabel("")
+        # Gives way in a small window, so that the status stays in sight.
+        self.destination_label = ElidedLabel("")
+        self.destination_label.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Preferred)
         self.destination_label.setFont(mono_font(9))
         self.destination_label.setObjectName("UniverseCardDestination")
         layout.addWidget(self.destination_label, 1)
@@ -239,13 +275,18 @@ class UniverseRowCard(QtWidgets.QWidget):
         protocol = universe.output.get("plugin", "E1.31")
         self.output_chip.setText(protocol.upper())
         self.destination_label.setText(destination_summary(universe))
+        self.destination_label.setToolTip(self.destination_label.text())
         self.used_label.setText(f"{used}/512")
         self.channel_bar.set_state(used / 512.0, selected)
-        ready = is_ready(universe)
-        self.status_dot.set_ok(ready)
-        self.status_label.setText(QCoreApplication.translate(
-            "ConfigurationTab", "READY") if ready else QCoreApplication.translate(
-                "ConfigurationTab", "UNSET"))
+        self.export_mark.setVisible(export_only(universe))
+        self.status_dot.set_ok(is_ready(universe))
+        if not has_destination(universe):
+            status = QCoreApplication.translate("ConfigurationTab", "UNSET")
+        elif export_only(universe):
+            status = QCoreApplication.translate("ConfigurationTab", "EXPORT")
+        else:
+            status = QCoreApplication.translate("ConfigurationTab", "READY")
+        self.status_label.setText(status)
         self.set_selected(selected)
 
     def set_selected(self, selected: bool) -> None:
@@ -273,9 +314,6 @@ class ConfigurationTab(BaseTab):
     """Universe configuration: card list + inspector (North Star 1d)."""
 
     def __init__(self, config: Configuration, parent=None):
-        if not hasattr(config, 'universes'):
-            config.universes = {}
-            config.initialize_default_universes()
         self._selected_id = None
         self._cards = {}
         super().__init__(config, parent)
@@ -405,9 +443,17 @@ class ConfigurationTab(BaseTab):
         self.name_edit.textEdited.connect(self._on_name_edited)
         layout.addWidget(self.name_edit)
 
-        layout.addWidget(MicroLabel(QCoreApplication.translate(
+        type_row = QtWidgets.QHBoxLayout()
+        type_row.addWidget(MicroLabel(QCoreApplication.translate(
             "ConfigurationTab", "Output type"), point_size=8,
-                                    tracking_em=0.1))
+                                      tracking_em=0.1))
+        type_row.addStretch(1)
+        export_note = QtWidgets.QLabel(QCoreApplication.translate(
+            "ConfigurationTab", "E1.31, DMX USB: QLC+ export only"))
+        export_note.setObjectName("UniverseExportNote")
+        export_note.setFont(mono_font(8))
+        type_row.addWidget(export_note)
+        layout.addLayout(type_row)
         chips_row = QtWidgets.QHBoxLayout()
         chips_row.setSpacing(4)
         self.protocol_buttons = {}
@@ -419,6 +465,11 @@ class ConfigurationTab(BaseTab):
             button.setProperty("role", "output-select")
             button.setFont(mono_font(8, tracking_em=0.05))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setToolTip(QCoreApplication.translate(
+                "ConfigurationTab", "Sent by the app, and in the QLC+ export.")
+                if protocol == "ArtNet" else QCoreApplication.translate(
+                    "ConfigurationTab",
+                    "QLC+ export only: the app itself sends ArtNet."))
             button.clicked.connect(
                 lambda _=False, p=protocol: self._on_protocol_selected(p))
             group.addButton(button)
@@ -436,6 +487,8 @@ class ConfigurationTab(BaseTab):
         self.artnet_ip = QtWidgets.QLineEdit()
         self.artnet_subnet = QtWidgets.QLineEdit()
         self.artnet_universe = QtWidgets.QLineEdit()
+        self.artnet_ip.setPlaceholderText(QCoreApplication.translate(
+            "ConfigurationTab", "none: whole network"))
         artnet_form.addRow(QCoreApplication.translate(
             "ConfigurationTab", "Target IP"), self.artnet_ip)
         artnet_form.addRow(QCoreApplication.translate(
@@ -545,6 +598,13 @@ class ConfigurationTab(BaseTab):
         self.numbering_hint.setFont(hint_font)
         layout.addWidget(self.numbering_hint)
 
+        # Its counterpart for the types the app does not send.
+        self.export_hint = QtWidgets.QLabel()
+        self.export_hint.setProperty("role", "hint-info")
+        self.export_hint.setWordWrap(True)
+        self.export_hint.setFont(hint_font)
+        layout.addWidget(self.export_hint)
+
         layout.addStretch(1)
 
         self.remove_universe_btn = QtWidgets.QPushButton(QCoreApplication.translate(
@@ -570,7 +630,7 @@ class ConfigurationTab(BaseTab):
 
     def _refresh_status_strip(self) -> None:
         universes = getattr(self.config, "universes", {}) or {}
-        ready = sum(1 for u in universes.values() if is_ready(u))
+        ready = sum(1 for u in universes.values() if has_destination(u))
         total = len(universes)
         noun = QCoreApplication.translate(
             "ConfigurationTab", "UNIVERSE") if total == 1 else QCoreApplication.translate(
@@ -657,6 +717,7 @@ class ConfigurationTab(BaseTab):
                 "ConfigurationTab", "No universe"))
             self.name_edit.setText("")
             self.numbering_hint.setVisible(False)
+            self.export_hint.setVisible(False)
             return
 
         # Reference heading: "U1 · MAIN RIG".
@@ -679,6 +740,7 @@ class ConfigurationTab(BaseTab):
 
         # The 0-based-numbering explainer only applies to ArtNet.
         self.numbering_hint.setVisible(protocol == "ArtNet")
+        self._refresh_export_hint(universe)
 
         if protocol == "ArtNet":
             self._set_text_silent(self.artnet_ip, params.get("ip", ""))
@@ -709,6 +771,20 @@ class ConfigurationTab(BaseTab):
             if index >= 0:
                 self.device_combo.setCurrentIndex(index)
             self.device_combo.blockSignals(False)
+
+    def _refresh_export_hint(self, universe: Universe) -> None:
+        """Where the app sends a universe that is not ArtNet."""
+        self.export_hint.setVisible(export_only(universe))
+        ip = artnet_targets_from_config(self.config).get(
+            universe.id, BROADCAST_IP)
+        self.export_hint.setText(QCoreApplication.translate(
+            "ConfigurationTab",
+            "QLC+ export only. The app itself sends this universe as ArtNet "
+            "to the whole network. Choose ArtNet to enter an address.")
+            if ip == BROADCAST_IP else QCoreApplication.translate(
+                "ConfigurationTab",
+                "QLC+ export only. The app itself sends this universe as "
+                "ArtNet to {0}.").format(ip))
 
     @staticmethod
     def _set_text_silent(edit: QtWidgets.QLineEdit, text: str) -> None:
@@ -743,7 +819,7 @@ class ConfigurationTab(BaseTab):
             params.update(_PROTOCOL_DEFAULTS[protocol])
             if protocol == "ArtNet":
                 params["universe"] = str(max(0, universe.id - 1))
-                params["ip"] = node or params["ip"]
+                params["ip"] = node
         self._load_inspector()
         self._refresh_cards()
         self._sync_addresses()
@@ -828,7 +904,8 @@ class ConfigurationTab(BaseTab):
 
     def _add_universe(self):
         """A new universe, or the lowest deleted one that still has
-        fixtures: they get their output back."""
+        fixtures: they get their output back. ArtNet, to the node of the
+        one before; without one the address stays empty."""
         dark = self.config.dark_universes()
         existing = list(self.config.universes.keys()) or [0]
         universe_id = min(dark) if dark else max(existing) + 1
@@ -841,15 +918,6 @@ class ConfigurationTab(BaseTab):
                 'line': '0',
                 'parameters': {**_PROTOCOL_DEFAULTS["ArtNet"], 'ip': node,
                                'universe': str(universe_id - 1)},
-            } if node else {
-                'plugin': 'E1.31',
-                'line': '0',
-                'parameters': {
-                    'multicast': 'true',
-                    'ip': f'239.255.0.{universe_id}',
-                    'port': '5568',
-                    'universe': str(universe_id),
-                },
             },
         )
         self._selected_id = universe_id

@@ -82,10 +82,17 @@ def _matrix_grid():
     return MatrixGridDialog(config, next(iter(config.groups.values())))
 
 
+def _new_project():
+    from gui.dialogs.new_project_dialog import NewProjectDialog
+    from utils.templates import list_templates
+    return NewProjectDialog(list_templates())
+
+
 CASES = [(_render, "Render"), (_warnings, "Close"), (_diagnostics, "Close"),
          (_preflight, "Close"), (_autogen, "GENERATE"), (_crash, "Close"),
          (_orientation, "Apply"), (_matrix_grid, "OK"),
-         (_duplicate, "Duplicate"), (_element_size, "OK")]
+         (_duplicate, "Duplicate"), (_element_size, "OK"),
+         (_new_project, "OK")]
 
 
 def _record_presses(dialog):

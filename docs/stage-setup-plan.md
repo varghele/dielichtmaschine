@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 9 on 2026-12-26, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -375,6 +375,8 @@ Medium, size M, stage 9. From: setup-17, truss-19, layers-18, truss-20 (part).
 
 ### 29. Delete and Duplicate on the Fixtures tab use only the first lamp
 
+**Done in stage 10 (2026-12-26).**
+
 Medium, size M, stage 10. From: setup-10, truss-20 (part).
 
 - **Steps:** Select four PARs, press the Delete button. One is gone, without a question. The Delete key does nothing. Duplicate copies one lamp and puts it exactly on the original.
@@ -382,6 +384,8 @@ Medium, size M, stage 10. From: setup-10, truss-20 (part).
 - **Fix:** Use all selected rows, ask with the number, add the key. Put a copy one grid step beside the original, along the truss if it hangs.
 
 ### 30. The DMX mode can only be changed lamp by lamp
+
+**Done in stage 10 (2026-12-26).**
 
 Medium, size M, stage 10. From: setup-11.
 
@@ -410,6 +414,8 @@ Medium, size S, stage 3. From: setup-8.
 - **Fix:** Also call `show_pages`.
 
 ### 33. Universes start as E1.31 and say READY, but the app sends ArtNet
+
+**Done in stage 10 (2026-12-26).**
 
 Medium, size S, stage 10. From: setup-20.
 
@@ -449,6 +455,8 @@ Medium, size M, stage 9. From: setup-12, truss-23.
 
 ### 37. There is no empty new project
 
+**Done in stage 10 (2026-12-26).**
+
 Medium, size S to M, stage 10. From: setup-19.
 
 - **Steps:** NEW PROJECT offers five finished rigs. An empty project exists only right after the start.
@@ -456,6 +464,8 @@ Medium, size S to M, stage 10. From: setup-19.
 - **Fix:** "Empty stage" as the first entry, with width and depth. Also as File > New.
 
 ### 38. The fixture search does not find "retro flat"
+
+**Done in stage 10 (2026-12-26).**
 
 Medium, size S to M, stage 10. From: setup-21.
 
@@ -896,7 +906,7 @@ Built on 2026-12-26: dots and legend (51), zoom (50), numbers (44), names (36), 
 
 ### Stage 10: Start of a project
 
-Part 1 built on 2026-12-26: several lamps in the table (29, 30) and the mode box of the fixture browser. Tests: `tests/unit/test_several_fixtures.py`, `tests/unit/test_repatch.py`, `tests/unit/test_fixture_browser.py`, the table `ACTIONS` of `tests/e2e/test_fixtures_undo.py`, `do_patch_several` in `tests/e2e/twin.py`. Open: 33, 37, 38. Settled on the way:
+Built on 2026-12-26: several lamps in the table and the mode box of the fixture browser (29, 30), then universes (33), the empty project (37) and the search (38). Tests: `tests/unit/test_several_fixtures.py`, `tests/unit/test_repatch.py`, `tests/unit/test_fixture_browser.py`, the table `ACTIONS` of `tests/e2e/test_fixtures_undo.py`, `do_patch_several` in `tests/e2e/twin.py`, `tests/unit/test_configuration_tab.py`, `tests/unit/test_fixture_names.py`, `tests/e2e/test_new_project.py`, `tests/desk/test_new_project_window.py`. Settled on the way:
 
 - Delete asks for a single lamp too: with the key it is easily hit by mistake. After it the row that took the place of the first one is selected.
 - A copy made on the Fixtures tab no longer goes to the front edge (stage 6). It stands one grid step to the right of its original, or to the left, behind, in front, or as many steps as it takes; a row goes together. On a truss it goes along the metal, on a tower down. When a truss is full, copies hang between the lamps, up to 25 cm apart, then they come off, and the status bar counts them as on the Stage tab. The Stage tab still asks for the distance.
@@ -907,6 +917,15 @@ Part 1 built on 2026-12-26: several lamps in the table (29, 30) and the mode box
 - The role is that of the primary group, so the step is named after the groups. Lamps in no group are counted.
 - The primary group in the inspector is for all selected rows as well: with "4 fixtures" above it, it could not mean the first one only. Name and address are off with several.
 - Still no steps: name and address in the inspector, the order of a group, the matrix grid, Untangle and Compact addresses.
+- A new universe is ArtNet and takes the node of the one before, as many-universes built it. Without one the address stays empty, also when a new fixture makes the universe (it was 255.255.255.255, which said READY). The app sends the same packets for both.
+- READY means that the app sends the universe where the user said: ArtNet with a whole address, or Broadcast ticked. A universe for QLC+ says EXPORT. The panel says where the app sends it meanwhile.
+- An old project may hold 192.168.1.100, which an older version made up. It cannot be told from a typed one, so it stays and says READY.
+- In a small window the destination is cut with "…". Before, the status was out of sight behind a scroll bar.
+- There is one dialog and one menu entry, New Project... with Ctrl+N, in place of "New from Template...". The size counts for the empty stage only, with the limits of the Stage tab.
+- The empty project has no file and is not unsaved until something is changed. It opens on the Universes tab, OUTPUT goes off, and the Live tab starts over with its queue, blackout and grandmaster.
+- The names of the fixtures are read from the top of the files (`utils/fixture_names.py`), kept until the library changes. After 0.1 s a thread does the rest, and the file names stand there until then. The stored names still come from the parse, with every space.
+- Measured with two QLC+ libraries at once (3439 files): the first opening 170 ms, later ones 70 ms, a typed letter 5 to 35 ms.
+- A GDTF file has no word for its type. One that pans or tilts is found as "moving head".
 
 - **Findings:** 29, 30, 33, 37, 38
 - **What:** Empty project, universes, fixture browser, several lamps in the table.

@@ -104,6 +104,8 @@ python scripts/install_desk_tools.py    # QLC+ 4 and 5, into ~/.cache
   screen (XTest): clicks, drags, right-click menus, turning and
   shortening a truss with a lamp on it, and deleting trusses, which once
   crashed inside Qt.
+- `test_new_project_window.py` starts a project from nothing, with mouse and
+  keys: empty stage, search, mode, copies, Delete, save, open.
 
 Everything runs in a sandbox (`sandbox.py`) with its own home folder and no
 network, so it cannot reach a rig or the settings of the user. Playback is

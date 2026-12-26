@@ -178,8 +178,8 @@ class Ui_MainWindow(object):
 
         # File menu
         self.menuFile = QtWidgets.QMenu(QtCore.QCoreApplication.translate("Shell", "File"), parent=MainWindow)
-        self.actionNewFromTemplate = QAction(QtCore.QCoreApplication.translate("Shell", "New from Template..."), MainWindow)
-        self.actionNewFromTemplate.setShortcut("Ctrl+N")
+        self.actionNewProject = QAction(QtCore.QCoreApplication.translate("Shell", "New Project..."), MainWindow)
+        self.actionNewProject.setShortcut("Ctrl+N")
         self.actionSaveConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Save Project"), MainWindow)
         self.actionSaveConfig.setShortcut("Ctrl+S")
         self.actionSaveConfigAs = QAction(QtCore.QCoreApplication.translate("Shell", "Save Project As..."), MainWindow)
@@ -202,7 +202,7 @@ class Ui_MainWindow(object):
         self.actionExit = QAction(QtCore.QCoreApplication.translate("Shell", "Exit"), MainWindow)
         self.actionExit.setShortcut("Ctrl+Q")
 
-        self.menuFile.addAction(self.actionNewFromTemplate)
+        self.menuFile.addAction(self.actionNewProject)
         self.menuFile.addSeparator()
         self.menuFile.addAction(self.actionSaveConfig)
         self.menuFile.addAction(self.actionSaveConfigAs)
