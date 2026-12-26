@@ -30,8 +30,9 @@ from utils.truss_shape import shape_of
 #: second line, the address or the height, and how wide a name may be.
 LEVELS = ((True, 130), (True, 80), (True, 54), (False, 54), (False, 36),
           (False, 20))
-#: The sizes of the first line, of the second one, and of a truss.
-FIRST, SECOND, TRUSS = 7, 6, 6
+#: The sizes of the first line, of the second one, and of a truss. In a
+#: smaller one a 6 in an address looks like a 0.
+FIRST, SECOND, TRUSS = 7, 7, 7
 LINE = 11       # px, from one line to the next
 GAP = 2         # px, between a text and what is beside it
 CELL = 96       # of the table of what is where, in pixels of the plan
