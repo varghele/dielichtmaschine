@@ -465,6 +465,20 @@ class Twin:
             view.set_truss_height(SimpleNamespace(layer="Truss"), height)
         return height
 
+    def do_layer_column(self):
+        """The same from the table of the Fixtures tab."""
+        goto_tab(self.window, TAB_FIXTURES)
+        tab, layers = self.window.fixtures_tab, self.config.stage_layers
+        if len(layers) < 2:
+            layers.append(StageLayer(
+                f"Floor {len(layers)}", self.choose.uniform(0, 3)))
+        rows = [row for row in range(tab.table.rowCount())
+                if self.choose.random() < 0.2]
+        tab._select_rows(rows)
+        name = self.choose.choice(["", *(layer.name for layer in layers)])
+        tab._assign_selected_to_layer(name)
+        return rows, name
+
     def do_stage_size(self):
         goto_tab(self.window, TAB_STAGE)
         tab = self.window.stage_tab
@@ -785,7 +799,8 @@ class AutoTwin(Twin):
     """Auto plays instead of the song."""
 
     #: Of the others, what has a meaning here.
-    SHARED = ("move_lamp", "turn_lamp", "layer", "stage_size", "patch", "mode",
+    SHARED = ("move_lamp", "turn_lamp", "layer", "layer_column", "stage_size",
+              "patch", "mode",
               "rename_lamp", "remove_lamp", "membership", "delete_group",
               "group_order", "matrix", "universe", "same_address", "live_touch",
               "live_level", "live_blackout", "live_release", "let_it_run",
