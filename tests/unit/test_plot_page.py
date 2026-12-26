@@ -538,6 +538,25 @@ class TestShapes:
         assert kinds <= set(plot.shapes.KINDS)
         assert set(plot_sheet.WORSE) == set(plot.shapes.KINDS)
 
+    def test_the_white_ground_hides_no_text(self, qapp, monkeypatch):
+        """Where two texts have to lie on each other both are still there."""
+        from tests.unit.test_plot_truth import Paper
+        grounds = []
+        fill = Paper.fillRect
+        monkeypatch.setattr(Paper, "fillRect", lambda self, box, colour:
+                            grounds.append(QRectF(box))
+                            or fill(self, box, colour), raising=False)
+        config = Configuration(fixtures=[
+            lamp(f"A long name {n}", n * 0.25 - 3, m * 0.25, 4.0)
+            for n in range(24) for m in range(5)])
+        plot = page(config).plot
+        places = [box for _caption, box in plot.captions]
+        assert any(plot.shapes.under(box, ("text",), but=caption.stack)
+                   for caption, box in plot.captions)
+        for n, box in enumerate(places):
+            if box in grounds:
+                assert not any(box.intersects(other) for other in places[:n])
+
     def test_the_same_page_twice(self, qapp, tmp_path):
         paths = [tmp_path / f"{n}.png" for n in range(2)]
         for path in paths:

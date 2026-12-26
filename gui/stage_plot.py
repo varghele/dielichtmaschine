@@ -723,7 +723,9 @@ class StagePlotRenderer:
             place, cost = best_place(self.shapes, places, self.area)
             if any(place is far for far in places[near:]):
                 self._draw_leader(painter, symbol, place)
-            if cost:        # else what is below goes through the letters
+            # Else what is below goes through the letters. But never hide a
+            # part of another text.
+            if cost and not self.shapes.under(place, ("text",)):
                 painter.fillRect(place, QColor(STAGE_PLOT["paper"]))
             caption.draw(painter, place)
             self.shapes.add("text", place, symbol.stack)
