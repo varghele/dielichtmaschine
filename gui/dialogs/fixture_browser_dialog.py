@@ -12,6 +12,9 @@ Upgrades for onboarding:
 - Search: word by word in maker, model and type, in the names of the files
   themselves (utils/fixture_names). They are read in a thread when that takes
   longer than a moment; until then the folder and file names stand there.
+- One row for each maker and model: of several files the app uses the first
+  one for every lamp (fixture_library.get_definition), so the modes of the
+  others would have no channels. They are not listed.
 - Quantity and mode: add N copies in one go, all in the chosen mode; the
   caller patches them at consecutive free addresses.
 - GDTF SHARE tab (Phase 4): when the caller passes a ``share_pane``
@@ -93,6 +96,7 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
         font.setPointSize(12)
         self.search_box.setFont(font)
         self.search_box.setMinimumHeight(36)
+        self.search_box.installEventFilter(self)
         library_layout.addWidget(self.search_box)
 
         split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
@@ -102,6 +106,7 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
         self.list_widget.setSpacing(2)
         self.nothing_found = QtWidgets.QLabel()
         self.nothing_found.setProperty("role", "hint-box")
+        self.nothing_found.setProperty("answer", "true")
         self.nothing_found.setWordWrap(True)
         # What was typed is no HTML.
         self.nothing_found.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -190,38 +195,50 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
 
     def _fill_list(self) -> None:
         rows = []
-        for entry in self._files:
+        used = {}       # {(maker, model) as stored: the file the app takes}
+        instead = {}    # {a file it does not take: the one it takes}
+        for entry in self._files:       # in the order of the lookup
             names = known_names(entry['path'])
-            maker, model, kind = names or (
+            if names is not None:
+                first = used.setdefault(names.stored, entry['path'])
+                if first != entry['path']:
+                    instead[entry['path']] = first
+                    continue
+            maker, model, kind = names[:3] if names else (
                 entry['manufacturer'], entry['model'], "")
             rows.append((maker, model, kind, entry))
         rows.sort(key=lambda row: (row[0].lower(), row[1].lower()))
 
         chosen = self.list_widget.currentItem()
         chosen = chosen.data(_PATH) if chosen is not None else None
+        other_file = chosen in instead
+        chosen = instead.get(chosen, chosen)
         self.list_widget.blockSignals(True)     # the same one stays chosen
         self.list_widget.clear()
         current = None
         for maker, model, kind, entry in rows:
-            label = f"{maker} · {model}"
-            source = entry.get('source')
+            source, tag = entry.get('source'), ""
             if source == 'bundled':
-                label += "   " + QCoreApplication.translate("FixtureBrowserDialog", "[bundled]")
+                tag = QCoreApplication.translate("FixtureBrowserDialog", "[bundled]")
             elif source in ('gdtf', 'user-gdtf'):
-                label += "   [GDTF]"
+                tag = "[GDTF]"
             elif source == 'user-qxf':
-                label += "   " + QCoreApplication.translate("FixtureBrowserDialog", "[user]")
-            item = QtWidgets.QListWidgetItem(label)
+                tag = QCoreApplication.translate("FixtureBrowserDialog", "[user]")
+            item = QtWidgets.QListWidgetItem(
+                f"{maker} · {model}" + (tag and "   " + tag))
             item.setData(_PATH, entry['path'])
-            item.setData(_SEARCHED, search_text(label, kind))
+            item.setData(_SEARCHED, search_text(maker, model, kind, tag))
             self.list_widget.addItem(item)
             if entry['path'] == chosen:
                 current = item
         if current is not None:
             self.list_widget.setCurrentItem(current)
         self.list_widget.blockSignals(False)
-        if chosen is not None and current is None:
-            self._update_details(None)
+        if other_file or chosen is not None and current is None:
+            mode = self.mode_combo.currentData()
+            self._update_details(current)
+            self.mode_combo.setCurrentIndex(
+                max(0, self.mode_combo.findData(mode)))
         self._filter()
         if current is not None:
             self.list_widget.scrollToItem(current)
@@ -241,18 +258,23 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
 
     def _filter(self):
         """Show the fixtures that have every typed word. One that is not
-        shown is not chosen either: OK would add it unseen."""
+        shown is not chosen either: OK would add it unseen. The only hit is
+        chosen, so its modes are there and Enter adds it."""
         words = search_words(self.search_box.text())
         found = 0
         for i in range(self.list_widget.count()):
             item = self.list_widget.item(i)
             hit = matches(words, item.data(_SEARCHED))
-            found += hit
+            if hit:
+                found += 1
+                last = item
             if item.isHidden() == hit:
                 item.setHidden(not hit)
         current = self.list_widget.currentItem()
         if current is not None and current.isHidden():
             self.list_widget.setCurrentItem(None)
+        if words and found == 1:
+            self.list_widget.setCurrentItem(last)
         nothing = bool(words) and not found
         if nothing:
             text = QCoreApplication.translate(
@@ -262,8 +284,41 @@ class FixtureBrowserDialog(QtWidgets.QDialog):
                 text += "\n" + QCoreApplication.translate(
                     "FixtureBrowserDialog",
                     "The fixture library is still being read.")
+            elif self.share_pane is not None:
+                text += "\n" + QCoreApplication.translate(
+                    "FixtureBrowserDialog",
+                    "Try fewer or other words, or look in GDTF SHARE.")
+            else:
+                text += "\n" + QCoreApplication.translate(
+                    "FixtureBrowserDialog", "Try fewer or other words.")
             self.nothing_found.setText(text)
         self.list_stack.setCurrentIndex(int(nothing))
+
+    def eventFilter(self, watched, event):
+        """Up and Down in the search field choose in the list, as the cursor
+        stays where the next word is typed."""
+        if watched is self.search_box \
+                and event.type() == QtCore.QEvent.Type.KeyPress \
+                and event.key() in (
+                    QtCore.Qt.Key.Key_Up, QtCore.Qt.Key.Key_Down,
+                    QtCore.Qt.Key.Key_PageUp, QtCore.Qt.Key.Key_PageDown):
+            QtWidgets.QApplication.sendEvent(self.list_widget, event)
+            return True
+        return super().eventFilter(watched, event)
+
+    def accept(self):
+        """OK while the library is still being read: only then it is known
+        which file the app uses. When that is another one without the chosen
+        mode, the dialog stays and shows its modes."""
+        if self.reading_names():
+            before = self.selection()
+            self._names_reader.join()
+            self._look_for_names()
+            after = self.selection()
+            if before is not None and (
+                    after is None or after[2] != before[2]):
+                return
+        super().accept()
 
     def _summary_for(self, path: str) -> Optional[Dict]:
         if path not in self._summary_cache:

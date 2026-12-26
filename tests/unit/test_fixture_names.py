@@ -45,7 +45,8 @@ def test_every_bundled_file_as_its_definition_says():
         definition = library.parse_fixture_file(path)
         assert known_names(path) == (
             " ".join(definition.manufacturer.split()),
-            " ".join(definition.model.split()), definition.qlc_type)
+            " ".join(definition.model.split()), definition.qlc_type,
+            definition.key)
 
 
 def test_the_stored_model_keeps_its_space():
@@ -61,8 +62,9 @@ def test_the_stored_model_keeps_its_space():
 
 def test_marks_and_umlauts(tmp_path):
     assert names_in(tmp_path, HEAD + "<Manufacturer>H&amp;K Bühne</Manufacturer>"
-                    "<Model>A &lt;1&gt;</Model><Type>Dimmer</Type>") \
-        == FixtureNames("H&K Bühne", "A <1>", "Dimmer")
+                    "<Model>A &lt;1&gt; </Model><Type>Dimmer</Type>") \
+        == FixtureNames("H&K Bühne", "A <1>", "Dimmer",
+                        ("H&K Bühne", "A <1> "))
 
 
 def test_a_file_written_in_an_unusual_way(tmp_path):
@@ -92,7 +94,8 @@ def test_gdtf(tmp_path, attribute, kind):
             f'<LogicalChannel Attribute="{attribute}"/>'
             '</FixtureType></GDTF>'))
     assert read_names([str(path)])
-    assert known_names(str(path)) == ("Robe", "Pointe", kind)
+    assert known_names(str(path)) == (
+        "Robe", "Pointe", kind, ("Robe", "Pointe "))
 
 
 def test_no_time_left_reads_nothing():
@@ -111,13 +114,29 @@ def test_read_again_after_the_files_changed(tmp_path):
 @pytest.mark.parametrize("typed, found", [
     ("retro flat", True), ("FLAT retro", True), ("retro-flat", True),
     ("par stairville", True), ("retro_flat rgbw", True), ("", True),
-    ("color changer", True), ("retro spot", False), ("retroflat", False)])
+    ("color changer", True), ("retro spot", False),
+    ("retroflat", True), ("flatpar", True), ("colorchanger", True),
+    ("par18x12w stairville", True),
+    # Over the end of a word, or from the maker into the model.
+    ("tpar", False), ("stairvilleretro", False), ("rgbwcolor", False)])
 def test_words(typed, found):
     text = search_text("Stairville", "Retro Flat Par 18x12W RGBW",
                        "Color Changer")
     assert matches(search_words(typed), text) is found
 
 
+@pytest.mark.parametrize("typed, names", [
+    ("movinghead", ("Robe", "Robin 600", "Moving Head")),
+    ("movinghead", ("Eurolite", "TMH-7 Moving-Head", "")),
+    ("macaura", ("Martin", "MAC Aura", "Moving Head")),
+    ("claypaky", ("Clay Paky", "Mythos", "")),
+    ("par64", ("Generic", "PAR 64", "Dimmer")),
+    ("7x10w", ("Varytec", "LED Pad 7 7x10W", ""))])
+def test_written_as_one_word(typed, names):
+    assert matches(search_words(typed), search_text(*names))
+
+
 @pytest.mark.parametrize("typed", ["led-bar", "led bar", "ledbar", "LED_BAR"])
-def test_hyphens_in_the_name(typed):
-    assert matches(search_words(typed), search_text("Varghele", "LED-BAR"))
+@pytest.mark.parametrize("name", ["LED-BAR", "LED Bar", "Pixel LED_Bar 4"])
+def test_hyphens_in_the_name(typed, name):
+    assert matches(search_words(typed), search_text("Varghele", name))

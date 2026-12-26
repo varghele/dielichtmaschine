@@ -715,6 +715,9 @@ QLabel[role="hint-box"] {
     background: transparent;
 }
 
+/* One that answers what the user did has to be read. */
+QLabel[role="hint-box"][answer="true"] { color: $text_secondary$; }
+
 /* Stat tiles: bordered readout cells (X/Y/Z, BPM/BARS/DURATION...). */
 QWidget[role="stat-tile"] {
     background-color: $raised$;

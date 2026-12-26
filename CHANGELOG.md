@@ -72,9 +72,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   stand below it. Nothing of the project before stays, and the first save asks
   for a name.
 - **The fixture browser finds what you type:** words in any order, with or
-  without hyphens, in maker, model and type ("retro flat", "moving head", "par
-  stairville"). It shows the real names in place of file names, and says when
-  there is no hit. A fixture hidden by the search is no longer added by OK.
+  without hyphens and blanks, in maker, model and type ("retro flat",
+  "movinghead", "par stairville"). It shows the real names in place of file
+  names, and says when there is no hit. Up, Down and Enter work from the search
+  field. A fixture hidden by the search is no longer added by OK, and of several
+  files for one fixture only the one the app uses is listed: a mode of another
+  one gave a fixture without channels.
 - **Align and spread fixtures.** Right-click selected fixtures: Align in a
   row, Align in a column, Spread evenly, Spread along Truss 1. The last one
   hangs them on the truss, with half a gap at both ends, keeps off lamps that

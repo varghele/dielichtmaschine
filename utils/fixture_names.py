@@ -19,7 +19,7 @@ import logging
 import re
 import time
 import zipfile
-from typing import Dict, Iterable, List, NamedTuple, Optional
+from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from utils import fixture_library
 
@@ -30,6 +30,8 @@ class FixtureNames(NamedTuple):
     manufacturer: str
     model: str
     type: str       # the <Type> of a .qxf, "Moving Head"
+    #: Maker and model with every space, as a project stores them.
+    stored: Tuple[str, str]
 
 
 _HEAD_BYTES = 4096      # maker, model and type come before the channels
@@ -98,7 +100,8 @@ def _read(path: str) -> Optional[FixtureNames]:
 
 def _tidy(maker, model, kind) -> Optional[FixtureNames]:
     names = FixtureNames(*(" ".join((text or "").split())
-                           for text in (maker, model, kind)))
+                           for text in (maker, model, kind)),
+                         (maker or "", model or ""))
     return names if names.manufacturer or names.model else None
 
 
@@ -107,17 +110,29 @@ def _tidy(maker, model, kind) -> Optional[FixtureNames]:
 _JOINTS = re.compile(r"[-_\u2010-\u2015]+")
 
 
-def search_text(*parts: str) -> str:
-    """What a fixture is searched in: "led-bar" is found as "led bar" and
-    as "ledbar"."""
-    text = " ".join(part for part in parts if part).casefold()
-    return _JOINTS.sub(" ", text) + "\n" + _JOINTS.sub("", text)
+class SearchText(NamedTuple):
+    """What a fixture is searched in."""
+    text: str       # "varghele led bar"
+    joined: str     # a line for each word: it and all after it, "ledbar"
+
+
+def search_text(*parts: str) -> SearchText:
+    """"LED-Bar" is found as "led bar" and as "ledbar". Words are joined
+    within a part only, and a joined word has to begin where one begins:
+    otherwise "arc" would be found in "Par Colour"."""
+    parts = [_JOINTS.sub(" ", part.casefold()).split()
+             for part in parts if part]
+    return SearchText(
+        " ".join(" ".join(words) for words in parts),
+        "".join("\n" + "".join(words[n:]) for words in parts
+                for n in range(len(words) - 1)))
 
 
 def search_words(typed: str) -> List[str]:
     return _JOINTS.sub(" ", typed.casefold()).split()
 
 
-def matches(words: List[str], text: str) -> bool:
+def matches(words: List[str], searched: SearchText) -> bool:
     """Every word is somewhere in it, in any order."""
-    return all(word in text for word in words)
+    return all(word in searched.text or "\n" + word in searched.joined
+               for word in words)

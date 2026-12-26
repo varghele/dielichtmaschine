@@ -127,9 +127,47 @@ class TestBrowserDialog:
         dialog.list_widget.setCurrentRow(0)
         dialog.search_box.setText("stairville")
         assert dialog.selection()[0] == PAR_QXF
-        dialog.search_box.setText("hero")
+        dialog.search_box.setText("spot flat")
         assert dialog.selection() is None
         assert not dialog._ok_button.isEnabled()
+
+    def test_the_only_hit_is_chosen(self, dialog):
+        """Enter adds it, with its modes in sight."""
+        dialog.search_box.setText("hero")
+        assert dialog.selection()[0] == SPOT_QXF
+        assert dialog.mode_combo.count() and dialog._ok_button.isEnabled()
+
+    def test_with_the_keys_only(self, dialog):
+        """Down and Enter from the search field did nothing."""
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtTest import QTest
+        dialog.show()
+        dialog.activateWindow()
+        assert QTest.qWaitForWindowActive(dialog)
+        assert dialog.focusWidget() is dialog.search_box
+        QTest.keyClicks(dialog.search_box, "e")
+        assert len(shown(dialog)) == 2 and dialog.selection() is None
+        paths = []
+        for key in (Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Up):
+            QTest.keyClick(dialog.search_box, key)
+            paths.append(dialog.selection()[0])
+        assert paths == [PAR_QXF, SPOT_QXF, PAR_QXF]
+        assert dialog.focusWidget() is dialog.search_box
+        QTest.keyClick(dialog.search_box, Qt.Key.Key_Return)
+        assert dialog.result() == dialog.DialogCode.Accepted
+
+    def test_the_answer_can_be_read(self, dialog, qapp):
+        """It had the colour of what is switched off."""
+        from gui.theme_manager import ThemeManager
+        from gui.theme_tokens import THEMES
+        for theme in ("dark", "light"):
+            ThemeManager().apply(qapp, theme)
+            dialog.search_box.setText("fog machine")
+            dialog.nothing_found.ensurePolished()
+            assert dialog.nothing_found.palette().windowText().color().name() \
+                == THEMES[theme]["text_secondary"].lower()
+            assert "Try fewer" in dialog.nothing_found.text()
+        ThemeManager().apply(qapp, "dark")
 
     def test_a_slow_library_does_not_hold_the_dialog(self, qapp,
                                                      monkeypatch):
@@ -161,6 +199,67 @@ class TestBrowserDialog:
             assert shown(dialog) == ["Varytec · Hero Spot 60"]
             assert dialog.selection() == chosen
             assert chosen[0] == SPOT_QXF
+        finally:
+            go_on.set()
+            dialog.deleteLater()
+
+    @pytest.fixture
+    def two_files(self, tmp_path):
+        """The same maker and model twice, with other modes, and one whose
+        model has a space at the end. The app uses the first of the two."""
+        files = []
+        for name, model, modes in (("own", "Q-Spot", ["9CH"]),
+                                   ("qlc", "Q-Spot", ["Basic", "9CH"]),
+                                   ("space", "Q-Spot ", ["Other"])):
+            path = tmp_path / f"{name}.qxf"
+            path.write_text(
+                '<FixtureDefinition xmlns="http://www.qlcplus.org/'
+                'FixtureDefinition"><Manufacturer>Cameo</Manufacturer>'
+                f'<Model>{model}</Model><Type>Moving Head</Type>'
+                '<Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>'
+                + "".join(f'<Mode Name="{mode}"><Channel Number="0">Dimmer'
+                          '</Channel></Mode>' for mode in modes)
+                + '</FixtureDefinition>')
+            files.append({"manufacturer": name, "model": name,
+                          "path": str(path), "source": "library"})
+        return files
+
+    def test_only_the_file_that_the_app_uses(self, qapp, two_files):
+        """A mode of the other one gave a lamp without channels."""
+        from gui.dialogs.fixture_browser_dialog import FixtureBrowserDialog
+        dialog = FixtureBrowserDialog(two_files)
+        try:
+            wait_for_the_names(dialog)
+            items = [dialog.list_widget.item(n)
+                     for n in range(dialog.list_widget.count())]
+            assert [item.data(256) for item in items] == [
+                two_files[0]["path"], two_files[2]["path"]]
+        finally:
+            dialog.deleteLater()
+
+    @pytest.mark.parametrize("mode, closes", [("Basic", False), ("9CH", True)])
+    def test_ok_before_the_library_is_read(self, qapp, two_files,
+                                           monkeypatch, mode, closes):
+        """The names of the files stand there, also of one that the app does
+        not use. OK takes the other one, if it has the mode."""
+        import threading
+        from gui.dialogs import fixture_browser_dialog as browser
+        from utils import fixture_names
+        monkeypatch.setattr(browser, "NAMES_WAIT_S", 0)
+        read, go_on = fixture_names._read, threading.Event()
+        monkeypatch.setattr(fixture_names, "_read",
+                            lambda path: go_on.wait(60) and read(path))
+        dialog = browser.FixtureBrowserDialog(two_files)
+        try:
+            assert dialog.reading_names()
+            dialog.list_widget.setCurrentRow(1)
+            assert dialog.selection()[0] == two_files[1]["path"]
+            combo = dialog.mode_combo
+            combo.setCurrentIndex(combo.findData(mode))
+            go_on.set()
+            dialog.accept()
+            assert dialog.selection() == (two_files[0]["path"], 1, "9CH")
+            assert (dialog.result() == dialog.DialogCode.Accepted) == closes
         finally:
             go_on.set()
             dialog.deleteLater()

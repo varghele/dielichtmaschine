@@ -929,7 +929,10 @@ Built on 2026-12-26: several lamps in the table and the mode box of the fixture 
 - There is one dialog and one menu entry, New Project... with Ctrl+N, in place of "New from Template...". The size counts for the empty stage only, with the limits of the Stage tab.
 - The empty project has no file and is not unsaved until something is changed. It opens on the Universes tab, OUTPUT goes off, and the Live tab starts over with its queue, blackout and grandmaster.
 - The names of the fixtures are read from the top of the files (`utils/fixture_names.py`), kept until the library changes. After 0.1 s a thread does the rest, and the file names stand there until then. The stored names still come from the parse, with every space.
-- Measured with two QLC+ libraries at once (3439 files): the first opening 170 ms, later ones 70 ms, a typed letter 5 to 35 ms.
+- Of several files with the same maker and model the browser shows only the one that `get_definition` takes. The modes of the others gave lamps without channels.
+- Joined words are found too ("movinghead", "par64"), but only from the beginning of a word and not from the maker into the model: otherwise short words hit across the ends of words.
+- Up and Down work from the search field, and the only hit is selected. The first of several is not: Enter would add a lamp nobody chose.
+- Measured with two QLC+ libraries at once (3439 files, 1791 fixtures): the first opening 170 ms, later ones 70 ms, a typed letter 5 to 35 ms.
 - A GDTF file has no word for its type. One that pans or tilts is found as "moving head".
 
 - **Findings:** 29, 30, 33, 37, 38
