@@ -2896,9 +2896,11 @@ class StageTab(BaseTab):
             bind_style(self.selection_group_label, lambda t: (
                 f"color: {data_color or t['text_secondary']};"))
         elif of_elements and len(elements) == 1 and elements[0].element.label:
-            # What it is, beside its name.
-            self.selection_group_label.setText(
-                CATALOG[elements[0].element.kind].label)
+            # What it is, beside its name. A kind from a newer version is
+            # in no catalog.
+            kind = elements[0].element.kind
+            spec = CATALOG.get(kind)
+            self.selection_group_label.setText(spec.label if spec else kind)
             unbind_style(self.selection_group_label)
         else:
             self.selection_group_label.setText("")

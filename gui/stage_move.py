@@ -240,8 +240,8 @@ def dockings_for(view, places: dict, but=()) -> dict:
     """{lamp: docking} for lamps that get new places ({item: place in the
     scene}), without the trusses ``but``. They hang or come off as after a
     drag to there, all of them as soon as one of them moves: a row does not
-    end up half on a truss and half on the floor below it. A lamp that neither moves nor changes its
-    truss is left out."""
+    end up half on a truss and half on the floor below it. A lamp that
+    neither moves nor changes its truss is left out."""
     moving = {lamp for lamp, place in places.items()
               if (place - lamp.pos()).manhattanLength() > 1e-6}
     if not moving:

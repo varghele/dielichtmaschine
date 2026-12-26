@@ -2234,10 +2234,11 @@ class StageView(QtWidgets.QGraphicsView):
         """
         # Delete removes the marks and elements selected on the plan.
         # Marks used to be deletable only from the MARKS list, and only
-        # while that list held keyboard focus - so selecting a mark on the plan (where
-        # you placed it, and where you are looking) and pressing Delete
-        # did nothing at all (reported 2026-08-09). Fixtures are
-        # deliberately NOT deleted here: that is done on the Fixtures tab.
+        # while that list held keyboard focus - so selecting a mark on the
+        # plan (where you placed it, and where you are looking) and
+        # pressing Delete did nothing at all (reported 2026-08-09).
+        # Fixtures are deliberately NOT deleted here: that is done on the
+        # Fixtures tab.
         if event.key() in (QtCore.Qt.Key.Key_Delete,
                            QtCore.Qt.Key.Key_Backspace):
             names = [name for name, item in self.spots.items()

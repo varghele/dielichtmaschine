@@ -119,6 +119,16 @@ class TestThePage:
         hand.click(-3.0, -2.0)
         assert on_the_right(hand) == (True, False)
 
+    def test_of_a_kind_from_a_newer_version(self, hand):
+        stand = StageElement("hologram", x=0.0, y=-1.0, width=1.0, depth=1.0,
+                             label="Ghost", element_id="h")
+        hand.config.stage_elements.append(stand)
+        hand.view.update_from_config()
+        hand.click(0.0, -1.0)
+        assert on_the_right(hand) == (False, True)
+        assert hand.page.name_field.text() == "Ghost"
+        assert hand.tab.selection_group_label.text() == "HOLOGRAM"
+
     def test_of_a_riser(self, hand):
         hand.click(2.0, -0.5)
         page = hand.page

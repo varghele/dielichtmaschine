@@ -9,8 +9,9 @@ Two formats, mirroring utils/show_io.py's CSV/YAML split:
 - **CSV** (.csv): one row per fixture, spec-sheet friendly. Columns:
   ``name, manufacturer, model, type, mode, channels, universe, address,
   group, groups, layer, x, y, z, mounting, yaw, pitch, roll, number``. Z
-  and orientation are the *effective* values (group defaults resolved), so the sheet reads as the
-  physical truth; on import they become explicit per-fixture values.
+  and orientation are the *effective* values (group defaults resolved), so
+  the sheet reads as the physical truth; on import they become explicit
+  per-fixture values.
   ``number`` is empty for a fixture without one, and may be missing.
   Only ``manufacturer, model, universe, address`` are required — a
   hand-written venue sheet with just those columns imports fine. Fixtures
