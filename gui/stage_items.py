@@ -198,6 +198,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
         self.z_uses_group_default = True  # Whether to use group's default_z_height
         self.layer = ""  # Stage layer assignment ("" = none)
         self.docked_to = ""  # element_id of the truss this hangs on
+        self.number = None  # on the label of the real lamp, None = none
         # Active-layer editing: fixtures NOT on the active layer ghost to
         # a faint, locked reference (see StageView.set_active_layer).
         self.ghosted = False
@@ -909,6 +910,10 @@ class StageElementItem(_Draggable, QGraphicsItem):
             action = layer_menu.addAction(layer.name)
             strike_hidden(action, layer)
             layer_actions[action] = layer.name
+        number_action = None
+        if view.lamps_on(self.element):
+            number_action = menu.addAction(QCoreApplication.translate(
+                "StageItems", "Number fixtures"))
         menu.addSeparator()
         remove = menu.addAction(QCoreApplication.translate("StageItems", "Delete element"))
 
@@ -919,6 +924,9 @@ class StageElementItem(_Draggable, QGraphicsItem):
             view.turn_stage_element(self, 45)
         elif spread_action is not None and chosen is spread_action:
             view.spread_on(self)
+        elif number_action is not None and chosen is number_action:
+            view.number_fixtures([lamp.fixture for lamp in
+                                  view.lamps_on(self.element)])
         elif chosen is size_action:
             if not self._edit_size():
                 event.accept()

@@ -15,7 +15,9 @@ from PyQt6.QtCore import QCoreApplication, QPointF
 
 from config.models import Fixture, primary_group
 from gui.stage_items import FixtureItem, StageElementItem
+from gui.fixture_numbering import double_note
 from gui.stage_undo import name_of
+from utils.fixture_numbers import all_numbered, free_numbers, order_on
 from utils.stage_element_catalog import height_on, is_tower, is_truss
 from utils.truss_shape import shape_of
 
@@ -174,6 +176,48 @@ def dockings_at(view, places: dict, pass_trusses=False, but=(),
     return dockings
 
 
+def numbered(view, dockings: dict) -> dict:
+    """``dockings``, and with them the number of each lamp that is hung to
+    lamps with numbers, or is the first there: the next free one, a row from
+    left to right. A lamp that has a number keeps it."""
+    hung = {}
+    for lamp, docking in dockings.items():
+        truss = docking.changes.get("docked_to")
+        if truss and truss != lamp.docked_to and lamp.number is None:
+            hung.setdefault(truss, []).append(lamp)
+    for truss, lamps in hung.items():
+        new = set(lamps)
+        there = [lamp.number for lamp in view.fixtures.values()
+                 if lamp not in new and (
+                     dockings[lamp].changes.get("docked_to", lamp.docked_to)
+                     if lamp in dockings else lamp.docked_to) == truss]
+        if not all_numbered(there):
+            continue
+
+        def order(lamp):
+            docking = dockings[lamp]
+            return order_on(docking.hangs_on, *view.pixels_to_meters(
+                docking.place.x(), docking.place.y()),
+                docking.changes["z_height"])
+        lamps.sort(key=order)
+        for lamp, number in zip(lamps, free_numbers(there)):
+            dockings[lamp] = dockings[lamp]._replace(
+                changes={**dockings[lamp].changes, "number": number})
+    return dockings
+
+
+def take_all(view, dockings: dict) -> str:
+    """The items of lamps become what their dockings say. Returns what to
+    tell the user, "" for nothing: two equal numbers on one truss."""
+    hung = [lamp for lamp, docking in dockings.items()
+            if docking.changes.get("docked_to", "")
+            not in ("", lamp.docked_to) and lamp.number is not None]
+    for lamp, docking in dockings.items():
+        take(lamp, docking)
+    view.save_positions_to_config()
+    return double_note(view.config, [lamp.fixture for lamp in hung])
+
+
 def take(lamp, docking) -> None:
     """The item of a lamp becomes what ``docking`` says."""
     lamp.setPos(docking.place)
@@ -201,17 +245,14 @@ def dockings_for(view, places: dict) -> dict:
 def put(view, places: dict) -> None:
     """Give lamps new places, see ``dockings_for``. Says what hangs
     anew."""
-    dockings = dockings_for(view, places)
+    dockings = numbered(view, dockings_for(view, places))
     text = note({lamp: docking for lamp, docking in dockings.items()
                  if docking.changes.get("docked_to", "")
                  not in ("", lamp.docked_to)})
-    for lamp, docking in dockings.items():
-        take(lamp, docking)
     if dockings:
-        view.save_positions_to_config()
+        twice = take_all(view, dockings)
         view.apply_layer_visibility()
-    if text:
-        view.notice.emit(text)
+        view.say(text, twice)
 
 
 def note(dockings: dict) -> str:
@@ -268,9 +309,9 @@ class Move:
         self.moved = self.moved or not way.isNull()
         if not self.moved:
             return
-        self.dockings = dockings_at(
+        self.dockings = numbered(self.view, dockings_at(
             self.view, {lamp: self.starts[lamp] + way for lamp in self.lamps},
-            pass_trusses, self.trusses)
+            pass_trusses, self.trusses))
         for item, start in self.starts.items():
             docking = self.dockings.get(item)
             item.setPos(docking.place if docking else start + way)
@@ -285,11 +326,10 @@ class Move:
         self._forget()
         if not self.moved:
             return
-        for lamp, docking in self.dockings.items():
-            take(lamp, docking)
-        self.view.save_positions_to_config()
+        twice = take_all(self.view, self.dockings)
         if self.dockings:
             self.view.apply_layer_visibility()
+        self.view.say(twice)
 
     def cancel(self) -> None:
         """All of them back to where they were."""

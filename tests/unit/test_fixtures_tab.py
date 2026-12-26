@@ -113,7 +113,9 @@ def test_table_is_read_only_display(qapp, sample_configuration):
         for col in range(tab.table.columnCount()):
             item = tab.table.item(0, col)
             assert item is not None, f"column {col} must be a plain item"
-            assert not (item.flags() & Qt.ItemFlag.ItemIsEditable)
+            # A double-click on # edits the number, nothing else.
+            assert bool(item.flags() & Qt.ItemFlag.ItemIsEditable) \
+                == (col == COL_NUM)
             # No cell widgets anywhere - display items only.
             assert tab.table.cellWidget(0, col) is None
     finally:
@@ -125,7 +127,7 @@ def test_table_cell_texts(qapp, sample_configuration):
     try:
         texts = {col: tab.table.item(0, col).text()
                  for col in range(tab.table.columnCount())}
-        assert texts[COL_NUM] == "01"
+        assert texts[COL_NUM] == ""            # no number
         assert texts[COL_FIXTURE] == "Test Fixture 1"
         assert texts[COL_TYPE] == "MOVING HEAD"     # sample type "MH"
         assert texts[COL_MODE] == "10 CH"
@@ -701,7 +703,7 @@ def test_empty_click_menu_offers_add_and_table_wide_actions(
         menu = tab._build_table_context_menu(has_row=False)
         labels = [a.text() for a in menu.actions() if a.text()]
         assert labels == ["Add fixture...", "Untangle addresses",
-                          "Compact addresses"]
+                          "Compact addresses", "Number all fixtures"]
     finally:
         tab.deleteLater()
 

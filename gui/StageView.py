@@ -8,7 +8,9 @@ from gui import stage_arrange
 from gui.group_palette import NO_GROUP_COLOR
 from gui.hidden_layers import strike_hidden
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
-from gui.stage_move import Move, docking_at, on_truss, place_on, take
+from gui.fixture_numbering import double_note, number_lamps
+from gui.stage_move import (
+    Move, docking_at, numbered, on_truss, place_on, take_all)
 from gui.stage_undo import MarkName, RigUndo, name_of
 from gui.theme_style import hold_theme
 from gui.theme_tokens import PAINTED
@@ -407,6 +409,7 @@ class StageView(QtWidgets.QGraphicsView):
                 fixture_item.available_modes = fixture.available_modes
                 fixture_item.layer = fixture.layer
                 fixture_item.docked_to = getattr(fixture, 'docked_to', "")
+                fixture_item.number = fixture.number
 
                 fixture_item.fixture = fixture
 
@@ -464,7 +467,8 @@ class StageView(QtWidgets.QGraphicsView):
                     orientation_uses_group_default=fixture_item.orientation_uses_group_default,
                     z_uses_group_default=fixture_item.z_uses_group_default,
                     layer=fixture_item.layer,
-                    docked_to=getattr(fixture_item, 'docked_to', ""))
+                    docked_to=getattr(fixture_item, 'docked_to', ""),
+                    number=fixture_item.number)
 
         # Save spot positions
         for spot_name, spot_item in self.spots.items():
@@ -967,10 +971,30 @@ class StageView(QtWidgets.QGraphicsView):
     def handle_fixture_drop(self, fixture_item, pass_trusses=False):
         """Dock or undock a lamp where it is (gui/stage_move.py has the
         rules)."""
-        take(fixture_item, docking_at(
-            self, fixture_item, fixture_item.pos(), pass_trusses))
-        self.save_positions_to_config()
+        twice = take_all(self, numbered(self, {fixture_item: docking_at(
+            self, fixture_item, fixture_item.pos(), pass_trusses)}))
         self.apply_layer_visibility()
+        self.say(twice)
+
+    # ── Numbers ───────────────────────────────────────────────────────
+
+    def number_fixtures(self, lamps) -> None:
+        """The user has fixtures numbered, see gui/fixture_numbering.py."""
+        said = number_lamps(self, self.config, self.rig_undo, lamps)
+        for item in self.fixtures.values():
+            item.number = item.fixture.number
+        self.save_positions_to_config()
+        self.viewport().update()
+        self.say(said)
+
+    def set_number(self, item, number) -> None:
+        """The user gives a fixture a number, None for none."""
+        with self.rig_undo.step("set number", [item.fixture],
+                                run=("number", id(item.fixture))):
+            item.number = number
+            self.save_positions_to_config()
+        self.viewport().update()
+        self.say(double_note(self.config, [item.fixture]))
 
     # ── Moving ────────────────────────────────────────────────────────
 
@@ -1783,6 +1807,12 @@ class StageView(QtWidgets.QGraphicsView):
             self._show_key(duplicate_action, self.DUPLICATE)
             menu.addSeparator()
 
+        number_action = None
+        if not selected_fixtures and self.config and self.config.fixtures:
+            number_action = menu.addAction(QCoreApplication.translate(
+                "StageView", "Number all fixtures"))
+            menu.addSeparator()
+
         # Select All action
         select_all_action = menu.addAction(QCoreApplication.translate(
             "StageView", "Select All Fixtures"))
@@ -1811,6 +1841,8 @@ class StageView(QtWidgets.QGraphicsView):
             arranging[action]()
         elif action == duplicate_action:
             self.duplicate_selected()
+        elif action == number_action:
+            self.number_fixtures(self.config.fixtures)
         elif action == select_all_action:
             self.select_all_fixtures()
         elif action == deselect_action:

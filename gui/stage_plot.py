@@ -684,7 +684,8 @@ class StagePlotRenderer:
             painter.setPen(QPen(black, 0.25 * mm))
             painter.drawLine(symbol.tick)
 
-            line1 = fixture.name
+            # The number that is on the lamp itself, if it has one.
+            line1 = str(fixture.number or fixture.name)
             line2 = f"U{fixture.universe}.{fixture.address}"
             if fixture.layer and fixture.layer in layer_marker:
                 line2 += f"  {layer_marker[fixture.layer]}"

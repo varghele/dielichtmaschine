@@ -415,7 +415,8 @@ class TestRightClick:
             self, plan, menus, asked):
         plan.click(-3.0, -2.0)
         right_click(plan, 4.0, 2.0)
-        assert menus == [["Select All Fixtures", "Deselect All"]]
+        assert menus == [["Number all fixtures", "Select All Fixtures",
+                          "Deselect All"]]
         assert plan.selected() == ["PAR 1"] and asked == []
         menus.pick = "Select All Fixtures"
         right_click(plan, 4.0, 2.0)
@@ -433,7 +434,8 @@ class TestRightClick:
         plan.view.set_active_layer("Ground")
         plan.click(-3.0, -2.0)
         right_click(plan, 0.0, -2.0)
-        assert menus == [["Select All Fixtures", "Deselect All"]]
+        assert menus == [["Number all fixtures", "Select All Fixtures",
+                          "Deselect All"]]
         assert plan.selected() == ["PAR 1"]
 
     def test_a_lamp_in_the_place_of_a_locked_one(self, plan, menus, asked):

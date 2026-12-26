@@ -9,13 +9,15 @@ from utils.dmx_conflicts import fixture_channel_count
 
 def add_copy(config, original: Fixture) -> Fixture:
     """Append a copy of a fixture to the project, at the next free address
-    of its universe or of a later one. ``settle`` after the last one."""
+    of its universe or of a later one. Without a number: it depends on where
+    the copy will be (``number_copies`` of utils/fixture_numbers.py).
+    ``settle`` after the last one."""
     universe, address = _free_address(
         config, original.universe, fixture_channel_count(original))
     # A full copy, so no property can be forgotten.
     new = copy.deepcopy(original)
     new.name = _copy_name(config, original.name)
-    new.universe, new.address = universe, address
+    new.universe, new.address, new.number = universe, address, None
     config.fixtures.append(new)
     return new
 

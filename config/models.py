@@ -92,6 +92,11 @@ class Fixture:
     # hung at another height.
     docked_to: str = ""
 
+    # The number on the label of the real lamp, counted from 1 on each
+    # truss; None = none. Only given by the user or when a lamp is hung
+    # (utils/fixture_numbers.py), never by opening a project.
+    number: Optional[int] = None
+
     # Definition provenance (GDTF plan Phase 2). "qxf" or "gdtf"; absent
     # in pre-GDTF configs, so the default keeps them loading unchanged.
     # The GDTF FixtureTypeID GUID enables exact re-resolution and GDTF
@@ -144,6 +149,15 @@ class Fixture:
         if self.z_uses_group_default and group is not None:
             return group.default_z_height
         return self.z
+
+
+def _saved_fixture(fixture) -> dict:
+    """A fixture as the project file has it. The number only when there is
+    one: projects without numbers stay as they were."""
+    data = asdict(fixture)
+    if data['number'] is None:
+        del data['number']
+    return data
 
 
 # The InitVar's class-level default (None) is only needed while
@@ -2298,7 +2312,7 @@ class Configuration:
             SCHEMA_VERSION_KEY: CURRENT_SCHEMA_VERSION,
             # `groups` is the only membership key written; the legacy
             # `group` key is load-only since multi-group stage 5.
-            'fixtures': [asdict(f) for f in self.fixtures],
+            'fixtures': [_saved_fixture(f) for f in self.fixtures],
             'groups': {
                 name: {
                     'name': group.name,
@@ -2317,7 +2331,7 @@ class Configuration:
                     # Only when set: other files stay as they were.
                     **({'matrix': group.matrix.to_dict()}
                        if group.matrix is not None else {}),
-                    'fixtures': [asdict(f) for f in group.fixtures]
+                    'fixtures': [_saved_fixture(f) for f in group.fixtures]
                 }
                 for name, group in self.groups.items()
             },

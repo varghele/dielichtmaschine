@@ -59,10 +59,12 @@ from gui import stage_arrange
 from gui.StageView import StageView
 from gui.stage_items import GHOST_OPACITY, FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
+from gui.fixture_numbering import double_note
 from gui.widgets.decimal_spin_box import DecimalSpinBox
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from gui.widgets.layer_picker import LayerPicker
 from gui.widgets.metre_spin_box import MetreSpinBox
+from gui.widgets.number_field import NumberField
 from gui.widgets.place_field import PlaceField
 from gui.widgets.plan_legend import PlanLegend
 
@@ -1251,9 +1253,21 @@ class StageTab(BaseTab):
             "Enter applies it to all selected fixtures."))
         tile_z, self.stat_z = self._stat_tile(QCoreApplication.translate(
             "StageTab", "Z / m"))
-        for tile in (tile_x, tile_y, tile_z):
+        tile_number, self.stat_number = self._stat_tile(
+            QCoreApplication.translate("StageTab", "Number"), NumberField())
+        self.stat_number.setToolTip(QCoreApplication.translate(
+            "StageTab", "The number on the label of the fixture. It stays "
+            "when the fixture is moved. Empty: none."))
+        for tile in (tile_x, tile_y, tile_z, tile_number):
             stats_row.addWidget(tile, 1)
         inspector_layout.addLayout(stats_row)
+
+        # Two equal numbers on one truss.
+        self.number_hint = QtWidgets.QLabel("")
+        self.number_hint.setProperty("role", "hint-info")
+        self.number_hint.setWordWrap(True)
+        self.number_hint.setVisible(False)
+        inspector_layout.addWidget(self.number_hint)
 
         layer_combo_row = QtWidgets.QHBoxLayout()
         layer_combo_row.setSpacing(8)
@@ -1428,6 +1442,7 @@ class StageTab(BaseTab):
         for axis, field in (("x", self.stat_x), ("y", self.stat_y)):
             field.valueChanged.connect(
                 lambda metres, axis=axis: self._set_place(axis, metres))
+        self.stat_number.valueChanged.connect(self._set_number)
 
         # L cycles the active layer (all -> the lowest -> ... -> all), scoped
         # to the Stage tab like the F fit-view shortcut.
@@ -1724,8 +1739,8 @@ class StageTab(BaseTab):
         self._refresh_embedded_visualizer()
 
     def take_typed_places(self) -> None:
-        """An X or Y that was typed without Enter counts now."""
-        for field in (self.stat_x, self.stat_y):
+        """An X, a Y or a number that was typed without Enter counts now."""
+        for field in (self.stat_x, self.stat_y, self.stat_number):
             field.interpretText()
 
     def save_to_config(self):
@@ -2777,7 +2792,7 @@ class StageTab(BaseTab):
         ]
         self._inline_orientation_fixtures = selected
         self.orientation_panel.set_fixtures(selected)
-        for field in (self.stat_x, self.stat_y):
+        for field in (self.stat_x, self.stat_y, self.stat_number):
             field.drop_typing()
         self._update_selection_inspector(selected)
 
@@ -2787,6 +2802,23 @@ class StageTab(BaseTab):
         if selected:
             stage_arrange.set_place(self.stage_view, selected, axis, metres)
         QTimer.singleShot(0, self._refresh_panel)   # a truss may have it
+
+    def _set_number(self, _value: int) -> None:
+        """A number typed or stepped for the selected fixture."""
+        selected = self._selected_fixture_items()
+        if len(selected) == 1:
+            self.stage_view.set_number(selected[0], self.stat_number.number())
+            self._show_numbers(selected)
+
+    def _show_numbers(self, selected) -> None:
+        """The number of the selected fixture; several have no common one."""
+        self.stat_number.setEnabled(len(selected) == 1)
+        self.stat_number.show_number(
+            selected[0].shown("number") if len(selected) == 1 else None)
+        said = double_note(self.config, [item.fixture for item in selected]) \
+            if self.config else ""
+        self.number_hint.setText(said)
+        self.number_hint.setVisible(bool(said))
 
     # ── Selection inspector (layer field) ─────────────────────────────
 
@@ -2845,6 +2877,7 @@ class StageTab(BaseTab):
         self.stat_z.setText(
             self.stat_x.locale().toString(heights.pop(), "f", 2)
             if len(heights) == 1 else "-")
+        self._show_numbers(selected)
 
         self.layer_combo.setEnabled(
             bool(selected) and self.layer_combo.count() > 1)

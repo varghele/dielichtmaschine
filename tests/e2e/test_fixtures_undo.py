@@ -11,7 +11,8 @@ from PyQt6.QtWidgets import QApplication, QDialog, QMenu
 
 from config.models import FixtureGroup, MatrixGrid, primary_group
 from gui.tabs.fixtures_tab import (
-    COL_ADDRESS, COL_FIXTURE, COL_GROUP, COL_LAYER)
+    COL_ADDRESS, COL_FIXTURE, COL_GROUP, COL_LAYER, COL_NUM)
+from gui.widgets.number_field import NumberField
 from tests.e2e.conftest import (
     MH_MODEL, PAR_MODEL, TAB_FIXTURES, TAB_STAGE, goto_tab)
 from tests.e2e.test_output_follows_rig import (
@@ -143,6 +144,20 @@ def layer(entry, *names):
     return act
 
 
+def type_a_number(name, text):
+    """Double-click the # cell and type."""
+    def act(hand):
+        tab = table(hand)
+        select(hand, name)
+        row = tab._selected_fixture_row()
+        tab.table.cellDoubleClicked.emit(row, COL_NUM)
+        field = tab.table.findChild(NumberField)
+        QTest.keyClicks(field, text)
+        QTest.keyClick(field, Qt.Key.Key_Return)
+        QApplication.processEvents()
+    return act
+
+
 def on_the_active(name, act):
     """While a layer is active on the Stage tab."""
     def run(hand):
@@ -228,6 +243,18 @@ ACTIONS = {
     "duplicate to the active layer": (
         on_the_active("Truss 1", button("Hung 1", "duplicate_btn")),
         "Duplicate Hung 1"),
+    "number selected lamps": (
+        lambda h: (select(h, "PAR 1", "MH 1"),
+                   h.menus.choose("Number 2 fixtures"),
+                   menu_at(h, "MH 1")), "Number 2 fixtures"),
+    "number all lamps": (
+        menu("PAR 1", "Number all fixtures"), "Number 11 fixtures"),
+    "type a number": (type_a_number("PAR 2", "12"), "Set number of PAR 2"),
+    "duplicate a lamp with a number": (
+        lambda h: (h.view.number_fixtures(h.config.fixtures),
+                   h.undo_list.clear(), h.window._mark_config_clean(),
+                   setattr(h, "before", whole(h.window)),
+                   button("PAR 1", "duplicate_btn")(h)), "Duplicate PAR 1"),
     "primary group in the inspector": (
         lambda h: (select(h, "MH 1"),
                    table(h).insp_group.setCurrentText("Pars")),
@@ -248,6 +275,7 @@ def shows_the_table(hand):
         assert tab.table.item(row, COL_ADDRESS).text().startswith(
             f"{lamp.address:03d}")
         assert tab.table.item(row, COL_LAYER).text() == lamp.layer
+        assert tab.table.item(row, COL_NUM).text() == str(lamp.number or "")
     rows = [tab._groups_layout.itemAt(n).widget()
             for n in range(tab._groups_layout.count())]
     assert [row._group_name for row in rows] == list(config.groups)
@@ -262,14 +290,14 @@ def shows_the_table(hand):
 def test_every_action(hand, name):
     act, text = ACTIONS[name]
     window = hand.window
-    before = whole(window)
+    hand.before = whole(window)
     objects = {id(x) for x in (*hand.config.fixtures,
                                *hand.config.groups.values())}
     assert not window.is_config_dirty()
 
     act(hand)
     QApplication.processEvents()
-    after = whole(window)
+    after, before = whole(window), hand.before
     assert after[0] != before[0]
     assert hand.undo_list.count() == 1
     assert window.undo_action.text() == f"Undo {text}"

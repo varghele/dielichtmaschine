@@ -17,11 +17,12 @@ Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 
 3. The plot leaves out hidden layers and names them in a line such as "Not shown: Front Truss (16 lamps)". A tick box "Include hidden layers" prints them.
 4. When a truss gets shorter, lamps that no longer fit move to the new end, and the app says how many.
 
-Decided on 2026-12-26 (questions 5, 8 and 9 below):
+Decided on 2026-12-26 (questions 5, 8, 9 and 6 below):
 
 5. A tower gets a height, and each lamp on it keeps its own height between the floor and the top. A straight truss stays lying.
 6. The drawing has one bay every 0.5 m and a profile of 0.3 m. It is only the drawing, not the stock lengths.
 7. The row of layer buttons becomes one drop-down. The key L stays (question 9).
+8. Lamps are numbered from 1 on each truss, left to right as seen on the plan. Every number can be edited, is stored, and stays when the lamp is moved (question 6).
 
 ## Findings
 
@@ -500,6 +501,8 @@ Medium, size S, stage 11. From: plot-13.
 
 ### 44. Lamps have no number
 
+**Done in stage 9 (2026-12-26).**
+
 Medium, size M, stage 9. From: plot-10.
 
 - **Steps:** There is only the long name. The names need the space that causes the overlaps in 18.
@@ -554,6 +557,8 @@ Low, size S, stage 7. From: truss-25.
 
 ### 50. Zoom is lost when the window changes size
 
+**Done in stage 9 (2026-12-26).**
+
 Low, size S, stage 9. From: setup-22.
 
 - **Steps:** Zoom in, make the window 20 px narrower: the whole stage is back. Fit View leaves out lamps beside the stage.
@@ -561,6 +566,8 @@ Low, size S, stage 9. From: setup-22.
 - **Fix:** Fit again only if you have not zoomed. Fit View includes everything placed.
 
 ### 51. A turned hanging lamp counts as "Custom"
+
+**Done in stage 9 (2026-12-26).**
 
 Low, size S, stage 9. From: setup-23.
 

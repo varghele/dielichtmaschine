@@ -243,6 +243,15 @@ class TestHeights:
         assert "L1 = Front (2.6 m, 2)" in texts
         assert "H = height above the stage floor" in texts
 
+    def test_a_number_stands_in_place_of_the_name(self, rig):
+        """Address and height stay (finding 44)."""
+        before = page(rig).texts
+        assert {"Free", "Hung"} <= set(before)
+        rig.fixtures[0].number = 17
+        after = page(rig).texts
+        assert set(before) - set(after) == {"Free"}
+        assert set(after) - set(before) == {"17"}
+
     def test_the_height_of_the_group_counts(self, rig):
         """The 3D view takes it as well."""
         fixture = rig.fixtures[0]

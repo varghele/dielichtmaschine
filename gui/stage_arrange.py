@@ -14,10 +14,11 @@ from PyQt6.QtCore import QCoreApplication, QPointF
 from gui.stage_items import FixtureItem
 from gui.stage_move import (
     CATCH_M, Move, docking_at, dockings_at, dockings_for, hang_on, into,
-    on_truss, out_of, place_on, put, take)
+    numbered, on_truss, out_of, place_on, put, take_all)
 from gui.stage_undo import name_of
 from utils.fixture_copies import add_copy, settle
 from utils.fixture_library import get_definition
+from utils.fixture_numbers import number_copies
 from utils.matrix_grid import size_m
 from utils.orientation import BAR_TYPES, plan_axes
 from utils.stage_element_catalog import is_tower, is_truss
@@ -339,23 +340,23 @@ def spread_along(view, truss, lamps) -> None:
             round(room(step), 4), -abs(step), step))
     left = room(aside)
     with _step(view, "spread", lamps):
-        for at, lamp in zip(row, lamps):
-            take(lamp, hang_on(
-                truss, place_on(truss, *shape.at(along(at + aside))),
-                lamp.z_height))
-        view.save_positions_to_config()
+        twice = take_all(view, numbered(view, {lamp: hang_on(
+            truss, place_on(truss, *shape.at(along(at + aside))),
+            lamp.z_height) for at, lamp in zip(row, lamps)}))
         view.apply_layer_visibility()
     needs = sum(sizes) + sum(other for _, other in there)
+    text = ""
     if needs > length + 0.005:
-        view.notice.emit(QCoreApplication.translate(
+        text = QCoreApplication.translate(
             "StageView", "Not enough room on {0}: {1} fixtures need "
             "{2:.1f} m, it has {3:g} m.").format(
                 name_of(truss.element), len(row) + len(there), needs,
-                round(length, 2)))
+                round(length, 2))
     elif left < -1e-6:
-        view.notice.emit(QCoreApplication.translate(
+        text = QCoreApplication.translate(
             "StageView", "Some fixtures on {0} overlap: others hang there "
-            "already.").format(name_of(truss.element)))
+            "already.").format(name_of(truss.element))
+    view.say(text, twice)
 
 
 def _to_the_right(way: QPointF) -> bool:
@@ -399,6 +400,9 @@ def duplicate(view, lamps, count: int, x_m: float, y_m: float) -> list:
                     _hang_copy(view, lamp)
                 layer_of_copy(view.config, view.active_layer, lamp, original)
                 off += bool(original.docked_to and not lamp.docked_to)
+        number_copies(view.config, zip(
+            copies, [original for _ in range(count) for original in
+                     originals]))
         settle(view.config)
         step.about, step.named = copies, originals
     view.update_from_config()
@@ -481,6 +485,9 @@ def add_entries(menu, view, lamps, clicked) -> dict:
             for truss in trusses:
                 entry(_label(truss), lambda truss=truss: spread_along(
                     view, truss, lamps), choice)
+        entry(QCoreApplication.translate("StageView", "Number fixtures"),
+              lambda: view.number_fixtures(
+                  [lamp.fixture for lamp in lamps]))
         menu.addSeparator()
     return does
 

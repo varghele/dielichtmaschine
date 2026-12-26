@@ -246,6 +246,24 @@ def duplicate(hand, *names, how="key"):
         hand.menu(names[0], "Duplicate...")
 
 
+def number_all(hand):
+    """Right-click where nothing is."""
+    point, viewport = hand.at(4.5, 2.5), hand.view.viewport()
+    assert hand.view.itemAt(point) is None
+    hand.menus.choose("Number all fixtures")
+    QApplication.sendEvent(viewport, QContextMenuEvent(
+        QContextMenuEvent.Reason.Mouse, point, viewport.mapToGlobal(point)))
+
+
+def all_numbered(hand, *names):
+    """As if they (none: all) had their numbers from the start."""
+    hand.view.number_fixtures([f for f in hand.config.fixtures
+                               if not names or f.name in names])
+    hand.undo_list.clear()
+    hand.window._mark_config_clean()
+    hand.before = whole(hand.window)
+
+
 def place_a_mark(hand):
     hand.tab.aim_btn.setChecked(True)
     hand.click(2.0, -2.5)
@@ -408,6 +426,22 @@ ACTIONS = {
                    setattr(h, "before", whole(h.window)),
                    h.menu("Truss 1", "Spread fixtures evenly")),
         "Spread Hung 1"),
+    "number lamps": (
+        arrange("Number fixtures", "PAR 2", "PAR 1", "PAR 2", "MH 1"),
+        "Number 3 fixtures"),
+    "number the lamps of a truss": (
+        menu("Truss 1", "Number fixtures"), "Number 2 fixtures"),
+    "number all lamps": (number_all, "Number 7 fixtures"),
+    "type a number": (
+        lambda h: type_a_place(h, "number", "12", "PAR 2"),
+        "Set number of PAR 2"),
+    "hang lamps among numbered ones": (
+        lambda h: (all_numbered(h, "Hung 1", "Hung 2"),
+                   h.select("PAR 1", "PAR 2", "PAR 3"),
+                   h.drag((1, -1), (1, 2))), "Move 3 fixtures"),
+    "duplicate lamps with numbers": (
+        lambda h: (all_numbered(h), duplicate(h, "PAR 1", "Hung 2")),
+        "Duplicate 2 fixtures"),
     "duplicate lamps with the key": (
         lambda h: duplicate(h, "PAR 1", "Hung 2", "MH 1"),
         "Duplicate 3 fixtures"),
@@ -656,6 +690,7 @@ def shows_the_project(hand):
         assert (item.pos().x(), item.pos().y()) == pytest.approx(
             view.meters_to_pixels(lamp.x, lamp.y))
         assert (item.layer, item.docked_to) == (lamp.layer, lamp.docked_to)
+        assert item.number == lamp.number
         assert item.z_height == lamp.get_effective_z(group)
         assert item.rotation_angle == lamp.get_effective_orientation(group)[1]
     assert {id(i.element) for i in items if isinstance(
@@ -682,6 +717,7 @@ def shows_the_project(hand):
         assert (tab.stat_x.text(), tab.stat_y.text(), tab.stat_z.text()) == (
             f"{round(lamp.x, 2) + 0.0:.2f}", f"{round(lamp.y, 2) + 0.0:.2f}",
             f"{selected[0].z_height:.2f}")
+        assert tab.stat_number.text() == str(lamp.number or "")
         assert tab.orientation_panel.z_spin.value() == pytest.approx(
             selected[0].z_height, abs=0.01)
 

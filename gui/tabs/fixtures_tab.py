@@ -30,8 +30,9 @@ Anatomy (left to right, top to bottom):
 - a mono status strip: "N FIXTURES · M GROUPS" and per-universe usage
   ("U1 92/512 · U2 58/512").
 
-All editing happens in the inspector; the table is a pure display of
-config.fixtures (row index == config index, no sorting). Inspector
+A double-click on # edits the number of a fixture and one on LAYER opens
+the layers. All other editing happens in the inspector; the table is a
+display of config.fixtures (row index == config index, no sorting). Inspector
 editors write straight into the config, then refresh the affected table
 row(s), the DMX lint, the groups panel and the status strip.
 """
@@ -50,6 +51,7 @@ from config.models import (
     primary_group_name,
 )
 from gui.dialog_buttons import dialog_buttons
+from gui.fixture_numbering import double_note, number_lamps
 from gui.group_palette import GROUP_PALETTE, saved_group_color
 from gui.hidden_layers import strike_hidden
 from gui.stage_undo import RigUndo
@@ -58,7 +60,10 @@ from gui.theme_style import active_tokens
 from gui.ui_metrics import (
     ACTION_STRIP_HEIGHT, STATUS_STRIP_HEIGHT, TOOLBAR_BTN_WIDTH,
 )
+from gui.widgets.group_row_delegate import GroupRowDelegate
+from gui.widgets.number_field import NumberField
 from utils.fixture_copies import add_copy, refresh_groups, settle
+from utils.fixture_numbers import doubles, number_copies
 from utils.free_places import place_new_lamps
 from utils.fixture_utils import get_cached_fixture_definitions
 from utils.stage_layers import layer_of_copy, put_on, write
@@ -405,6 +410,27 @@ class _GroupRow(QtWidgets.QWidget):
         event.accept()
 
 
+class _NumberDelegate(GroupRowDelegate):
+    """The cells of the # column, with the field a number is typed in."""
+
+    def __init__(self, tab):
+        super().__init__(tab.table)
+        self._tab = tab
+
+    def createEditor(self, parent, option, index):
+        field = NumberField(parent)
+        field.setButtonSymbols(field.ButtonSymbols.NoButtons)
+        return field
+
+    def setEditorData(self, editor, index):
+        editor.show_number(self._tab.config.fixtures[index.row()].number)
+        editor.selectAll()
+
+    def setModelData(self, editor, model, index):
+        editor.interpretText()
+        self._tab.set_number(index.row(), editor.number())
+
+
 class FixturesTab(BaseTab):
     """Fixture inventory and group management tab.
 
@@ -487,7 +513,7 @@ class FixturesTab(BaseTab):
         if step.change.touches_patch():
             self.update_from_config(force=True)
         else:
-            self._refresh_layer_column()
+            self._refresh_from_stage()
         for group in step.about:
             if isinstance(group, FixtureGroup) \
                     and self.config.groups.get(group.name) is group:
@@ -506,7 +532,7 @@ class FixturesTab(BaseTab):
         if not rows:
             return False
         self._select_rows(rows)
-        self.table.scrollToItem(self.table.item(rows[0], COL_NUM))
+        self.table.scrollToItem(self.table.item(rows[0], COL_FIXTURE))
         return True
 
     def _select_rows(self, rows) -> None:
@@ -556,7 +582,7 @@ class FixturesTab(BaseTab):
             else:
                 self.update_from_config()
                 # The Stage tab may have moved them, or hidden a layer.
-                self._refresh_layer_column()
+                self._refresh_from_stage()
                 self._refresh_inspector()
         finally:
             self._is_activating = False
@@ -726,7 +752,6 @@ class FixturesTab(BaseTab):
         """Initialize table structure and properties."""
         from gui.typography import mono_font
         from gui.widgets.modern_table import apply_modern_table_style
-        from gui.widgets.group_row_delegate import GroupRowDelegate
 
         self.table.setColumnCount(len(TABLE_HEADERS))
         self.table.setHorizontalHeaderLabels(
@@ -756,7 +781,8 @@ class FixturesTab(BaseTab):
         # ElideRight + tooltip is the contract.
         self.table.setWordWrap(False)
 
-        # Display-only: all editing happens in the inspector.
+        # All editing happens in the inspector, but the number, which a
+        # double-click opens (_on_cell_double_clicked).
         self.table.setEditTriggers(
             QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
 
@@ -765,6 +791,8 @@ class FixturesTab(BaseTab):
 
         self._group_row_delegate = GroupRowDelegate(self.table)
         self.table.setItemDelegate(self._group_row_delegate)
+        self._number_delegate = _NumberDelegate(self)
+        self.table.setItemDelegateForColumn(COL_NUM, self._number_delegate)
 
         # Right-click a row for Duplicate / Remove (connected in
         # connect_signals). The row outline is the only selection chrome;
@@ -1109,7 +1137,9 @@ class FixturesTab(BaseTab):
         group_font = self.table.font()
         group_font.setWeight(QFont.Weight.DemiBold)
 
-        make(COL_NUM, f"{row + 1:02d}", mono)
+        # _refresh_numbers fills it, _NumberDelegate edits it.
+        number = make(COL_NUM, "", mono)
+        number.setFlags(number.flags() | Qt.ItemFlag.ItemIsEditable)
         make(COL_FIXTURE, fixture.name, name_font)
         make(COL_TYPE, type_label(fixture.type))
         make(COL_MODE, f"{channels} CH", mono)
@@ -1142,8 +1172,41 @@ class FixturesTab(BaseTab):
         if item.toolTip() != tip:
             item.setToolTip(tip)
 
+    def _refresh_numbers(self):
+        """The # column: the number of each fixture. One that is on its
+        truss twice is marked like an address that is used twice."""
+        twice = doubles(self.config)
+        colors = [QtGui.QBrush(QtGui.QColor(color)) for color in (
+            (self._tokens or active_tokens())["text"], CONFLICT_FG)]
+        self.table.blockSignals(True)
+        for row, fixture in enumerate(
+                self.config.fixtures[:self.table.rowCount()]):
+            item = self.table.item(row, COL_NUM)
+            if item is None:
+                continue
+            text = str(fixture.number or "")
+            if item.text() != text:
+                item.setText(text)
+            double = fixture.number in twice.get(fixture.docked_to, ())
+            if double:
+                item.setBackground(QtGui.QBrush(QtGui.QColor(CONFLICT_BG)))
+            elif item.background().color() == QtGui.QColor(CONFLICT_BG):
+                item.setBackground(
+                    self.table.item(row, COL_FIXTURE).background())
+            if item.foreground() != colors[double]:
+                item.setForeground(colors[double])
+            tip = double_note(self.config, [fixture]) if double else ""
+            if item.toolTip() != tip:
+                item.setToolTip(tip)
+        self.table.blockSignals(False)
+
+    def _refresh_from_stage(self):
+        """What the Stage tab changed: layers and numbers, not the patch."""
+        self._refresh_layer_column()
+        self._refresh_numbers()
+
     def _refresh_layer_column(self):
-        """What the Stage tab changed: the layers, not the patch."""
+        """The LAYER cells again, without building the table anew."""
         for row, fixture in enumerate(
                 self.config.fixtures[:self.table.rowCount()]):
             self._show_layer(row, fixture)
@@ -1198,7 +1261,7 @@ class FixturesTab(BaseTab):
             background = QtGui.QBrush(base)
 
         foreground_by_col = {
-            COL_NUM: tokens["text_disabled"],
+            COL_NUM: tokens["text"],
             COL_FIXTURE: tokens["text"],
             COL_TYPE: tokens["text_secondary"],
             COL_MODE: tokens["text_secondary"],
@@ -1309,6 +1372,7 @@ class FixturesTab(BaseTab):
             self.conflict_label.show()
         else:
             self.conflict_label.hide()
+        self._refresh_numbers()
 
     # ------------------------------------------------------------------
     # Groups panel
@@ -1823,8 +1887,22 @@ class FixturesTab(BaseTab):
         compact_action.setEnabled(bool(self.config.fixtures))
         compact_action.triggered.connect(self._compact_addresses)
 
+        menu.addSeparator()
+        number_action = menu.addAction(QCoreApplication.translate(
+            "FixturesTab", "Number all fixtures"))
+        number_action.setEnabled(bool(self.config.fixtures))
+        number_action.triggered.connect(
+            lambda: self._number(self.config.fixtures))
+
         if not has_row:
             return menu
+        if len(self._selected_fixture_rows()) > 1:
+            menu.addAction(QCoreApplication.translate(
+                "FixturesTab", "Number {0} fixtures").format(
+                    len(self._selected_fixture_rows()))).triggered.connect(
+                        lambda: self._number([
+                            self.config.fixtures[row] for row in
+                            self._selected_fixture_rows()]))
         menu.addSeparator()
 
         duplicate_action = menu.addAction(QCoreApplication.translate("FixturesTab", "Duplicate"))
@@ -1906,7 +1984,11 @@ class FixturesTab(BaseTab):
                     name))
 
     def _on_cell_double_clicked(self, row: int, column: int):
-        """The layers to choose from, at the cell."""
+        """The number is typed in its cell; the layers to choose from open
+        at theirs."""
+        if column == COL_NUM:
+            self.table.editItem(self.table.item(row, column))
+            return
         if column != COL_LAYER or not self.config.stage_layers:
             return
         menu = QtWidgets.QMenu(self.table)
@@ -1933,6 +2015,29 @@ class FixturesTab(BaseTab):
         self._refresh_layer_column()
         self._refresh_inspector()
         self._notify_main_window()
+
+    # -- the number -----------------------------------------------------
+    def set_number(self, row: int, number) -> None:
+        """The user gives a fixture a number, None for none."""
+        fixture = self.config.fixtures[row]
+        if fixture.number == number:
+            return
+        with self._step("set number", [fixture]):
+            fixture.number = number
+        self._after_numbers(double_note(self.config, [fixture]))
+
+    def _number(self, fixtures) -> None:
+        """Number fixtures, see gui/fixture_numbering.py."""
+        self.rig_undo.follow(self.config)
+        self._after_numbers(number_lamps(
+            self, self.config, self.rig_undo, fixtures))
+
+    def _after_numbers(self, said: str) -> None:
+        self._refresh_numbers()
+        self._notify_main_window()      # the plan shows them too
+        window = self.window()
+        if said and hasattr(window, "statusBar"):
+            window.statusBar().showMessage(said, 5000)
 
     @staticmethod
     def _layer_state(fixtures) -> list:
@@ -2426,6 +2531,7 @@ class FixturesTab(BaseTab):
             layer_of_copy(self.config, self.active_layer(), new_fixture,
                           original_fixture)
             place_new_lamps(self.config, [new_fixture])
+            number_copies(self.config, [(new_fixture, original_fixture)])
             settle(self.config)
             step.about, step.named = [new_fixture], [original_fixture]
 

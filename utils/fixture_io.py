@@ -8,9 +8,10 @@ Two formats, mirroring utils/show_io.py's CSV/YAML split:
 
 - **CSV** (.csv): one row per fixture, spec-sheet friendly. Columns:
   ``name, manufacturer, model, type, mode, channels, universe, address,
-  group, groups, x, y, z, mounting, yaw, pitch, roll``. Z and orientation are the
-  *effective* values (group defaults resolved), so the sheet reads as the
+  group, groups, layer, x, y, z, mounting, yaw, pitch, roll, number``. Z
+  and orientation are the *effective* values (group defaults resolved), so the sheet reads as the
   physical truth; on import they become explicit per-fixture values.
+  ``number`` is empty for a fixture without one, and may be missing.
   Only ``manufacturer, model, universe, address`` are required — a
   hand-written venue sheet with just those columns imports fine. Fixtures
   without ``x`` and ``y`` get places from ``apply_fixture_list``.
@@ -40,12 +41,13 @@ from config.models import (
     primary_group_name,
 )
 from utils.dmx_conflicts import fixture_channel_count
+from utils.fixture_numbers import number_from
 from utils.free_places import place_new_lamps
 
 CSV_FIELDNAMES = [
     'name', 'manufacturer', 'model', 'type', 'mode', 'channels',
     'universe', 'address', 'group', 'groups', 'layer', 'x', 'y', 'z',
-    'mounting', 'yaw', 'pitch', 'roll',
+    'mounting', 'yaw', 'pitch', 'roll', 'number',
 ]
 
 GROUPS_SEPARATOR = ';'
@@ -130,6 +132,7 @@ def write_fixture_list_csv(path: str, config) -> None:
                 'yaw': yaw,
                 'pitch': pitch,
                 'roll': roll,
+                'number': fixture.number or '',
             })
 
 
@@ -178,6 +181,7 @@ def read_fixture_list_csv(path: str) -> List[Fixture]:
                     # fixture's own from here on.
                     orientation_uses_group_default=False,
                     z_uses_group_default=False,
+                    number=number_from(row.get('number')),
                 ))
             except (KeyError, ValueError) as e:
                 raise ValueError(f"{os.path.basename(path)}, line {line}: {e}") from e
@@ -233,6 +237,8 @@ def write_fixture_list_json(path: str, config) -> None:
             'invert_pan': fixture.invert_pan,
             'invert_tilt': fixture.invert_tilt,
             'calibration': dict(fixture.calibration),
+            **({'number': fixture.number}
+               if fixture.number is not None else {}),
         })
 
     groups = {
@@ -304,6 +310,7 @@ def read_fixture_list_json(path: str) -> Tuple[List[Fixture], Dict[str, dict], L
                 invert_pan=bool(fd.get('invert_pan', False)),
                 invert_tilt=bool(fd.get('invert_tilt', False)),
                 calibration=dict(fd.get('calibration') or {}),
+                number=number_from(fd.get('number')),
                 definition_source=definition.get('source', 'qxf'),
                 gdtf_fixture_type_id=definition.get('gdtf_fixture_type_id'),
             ))
