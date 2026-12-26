@@ -588,7 +588,9 @@ class TestTheInspector:
                      "RGBW", "ZOOM", "FOCUS", "FROST", "IRIS"):
             tab._caps_flow.addWidget(Chip(text, variant="neutral"))
         QApplication.processEvents()
-        assert tab._caps_container.height() > 40
+        # Two rows, however large the font of this computer is.
+        assert len({chip.y() for chip in
+                    tab._caps_container.findChildren(Chip)}) >= 2
         # The shell above and below the tab takes 145 pixels.
         assert tab.minimumSizeHint().height() <= 720 - 145 - 40
         # What the inspector cannot show is there to scroll to.
