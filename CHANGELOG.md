@@ -115,7 +115,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **Readable names on the Stage plan.** A numbered fixture shows its number and
   address, any other the end of its name, and only where there is room; zoom
   in to see more. The full name is in the tooltip and the panel. The name of a
-  truss stands along it.
+  truss stands along it, and gives way to the numbers.
 - **Zoom and pan of the Stage plan stay** when the window changes its size. Fit
   View also shows what stands beside the stage.
 - **A turned fixture still counts as hanging or standing,** and the legend

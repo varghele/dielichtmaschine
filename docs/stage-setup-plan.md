@@ -873,7 +873,10 @@ Built on 2026-12-26: the drop-down (17), order, dialog and legend (48), then sta
 Built on 2026-12-26: dots and legend (51), zoom (50), numbers (44), names (36), then the panel and the keys for elements (28). Tests: `test_plan_legend.py`, `test_plan_zoom.py`, `test_fixture_numbers.py`, `test_plan_labels.py`, `test_element_panel.py`, the table `ACTIONS` of `tests/e2e/test_stage_undo.py`, `tests/visual/test_720p_layout.py` in both languages, `tests/desk/test_stage_window.py`. Settled on the way:
 
 - Numbers are given when a lamp is hung, or with "Number fixtures". They do not have to differ: two equal ones on one truss are pointed out, not refused. A lamp copied with its truss has a number only when its original has one.
-- The plan shows as much text as has room at each lamp of a row, down to the bare number.
+- The plan shows as much text as has room at each lamp, down to the bare number. The number comes first: longer texts and the names of trusses give way to it. Two lamps close together show less, the others on their truss do not.
+- Lamps on the floor are one column while each is at most 10 cm beside the next, wherever the column stands.
+- A lamp whose angles nobody has set yet has the sign of its label, as after saving and loading.
+- No key scrolls the plan, because there is room for 2 km around it. A number that is still typed in the Fixtures table is saved, as in the panel.
 - The page for elements (`gui/element_panel.py`) has no rules of its own. Every field calls what the menu or the dialog calls. The menu entries stay.
 - With lamps and elements selected the panel is that of the lamps. X and Y are then for all, and a truss takes its lamps along once.
 - A frame takes an element only when it goes all around it. One that only touched it would take the truss with every frame around some of its lamps.
@@ -882,7 +885,7 @@ Built on 2026-12-26: dots and legend (51), zoom (50), numbers (44), names (36), 
 - Copying a truss asks for its lamps, with the tick set. The copy gets the next free name and, when the original has a layer of its own name, one of its own too.
 - "Lock elements" is not saved and is off for another project. A new element stays free until something else is selected. Nothing is dimmed by it.
 - An angle or size that is typed is for each element by itself, not around their middle.
-- Measured with 480 lamps on 12 trusses, before and after stage 9, whole steps with the drawing: 100 lamps dragged 24.7 and 19.2 ms, zoom 30.4 and 27.5 ms, opening the tab 319 and 341 ms.
+- Measured with 480 lamps on 12 trusses, before and after stage 9, whole steps with the drawing: 100 lamps dragged 24.7 and 19.2 ms, zoom 30.4 and 27.5 ms, opening the tab 319 and 341 ms. After the review the texts take about 5 ms more for a zoom of 480 lamps with numbers, 13 ms with names; a drag takes no longer.
 - Left: lamps on risers (question 11), the layout of the plot (stage 11).
 
 - **Findings:** 28, 36, 44, 50, 51
