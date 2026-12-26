@@ -2,8 +2,10 @@
 
 A truss is drawn in metres: an 8 m truss measures 8 m from the outside of one
 end to the outside of the other, and has a bay every half metre (where the
-metal is: utils/truss_shape.py). The other elements are their picture
-(resources/stageplot), without its empty margin.
+metal is: utils/truss_shape.py). A backdrop is a rectangle of the same
+lines: its picture, stretched to 6 m, would be the heaviest thing on the page.
+The other elements are their picture (resources/stageplot), without its empty
+margin.
 
 Everything here is drawn around 0/0 and not turned. The painter stands in the
 middle of the element and has its rotation. ``ppm`` is the painter's pixels
@@ -167,10 +169,19 @@ def _ink(image: QImage) -> QRectF:
 
 def draw(painter, element, ppm: float, colour, line: float, smallest: float,
          missing=None) -> None:
-    """Draw an element. A truss gets lines of ``colour``, ``line`` pixels
-    wide, and no bay narrower than ``smallest`` pixels. ``missing`` is the
+    """Draw an element. A truss and a backdrop get lines of ``colour``,
+    ``line`` pixels wide, a truss no bay narrower than ``smallest`` pixels. ``missing`` is the
     pen for an element without a picture."""
     painter.setBrush(Qt.BrushStyle.NoBrush)
+    if element.kind == "backdrop":
+        body = _box(element.width, element.depth, ppm)
+        line = min(line, body.width() / 2, body.height() / 2)
+        painter.setPen(QPen(colour, line, Qt.PenStyle.SolidLine,
+                            Qt.PenCapStyle.FlatCap,
+                            Qt.PenJoinStyle.MiterJoin))
+        painter.drawRect(body.adjusted(line / 2, line / 2,
+                                       -line / 2, -line / 2))
+        return
     if not is_truss(element.kind):
         picture = _picture(element.kind)
         body = _box(element.width, element.depth, ppm)

@@ -27,20 +27,21 @@ from __future__ import annotations
 import datetime
 import math
 import os
-from typing import List, NamedTuple
+from typing import List, NamedTuple, Optional
 
 from PyQt6.QtCore import (
     QBuffer, QIODevice, QLineF, QMarginsF, QPointF, QRectF, Qt,
 )
 from PyQt6.QtGui import (
     QBrush, QColor, QFont, QFontMetricsF, QImage, QPageLayout, QPageSize,
-    QPainter, QPdfWriter, QPen, QPolygonF, QTransform,
+    QPainter, QPainterPath, QPdfWriter, QPen, QPolygonF, QTransform,
 )
 
 from config.models import atomic_write, primary_group
 from utils.fixture_capabilities import chassis_from_legacy_type
 from utils.orientation import plan_symbol_angle
 from utils.stage_element_catalog import is_tower, is_truss
+from utils.truss_shape import shape_of
 from gui import truss_drawing
 from gui.stage_items import BAR_TYPES
 from gui.theme_tokens import STAGE_PLOT
@@ -67,18 +68,40 @@ SMALLEST_BAY_MM = 1.6
 
 
 def choose_label_rect(anchor: QRectF, label_w: float, label_h: float,
-                      occupied: List[QRectF], gap: float = 2.0) -> QRectF:
+                      occupied: List[QRectF], gap: float = 2.0,
+                      metal=(), wide: Optional[QRectF] = None) -> QRectF:
     """Pick a label rectangle near ``anchor`` that avoids ``occupied``.
 
     Greedy: try below, above, right, left, then the four diagonals; the
     first candidate that intersects nothing wins. If everything
     collides, fall back to "below" — an overlapping label beats a
     missing one on a crowded plot.
+
+    ``metal``: the outlines of trusses, which it avoids too when it can,
+    if need be beside ``wide``, the lamp and the metal it hangs on.
     """
+    places = _label_places(anchor, label_w, label_h, gap)
+    further = _label_places(wide, label_w, label_h, gap) if wide else []
+    free = [[rect for rect in rects
+             if not any(rect.intersects(o) for o in occupied)]
+            for rects in (places, further)]
+    if metal:
+        for rect in free[0] + free[1]:
+            if not _crosses(rect, metal):
+                return rect
+    return free[0][0] if free[0] else places[0]
+
+
+def _crosses(rect: QRectF, metal) -> bool:
+    return any(path.boundingRect().intersects(rect) and path.intersects(rect)
+               for path in metal)
+
+
+def _label_places(anchor: QRectF, label_w: float, label_h: float,
+                  gap: float) -> List[QRectF]:
     cx = anchor.center().x()
-    below = QRectF(cx - label_w / 2, anchor.bottom() + gap, label_w, label_h)
-    candidates = [
-        below,
+    return [
+        QRectF(cx - label_w / 2, anchor.bottom() + gap, label_w, label_h),
         QRectF(cx - label_w / 2, anchor.top() - gap - label_h, label_w, label_h),
         QRectF(anchor.right() + gap, anchor.center().y() - label_h / 2, label_w, label_h),
         QRectF(anchor.left() - gap - label_w, anchor.center().y() - label_h / 2, label_w, label_h),
@@ -87,10 +110,6 @@ def choose_label_rect(anchor: QRectF, label_w: float, label_h: float,
         QRectF(anchor.right() + gap, anchor.top() - gap - label_h, label_w, label_h),
         QRectF(anchor.left() - gap - label_w, anchor.top() - gap - label_h, label_w, label_h),
     ]
-    for rect in candidates:
-        if not any(rect.intersects(o) for o in occupied):
-            return rect
-    return below
 
 
 def _metres(value: float) -> str:
@@ -351,6 +370,14 @@ class StagePlotRenderer:
         w, d = element.width * ppm, element.depth * ppm
         return turn.map(QPolygonF(QRectF(-w / 2, -d / 2, w, d)))
 
+    def _metal(self, ox, oy, ppm) -> list:
+        """The printed trusses with the outline of their metal on the
+        page."""
+        return [(e, QTransform().translate(
+            ox + e.x * ppm, oy - e.y * ppm).rotate(e.rotation).map(
+                truss_drawing.outline(e, ppm)))
+                for e in self.elements() if is_truss(e.kind)]
+
     def _draw_stage_elements(self, painter, ox, oy, ppm, mm, gray) -> None:
         """Static stage elements (risers, wedges, truss shapes, ...)
         under the fixtures, drawn like on the plan (gui/truss_drawing.py),
@@ -385,8 +412,10 @@ class StagePlotRenderer:
     def _draw_truss_text(self, painter, truss, x, y, w, d, ox, oy, ppm,
                          mm) -> None:
         """Label and height of a truss, along it, in the first gap between
-        its lamps: above it first, their own labels go below. Of a tower it
-        is the top, lamps hang at any height below."""
+        its lamps: above it first, their own labels go below. On a corner
+        along the outside of an arm, on its open side it would stand nearer
+        to the next truss. Of a tower it is the top, lamps hang at any height
+        below."""
         text = f"{'Top' if is_tower(truss.kind) else 'H'} " \
             f"{_metres(truss.z_height)}"
         if truss.label:
@@ -394,22 +423,34 @@ class StagePlotRenderer:
         font = self._font(2.2, mm)
         text_w = QFontMetricsF(font).horizontalAdvance(text) + 1 * mm
         text_h = 3 * mm
-        # The same line, read from the left (or from below when upright).
-        angle = (truss.rotation + 90.0) % 180.0 - 90.0
+
+        def upright(angle):
+            """The same line, read from the left (or from below)."""
+            return (angle + 90.0) % 180.0 - 90.0
         # Not on another truss either: it would read as the height of that.
         taken = [QPolygonF(o) for o in
                  self._lamp_boxes(ox, oy, ppm, mm) + self._occupied]
         taken += [self._element_shape(e, ox, oy, ppm) for e in self.elements()
                   if is_truss(e.kind) and e is not truss]
-        room = max(0.0, (w - text_w) / 2)
+        above = (text_h + 0.6 * mm) / 2
 
-        def place(side, share):
+        def place(angle, share, length, aside):
+            """``aside`` of a line through the middle of the truss."""
             turn = QTransform().translate(x, y).rotate(angle)
-            turn.translate(share * room, side * (d + text_h + 0.6 * mm) / 2)
-            return turn
+            turn.translate(share * max(0.0, (length - text_w) / 2), aside)
+            return turn.rotate(upright(angle) - angle)
 
         box = QRectF(-text_w / 2, -text_h / 2, text_w, text_h)
-        places = [place(side, share) for side in (-1, 1)
+        turned = upright(truss.rotation)
+        sides = [(turned, w, -d / 2 - above), (turned, w, d / 2 + above)]
+        if truss.kind == "truss-corner":
+            # The arm that is easier to read first, then above first.
+            arms = [(truss.rotation, w, -d / 2 - above),
+                    (truss.rotation + 90.0, d, w / 2 + above)]
+            sides = sorted(arms, key=lambda arm: round(
+                abs(upright(arm[0])), 3)) + sides
+        places = [place(angle, share, length, aside)
+                  for angle, length, aside in sides
                   for share in (0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, 1)]
         turn = next((p for p in places
                      if not any(p.map(QPolygonF(box)).intersects(o)
@@ -615,6 +656,8 @@ class StagePlotRenderer:
         layer_marker = self._layer_index()
         symbol_size = SYMBOL_MM * mm
         occupied = self._occupied + self._lamp_boxes(ox, oy, ppm, mm)
+        trusses = self._metal(ox, oy, ppm)
+        metal = [path for _, path in trusses]
         label_jobs = []
 
         for fixture in self.fixtures():
@@ -646,7 +689,14 @@ class StagePlotRenderer:
             height = self.height_text(fixture)
             if height:
                 line2 += f"  {height}"
-            label_jobs.append((symbol.label_anchor(), line1, line2))
+            anchor, wide = symbol.label_anchor(), None
+            across = max((shape_of(truss).profile * ppm / 2 for truss, path
+                          in trusses if path.contains(symbol.at)), default=0)
+            if across:
+                wide = anchor.united(QRectF(
+                    symbol.at.x() - across, symbol.at.y() - across,
+                    2 * across, 2 * across))
+            label_jobs.append((anchor, wide, line1, line2))
 
         painter.setPen(QPen(black, 0.2 * mm))
         name_font = self._font(2.2, mm, bold=True)
@@ -654,23 +704,34 @@ class StagePlotRenderer:
         name_metrics = QFontMetricsF(name_font)
         addr_metrics = QFontMetricsF(addr_font)
 
-        for anchor, line1, line2 in label_jobs:
+        def write(font, box, text, on_metal):
+            painter.setFont(font)
+            if on_metal:        # else its lines go through the letters
+                fits = QFontMetricsF(font)
+                letters = QPainterPath()
+                letters.addText(
+                    QPointF(box.center().x() - fits.horizontalAdvance(text) / 2,
+                            box.center().y() + (
+                                fits.ascent() - fits.descent()) / 2),
+                    font, text)
+                painter.strokePath(letters, QPen(
+                    QColor(STAGE_PLOT["paper"]), 0.9 * mm,
+                    Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin))
+            painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), text)
+
+        for anchor, wide, line1, line2 in label_jobs:
             label_w = max(name_metrics.horizontalAdvance(line1),
                           addr_metrics.horizontalAdvance(line2)) + 1 * mm
             label_h = 2 * 1.25 * name_font.pixelSize()
-            rect = choose_label_rect(anchor, label_w, label_h, occupied, gap=0.8 * mm)
+            rect = choose_label_rect(anchor, label_w, label_h, occupied,
+                                     gap=0.8 * mm, metal=metal, wide=wide)
             occupied.append(rect)
-
-            painter.setFont(name_font)
-            painter.drawText(
-                QRectF(rect.x(), rect.y(), rect.width(), rect.height() / 2),
-                int(Qt.AlignmentFlag.AlignCenter), line1,
-            )
-            painter.setFont(addr_font)
-            painter.drawText(
-                QRectF(rect.x(), rect.y() + rect.height() / 2, rect.width(), rect.height() / 2),
-                int(Qt.AlignmentFlag.AlignCenter), line2,
-            )
+            on_metal = _crosses(rect, metal)
+            upper = QRectF(rect.x(), rect.y(), rect.width(), rect.height() / 2)
+            write(name_font, upper, line1, on_metal)
+            write(addr_font, upper.translated(0, upper.height()), line2,
+                  on_metal)
         return occupied
 
     def _draw_spots(self, painter, ox, oy, ppm, mm, spots: dict,
@@ -767,6 +828,8 @@ class StagePlotRenderer:
         if (any(self.height_text(f) for f in fixtures)
                 or any(is_truss(e.kind) for e in self.elements())):
             row("H = height above the stage floor")
+            if any(is_tower(e.kind) for e in self.elements()):
+                row("Top = height of a tower")
             y += 2 * mm
 
         # Scale bar: as many whole meters as fit in ~35 mm.

@@ -52,9 +52,16 @@ def page(config, paper="A4", **options):
     width, height = (mm * MM for mm in PAPER_PRESETS[paper][:2])
     image = QImage(int(width), int(height), QImage.Format.Format_ARGB32)
     painter = Paper(image)
+    renderer = StagePlotRenderer(config, "rig", **options)
+    find = renderer._metal
+
+    def metal(*place):      # the outlines of the trusses on the page
+        found = find(*place)
+        painter.metal = [path for _, path in found]
+        return found
+    renderer._metal = metal
     try:
-        StagePlotRenderer(config, "rig", **options)._paint(
-            painter, width, height, MM)
+        renderer._paint(painter, width, height, MM)
     finally:
         painter.end()   # an open one takes the process down
     painter.sheet = QRectF(0, 0, width, height)
@@ -277,6 +284,62 @@ class TestHeights:
         text = sheet.texts["H 4 m"]
         assert (text.top() > a - 1.3 * metre
                 or text.bottom() < a - 1.6 * metre)
+
+    @pytest.mark.parametrize("rotation", (0, 45, 90, 135, 180, 200, 270))
+    def test_that_of_a_corner_is_at_its_metal(self, qapp, rotation):
+        """In its open side it was 0.65 m away, nearly at the next truss."""
+        config = Configuration(stage_elements=[StageElement(
+            "truss-corner", 0, 0, width=2.5, depth=2.5, rotation=rotation,
+            z_height=4.0)])
+        sheet = page(config)
+        path, = sheet.metal
+        middle = sheet.texts["H 4 m"].center()
+
+        def near(mm):
+            box = QRectF(middle, middle).adjusted(
+                *[side * mm * MM for side in (-1, -1, 1, 1)])
+            return path.intersects(box)
+        assert near(3.5) and not near(0.5)
+
+    def test_the_legend_explains_the_top_of_a_tower(self, qapp):
+        tower = StageElement("truss-tower", 0, 0, width=0.5, depth=0.5)
+        truss = StageElement("truss-straight", 0, 2, width=4.0, depth=0.3)
+        line = "Top = height of a tower"
+        assert line in page(Configuration(stage_elements=[tower])).texts
+        assert line not in page(Configuration(stage_elements=[truss])).texts
+
+    @pytest.mark.parametrize("paper", ["A4", "A3", "A2"])
+    @pytest.mark.parametrize("kind, places", [
+        ("truss-straight", [(-1.5, 1.0), (0.0, 1.0), (1.5, 1.0)]),
+        ("truss-circle", [(-1.85, 1.0), (1.85, 1.0), (0.0, 2.85)]),
+        ("truss-corner", [(0.0, 2.85), (-1.85, 0.5)])])
+    def test_no_name_on_the_metal(self, qapp, paper, kind, places):
+        """A truss in its true size is wider than a lamp on large paper: its
+        edge went through the names."""
+        size = {"width": 4.0, "depth": 4.0 if kind != "truss-straight"
+                else 0.3}
+        config = Configuration(
+            fixtures=[lamp(f"PAR {n}", x, y, 4.0)
+                      for n, (x, y) in enumerate(places)],
+            stage_elements=[StageElement(kind, 0, 1, **size)],
+            stage_width=12.0, stage_height=8.0)
+        sheet = page(config, paper)
+        for n in range(len(places)):
+            assert not sheet.metal[0].intersects(sheet.texts[f"PAR {n}"])
+
+    def test_a_name_that_must_stand_on_metal_has_a_white_edge(
+            self, qapp, monkeypatch):
+        """Trusses side by side leave no free place."""
+        config = Configuration(
+            fixtures=[lamp("PAR", 0, 0, 4.0)],
+            stage_elements=[StageElement("truss-straight", 0, n * 0.3,
+                                         width=8.0, depth=0.3)
+                            for n in range(-8, 9)])
+        seen = []
+        monkeypatch.setattr(Paper, "strokePath", lambda _, path, pen:
+                            seen.append(pen.color().name()), raising=False)
+        page(config)
+        assert "#ffffff" in seen
 
     def test_without_heights_no_explanation(self, qapp):
         config = Configuration(

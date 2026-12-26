@@ -1099,7 +1099,10 @@ class StageView(QtWidgets.QGraphicsView):
         # Draw grid if enabled
         if self.grid_visible:
             # Theme-aware secondary tone
-            painter.setPen(QtGui.QPen(self._stage_grid_color, 1))
+            pen = QtGui.QPen(self._stage_grid_color, 1)
+            # As thin at every zoom, like the lines of the trusses.
+            pen.setCosmetic(True)
+            painter.setPen(pen)
             for x in self._grid_lines(center_x_px, width_px):
                 painter.drawLine(QtCore.QLineF(
                     x, stage.top(), x, stage.bottom()))
@@ -1114,6 +1117,7 @@ class StageView(QtWidgets.QGraphicsView):
             x_axis = QtGui.QColor(PAINTED["plan_axis_red"])
             x_axis.setAlpha(90)
             pen = QtGui.QPen(x_axis, 1, QtCore.Qt.PenStyle.DashLine)
+            pen.setCosmetic(True)
             painter.setPen(pen)
             painter.drawLine(QtCore.QLineF(
                 stage.left(), center_y_px, stage.right(), center_y_px))
@@ -1121,6 +1125,7 @@ class StageView(QtWidgets.QGraphicsView):
             y_axis = QtGui.QColor(PAINTED["plan_axis_blue"])
             y_axis.setAlpha(90)
             pen = QtGui.QPen(y_axis, 1, QtCore.Qt.PenStyle.DashLine)
+            pen.setCosmetic(True)
             painter.setPen(pen)
             painter.drawLine(QtCore.QLineF(
                 center_x_px, stage.top(), center_x_px, stage.bottom()))

@@ -226,6 +226,32 @@ class TestLines:
             top = column[:int(picture.middle[1] - 0.08 * ppm)]
             assert top.sum() == pytest.approx(LINE_PX, abs=0.7)
 
+    @pytest.mark.parametrize("surface", [on_the_plan, on_the_plot])
+    def test_a_backdrop_is_no_heavier_than_a_truss(self, qapp, surface):
+        """Its stretched picture had lines four times as thick."""
+        columns = []
+        for kind in ("backdrop", "truss-straight"):
+            picture = surface(StageElement(kind, width=8.0, depth=0.3))
+            x = int(picture.middle[0] - 0.24 * picture.ppm)
+            y = int(picture.middle[1] - 0.08 * picture.ppm)
+            columns.append(picture.cover[:y, x].sum())
+        assert columns[0] == pytest.approx(columns[1], abs=0.7)
+
+    def test_the_grid_is_no_thicker_when_zoomed_in(self, plan):  # noqa: F811
+        """At four times the zoom it was heavier than a truss."""
+        view = plan.view
+        view.scale(4.0, 4.0)
+        view.centerOn(*view.meters_to_pixels(0.25, 0.25))
+        view.scene.clear()
+        view.fixtures.clear()
+        image = view.viewport().grab().toImage()
+        row = [image.pixelColor(x, image.height() // 2).rgb()
+               for x in range(image.width())]
+        ground = max(set(row), key=row.count)
+        other = sum(colour != ground for colour in row)
+        lines = sum(a == ground != b for a, b in zip(row, row[1:]))
+        assert lines and other <= 2 * lines
+
     def test_fewer_bays_when_they_would_blur(self, qapp):
         drawn = [truss_drawing.drawn_bays(8.0, ppm, SMALLEST_BAY_PX)
                  for ppm in (50, 17, 10, 5, 0.1)]
