@@ -1149,11 +1149,13 @@ class FixturesTab(BaseTab):
             self._show_layer(row, fixture)
             self._color_layer(row, fixture)
 
-    def _color_layer(self, row: int, fixture: Fixture):
+    def _layer_color(self, fixture: Fixture) -> str:
         tokens = self._tokens or active_tokens()
-        color = QtGui.QColor(tokens[
-            "text_secondary" if self.config.is_fixture_visible(fixture)
-            else "text_disabled"])
+        return tokens["text_secondary" if self.config.is_fixture_visible(
+            fixture) else "text_disabled"]
+
+    def _color_layer(self, row: int, fixture: Fixture):
+        color = QtGui.QColor(self._layer_color(fixture))
         item = self.table.item(row, COL_LAYER)
         if item is not None and item.foreground().color() != color:
             item.setForeground(QtGui.QBrush(color))
@@ -1204,9 +1206,7 @@ class FixturesTab(BaseTab):
             COL_ADDRESS: tokens["text_secondary"],
             COL_GROUP: (group_color.name() if group_color is not None
                         else tokens["text_disabled"]),
-            COL_LAYER: tokens[
-                "text_secondary" if self.config.is_fixture_visible(fixture)
-                else "text_disabled"],
+            COL_LAYER: self._layer_color(fixture),
         }
         for col in range(self.table.columnCount()):
             table_item = self.table.item(row, col)

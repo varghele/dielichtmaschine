@@ -176,8 +176,8 @@ class StageView(QtWidgets.QGraphicsView):
         self.active_layer = None
         # The lamps and elements that left it by what the user did last.
         # They stay free until something else is selected.
-        self._stacked = []      # the lamps with one of them in one place
         self._still_free = []
+        self._stacked = []      # the lamps that share their place
         self.scene.selectionChanged.connect(self._on_selection_changed)
 
         # Click-to-aim mode (see aim_clicked). UI state, not persisted.
