@@ -78,6 +78,23 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **The size of a truss is asked for in the right words:** length, arm length,
   diameter, or profile and height of a tower, each in one dialog. A circle
   stays round.
+- **One drop-down for the stage layers** in place of a button for each. With
+  many trusses the row made the window wider than the screen. An eye in the
+  list hides or shows a layer. Layers stand by height everywhere, also L1, L2
+  on the plot, the key L passes over hidden ones, and the layer dialog says why
+  a name cannot be used.
+- **Lamps above each other can be reached on the Stage plan.** The higher one is
+  drawn on top, and a small number says how many stand there. Click again for
+  the next one below; the status bar names it ("PAR 3 · 4 m · 2 of 3 here"), the
+  tooltip lists all. A locked lamp is no longer in the way of the mouse.
+- **Working on one stage layer locks less.** A new truss makes its layer the
+  active one. A lamp taken off the layer stays free until something else is
+  selected. Fixtures on no layer are half visible and can be hung on a truss of
+  the active layer. New fixtures and copies are not locked at once.
+- **A LAYER column on the Fixtures tab.** Double-click the cell, or right-click
+  for all selected fixtures, to put them on another layer, as on the Stage tab.
+- **The legend of the Stage plan** explains the signs that are on the plan, and
+  only those, and its texts are no longer cut.
 - **Menu entries that cannot be used are grey** and no longer look like the
   others.
 - **Duplicate at a distance on the Stage tab.** Ctrl+D or right-click >

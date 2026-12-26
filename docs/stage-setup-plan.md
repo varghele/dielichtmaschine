@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stage 7 on 2026-12-26, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 and 8 on 2026-12-26, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -254,6 +254,8 @@ High, size L, stage 6. From: setup-4.
 
 ### 17. Many layers make the window wider than the screen
 
+**Done in stage 8 (2026-12-26).**
+
 High, size M, stage 8. From: layers-4.
 
 - **Steps:** Twelve layers on a festival rig: the window needs 2055 px. The panel, the 3D view and EXPORT are off a Full HD screen, on every tab. At 1280 px the limit is passed with the 7th truss.
@@ -302,6 +304,8 @@ Medium, size S, stage 1. From: setup-13, truss-22, layers-10 (part).
 
 **Partly done in stage 1 (2026-12-24):** a locked lamp has no edit menu, and a right-click reaches the lamp below it.
 
+**Done in stage 8 (2026-12-26).**
+
 Medium, size M, stage 8. From: layers-10, layers-11.
 
 - **Steps:** With Top active, right-click a dimmed lamp: Set Orientation really turns it. With two lamps on one spot, a click always picks the same one, and the names are printed over each other. Ctrl+click, right-click and Shift+wheel hit the dimmed lamp on top.
@@ -329,6 +333,8 @@ Medium, size M, stage 7. From: truss-13.
 - **Fix:** One function per kind for "nearest point of the truss". Towers have a height and keep the height of each lamp (question 5).
 
 ### 25. With an active layer, new or just moved things are locked at once
+
+**Done in stage 8 (2026-12-26).**
 
 Medium, size M, stage 8. From: truss-14, layers-14, layers-15.
 
@@ -527,6 +533,8 @@ Low, size S, stage 2. From: truss-18, truss-24, layers-22.
 - **Fix:** Rename both together while they are equal, and handle a name that is taken. Ask before deleting a truss with lamps. Remove its layer when nothing else uses it.
 
 ### 48. Small layer annoyances
+
+**Done in stage 8 (2026-12-26).**
 
 Low, size S, stage 8. From: layers-16, layers-19, layers-20, layers-21, layers-23.
 
@@ -815,7 +823,7 @@ Built on 2026-12-26: the drawing (19), then catching and towers (24) and the siz
 - A circle stays round. An oval from an old project is left alone until OK in the dialog, which says before that it makes it round.
 - Another length of the arms leaves the joint in its place, so the lamps stay where they are. On a ring the lamps go along with it, old ones as far beside the line as they were. OK without another size moves nothing. A smaller tower keeps its lamps on it.
 - The 3D view draws no trusses at all (ROADMAP v1.12), so nothing there had to follow.
-- Left: two lamps on one point of a tower are still one symbol on the plan (stage 8) and on the plot (stage 11).
+- Left: two lamps on one point of a tower are still one symbol on the plot (stage 11); on the plan they have a number since stage 8.
 
 - **Findings:** 19, 24, 49
 - **What:** Drawn in metres with bays. Ring, arms and towers catch lamps where the metal is.
@@ -824,6 +832,24 @@ Built on 2026-12-26: the drawing (19), then catching and towers (24) and the siz
 - **Also changed on many-universes:** `config/models.py`
 
 ### Stage 8: Layers that fit
+
+Built on 2026-12-26: the drop-down (17), order, dialog and legend (48), then stacked lamps (22), the active layer and the Layer column (25). Tests: `test_layer_picker.py`, `test_layer_order.py`, `test_layer_dialog.py`, `test_plan_legend.py`, `test_stacked_lamps.py`, `test_active_layer.py`, `test_layer_column.py`, the tables `ACTIONS` of `tests/e2e/test_stage_undo.py` and `test_fixtures_undo.py`, `tests/visual/test_720p_layout.py` with 12 layers, `tests/desk/test_stage_window.py`. Settled on the way:
+
+- The drop-down has one width, whatever the layers are called. An eye in the list hides a layer without closing it. DEFINE... is off with ALL.
+- Layers stand by height everywhere, the lowest first, also as L1, L2 on the plot. L passes over hidden ones.
+- The legend is made from what is on the plan, with the drawing code of the plan. On a plan of about 420 px with every sign on it, it still covers the front edge and AUDIENCE.
+- Lamps are drawn by height, those of the active layer above the ones on no layer, locked ones below. A selected lower lamp is not lifted: the order stays true. But the mouse, the menu and the wheel go to it.
+- A first click selects the topmost lamp that is not locked, a repeated one in the same place the next below, then the top again. It counts on release without a drag. Marks in the same place count too. A double click is two clicks. Ctrl+click takes only the topmost in or out. A click elsewhere, or a selection made in another way, starts at the top again.
+- Lamps closer than about 20 cm count as one place: a number stands at the top one, one name instead of all, and the tooltip lists them with their heights. Dimmed lamps in one place are drawn as one, else they would add up to a clear one.
+- A new truss makes its layer the active one, except with ALL. Undo goes back to the layer that was active before, redo makes the truss's active again. If another one was chosen since, that stays. The active layer itself is no step.
+- A lamp or truss that loses the active layer by an action on the plan stays free until something outside it is selected. A click on the empty stage does not end it. A change in the Fixtures table is not kept free.
+- Lamps on no layer are half visible and free while the active layer has a truss to hang them on. Without one they are locked, as before. Ctrl+A leaves them out, clicking a group and a frame do not.
+- Copies keep the layer of the original. They go on the active one when they would be locked at once, or when they came off its truss. A copy of a lamp on no layer therefore no longer joins the active layer when it has a truss.
+- The Layer column shows, a double-click or a right-click chooses, for all selected rows. It does the same as the panel of the Stage tab (`utils/stage_layers.put_on`). The columns of the table give way in a small window.
+- New lamps on the Fixtures tab stand on the active layer, at its height, and are not hung.
+- The hint said others are at 25 %; they are at 18 %, and it says so now.
+- Measured with 480 lamps and 12 layers, 100 of them dragged: 5.2 to 6.0 ms per mouse step, 5.7 to 6.7 before. A table of 500 lamps is filled in 26 ms, 33 before.
+- Left: lamps in one place are still one symbol on the plot (stage 11), and names of neighbours further apart than 20 cm still lie on each other (stage 9).
 
 - **Findings:** 17, 22, 25, 48
 - **What:** Drop-down in place of the button row, stacked lamps, active layer, small annoyances.

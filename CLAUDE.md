@@ -121,7 +121,7 @@ calculation on by default; the faster 3D view and the output in its own process
 without either of them the output can still drop to 14 packets a second while
 the 3D view is open. **In progress: v1.6 stage
 refinement** on branch `v1.6-stage-refinement` (from the matrix branch),
-stages 1 to 7 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
+stages 1 to 8 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
@@ -291,6 +291,10 @@ misreporting state, so a green suite does not mean a working surface.
   DOWN the plan, not turned); from and to the scene with `on_truss` and
   `place_on` of `gui/stage_move.py`. Symbols on plan and
   plot turn only through `utils/orientation.plan_symbol_angle`.
+- What the mouse means on the plan decides `StageView.thing_at` alone, never
+  `itemAt`: several lamps may lie there. The z value of a lamp is its height;
+  do not raise a selected one. What a layer locks and what a lamp gets that is
+  put on one is in `utils/stage_layers.py`, for both tabs.
 - Things on the plan move only through `gui/stage_move.py` (a drag, or `put` for
   places without the mouse) and `gui/stage_arrange.py` (keys, align, spread,
   copies); which truss catches a lamp decides `docking_at` alone. New lamps
