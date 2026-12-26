@@ -30,6 +30,26 @@ GAP_M = 0.5
 _EPS = 1e-6
 
 
+def stacks_of(places) -> list:
+    """The lamps in one place, by their number in ``places``, each stack from
+    the top down: [[3, 0], [1], [2]] for places (x, y, z). One place is
+    closer than APART_M both ways to the top lamp, and of equal heights the
+    later lamp is above: the rule of the plan (StageView.find_stacks)."""
+    stacks = []
+    for n in sorted(range(len(places)), reverse=True,
+                    key=lambda n: (places[n][2], n)):
+        x, y, _z = places[n]
+        for stack in stacks:
+            top = places[stack[0]]
+            if abs(top[0] - x) < APART_M - _EPS \
+                    and abs(top[1] - y) < APART_M - _EPS:
+                stack.append(n)
+                break
+        else:
+            stacks.append([n])
+    return stacks
+
+
 def _half_size(config, lamp) -> tuple:
     """Half the width and depth of the symbol of a lamp."""
     if lamp.type not in BAR_TYPES:

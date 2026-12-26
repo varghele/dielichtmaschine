@@ -194,7 +194,7 @@ def _parse_qxf_for_visualizer(manufacturer: str, model: str, mode_name: str) -> 
         'lumens': 0.0,  # Computed after LED classification
     }
 
-    from utils.fixture_library import get_definition
+    from utils.fixture_library import body_m, get_definition
     defn = get_definition(manufacturer, model)
     if defn is None or defn.root is None:
         _fixture_definition_cache[cache_key] = result
@@ -226,13 +226,9 @@ def _parse_qxf_for_visualizer(manufacturer: str, model: str, mode_name: str) -> 
         # Parse Physical section
         physical = _find_element(root, './/Physical', ns)
         if physical is not None:
-            dims = _find_element(physical, 'Dimensions', ns)
-            if dims is not None:
-                # Dimensions in QXF are in mm, convert to meters
-                width = float(dims.get('Width', 300)) / 1000.0
-                height = float(dims.get('Height', 300)) / 1000.0
-                depth = float(dims.get('Depth', 200)) / 1000.0
-                result['physical'] = {'width': width, 'height': height, 'depth': depth}
+            body = body_m(defn)
+            if body is not None:
+                result['physical'] = dict(zip(('width', 'height', 'depth'), body))
 
             lens = _find_element(physical, 'Lens', ns)
             if lens is not None:

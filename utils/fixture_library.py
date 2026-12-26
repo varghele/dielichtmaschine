@@ -245,6 +245,20 @@ def stands(layout: Tuple[int, int], width: float, height: float) -> bool:
     return rows == 1 and columns > 1 and height > 3 * width > 0
 
 
+def body_m(definition) -> Optional[Tuple[float, float, float]]:
+    """Width, height and depth of the body in metres, as the file has them,
+    or None without any. The one source for the 3D view
+    (utils/tcp/protocol.py) and the printed plot (utils/fixture_size.py)."""
+    physical = _find(definition.root, './/Physical') \
+        if definition is not None and definition.root is not None else None
+    size = _find(physical, 'Dimensions') if physical is not None else None
+    if size is None:
+        return None
+    return (float(size.get('Width', 300)) / 1000.0,
+            float(size.get('Height', 300)) / 1000.0,
+            float(size.get('Depth', 200)) / 1000.0)
+
+
 def pixel_layout(layout: Tuple[int, int], width: float,
                  height: float) -> Tuple[int, int]:
     """The (columns, rows) of ``<Layout>``, stood up where the body says so.
