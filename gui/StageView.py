@@ -189,6 +189,9 @@ class StageView(QtWidgets.QGraphicsView):
         # The left button is down: the item it is meant for, everything a
         # click there reaches (_Click), and the click before it.
         self._meant = self._click = self._last_click = None
+        # Where the wheel was turned over a lamp that is not selected, and
+        # which lamp that was.
+        self._wheel = None
 
         # List to store fixture items
         self.fixtures = {}
@@ -586,6 +589,8 @@ class StageView(QtWidgets.QGraphicsView):
         # From the top to the bottom; of equal ones the later is above.
         order = {id(item): n for n, item in enumerate(self.fixtures.values())}
         stacks = []
+        # A small plan must not make the number too small to be read.
+        count_scale = max(1.0, 1 / (self.transform().m11() or 1.0))
         for x, y, item in sorted(near.values(), reverse=True, key=lambda lamp: (
                 lamp[2].zValue(), order[id(lamp[2])])):
             for stack in stacks:
@@ -598,6 +603,8 @@ class StageView(QtWidgets.QGraphicsView):
             # As many as a click reaches.
             top = lamps[0]
             top.here = sum(lamp.ghosted == top.ghosted for lamp in lamps)
+            if top.here > 1:
+                top.count_scale = count_scale
             if len(lamps) == 1:
                 continue
             self._stacked += lamps
@@ -636,6 +643,28 @@ class StageView(QtWidgets.QGraphicsView):
         lie there."""
         return self._meant is None or self._meant is item
 
+    def _is_near(self, place, point) -> bool:
+        """Whether a point of the view is still at a place of the scene."""
+        return ((self.mapFromScene(place) - point).manhattanLength()
+                < QtWidgets.QApplication.startDragDistance())
+
+    def _for_the_wheel(self, point):
+        """What the wheel is for at a point of the view. A lamp that is not
+        selected may get below another one by it: as long as the mouse stays
+        there it is still for that lamp."""
+        item, held = self.thing_at(point), self._wheel
+        self._wheel = None
+        if not isinstance(item, FixtureItem) or item.isSelected():
+            return item
+        if held is not None and self._is_near(held[0], point):
+            item = next((lamp for lamp in self._reached_at(point)
+                         if self.model_of(lamp) is held[1]), item)
+        else:
+            held = None
+        self._wheel = (held[0] if held else self.mapToScene(point),
+                       self.model_of(item))
+        return item
+
     def _pressed(self, event) -> None:
         """The left button goes down on the plan."""
         point = event.position().toPoint()
@@ -652,8 +681,7 @@ class StageView(QtWidgets.QGraphicsView):
                 way = self.mapFromScene(place) - point
                 again = (thing is self.model_of(meant)
                          and self.scene.selectedItems() == [meant]
-                         and way.manhattanLength()
-                         < QtWidgets.QApplication.startDragDistance())
+                         and self._is_near(place, point))
             self._click = (self.mapToScene(point), stack, meant, again)
         self._last_click = None
 
@@ -669,6 +697,19 @@ class StageView(QtWidgets.QGraphicsView):
         self._last_click = place, self.model_of(chosen)
         if len(stack) > 1:
             self.stack_note.emit(self._place_in(stack, chosen))
+
+    def place_note(self) -> str:
+        """What ``stack_note`` said of the last click, as it is now: a height
+        or layer may have changed since. "" when it is over."""
+        if self._last_click is None:
+            return ""
+        place, thing = self._last_click
+        stack = [item for item in self._reached_at(self.mapFromScene(place))
+                 if isinstance(item, self.STACKED)]
+        item = next((item for item in stack
+                     if self.model_of(item) is thing and item.isSelected()),
+                    None)
+        return self._place_in(stack, item) if item and len(stack) > 1 else ""
 
     @staticmethod
     def _place_in(stack, item) -> str:
@@ -1546,6 +1587,9 @@ class StageView(QtWidgets.QGraphicsView):
 
     def mouseMoveEvent(self, event):
         """Handle mouse move for rubber band selection or panning."""
+        if self._wheel is not None and not self._is_near(
+                self._wheel[0], event.pos()):
+            self._wheel = None
         if self._panning:
             # Translate the view's transform directly. ``delta`` is in
             # widget pixels; QGraphicsView.translate expects scene
@@ -1751,7 +1795,7 @@ class StageView(QtWidgets.QGraphicsView):
         raised = self.get_selected_fixtures()
         shift = event.modifiers() & QtCore.Qt.KeyboardModifier.ShiftModifier
         if len(raised) <= 1:
-            item = self.thing_at(event.position().toPoint())
+            item = self._for_the_wheel(event.position().toPoint())
             raised = [item] if isinstance(item, FixtureItem) else []
             if raised and not shift:
                 event.accept()

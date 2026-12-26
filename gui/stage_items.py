@@ -170,6 +170,11 @@ class FixtureItem(_Draggable, QGraphicsItem):
     here, covered, left_out = 1, False, False
     _bounds_of = _bounds = None
 
+    #: How much larger than the lamp the number is drawn, so that it can be
+    #: read on a small plan.
+    count_scale = _Geometry()
+    _count_scale = 1.0
+
     fixture_type = _Geometry()
     rotation_angle = _Geometry()
     pitch = _Geometry()
@@ -230,7 +235,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
     def boundingRect(self):
         # Qt asks for it several times per lamp and picture.
         key = (self.rotation_angle, self.pitch, self.roll, self.fixture_type,
-               self.size, self.text_height)
+               self.size, self.text_height, self.count_scale)
         if key != self._bounds_of:
             self._bounds_of, self._bounds = key, self._bounds_now()
         return self._bounds
@@ -293,16 +298,22 @@ class FixtureItem(_Draggable, QGraphicsItem):
 
     def _count_rect(self, count: int):
         """Where the number of lamps in this place stands: as high as the
-        hook, on the other side of the symbol."""
-        hook, size = self._hook_rect(), self.COUNT
+        hook, on the other side of the symbol. When it is larger, it grows
+        away from the symbol."""
+        hook, size, larger = self._hook_rect(), self.COUNT, self.count_scale
         return QRectF(max(-hook.center().x() - size / 2, hook.right() + 1),
-                      hook.center().y() - size / 2,
-                      size if count < 10 else size + 6, size)
+                      hook.center().y() + size / 2 - size * larger,
+                      (size if count < 10 else size + 6) * larger,
+                      size * larger)
 
     def _draw_count(self, painter, count: int):
         """A filled box with the number. Of dimmed lamps only its outline:
         through a dimmed box the number would not be seen."""
-        rect = self._count_rect(count)
+        place, larger = self._count_rect(count), self.count_scale
+        painter.save()
+        painter.translate(place.topLeft())
+        painter.scale(larger, larger)
+        rect = QRectF(QPointF(0, 0), place.size() / larger)
         ink = self._theme_text_color()
         if self.ghosted or self.loose:
             painter.setPen(QPen(ink, 1))
@@ -316,6 +327,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
         painter.setFont(_small_font(7))
         painter.drawText(rect.adjusted(-4, -4, 4, 4),
                          Qt.AlignmentFlag.AlignCenter, str(min(count, 99)))
+        painter.restore()
 
     def _draw_hook(self, painter):
         """A lamp that hangs on a truss, also while it is dragged there: a

@@ -305,6 +305,7 @@ class StageTab(BaseTab):
         """
         self._tokens = active_tokens()
         self._drag_note = ""    # what _show_drag_note shows
+        self._stack_noted = False   # and whether it is about a stack
 
         super().__init__(config, parent)
 
@@ -1364,6 +1365,7 @@ class StageTab(BaseTab):
         self.stage_view.fixtures_changed.connect(self._notify_tcp_update)
         self.stage_view.fixtures_changed.connect(self._broadcast_visualizer_refresh)
         self.stage_view.fixtures_changed.connect(self._queue_panel_refresh)
+        self.stage_view.fixtures_changed.connect(self._refresh_stack_note)
 
         # A placed element may have created a stage layer (trusses do),
         # so the layer list / drop-down / combo need a rebuild. Fires for
@@ -1374,8 +1376,7 @@ class StageTab(BaseTab):
         self.stage_view.layers_changed.connect(self._refresh_group_rows)
         self.stage_view.notice.connect(self._show_status)
         self.stage_view.drag_note.connect(self._show_drag_note)
-        self.stage_view.stack_note.connect(
-            lambda text: self._show_drag_note(text, 5000))
+        self.stage_view.stack_note.connect(self._show_stack_note)
 
         # Marks: list managed like the layers list (add / delete / rename,
         # Delete key and a right-click menu on the list).
@@ -1519,12 +1520,27 @@ class StageTab(BaseTab):
         if text:
             self._show_status(text, timeout)
         elif self._drag_note:
-            window = self.window()
-            bar = (window.statusBar() if hasattr(window, "statusBar")
-                   else None)
-            if bar is not None and bar.currentMessage() == self._drag_note:
-                bar.clearMessage()
-        self._drag_note = text
+            if self._drag_note_is_shown():
+                self.window().statusBar().clearMessage()
+        self._drag_note, self._stack_noted = text, False
+
+    def _drag_note_is_shown(self) -> bool:
+        window = self.window()
+        return hasattr(window, "statusBar") \
+            and window.statusBar().currentMessage() == self._drag_note
+
+    def _show_stack_note(self, text: str) -> None:
+        self._show_drag_note(text, 5000)
+        self._stack_noted = bool(text)
+
+    def _refresh_stack_note(self) -> None:
+        """The note on the lamp that was clicked, when its height or place
+        in the stack has changed. Another message is left alone."""
+        if self._stack_noted:
+            text = self.stage_view.place_note()
+            if text != self._drag_note:
+                self._show_stack_note(
+                    text if self._drag_note_is_shown() else "")
 
     def _on_aim_mode_toggled(self, checked: bool) -> None:
         self.stage_view.set_aim_mode(checked)

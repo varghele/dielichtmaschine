@@ -1578,6 +1578,41 @@ class TestAfterwards:
         assert hand.view.active_layer is None
         assert not hand.item("PAR 1").ghosted
 
+    def test_the_note_on_a_stack_follows_the_height(self, hand):
+        """It said the old height and place after a turn of the wheel."""
+        for name, height in (("PAR 1", 6.0), ("PAR 2", 6.5)):
+            lamp = hand.lamp(name)
+            lamp.x, lamp.y, lamp.z = 2.0, -2.5, height
+            lamp.z_uses_group_default = False
+        hand.tab.update_from_config()
+        bar = hand.window.statusBar()
+        hand.click(2.0, -2.5)
+        assert bar.currentMessage() == "PAR 2 · 6.5 m · 1 of 2 here"
+        hand.wheel(2.0, -2.5, -2)
+        assert bar.currentMessage() == "PAR 2 · 6.3 m · 1 of 2 here"
+        hand.wheel(2.0, -2.5, -5)
+        assert bar.currentMessage() == "PAR 2 · 5.8 m · 2 of 2 here"
+        hand.tab.orientation_panel.z_spin.setValue(7.0)
+        assert bar.currentMessage() == "PAR 2 · 7 m · 1 of 2 here"
+        bar.showMessage("Saved")
+        hand.wheel(2.0, -2.5)
+        assert bar.currentMessage() == "Saved"
+
+    def test_the_menus_strike_out_a_hidden_layer(self, hand, monkeypatch):
+        from PyQt6.QtWidgets import QMenu
+        hand.tab._set_layer_visible("Empty", False)
+        struck = []
+
+        def look(menu, *_):
+            for entry in menu.actions():
+                if entry.menu():
+                    struck.append([a.text() for a in entry.menu().actions()
+                                   if a.font().strikeOut()])
+        monkeypatch.setattr(QMenu, "exec", look)
+        hand.menu("PAR 1", None)
+        hand.menu("riser", None)
+        assert struck == [["Empty (2 m)"], ["Empty"]]
+
     def test_the_view_stays_where_it_is(self, hand):
         hand.drag((-3, -1), (-2, -1))
         hand.view.scale(1.7, 1.7)

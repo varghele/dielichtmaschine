@@ -298,6 +298,36 @@ class TestTheRestOfTheMouse:
         assert pile.lamp("PAR 3").z == pytest.approx(4.1)
         assert pile.lamp("PAR 2").z == pytest.approx(6.1)
 
+    def test_the_wheel_keeps_the_lamp_it_began_with(self, pile):
+        """Also when that gets below another one by it."""
+        height(pile, "PAR 3", 5.8)
+        pile.view.update_from_config()
+        heights = lambda: [round(pile.lamp(f"PAR {n}").z, 2)   # noqa: E731
+                           for n in (1, 2, 3)]
+        for _ in range(6):
+            wheel(pile, -1)
+        assert heights() == [2.0, 5.4, 5.8]
+        assert pile.view.rig_undo.stack.count() == 1
+        for _ in range(3):
+            wheel(pile)
+        assert heights() == [2.0, 5.7, 5.8]
+        # The mouse was elsewhere: the top one again.
+        pile.send(QEvent.Type.MouseMove, pile.at(3.0, 3.0), NONE, NONE)
+        wheel(pile)
+        assert heights() == [2.0, 5.7, 5.9]
+        pile.view.fixtures["PAR 1"].setSelected(True)
+        wheel(pile)
+        assert heights() == [2.1, 5.7, 5.9]
+
+    def test_the_wheel_leaves_a_lamp_that_is_locked_now(self, pile):
+        wheel(pile)
+        pile.lamp("PAR 1").layer = "Ground"
+        pile.view.update_from_config()
+        pile.view.set_active_layer("Ground")
+        wheel(pile)
+        assert pile.lamp("PAR 1").z == pytest.approx(2.1)
+        assert pile.lamp("PAR 2").z == pytest.approx(6.1)
+
     def test_the_wheel_passes_over_a_dimmed_one(self, pile):
         pile.lamp("PAR 1").layer = "Ground"
         pile.view.update_from_config()
@@ -396,6 +426,24 @@ class TestWhatIsWritten:
             for yaw in range(0, 360, 15):
                 item = FixtureItem("X", kind, "#ffffff")
                 item.pitch, item.rotation_angle = 90.0, yaw
-                number = item._count_rect(12)
-                assert item.boundingRect().contains(number)
-                assert not number.intersects(item._hook_rect())
+                for larger in (1.0, 1.7, 5.0):
+                    item.count_scale = larger
+                    number = item._count_rect(12)
+                    assert item.boundingRect().contains(number)
+                    assert not number.intersects(item._hook_rect())
+
+    @pytest.mark.parametrize("width", [240, 640, 1000])
+    def test_the_number_can_be_read_on_a_small_plan(self, pile, width):
+        view = pile.view
+        view.resize(width, width * 7 // 10)
+        view.grab()
+        for zoom in (1.0, 0.5, 6.0):
+            view.scale(zoom, zoom)
+            view.grab()
+            top = view.fixtures["PAR 2"]
+            box = view.mapFromScene(top.mapToScene(
+                top._count_rect(3))).boundingRect()
+            assert box.height() >= FixtureItem.COUNT
+            assert top.count_scale == pytest.approx(
+                max(1.0, 1 / view.transform().m11()))
+        assert view.fixtures["PAR 6"].count_scale == 1.0
