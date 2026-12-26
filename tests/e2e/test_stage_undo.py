@@ -322,8 +322,7 @@ OTHER = (-3.4, 0.3)
 METAL = {"truss-circle": [(-1.35, 0.0), (0.0, 1.35)],
          "truss-corner": [(0.0, 1.35), (-1.35, -1.0)],
          "truss-tower": [(0.1, 0.0), (0.2, 0.0)]}
-FREE = {"truss-circle": (1.35, 0.0), "truss-corner": (0.8, 1.35),
-        "truss-tower": (-0.28, 0.0)}
+FREE = {"truss-circle": (1.35, 0.0), "truss-corner": (0.8, 1.35)}
 RING = CORNER = {"width": 3.0, "depth": 3.0}
 
 
@@ -472,7 +471,9 @@ ACTIONS = {
         "PAR 2", **RING), "Resize Other"),
     "size of a tower": (with_a("truss-tower", menu(
         "Other", "Tower Size...", size(width=0.3, height=2.0),
-        FREE["truss-tower"]), "PAR 1", "PAR 2", heights=(1.0, 3.5)), "Resize Other"),
+        # Off the lamps and the mark Crowd, however large the plan is.
+        (-0.3, 0.42)), "PAR 1", "PAR 2", heights=(1.0, 3.5),
+        width=1.0, depth=1.0), "Resize Other"),
     "hang a lamp on a circle": (with_a(
         "truss-circle", lambda h: h.drag((1, -1), (-2, 0)), **RING),
         "Move PAR 3"),
