@@ -24,7 +24,7 @@ from utils.geometry import GeometryBuilder
 from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import bind_style
 from gui.widgets.decimal_spin_box import DecimalSpinBox
-from utils.orientation import MOUNTING_PRESET_ANGLES
+from utils.orientation import MOUNTING_PRESET_ANGLES, preset_of
 
 logger = logging.getLogger(__name__)
 
@@ -2595,18 +2595,7 @@ class OrientationPanel(QWidget):
 
     def _find_matching_preset(self, yaw: float, pitch: float, roll: float) -> str:
         """Find which preset matches the given values, or 'custom' if none match."""
-        tolerance = 0.1  # Small tolerance for floating point comparison
-
-        for preset_id, values in self.PRESET_VALUES.items():
-            if values is None:  # Skip 'custom' preset
-                continue
-            preset_yaw, preset_pitch, preset_roll = values
-            if (abs(yaw - preset_yaw) < tolerance and
-                abs(pitch - preset_pitch) < tolerance and
-                abs(roll - preset_roll) < tolerance):
-                return preset_id
-
-        return 'custom'
+        return preset_of(yaw, pitch, roll) or 'custom'
 
     def _rotate_by_90(self, axis: str):
         """Rotate the specified axis by +90 degrees, wrapping to stay in valid range."""

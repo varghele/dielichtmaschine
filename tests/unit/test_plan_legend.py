@@ -256,3 +256,57 @@ def test_the_marks_have_the_colours_of_the_plan(qapp, make_tab, theme):
             ("Z", "plan_axis_blue")):
         assert shows(text, token), (text, token)
     assert not shows("STANDING", "mount_hanging")
+
+
+#: label, yaw, pitch, roll: the sign, tilted
+SIGNS = {
+    ("hanging", 0, 90, 0): ("hanging", False),
+    ("custom", 45, 90, 0): ("hanging", False),      # turned on the plan
+    ("custom", -170, -90, 0): ("standing", False),
+    ("standing", 30, 90, 0): ("hanging", False),    # the angles count
+    ("hanging", 30, 45, 0): ("hanging", True),
+    ("custom", 0, 45, 0): ("own", True),
+    ("custom", 90, 0, 0): ("wall", False),
+    ("custom", -180, 0, 0): ("wall", False),        # as +180
+    ("custom", 45, 0, 0): ("own", True),            # which wall is that?
+    ("wall_left", 45, 0, 0): ("wall", False),       # turned with its truss
+    ("hanging", 0, 0, 0): ("hanging", True),        # nobody set them yet
+}
+
+
+@pytest.mark.parametrize("pose", SIGNS)
+def test_a_turned_lamp_still_hangs(make_tab, pose):
+    """Finding 51: the dot, the legend and the panel say the same, and
+    looking at a lamp does not change its angles."""
+    mounting, yaw, pitch, roll = pose
+    name, tilted = SIGNS[pose]
+    config = Configuration(fixtures=[lamp(1, mounting, pitch, yaw=yaw,
+                                          roll=roll)])
+    tab = make_tab(config)
+    item = tab.stage_view.fixtures["P1"]
+    assert item.mounting_sign() == (name, tilted)
+    assert (item._wall_mark() is not None) == (name == "wall")
+    assert texts(tab) == [{
+        "hanging": "HANGING", "standing": "STANDING", "wall": "WALL",
+        "own": "OWN ANGLE"}[name] + ", TILTED" * (tilted and name != "own")]
+    item.setSelected(True)
+    checked = [key for key, button in
+               tab.orientation_panel.preset_buttons.items()
+               if button.isChecked()]
+    if not tilted and pose[0] != "wall_left":
+        assert checked[0].split("_")[0] == name
+    fixture = config.fixtures[0]
+    assert (fixture.mounting, fixture.yaw, fixture.pitch, fixture.roll) == pose
+
+
+def test_a_lamp_turned_in_the_panel_stays_hanging(make_tab):
+    config = Configuration(fixtures=[lamp(1)])
+    tab = make_tab(config)
+    tab.stage_view.fixtures["P1"].setSelected(True)
+    tab.orientation_panel.yaw_spin.setValue(30.0)
+    fixture = config.fixtures[0]
+    assert (fixture.mounting, fixture.yaw, fixture.pitch) == (
+        "hanging", 30.0, 90.0)
+    assert texts(tab) == ["HANGING"]
+    tab.orientation_panel.pitch_spin.setValue(40.0)
+    assert fixture.mounting == "custom" and texts(tab) == ["OWN ANGLE"]

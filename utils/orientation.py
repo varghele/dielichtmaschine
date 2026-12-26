@@ -90,6 +90,44 @@ def _same_angles(a, b, tol: float = 0.01) -> bool:
     return all(abs(x - y) <= tol for x, y in zip(a, b))
 
 
+def preset_of(yaw: float, pitch: float, roll: float,
+              tol: float = 0.1) -> str:
+    """The mounting preset these angles are, "" for none. The one place
+    that recognises a preset: the panel, the dialog, the plan and its
+    legend ask here.
+
+    A lamp that hangs or stands does so whichever way it is turned, so its
+    yaw does not count. That of a wall mount says which wall it is."""
+    for name, (its_yaw, its_pitch, its_roll) in MOUNTING_PRESET_ANGLES.items():
+        off = 0.0 if name in ('hanging', 'standing') else \
+            (yaw - its_yaw + 180.0) % 360.0 - 180.0
+        if all(abs(a) < tol for a in (off, pitch - its_pitch,
+                                      roll - its_roll)):
+            return name
+    return ""
+
+
+@lru_cache(maxsize=4096)     # the plan asks at every repaint
+def mounting_sign(mounting: str, yaw: float, pitch: float,
+                  roll: float) -> Tuple[str, bool]:
+    """What the plan shows of how a lamp is mounted: "hanging",
+    "standing", "wall" or "own", and whether it is tilted out of that.
+
+    The angles count. ``mounting``, the label, says only what a lamp was
+    before it was tilted, or that a wall mount turned with its truss is
+    still one. All zeros are angles nobody has set yet
+    (:func:`migrate_orientation_angles`), and no wall in front."""
+    unset = not (yaw or pitch or roll)
+    name = "" if unset else preset_of(yaw, pitch, roll)
+    if name in ('hanging', 'standing'):
+        return name, False
+    if name or mounting.startswith('wall_'):
+        return "wall", False
+    if mounting in ('hanging', 'standing'):
+        return mounting, True
+    return ("wall", False) if unset else ("own", True)
+
+
 def migrate_orientation_angles(mounting: str, yaw: float, pitch: float,
                                roll: float) -> Tuple[float, float, float]:
     """Bring one stored orientation up to the canonical table.

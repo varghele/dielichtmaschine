@@ -25,8 +25,6 @@ TEXT_GAP, ENTRY_GAP = 6, 16
 #: The width of a truss sample; the other marks are narrower.
 TRUSS_WIDTH = 28
 
-_WALLS = ("wall_left", "wall_right", "wall_back", "wall_front")
-
 
 class _Sample(FixtureItem):
     """A lamp that is not on the plan; its marks have the plan's colours."""
@@ -54,14 +52,7 @@ def _found(view) -> list:
                  for item in lamps + elements}
         found += [("layer", look) for look in ("active", "none", "other")
                   if look in looks]
-    mounts = set()
-    for item in lamps:
-        wall = item.mounting in _WALLS
-        name = ("wall" if wall else item.mounting
-                if item.mounting in ("hanging", "standing") else "own")
-        tilted = not wall and item._is_custom_orientation()
-        # Angles of its own that belong to no mounting are a grey ring.
-        mounts.add((name, tilted or name == "own"))
+    mounts = {item.mounting_sign() for item in lamps}
     found += [("mount", name, tilted)
               for name in ("hanging", "standing", "wall", "own")
               for tilted in (False, True) if (name, tilted) in mounts]
@@ -196,7 +187,7 @@ class PlanLegend(QWidget):
 
     def _draw_mount(self, painter, name, tilted) -> None:
         if name == "wall":
-            sample = _Sample(self._view, mounting="wall_back")
+            sample = _Sample(self._view, mounting="wall_back", pitch=0.0)
             painter.translate(-sample._wall_mark().center())
         else:
             from utils.orientation import preset_angles

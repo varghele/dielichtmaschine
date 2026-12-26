@@ -7,7 +7,7 @@ from math import atan2, cos, degrees, radians, sin
 
 from utils.fixture_capabilities import chassis_from_legacy_type
 from utils.orientation import (
-    BAR_TYPES, PLAN_VERTICAL, plan_axes, plan_symbol_angle)
+    BAR_TYPES, PLAN_VERTICAL, mounting_sign, plan_axes, plan_symbol_angle)
 from gui.theme_style import active_tokens, token_color
 from gui import truss_drawing
 from gui.hidden_layers import strike_hidden
@@ -505,8 +505,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
         """The bar on the wall side of a wall mount, before it is turned,
         or None: behind the lamp, whose front is the top of a bar symbol
         and the right of all others."""
-        if self.mounting not in (
-                "wall_left", "wall_right", "wall_back", "wall_front"):
+        if self.mounting_sign()[0] != "wall":
             return None
         width, length = self.WALL_MARK, self.size * 0.6
         if self.fixture_type in BAR_TYPES:
@@ -522,19 +521,8 @@ class FixtureItem(_Draggable, QGraphicsItem):
         """
         indicator_size = 8
 
-        # Determine color based on mounting
-        tokens = active_tokens()
-        if self.mounting == "hanging":
-            color = QColor(tokens["mount_hanging"])  # beam down
-        elif self.mounting == "standing":
-            color = QColor(tokens["mount_standing"])  # beam up
-        elif self.mounting in ("wall_left", "wall_right", "wall_back", "wall_front"):
-            color = QColor(tokens["mount_wall"])
-        else:
-            color = QColor(tokens["mount_unknown"])
-
-        # Check if this is a custom orientation (non-preset values)
-        is_custom = self._is_custom_orientation()
+        name, tilted = self.mounting_sign()
+        color = token_color({"own": "mount_unknown"}.get(name, f"mount_{name}"))
 
         mark = self._wall_mark()
         if mark is not None:
@@ -546,7 +534,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(color))
 
-            if is_custom:
+            if tilted:
                 # Draw ring (hollow) for custom orientation
                 painter.setPen(QPen(color, 2))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -555,19 +543,11 @@ class FixtureItem(_Draggable, QGraphicsItem):
                 # Draw filled dot for preset orientation
                 painter.drawEllipse(QRectF(-indicator_size/2, -indicator_size/2, indicator_size, indicator_size))
 
-    def _is_custom_orientation(self) -> bool:
-        """Whether pitch/roll differ from the mounting's preset.
-
-        Compared against the canonical preset values: the presets are
-        body orientations with non-zero components (hanging = pitch 90),
-        so the old "any non-zero pitch/roll" test would flag every
-        preset as custom. Yaw is excluded - the item's rotation_angle is
-        free on-plan rotation, not an orientation override.
-        """
-        from utils.orientation import preset_angles
-        _, preset_pitch, preset_roll = preset_angles(self.mounting)
-        return (abs(self.pitch - preset_pitch) > 0.1
-                or abs(self.roll - preset_roll) > 0.1)
+    def mounting_sign(self) -> tuple:
+        """Which sign the lamp has, and whether it is tilted; the legend
+        goes by it too."""
+        return mounting_sign(self.mounting, self.rotation_angle, self.pitch,
+                             self.roll)
 
     def _paint_rotation(self) -> float:
         """Screen rotation (degrees) of the symbol, the same as on the
