@@ -659,3 +659,48 @@ def test_window_minimum_fits_a_720p_screen(small_window):
         f"window effective minimum {natural.width()}x{natural.height()} "
         f"exceeds {W}x{H}"
     )
+
+
+def assert_the_page_of_an_element_fits(window):
+    from PyQt6.QtWidgets import QApplication
+    from tests.visual.harness import CUT_OFF, cut_off_buttons
+    from utils.stage_element_catalog import CATALOG
+    config, tab = window.config, window.stage_tab
+    before = list(config.stage_elements), list(config.stage_layers)
+    _open_tab(window, 2)
+    width = window.minimumSizeHint().width()
+    page = tab.element_panel
+    try:
+        for kind in CATALOG:
+            element = tab.stage_view.add_stage_element_at(kind, -10.25, -8.5)
+            if kind in ("truss-circle", "truss-tower"):
+                element.depth += 0.25       # with the line about it
+                tab.stage_view.update_from_config()
+            tab.stage_view.select_models([element])
+            for _ in range(1000):       # the scrolled page is laid out later
+                QApplication.processEvents()
+                if page.height() >= page.minimumSizeHint().height():
+                    break
+            assert page.isVisible() and tab.isVisible(), kind
+            assert page.minimumSizeHint().width() <= page.width(), kind
+            area = page.parentWidget()
+            while not hasattr(area, "viewport"):
+                area = area.parentWidget()
+            assert area.widget().width() <= area.viewport().width(), kind
+            assert page.layers.height() >= page.layers.sizeHint().height()
+            for field in page.fields:
+                if field.isVisible():
+                    line = field.lineEdit()
+                    assert line.fontMetrics().horizontalAdvance(
+                        line.text()) < line.width(), (kind, line.text())
+            assert cut_off_buttons(window) == [], CUT_OFF
+        assert window.minimumSizeHint().width() == width <= W
+    finally:
+        config.stage_elements[:], config.stage_layers[:] = before
+        tab.update_from_config()
+        window.rig_undo.stack.clear()
+        QApplication.processEvents()
+
+
+def test_the_page_of_an_element_fits(small_window):
+    assert_the_page_of_an_element_fits(small_window)

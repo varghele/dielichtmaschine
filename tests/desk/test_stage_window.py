@@ -222,3 +222,19 @@ def test_stacked_lamps_are_reached_by_clicking_again(result):
     assert result["stacked"] == down + down[:2]
     assert result["pulled out"] == [
         [0.0, 0.5, 1.0], [0.0, 0.5, 3.0], [2.0, 0.5, 2.0]]
+
+
+def test_a_truss_as_a_whole(result):
+    """Numbered, turned in the panel, copied with its lamps, deleted: the
+    keys reach the plan and the fields of the real window."""
+    assert result["numbers"] == [1, 2]
+    assert result["element page"] == [
+        "Truss 1", "1 \u00b7 PAR 4", "2 \u00b7 PAR 5"]
+    assert result["turned"] == [
+        90.0, [0.0, 2.0, 4.0, "Truss 1", True],
+        [0.0, 0.0, 4.0, "Truss 1", True]]
+    assert result["copy"] == ["Truss 2", 90.0, 2, [
+        ["PAR 4 (Copy)", 1, True, 0.0, 1.0],
+        ["PAR 5 (Copy)", 2, True, 0.0, -1.0]]]
+    assert result["deleted"] == [
+        "Truss 2 carries 2 fixture(s).", ["Truss 1"], [False, False]]

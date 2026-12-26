@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
 LEFT, RIGHT = 1, 3
 ALT, CONTROL, Y, Z = 0xffe9, 0xffe3, 0x79, 0x7a      # key symbols of X11
 S, RETURN, ESCAPE = 0x73, 0xff0d, 0xff1b
-A, D, SHIFT = 0x61, 0x64, 0xffe1
+A, D, SHIFT, DELETE = 0x61, 0x64, 0xffe1, 0xffff
 LEFT_KEY, UP_KEY, RIGHT_KEY, DOWN_KEY = 0xff51, 0xff52, 0xff53, 0xff54
 
 
@@ -429,6 +429,50 @@ def main(project, folder):
                                  lamp(8), window.statusBar().currentMessage()]
         picture("tower")
 
+    def a_truss_as_a_whole():
+        """Two lamps on a truss get numbers; the truss is turned in the
+        panel, copied with its lamps and deleted, with the keyboard."""
+        config = window.config
+        truss = view.add_stage_element_at("truss-straight", 0.0, 1.0)
+        view.stage_element_items[-1].set_size(4.0, 0.3)
+        view.scene.clearSelection()
+        yield 200
+        yield from drag(at(-0.5, -2.0), at(-1.0, 1.0))      # PAR 4
+        yield from drag(at(0.5, -2.0), at(1.0, 1.0))        # PAR 5
+        yield from menu(at(0.3, 1.0), "Number fixtures")
+        result["numbers"] = [config.fixtures[n].number for n in (3, 4)]
+        yield from click(at(0.3, 1.0))
+        panel = window.stage_tab.element_panel
+        picture("element")
+        result["element page"] = [panel.name_field.text()] + [
+            panel.lamps.item(n).text() for n in range(panel.lamps.count())]
+        field = panel.angle_field
+        yield from click(field.mapToGlobal(QPoint(20, field.height() // 2)))
+        yield from with_control(A)
+        yield from press(0x39, 0x30, RETURN)
+        yield 200
+        result["turned"] = [truss.rotation, lamp(4), lamp(5)]
+        yield from click(at(0.0, 1.3))
+        yield from with_control(D)
+        yield 200
+        picture("duplicate a truss")
+        yield from press(RETURN)
+        yield 400
+        copy = config.stage_elements[-1]
+        result["copy"] = [
+            copy.label, copy.rotation, len(config.stage_elements),
+            [[f.name, f.number, f.docked_to == copy.element_id,
+              round(f.x - copy.x, 2), round(f.y - copy.y, 2)]
+             for f in config.fixtures[8:]]]
+        picture("copy of a truss")
+        yield from press(DELETE)
+        yield 300
+        yield from reply(QMessageBox.StandardButton.Yes)
+        yield 200
+        result["deleted"] = [result["question"].split("\n")[0],
+                             [e.label for e in config.stage_elements],
+                             [bool(f.docked_to) for f in config.fixtures[8:]]]
+
     def layers():
         """The drop-down of the layers, with the mouse and the keys."""
         from config.models import StageLayer
@@ -511,6 +555,8 @@ def main(project, folder):
         yield from take_all_back()
         window.config.fixtures[7].z = 0.5       # was no step
         view.update_from_config()
+        yield from a_truss_as_a_whole()
+        yield from take_all_back()
         yield from delete_changed_trusses()
         yield from touch_things()
         yield from undo_in_the_way()

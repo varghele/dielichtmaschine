@@ -1,4 +1,5 @@
-"""PlaceField: a place in metres in the panel of the Stage tab."""
+"""PlaceField: a number of one or several things in the panel of the Stage tab:
+a place, a size, a height, an angle."""
 
 from PyQt6.QtCore import QEvent, Qt, QTimer
 
@@ -6,8 +7,8 @@ from gui.widgets.metre_spin_box import MetreSpinBox
 
 
 class PlaceField(MetreSpinBox):
-    """The X or Y of one or several lamps. Lamps with different ones show
-    "-", and a number typed over it is for all.
+    """The X or Y of one or several lamps or elements, by default. Things
+    with different ones show "-", and a number typed over it is for all.
 
     ``valueChanged`` comes only when the number is finished: with Enter, by
     leaving the field or from its arrows. On the way to 12 a lamp must not
@@ -18,11 +19,14 @@ class PlaceField(MetreSpinBox):
 
     REACH_M = 1000.0
 
-    def __init__(self, parent=None):
-        super().__init__(parent, short=False)
-        # The lowest number stands for "-": nobody types it.
-        self.setRange(-self.REACH_M, self.REACH_M)
-        self.setSingleStep(0.1)
+    def __init__(self, parent=None, *, lowest: float = -REACH_M,
+                 highest: float = REACH_M, step: float = 0.1,
+                 short: bool = False):
+        super().__init__(parent, short=short)
+        self._lowest = lowest
+        # One below the lowest number stands for "-".
+        self.setRange(lowest - 1, highest)
+        self.setSingleStep(step)
         self.setKeyboardTracking(False)
         self.editingFinished.connect(self._finished)
         self._typed = None      # the text after the last key
@@ -44,9 +48,14 @@ class PlaceField(MetreSpinBox):
             return
         same = {round(place, 2) + 0.0 for place in places}
         self.blockSignals(True)
+        self.setMinimum(self._lowest - (len(same) != 1))
         self.setSpecialValueText("" if len(same) == 1 else "-")
         self.setValue(same.pop() if len(same) == 1 else self.minimum())
         self.blockSignals(False)
+
+    def set_lowest(self, lowest: float) -> None:
+        """Before ``show_places``, which makes room for "-"."""
+        self._lowest = lowest
 
     def drop_typing(self) -> None:
         """The field is for other lamps now."""
@@ -82,6 +91,11 @@ class PlaceField(MetreSpinBox):
             return
         self._select_mark()
         super().keyPressEvent(event)
+
+    def valueFromText(self, text: str) -> float:
+        value = super().valueFromText(text)
+        return value if text == self.specialValueText() \
+            else max(self._lowest, value)
 
     def stepEnabled(self):
         """No arrows on "-": there is no number to step from."""

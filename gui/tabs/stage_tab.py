@@ -45,7 +45,8 @@ from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication, QPoint,
                           QRect, pyqtSignal)
 
 from utils.app_settings import app_settings
-from utils.stage_element_catalog import goes_with, is_tower, is_truss
+from utils.stage_element_catalog import (
+    CATALOG, goes_with, is_tower, is_truss)
 from config.models import (
     Configuration, Spot, StageLayer, primary_group, primary_group_name)
 from .base_tab import BaseTab
@@ -56,10 +57,12 @@ from gui.ui_metrics import (
     ACTION_STRIP_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
 )
 from gui import stage_arrange
+from gui.element_panel import ElementPanel
 from gui.StageView import StageView
 from gui.stage_items import GHOST_OPACITY, FixtureItem
 from gui.dialogs.orientation_dialog import OrientationDialog, OrientationPanel
 from gui.fixture_numbering import double_note
+from gui.stage_undo import name_of
 from gui.widgets.decimal_spin_box import DecimalSpinBox
 from gui.widgets.embedded_visualizer import EmbeddedVisualizer
 from gui.widgets.layer_picker import LayerPicker
@@ -67,6 +70,7 @@ from gui.widgets.metre_spin_box import MetreSpinBox
 from gui.widgets.number_field import NumberField
 from gui.widgets.place_field import PlaceField
 from gui.widgets.plan_legend import PlanLegend
+from gui.widgets.stat_tile import stat_tile
 
 logger = logging.getLogger(__name__)
 
@@ -367,7 +371,8 @@ class StageTab(BaseTab):
     # -- action strip ---------------------------------------------------
 
     def _build_action_strip(self) -> QtWidgets.QWidget:
-        """38px strip: ACTIVE LAYER drop-down, lock hint, MORPH, EXPORT."""
+        """38px strip: ACTIVE LAYER drop-down, lock hint, PLACE MARK, LOCK
+        ELEMENTS, MORPH, EXPORT."""
         from PyQt6.QtGui import QFont
         from gui.icons import line_icon
         from gui.typography import MicroLabel, display_font
@@ -423,6 +428,21 @@ class StageTab(BaseTab):
                 "Hold Shift to keep placing. Movement effects and the Live\n"
                 "tab aim at marks."))
         strip_row.addWidget(self.aim_btn)
+
+        # A way of looking at the plan, like the active layer; also in the
+        # menus of the plan. The tint says that it is on.
+        self.lock_elements_btn = QtWidgets.QPushButton(
+            QCoreApplication.translate("StageTab", "LOCK ELEMENTS"))
+        self.lock_elements_btn.setProperty("role", "cta-outline")
+        self.lock_elements_btn.setFont(strip_font)
+        self.lock_elements_btn.setCheckable(True)
+        self.lock_elements_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lock_elements_btn.setToolTip(QCoreApplication.translate(
+            "StageTab",
+            "Trusses, risers and all other elements stay where they are.\n"
+            "Clicks and frames go through them. Trusses still catch "
+            "fixtures."))
+        strip_row.addWidget(self.lock_elements_btn)
 
         self.morph_btn = QtWidgets.QPushButton(QCoreApplication.translate(
             "StageTab", "MORPH..."))
@@ -857,6 +877,7 @@ class StageTab(BaseTab):
                 "  - Shift + arrow keys: by 1 cm\n"
                 "  - Ctrl+A: select all fixtures\n"
                 "  - Ctrl+D: duplicate\n"
+                "  - Delete: delete marks and elements\n"
                 "  - Alt while dragging: do not hang on a truss\n"
                 "  - Esc while dragging: put everything back")
         )
@@ -1188,27 +1209,6 @@ class StageTab(BaseTab):
         column_layout.addWidget(right_splitter, 1)
         return column
 
-    def _stat_tile(self, caption_text, value=None):
-        """Reference stat tile: raised bordered cell, mono micro caption
-        over a mono value, a label or the field ``value``. Theme-owned
-        via role="stat-tile" (shared with the Structure inspector)."""
-        from gui.typography import MicroLabel, mono_font
-
-        tile = QtWidgets.QWidget()
-        tile.setProperty("role", "stat-tile")
-        tile.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        layout = QtWidgets.QVBoxLayout(tile)
-        layout.setContentsMargins(9, 7, 9, 7)
-        layout.setSpacing(2)
-        caption = MicroLabel(caption_text, point_size=7, tracking_em=0.1)
-        caption.setProperty("role", "stat-caption")
-        layout.addWidget(caption)
-        value = value or QtWidgets.QLabel("-")
-        value.setProperty("role", "stat-value")
-        value.setFont(mono_font(11))
-        layout.addWidget(value, 1)      # in line with a taller neighbour
-        return tile, value
-
     def _build_inspector(self) -> QtWidgets.QWidget:
         """SELECTION card + LAYERS section (reference right column)."""
         from PyQt6.QtGui import QFont
@@ -1239,35 +1239,47 @@ class StageTab(BaseTab):
         header_row.addWidget(self.selection_group_label)
         inspector_layout.addLayout(header_row)
 
+        # The page for fixtures. The one for elements takes its place.
+        self.fixture_page = QtWidgets.QWidget()
+        page_layout = QtWidgets.QVBoxLayout(self.fixture_page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(10)
+        inspector_layout.addWidget(self.fixture_page)
+        self.element_panel = ElementPanel(self.stage_view)
+        self.element_panel.setVisible(False)
+        inspector_layout.addWidget(self.element_panel)
+
         stats_row = QtWidgets.QHBoxLayout()
         stats_row.setSpacing(8)
-        tile_x, self.stat_x = self._stat_tile(QCoreApplication.translate(
+        tile_x, self.stat_x = stat_tile(QCoreApplication.translate(
             "StageTab", "X / m"), PlaceField())
         self.stat_x.setToolTip(QCoreApplication.translate(
             "StageTab", "Metres from the centre, negative to the left.\n"
-            "Enter applies it to all selected fixtures."))
-        tile_y, self.stat_y = self._stat_tile(QCoreApplication.translate(
+            "Enter applies it to all that is selected. Fixtures on a\n"
+            "selected truss go along with it."))
+        tile_y, self.stat_y = stat_tile(QCoreApplication.translate(
             "StageTab", "Y / m"), PlaceField())
         self.stat_y.setToolTip(QCoreApplication.translate(
             "StageTab", "Metres from the centre, negative to the audience.\n"
-            "Enter applies it to all selected fixtures."))
-        tile_z, self.stat_z = self._stat_tile(QCoreApplication.translate(
+            "Enter applies it to all that is selected. Fixtures on a\n"
+            "selected truss go along with it."))
+        tile_z, self.stat_z = stat_tile(QCoreApplication.translate(
             "StageTab", "Z / m"))
-        tile_number, self.stat_number = self._stat_tile(
+        tile_number, self.stat_number = stat_tile(
             QCoreApplication.translate("StageTab", "Number"), NumberField())
         self.stat_number.setToolTip(QCoreApplication.translate(
             "StageTab", "The number on the label of the fixture. It stays "
             "when the fixture is moved. Empty: none."))
         for tile in (tile_x, tile_y, tile_z, tile_number):
             stats_row.addWidget(tile, 1)
-        inspector_layout.addLayout(stats_row)
+        page_layout.addLayout(stats_row)
 
         # Two equal numbers on one truss.
         self.number_hint = QtWidgets.QLabel("")
         self.number_hint.setProperty("role", "hint-info")
         self.number_hint.setWordWrap(True)
         self.number_hint.setVisible(False)
-        inspector_layout.addWidget(self.number_hint)
+        page_layout.addWidget(self.number_hint)
 
         layer_combo_row = QtWidgets.QHBoxLayout()
         layer_combo_row.setSpacing(8)
@@ -1288,7 +1300,7 @@ class StageTab(BaseTab):
                 "(same as right-click > Assign to Layer).")
         )
         layer_combo_row.addWidget(self.layer_combo, 1)
-        inspector_layout.addLayout(layer_combo_row)
+        page_layout.addLayout(layer_combo_row)
 
         self.selection_hint = QtWidgets.QLabel(
             QCoreApplication.translate(
@@ -1310,7 +1322,7 @@ class StageTab(BaseTab):
         # looking at the layer control. Kept out of the way otherwise.
         # (_reveal_hint_on_hover installs the enter/leave filter.)
         self.selection_hint.setVisible(False)
-        inspector_layout.addWidget(self.selection_hint)
+        page_layout.addWidget(self.selection_hint)
         self._reveal_hint_on_hover(self.layer_combo, self.selection_hint)
 
         # Persistent inline orientation editor — re-bound by the
@@ -1328,7 +1340,7 @@ class StageTab(BaseTab):
         # controls below remain reachable; the outer inspector scroll
         # absorbs any overflow on short windows.
         self.orientation_panel.preview_group.setMaximumHeight(190)
-        inspector_layout.addWidget(self._caption(QCoreApplication.translate(
+        page_layout.addWidget(self._caption(QCoreApplication.translate(
             "StageTab", "Orientation")))
         # Added directly, no inner scroll: the editor (preview + the two
         # control panels + apply row) now fits the 448px column widthwise,
@@ -1336,7 +1348,7 @@ class StageTab(BaseTab):
         # (see _build_right_column) that absorbs vertical overflow on short
         # windows. An inner vertical-scroll-off area used to clip the lower
         # controls once the preview was restored above them.
-        inspector_layout.addWidget(self.orientation_panel)
+        page_layout.addWidget(self.orientation_panel)
 
         # -- LAYERS -----------------------------------------------------
         inspector_layout.addWidget(self._caption(QCoreApplication.translate(
@@ -1399,6 +1411,10 @@ class StageTab(BaseTab):
         self.stage_view.notice.connect(self._show_status)
         self.stage_view.drag_note.connect(self._show_drag_note)
         self.stage_view.stack_note.connect(self._show_stack_note)
+        self.lock_elements_btn.toggled.connect(
+            self.stage_view.set_elements_locked)
+        self.stage_view.elements_locked_changed.connect(
+            self.lock_elements_btn.setChecked)
 
         # Marks: list managed like the layers list (add / delete / rename,
         # Delete key and a right-click menu on the list).
@@ -1742,6 +1758,7 @@ class StageTab(BaseTab):
         """An X, a Y or a number that was typed without Enter counts now."""
         for field in (self.stat_x, self.stat_y, self.stat_number):
             field.interpretText()
+        self.element_panel.take_typed()
 
     def save_to_config(self):
         """Save fixture positions and spots back to configuration, with a
@@ -2797,9 +2814,10 @@ class StageTab(BaseTab):
         self._update_selection_inspector(selected)
 
     def _set_place(self, axis: str, metres: float) -> None:
-        """A number typed or stepped in the X or Y field."""
-        selected = self._selected_fixture_items()
-        if selected:
+        """A number typed or stepped in the X or Y field: for the lamps, and
+        the elements that are selected with them."""
+        selected = self.stage_view.scene.selectedItems()
+        if self._selected_fixture_items():
             stage_arrange.set_place(self.stage_view, selected, axis, metres)
         QTimer.singleShot(0, self._refresh_panel)   # a truss may have it
 
@@ -2835,6 +2853,8 @@ class StageTab(BaseTab):
                     f"{layer.name} · {layer.z_height:g} m", layer.name)
         self.layer_combo.blockSignals(False)
         self._sync_layer_combo_to_selection()
+        self.element_panel.show_layers(
+            self.config.layers_by_height() if self.config else ())
 
     def _selected_fixture_items(self):
         if not hasattr(self, "stage_view"):
@@ -2845,15 +2865,27 @@ class StageTab(BaseTab):
         ]
 
     def _update_selection_inspector(self, selected):
-        """Selection name, group color, X/Y/Z stat tiles, combo enable."""
-        if not selected:
-            self.selection_label.setText(QCoreApplication.translate(
+        """Selection name, group color, X/Y/Z stat tiles, combo enable. For
+        elements without fixtures their own page."""
+        elements = self.stage_view.selected_elements()
+        names = []
+        if selected:
+            names.append(
+                selected[0].fixture_name if len(selected) == 1
+                else QCoreApplication.translate(
+                    "StageTab", "{0} fixtures").format(len(selected)))
+        if elements:
+            names.append(
+                name_of(elements[0].element) if len(elements) == 1
+                else QCoreApplication.translate(
+                    "StageTab", "{0} elements").format(len(elements)))
+        self.selection_label.setText(
+            " · ".join(names) or QCoreApplication.translate(
                 "StageTab", "No fixture selected"))
-        elif len(selected) == 1:
-            self.selection_label.setText(selected[0].fixture_name)
-        else:
-            self.selection_label.setText(QCoreApplication.translate(
-                "StageTab", "{0} fixtures").format(len(selected)))
+        self.element_panel.refresh()
+        of_elements = bool(elements) and not selected
+        self.fixture_page.setVisible(not of_elements)
+        self.element_panel.setVisible(of_elements)
 
         group_names = {getattr(item, "group", "") or "" for item in selected}
         if len(group_names) == 1 and next(iter(group_names)):
@@ -2863,12 +2895,21 @@ class StageTab(BaseTab):
             self.selection_group_label.setText(name)
             bind_style(self.selection_group_label, lambda t: (
                 f"color: {data_color or t['text_secondary']};"))
+        elif of_elements and len(elements) == 1 and elements[0].element.label:
+            # What it is, beside its name.
+            self.selection_group_label.setText(
+                CATALOG[elements[0].element.kind].label)
+            unbind_style(self.selection_group_label)
         else:
             self.selection_group_label.setText("")
             unbind_style(self.selection_group_label)
 
+        # What a number typed there moves: with elements among the lamps
+        # those too, and not the lamps that hang on one of them.
         places = [self.stage_view.pixels_to_meters(item.x(), item.y())
-                  for item in selected]
+                  for item in stage_arrange.movers(
+                      self.stage_view, [*selected, *elements])] \
+            if selected else []
         for n, field in enumerate((self.stat_x, self.stat_y)):
             field.setEnabled(bool(selected))
             field.show_places([place[n] for place in places])

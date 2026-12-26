@@ -347,8 +347,6 @@ ALLOWED = {
         "gui/tabs/stage_tab.py": {
             ("StageTab._element_grid", "setSpacing(1)"): 1,
             ("StageTab._make_group_row", "setContentsMargins(13)"): 1,
-            ("StageTab._stat_tile", "setContentsMargins(7)"): 2,
-            ("StageTab._stat_tile", "setContentsMargins(9)"): 2,
         },
         "gui/tabs/structure_tab.py": {
             ("PartCard.__init__", "setSpacing(5)"): 1,
@@ -365,6 +363,10 @@ ALLOWED = {
             ("HomeScreen.__init__", "setSpacing(-1)"): 1,
             ("HomeScreen.__init__", "setSpacing(18)"): 1,
             ("RecentRow.__init__", "setContentsMargins(9)"): 2,
+        },
+        "gui/widgets/stat_tile.py": {
+            ("stat_tile", "setContentsMargins(7)"): 2,
+            ("stat_tile", "setContentsMargins(9)"): 2,
         },
         "timeline_ui/audio_lane_widget.py": {
             ("AudioLaneWidget._create_compact_controls_widget",

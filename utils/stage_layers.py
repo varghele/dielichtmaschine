@@ -1,8 +1,48 @@
 """What a stage layer does to a lamp, the same on the Stage tab and on the
 Fixtures tab: which lamps are locked while one layer is edited, and what a
-lamp gets that is put on a layer."""
+lamp gets that is put on a layer. And the layer a truss has for itself."""
 
+import copy as copying
+import re
+import uuid
+
+from config.models import StageLayer
 from utils.stage_element_catalog import height_on, is_truss
+
+
+def names_its_layer(element) -> bool:
+    """A truss and the layer made for it have one name, until one of them is
+    given another."""
+    return bool(is_truss(element.kind) and element.layer
+                and element.label == element.layer)
+
+
+def add_element_copy(config, original, active=None):
+    """Append a copy of a stage element to the project, in the same place.
+    Its name is the next free one: Truss 2 after Truss 1, Front 2 after
+    Front. A truss with a layer of its own gets a new one of its name. Any
+    other copy stays on the layer of the original, or goes on ``active``, the
+    one that is edited (None: all are)."""
+    new = copying.deepcopy(original)
+    new.element_id = uuid.uuid4().hex[:12]
+    if original.label:
+        taken = {layer.name for layer in config.stage_layers} | {
+            element.label for element in config.stage_elements}
+        stem, n = re.fullmatch(r"(.*?)\s*(\d{0,6})", original.label,
+                               re.DOTALL).groups()
+        n = int(n or 1) + 1
+        while (label := f"{stem} {n}".strip()) in taken:
+            n += 1
+        new.label = label
+    if names_its_layer(original) \
+            and config.get_stage_layer(original.layer) is not None:
+        config.stage_layers.append(
+            StageLayer(new.label, z_height=new.z_height))
+        new.layer = new.label
+    elif active:
+        new.layer = active
+    config.stage_elements.append(new)
+    return new
 
 
 def has_truss(config, layer_name: str) -> bool:

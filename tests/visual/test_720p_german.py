@@ -6,7 +6,8 @@ from tests.visual.harness import CUT_OFF, cut_off_buttons
 from tests.visual.test_720p_layout import (
     TABS, W, _open_tab, assert_a_busy_live_tab_is_whole,
     assert_many_layers_need_no_width,
-    assert_song_header_is_whole, open_small_window)
+    assert_song_header_is_whole, assert_the_page_of_an_element_fits,
+    open_small_window)
 from tests.visual.test_german_dialogs import _German
 
 
@@ -55,6 +56,10 @@ def test_long_device_names_do_not_widen_the_window(german_window):
 
 def test_many_layers_need_no_width(german_window):
     assert_many_layers_need_no_width(german_window)
+
+
+def test_the_page_of_an_element_fits(german_window):
+    assert_the_page_of_an_element_fits(german_window)
 
 
 def test_the_song_info_is_whole(german_window):

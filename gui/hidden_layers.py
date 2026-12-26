@@ -22,6 +22,13 @@ def strike_hidden(action, layer) -> None:
         action.setFont(font)
 
 
+def tick_layer(action, present: bool) -> None:
+    """An entry of a menu to choose a layer: a tick when all that it is for
+    is on that one now."""
+    action.setCheckable(True)
+    action.setChecked(present)
+
+
 def hidden_layers_note(config) -> str:
     """The note beside a view of the stage, "" while nothing is hidden."""
     layers = len(hidden_layer_names(config))

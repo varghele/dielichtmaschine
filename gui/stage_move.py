@@ -226,26 +226,44 @@ def take(lamp, docking) -> None:
     lamp.update()       # its text, also when it did not move
 
 
-def dockings_for(view, places: dict) -> dict:
+def movers(view, items) -> list:
+    """Of these items those that move by themselves: lamps and elements. A
+    lamp on a truss that is among them goes along with it, and must not be
+    moved a second time."""
+    held = {item.element.element_id for item in items
+            if isinstance(item, StageElementItem)} - {""}
+    return [item for item in items if isinstance(item, StageElementItem)
+            or isinstance(item, FixtureItem) and item.docked_to not in held]
+
+
+def dockings_for(view, places: dict, but=()) -> dict:
     """{lamp: docking} for lamps that get new places ({item: place in the
-    scene}). They hang or come off as after a drag to there, all of them as
-    soon as one of them moves: a row does not end up half on a truss and
-    half on the floor below it. A lamp that neither moves nor changes its
+    scene}), without the trusses ``but``. They hang or come off as after a
+    drag to there, all of them as soon as one of them moves: a row does not
+    end up half on a truss and half on the floor below it. A lamp that neither moves nor changes its
     truss is left out."""
     moving = {lamp for lamp, place in places.items()
               if (place - lamp.pos()).manhattanLength() > 1e-6}
     if not moving:
         return {}
-    dockings = dockings_at(view, places)
+    dockings = dockings_at(view, places, but=but)
     return {lamp: docking for lamp, docking in dockings.items()
             if lamp in moving or docking.changes.get(
                 "docked_to", lamp.docked_to) != lamp.docked_to}
 
 
 def put(view, places: dict) -> None:
-    """Give lamps new places, see ``dockings_for``. Says what hangs
-    anew."""
-    dockings = numbered(view, dockings_for(view, places))
+    """Give lamps and elements (``movers``) new places. Lamps: see
+    ``dockings_for``. A truss takes its lamps along, and as in a drag it
+    does not catch those that move with it. Says what hangs anew."""
+    elements = [item for item in places if isinstance(item, StageElementItem)]
+    for item in elements:
+        way = places[item] - item.pos()
+        for thing in (item, *view.lamps_on(item.element)):
+            thing.setPos(thing.pos() + way)
+    dockings = numbered(view, dockings_for(view, {
+        lamp: place for lamp, place in places.items()
+        if lamp not in elements}, elements))
     text = note({lamp: docking for lamp, docking in dockings.items()
                  if docking.changes.get("docked_to", "")
                  not in ("", lamp.docked_to)})
@@ -253,6 +271,8 @@ def put(view, places: dict) -> None:
         twice = take_all(view, dockings)
         view.apply_layer_visibility()
         view.say(text, twice)
+    elif elements:
+        view.save_positions_to_config()
 
 
 def note(dockings: dict) -> str:
@@ -284,7 +304,7 @@ class Move:
 
     def __init__(self, view, items):
         items = [item for item in dict.fromkeys(items)
-                 if item.isVisible() and not getattr(item, "ghosted", False)]
+                 if item.isVisible() and not item.out_of_reach]
         self.view = view
         self.trusses = [item for item in items
                         if isinstance(item, StageElementItem)]

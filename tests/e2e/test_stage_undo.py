@@ -226,6 +226,56 @@ def type_a_place(hand, axis, text, *names):
     QTest.keyClick(field, Qt.Key.Key_Return)
 
 
+def in_the_panel(field, text, *names):
+    """Type into a field of the page for elements."""
+    def act(hand):
+        hand.select(*names)
+        spin = getattr(hand.tab.element_panel, field + "_field")
+        assert spin.isVisible()
+        if isinstance(spin, QLineEdit):
+            spin.selectAll()
+            QTest.keyClicks(spin, text)
+        else:
+            hand.type(spin, text)
+        QTest.keyClick(spin, Qt.Key.Key_Return)
+    return act
+
+
+def hold_the_arrow_of_the_angle(hand):
+    hand.select("Truss 1")
+    for _ in range(5):
+        hand.tab.element_panel.angle_field.stepUp()
+
+
+def choose_a_layer(layer, *names):
+    def act(hand):
+        hand.select(*names)
+        combo = hand.tab.element_panel.layers
+        combo.setCurrentIndex(combo.findData(layer))
+        combo.activated.emit(combo.currentIndex())
+    return act
+
+
+def delete_with_the_key(*names):
+    return lambda hand: keys(hand, *names, press=[Qt.Key.Key_Delete])
+
+
+def duplicate_elements(*names, lamps=True, count=2, active=None):
+    def act(hand):
+        def fill(dialog):
+            dialog.count.setValue(count)
+            dialog.x.setValue(0.5)
+            dialog.y.setValue(-1.0)
+            dialog.lamps_too.setChecked(lamps)
+            return OK
+        if active:
+            hand.tab._set_active_layer(active)
+        hand.dialogs.on("DuplicateDialog", fill)
+        keys(hand, *names, press=[Qt.Key.Key_D],
+             modifiers=Qt.KeyboardModifier.ControlModifier)
+    return act
+
+
 def arrange(entry, clicked, *names):
     """Right-click one of the selected lamps and choose."""
     return lambda hand: (hand.select(*names), hand.menu(clicked, entry))
@@ -563,6 +613,62 @@ ACTIONS = {
     "delete a truss with lamps": (
         menu("Truss 1", "Delete element"), "Delete Truss 1"),
     "delete an element": (menu("riser", "Delete element"), "Delete Riser"),
+    "type an X of a truss": (
+        in_the_panel("x", "0.5", "Truss 1"), "Move Truss 1"),
+    "type a Y of several elements": (
+        in_the_panel("y", "1,25", "Truss 1", "riser"), "Move 2 objects"),
+    "type an X for lamps and a truss": (
+        lambda h: type_a_place(h, "x", "0.5", "PAR 1", "Hung 1", "Truss 1"),
+        "Move 2 objects"),
+    "type the angle of a truss": (
+        in_the_panel("angle", "17,5", "Truss 1"), "Turn Truss 1"),
+    "type the angle of several elements": (
+        in_the_panel("angle", "-30", "Truss 1", "riser"), "Turn 2 objects"),
+    "hold the arrow of the angle": (
+        hold_the_arrow_of_the_angle, "Turn Truss 1"),
+    "type the length of a truss": (
+        in_the_panel("width", "2", "Truss 1"), "Resize Truss 1"),
+    "type the depth of an element": (
+        in_the_panel("depth", "1.5", "riser"), "Resize Riser"),
+    "type the height of a truss": (
+        in_the_panel("height", "5.5", "Truss 1"), "Set height of Truss 1"),
+    "type the height of a tower": (with_a(
+        "truss-tower", in_the_panel("height", "2", "Other"), "PAR 1", "PAR 2",
+        heights=(1.0, 3.5)), "Set height of Other"),
+    "give a corner equal arms": (with_a(
+        "truss-corner", lambda h: (
+            h.select("Other"), h.tab.element_panel.arms_differ.click()),
+        "PAR 1", "PAR 2", width=3.0, depth=2.0), "Resize Other"),
+    "type the name of a truss": (
+        in_the_panel("name", "Front", "Truss 1"), "Rename Front"),
+    "layer of elements in the panel": (
+        choose_a_layer("Empty", "Truss 1", "riser"), "Set layer of 2 objects"),
+    "layer of lamps and their truss": (
+        lambda h: (h.select("PAR 1", "Hung 1", "Truss 1"),
+                   h.menu("PAR 1", "Empty (2 m)")), "Set layer of 3 objects"),
+    "turn several elements": (
+        lambda h: (h.select("Truss 1", "riser"),
+                   h.menu("riser", "Rotate +45°")), "Turn 2 objects"),
+    "align elements and a lamp": (
+        arrange("Align in a column", "riser", "riser", "Truss 1", "PAR 1",
+                "Hung 1"), "Align 2 objects"),
+    "delete elements with the key": (
+        delete_with_the_key("Truss 1", "riser"), "Delete 2 objects"),
+    "delete an element and a mark with the key": (
+        delete_with_the_key("riser", "Singer"), "Delete 2 objects"),
+    "delete elements from the menu": (
+        lambda h: (h.select("Truss 1", "riser"),
+                   h.menu("riser", "Delete 2 elements")), "Delete 2 objects"),
+    "duplicate a truss with its lamps": (
+        duplicate_elements("Truss 1"), "Duplicate Truss 1"),
+    "duplicate a truss without its lamps": (
+        duplicate_elements("Truss 1", lamps=False), "Duplicate Truss 1"),
+    "duplicate a truss of the active layer": (
+        duplicate_elements("Truss 1", active="Truss 1"),
+        "Duplicate Truss 1"),
+    "duplicate lamps, a truss and an element": (
+        duplicate_elements("PAR 1", "Hung 1", "Truss 1", "riser", count=1),
+        "Duplicate 3 objects"),
     "add a layer": (add_a_layer, "Add Balcony"),
     "edit a layer": (edit_a_layer, "Edit Sky"),
     "delete a layer": (
@@ -712,7 +818,25 @@ def shows_the_project(hand):
     assert tab.grid_size.value() == view.grid_size_m == config.grid_size
     selected = view.get_selected_fixtures()
     assert set(tab.orientation_panel.fixtures) == set(selected)
-    if len(selected) == 1:
+    elements, page = view.selected_elements(), tab.element_panel
+    assert page.isHidden() != bool(elements and not selected) \
+        == tab.fixture_page.isHidden()
+    if len(elements) == 1:
+        element = elements[0].element
+        assert page.name_field.text() == element.label
+        assert [page.x_field.value(), page.y_field.value(),
+                page.angle_field.value()] \
+            == pytest.approx([element.x, element.y, element.rotation],
+                             abs=0.006)
+        assert page.width_field.value() == pytest.approx(
+            element.width, abs=0.006)
+        if element.z_height is not None:
+            assert page.height_field.value() == pytest.approx(element.z_height)
+        assert page.layers.currentData() == element.layer
+        assert {id(lamp) for lamp in page._lamps} == {
+            id(lamp) for lamp in config.fixtures
+            if lamp.docked_to == element.element_id}
+    if len(selected) == 1 and not elements:
         lamp = selected[0].fixture
         assert (tab.stat_x.text(), tab.stat_y.text(), tab.stat_z.text()) == (
             f"{round(lamp.x, 2) + 0.0:.2f}", f"{round(lamp.y, 2) + 0.0:.2f}",
@@ -882,6 +1006,15 @@ def cancelled_copies(hand):
     lambda h: h.tab._set_layer_visible("Ground", False),
     lambda h: h.tab.snap_to_grid.setChecked(False),
     lambda h: h.tab.show_axes_checkbox.click(),
+    lambda h: h.tab.lock_elements_btn.click(),
+    lambda h: (h.tab.lock_elements_btn.click(), h.drag((3, 0.5), (2, 1.5))),
+    lambda h: h.drag((1.6, -0.4), (4.4, 1.4)),
+    in_the_panel("angle", "360", "Truss 1"),
+    in_the_panel("name", "Truss 1", "Truss 1"),
+    lambda h: (
+        h.dialogs.on("DuplicateDialog", lambda dialog: CANCEL),
+        keys(h, "Truss 1", press=[Qt.Key.Key_D],
+             modifiers=Qt.KeyboardModifier.ControlModifier)),
 ], ids=["click", "wobbling click", "click on a truss", "click on a mark",
         "click on nothing", "rubber band", "there and back", "esc", "typed and back",
         "keys and back", "keys across a truss", "keys for nothing",
@@ -890,7 +1023,9 @@ def cancelled_copies(hand):
         "cancelled layer", "cancelled orientation", "cancelled length",
         "cancelled height", "cancelled label", "the same height",
         "the same layer", "select all", "active layer", "hide a layer",
-        "snap", "axes"])
+        "snap", "axes", "lock elements", "drag a locked element",
+        "a frame around an element", "a full turn", "the same name",
+        "cancelled copies of a truss"])
 def test_no_step(hand, act):
     lamps = asdict(hand.config)["fixtures"][:3]
     act(hand)

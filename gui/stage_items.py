@@ -1,16 +1,18 @@
-from PyQt6.QtWidgets import QApplication, QGraphicsItem
+from PyQt6.QtWidgets import QApplication, QGraphicsItem, QMenu
 from PyQt6.QtCore import QCoreApplication, QEvent, Qt, QRectF, QPointF
 from PyQt6.QtGui import (
-    QPen, QBrush, QColor, QPainter, QPainterPath, QFontMetrics, QTransform)
+    QPen, QBrush, QColor, QKeySequence, QPainter, QPainterPath, QFontMetrics,
+    QTransform)
 from functools import lru_cache
 from math import atan2, cos, degrees, radians, sin
 
+from utils.stage_element_catalog import HIGHEST_TRUSS_M
 from utils.fixture_capabilities import chassis_from_legacy_type
 from utils.orientation import (
     BAR_TYPES, PLAN_VERTICAL, mounting_sign, plan_axes, plan_symbol_angle)
 from gui.theme_style import active_tokens, token_color
 from gui import truss_drawing
-from gui.hidden_layers import strike_hidden
+from gui.hidden_layers import strike_hidden, tick_layer
 from gui.widgets import decimal_spin_box
 from gui.widgets.fixture_icons import (
     ACCENT_LAMPS,
@@ -93,6 +95,14 @@ class _Draggable:
     _dragging = False   # the drag distance is passed
     _step = None        # (view, undo list, its open step) while it is held
 
+    ghosted = False     # it is not on the active layer
+    locked = False      # it is an element, and those are locked
+
+    @property
+    def out_of_reach(self) -> bool:
+        """The mouse passes it: a click or a frame is for what lies below."""
+        return self.ghosted or self.locked
+
     def mousePressEvent(self, event):
         if not self.scene().views()[0].is_meant(self):
             event.ignore()      # Qt asks the next one below
@@ -110,7 +120,7 @@ class _Draggable:
                               view.rig_undo.begin("move", things))
 
     def mouseMoveEvent(self, event):
-        if getattr(self, "ghosted", False):
+        if self.out_of_reach:
             # Locked under the mouse: this moves the item itself, so the
             # cleared ItemIsMovable flag does not stop it.
             event.ignore()
@@ -741,9 +751,19 @@ class StageElementItem(_Draggable, QGraphicsItem):
             return
         self.ghosted = ghosted
         self.setOpacity(GHOST_OPACITY if ghosted else 1.0)
-        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not ghosted)
-        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, not ghosted)
-        if ghosted:
+        self._follow_locks()
+
+    def set_locked(self, locked: bool) -> None:
+        """The switch "Lock elements" of the view. Drawn as always."""
+        if locked != self.locked:
+            self.locked = locked
+            self._follow_locks()
+
+    def _follow_locks(self) -> None:
+        free = not self.out_of_reach
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, free)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, free)
+        if not free:
             self.setSelected(False)
         self.update()
 
@@ -823,92 +843,107 @@ class StageElementItem(_Draggable, QGraphicsItem):
         try:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return False
-            view.resize_stage_element(self, *dialog.size())
+            view.resize_elements([self], lambda _element: dialog.size())
             return True
         finally:
             dialog.deleteLater()
 
     def contextMenuEvent(self, event):
-        if self.ghosted:
+        """The menu of this element. When others are selected with it, only
+        what can be done with all of them at once."""
+        if self.out_of_reach:
             event.ignore()
             return
-        from PyQt6.QtWidgets import QMenu, QInputDialog
-        from gui.dialogs.element_size_dialog import size_entry
-        from gui.stage_arrange import has_line
-        from utils.stage_element_catalog import is_tower, is_truss
+        event.accept()
         view = self.scene().views()[0]
         menu = QMenu()
-        rotate_left = menu.addAction(QCoreApplication.translate("StageItems", "Rotate -45°"))
-        rotate_right = menu.addAction(QCoreApplication.translate("StageItems", "Rotate +45°"))
-        rename = menu.addAction(QCoreApplication.translate("StageItems", "Set Label..."))
-        size_action = menu.addAction(size_entry(self.element.kind))
-        spread_action = height_action = None
-        # The height of a tower is one of its sizes.
-        if is_truss(self.element.kind) and not is_tower(self.element.kind):
-            height_action = menu.addAction(QCoreApplication.translate(
-                "StageItems",
-                "Truss Height..."))
-        if has_line(self.element) and len(view.to_spread_on(self)) > 1:
-            spread_action = menu.addAction(QCoreApplication.translate(
-                "StageItems", "Spread fixtures evenly"))
-        layer_menu = menu.addMenu(QCoreApplication.translate("StageItems", "Assign to Layer"))
-        layer_actions = {}
-        clear_action = layer_menu.addAction(QCoreApplication.translate("StageItems", "(none)"))
-        for layer in view.config.layers_by_height():
-            action = layer_menu.addAction(layer.name)
-            strike_hidden(action, layer)
-            layer_actions[action] = layer.name
-        number_action = None
-        if view.lamps_on(self.element):
-            number_action = menu.addAction(QCoreApplication.translate(
-                "StageItems", "Number fixtures"))
-        menu.addSeparator()
-        remove = menu.addAction(QCoreApplication.translate("StageItems", "Delete element"))
-
+        does = self._fill_menu(menu, view)
         chosen = menu.exec(event.screenPos())
-        if chosen is rotate_left:
-            view.turn_stage_element(self, -45)
-        elif chosen is rotate_right:
-            view.turn_stage_element(self, 45)
-        elif spread_action is not None and chosen is spread_action:
-            view.spread_on(self)
-        elif number_action is not None and chosen is number_action:
-            view.number_fixtures([lamp.fixture for lamp in
-                                  view.lamps_on(self.element)])
-        elif chosen is size_action:
-            if not self._edit_size():
-                event.accept()
-                return
-        elif height_action is not None and chosen is height_action:
-            value, ok = decimal_spin_box.get_double(
-                None, QCoreApplication.translate("StageItems", "Truss Height"),
-                QCoreApplication.translate(
-                    "StageItems",
-                    "Hang height (m), for the truss and the fixtures on it:"),
-                self.element.z_height, 0.0, 30.0, 2)
-            if ok:
-                view.set_truss_height(self.element, value)
-            event.accept()
-            return
-        elif chosen is rename:
-            text, ok = QInputDialog.getText(
-                None,
-                QCoreApplication.translate("StageItems", "Element Label"),
-                QCoreApplication.translate("StageItems", "Label:"),
-                text=self.element.label)
-            if ok:
-                view.rename_stage_element(self, text)
-        elif chosen is clear_action:
-            view.set_element_layer(self, "")
-        elif chosen in layer_actions:
-            view.set_element_layer(self, layer_actions[chosen])
-        elif chosen is remove:
-            view.delete_stage_element(self)
-            event.accept()
-            return
-        else:
-            event.accept()
-            return
-        self.update()
-        view.apply_layer_visibility()
-        event.accept()
+        if chosen in does:
+            does[chosen]()
+
+    def _fill_menu(self, menu, view) -> dict:
+        """Returns {action: what it does}."""
+        from gui.dialogs.element_size_dialog import size_entry
+        from gui.stage_arrange import align_entries, has_line
+        from utils.stage_element_catalog import is_tower, is_truss
+        items = [item for item in view.selected_elements()
+                 if item is not self]
+        items.insert(0, self)
+        alone, does = len(items) == 1, {}
+
+        def entry(text, act, menu=menu):
+            action = menu.addAction(text)
+            does[action] = act
+            return action
+
+        entry(QCoreApplication.translate("StageItems", "Rotate -45°"),
+              lambda: view.turn_elements(items, -45))
+        entry(QCoreApplication.translate("StageItems", "Rotate +45°"),
+              lambda: view.turn_elements(items, 45))
+        if alone:
+            entry(QCoreApplication.translate("StageItems", "Set Label..."),
+                  lambda: self._edit_label(view))
+            entry(size_entry(self.element.kind), self._edit_size)
+            # The height of a tower is one of its sizes.
+            if is_truss(self.element.kind) \
+                    and not is_tower(self.element.kind):
+                entry(QCoreApplication.translate(
+                    "StageItems", "Truss Height..."),
+                    lambda: self._edit_height(view))
+            if has_line(self.element) and len(view.to_spread_on(self)) > 1:
+                entry(QCoreApplication.translate(
+                    "StageItems", "Spread fixtures evenly"),
+                    lambda: view.spread_on(self))
+        layer_menu = menu.addMenu(QCoreApplication.translate(
+            "StageItems", "Assign to Layer"))
+        layers = {item.element.layer for item in items}
+        for name, layer in [("", None), *(
+                (layer.name, layer) for layer in
+                view.config.layers_by_height())]:
+            action = entry(name or QCoreApplication.translate(
+                "StageItems", "(none)"),
+                lambda name=name: view.set_layer_of_elements(items, name),
+                layer_menu)
+            tick_layer(action, layers == {name})
+            if layer is not None:
+                strike_hidden(action, layer)
+        hung = [lamp.fixture for item in items
+                for lamp in view.lamps_on(item.element)]
+        if hung:
+            entry(QCoreApplication.translate("StageItems", "Number fixtures"),
+                  lambda: view.number_fixtures(hung))
+        menu.addSeparator()
+        align_entries(view, view.scene.selectedItems(), self, entry)
+        view.show_key(entry(QCoreApplication.translate(
+            "StageView", "Duplicate..."), view.duplicate_selected),
+            view.DUPLICATE)
+        view.add_lock_entry(menu, does)
+        menu.addSeparator()
+        view.show_key(entry(
+            QCoreApplication.translate("StageItems", "Delete element")
+            if alone else QCoreApplication.translate(
+                "StageItems", "Delete {0} elements").format(len(items)),
+            lambda: view.delete_elements(items)),
+            QKeySequence.StandardKey.Delete)
+        return does
+
+    def _edit_label(self, view) -> None:
+        from PyQt6.QtWidgets import QInputDialog
+        text, ok = QInputDialog.getText(
+            None,
+            QCoreApplication.translate("StageItems", "Element Label"),
+            QCoreApplication.translate("StageItems", "Label:"),
+            text=self.element.label)
+        if ok:
+            view.rename_stage_element(self, text)
+
+    def _edit_height(self, view) -> None:
+        value, ok = decimal_spin_box.get_double(
+            None, QCoreApplication.translate("StageItems", "Truss Height"),
+            QCoreApplication.translate(
+                "StageItems",
+                "Hang height (m), for the truss and the fixtures on it:"),
+            self.element.z_height, 0.0, HIGHEST_TRUSS_M, 2)
+        if ok:
+            view.set_truss_height(self.element, value)

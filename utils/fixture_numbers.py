@@ -94,6 +94,13 @@ def _series(config, lamps) -> dict:
     return series
 
 
+def lamps_in_order(config, truss) -> list:
+    """The lamps on a truss as they are counted."""
+    return _series(config, [
+        lamp for lamp in config.fixtures if truss.element_id
+        and lamp.docked_to == truss.element_id]).get(truss.element_id, [])
+
+
 def _others(config, lamps) -> dict:
     """The numbers of all other lamps, by series."""
     own = set(map(id, lamps))

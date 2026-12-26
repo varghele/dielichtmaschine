@@ -126,7 +126,7 @@ def test_fit_takes_in_what_stands_beside_the_stage(plan):       # noqa: F811
     # A place on the stage does not change what is shown.
     lamp.x, lamp.y = -4.9, 2.9
     view.delete_spots(["Spot1"])
-    view.delete_stage_element(view.stage_element_items[0])
+    view.delete_elements(view.stage_element_items[:1])
     view.update_from_config()
     view.fit_to_stage()
     assert scale(view) == before

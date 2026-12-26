@@ -21,6 +21,8 @@ CATEGORY_TRUSS = "Trusses (static)"
 
 #: Where a truss hangs until it is given another height.
 TRUSS_HEIGHT_M = 4.0
+#: The highest one that can be typed, and the lowest top of a tower.
+HIGHEST_TRUSS_M, LOWEST_TOP_M = 30.0, 0.1
 
 
 @dataclass(frozen=True)

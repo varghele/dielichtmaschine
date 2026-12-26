@@ -6,7 +6,7 @@ from PyQt6.QtCore import pyqtProperty, QCoreApplication
 from PyQt6.QtGui import QColor
 from gui import stage_arrange
 from gui.group_palette import NO_GROUP_COLOR
-from gui.hidden_layers import strike_hidden
+from gui.hidden_layers import strike_hidden, tick_layer
 from gui.stage_items import FixtureItem, SpotItem, StageElementItem
 from gui.fixture_numbering import double_note, number_lamps
 from gui.stage_move import (
@@ -20,7 +20,7 @@ from utils.free_places import APART_M, beside_last
 from utils.orientation import turn_orientation
 from utils.stage_element_catalog import (
     CATALOG, goes_with, height_set, is_tower, is_truss, make_element)
-from utils.stage_layers import locks, put_on
+from utils.stage_layers import locks, names_its_layer, put_on
 from utils.truss_shape import shape_of
 
 
@@ -78,6 +78,8 @@ class StageView(QtWidgets.QGraphicsView):
     drag_note = QtCore.pyqtSignal(str)
     # Which of several things in one place is selected; "" when that is over
     stack_note = QtCore.pyqtSignal(str)
+    # "Lock elements" was switched on or off
+    elements_locked_changed = QtCore.pyqtSignal(bool)
 
     # Signal emitted when user requests to set orientation for selected fixtures
     set_orientation_requested = QtCore.pyqtSignal(list)  # List of FixtureItem
@@ -187,6 +189,12 @@ class StageView(QtWidgets.QGraphicsView):
         # They stay free until something else is selected.
         self._still_free = []
         self._stacked = []      # the lamps that share their place
+        # "Lock elements": the mouse passes trusses, risers and so on. UI
+        # state like the active layer. The new ones stay free until
+        # something else is selected.
+        self.elements_locked = False
+        self._new_elements = []
+        self._said = None       # what each_element collects
         self.scene.selectionChanged.connect(self._on_selection_changed)
 
         # Click-to-aim mode (see aim_clicked). UI state, not persisted.
@@ -284,6 +292,7 @@ class StageView(QtWidgets.QGraphicsView):
             # to the previous config's layer set.
             self.active_layer = None
             self._still_free, self._last_click = [], None
+            self.set_elements_locked(False)
         self.config = config
         self.update_from_config()
 
@@ -505,6 +514,24 @@ class StageView(QtWidgets.QGraphicsView):
         self._still_free = []
         self._show_layers()
 
+    def set_elements_locked(self, locked: bool) -> None:
+        """"Lock elements": trusses, risers and all other elements stay
+        where they are, and a click or a frame goes through them to what is
+        below. Trusses still catch lamps, and nothing is dimmed."""
+        if locked == self.elements_locked:
+            return
+        if self._drag is not None:
+            self.end_drag()
+        self.elements_locked, self._new_elements = locked, []
+        self._show_layers()
+        self.elements_locked_changed.emit(locked)
+
+    def free_for_now(self, elements, lamps=()) -> None:
+        """New things stay free until something else is selected, whatever
+        is locked."""
+        self._new_elements = list(elements)
+        self._still_free = [*elements, *lamps] if self.active_layer else []
+
     def apply_layer_visibility(self):
         """Show the layers after the user changed something on the plan.
         What was free until now and lost the active layer by that stays
@@ -523,10 +550,11 @@ class StageView(QtWidgets.QGraphicsView):
 
     def _on_selection_changed(self) -> None:
         self.stack_note.emit("")
-        if self._still_free:
-            free = set(map(id, self._still_free))
-            if any(id(thing) not in free for thing in self.selected_models()):
-                self._still_free = []
+        for name in ("_still_free", "_new_elements"):
+            free = set(map(id, getattr(self, name)))
+            if free and any(id(thing) not in free
+                            for thing in self.selected_models()):
+                setattr(self, name, [])
                 self._show_layers()
 
     def _show_layers(self):
@@ -565,6 +593,8 @@ class StageView(QtWidgets.QGraphicsView):
                 active is not None and item.element.layer != active
                 and id(item.element) not in free
             )
+            item.set_locked(self.elements_locked and not any(
+                item.element is new for new in self._new_elements))
 
     # ── Several things in one place ───────────────────────────────────
 
@@ -632,8 +662,7 @@ class StageView(QtWidgets.QGraphicsView):
     def _reached_at(self, point) -> list:
         """The items under a point of the view that are not locked, from
         the top to the bottom."""
-        return [item for item in self.items(point)
-                if not getattr(item, "ghosted", False)]
+        return [item for item in self.items(point) if not item.out_of_reach]
 
     def thing_at(self, point, selected_first=True):
         """What the mouse means at a point of the view: the topmost item
@@ -804,6 +833,7 @@ class StageView(QtWidgets.QGraphicsView):
             element.layer = self.active_layer
 
         self.config.stage_elements.append(element)
+        self._new_elements = [element]
         item = StageElementItem(element, self.pixels_per_meter)
         x_px, y_px = self.meters_to_pixels(element.x, element.y)
         item.setPos(x_px, y_px)
@@ -850,25 +880,46 @@ class StageView(QtWidgets.QGraphicsView):
         self.setFocus()
         event.acceptProposedAction()
 
-    def delete_stage_element(self, item):
-        """The user deletes an element; asks first when lamps hang on it."""
-        element = item.element
-        hung = len(self.lamps_on(element))
-        if hung:
-            yes = QtWidgets.QMessageBox.StandardButton.Yes
-            if QtWidgets.QMessageBox.question(
-                    self, QCoreApplication.translate(
-                        "StageView", "Delete Truss?"),
-                    QCoreApplication.translate(
-                        "StageView",
-                        "{0} carries {1} fixture(s).\n"
-                        "\nDelete the truss anyway? They stay where they "
-                        "are, but hang on nothing.").format(
-                            element.label or "Truss", hung),
-                    yes | QtWidgets.QMessageBox.StandardButton.No,
-                    QtWidgets.QMessageBox.StandardButton.No) != yes:
-                return
-        self.remove_stage_element(item)
+    def delete_elements(self, items, marks=()):
+        """The user deletes elements, and marks (names) with them: one step.
+        Asks first when lamps hang on a truss, or songs aim at a mark."""
+        trusses = [item.element for item in items
+                   if self.lamps_on(item.element)]
+        if trusses and not self._may_delete_trusses(trusses) \
+                or not self._may_delete_marks(marks):
+            return
+        with self.rig_undo.step("delete", [
+                *(item.element for item in items),
+                *(self.config.spots[name] for name in marks
+                  if self.config and name in self.config.spots)]):
+            for item in items:
+                self.remove_stage_element(item)
+            for name in marks:
+                self.remove_spot(name)
+
+    def _may_delete_trusses(self, trusses) -> bool:
+        """Asks about trusses that lamps hang on."""
+        hung = sum(len(self.lamps_on(truss)) for truss in trusses)
+        if len(trusses) == 1:
+            title = QCoreApplication.translate("StageView", "Delete Truss?")
+            text = QCoreApplication.translate(
+                "StageView",
+                "{0} carries {1} fixture(s).\n"
+                "\nDelete the truss anyway? They stay where they "
+                "are, but hang on nothing.").format(
+                    trusses[0].label or "Truss", hung)
+        else:
+            title = QCoreApplication.translate("StageView", "Delete Trusses?")
+            text = QCoreApplication.translate(
+                "StageView",
+                "{0} carry {1} fixture(s).\n"
+                "\nDelete the trusses anyway? The fixtures stay where they "
+                "are, but hang on nothing.").format(
+                    ", ".join(map(name_of, trusses)), hung)
+        yes = QtWidgets.QMessageBox.StandardButton.Yes
+        return QtWidgets.QMessageBox.question(
+            self, title, text, yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No) == yes
 
     def remove_stage_element(self, item):
         """Remove an element item and its model from the config.
@@ -896,7 +947,7 @@ class StageView(QtWidgets.QGraphicsView):
             pass
         self.scene.removeItem(item)
         layer = self.config.get_stage_layer(element.layer)
-        if (layer is not None and self._names_its_layer(element)
+        if (layer is not None and names_its_layer(element)
                 and not any(thing.layer == layer.name for thing in
                             [*self.config.fixtures,
                              *self.config.stage_elements])):
@@ -911,20 +962,13 @@ class StageView(QtWidgets.QGraphicsView):
 
     # ── Names and layers of elements ──────────────────────────────────
 
-    @staticmethod
-    def _names_its_layer(element) -> bool:
-        """A truss and the layer made for it have one name, until one of
-        them is given another."""
-        return bool(is_truss(element.kind) and element.layer
-                    and element.label == element.layer)
-
     def rename_stage_element(self, item, label):
         """Set an element's label, and with a truss the name of its layer.
         Refused with a message when another layer has that name."""
         element, label = item.element, label.strip()
         if label == element.label:
             return
-        if label and self._names_its_layer(element) \
+        if label and names_its_layer(element) \
                 and self.config.get_stage_layer(element.layer) is not None:
             if self.config.get_stage_layer(label) is not None:
                 QtWidgets.QMessageBox.warning(
@@ -951,7 +995,7 @@ class StageView(QtWidgets.QGraphicsView):
         the truss it was made for."""
         self.config.get_stage_layer(old_name).name = new_name
         for item in self.stage_element_items:
-            if self._names_its_layer(item.element) \
+            if names_its_layer(item.element) \
                     and item.element.label == old_name:
                 item.set_geometry(label=new_name)
         for thing in [*self.config.fixtures, *self.fixtures.values(),
@@ -972,6 +1016,55 @@ class StageView(QtWidgets.QGraphicsView):
                 fixture_item.layer = layer_name
                 fixture_item.update()
             self.save_positions_to_config()
+
+    # ── Several elements at once ──────────────────────────────────────
+
+    def selected_elements(self) -> list:
+        """The items of the selected elements, in the order of the
+        project."""
+        return [item for item in self.stage_element_items
+                if item.isSelected()]
+
+    def each_element(self, what, items, act, run=None) -> None:
+        """``act(item)`` for each of these elements: one undo step and one
+        message. ``run``: a held arrow of a field is one step."""
+        elements = [item.element for item in items]
+        self._said = said = []
+        try:
+            with self.rig_undo.step(what, elements, run=run and (
+                    "element", run, *sorted(map(id, elements)))):
+                for item in items:
+                    act(item)
+                    item.update()
+        finally:
+            self._said = None
+        self.apply_layer_visibility()
+        self.say(*said)
+
+    def turn_elements(self, items, degrees) -> None:
+        """Turn each of them about its own centre."""
+        self.each_element("turn", items, lambda item:
+                          self.turn_stage_element(item, degrees))
+
+    def turn_elements_to(self, items, degrees, run=None) -> None:
+        """Each of them gets this angle, the shorter way round."""
+        self.each_element("turn", items, lambda item: self.turn_stage_element(
+            item, (degrees - item.element.rotation + 180) % 360 - 180), run)
+
+    def resize_elements(self, items, size_of, run=None) -> None:
+        """``size_of(element)``: its new width and depth, and of a tower the
+        height (gui/dialogs/element_size_dialog.py)."""
+        self.each_element("resize", items, lambda item:
+                          self.resize_stage_element(
+                              item, *size_of(item.element)), run)
+
+    def raise_trusses(self, items, z_m, run=None) -> None:
+        self.each_element("height", items, lambda item:
+                          self.set_truss_height(item.element, z_m), run)
+
+    def set_layer_of_elements(self, items, layer_name) -> None:
+        self.each_element("layer", items, lambda item:
+                          self.set_element_layer(item, layer_name))
 
     # ── Truss docking ─────────────────────────────────────────────────
 
@@ -1044,13 +1137,17 @@ class StageView(QtWidgets.QGraphicsView):
     def turn_stage_element(self, item, degrees):
         """Turn an element clockwise about its centre. The lamps that hang
         on it keep their places on it and turn along."""
+        if not round(degrees, 6):
+            return      # nor do the lamps leave the default of their group
         with self.rig_undo.step("turn", [item.element]):
             self._turn_with_lamps(item, degrees)
             self.save_positions_to_config()
 
     def _turn_with_lamps(self, item, degrees):
         element = item.element
-        item.set_geometry(rotation=(element.rotation + degrees) % 360)
+        # Rounded: a typed 30 is no 30.000000000000004 in the file.
+        item.set_geometry(
+            rotation=round(element.rotation + degrees, 6) % 360)
         turn, centre = QtGui.QTransform().rotate(degrees), item.pos()
         for lamp in self.lamps_on(element):
             lamp.setPos(centre + turn.map(lamp.pos() - centre))
@@ -1073,9 +1170,11 @@ class StageView(QtWidgets.QGraphicsView):
         self.say(*said)
 
     def say(self, *texts) -> None:
-        text = " · ".join(filter(None, texts))
-        if text:
-            self.notice.emit(text)
+        texts = list(filter(None, texts))
+        if self._said is not None:      # told together, see each_element
+            self._said += texts
+        elif texts:
+            self.notice.emit(" · ".join(texts))
 
     def _resize_with_lamps(self, item, width_m, depth_m) -> str:
         """Returns what to tell the user, "" for nothing."""
@@ -1161,6 +1260,8 @@ class StageView(QtWidgets.QGraphicsView):
 
     def assign_selected_to_layer(self, layer_name):
         """Assign the selected fixtures to a stage layer ('' clears).
+        Elements that are selected with them go there first: so a truss
+        keeps its lamps.
 
         A layer is a Z-plane: assignment snaps the fixture's Z to the
         layer's height (as an explicit per-fixture value). Clearing the
@@ -1170,7 +1271,12 @@ class StageView(QtWidgets.QGraphicsView):
         (on a tower at its own).
         """
         selected = self.get_selected_fixtures()
-        with self.rig_undo.step("layer", [i.fixture for i in selected]):
+        elements = self.selected_elements()
+        with self.rig_undo.step("layer", [
+                *(i.fixture for i in selected),
+                *(i.element for i in elements)]):
+            for item in elements:
+                self.set_element_layer(item, layer_name)
             self._assign_to_layer(selected, layer_name)
 
     def _assign_to_layer(self, fixture_items, layer_name):
@@ -1254,13 +1360,7 @@ class StageView(QtWidgets.QGraphicsView):
 
     def delete_spots(self, names) -> None:
         """The user deletes marks."""
-        if not self._may_delete_marks(names):
-            return
-        with self.rig_undo.step("delete", [
-                self.config.spots[name] for name in names
-                if name in self.config.spots] if self.config else ()):
-            for name in names:
-                self.remove_spot(name)
+        self.delete_elements((), names)
 
     def remove_spot(self, name: str) -> bool:
         """Remove a single mark by name (scene, model and config)."""
@@ -1685,7 +1785,8 @@ class StageView(QtWidgets.QGraphicsView):
                 # Clicking on an item - let default behavior handle it
                 # But handle Ctrl+click for toggle selection
                 if event.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier:
-                    if isinstance(item_at_pos, (FixtureItem, SpotItem)):
+                    if isinstance(item_at_pos, (*self.STACKED,
+                                                StageElementItem)):
                         item_at_pos.setSelected(not item_at_pos.isSelected())
                         event.accept()
                         return
@@ -1766,8 +1867,18 @@ class StageView(QtWidgets.QGraphicsView):
                 for item in items_in_rect:
                     if isinstance(item, (FixtureItem, SpotItem)):
                         item.setSelected(True)
+                # An element is large, and lamps stand on it: only when the
+                # frame goes all around it.
+                for item in self.scene.items(
+                        scene_rect,
+                        QtCore.Qt.ItemSelectionMode.ContainsItemShape):
+                    if isinstance(item, StageElementItem):
+                        item.setSelected(True)      # not a locked one
 
                 self._rubber_band.hide()
+                if max(rubber_rect.width(), rubber_rect.height()) \
+                        < QtWidgets.QApplication.startDragDistance():
+                    self._say_locked(event.position().toPoint())
             self._is_rubber_band_selecting = False
             self._rubber_band_origin = None
         elif event.button() == QtCore.Qt.MouseButton.LeftButton:
@@ -1801,6 +1912,23 @@ class StageView(QtWidgets.QGraphicsView):
                 item)
         event.accept()
 
+    def _say_locked(self, point) -> None:
+        """A click on an element that did nothing: say why."""
+        if self.elements_locked and any(
+                isinstance(item, StageElementItem) and not item.ghosted
+                for item in self.items(point)):
+            self.say(QCoreApplication.translate(
+                "StageView", "The elements are locked (LOCK ELEMENTS)."))
+
+    def add_lock_entry(self, menu, does: dict) -> None:
+        """"Lock elements", ticked while they are."""
+        action = menu.addAction(QCoreApplication.translate(
+            "StageView", "Lock elements"))
+        action.setCheckable(True)
+        action.setChecked(self.elements_locked)
+        does[action] = lambda locked=not self.elements_locked: \
+            self.set_elements_locked(locked)
+
     def _show_context_menu(self, global_pos, selected_fixtures, clicked=None):
         """The menu for the given fixtures, of which ``clicked`` is under
         the mouse, or without any that of the empty stage."""
@@ -1818,13 +1946,16 @@ class StageView(QtWidgets.QGraphicsView):
         if selected_fixtures and self.config and self.config.stage_layers:
             layer_menu = menu.addMenu(QCoreApplication.translate(
                 "StageView", "Assign to Layer"))
+            present = {item.layer for item in selected_fixtures}
             for layer in self.config.layers_by_height():
                 action = layer_menu.addAction(f"{layer.name} ({layer.z_height:g} m)")
                 strike_hidden(action, layer)
+                tick_layer(action, present == {layer.name})
                 layer_actions[action] = layer.name
             layer_menu.addSeparator()
             clear_layer_action = layer_menu.addAction(QCoreApplication.translate(
                 "StageView", "None"))
+            tick_layer(clear_layer_action, present == {""})
 
         menu.addSeparator()
 
@@ -1834,7 +1965,7 @@ class StageView(QtWidgets.QGraphicsView):
                 menu, self, selected_fixtures, clicked)
             duplicate_action = menu.addAction(QCoreApplication.translate(
                 "StageView", "Duplicate..."))
-            self._show_key(duplicate_action, self.DUPLICATE)
+            self.show_key(duplicate_action, self.DUPLICATE)
             menu.addSeparator()
 
         number_action = None
@@ -1842,12 +1973,15 @@ class StageView(QtWidgets.QGraphicsView):
             number_action = menu.addAction(QCoreApplication.translate(
                 "StageView", "Number all fixtures"))
             menu.addSeparator()
+        if not selected_fixtures and self.stage_element_items:
+            self.add_lock_entry(menu, arranging)
+            menu.addSeparator()
 
         # Select All action
         select_all_action = menu.addAction(QCoreApplication.translate(
             "StageView", "Select All Fixtures"))
-        self._show_key(select_all_action,
-                       QtGui.QKeySequence.StandardKey.SelectAll)
+        self.show_key(select_all_action,
+                      QtGui.QKeySequence.StandardKey.SelectAll)
 
         # Deselect All action
         deselect_action = menu.addAction(QCoreApplication.translate(
@@ -1879,7 +2013,7 @@ class StageView(QtWidgets.QGraphicsView):
             self.scene.clearSelection()
 
     @staticmethod
-    def _show_key(action, key) -> None:
+    def show_key(action, key) -> None:
         """The menu names the key; keyPressEvent answers it."""
         action.setShortcutContext(QtCore.Qt.ShortcutContext.WidgetShortcut)
         action.setShortcut(QtGui.QKeySequence(key))
@@ -1894,16 +2028,21 @@ class StageView(QtWidgets.QGraphicsView):
                             if not item.loose])
 
     def duplicate_selected(self) -> None:
-        """Asks how many copies of the selected fixtures, and how far."""
+        """Asks how many copies of the selected fixtures and elements, how
+        far apart, and with the fixtures on a truss or without them."""
         from gui.dialogs.duplicate_dialog import DuplicateDialog
-        lamps = self.get_selected_fixtures()
-        if not lamps:
+        items = stage_arrange.movers(self, [
+            *self.get_selected_fixtures(), *self.selected_elements()])
+        if not items:
             return
         dialog = DuplicateDialog(
-            lamps, *stage_arrange.distance_for(self, lamps), self)
+            items, *stage_arrange.distance_for(self, items), self,
+            hung=sum(len(self.lamps_on(item.element)) for item in items
+                     if isinstance(item, StageElementItem)))
         try:
             if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
-                stage_arrange.duplicate(self, lamps, *dialog.values())
+                stage_arrange.duplicate(self, items, *dialog.values(),
+                                        dialog.with_lamps())
         finally:
             dialog.deleteLater()
 
@@ -2002,7 +2141,7 @@ class StageView(QtWidgets.QGraphicsView):
                                    *self.spots.values(),
                                    *self.stage_element_items)
                  if id(self.model_of(item)) in wanted and item.isVisible()
-                 and not getattr(item, "ghosted", False)]
+                 and not item.out_of_reach]
         if not items:
             return False
         self.scene.blockSignals(True)       # once, not for each of 480
@@ -2092,9 +2231,9 @@ class StageView(QtWidgets.QGraphicsView):
         for fit-view, which is owned by StageTab) fall through to the
         default handler.
         """
-        # Delete removes the MARKS selected on the plan. Marks used to be
-        # deletable only from the MARKS list, and only while that list
-        # held keyboard focus - so selecting a mark on the plan (where
+        # Delete removes the marks and elements selected on the plan.
+        # Marks used to be deletable only from the MARKS list, and only
+        # while that list held keyboard focus - so selecting a mark on the plan (where
         # you placed it, and where you are looking) and pressing Delete
         # did nothing at all (reported 2026-08-09). Fixtures are
         # deliberately NOT deleted here: that is done on the Fixtures tab.
@@ -2102,9 +2241,10 @@ class StageView(QtWidgets.QGraphicsView):
                            QtCore.Qt.Key.Key_Backspace):
             names = [name for name, item in self.spots.items()
                      if item.isSelected()]
-            if names:
+            elements = self.selected_elements()
+            if names or elements:
                 if not self.rig_undo.busy():    # not one in the hand
-                    self.delete_spots(names)
+                    self.delete_elements(elements, names)
                 event.accept()
                 return
 

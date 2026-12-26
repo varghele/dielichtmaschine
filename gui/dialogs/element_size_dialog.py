@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QCheckBox, QDialog, QFormLayout, QLabel, QVBoxLayout
 
 from gui.dialog_buttons import dialog_buttons
 from gui.widgets.metre_spin_box import MetreSpinBox
+from utils.stage_element_catalog import HIGHEST_TRUSS_M
 
 
 class Size(NamedTuple):
@@ -30,6 +31,49 @@ def size_entry(kind: str) -> str:
     return QCoreApplication.translate("StageItems", "Element Size...")
 
 
+def size_words(kind: str) -> tuple:
+    """What the width, the depth and the height of a kind are called where
+    they are asked for, None for those that are not."""
+    if kind == "truss-straight":
+        return QCoreApplication.translate(
+            "ElementSizeDialog", "Length:"), None, None
+    if kind == "truss-corner":
+        return (QCoreApplication.translate("ElementSizeDialog", "Arm length:"),
+                QCoreApplication.translate("ElementSizeDialog", "Second arm:"),
+                None)
+    if kind == "truss-circle":
+        return QCoreApplication.translate(
+            "ElementSizeDialog", "Diameter:"), None, None
+    if kind == "truss-tower":
+        return (QCoreApplication.translate("ElementSizeDialog", "Profile:"),
+                None,
+                QCoreApplication.translate("ElementSizeDialog", "Height:"))
+    return (QCoreApplication.translate("ElementSizeDialog", "Width:"),
+            QCoreApplication.translate("ElementSizeDialog", "Depth:"), None)
+
+
+def is_even(element) -> bool:
+    """Whether width and depth are the same: arms of one length, a round
+    circle, a square tower."""
+    return abs(element.width - element.depth) < 0.005
+
+
+def size_with(element, width=None, depth=None, height=None,
+              arms_differ=True) -> Size:
+    """The size of an element when these numbers are typed, None for what
+    was not. A circle gets round and a tower square by it, and a corner
+    without ``arms_differ`` has two equal arms."""
+    width = element.width if width is None else width
+    depth = element.depth if depth is None else depth
+    if element.kind == "truss-tower":
+        return Size(width, width,
+                    element.z_height if height is None else height)
+    if element.kind == "truss-circle" or (
+            element.kind == "truss-corner" and not arms_differ):
+        return Size(width, width)
+    return Size(width, depth)
+
+
 class ElementSizeDialog(QDialog):
     """``size()`` is what to give the element. A number that was not
     touched stays what it is, also beyond the two decimals shown. The
@@ -44,50 +88,36 @@ class ElementSizeDialog(QDialog):
         self._form = QFormLayout()
         #: Of the element, in the order of the dialog: field and value.
         self._values = {}
-        round_one = abs(element.width - element.depth) < 0.005
         self.arms_differ = None
-
-        if element.kind == "truss-straight":
-            self.width_field = self._field(QCoreApplication.translate(
-                "ElementSizeDialog", "Length:"), element.width)
-        elif element.kind == "truss-corner":
-            self.width_field = self._field(QCoreApplication.translate(
-                "ElementSizeDialog", "Arm length:"), element.width)
+        width, depth, height = size_words(element.kind)
+        if element.kind == "truss-circle" and not is_even(element):
+            self._note(layout, QCoreApplication.translate(
+                "ElementSizeDialog",
+                "This circle is an oval of {0:g} x {1:g} m. OK makes it "
+                "round."))
+        elif element.kind == "truss-tower" and not is_even(element):
+            self._note(layout, QCoreApplication.translate(
+                "ElementSizeDialog",
+                "The profile of this tower is {0:g} x {1:g} m. OK makes "
+                "it square."))
+        self.width_field = self._field(width, element.width)
+        if element.kind == "truss-corner":
             self.arms_differ = QCheckBox(QCoreApplication.translate(
                 "ElementSizeDialog", "Arms of different length"))
-            self.arms_differ.setChecked(not round_one)
+            self.arms_differ.setChecked(not is_even(element))
             self._form.addRow(self.arms_differ)
-            self.depth_field = self._field(QCoreApplication.translate(
-                "ElementSizeDialog", "Second arm:"), element.depth)
-            self.depth_field.setEnabled(not round_one)
+        if depth is not None:
+            self.depth_field = self._field(depth, element.depth)
+        if self.arms_differ is not None:
+            self.depth_field.setEnabled(self.arms_differ.isChecked())
             self.arms_differ.toggled.connect(self.depth_field.setEnabled)
-        elif element.kind == "truss-circle":
-            if not round_one:
-                self._note(layout, QCoreApplication.translate(
-                    "ElementSizeDialog",
-                    "This circle is an oval of {0:g} x {1:g} m. OK makes it "
-                    "round."))
-            self.width_field = self._field(QCoreApplication.translate(
-                "ElementSizeDialog", "Diameter:"), element.width)
-        elif element.kind == "truss-tower":
-            if not round_one:
-                self._note(layout, QCoreApplication.translate(
-                    "ElementSizeDialog",
-                    "The profile of this tower is {0:g} x {1:g} m. OK makes "
-                    "it square."))
-            self.width_field = self._field(QCoreApplication.translate(
-                "ElementSizeDialog", "Profile:"), element.width)
-            self.height_field = self._field(QCoreApplication.translate(
-                "ElementSizeDialog", "Height:"), element.z_height, 30.0)
+        if height is not None:
+            self.height_field = self._field(
+                height, element.z_height, HIGHEST_TRUSS_M)
             self.height_field.setToolTip(QCoreApplication.translate(
                 "ElementSizeDialog",
                 "The top of the tower. Fixtures on it hang between the floor "
                 "and there, each at its own height"))
-        else:
-            self.width_field = self._field(QCoreApplication.translate(
-                "ElementSizeDialog", "Width:"), element.width)
-            self.depth_field = self._field(QCoreApplication.translate(
-                "ElementSizeDialog", "Depth:"), element.depth)
 
         layout.addLayout(self._form)
         layout.addWidget(dialog_buttons(self))
@@ -115,13 +145,8 @@ class ElementSizeDialog(QDialog):
         return value if field.value() == shown else field.value()
 
     def size(self) -> Size:
-        width, kind = self._value(self.width_field), self._element.kind
-        if kind == "truss-straight":
-            return Size(width, self._element.depth)
-        if kind == "truss-tower":
-            return Size(width, width, self._value(self.height_field))
-        if kind == "truss-circle" or (
-                self.arms_differ is not None
-                and not self.arms_differ.isChecked()):
-            return Size(width, width)
-        return Size(width, self._value(self.depth_field))
+        typed = {name: self._value(field) for name in (
+            "width", "depth", "height") if (
+                field := getattr(self, f"{name}_field", None)) is not None}
+        return size_with(self._element, **typed, arms_differ=(
+            self.arms_differ is None or self.arms_differ.isChecked()))
