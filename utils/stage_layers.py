@@ -49,3 +49,16 @@ def write(fixture, changes: dict) -> None:
     """The changes for an item of the plan, into a fixture itself."""
     for name, value in changes.items():
         setattr(fixture, "z" if name == "z_height" else name, value)
+
+
+def layer_of_copy(config, active, copy, original) -> None:
+    """The layer and height of a new copy while the layer ``active`` is
+    edited (None: nothing to do). It goes on that layer, at its height, when
+    it would be locked at once, or came off a truss and is on no layer now.
+    One that only came off a truss of the active layer keeps its height: on
+    a tower that is its own."""
+    came_off = bool(original.layer and not copy.layer)
+    if active and came_off and original.layer == active:
+        copy.layer = active
+    elif active and (came_off or locks(config, active, copy.layer)):
+        write(copy, put_on(config, copy, copy.z, active))

@@ -844,7 +844,7 @@ Built on 2026-12-26: the drop-down (17), order, dialog and legend (48), then sta
 - A new truss makes its layer the active one, except with ALL. Undo goes back to the layer that was active before, redo makes the truss's active again. If another one was chosen since, that stays. The active layer itself is no step.
 - A lamp or truss that loses the active layer by an action on the plan stays free until something outside it is selected. A click on the empty stage does not end it. A change in the Fixtures table is not kept free.
 - Lamps on no layer are half visible and free while the active layer has a truss to hang them on. Without one they are locked, as before. Ctrl+A leaves them out, clicking a group and a frame do not.
-- Copies keep the layer of the original. They go on the active one when they would be locked at once, or when they came off its truss. A copy of a lamp on no layer therefore no longer joins the active layer when it has a truss.
+- Copies keep the layer of the original. They go on the active one when they would be locked at once, or when they came off a truss; then they get its height, as new lamps do. Only one that came off a truss of the active layer keeps its own. One rule for both tabs (`utils/stage_layers.layer_of_copy`). A copy of a lamp on no layer therefore no longer joins the active layer when it has a truss.
 - The Layer column shows, a double-click or a right-click chooses, for all selected rows. It does the same as the panel of the Stage tab (`utils/stage_layers.put_on`). The columns of the table give way in a small window.
 - New lamps on the Fixtures tab stand on the active layer, at its height, and are not hung.
 - The hint said others are at 25 %; they are at 18 %, and it says so now.

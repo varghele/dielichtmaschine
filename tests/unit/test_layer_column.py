@@ -186,6 +186,16 @@ class TestNewLamps:
         assert (tab.config.fixtures[-1].layer,
                 tab.config.fixtures[-1].z) == ("B&O", 2.0)
 
+    def test_a_copy_that_comes_off_a_tower_keeps_its_height(self, tab):
+        """As on the plan: test_active_layer.py."""
+        tab.config.stage_elements[0].kind = "truss-tower"
+        tab.config.fixtures[2].z = 1.5
+        tab.active_layer = lambda: "Truss 1"
+        tab._select_rows([2])
+        tab.duplicate_btn.click()
+        copy = tab.config.fixtures[-1]
+        assert (copy.layer, copy.docked_to, copy.z) == ("Truss 1", "", 1.5)
+
     def test_with_all_it_is_as_before(self, tab):
         for row, layer in enumerate(("", "Ground")):
             tab._select_rows([row])

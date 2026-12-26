@@ -187,8 +187,28 @@ class TestCopies:
         rig.view.fixtures["PAR 3"].setSelected(True)
         rig.view.assign_selected_to_layer("Ground")
         copy = self.copy(rig, "PAR 3")
-        assert copy.layer == "Truss 1"
+        assert (copy.layer, copy.docked_to, copy.z) == ("Truss 1", "", 4.0)
         assert rig.selected() == ["PAR 3 (Copy)"]
+
+    @pytest.mark.parametrize("y_m", [0.0, -1.0])
+    def test_of_a_lamp_that_hangs_on_a_truss_of_another_layer(self, rig, y_m):
+        """Free for the moment: beside it on the truss it would hang and be
+        locked, off the truss it would be on no layer."""
+        rig.config.stage_layers.append(StageLayer("Low", 1.0))
+        rig.view.set_active_layer("Low")
+        rig.view._still_free = [rig.lamp("PAR 3")]
+        rig.view._show_layers()
+        copy = self.copy(rig, "PAR 3", 0.5, y_m)
+        assert (copy.layer, copy.docked_to, copy.z) == ("Low", "", 1.0)
+
+    def test_that_come_off_a_tower_keep_their_height(self, rig):
+        tower = rig.view.add_stage_element_at("truss-tower", 3.0, -2.0)
+        lamp = rig.lamp("PAR 6")
+        lamp.x, lamp.y, lamp.docked_to = 3.0, -2.0, tower.element_id
+        lamp.layer, lamp.z, lamp.z_uses_group_default = tower.layer, 1.5, False
+        rig.view.update_from_config()
+        copy = self.copy(rig, "PAR 6", y_m=1.5)
+        assert (copy.layer, copy.docked_to, copy.z) == (tower.layer, "", 1.5)
 
     def test_that_come_off_the_truss_stay_on_the_layer(self, rig):
         copy = self.copy(rig, "PAR 3")

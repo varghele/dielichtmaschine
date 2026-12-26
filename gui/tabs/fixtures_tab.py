@@ -60,7 +60,7 @@ from gui.ui_metrics import (
 from utils.fixture_copies import add_copy, refresh_groups, settle
 from utils.free_places import place_new_lamps
 from utils.fixture_utils import get_cached_fixture_definitions
-from utils.stage_layers import locks, put_on, write
+from utils.stage_layers import layer_of_copy, put_on, write
 from utils.dmx_conflicts import (
     AddressConflict,
     DMX_MAX_ADDRESS,
@@ -2418,10 +2418,8 @@ class FixturesTab(BaseTab):
             if truss is not None and new_fixture.layer == truss.layer:
                 new_fixture.layer = ""
             new_fixture.docked_to = ""
-            active = self.active_layer()
-            if active and (new_fixture.layer != original_fixture.layer
-                           or locks(self.config, active, new_fixture.layer)):
-                self._join_active_layer(new_fixture)
+            layer_of_copy(self.config, self.active_layer(), new_fixture,
+                          original_fixture)
             place_new_lamps(self.config, [new_fixture])
             settle(self.config)
             step.about, step.named = [new_fixture], [original_fixture]
