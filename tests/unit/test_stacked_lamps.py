@@ -376,7 +376,7 @@ class TestTheRestOfTheMouse:
                 QEvent.Type.ToolTip, point, viewport.mapToGlobal(point)))
         assert shown == ["PAR 2 · 6 m · 1 of 3 here\n"
                          "PAR 3 · 4 m · 2 of 3 here\n"
-                         "PAR 1 · 2 m · 3 of 3 here"]
+                         "PAR 1 · 2 m · 3 of 3 here", "PAR 6\n1.001 · 0 m"]
 
 
 class TestWhatIsWritten:

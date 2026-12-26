@@ -200,23 +200,13 @@ class TestDirections:
     @pytest.mark.parametrize("turn", (0, 30, -45))
     @pytest.mark.parametrize("kind", ["MH", "BAR"])
     def test_the_name_is_not_on_the_wall_mark(self, qapp, kind, turn):
-        """A wall in front is below the lamp, where its name stands."""
-        class Notes(QPainter):
-            texts = ()
-
-            def drawText(self, rect, flags, text):
-                self.texts += (QRectF(rect),)
-
+        """A wall in front is below the lamp, where its name stands: the
+        texts keep clear of ``marks_box`` (test_plan_labels.py)."""
         item = plan_item(posed(kind, "wall_front", turn))
-        image = QImage(80, 80, QImage.Format.Format_ARGB32)
-        painter = Notes(image)
-        item.paint(painter, None, None)
-        painter.end()
         mark = QTransform().rotate(item._paint_rotation()).mapRect(
             item._wall_mark())
-        name, height = painter.texts
-        assert name.top() >= mark.bottom() - 0.5
-        assert item.boundingRect().contains(name.united(height))
+        assert item.marks_box().bottom() >= mark.bottom() - 0.01
+        assert item.boundingRect().contains(item.marks_box())
 
 
 class TestHeights:

@@ -9283,67 +9283,67 @@ Alles gerendert!</translation>
   <context>
     <name>StageItems</name>
     <message>
-      <location filename="..\gui\stage_items.py" line="893" />
+      <location filename="..\gui\stage_items.py" line="841" />
       <source>Rotate -45°</source>
       <translation>Um -45° drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="894" />
+      <location filename="..\gui\stage_items.py" line="842" />
       <source>Rotate +45°</source>
       <translation>Um +45° drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="895" />
+      <location filename="..\gui\stage_items.py" line="843" />
       <source>Set Label...</source>
       <translation>Beschriften...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="900" />
+      <location filename="..\gui\stage_items.py" line="848" />
       <source>Truss Height...</source>
       <translation>Truss-Höhe...</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="904" />
+      <location filename="..\gui\stage_items.py" line="852" />
       <source>Spread fixtures evenly</source>
       <translation>Fixtures gleichmäßig verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="906" />
+      <location filename="..\gui\stage_items.py" line="854" />
       <source>Assign to Layer</source>
       <translation>Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="908" />
+      <location filename="..\gui\stage_items.py" line="856" />
       <source>(none)</source>
       <translation>(keine)</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="915" />
+      <location filename="..\gui\stage_items.py" line="863" />
       <source>Number fixtures</source>
       <translation>Fixtures nummerieren</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="918" />
+      <location filename="..\gui\stage_items.py" line="866" />
       <source>Delete element</source>
       <translation>Element löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="936" />
+      <location filename="..\gui\stage_items.py" line="884" />
       <source>Truss Height</source>
       <translation>Truss-Höhe</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="937" />
+      <location filename="..\gui\stage_items.py" line="885" />
       <source>Hang height (m), for the truss and the fixtures on it:</source>
       <translation>Höhe (m) für die Truss und ihre Fixtures:</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="948" />
+      <location filename="..\gui\stage_items.py" line="896" />
       <source>Element Label</source>
       <translation>Elementbeschriftung</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_items.py" line="949" />
+      <location filename="..\gui\stage_items.py" line="897" />
       <source>Label:</source>
       <translation>Beschriftung:</translation>
     </message>
@@ -10451,17 +10451,22 @@ Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
       <translation>{0} hängen an {1} auf {2:g} m</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="725" />
+      <location filename="..\gui\StageView.py" line="727" />
       <source>{0} · {1:g} m · {2} of {3} here</source>
       <translation>{0} · {1:g} m · {2} von {3} hier</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="842" />
+      <location filename="..\gui\StageView.py" line="755" />
+      <source>Number {0}</source>
+      <translation>Nummer {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\StageView.py" line="860" />
       <source>Delete Truss?</source>
       <translation>Truss löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="844" />
+      <location filename="..\gui\StageView.py" line="862" />
       <source>{0} carries {1} fixture(s).
 
 Delete the truss anyway? They stay where they are, but hang on nothing.</source>
@@ -10470,42 +10475,42 @@ Delete the truss anyway? They stay where they are, but hang on nothing.</source>
 Truss trotzdem löschen? Die Fixtures bleiben, wo sie sind, hängen aber an nichts mehr.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="913" />
+      <location filename="..\gui\StageView.py" line="931" />
       <source>Layer Exists</source>
       <translation>Layer existiert bereits</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="915" />
+      <location filename="..\gui\StageView.py" line="933" />
       <source>A layer named '{0}' already exists. The truss and its layer keep their name.</source>
       <translation>Einen Layer '{0}' gibt es schon. Truss und Layer behalten ihren Namen.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1087" />
+      <location filename="..\gui\StageView.py" line="1105" />
       <source>{0} fixture(s) moved to the end of the truss.</source>
       <translation>{0} Fixture(s) ans Ende der Truss verschoben.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1090" />
+      <location filename="..\gui\StageView.py" line="1108" />
       <source>{0} fixture(s) moved onto the truss.</source>
       <translation>{0} Fixture(s) auf die Truss verschoben.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1129" />
+      <location filename="..\gui\StageView.py" line="1147" />
       <source>{0} fixture(s) on {1} moved down to its top.</source>
       <translation>{0} Fixture(s) an {1} auf die Oberkante gesenkt.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1139" />
+      <location filename="..\gui\StageView.py" line="1157" />
       <source>{0} is {1:g} m high.</source>
       <translation>{0} ist {1:g} m hoch.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1224" />
+      <location filename="..\gui\StageView.py" line="1242" />
       <source>Delete Mark?</source>
       <translation>Marker löschen?</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1226" />
+      <location filename="..\gui\StageView.py" line="1244" />
       <source>{0} movement block(s) in the songs aim at {1}.
 
 Delete anyway? They then use the position stored in the block instead.</source>
@@ -10514,42 +10519,42 @@ Delete anyway? They then use the position stored in the block instead.</source>
 Trotzdem löschen? Sie nutzen dann die im Block gespeicherte Position.</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1452" />
+      <location filename="..\gui\StageView.py" line="1482" />
       <source>A U D I E N C E</source>
       <translation>P U B L I K U M</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1782" />
+      <location filename="..\gui\StageView.py" line="1812" />
       <source>Set Orientation...</source>
       <translation>Ausrichtung festlegen...</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1789" />
+      <location filename="..\gui\StageView.py" line="1819" />
       <source>Assign to Layer</source>
       <translation>Layer zuweisen</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1796" />
+      <location filename="..\gui\StageView.py" line="1826" />
       <source>None</source>
       <translation>Keine</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1805" />
+      <location filename="..\gui\StageView.py" line="1835" />
       <source>Duplicate...</source>
       <translation>Duplizieren...</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1812" />
+      <location filename="..\gui\StageView.py" line="1842" />
       <source>Number all fixtures</source>
       <translation>Alle Fixtures nummerieren</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1817" />
+      <location filename="..\gui\StageView.py" line="1847" />
       <source>Select All Fixtures</source>
       <translation>Alle Fixtures auswählen</translation>
     </message>
     <message>
-      <location filename="..\gui\StageView.py" line="1823" />
+      <location filename="..\gui\StageView.py" line="1853" />
       <source>Deselect All</source>
       <translation>Auswahl aufheben</translation>
     </message>

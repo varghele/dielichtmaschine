@@ -12,6 +12,7 @@ from gui.fixture_numbering import double_note, number_lamps
 from gui.stage_move import (
     Move, docking_at, numbered, on_truss, place_on, take_all)
 from gui.stage_undo import MarkName, RigUndo, name_of
+from gui.plan_labels import PlanLabels
 from gui.theme_style import hold_theme
 from gui.theme_tokens import PAINTED
 from config.models import Spot, primary_group, primary_group_name
@@ -193,6 +194,7 @@ class StageView(QtWidgets.QGraphicsView):
 
         # What the mouse drags (gui/stage_move.py), None without a drag.
         self._drag = None
+        self.labels = PlanLabels(self)
 
         # The left button is down: the item it is meant for, everything a
         # click there reaches (_Click), and the click before it.
@@ -728,7 +730,8 @@ class StageView(QtWidgets.QGraphicsView):
                 round(item.z_height, 2), stack.index(item) + 1, len(stack))
 
     def viewportEvent(self, event):
-        """The tooltip of a place names all that lies there."""
+        """The tooltip of a place names all that lies there, in full: on
+        the plan there is seldom room for it."""
         if event.type() == QtCore.QEvent.Type.ToolTip:
             stack = [item for item in self._reached_at(event.pos())
                      if isinstance(item, self.STACKED)]
@@ -736,7 +739,22 @@ class StageView(QtWidgets.QGraphicsView):
                 QtWidgets.QToolTip.showText(event.globalPos(), "\n".join(
                     [self._place_in(stack, item) for item in stack]), self)
                 return True
+            if stack and isinstance(stack[0], FixtureItem):
+                QtWidgets.QToolTip.showText(
+                    event.globalPos(), self._about(stack[0]), self)
+                return True
         return super().viewportEvent(event)
+
+    @staticmethod
+    def _about(item) -> str:
+        """All that the plan has no room for at a lamp."""
+        lamp = item.fixture
+        facts = [f"{lamp.universe}.{lamp.address:03d}",
+                 f"{round(item.z_height, 2):g} m", item.layer]
+        if item.number is not None:
+            facts.insert(0, QCoreApplication.translate(
+                "StageView", "Number {0}").format(item.number))
+        return item.fixture_name + "\n" + " · ".join(filter(None, facts))
 
     def add_stage_element(self, kind):
         """A click on a tile: place the element beside the last one and
@@ -1372,8 +1390,20 @@ class StageView(QtWidgets.QGraphicsView):
 
     def paintEvent(self, event):
         self.find_stacks()
+        self.labels.follow()
         with hold_theme():
             super().paintEvent(event)
+
+    def drawForeground(self, painter, rect):
+        """The texts, over everything else."""
+        self.labels.draw(painter)
+
+    def label_colors(self) -> tuple:
+        """Of the names, of what is less important, and of the ground they
+        stand on."""
+        ground = QColor(self.stageFillColor)
+        ground.setAlpha(170)
+        return self.fixtureTextColor, self.stageLabelColor, ground
 
     def drawBackground(self, painter, rect):
         """Draw stage and grid with dimension labels.

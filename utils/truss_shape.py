@@ -75,6 +75,13 @@ class TrussShape:
             self.length = sum(hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1)
                               in zip(self._points, self._points[1:]))
 
+    @property
+    def longest(self) -> tuple:
+        """The two ends of its longest straight piece, the longer arm of a
+        corner. A ring and a tower have none."""
+        return max(zip(self._points, self._points[1:]), key=lambda piece: (
+            hypot(piece[1][0] - piece[0][0], piece[1][1] - piece[0][1])))
+
     # ── Along the centre line ─────────────────────────────────────────
 
     def at(self, along: float) -> tuple:

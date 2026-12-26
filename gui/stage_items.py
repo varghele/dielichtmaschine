@@ -62,7 +62,7 @@ def _outline(rect: QRectF, angle: float = 0.0) -> QPainterPath:
 
 
 @lru_cache(maxsize=None)
-def _small_font(size: int):
+def small_font(size: int):
     """The font of the texts at a lamp, made once: a picture of the plan
     asks for it twice per lamp."""
     from gui.typography import mono_font
@@ -162,13 +162,14 @@ class FixtureItem(_Draggable, QGraphicsItem):
     WALL_MARK = 4       # px, the bar at the back of a wall mount
     HOOK = 9            # px, the sign of a lamp that hangs on a truss
     COUNT = 11          # px, the box for the number of lamps in one place
+    AXIS = 22           # px, how far the axes reach from the middle
 
     #: How many lamps stand here (the number is drawn at the top one),
     #: whether the text here is that of another one, and whether the lamp is
     #: left out: dimmed ones that lie on each other would add up to a clear
     #: one. StageView.find_stacks sets them.
     here, covered, left_out = 1, False, False
-    _bounds_of = _bounds = None
+    _bounds_of = _bounds = _marks_of = _marks = None
 
     #: How much larger than the lamp the number is drawn, so that it can be
     #: read on a small plan.
@@ -176,6 +177,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
     _count_scale = 1.0
 
     fixture_type = _Geometry()
+    mounting = _Geometry()
     rotation_angle = _Geometry()
     pitch = _Geometry()
     roll = _Geometry()
@@ -215,9 +217,6 @@ class FixtureItem(_Draggable, QGraphicsItem):
         # Size of the fixture symbol
         self.size = 30
 
-        # Text height
-        self.text_height = 25  # Height reserved for text
-
     @property
     def z_height(self) -> float:
         return self._z_height
@@ -236,42 +235,42 @@ class FixtureItem(_Draggable, QGraphicsItem):
     def boundingRect(self):
         # Qt asks for it several times per lamp and picture.
         key = (self.rotation_angle, self.pitch, self.roll, self.fixture_type,
-               self.size, self.text_height, self.count_scale)
+               self.mounting, self.size, self.count_scale)
         if key != self._bounds_of:
             self._bounds_of, self._bounds = key, self._bounds_now()
         return self._bounds
 
     def _bounds_now(self):
-        # Include the main fixture symbol plus text area (wider for long names)
-        text_width = max(self.size * 3, 100)  # At least 100px wide for text
+        # Of everything paint draws; the texts are drawn by the plan
+        # (gui/plan_labels.py).
+        return self._drawn_rect().united(self._signs_rect()).united(
+            QRectF(-self.AXIS, -self.AXIS, 2 * self.AXIS, 2 * self.AXIS))
 
-        # For bar-type fixtures, account for the rotated extent
-        if self.fixture_type in BAR_TYPES:
-            rotation_2d = self._paint_rotation()
-            # Bar symbol dimensions: width = size*2; the vertical extent
-            # covers the SVG bar body plus its beam tick (tick top sits
-            # 0.583*size above center) and the selection ring.
-            bar_half_width = self.size  # half of bar_width
-            bar_half_height = max(self.size * 0.62,
-                                  self.size / 2 + self.WALL_MARK)
-            # Calculate the extent after rotation
-            angle_rad = radians(rotation_2d)
-            horizontal_extent = abs(bar_half_width * cos(angle_rad)) + abs(bar_half_height * sin(angle_rad))
-            vertical_extent = abs(bar_half_width * sin(angle_rad)) + abs(bar_half_height * cos(angle_rad))
-            # Use max of text width and fixture horizontal extent
-            total_width = max(text_width, horizontal_extent * 2)
-            total_height = vertical_extent + self.text_height + 3  # +3 for padding
-            return QRectF(-total_width / 2, -vertical_extent, total_width,
-                          total_height + vertical_extent).united(
-                              self._signs_rect())
+    def _drawn_rect(self):
+        """Around the turned symbol, the frame of a selected one and the
+        bar of a wall mount."""
+        box = self._symbol_rect().adjusted(-4, -4, 4, 4)
+        mark = self._wall_mark()
+        return QTransform().rotate(self._paint_rotation()).mapRect(
+            box if mark is None else box.united(mark))
 
-        # The symbol turns inside paint(), its corners reach further then.
-        angle = radians(self._paint_rotation())
-        half = ((self.size / 2 + self.WALL_MARK)
-                * (abs(cos(angle)) + abs(sin(angle))))
-        bottom = half + self.text_height
-        return QRectF(-text_width / 2, -half, text_width,
-                      half + bottom).united(self._signs_rect())
+    def marks_box(self):
+        """What the texts keep clear of: the symbol, the hook and the number
+        of lamps, as they are drawn now."""
+        self.boundingRect()
+        hung, here = bool(self.docked_to), self.here
+        key = (self._bounds_of, hung, here)
+        if key != self._marks_of:
+            box = self._symbol_rect()
+            mark = self._wall_mark()
+            box = QTransform().rotate(self._paint_rotation()).mapRect(
+                box if mark is None else box.united(mark))
+            if hung:
+                box = box.united(self._hook_rect())
+            if here > 1:
+                box = box.united(self._count_rect(here))
+            self._marks_of, self._marks = key, box
+        return self._marks
 
     def _symbol_rect(self):
         """The box of the symbol, before it is turned."""
@@ -325,7 +324,7 @@ class FixtureItem(_Draggable, QGraphicsItem):
             ink = self._view_color("stageFillColor", "stage_fallback_fill")
         painter.drawRect(rect)
         painter.setPen(ink)
-        painter.setFont(_small_font(7))
+        painter.setFont(small_font(7))
         painter.drawText(rect.adjusted(-4, -4, 4, 4),
                          Qt.AlignmentFlag.AlignCenter, str(min(count, 99)))
         painter.restore()
@@ -445,57 +444,6 @@ class FixtureItem(_Draggable, QGraphicsItem):
             self._draw_hook(painter)
         if self.here > 1:
             self._draw_count(painter, self.here)
-        if self.covered:
-            return      # several names in one place cannot be read
-
-        # Draw text (not rotated) - name and Z-height separately
-        text_width = max(self.size * 3, 100)
-
-        # Calculate the vertical offset for text based on fixture type and rotation
-        # For bar-type fixtures, account for the rotated extent
-        if self.fixture_type in BAR_TYPES:
-            rotation_2d = self._paint_rotation()
-            # Must match boundingRect's bar extents (symbol body + beam
-            # tick + selection ring) so labels clear the artwork.
-            bar_half_width = self.size  # half of bar_width
-            bar_half_height = self.size * 0.62
-            # Calculate the maximum vertical extent after rotation
-            angle_rad = radians(rotation_2d)
-            # The vertical extent is the max of the rotated corners
-            vertical_extent = abs(bar_half_width * sin(angle_rad)) + abs(bar_half_height * cos(angle_rad))
-            text_y_offset = vertical_extent + 3  # 3px padding
-        else:
-            text_y_offset = self.size / 2
-            mark = self._wall_mark()
-            if mark is not None:    # the bar of a wall in front is below
-                text_y_offset = max(text_y_offset, QTransform().rotate(
-                    self._paint_rotation()).mapRect(mark).bottom())
-
-        # Draw fixture name (regular font). Text colour comes from
-        # the parent StageView's ``fixtureTextColor`` qproperty, which
-        # the active QSS theme drives via
-        # ``StageView { qproperty-fixtureTextColor: #...; }`` —
-        # hardcoding black left the labels invisible on the dark-mode
-        # stage fill.
-        text_color = self._theme_text_color()
-
-        # North Star stage plan labels: small mono name, and the Z/layer
-        # readout one step quieter (secondary label color, not bold - the
-        # old bold Z line dominated the whole plot).
-        painter.setFont(_small_font(7))
-        painter.setPen(QPen(text_color))
-
-        name_rect = QRectF(-text_width / 2, text_y_offset, text_width, 12)
-        painter.drawText(name_rect, Qt.AlignmentFlag.AlignCenter, self.fixture_name)
-
-        painter.setFont(_small_font(6))
-        painter.setPen(QPen(self._theme_label_color()))
-
-        z_rect = QRectF(-text_width / 2, text_y_offset + 11, text_width, 12)
-        z_label = f"Z {self.shown('z_height'):.1f}m"
-        if self.shown("layer"):
-            z_label += f" · {self.shown('layer')}"
-        painter.drawText(z_rect, Qt.AlignmentFlag.AlignCenter, z_label)
 
     def wheelEvent(self, event):
         """Shift and wheel set the height; the view does it
@@ -578,11 +526,6 @@ class FixtureItem(_Draggable, QGraphicsItem):
                 if color is not None and color.isValid():
                     return color
         return QColor(active_tokens()[fallback])
-
-    def _theme_label_color(self):
-        """The quieter secondary label colour (StageView's
-        ``stageLabelColor`` qproperty), for the Z/layer readout."""
-        return self._view_color("stageLabelColor", "plan_label_fallback")
 
     def _draw_orientation_axes(self, painter):
         """Draw the axes of the body as they lie in the 3D view, seen from
@@ -770,13 +713,18 @@ class StageElementItem(_Draggable, QGraphicsItem):
 
     def boundingRect(self):
         # Rotation happens inside paint(): the turned shape, which is the
-        # outermost thing drawn, plus the label strip.
+        # outermost thing drawn, plus the label strip. The name of a truss
+        # is drawn by the plan (gui/plan_labels.py).
         box = self.shape().boundingRect()
         # The same to both sides of the middle, for the label.
         half_w = max(-box.left(), box.right())
         half_h = max(-box.top(), box.bottom())
-        label_h = 14 if self.element.label else 0
+        label_h = 14 if self.has_label() else 0
         return QRectF(-half_w, -half_h, 2 * half_w, 2 * half_h + label_h)
+
+    def has_label(self) -> bool:
+        from utils.stage_element_catalog import is_truss
+        return bool(self.element.label) and not is_truss(self.element.kind)
 
     def shape(self):
         """What a click hits: the metal where it is drawn and a few pixels
@@ -830,7 +778,7 @@ class StageElementItem(_Draggable, QGraphicsItem):
             painter.drawPath(frame)
         painter.restore()
 
-        if self.element.label:
+        if self.has_label():
             from gui.typography import mono_font
             painter.setFont(mono_font(6))
             view_color = self._label_color()

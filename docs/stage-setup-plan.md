@@ -437,6 +437,8 @@ Medium, size S, stage 3. From: setup-16.
 
 ### 36. Names on the plan are cut and lie on each other
 
+**Done in stage 9 (2026-12-26).** On the plot only the number instead of the name; its layout is stage 11.
+
 Medium, size M, stage 9. From: setup-12, truss-23.
 
 - **Steps:** "ga Bar 5 LED RGBW (" loses its number at the end. Rows of PARs cannot be read. The name of a rotated truss stands 3 m away from it, and on the plot it runs through the truss.
