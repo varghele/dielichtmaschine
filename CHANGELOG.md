@@ -95,8 +95,33 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   for all selected fixtures, to put them on another layer, as on the Stage tab.
 - **The legend of the Stage plan** explains the signs that are on the plan, and
   only those, and its texts are no longer cut.
+- **Trusses, risers and other elements are edited like fixtures.** Select one
+  and the panel of the Stage tab shows its name, X, Y, height, size, angle in
+  any number of degrees, layer, and the fixtures on a truss; click one of them
+  to select it. For several elements it changes all of them.
+- **The keys work for stage elements.** Delete, Ctrl+D and the arrow keys; a
+  frame drawn all around an element selects it. Duplicating a truss asks
+  whether the fixtures on it are copied too: they hang on the new truss in the
+  same places, at free addresses. A truss and its fixtures selected together
+  move once. Elements can be aligned with fixtures.
+- **LOCK ELEMENTS on the Stage tab.** Trusses, risers and all other elements
+  stay where they are, and clicks and frames go through them. Trusses still
+  catch fixtures.
+- **Fixtures have a number,** from 1 on each truss, left to right on the plan.
+  They get it when they are hung, or with Number fixtures from the right-click
+  menu; type another one in the panel or in the # column of the Fixtures tab.
+  It is saved and stays when the fixture is moved. The printed plot shows it
+  in place of the name.
+- **Readable names on the Stage plan.** A numbered fixture shows its number and
+  address, any other the end of its name, and only where there is room; zoom
+  in to see more. The full name is in the tooltip and the panel. The name of a
+  truss stands along it.
+- **Zoom and pan of the Stage plan stay** when the window changes its size. Fit
+  View also shows what stands beside the stage.
+- **A turned fixture still counts as hanging or standing,** and the legend
+  explains the dots.
 - **Menu entries that cannot be used are grey** and no longer look like the
-  others.
+  others. The present layer has a tick in the layer menus.
 - **Duplicate at a distance on the Stage tab.** Ctrl+D or right-click >
   Duplicate...: how many copies, and how far apart. They get free addresses
   and the groups of the original, and hang where they are over a truss. The

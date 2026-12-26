@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 and 8 on 2026-12-26, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 9 on 2026-12-26, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -364,6 +364,8 @@ Medium, size S, stage 4. From: plot-9, layers-5.
 - **Fix:** One rule for both, correct counts, and a line that names what is not shown (question 3).
 
 ### 28. Stage elements have no panel, no keys and no copy
+
+**Done in stage 9 (2026-12-26).**
 
 Medium, size M, stage 9. From: setup-17, truss-19, layers-18, truss-20 (part).
 
@@ -867,6 +869,21 @@ Built on 2026-12-26: the drop-down (17), order, dialog and legend (48), then sta
 - **Also changed on many-universes:** `gui/tabs/fixtures_tab.py`
 
 ### Stage 9: Panel for elements, numbers and readable names
+
+Built on 2026-12-26: dots and legend (51), zoom (50), numbers (44), names (36), then the panel and the keys for elements (28). Tests: `test_plan_legend.py`, `test_plan_zoom.py`, `test_fixture_numbers.py`, `test_plan_labels.py`, `test_element_panel.py`, the table `ACTIONS` of `tests/e2e/test_stage_undo.py`, `tests/visual/test_720p_layout.py` in both languages, `tests/desk/test_stage_window.py`. Settled on the way:
+
+- Numbers are given when a lamp is hung, or with "Number fixtures". They do not have to differ: two equal ones on one truss are pointed out, not refused. A lamp copied with its truss has a number only when its original has one.
+- The plan shows as much text as has room at each lamp of a row, down to the bare number.
+- The page for elements (`gui/element_panel.py`) has no rules of its own. Every field calls what the menu or the dialog calls. The menu entries stay.
+- With lamps and elements selected the panel is that of the lamps. X and Y are then for all, and a truss takes its lamps along once.
+- A frame takes an element only when it goes all around it. One that only touched it would take the truss with every frame around some of its lamps.
+- Align takes elements too, a truss with its lamps as one thing. Spreading is for lamps only.
+- Delete never deletes lamps on the plan, as before: that is on the Fixtures tab. Several trusses with lamps ask once.
+- Copying a truss asks for its lamps, with the tick set. The copy gets the next free name and, when the original has a layer of its own name, one of its own too.
+- "Lock elements" is not saved and is off for another project. A new element stays free until something else is selected. Nothing is dimmed by it.
+- An angle or size that is typed is for each element by itself, not around their middle.
+- Measured with 480 lamps on 12 trusses, before and after stage 9, whole steps with the drawing: 100 lamps dragged 24.7 and 19.2 ms, zoom 30.4 and 27.5 ms, opening the tab 319 and 341 ms.
+- Left: lamps on risers (question 11), the layout of the plot (stage 11).
 
 - **Findings:** 28, 36, 44, 50, 51
 - **What:** Elements are edited like lamps. Lamps get a stored number, the plan shows it. Zoom stays.
