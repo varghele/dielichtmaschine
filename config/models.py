@@ -2576,6 +2576,9 @@ class Configuration:
                 int(u) for u in data.get('removed_universes') or []],
         )
 
+        from utils.stage_element_catalog import repair_towers
+        repair_towers(config)
+
         # Transient attribute (not persisted): the path the config was loaded
         # from. Used by audio-bundle-dir resolution so audio files referenced
         # by filename land under <config_dir>/audiofiles/ regardless of where

@@ -336,7 +336,7 @@ class TestV3TrussHeight:
                                                        "z_height": 0.0}]
         assert self._heights([
             {"kind": "truss-straight", "layer": "Front", "element_id": "a"},
-            {"kind": "truss-tower", "layer": "Floor", "element_id": "b"},
+            {"kind": "truss-straight", "layer": "Floor", "element_id": "b"},
             {"kind": "riser", "layer": "Front"},
             {"kind": "truss-circle", "layer": "Front", "z_height": 2.0},
         ], stage_layers=layers, fixtures=[_lamp("a", 3.0)]) == [
@@ -352,6 +352,37 @@ class TestV3TrussHeight:
             _lamp("a", 6.0), _lamp("a", 2.0), _lamp("a", 6.0),
             _lamp("b", 0.0, z_uses_group_default=True), _lamp("", 1.0)],
             groups={"G": {"default_z_height": 7.0}}) == [6.0, 7.0, None, None]
+
+    def test_a_tower_reaches_up_to_its_lamps(self):
+        """Its height is its top. On the layer Ground it would be 0 m."""
+        tower = {"kind": "truss-tower"}
+        assert self._heights([
+            {**tower, "layer": "Ground", "element_id": "a"},
+            {**tower, "layer": "Ground", "element_id": "b"},
+            {**tower, "layer": "High", "element_id": "c"},
+            {**tower, "layer": "", "element_id": "d"},
+            {**tower, "layer": "", "element_id": "e"},
+        ], stage_layers=[{"name": "Ground", "z_height": 0.0},
+                         {"name": "High", "z_height": 5.0}],
+            fixtures=[_lamp("a", 1.5), _lamp("a", 3.0), _lamp("c", 2.0),
+                      _lamp("d", 1.0), _lamp("d", 1.0), _lamp("d", 2.0)]
+        ) == [3.0, None, 5.0, 2.0, None]
+
+    def test_a_tower_saved_with_0_m_gets_a_height(self, tmp_path):
+        """Early builds of v1.6 wrote it, with schema 4."""
+        config = _config()
+        for lamp, z in zip(config.fixtures, (1.5, 3.0)):
+            lamp.z, lamp.z_uses_group_default, lamp.docked_to = z, False, "a"
+        config.stage_elements = [
+            StageElement("truss-tower", element_id="a", z_height=0.0),
+            StageElement("truss-tower", element_id="b", z_height=0.0),
+            StageElement("truss-straight", element_id="c", z_height=0.0)]
+        path = tmp_path / "early.lms"
+        config.save(str(path))
+        loaded, messages = _load_messages(path)
+        assert messages == []
+        assert [e.z_height for e in loaded.stage_elements] == [3.0, 4.0, 0.0]
+        assert [f.z for f in loaded.fixtures] == [1.5, 3.0]
 
     def test_null_sections_are_fine(self):
         for data in ({}, {"stage_elements": None}, {

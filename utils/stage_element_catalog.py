@@ -92,7 +92,25 @@ def height_set(config, lamp, z_m: float) -> float:
     tower = next((e for e in config.stage_elements if lamp.docked_to
                   and e.element_id == lamp.docked_to and is_tower(e.kind)),
                  None) if config else None
-    return z_m if tower is None else height_on(tower, z_m)
+    if tower is None:
+        return z_m
+    return now if abs(z_m - now) < 0.0051 else height_on(tower, z_m)
+
+
+def repair_towers(config) -> None:
+    """A tower that is 0 m high holds no lamp above the floor. Early builds
+    of v1.6 took such a height from the layer Ground: it becomes that of the
+    highest lamp on it, without one that of a new tower. No lamp moves."""
+    from config.models import primary_group
+    for tower in config.stage_elements:
+        if is_tower(tower.kind) and tower.z_height <= 0:
+            tower.z_height = max(
+                (lamp.get_effective_z(primary_group(config, lamp))
+                 for lamp in config.fixtures
+                 if tower.element_id and lamp.docked_to == tower.element_id),
+                default=0.0)
+            if tower.z_height <= 0:
+                tower.z_height = TRUSS_HEIGHT_M
 
 
 def goes_with(truss, z_m: float):

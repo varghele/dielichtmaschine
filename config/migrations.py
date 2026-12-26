@@ -153,7 +153,9 @@ def _v2_drop_interpolate_from_previous(data: Dict) -> None:
 def _v3_truss_height(data: Dict) -> None:
     """Version 3 -> 4: a truss has its own ``z_height``. It hung at the
     height of its layer before. One without a layer takes the height most
-    of its lamps have; without lamps it gets the default of the model."""
+    of its lamps have; without lamps it gets the default of the model.
+    The height of a tower is its top: no lower than its highest lamp, and
+    not the floor when its layer is there."""
     layers = {layer.get('name'): layer.get('z_height', 3.0)
               for layer in data.get('stage_layers') or []
               if isinstance(layer, dict)}
@@ -172,11 +174,13 @@ def _v3_truss_height(data: Dict) -> None:
             continue
         height = layers.get(element.get('layer') or None)
         truss_id = element.get('element_id')
-        if height is None and truss_id:
-            hung = Counter(lamp_height(f) for f in data.get('fixtures') or []
-                           if isinstance(f, dict)
-                           and f.get('docked_to') == truss_id)
-            height = hung.most_common(1)[0][0] if hung else None
+        hung = Counter(lamp_height(f) for f in data.get('fixtures') or []
+                       if truss_id and isinstance(f, dict)
+                       and f.get('docked_to') == truss_id)
+        if element['kind'] == 'truss-tower':
+            height = max(height or 0.0, 0.0, *hung) or None
+        elif height is None and hung:
+            height = hung.most_common(1)[0][0]
         if height is not None:
             element['z_height'] = height
 
