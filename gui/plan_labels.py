@@ -5,11 +5,14 @@ A lamp with a number shows it, and its address below; one without shows the
 end of its name, where the names of a rig differ, and its height. A truss
 has its name once, beside it and turned like it, never upside down.
 
-No text lies on another one, nor on a lamp. The lamps of a truss, or those
-that stand close together, are one row and all show equally much (LEVELS):
-as much as there is room for at each of them. The texts are as large at every
-zoom, or grow slower than the plan, so more of them appear when the user zooms
-in.
+No text lies on another one, nor on a lamp. Each lamp shows as much as it has
+room for (LEVELS), and its number, or the end of its name, has the first right
+to its place: no longer text and no name of a truss takes it. Neighbours that
+are in the way of each other show less together. So an evenly filled truss
+looks even, and two lamps close together change nothing at the others. The
+texts are as large at every zoom, or grow slower than the plan, so more of
+them appear when the user zooms in. The name of a truss without room is left
+out until then.
 
 ``draw`` belongs into every picture. The places are worked out anew only when
 something they depend on has changed, and not while something is dragged: then
@@ -17,6 +20,7 @@ each text goes along with its lamp, and none comes, goes or jumps.
 """
 
 from functools import lru_cache
+from itertools import product
 from math import atan2, cos, degrees, floor, hypot, radians, sin
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
@@ -26,7 +30,7 @@ from gui.stage_items import small_font
 from utils.stage_element_catalog import is_tower, is_truss
 from utils.truss_shape import shape_of
 
-#: What the lamps of a row show, from much to little: whether there is a
+#: What a lamp shows, from much to little: whether there is a
 #: second line, the address or the height, and how wide a name may be.
 LEVELS = ((True, 130), (True, 80), (True, 54), (False, 54), (False, 36),
           (False, 20))
@@ -93,13 +97,15 @@ def _size(lines) -> tuple:
 class _Taken:
     """The boxes (left, top, right, bottom) that something stands in."""
 
-    def __init__(self):
+    def __init__(self, boxes=()):
         self._cells = {}
-        self.edge = None    # nothing is free beyond this one
+        for box in boxes:
+            self.add(box)
 
     @staticmethod
     def _of(box) -> list:
-        left, top, right, bottom = (int(edge // CELL) for edge in box)
+        left, top = int(box[0] // CELL), int(box[1] // CELL)
+        right, bottom = int(box[2] // CELL), int(box[3] // CELL)
         if left == right:
             if top == bottom:
                 return [(left, top)]
@@ -107,22 +113,28 @@ class _Taken:
         return [(x, y) for x in range(left, right + 1)
                 for y in range(top, bottom + 1)]
 
-    def add(self, box) -> None:
+    def add(self, box, whose=None) -> None:
         for cell in self._of(box):
-            self._cells.setdefault(cell, []).append(box)
+            self._cells.setdefault(cell, []).append((*box, whose))
 
-    def free(self, box) -> bool:
+    def hits(self, box):
+        """Whose boxes lie on this one; one may come more than once."""
         left, top, right, bottom = box
-        edge = self.edge
-        if edge and (left < edge[0] or top < edge[1] or right > edge[2]
-                     or bottom > edge[3]):
-            return False
         for cell in self._of(box):
             for other in self._cells.get(cell, ()):
                 if other[0] < right and other[2] > left \
                         and other[1] < bottom and other[3] > top:
-                    return False
+                    yield other[4]
+
+    def free(self, box) -> bool:
+        for _whose in self.hits(box):
+            return False
         return True
+
+
+def _inside(box, edge) -> bool:
+    return edge is None or (box[0] >= edge[0] and box[1] >= edge[1]
+                            and box[2] <= edge[2] and box[3] <= edge[3])
 
 
 def _beside(place, box, side, size, gap) -> tuple:
@@ -191,6 +203,7 @@ class PlanLabels:
     # -- where -------------------------------------------------------------
 
     def _work_out(self, lamps, elements, marks) -> None:
+        self._shown = None      # only when it is asked for: it takes long
         taken, places, boxes = _Taken(), {}, {}
         for item in lamps:
             x, y = places[item] = item.x(), item.y()
@@ -205,19 +218,45 @@ class PlanLabels:
                 # Of an element only its text: lamps stand on a riser.
                 top = box.top() if item in marks else box.bottom() - 13
                 taken.add((box.left(), top, box.right(), box.bottom()))
-        trusses = {item.element.element_id: item for item in elements
-                   if is_truss(item.element.kind)}
-        self.names = [self._place_name(item, taken, [
-            boxes[lamp] for lamp in lamps
-            if lamp.docked_to == item.element.element_id])
-            for item in trusses.values()]
-        self.labels = []
-        for row, truss in self._rows(lamps, places):
-            self.labels += self._place_row(row, truss, places, boxes, taken)
+        rows = [(row[0].ghosted, self._spots(row, truss, places, boxes))
+                for row, truss in self._rows(lamps, places)]
+        trusses = [item for item in elements if is_truss(item.element.kind)]
+        hung = {}
+        for item in lamps:
+            hung.setdefault(item.docked_to, []).append(item)
+        self.labels, self.names = [], []
+        # A locked one never takes the room of another.
+        for locked in (False, True):
+            self._place([spots for ghosted, spots in rows
+                         if ghosted == locked],
+                        [item for item in trusses if item.ghosted == locked],
+                        hung, taken)
+
+    def _place(self, rows, trusses, hung, taken) -> None:
+        """The texts of these lamps and the names of these trusses."""
+        texts, numbers = self._place_rows(rows, taken)
+        # A name goes where no lamp has a text. When there is no such place,
+        # where none has its number: then the lamps there show less.
+        again = False
+        for beside in (texts, numbers):
+            around, crowded = _Taken(box for _label, box in beside), []
+            for item in trusses:
+                name = self._place_name(item, (taken, around), item.element
+                                        .element_id in hung)
+                if name is None:
+                    crowded.append(item)
+                else:
+                    self.names.append(name)
+                    again = beside is numbers
+            trusses = crowded
+        if again:
+            texts, _numbers = self._place_rows(rows, taken)
+        for label, box in texts:
+            taken.add(box)
+            self.labels.append(label)
 
     def _rows(self, lamps, places) -> list:
-        """[(lamps, their truss or None)], those that are not locked first:
-        a locked one never takes the room of another."""
+        """[(lamps, their truss or None)], all of a row locked or none."""
         of_view = {item.element.element_id: item
                    for item in self.view.stage_element_items}
         rows, loose = {}, []
@@ -228,9 +267,8 @@ class PlanLabels:
                     [], truss))[0].append(item)
             else:
                 loose.append(item)
-        found = list(rows.values())
-        found += [(row, None) for row in self._close(loose, places)]
-        return sorted(found, key=lambda row: row[0][0].ghosted)
+        return [*rows.values(), *(
+            (row, None) for row in self._close(loose, places))]
 
     def _close(self, lamps, places) -> list:
         """The rows among lamps that hang on nothing."""
@@ -294,64 +332,108 @@ class PlanLabels:
                 else (RIGHT, LEFT, BELOW, ABOVE)
         return sides
 
-    def _place_row(self, row, truss, places, boxes, taken) -> list:
-        """The texts of one row, at the first level at which all of them
-        have room. When there is none it is the last one, and those that
-        have no room at any side are left out."""
+    def _spots(self, row, truss, places, boxes) -> tuple:
+        """A row as it is placed: [(lamp, its place, its box, the sides)],
+        and the edge that no text may cross."""
         edge = self.view.scene.sceneRect()
         # A text beyond the plan would be cut, unless its lamp is there too.
-        taken.edge = edge.getCoords() if all(
-            edge.contains(*places[item]) for item in row) else None
-        spots = [(item, places[item], boxes[item], sides) for item, sides
-                 in self._sides(row, truss, places).items()]
-        # A level that is too much says that those before it are, too.
-        first, last, best = 0, len(LEVELS), None
-        while first < last:
-            level = (first + last) // 2
-            found = self._at_level(spots, level, taken)
-            if found is None:
-                first = level + 1
-            else:
-                last, best = level, found
-        if best is None:
-            best = self._at_level(spots, len(LEVELS) - 1, taken, True)
-        taken.edge = None
-        for _label, box in best:
-            taken.add(box)
-        return [label for label, _box in best]
+        return ([(item, places[item], boxes[item], sides) for item, sides
+                 in self._sides(row, truss, places).items()],
+                edge.getCoords() if all(edge.contains(*places[item])
+                                        for item in row) else None)
 
-    def _at_level(self, spots, level, taken, leave_out=False):
-        """[(label, box)] of a row, None when one of them has no room. A
-        text may stand on the other side of its lamp because of something
-        else, but not because of its neighbour in the row: such a row shows
-        less, and stays calm."""
-        t, own, found = self._t, _Taken(), []
-        for item, place, around, sides in spots:
-            wide, high = _size(_lines(item, level))
-            for side in sides:
-                box = _beside(place, around, side, (wide * t, high * t),
-                              GAP * t)
-                if not taken.free(box):
-                    continue
-                # A little room to the next text in the line.
-                aside = 0 if side[0] else GAP * t
-                if own.free((box[0] - aside, box[1], box[2] + aside,
-                             box[3])):
-                    own.add(box)
-                    found.append((_Label(item, level, side, box, place),
-                                  box))
-                    break
-                if not leave_out:
-                    return None
-            else:
-                if not leave_out:
-                    return None
-        return found
+    def _place_rows(self, rows, taken) -> tuple:
+        """The texts of the lamps, and the least that each shows: two lists
+        of (label, box). A lamp without room even for that has no text."""
+        least, numbers = {}, _Taken()
+        for spots, edge in rows:
+            for spot in spots:
+                size = self._size_at(spot, -1)
+                # Rather a number that is cut than none.
+                for limit, side in product((edge, None), spot[3]):
+                    box = _beside(spot[1], spot[2], side, size, GAP * self._t)
+                    if _inside(box, limit) and taken.free(box) \
+                            and numbers.free(self._with_room(box, side)):
+                        numbers.add(box, spot[0])
+                        least[spot[0]] = side, box
+                        break
+        texts, done = [], set()
+        for spots, edge in rows:
+            found = self._place_row(
+                [spot for spot in spots if spot[0] in least], edge, taken,
+                numbers, done)
+            done.update(spot[0] for spot in spots)
+            for spot, level, side, box in found:
+                if box is None:
+                    side, box = least[spot[0]]
+                numbers.add(box)
+                texts.append((_Label(spot[0], level, side, box, spot[1]),
+                              box))
+        return texts, list(least.values())
 
-    def _place_name(self, item, taken, lamps) -> _TrussName:
+    def _place_row(self, left, edge, taken, numbers, done) -> list:
+        """[(spot, level, side, box)] of one row, without a box where only
+        the least has room. All begin with the most, and those that have no
+        room for it go on to the next level, both of two that are in the way
+        of each other. A text may stand on the other side of its lamp because
+        of something else, but not because of its neighbour in the row: such
+        lamps show less, and stay calm.
+
+        ``numbers`` has the texts of the rows before, whose lamps are
+        ``done``, and the least of every lamp."""
+        row, gap = {spot[0] for spot in left}, GAP * self._t
+        own, found, last = _Taken(), [], len(LEVELS) - 1
+        before = None
+        for level in range(len(LEVELS)):
+            sizes = [self._size_at(spot, level) for spot in left]
+            if sizes == before:
+                continue        # short names: they had no room before
+            here, tried, less = _Taken(), [], set()
+            for spot, size in zip(left, sizes):
+                item, place, around, sides = spot
+                for side in sides:
+                    box = _beside(place, around, side, size, gap)
+                    if _inside(box, edge) and taken.free(box) and all(
+                            whose in row or whose in done
+                            for whose in numbers.hits(box)):
+                        tried.append((spot, level, side, box))
+                        here.add(box, item)
+                        break
+                else:
+                    less.add(item)
+            for text in tried:
+                item, wide = text[0][0], self._with_room(text[3], text[2])
+                others = [whose for whose in here.hits(wide)
+                          if whose is not item]
+                if others or not own.free(wide) or any(
+                        whose is not item and whose in row
+                        for whose in numbers.hits(wide)):
+                    less.update(others, (item,))
+            for text in tried:
+                if text[0][0] not in less:
+                    own.add(text[3])
+                    found.append(text)
+            before = sizes if len(less) == len(left) else None
+            left = [spot for spot in left if spot[0] in less]
+            if not left:
+                break
+        return found + [(spot, last, None, None) for spot in left]
+
+    def _size_at(self, spot, level) -> tuple:
+        wide, high = _size(_lines(spot[0], level))
+        return wide * self._t, high * self._t
+
+    def _with_room(self, box, side) -> tuple:
+        """With a little room to the next text in the line."""
+        aside = 0 if side[0] else GAP * self._t
+        return box[0] - aside, box[1], box[2] + aside, box[3]
+
+    def _place_name(self, item, taken, lamps):
         """Beside the metal of a truss or beside the lamps on it, in the
-        middle or at an end, above it before below it. That of a ring in its
-        middle, if there is room."""
+        middle or at an end, above it before below it, or beyond an end.
+        That of a ring in its middle, if there is room. None without room
+        anywhere, else its place is in the first of ``taken`` from now
+        on."""
         element, t, ppm = item.element, self._t, self.view.pixels_per_meter
         wide, high = _width(element.label, TRUSS) * t, LINE * t
         shape = shape_of(element)
@@ -382,15 +464,26 @@ class PlanLabels:
                   for way in ways]
         if shape.closed:
             places.insert(0, (0.0, 0.0, 1))
-        for far, way, side in (*places, (fars[-1], 0.0, 1)):
+        beyond = (length + wide) / 2 + 3 + GAP * t if length else 0.0
+        if beyond:
+            places += [(0.0, beyond, 1), (0.0, -beyond, 1)]
+        for far, way, side in places:
             x = line[0] + along[0] * way + up[0] * far * side
             y = line[1] + along[1] * way + up[1] * far * side
             pieces = _pieces(item.x() + x, item.y() + y, along, wide, high)
-            if all(map(taken.free, pieces)):
-                break
-        for piece in pieces:
-            taken.add(piece)
-        return _TrussName(item, angle, x, y)
+            if all(room.free(piece) for room in taken for piece in pieces) \
+                    and (abs(way) < beyond or not beyond
+                         or self._is_shown(pieces)):
+                for piece in pieces:
+                    taken[0].add(piece)
+                return _TrussName(item, angle, x, y)
+        return None
+
+    def _is_shown(self, pieces) -> bool:
+        """Whether Fit View shows this place, too."""
+        if self._shown is None:
+            self._shown = self.view.everything().getCoords()
+        return all(_inside(piece, self._shown) for piece in pieces)
 
     # -- drawing -----------------------------------------------------------
 

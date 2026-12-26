@@ -215,6 +215,79 @@ class TestARow:
         assert said(written(plan.view)) == [
             "Front Truss", *(text for n in numbers for text in (n, "1.001"))]
 
+    @pytest.mark.parametrize("numbers", [True, False])
+    @pytest.mark.parametrize("apart", [0.5, 0.4, 0.3, 0.2, 0.1])
+    def test_two_close_together_leave_the_others_alone(
+            self, plan, written, apart, numbers):       # noqa: F811
+        """Also while one of them is pushed with the keys."""
+        lamps = row(9, 1.2, numbers=numbers)
+        show(plan, lamps, [truss(width=11.0)], (1400, 700))
+        levels = {label.item.fixture_name: label.level
+                  for label in plan.view.labels.labels}
+        lamps[4].x = lamps[3].x + apart
+        plan.view.update_from_config()
+        written(plan.view)
+        close = {lamps[3].name, lamps[4].name}
+        now = {label.item.fixture_name: label.level
+               for label in plan.view.labels.labels}
+        assert {n: level for n, level in now.items() if n not in close} \
+            == {n: level for n, level in levels.items() if n not in close}
+
+    @pytest.mark.parametrize("size", [(420, 300), (1000, 700)])
+    def test_a_mark_takes_room_only_from_the_lamps_below_it(
+            self, plan, written, size):     # noqa: F811
+        lamps = row(12, 0.55, -2.7, on="") + [
+            _lamp(f"Back {n}", (n - 5.5) * 0.55, -2.1, number=n + 13)
+            for n in range(12)]
+        show(plan, lamps, size=size)
+        plan.view.add_spot(0.0, -2.4)
+        plan.view.rename_spot("Spot1", "Singer")
+        plan.view.scene.clearSelection()
+        for _ in range(4):
+            texts = written(plan.view)
+            lie_apart(plan.view, texts)
+            shown = {label.item.number: label.level
+                     for label in plan.view.labels.labels}
+            assert not {1, 2, 3, 10, 11, 12, 13, 14, 15, 22, 23, 24} \
+                - set(shown)
+            plan.view.scale(1.6, 1.6)
+        assert len(shown) >= 18
+        assert all(shown[n] == 0 for n in (1, 2, 3, 10, 11, 12, 13, 14, 15,
+                                           22, 23, 24))
+
+    @pytest.mark.parametrize("size", [(600, 420), (1000, 700), (1500, 900)])
+    @pytest.mark.parametrize("apart", [0.6, 0.8, 1.0, 1.2])
+    def test_no_name_of_a_truss_takes_the_place_of_a_number(
+            self, plan, written, apart, size):      # noqa: F811
+        lamps = row(20, 0.5, on="t") + row(20, 0.5, 1.0 - apart, on="u")
+        show(plan, lamps, [
+            truss(width=10.0, label="Mid 1"),
+            truss(y=1.0 - apart, width=10.0, key="u", label="Mid 2")], size)
+        for _ in range(4):
+            texts = written(plan.view)
+            lie_apart(plan.view, texts)
+            assert len(plan.view.labels.labels) == 40
+            assert {"Mid 1", "Mid 2"} <= set(said(texts))
+            plan.view.scale(1.5, 1.5)
+
+    def test_a_name_without_room_waits(self, plan, written):    # noqa: F811
+        """The truss in the middle of a full plan has its name as soon as
+        there is room, and no number goes for it."""
+        elements, lamps = [], []
+        for n in range(5):
+            y = 1.8 - 0.8 * n
+            elements.append(truss(y=y, width=11.8, key=str(n),
+                                  label=f"A long name {n}"))
+            lamps += row(24, 0.5, y, on=str(n))
+        show(plan, lamps, elements, (1000, 700))
+        for _ in range(3):
+            texts = written(plan.view)
+            lie_apart(plan.view, texts)
+            assert len(plan.view.labels.labels) == len(lamps)
+            plan.view.scale(1.5, 1.5)
+        plan.view.scale(4, 4)
+        assert {e.label for e in elements} <= set(said(written(plan.view)))
+
     def test_beside_a_column_and_below_a_row(self, plan, written):  # noqa: F811
         show(plan, slope(6, 90), [truss(width=6.0, rotation=90)])
         view = plan.view
