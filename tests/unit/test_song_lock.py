@@ -321,7 +321,7 @@ class TestTheLockAnswers:
             w.lane_widget),
         "delete selection": lambda t, w: t._delete_selected_blocks(),
         "paste": lambda t, w: t._paste_at_playhead(),
-        "press a block": lambda t, w: _press(w),
+        "drag a block": lambda t, w: _drag(w),
         "double click": lambda t, w: _double_click(w),
         "draw": lambda t, w: w._create_sublane_block("dimmer", 0.0, 1.0),
         "delete a sub-block": lambda t, w: w._delete_sublane_block(
@@ -340,6 +340,8 @@ class TestTheLockAnswers:
         "click + BLOCK": lambda t, w: _press(w.lane_widget.add_block_button),
         "click TARGETS": lambda t, w: _press(w.lane_widget.targets_chip),
         "click the lane name": lambda t, w: _press(w.lane_widget.name_edit),
+        "click LOAD": lambda t, w: _press(t.audio_lane.load_button),
+        "load audio": lambda t, w: t.audio_lane._on_load_clicked(),
     }
 
     @pytest.mark.parametrize("how", TIMELINE)
@@ -347,6 +349,67 @@ class TestTheLockAnswers:
         shows_tab._refresh_lock_ui()
         self.TIMELINE[how](shows_tab, locked_block_widget)
         assert _answered(shows_tab)
+
+    @pytest.mark.parametrize("modifier", ["NoModifier", "ControlModifier"])
+    def test_a_click_that_selects_is_no_try(
+            self, shows_tab, locked_block_widget, modifier):
+        """The note would cover the block beside it."""
+        from PyQt6.QtCore import QPoint, Qt
+        from PyQt6.QtTest import QTest
+        shows_tab._refresh_lock_ui()
+        QTest.mousePress(
+            locked_block_widget, Qt.MouseButton.LeftButton,
+            getattr(Qt.KeyboardModifier, modifier), QPoint(5, 5))
+        _move(locked_block_widget, 6.0)
+        QTest.mouseRelease(
+            locked_block_widget, Qt.MouseButton.LeftButton,
+            getattr(Qt.KeyboardModifier, modifier), QPoint(6, 5))
+        assert not _answered(shows_tab)
+        _move(locked_block_widget, 60, held=False)
+        assert not _answered(shows_tab)
+
+    def test_load_keeps_the_file_of_a_locked_song(
+            self, shows_tab, monkeypatch):
+        from timeline_ui.audio_lane_widget import QFileDialog
+        asked = []
+        monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                            lambda *a: asked.append(1) or ("", ""))
+        lane = shows_tab.audio_lane
+        _lock_current(shows_tab)
+        assert not lane.load_button.isEnabled()
+        assert lane.mute_button.isEnabled() and lane.volume_slider.isEnabled()
+        lane._on_load_clicked()
+        assert asked == []
+        _lock_current(shows_tab, False)
+        lane.load_button.click()
+        assert asked == [1]
+
+    @pytest.mark.parametrize("open_song", ["the locked one", "another"])
+    @pytest.mark.parametrize("which", ["timeline", "structure"])
+    def test_autogen_ends_for_a_locked_song(
+            self, request, monkeypatch, which, open_song):
+        from types import SimpleNamespace
+        from config.models import Song
+        page = request.getfixturevalue(
+            "shows_tab" if which == "timeline" else "tab")
+        said = []
+        monkeypatch.setattr(page, "statusbar", SimpleNamespace(
+            showMessage=lambda text, ms: said.append(text)), raising=False)
+        name = page.current_song_name
+        song = page.config.songs[name]
+        if open_song == "another":
+            name, song = "Other", Song(name="Other")
+            page.config.songs[name] = song
+        song.locked = True
+        lanes = song.timeline_data
+        page._autogen_job = SimpleNamespace(
+            song=song, song_name=lambda config: name)
+        page._on_autogen_finished([object()])
+        assert song.timeline_data is lanes
+        assert _answered(page) == (open_song == "the locked one")
+        assert len(said) == 1
+        assert ("Other" in said[0] and "discarded" in said[0]) \
+            == (open_song == "another")
 
     @pytest.mark.parametrize("name", [
         "rename_show_btn", "delete_show_btn", "add_part_tile", "autogen_btn",
@@ -413,10 +476,7 @@ class TestTheLockAnswers:
             self, locked_block_widget, monkeypatch):
         from PyQt6.QtCore import QPoint
         from PyQt6.QtGui import QContextMenuEvent
-        from PyQt6.QtWidgets import QMenu
-        shown = []
-        monkeypatch.setattr(QMenu, "exec", lambda menu, *a: shown.append(
-            [(a.text(), a.isEnabled()) for a in menu.actions()]))
+        shown = _shown_menus(monkeypatch)
 
         def first():
             locked_block_widget.contextMenuEvent(QContextMenuEvent(
@@ -427,6 +487,100 @@ class TestTheLockAnswers:
         assert "LOCK" in text and not enabled
         locked_block_widget._find_owning_song().locked = False
         assert "LOCK" not in first()[0]
+
+    @pytest.mark.parametrize("which", ["place in a lane", "marquee"])
+    def test_the_other_menus_of_the_timeline(
+            self, shows_tab, locked_block_widget, monkeypatch, which):
+        from PyQt6.QtCore import QPoint
+        from PyQt6.QtGui import QContextMenuEvent
+        shown = _shown_menus(monkeypatch)
+        locked_block_widget.copy_effect()
+        shows_tab.selection_manager.select(locked_block_widget)
+        lane = locked_block_widget.lane_widget.timeline_widget
+
+        def open_menu():
+            if which == "marquee":
+                shows_tab._show_marquee_context_menu(QPoint(5, 5))
+            else:
+                lane.contextMenuEvent(QContextMenuEvent(
+                    QContextMenuEvent.Reason.Mouse, QPoint(300, 5),
+                    lane.mapToGlobal(QPoint(300, 5))))
+            return [entry for entry in shown[-1] if entry[0]]
+        entry = "Paste Effect" if which != "marquee" else "Delete Effect"
+        menu = open_menu()
+        assert "LOCK" in menu[0][0] and menu[1] == (entry, False)
+        locked_block_widget._find_owning_song().locked = False
+        assert open_menu()[0] == (entry, True)
+
+    @pytest.mark.parametrize("which", ["part", "transition"])
+    def test_the_menus_of_the_structure_tab(self, tab, monkeypatch, which):
+        from PyQt6.QtCore import QPoint
+        shown = _shown_menus(monkeypatch)
+        tab._select_part(0)
+
+        def open_menu():
+            if which == "part":
+                tab._show_context_menu(QPoint(5, 5))
+            else:
+                tab._build_transition_menu(0).exec()
+            return [entry for entry in shown[-1] if entry[0]]
+        free = open_menu()
+        assert len(free) == 2 and all(on for _text, on in free)
+        tab.current_show.locked = True
+        line, *entries = open_menu()
+        assert "LOCK" in line[0]
+        assert entries == [(text, False) for text, _on in free]
+
+    @pytest.mark.parametrize("theme", ["dark", "light"])
+    def test_the_line_in_the_menu_can_be_read(self, qapp, theme):
+        """It was as pale as the entries that are off."""
+        from PyQt6.QtGui import QPalette
+        from PyQt6.QtWidgets import QLabel, QMenu
+        from gui.theme_manager import ThemeManager
+        from gui.theme_style import token_color
+        from timeline_ui.locking import say_locked_in_menu
+        ThemeManager().apply(qapp, theme)
+        menu = QMenu()
+        try:
+            say_locked_in_menu(menu)
+            menu.ensurePolished()
+            label, = menu.findChildren(QLabel)
+            label.ensurePolished()
+            assert not menu.actions()[0].isEnabled()
+            assert label.palette().color(
+                QPalette.ColorGroup.Disabled,
+                QPalette.ColorRole.WindowText).name() \
+                == token_color("text").name()
+        finally:
+            menu.deleteLater()
+            ThemeManager().apply(qapp, "dark")
+
+
+def _shown_menus(monkeypatch):
+    """The entries of every menu that ``exec`` would have shown."""
+    from PyQt6.QtWidgets import QMenu
+    shown = []
+    monkeypatch.setattr(QMenu, "exec", lambda menu, *a: shown.append(
+        [(a.text(), a.isEnabled()) for a in menu.actions()]))
+    return shown
+
+
+def _move(widget, x, held=True):
+    from PyQt6.QtCore import QEvent, QPointF, Qt
+    from PyQt6.QtGui import QMouseEvent
+    from PyQt6.QtWidgets import QApplication
+    at = QPointF(x, 4.0)
+    QApplication.sendEvent(widget, QMouseEvent(
+        QEvent.Type.MouseMove, at, QPointF(widget.mapToGlobal(at)),
+        Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton if held
+        else Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+
+
+def _drag(widget):
+    _press(widget)
+    _move(widget, 5.0)
+    assert not _answered(widget.lane_widget._get_shows_tab())
+    _move(widget, 60.0)
 
 
 def _double_click(widget):

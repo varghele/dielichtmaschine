@@ -903,6 +903,12 @@ QLabel#LockedNote {
     color: $text$;
     padding: 6px 10px;
 }
+/* The same sentence as the first line of a menu, never pale. */
+QLabel#LockedMenuLine, QLabel#LockedMenuLine:disabled {
+    background-color: transparent;
+    color: $text$;
+    padding: 6px 24px 6px 13px;
+}
 
 /* -- Timeline lane header chips (M / S / TARGETS / + BLOCK) ------------- */
 /* Mono family must be pinned here: the app-wide QWidget font-family rule

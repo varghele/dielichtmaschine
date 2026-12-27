@@ -6,8 +6,9 @@ handler early-returns when the owning song is locked, and calls
 flash_locked, which answers without a modal: a note beside the mouse with
 the way to unlock, and the LOCK button filled while it stands. Playback,
 export, morphing and the setlist are untouched by design - as are the
-lane mute/solo/snap toggles (output controls, not show content) and
-every read-only path (selection, copy, save-as-riff).
+lane mute/solo/snap toggles, the volume and mute of the audio (output
+controls, not show content) and every read-only path (selection, copy,
+save-as-riff).
 
 Kept in timeline_ui so both the timeline widgets and the gui tabs can
 import it without a gui -> timeline_ui -> gui cycle.
@@ -16,7 +17,7 @@ import it without a gui -> timeline_ui -> gui cycle.
 from PyQt6.QtCore import (QT_TRANSLATE_NOOP, QCoreApplication, QEvent,
                           QObject, QPoint, Qt, QTimer)
 from PyQt6.QtGui import QCursor
-from PyQt6.QtWidgets import QLabel, QWidget
+from PyQt6.QtWidgets import QLabel, QWidget, QWidgetAction
 
 # Marked for pylupdate6, translated where it is shown (a translate()
 # at import time would run before the translator is installed).
@@ -122,9 +123,32 @@ def clear_locked_note(page) -> None:
 
 
 def say_locked_in_menu(menu) -> None:
-    """The first line of a menu whose entries are off for the lock."""
-    menu.addAction(_message()).setEnabled(False)
+    """The first line of a menu whose entries are off for the lock. A label,
+    because an entry that is off is too pale to be the only answer."""
+    line = QWidgetAction(menu)
+    line.setText(_message())
+    label = QLabel(_message())
+    label.setObjectName("LockedMenuLine")
+    line.setDefaultWidget(label)
+    line.setEnabled(False)      # no click and no arrow key chooses it
+    menu.addAction(line)
     menu.addSeparator()
+
+
+def is_locked_at(widget) -> bool:
+    """Whether the Timeline tab a widget is on shows a locked song."""
+    check = getattr(_page_of(widget), "is_current_song_locked", None)
+    return bool(check is not None and check())
+
+
+def say_lanes_dropped(widget, song_name: str) -> None:
+    """Autogen is done for a locked song that is not the open one. The note
+    and the LOCK button would be about the wrong song."""
+    statusbar = getattr(widget.window(), "statusbar", None)
+    if statusbar is not None:
+        statusbar.showMessage(QCoreApplication.translate(
+            "Locking", "\"{0}\" is locked · the generated lanes were "
+            "discarded").format(song_name), 6000)
 
 
 class LockedControls(QObject):

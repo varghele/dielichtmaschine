@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel,
                              QPushButton, QSlider, QFrame, QScrollArea,
                              QFileDialog, QLineEdit)
 from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
+from .locking import flash_locked
 from .timeline_widget import TimelineWidget, HEADER_COLUMN_WIDTH
 
 logger = logging.getLogger(__name__)
@@ -156,6 +157,7 @@ class AudioLaneWidget(QFrame):
         self.audio_file_path = ""
         self.audio_loader_thread = None  # Background audio loader
         self._is_loading_audio = False
+        self._locked = False
         self.compact = compact
         self.embedded_row_height = COMPACT_AUDIO_ROW_HEIGHT if compact else None
 
@@ -374,8 +376,20 @@ class AudioLaneWidget(QFrame):
 
         return widget
 
+    def set_locked(self, locked: bool) -> None:
+        """The song is locked: no other file. MUTE and the volume stay."""
+        self._locked = bool(locked)
+        self.load_button.setEnabled(not locked)
+
+    def lock_controls(self) -> list:
+        """What ``set_locked`` switches off, for its answer to a click."""
+        return [self.load_button]
+
     def _on_load_clicked(self):
         """Handle load button click - open file dialog."""
+        if self._locked:
+            flash_locked(self.load_button)
+            return
         file_path, _ = QFileDialog.getOpenFileName(
             self,
             QCoreApplication.translate("AudioLaneWidget", "Select Audio File"),

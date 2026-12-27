@@ -1047,7 +1047,7 @@ Finishing round, built on 2026-12-27:
 - **Structure rail:** a card is styled only when its look differs. With 40 songs a refresh went from about 12 ms to 1 ms; the 265 ms of the ROADMAP were not seen again on this computer (`tests/unit/test_structure_tab.py`).
 - **3D window of its own:** it gets the number of hidden layers and lamps with the lamps and says it like the preview (`tests/e2e/test_viewer_feed.py`).
 - **Height of a mark:** one field in the panel, 0 to 30 m, or a right-click in the list; one step of Undo. A song and the Live tab aim at the new height, compared with the solver (`tests/e2e/test_stage_undo.py`, `test_output_follows_rig.py`).
-- **Locked song:** every try to edit is answered beside the mouse and on the LOCK button (`timeline_ui/locking.py`, `tests/unit/test_song_lock.py`). What the lock refuses is as before.
+- **Locked song:** every try to edit is answered beside the mouse and on the LOCK button (`timeline_ui/locking.py`, `tests/unit/test_song_lock.py`). The lock refuses what it did before, and since the review also LOAD in the AUDIO header of the Timeline tab, as the Structure tab always did.
 
 What is left:
 

@@ -355,7 +355,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 - **A locked song says so when you try to edit it.** A note beside the mouse
   says how to unlock it, and the LOCK button lights up. Buttons that are off
-  and the menus of the blocks answer too. Before, only the status bar said it.
+  and the menus answer too. Before, only the status bar said it. LOAD on the
+  Timeline tab no longer gives a locked song another audio file.
 - **The Structure tab is faster with a long setlist.** Only the cards that
   change are drawn again.
 - **New universes are ArtNet,** also the first one: that is what the app sends.

@@ -3,7 +3,7 @@
 # Adapted from midimaker_and_show_structure/ui/midi_block_widget.py
 
 import logging
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtWidgets import QApplication, QWidget
 from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal, QPoint, QRect
 from PyQt6.QtGui import (
     QPainter, QColor, QPen, QBrush, QMouseEvent, QFont, QLinearGradient,
@@ -492,6 +492,8 @@ class LightBlockWidget(QWidget):
         self._sublane_marquee_start = QPoint()
         self._sublane_marquee_current = QPoint()
         self._suppress_next_context_menu = False
+        # Where the left button went down in a locked song.
+        self._locked_press = None
         self.MARQUEE_DRAG_THRESHOLD = 6  # pixels
 
         self.setMinimumHeight(30)
@@ -1782,7 +1784,9 @@ class LightBlockWidget(QWidget):
                 self.selected_sublane_block = sublane_block
                 self._make_sublane_selection_exclusive()
                 self.update()
-                flash_locked(self)
+                # A click only selects, which is allowed. A drag is a try
+                # to edit: mouseMoveEvent answers it.
+                self._locked_press = pos
                 return
             # Header zone (top area): drags or trims the entire envelope
             if pos.y() < self.HEADER_HEIGHT:
@@ -1903,6 +1907,14 @@ class LightBlockWidget(QWidget):
 
     def mouseMoveEvent(self, event: QMouseEvent):
         """Handle mouse move for dragging/resizing."""
+        if self._locked_press is not None \
+                and event.buttons() & Qt.MouseButton.LeftButton:
+            if (event.pos() - self._locked_press).manhattanLength() \
+                    >= QApplication.startDragDistance():
+                self._locked_press = None
+                flash_locked(self)
+            return
+
         # Right-button drag: start or continue the sublane marquee.
         if (self._sublane_marquee_pending or self._sublane_marquee_active) and \
                 (event.buttons() & Qt.MouseButton.RightButton):
@@ -2274,6 +2286,7 @@ class LightBlockWidget(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent):
         """Handle mouse release to stop dragging/resizing."""
+        self._locked_press = None
         if event.button() == Qt.MouseButton.RightButton:
             if self._sublane_marquee_active:
                 # Drag-marquee was active. Find sublane blocks inside the rect

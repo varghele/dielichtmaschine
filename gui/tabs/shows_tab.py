@@ -33,7 +33,8 @@ from gui.theme_style import active_theme_name
 from gui.typography import DisplayLabel, MicroLabel, mono_font
 from gui.ui_metrics import TOOLBAR_BTN_WIDTH
 from timeline_ui.locking import (LockedControls, clear_locked_note,
-                                 flash_locked)
+                                 flash_locked, say_lanes_dropped,
+                                 say_locked_in_menu)
 from timeline_ui.selection_manager import SelectionManager
 from timeline_ui.selection_overlay import SelectionOverlay
 from timeline_ui.effect_clipboard import (clipboard_lane_widget, copy_multiple_effects,
@@ -1605,7 +1606,7 @@ class ShowsTab(BaseTab):
         if not getattr(self, "_autogen_generating", False):
             self.autogen_btn.setEnabled(not locked)
         self.locked_controls.watch(self.add_lane_btn, self.autogen_btn)
-        for lane_widget in self.lane_widgets:
+        for lane_widget in (self.audio_lane, *self.lane_widgets):
             if hasattr(lane_widget, "set_locked"):
                 lane_widget.set_locked(locked)
                 self.locked_controls.watch(*lane_widget.lock_controls())
@@ -1868,7 +1869,10 @@ class ShowsTab(BaseTab):
         song = job.song
         if getattr(song, "locked", False):
             # A worker started pre-lock finished post-lock: drop it.
-            flash_locked(self)
+            if song_name == self.current_song_name:
+                flash_locked(self)
+            else:
+                say_lanes_dropped(self, song_name)
             return
         is_current = (song_name == self.current_song_name
                       and self.config.songs.get(song_name) is song)
@@ -3227,8 +3231,12 @@ class ShowsTab(BaseTab):
                 label = QCoreApplication.translate("ShowsTab", "Delete Effect")
             else:
                 label = QCoreApplication.translate("ShowsTab", "Delete {0} Effects").format(count)
+            locked = self.is_current_song_locked()
+            if locked:
+                say_locked_in_menu(menu)
             delete = menu.addAction(label)
             delete.triggered.connect(self._delete_selected_blocks)
+            delete.setEnabled(not locked)
             menu.addSeparator()
             cancel = menu.addAction(QCoreApplication.translate("ShowsTab", "Cancel"))
             cancel.triggered.connect(self.selection_manager.clear_selection)

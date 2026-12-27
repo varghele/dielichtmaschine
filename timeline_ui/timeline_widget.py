@@ -10,6 +10,7 @@ from PyQt6.QtCore import Qt, pyqtSignal, QCoreApplication
 from PyQt6.QtGui import QPainter, QPen, QColor, QWheelEvent, QBrush
 
 from utils.app_logging import warn_once
+from .locking import is_locked_at, say_locked_in_menu
 
 logger = logging.getLogger(__name__)
 
@@ -406,6 +407,9 @@ class TimelineWidget(QWidget):
         from timeline_ui.effect_clipboard import has_clipboard_data, has_multi_clipboard_data, get_multi_clipboard_count
 
         menu = QMenu(self)
+        locked = is_locked_at(self)
+        if locked:
+            say_locked_in_menu(menu)
 
         # Calculate time at click position
         click_time = self.pixel_to_time(event.pos().x())
@@ -424,6 +428,7 @@ class TimelineWidget(QWidget):
                     "TimelineWidget", "Paste Effect")
             paste_action = menu.addAction(paste_label)
             paste_action.triggered.connect(lambda: self.paste_requested.emit(click_time))
+            paste_action.setEnabled(not locked)
         else:
             paste_action = menu.addAction(QCoreApplication.translate(
                 "TimelineWidget", "Paste Effect (no effect copied)"))

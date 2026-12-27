@@ -93,7 +93,8 @@ from utils.audio_bundle import (bundle_audio_file, bundled_audio_of,
                                 delete_unused_audio, resolve_audio_file)
 from timeline_ui import AudioLaneWidget, MasterTimelineContainer, TimelineGrid
 from timeline_ui.locking import (LockedControls, clear_locked_note,
-                                 flash_locked)
+                                 flash_locked, say_lanes_dropped,
+                                 say_locked_in_menu)
 from .base_tab import BaseTab
 
 logger = logging.getLogger(__name__)
@@ -2884,7 +2885,10 @@ class StructureTab(BaseTab):
             return
         song = job.song
         if getattr(song, "locked", False):
-            self._flash_locked()
+            if song is self.current_show:
+                self._flash_locked()
+            else:
+                say_lanes_dropped(self, song_name)
             return
         from config.models import LightLane
 
@@ -3141,12 +3145,16 @@ class StructureTab(BaseTab):
         """The menu a transition chip opens: one checkable action per
         transition value, the part's current one checked."""
         menu = QMenu(self)
+        locked = self._locked()
+        if locked:
+            say_locked_in_menu(menu)
         parts = self.current_show.parts if self.current_show else []
         current = parts[index].transition if 0 <= index < len(parts) else ""
         for value in self._transition_options():
             action = menu.addAction(value.upper())
             action.setCheckable(True)
             action.setChecked(value == current)
+            action.setEnabled(not locked)
             action.triggered.connect(
                 lambda checked, v=value, i=index:
                 self._set_transition_out(i, v))
@@ -3615,16 +3623,21 @@ class StructureTab(BaseTab):
     def _show_context_menu(self, position):
         """Show context menu for the parts strip right-click."""
         menu = QMenu(self)
+        locked = self._locked()
+        if locked:
+            say_locked_in_menu(menu)
 
         # Add Part action
         add_action = QAction(QCoreApplication.translate("StructureTab", "Add Part"), self)
         add_action.triggered.connect(self._add_new_part)
+        add_action.setEnabled(not locked)
         menu.addAction(add_action)
 
         # Delete Part action (only if a part is selected)
         if self._selected_part() is not None:
             delete_action = QAction(QCoreApplication.translate("StructureTab", "Delete Selected Part"), self)
             delete_action.triggered.connect(self._delete_part)
+            delete_action.setEnabled(not locked)
             menu.addAction(delete_action)
 
         # Show menu at cursor position
