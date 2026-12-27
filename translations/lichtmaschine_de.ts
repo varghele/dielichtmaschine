@@ -4826,12 +4826,12 @@ Rückgängig holt sie zurück.</translation>
   <context>
     <name>Locking</name>
     <message>
-      <location filename="..\timeline_ui\locking.py" line="23" />
+      <location filename="..\timeline_ui\locking.py" line="24" />
       <source>Song is locked · click LOCK at the top to unlock</source>
       <translation>Song ist gesperrt · zum Entsperren oben auf SPERREN klicken</translation>
     </message>
     <message>
-      <location filename="..\timeline_ui\locking.py" line="148" />
+      <location filename="..\timeline_ui\locking.py" line="149" />
       <source>"{0}" is locked · the generated lanes were discarded</source>
       <translation>"{0}" ist gesperrt · die erzeugten Lanes wurden verworfen</translation>
     </message>
