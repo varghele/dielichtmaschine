@@ -210,7 +210,9 @@ They name the step ("Undo Move PAR 1"), and after a step of the rig the status
 bar names it too, because the tab may not show it, and says what does not come
 back (`test_stage_undo.py`, `test_fixtures_undo.py`). In a field the keys take
 back the typing first, then they go on to the list (`share_undo_keys`), and while
-a menu is open or the mouse drags they wait. On
+a menu is open or the mouse drags they wait. A name or an address
+counts when it is finished: with Enter, on leaving the field, when something
+else is selected, by a save. Then it is one step, never one for each letter. On
 the other tabs they stay on, so that the key can say why nothing happens
 (`test_timeline_undo_e2e.py`). Only on the morph screen they are off:
 it has its own Undo on the same key (`test_morph_screen_shell.py`).

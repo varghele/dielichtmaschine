@@ -25,6 +25,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtWidgets
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
 
 from gui.tabs.fixtures_tab import (
     COL_ADDRESS, COL_FIXTURE, COL_GROUP, COL_MODE, COL_NUM, COL_TYPE,
@@ -220,8 +222,9 @@ def test_inspector_address_writes_config_and_row(qapp, sample_configuration):
 def test_inspector_name_writes_config_and_row(qapp, sample_configuration):
     tab = _make_tab(qapp, sample_configuration)
     try:
-        tab.insp_name.setText("Renamed")
-        tab.insp_name.textEdited.emit("Renamed")
+        tab.insp_name.selectAll()
+        QTest.keyClicks(tab.insp_name, "Renamed")
+        QTest.keyClick(tab.insp_name, Qt.Key.Key_Return)
         assert sample_configuration.fixtures[0].name == "Renamed"
         assert tab.table.item(0, COL_FIXTURE).text() == "Renamed"
         assert tab.inspector_title.text() == "RENAMED"

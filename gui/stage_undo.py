@@ -86,6 +86,15 @@ def step_text(what: str, things=()) -> str:
         "mode": QCoreApplication.translate("StageUndo", "Set mode of {0}"),
         "universe": QCoreApplication.translate(
             "StageUndo", "Set universe of {0}"),
+        "address": QCoreApplication.translate(
+            "StageUndo", "Set address of {0}"),
+        "untangle": QCoreApplication.translate(
+            "StageUndo", "Untangle addresses"),
+        "compact": QCoreApplication.translate(
+            "StageUndo", "Compact addresses"),
+        "order": QCoreApplication.translate("StageUndo", "Set order of {0}"),
+        "matrix": QCoreApplication.translate(
+            "StageUndo", "Set matrix grid of {0}"),
         "role": QCoreApplication.translate("StageUndo", "Set role of {0}"),
         "groups": QCoreApplication.translate("StageUndo", "Set groups of {0}"),
         "primary": QCoreApplication.translate(

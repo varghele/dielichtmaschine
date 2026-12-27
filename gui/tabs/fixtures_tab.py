@@ -459,6 +459,8 @@ class FixturesTab(BaseTab):
         self.existing_groups = set()
         # Groups-panel selection (independent of the table selection).
         self._selected_group = None
+        # The one fixture the inspector is for, None with several.
+        self._inspected = None
         # What _repatch did last, for a step that goes on from there.
         self._repatched = None
         # (manufacturer, model) -> legacy definition dict or None.
@@ -509,6 +511,15 @@ class FixturesTab(BaseTab):
         self.rig_undo = rig_undo
         self._selected_before = []
         rig_undo.stepping.connect(self._remember_selection)
+        rig_undo.stepping.connect(self._drop_typing)
+
+    def _drop_typing(self) -> None:
+        """Before an undo: what is typed and not finished is no name of
+        whatever the inspector shows next."""
+        self.insp_name.setModified(False)
+        self.insp_address.blockSignals(True)
+        self.insp_address.interpretText()
+        self.insp_address.blockSignals(False)
 
     def _step(self, what: str, about, run=None):
         """Everything in ``with self._step(...)`` is one undo step."""
@@ -525,6 +536,7 @@ class FixturesTab(BaseTab):
         redo, with the fixtures it was about selected. When none of them is
         in the project, the selection stays."""
         if step.change.touches_patch():
+            self._notify_timer.stop()       # the shell tells everybody now
             self.update_from_config(force=True)
         else:
             self._refresh_from_stage()
@@ -953,7 +965,7 @@ class FixturesTab(BaseTab):
         # Editors: the single write path into the config.
         layout.addWidget(MicroLabel(QCoreApplication.translate("FixturesTab", "Name"), point_size=8, tracking_em=0.1))
         self.insp_name = QtWidgets.QLineEdit()
-        self.insp_name.textEdited.connect(self._on_inspector_name)
+        self.insp_name.editingFinished.connect(self._take_name)
         layout.addWidget(self.insp_name)
 
         patch_row = QtWidgets.QHBoxLayout()
@@ -973,6 +985,9 @@ class FixturesTab(BaseTab):
                                       tracking_em=0.1))
         self.insp_address = QtWidgets.QSpinBox()
         self.insp_address.setRange(1, 512)
+        # Not digit by digit: 400 would go through 4 and 40.
+        self.insp_address.setKeyboardTracking(False)
+        self.insp_address.editingFinished.connect(self._address_finished)
         self.insp_address.valueChanged.connect(self._on_inspector_address)
         addr_col.addWidget(self.insp_address)
         patch_row.addLayout(addr_col)
@@ -1047,9 +1062,7 @@ class FixturesTab(BaseTab):
         self.remove_btn.clicked.connect(self._remove_fixture)
         self.duplicate_btn.clicked.connect(self._duplicate_fixture)
         self.group_add_btn.clicked.connect(self._add_group)
-        # Also the field with the cursor: it is for other fixtures now.
-        self.table.itemSelectionChanged.connect(
-            lambda: self._refresh_inspector(force=True))
+        self.table.itemSelectionChanged.connect(self._on_selection_changed)
         self.table.customContextMenuRequested.connect(
             self._show_table_context_menu)
         self.table.cellDoubleClicked.connect(self._on_cell_double_clicked)
@@ -1073,14 +1086,15 @@ class FixturesTab(BaseTab):
         self._last_fixture_fingerprint = self._get_fixture_fingerprint()
 
     def _notify_main_window_soon(self):
-        """For edits that arrive once per keystroke: the output and the
-        previews follow when the typing stops (or the tab is left), so an
-        address passing through 4 and 40 on its way to 400 does not light
-        whatever is patched there."""
+        """For edits that can come one after the other: the output and the
+        previews follow when they stop (or the tab is left), so an address
+        on its way with the arrows does not light whatever is patched
+        there."""
         self._notify_timer.start()
 
     def on_tab_deactivated(self):
         super().on_tab_deactivated()
+        self._take_name_and_address()
         if self._notify_timer.isActive():
             self._notify_main_window()
 
@@ -1157,8 +1171,9 @@ class FixturesTab(BaseTab):
             self._ensure_group_color(name)
 
     def take_typed(self) -> None:
-        """A number that is typed in its cell or in the field for the
-        universe without Enter counts now. The cell stays open."""
+        """What is typed without Enter counts now: a number in its cell,
+        which stays open, a name, an address, a universe."""
+        self._take_name_and_address()
         self.insp_universe.interpretText()
         field = self.table.findChild(NumberField)
         if field is not None:
@@ -1597,6 +1612,7 @@ class FixturesTab(BaseTab):
         """
         lamps = self._selected_fixtures()
         lamp = lamps[0] if len(lamps) == 1 else None    # the only one
+        self._inspected = lamp
         for editor in self._inspector_editors:
             editor.setEnabled(bool(lamps))
         for editor in (self.insp_name, self.insp_address):
@@ -1796,15 +1812,50 @@ class FixturesTab(BaseTab):
             insert_at += 1
 
     # -- inspector edit handlers (direct config writes) ------------------
+    # The name and the address count when they are finished: with Enter, on
+    # leaving the field, with another selection, by a save.
+    def _on_selection_changed(self):
+        self._take_name_and_address()
+        # Also the field with the cursor: it is for other fixtures now.
+        self._refresh_inspector(force=True)
+
+    def _take_name_and_address(self) -> None:
+        self._take_name()
+        self.insp_address.interpretText()
+
+    def _take_name(self) -> None:
+        field = self.insp_name
+        if field.isModified():
+            # Written anew it has no typing left for Ctrl+Z to take back.
+            field.setText(field.text())
+            self._on_inspector_name(field.text())
+
+    def _address_finished(self) -> None:
+        line = self.insp_address.lineEdit()
+        if line.isUndoAvailable():
+            selected = line.hasSelectedText()
+            line.setText(line.text())
+            if selected:
+                line.selectAll()
+
+    def _inspected_row(self) -> int:
+        """The row of the fixture the inspector is for, or -1. Not that of
+        the selection, which may be another one already."""
+        if self._is_rebuilding:
+            return -1
+        return next((row for row, fixture in enumerate(self.config.fixtures)
+                     if fixture is self._inspected), -1)
+
     def _on_inspector_name(self, text: str):
-        row = self._selected_fixture_row()
-        if row < 0 or self._is_rebuilding:
+        row = self._inspected_row()
+        if row < 0 or self.config.fixtures[row].name == text:
             return
         fixture = self.config.fixtures[row]
-        old, fixture.name = fixture.name, text
-        # The groups remember their order and rows by name.
-        for group in self.config.groups.values():
-            group.fixture_renamed(old, text)
+        with self._step("rename", [fixture]):
+            old, fixture.name = fixture.name, text
+            # The groups remember their order and rows by name.
+            for group in self.config.groups.values():
+                group.fixture_renamed(old, text)
         item = self.table.item(row, COL_FIXTURE)
         if item is not None:
             item.setText(text)
@@ -1940,13 +1991,12 @@ class FixturesTab(BaseTab):
         self._sync_fingerprint()
 
     def _on_inspector_address(self, value: int):
-        row = self._selected_fixture_row()
-        if row < 0 or self._is_rebuilding:
+        row = self._inspected_row()
+        if row < 0 or self.config.fixtures[row].address == value:
             return
         fixture = self.config.fixtures[row]
-        if fixture.address == value:
-            return
-        fixture.address = value
+        with self._step("address", [fixture], run=("address", id(fixture))):
+            fixture.address = value
         item = self.table.item(row, COL_ADDRESS)
         if item is not None:
             item.setText(format_address_range(
@@ -2284,18 +2334,22 @@ class FixturesTab(BaseTab):
         """Resolve DMX overlaps by moving only the offenders (pure
         logic in utils/dmx_conflicts.untangle_addresses)."""
         from utils.dmx_conflicts import untangle_addresses
-        self._apply_address_moves(*untangle_addresses(self.config.fixtures))
+        self._apply_address_moves(
+            "untangle", *untangle_addresses(self.config.fixtures))
 
     def _compact_addresses(self):
         """Repack each universe to consecutive gap-free addresses."""
         from utils.dmx_conflicts import compact_addresses
-        self._apply_address_moves(*compact_addresses(self.config.fixtures))
+        self._apply_address_moves(
+            "compact", *compact_addresses(self.config.fixtures))
 
-    def _apply_address_moves(self, moves: dict, unresolved: list):
-        """Write bulk address changes into the config and refresh the
-        table + lint; fixtures that could not be placed are named."""
-        for index, address in moves.items():
-            if 0 <= index < len(self.config.fixtures):
+    def _apply_address_moves(self, what: str, moves: dict,
+                             unresolved: list):
+        """Write bulk address changes into the config, one undo step
+        ``what``, and refresh the table + lint; fixtures that could not be
+        placed are named."""
+        with self._step(what, [self.config.fixtures[i] for i in moves]):
+            for index, address in moves.items():
                 self.config.fixtures[index].address = address
         if moves:
             self.update_from_config(force=True)
@@ -2478,7 +2532,11 @@ class FixturesTab(BaseTab):
             return
         dialog = MatrixGridDialog(self.config, group, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            group.matrix = dialog.result_matrix()
+            matrix = dialog.result_matrix()
+            if matrix == group.matrix:
+                return
+            with self._step("matrix", [group]):
+                group.matrix = matrix
             self._refresh_groups_panel()
             self._sync_fingerprint()
             self._notify_main_window()
@@ -2488,11 +2546,12 @@ class FixturesTab(BaseTab):
         group = self.config.groups.get(name)
         if group is None:
             return
-        if spatial:
-            group.sort_spatially()
-        else:
-            # Manual mode pins whatever order is current.
-            group.set_manual_order([f.name for f in group.fixtures])
+        with self._step("order", [group]):
+            if spatial:
+                group.sort_spatially()
+            else:
+                # Manual mode pins whatever order is current.
+                group.set_manual_order([f.name for f in group.fixtures])
         self._sync_fingerprint()
         self._notify_main_window()
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 
 from config.models import (Configuration, Fixture, FixtureGroup, FixtureMode,
@@ -62,6 +63,7 @@ def rename_first(window, name):
     edit = window.fixtures_tab.insp_name
     edit.selectAll()
     QTest.keyClicks(edit, name)
+    QTest.keyClick(edit, Qt.Key.Key_Return)
 
 
 def test_a_renamed_fixture_still_moves_on_the_stage(opened, message_boxes):

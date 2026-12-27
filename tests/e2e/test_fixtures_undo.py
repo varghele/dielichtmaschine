@@ -1,6 +1,5 @@
-"""Undo of Delete, Duplicate and the groups on the Fixtures tab
-(gui/stage_undo.py, stage 5 of docs/stage-setup-plan.md), through the real
-MainWindow. The list is the one of the Stage tab: tests/e2e/test_stage_undo.py
+"""Undo of everything that changes the project on the Fixtures tab
+(gui/stage_undo.py, docs/stage-setup-plan.md), through the real MainWindow. The list is the one of the Stage tab: tests/e2e/test_stage_undo.py
 has its rig, its hand and everything that is done on the plan."""
 from __future__ import annotations
 
@@ -92,10 +91,20 @@ def selected(hand):
             for row in tab._selected_fixture_rows()]
 
 
-def rename(hand, name):
+def rename(hand, name, enter=True):
     field = table(hand).insp_name
     field.selectAll()
     QTest.keyClicks(field, name)
+    if enter:
+        QTest.keyClick(field, Qt.Key.Key_Return)
+
+
+def renamed_elsewhere(hand, lamp, name):
+    """By something that is no step."""
+    old, lamp.name = lamp.name, name
+    for group in hand.config.groups.values():
+        group.fixture_renamed(old, name)
+    table(hand).update_from_config(force=True)
 
 
 def button(name, which):
@@ -358,6 +367,101 @@ ACTIONS.update({
 })
 
 
+def from_here(hand):
+    """What was done so far belongs to the project as it was opened."""
+    table(hand).save_to_config()
+    table(hand).update_from_config(force=True)
+    hand.window._write_tabs_to_config()
+    hand.undo_list.clear()
+    hand.window._mark_config_clean()
+    hand.before = whole(hand.window)
+
+
+def set_name(old, new):
+    def act(hand):
+        select(hand, old)
+        rename(hand, new)
+    return act
+
+
+def type_an_address(hand, address, enter=True):
+    field = table(hand).insp_address
+    field.selectAll()
+    QTest.keyClicks(field, str(address))
+    if enter:
+        QTest.keyClick(field, Qt.Key.Key_Return)
+
+
+def set_address(name, address):
+    def act(hand):
+        select(hand, name)
+        type_an_address(hand, address)
+    return act
+
+
+def tangled(act):
+    """With three lamps on one address and one behind the end."""
+    def run(hand):
+        for name, address in (("PAR 1", 40), ("PAR 2", 40), ("Solo", 510)):
+            hand.lamp(name).address = address
+        from_here(hand)
+        act(hand)
+    return run
+
+
+SPATIAL = "Order spatially (stage X, Y)"
+
+
+def order_by_hand_again(hand):
+    hand.config.groups["Surface"].sort_spatially()
+    from_here(hand)
+    group_menu("Surface", SPATIAL)(hand)
+
+
+def matrix_grid(name, work, answer=QDialog.DialogCode.Accepted):
+    """Matrix grid... in the menu of the group, ``work(dialog)`` in it."""
+    def act(hand):
+        hand.dialogs.on("MatrixGridDialog",
+                        lambda dialog: (work(dialog), answer)[1])
+        group_menu(name, "Matrix grid...")(hand)
+    return act
+
+
+def a_row_down(dialog):
+    dialog.view.select([1])
+    dialog.down_btn.click()
+
+
+ACTIONS.update({
+    "name of a lamp": (set_name("PAR 2", "Twin"), "Rename Twin"),
+    "name of a lamp of the grid": (set_name("MH 1", "Lead"), "Rename Lead"),
+    "name that another lamp has": (
+        set_name("MH 1", "Hung 2"), "Rename Hung 2"),
+    "address of a lamp": (
+        set_address("PAR 1", 200), "Set address of PAR 1"),
+    "address on that of another lamp": (
+        set_address("PAR 1", 40), "Set address of PAR 1"),
+    "address with the arrows": (
+        lambda h: (select(h, "PAR 2"),
+                   [table(h).insp_address.stepUp() for _ in range(9)]),
+        "Set address of PAR 2"),
+    "order of a group": (group_menu("Surface", SPATIAL),
+                         "Set order of Surface"),
+    "order of a group by hand": (order_by_hand_again, "Set order of Surface"),
+    "matrix grid of a group": (
+        matrix_grid("Heads", a_row_down), "Set matrix grid of Heads"),
+    "rows of a matrix grid": (
+        matrix_grid("Surface", a_row_down), "Set matrix grid of Surface"),
+    "no matrix grid": (
+        matrix_grid("Surface", lambda d: d.use_check.setChecked(False)),
+        "Set matrix grid of Surface"),
+    "untangle addresses": (
+        tangled(menu("MH 1", "Untangle addresses")), "Untangle addresses"),
+    "compact addresses": (
+        tangled(menu("MH 1", "Compact addresses")), "Compact addresses"),
+})
+
+
 def shows_the_table(hand):
     """The table, the group rows and the inspector show the project."""
     tab, config = table(hand), hand.config
@@ -503,6 +607,157 @@ def test_the_songs_still_aim_at_the_group(hand):
         lanes[0].fixture_targets, window.config)] == ["MH 1", "MH 2"]
 
 
+def there_and_back(hand):
+    select(hand, "PAR 1")
+    table(hand).insp_address.stepUp()
+    table(hand).insp_address.stepDown()
+
+
+def typed_and_taken_back(hand):
+    select(hand, "PAR 1")
+    rename(hand, "Twin", enter=False)
+    press_undo(hand, table(hand).insp_name)
+    table(hand).remove_btn.setFocus()
+
+
+@pytest.mark.parametrize("act", [
+    set_name("PAR 1", "PAR 1"), set_address("PAR 1", 1), there_and_back,
+    typed_and_taken_back,
+    matrix_grid("Heads", a_row_down, QDialog.DialogCode.Rejected),
+    matrix_grid("Surface", lambda dialog: None),
+    lambda h: (select(h, "PAR 1"), table(h)._untangle_addresses()),
+], ids=["the same name", "the same address", "address there and back",
+        "typed and taken back", "cancelled grid", "the same grid",
+        "nothing to untangle"])
+def test_no_step(hand, act):
+    act(hand)
+    QApplication.processEvents()
+    assert hand.undo_list.count() == 0
+    assert not hand.window.is_config_dirty()
+    shows_the_table(hand)
+
+
+class TestNameAndAddressCountWhenTheyAreFinished:
+    """Each is one step, whatever ends the typing."""
+
+    def finish(self, hand, how):
+        window, tab = hand.window, table(hand)
+        if how == "another field":
+            tab.insp_mode.setFocus()
+        elif how == "another row":
+            select(hand, "MH 1")
+        elif how == "a click on a group":
+            row = next(
+                row for row in (tab._groups_layout.itemAt(n).widget()
+                                for n in range(tab._groups_layout.count()))
+                if row._group_name == "Heads")
+            QTest.mouseClick(row, Qt.MouseButton.LeftButton)
+            assert selected(hand) == ["MH 1", "MH 2"]
+        elif how == "another tab":
+            goto_tab(window, TAB_STAGE)
+        elif how == "a save":
+            window._write_tabs_to_config()
+        QApplication.processEvents()
+
+    @pytest.mark.parametrize("how", [
+        "another field", "another row", "a click on a group", "another tab",
+        "a save"])
+    @pytest.mark.parametrize("what", ["name", "address"])
+    def test_what_ends_it(self, hand, what, how):
+        lamp, head = hand.lamp("PAR 2"), hand.lamp("MH 1")
+        others = [(f.name, f.address) for f in hand.config.fixtures
+                  if f is not lamp]
+        select(hand, "PAR 2")
+        field = getattr(table(hand), f"insp_{what}")
+        hand.window.activateWindow()
+        field.setFocus()
+        QApplication.processEvents()
+        assert field.hasFocus()
+        if what == "name":
+            rename(hand, "Twin", enter=False)
+        else:
+            type_an_address(hand, 300, enter=False)
+        assert (lamp.name, lamp.address) == ("PAR 2", 7)
+        assert hand.undo_list.count() == 0
+        self.finish(hand, how)
+        assert (lamp.name, lamp.address) == (
+            ("Twin", 7) if what == "name" else ("PAR 2", 300))
+        assert [(f.name, f.address) for f in hand.config.fixtures
+                if f is not lamp] == others
+        assert head.name == "MH 1"
+        assert hand.undo_list.count() == 1
+        hand.key("undo")
+        assert (lamp.name, lamp.address) == ("PAR 2", 7)
+        assert hand.undo_list.index() == 0
+        goto_tab(hand.window, TAB_FIXTURES)
+        shows_the_table(hand)
+
+    def test_each_name_is_a_step(self, hand):
+        select(hand, "PAR 1")
+        for name in ("One", "Two", "Three"):
+            rename(hand, name)
+        assert hand.undo_list.count() == 3
+        assert hand.key("undo") == "Undone: Rename Three"
+        assert hand.config.fixtures[0].name == "Two"
+
+    def test_a_pause_with_the_arrows(self, hand, monkeypatch):
+        now = [100.0]
+        monkeypatch.setattr("gui.stage_undo.time.monotonic", lambda: now[0])
+        select(hand, "PAR 1")
+        field = table(hand).insp_address
+        for _ in range(4):
+            now[0] += 0.1
+            field.stepUp()
+        now[0] += 5.0
+        field.stepUp()
+        assert hand.undo_list.count() == 2
+        select(hand, "PAR 2")
+        field.stepUp()
+        assert hand.undo_list.count() == 3
+        for _ in range(3):
+            hand.key("undo")
+        assert [f.address for f in hand.config.fixtures[:2]] == [1, 7]
+
+    def test_a_name_on_the_way_leaves_the_rows_of_others(self, hand):
+        """Letter by letter "Hung 23" went through "Hung 2", which got the
+        row of the renamed lamp in the grid."""
+        grid = hand.config.groups["Surface"].matrix
+        grid.rows = {"MH 1": 2, "Hung 2": 1}
+        select(hand, "MH 1")
+        rename(hand, "Hung 23")
+        assert grid.rows == {"Hung 2": 1, "Hung 23": 2}
+        hand.key("undo")
+        assert grid.rows == {"MH 1": 2, "Hung 2": 1}
+
+    def test_an_undo_from_the_menu_while_typing(self, hand):
+        """What was typed is not given to the lamp that is shown next."""
+        button("PAR 1", "remove_btn")(hand)
+        select(hand, "MH 1")
+        rename(hand, "Half", enter=False)
+        hand.window.undo_action.trigger()
+        QApplication.processEvents()
+        assert "Half" not in [f.name for f in hand.config.fixtures]
+        assert table(hand).insp_name.text() == "PAR 1"
+        assert hand.undo_list.canRedo()
+
+
+def test_a_place_in_a_group_follows(hand):
+    """Lanes that point at Group:N mean another lamp after a new order."""
+    from utils.target_resolver import resolve_target
+
+    def first():
+        return resolve_target("Surface:0", hand.window.config)[0].name
+    assert first() == "Hung 2"
+    group_menu("Surface", SPATIAL)(hand)
+    assert first() == "MH 1"
+    hand.key("undo")
+    assert first() == "Hung 2"
+    hand.window._write_tabs_to_config()
+    assert first() == "Hung 2"
+    hand.key("redo")
+    assert first() == "MH 1"
+
+
 def test_nothing_selected_is_no_step(hand):
     table(hand).table.clearSelection()
     table(hand)._remove_fixture()
@@ -515,11 +770,11 @@ class TestChangedInBetween:
         """Address, name, mode, a new lamp, another group, a grid."""
         config, tab = hand.config, table(hand)
         button("PAR 2", "remove_btn")(hand)
-        select(hand, "PAR 1")
-        rename(hand, "Renamed")
-        tab.insp_address.setValue(200)
+        renamed_elsewhere(hand, config.fixtures[0], "Renamed")
+        config.fixtures[0].address = 200
         config.fixtures[1].groups.append("Surface")     # PAR 3, no step
-        tab._set_group_order_mode("Surface", False)
+        surface = config.groups["Surface"]
+        surface.set_manual_order([f.name for f in surface.fixtures])
         new = _lamp("New", 0.5, -2.0, 300)
         config.fixtures.append(new)
         tab.save_to_config()
@@ -546,24 +801,38 @@ class TestChangedInBetween:
         config, tab = hand.config, table(hand)
         select(hand, "Hung 2")
         tab.remove_btn.click()
-        select(hand, "MH 1")
-        rename(hand, "First head")
+        renamed_elsewhere(hand, hand.lamp("MH 1"), "First head")
         hand.key("undo")
         hand.window._write_tabs_to_config()
         assert [f.name for f in config.groups["Surface"].fixtures] == [
             "Hung 2", "First head", "PAR 1"]
 
     def test_the_copy_keeps_its_edits_for_redo(self, hand):
-        tab = table(hand)
         button("PAR 1", "duplicate_btn")(hand)
-        select(hand, "PAR 1 (Copy)")
-        rename(hand, "Twin")
-        tab.insp_address.setValue(400)
+        copy = hand.config.fixtures[-1]
+        renamed_elsewhere(hand, copy, "Twin")
+        copy.address = 400
         assert hand.key("undo") == "Undone: Duplicate PAR 1"
         assert "Twin" not in [f.name for f in hand.config.fixtures]
         hand.key("redo")
         assert (hand.config.fixtures[-1].name,
                 hand.config.fixtures[-1].address) == ("Twin", 400)
+
+    def test_a_copy_that_was_renamed_and_patched(self, hand):
+        """All of it steps: all the way back and forward."""
+        before = whole(hand.window)[0]
+        button("PAR 1", "duplicate_btn")(hand)
+        select(hand, "PAR 1 (Copy)")
+        rename(hand, "Twin")
+        type_an_address(hand, 400)
+        after = whole(hand.window)[0]
+        assert [hand.key("undo") for _ in range(3)] == [
+            "Undone: Set address of Twin", "Undone: Rename Twin",
+            "Undone: Duplicate PAR 1"]
+        assert whole(hand.window)[0] == before
+        for _ in range(3):
+            hand.key("redo")
+        assert whole(hand.window)[0] == after
 
     def test_a_universe_in_use_stays(self, hand):
         """It came with the copy; another lamp was patched there since."""
@@ -645,12 +914,33 @@ class TestTheKeyInAField:
         tab = table(hand)
         button("PAR 1", "duplicate_btn")(hand)
         select(hand, "PAR 2")
-        rename(hand, "Twin")
+        rename(hand, "Twin", enter=False)
         press_undo(hand, tab.insp_name)
         assert "PAR 2" in [f.name for f in hand.config.fixtures]
         assert len(hand.config.fixtures) == 12
         press_undo(hand, tab.insp_name)
         assert len(hand.config.fixtures) == 11
+
+
+    @pytest.mark.parametrize("how", ["enter", "arrow"])
+    @pytest.mark.parametrize("what", ["name", "address"])
+    def test_finished_typing_is_a_step_of_the_list(self, hand, what, how):
+        select(hand, "PAR 2")
+        lamp, tab = hand.lamp("PAR 2"), table(hand)
+        field = tab.insp_name if what == "name" else tab.insp_address
+        if what == "name":
+            rename(hand, "Twin")
+        elif how == "enter":
+            type_an_address(hand, 300)
+        else:
+            field.stepUp()
+        assert (lamp.name, lamp.address) != ("PAR 2", 7)
+        press_undo(hand, field)
+        assert (lamp.name, lamp.address) == ("PAR 2", 7)
+        assert hand.undo_list.index() == 0
+        shows_the_table(hand)
+        press_undo(hand, field, Qt.Key.Key_Y)
+        assert (lamp.name, lamp.address) != ("PAR 2", 7)
 
 
 class TestAMenuIsOpen:
@@ -665,7 +955,10 @@ class TestAMenuIsOpen:
         assert hand.undo_list.count() == 2
 
 
-def test_everything_is_refreshed_once(hand, monkeypatch):
+@pytest.mark.parametrize("what", [
+    "delete a lamp", "name of a lamp", "address of a lamp",
+    "order of a group", "matrix grid of a group", "compact addresses"])
+def test_everything_is_refreshed_once(hand, monkeypatch, what):
     calls = []
     for owner, name in ((hand.window.stage_tab, "update_from_config"),
                         (hand.window, "on_visualizer_config_changed"),
@@ -673,7 +966,7 @@ def test_everything_is_refreshed_once(hand, monkeypatch):
         real = getattr(owner, name)
         monkeypatch.setattr(owner, name, lambda real=real, name=name: (
             calls.append(name), real())[1])
-    button("PAR 1", "remove_btn")(hand)
+    ACTIONS[what][0](hand)
     calls.clear()
     hand.key("undo")
     assert sorted(calls) == ["on_visualizer_config_changed",
@@ -719,6 +1012,7 @@ class TestSelection:
         assert tab.insp_name.text() == "PAR 1"
         QTest.keyClick(tab.insp_name, Qt.Key.Key_End)
         QTest.keyClicks(tab.insp_name, "x")
+        QTest.keyClick(tab.insp_name, Qt.Key.Key_Return)
         assert [f.name for f in hand.config.fixtures if "x" in f.name] == [
             "PAR 1x"]
 
@@ -809,6 +1103,52 @@ class TestTheRunningOutput:
         assert self.lamp(window, address, 0)
         window.rig_undo.redo()
         assert self.lamp(window, address, LEVEL)
+
+    def test_follows_an_address(self, playing):
+        window, tab = playing, playing.fixtures_tab
+        play(window)
+        assert self.lamp(window, 1, LEVEL)
+        tab.update_from_config(force=True)
+        tab._select_rows([0])
+        for _ in range(3):
+            tab.insp_address.stepUp()
+        assert self.lamp(window, 4, LEVEL) and self.lamp(window, 1, 0)
+        window.rig_undo.undo()
+        assert self.lamp(window, 1, LEVEL)
+        window.rig_undo.redo()
+        assert self.lamp(window, 4, LEVEL)
+        tab._compact_addresses()
+        assert self.lamp(window, 1, LEVEL) and self.lamp(window, 7, LEVEL)
+        window.rig_undo.undo()
+        assert self.lamp(window, 4, LEVEL) and self.lamp(window, 11, LEVEL)
+        window.config.fixtures[1].address = 6       # over the first one
+        window.on_groups_changed()
+        tab._untangle_addresses()
+        assert self.lamp(window, 10, LEVEL)
+        window.rig_undo.undo()
+        assert self.lamp(window, 10, 0)     # both use channel 6 again
+        assert settle(window.wire)
+
+    def test_follows_the_order_of_a_group(self, playing):
+        """The lane plays the first lamp of the group."""
+        window, tab = playing, playing.fixtures_tab
+        first, second = window.config.fixtures
+        first.x, second.x = 2.0, -2.0
+        lane = window.config.songs["Song"].timeline_data.lanes[0]
+        lane.fixture_targets = ["Pars:0"]
+        open_config(window, window.config)
+        play(window)
+        assert self.lamp(window, 1, LEVEL)
+        assert window.lamp(11) != LEVEL
+        tab._set_group_order_mode("Pars", True)
+        assert self.lamp(window, 11, LEVEL)
+        assert wait_for(lambda: window.lamp(1) != LEVEL)
+        window.rig_undo.undo()
+        assert self.lamp(window, 1, LEVEL)
+        assert wait_for(lambda: window.lamp(11) != LEVEL)
+        window.rig_undo.redo()
+        assert self.lamp(window, 11, LEVEL)
+        assert settle(window.wire)
 
     def test_follows_another_universe_and_mode(self, playing):
         """Both PARs at once, there, back and there again."""

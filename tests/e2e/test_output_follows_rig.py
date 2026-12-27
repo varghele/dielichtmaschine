@@ -520,6 +520,7 @@ class TestRigEditsReachTheOutput:
         editor = self._select(playing).insp_name
         editor.selectAll()
         QTest.keyClicks(editor, "Renamed")
+        QTest.keyClick(editor, Qt.Key.Key_Return)
         assert wait_for(lambda: "Renamed" in
                         playing._output_arbiter._fixture_maps)
         self._replay(playing)
