@@ -1044,6 +1044,7 @@ Built on 2026-12-27 in two parts: what is on the pages, that is title block (45)
 What is left after the 12 stages:
 
 - **To decide:** lamps on risers (question 11) and the older items of the v1.6 list (question 13).
+- **Small things left on the way:** the separate 3D window (POP OUT) does not say that layers are hidden. The height of a mark cannot be set on the plan. These changes on the Fixtures tab cannot be undone: name and address in the inspector, the order of a group, the matrix grid, Untangle and Compact addresses.
 - **To look at once:** a real print, the Browse window and a PDF that is open in a viewer on Windows. Nobody has tried them.
 - **Known limits:** a lamp far in the house still makes the scale smaller, because lamps never leave their place. At very small scales an amp or a wedge can lie under a text. A picture (PNG) has no patch list. In a narrow legend the name of an unknown mode can be cut hard; the patch pages have more room. The power of a GDTF lamp is not printed. A long list of things in the house, about ten or more, can cost one step of the scale. A picture of a full rig may have no room for the lamp key at A4; the letters in the lamps are then explained only in the PDF, or at A3. The size of a body (symbol of a bar, 3D view) and its pixels still come from the first `<Physical>` in the file, also when the mode has its own.
 
