@@ -4,11 +4,13 @@ stand in one place (utils/free_places.stacks_of), for the printed plot.
 Stage 11 of docs/stage-setup-plan.md, findings 40 and 42.
 """
 
+import itertools
 import os
 import random
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -19,7 +21,7 @@ from tests.unit.test_plot_truth import lamp
 from utils.fixture_library import body_m, get_definition
 from utils.fixture_size import BAR_BODY_M, body_of, footprint
 from utils.free_places import stacks_of
-from utils.orientation import MOUNTING_PRESET_ANGLES
+from utils.orientation import MOUNTING_PRESET_ANGLES, plan_axes
 from utils.tcp.protocol import _parse_qxf_for_visualizer
 
 LED_BAR = ("Varghele", "LED BAR")               # 5 x 100 cm, 10 pixels
@@ -39,6 +41,34 @@ def test_from_above(model, mounting, roll, size, cells):
     seen = footprint(fixture, yaw, pitch, preset_roll + roll)
     assert (seen.across, seen.deep) == pytest.approx(size)
     assert seen.cells == cells
+
+
+@pytest.mark.parametrize("model", (LED_BAR, SUNSTRIP))
+@pytest.mark.parametrize("mounting, pitch, roll", [
+    ("wall_back", 20, 30), ("wall_back", -30, 30), ("wall_back", 30, 45),
+    ("hanging", 45, 45), ("wall_left", 15, 70), ("wall_back", 0, 30),
+    ("wall_back", 20, 0), ("standing", 0, 25)])
+def test_a_bar_that_leans_and_is_tilted(model, mounting, pitch, roll):
+    """The drawn rectangle lies on the body as it is seen from above, also
+    when that is long in local Y: it was a block five times as large."""
+    fixture = lamp("B", 0, 0, kind="PIXELBAR")
+    fixture.manufacturer, fixture.model = model
+    yaw, preset_pitch, preset_roll = MOUNTING_PRESET_ANGLES[mounting]
+    angles = yaw, preset_pitch + pitch, preset_roll + roll
+    seen = footprint(fixture, *angles)
+    size = np.array(body_m(get_definition(*model)))
+    corners = np.array(list(itertools.product((-0.5, 0.5), repeat=3))) * size
+    points = (corners @ plan_axes(*angles))[:, :2]
+    turn = np.radians(seen.angle)
+    along = points @ (np.cos(turn), np.sin(turn))
+    across = points @ (-np.sin(turn), np.cos(turn))
+    assert np.ptp(along) == pytest.approx(seen.across)
+    assert np.ptp(across) == pytest.approx(seen.deep)
+    # No rectangle around the body is much smaller, whatever its direction.
+    least = min(np.ptp(points @ (np.cos(a), np.sin(a)))
+                * np.ptp(points @ (-np.sin(a), np.cos(a)))
+                for a in np.radians(np.arange(0, 90, 0.5)))
+    assert seen.across * seen.deep < 1.15 * least
 
 
 def test_a_moving_head_is_as_high_as_its_base_is_long():

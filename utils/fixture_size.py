@@ -7,7 +7,7 @@ foot.
 """
 
 from functools import lru_cache
-from math import cos, radians, sin
+from math import atan2, cos, degrees, hypot, radians, sin
 from typing import NamedTuple, Tuple
 
 from utils.fixture_library import body_m, get_definition
@@ -20,7 +20,7 @@ LAMP_BODY_M = (0.3, 0.3, 0.2)
 
 class Footprint(NamedTuple):
     """A lamp from above. ``angle`` is that of its symbol (clockwise, see
-    ``plan_symbol_angle``), ``across`` and ``deep`` are its sizes along the
+    ``plan_symbol_angle``; a slanted bar lies along its body), ``across`` and ``deep`` are its sizes along the
     turned symbol and across it, ``cells`` how many pixels are seen beside
     each other in both directions."""
     angle: float
@@ -48,11 +48,19 @@ def _seen(body, layout, kind, yaw, pitch, roll) -> Footprint:
     bar = kind in BAR_TYPES
     angle = plan_symbol_angle(yaw, pitch, roll, bar=bar)
     axes = plan_axes(yaw, pitch, roll)
-    turn = radians(angle)
-    ways = (cos(turn), sin(turn)), (-sin(turn), cos(turn))
     # Of a moving head the height runs along the axis of its base.
     width, height, depth = body
     sizes = (width, depth, height) if kind == "MH" else body
+    if bar:
+        # The body may be long along local Y. Leaned and tilted at once its
+        # long side is then neither along the symbol nor across it.
+        x, y = max(((axis[0] * size, axis[1] * size)
+                    for axis, size in zip(axes, sizes)),
+                   key=lambda side: round(hypot(*side), 6))
+        aside = degrees(atan2(y, x)) - angle
+        angle += (aside + 45.0) % 90.0 - 45.0
+    turn = radians(angle)
+    ways = (cos(turn), sin(turn)), (-sin(turn), cos(turn))
     shares = [[abs(axis[0] * x + axis[1] * y) for axis in axes]
               for x, y in ways]
     across, deep = (sum(share * size for share, size in zip(row, sizes))
