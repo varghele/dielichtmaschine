@@ -1131,11 +1131,13 @@ class TestRailRestylesOnlyWhatDiffers:
         from gui.theme_manager import ThemeManager
         from gui.theme_tokens import THEMES
 
+        # Not shown: Qt may or may not tell the tab, so both times by hand.
         ThemeManager().apply(qapp, "light")
+        setlist_tab._apply_tokens()
         del restyled[:]
         try:
             ThemeManager().apply(qapp, "dark")
-            setlist_tab._apply_tokens()     # not shown: nothing told it
+            setlist_tab._apply_tokens()
             assert sorted(restyled) == \
                 ["Monsters", "Neon Ruinen", "Schwarzes Gold"]
             for card in setlist_tab._rail_cards:
