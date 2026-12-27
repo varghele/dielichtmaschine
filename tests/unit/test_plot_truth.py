@@ -396,9 +396,10 @@ class TestNothingIsLost:
             assert sheet.sheet.contains(sheet.texts[text]), text
 
     def test_a_turned_element_far_out(self, qapp):
+        """Behind the stage. In front of it: test_plot_venue.py."""
         config = Configuration(
             fixtures=[lamp("In", 0, 0)],
-            stage_elements=[StageElement("foh", 3, -14, 90.0, 2.0, 1.0,
+            stage_elements=[StageElement("foh", 3, 14, 90.0, 2.0, 1.0,
                                          label="FOH")])
         sheet = page(config)
         plot = sheet.plot
@@ -451,7 +452,7 @@ class TestNothingIsLost:
             fixtures=[lamp("In", 0, 0)],
             spots={"Singer": Spot("Singer", 0, -1),
                    "Crowd": Spot("Crowd", 0, -30)})
-        texts = page(config).texts
+        texts = page(config, show_marks=True).texts
         assert "Singer" in texts and "Crowd" not in texts
         assert "Marks off the page: Crowd" in texts
 

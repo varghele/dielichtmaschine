@@ -254,6 +254,9 @@ class Places:
         for label in labels:
             if self.work > 0:
                 self._improve(label)
+        # Once more for those still far away: others have moved since.
+        for label in labels:
+            self._make_room(label)
         found = [self._there[label] for label in labels
                  if label in self._there]
         for placed in found:

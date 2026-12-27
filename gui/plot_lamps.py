@@ -299,6 +299,34 @@ def draw_symbol(painter, sheet, symbol: Symbol) -> None:
     painter.restore()
 
 
+def draw_type(painter, sheet, box: QRectF, lamp: Lamp) -> None:
+    """A lamp type in the lamp key, in the size of the row: its symbol as it
+    lies from above, a bar along the row, in no group's colour."""
+    tm, kind = sheet.tm, lamp.fixture.type
+    if kind in BAR_TYPES:
+        across, deep = lamp.seen.across, lamp.seen.deep
+        cells = lamp.seen.cells
+        if deep > across:
+            across, deep, cells = deep, across, cells[::-1]
+        # Upright it would only be its foot.
+        wide = 5.4 * tm if across > 1.5 * deep else 3.4 * tm
+        high = max(1.7 * tm, min(3.4 * tm, wide * deep / max(across, 1e-6)))
+        lamp = lamp._replace(seen=lamp.seen._replace(cells=cells))
+    else:
+        wide = high = 3.4 * tm
+    body = QRectF(box.center().x() - wide / 2, box.center().y() - high / 2,
+                  wide, high)
+    painter.setPen(_ink_pen(sheet, PEN_MM))
+    painter.setBrush(_tint(STAGE_PLOT["gray"]))
+    (painter.drawEllipse if _is_round(kind) else painter.drawRect)(body)
+    painter.setPen(_ink_pen(sheet, 0.6 * PEN_MM))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    if kind in BAR_TYPES:
+        _draw_cells(painter, sheet.mm, body, lamp)
+    else:
+        _draw_lens(painter, sheet, body, kind)
+
+
 def draw_hidden(painter, sheet, symbol: Symbol) -> None:
     """The dashed edge of a lamp under another one."""
     painter.save()

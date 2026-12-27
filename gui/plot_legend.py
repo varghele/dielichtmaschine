@@ -1,5 +1,6 @@
 """The legend of the printed plot: a column at the right of the page, or
-several when the lists are long. It never leaves its place: a name that is too
+several when the lists are long, on an upright page also below the drawing. It
+never leaves its place: a name that is too
 long is shortened in its middle and keeps its number and its count, and what
 does not fit into the columns is counted ("and 12 more")."""
 
@@ -23,10 +24,17 @@ SIGN_MM = 6.0
 
 class Row(NamedTuple):
     """``name`` may be shortened, ``rest`` never. ``sign(painter, box)``
-    draws what the row explains."""
+    draws what the row explains. ``below`` is (name, rest) of a second line
+    that stays with the first."""
     name: str
     rest: str = ""
     sign: object = None
+    below: tuple = ()
+
+    @property
+    def high(self) -> int:
+        """In rows."""
+        return 2 if self.below else 1
 
 
 class Section(NamedTuple):
@@ -49,12 +57,14 @@ def flow(sections, rows: float) -> list:
         if at:
             at += GAP
         for n, row in enumerate((section.heading, *section.rows)):
-            needs = 2 if n == 0 and section.rows else 1
+            high = row.high if n else 1
+            needs = high if n or not section.rows \
+                else 1 + section.rows[0].high
             if at + needs > rows + 1e-6 and columns[-1]:
                 columns.append([])
                 at = 0.0
             columns[-1].append((at, row))
-            at += 1
+            at += high
     return columns
 
 
@@ -80,10 +90,14 @@ def shortened(sections, rows: float, most: int) -> list:
 
 
 class Legend:
-    """The legend of a page, laid out: ``height`` is what it has. As many
-    columns as it needs, together at most ``most`` wide, but always one."""
+    """The legend of a page, laid out. As many columns as it needs, together
+    at most ``most`` wide, but always one: beside the drawing ``height`` high,
+    or with ``below`` as low as they can be, up to ``height``. The scale bar
+    has its place ``foot`` below the last one, or beside them. ``cut``: a list
+    does not have all its rows."""
 
-    def __init__(self, sheet, sections, height: float, most: float):
+    def __init__(self, sheet, sections, height: float, most: float,
+                 foot: float = 0.0, below: bool = False):
         self.sheet = sheet
         tm = sheet.tm
         self._row = max(ROW_MM * tm, sheet.line_of(HEADING, True))
@@ -91,15 +105,53 @@ class Legend:
         for section in sections:
             most_wide = (NAMES_MM if section.may_end else WIDEST_MM) * tm
             for row in section.rows:
-                wide = max(wide, min(most_wide, sheet.width_of(
-                    row.name + row.rest, TEXT) + 0.5 * tm
-                    + ((SIGN_MM + 1.0) * tm if row.sign else 0)))
+                for text in (row.name + row.rest, "".join(row.below)):
+                    wide = max(wide, min(most_wide, sheet.width_of(
+                        text, TEXT) + 0.5 * tm
+                        + ((SIGN_MM + 1.0) * tm if row.sign else 0)))
         self._column = wide
         self._next = self._column + SPACE_MM * tm
         most = max(1, int((most + SPACE_MM * tm) / self._next))
-        rows = max(1.0, height / self._row)
-        self.columns = flow(shortened(sections, rows, most), rows)[:most]
+        rows = max(1.0, (height - foot) / self._row)
+        if below:
+            rows = self._lowest(sections, rows, most, foot / self._row)
+        kept = shortened(sections, rows, most)
+        self.columns = flow(kept, rows)[:most]
+        given = {id(row) for section in sections for row in section.rows}
+        self.cut = any(id(row) not in given    # "and 12 more"
+                       for section in kept for row in section.rows)
         self.width = max(1, len(self.columns)) * self._next - SPACE_MM * tm
+        self.height = height
+        self.bar = QRectF(0, height - foot, self._column, foot)
+        if below:
+            beside = len(self.columns) < most
+            self.height = max([foot] + [
+                self._high(column) + (foot if not beside
+                                      and column is self.columns[-1] else 0)
+                for column in self.columns])
+            self.bar = QRectF(
+                (len(self.columns) - (not beside)) * self._next,
+                self.height - foot, self._column, foot)
+
+    def _high(self, column) -> float:
+        at, last = column[-1]
+        return (at + (last.high if isinstance(last, Row) else 1)) * self._row
+
+    @staticmethod
+    def _lowest(sections, rows: float, most: int, foot: float) -> float:
+        """How many rows the columns have to have so that all of it is as low
+        as it can be."""
+        best = rows, float("inf")
+        for tried in range(3, int(rows) + 1):
+            columns = flow([s for s in sections if s.rows], tried)
+            if len(columns) > most:
+                continue
+            at, last = columns[-1][-1]
+            high = max(tried, at + (last.high if isinstance(last, Row) else 1)
+                       + foot if len(columns) == most else foot)
+            if high < best[1]:
+                best = tried, high
+        return best[0]
 
     def leave_out(self, row: Row) -> None:
         """A row that has its room, for what only shows when all is drawn,
@@ -107,7 +159,7 @@ class Legend:
         for column in self.columns:
             for n, (_at, there) in enumerate(column):
                 if there is row:
-                    column[n:] = [(at - 1, later)
+                    column[n:] = [(at - row.high, later)
                                   for at, later in column[n + 1:]]
                     return
 
@@ -128,15 +180,20 @@ class Legend:
             row.sign(painter, QRectF(place.left(), place.top(), wide,
                                      place.height()))
             place.setLeft(place.left() + wide + self.sheet.tm)
-        self._write(painter, place, self.fitted(row, place.width()), TEXT,
-                    False, "legend_text")
+        for name, rest in filter(None, ((row.name, row.rest), row.below)):
+            self._write(painter, place, self.fitted(name, rest, place.width()),
+                        TEXT, False, "legend_text")
+            # The second line belongs to the first.
+            place.translate(0, 0.86 * self._row)
 
-    def fitted(self, row: Row, width: float) -> str:
+    def fitted(self, name: str, rest: str, width: float) -> str:
         fits = self.sheet.metrics(TEXT)
         # A hair less, else Qt cuts a text of just this width.
-        room = width - fits.horizontalAdvance(row.rest) - 0.2 * self.sheet.tm
+        width -= 0.2 * self.sheet.tm
+        rest = fits.elidedText(rest, Qt.TextElideMode.ElideRight, width)
+        room = width - fits.horizontalAdvance(rest)
         return fits.elidedText(
-            row.name, Qt.TextElideMode.ElideMiddle, max(0.0, room)) + row.rest
+            name, Qt.TextElideMode.ElideMiddle, max(0.0, room)) + rest
 
     def _write(self, painter, place, text, size, bold, ink) -> None:
         painter.setPen(QPen(QColor(STAGE_PLOT[ink]), 0.2 * self.sheet.mm))

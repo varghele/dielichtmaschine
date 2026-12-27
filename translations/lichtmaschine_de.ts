@@ -9739,220 +9739,447 @@ Alles gerendert!</translation>
   <context>
     <name>StagePlot</name>
     <message>
-      <location filename="..\gui\plot_legend.py" line="40" />
+      <location filename="..\gui\plot_title.py" line="36" />
+      <source>Venue: {0}</source>
+      <translation>Venue: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_title.py" line="38" />
+      <source>Contact: {0}</source>
+      <translation>Kontakt: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_title.py" line="40" />
+      <source>Version: {0}</source>
+      <translation>Version: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_title.py" line="42" />
+      <source>File: {0}</source>
+      <translation>Datei: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_title.py" line="64" />
+      <source>Notes: {0}</source>
+      <translation>Notizen: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_title.py" line="70" />
+      <source>Notes (all of them on the last page): {0}</source>
+      <translation>Notizen (alle auf der letzten Seite): {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="383" />
+      <location filename="..\gui\plot_legend.py" line="48" />
       <source>and {0} more</source>
       <translation>und {0} weitere</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="154" />
-      <source>{0} lamp</source>
-      <translation>{0} Lampe</translation>
+      <location filename="..\gui\plot_patch.py" line="49" />
+      <source>{0} W</source>
+      <translation>{0} W</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="155" />
-      <source>{0} lamps</source>
-      <translation>{0} Lampen</translation>
+      <location filename="..\gui\plot_patch.py" line="52" />
+      <source>{0} kg</source>
+      <translation>{0} kg</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="158" />
-      <source>{0} element</source>
-      <translation>{0} Element</translation>
+      <location filename="..\gui\plot_patch.py" line="55" />
+      <source>no fixture file</source>
+      <translation>keine Fixture-Datei</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="160" />
-      <source>{0} elements</source>
-      <translation>{0} Elemente</translation>
+      <location filename="..\gui\plot_patch.py" line="58" />
+      <source>unknown mode</source>
+      <translation>Mode unbekannt</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="163" />
-      <source>{0} truss</source>
-      <translation>{0} Truss</translation>
+      <location filename="..\gui\plot_patch.py" line="64" />
+      <source>{0} ch</source>
+      <translation>{0} Kan.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="164" />
-      <source>{0} trusses</source>
-      <translation>{0} Trusse</translation>
+      <location filename="..\gui\plot_patch.py" line="186" />
+      <source>{0} · Patch List</source>
+      <translation>{0} · Patchliste</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="179" />
-      <source>{0} layers ({1})</source>
-      <translation>{0} Layer ({1})</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="185" />
-      <source>Not shown: {0}</source>
-      <translation>Nicht gezeigt: {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="1053" />
-      <location filename="..\gui\stage_plot.py" line="759" />
-      <location filename="..\gui\stage_plot.py" line="196" />
-      <source>H {0}</source>
-      <translation>H {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="294" />
-      <source>Thin line: from a text to its place</source>
-      <translation>Dünner Strich: vom Text zu seinem Platz</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="296" />
-      <source>Dashed: lamp under another one</source>
-      <translation>Gestrichelt: Lampe unter einer anderen</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="349" />
-      <source>No room for a label: {0}</source>
-      <translation>Kein Platz für den Text: {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="353" />
-      <source>Label not complete: {0}</source>
-      <translation>Text nicht vollständig: {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="357" />
-      <source>Other names left out: {0}</source>
-      <translation>Weitere Namen fehlen: {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="368" />
-      <source>Marks off the page: {0}</source>
-      <translation>Marks außerhalb: {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="634" />
-      <source>CL</source>
-      <translation>CL</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="651" />
-      <source>STAGE RIGHT</source>
-      <translation>STAGE RIGHT</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="653" />
-      <source>STAGE LEFT</source>
-      <translation>STAGE LEFT</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="663" />
-      <source>▼  AUDIENCE  ▼</source>
-      <translation>▼  PUBLIKUM  ▼</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="702" />
-      <source>D {0}</source>
-      <translation>D {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="706" />
-      <source>SR {0}</source>
-      <translation>SR {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="707" />
-      <source>SL {0}</source>
-      <translation>SL {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="758" />
-      <source>Top {0}</source>
-      <translation>Top {0}</translation>
-    </message>
-    <message>
-      <location filename="..\gui\stage_plot.py" line="978" />
+      <location filename="..\gui\stage_plot.py" line="340" />
+      <location filename="..\gui\plot_patch.py" line="187" />
       <source>{0} · Stage Plot</source>
       <translation>{0} · Stage Plot</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="984" />
-      <source>{0} fixtures</source>
-      <translation>{0} Fixtures</translation>
+      <location filename="..\gui\plot_patch.py" line="271" />
+      <source>{0} (continued)</source>
+      <translation>{0} (Fortsetzung)</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="986" />
-      <source>{0} of {1} fixtures</source>
-      <translation>{0} von {1} Fixtures</translation>
+      <location filename="..\gui\plot_patch.py" line="336" />
+      <location filename="..\gui\plot_patch.py" line="287" />
+      <source>Model</source>
+      <translation>Modell</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="990" />
-      <source>Stage {0} m × {1} m</source>
-      <translation>Bühne {0} m × {1} m</translation>
+      <location filename="..\gui\plot_patch.py" line="337" />
+      <location filename="..\gui\plot_patch.py" line="289" />
+      <source>Mode</source>
+      <translation>Mode</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1161" />
-      <location filename="..\gui\stage_plot.py" line="993" />
-      <source>Scale 1:{0}</source>
-      <translation>Maßstab 1:{0}</translation>
+      <location filename="..\gui\plot_patch.py" line="291" />
+      <source>Each lamp</source>
+      <translation>Pro Lampe</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1063" />
+      <location filename="..\gui\plot_patch.py" line="293" />
+      <source>Lamps</source>
+      <translation>Lampen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1343" />
+      <location filename="..\gui\plot_patch.py" line="307" />
+      <source>Lamp types</source>
+      <translation>Lampentypen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="899" />
+      <location filename="..\gui\plot_patch.py" line="326" />
+      <source>CL</source>
+      <translation>CL</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="332" />
+      <source>Address</source>
+      <translation>Adresse</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="335" />
+      <source>Name</source>
+      <translation>Name</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="338" />
+      <source>Ch</source>
+      <translation>Kan.</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1345" />
+      <location filename="..\gui\plot_patch.py" line="339" />
       <source>Groups</source>
       <translation>Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1064" />
+      <location filename="..\gui\plot_patch.py" line="340" />
+      <source>Truss or layer</source>
+      <translation>Truss oder Layer</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="342" />
+      <source>Height</source>
+      <translation>Höhe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="344" />
+      <source>Side</source>
+      <translation>Seite</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="346" />
+      <source>Depth</source>
+      <translation>Tiefe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="357" />
+      <source>Universe {0}</source>
+      <translation>Universum {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="362" />
+      <source>{0} of 512 channels used</source>
+      <translation>{0} von 512 Kanälen belegt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="379" />
+      <source>{0} (not shown)</source>
+      <translation>{0} (nicht gezeigt)</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="393" />
+      <source>! Used more than once: {0} by {1}</source>
+      <translation>! Mehrfach belegt: {0} von {1}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="397" />
+      <source>! Past channel 512: {0}</source>
+      <translation>! Über Kanal 512 hinaus: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="402" />
+      <source>* No fixture file, or not with this mode: the channels are those of the project</source>
+      <translation>* Keine Fixture-Datei oder nicht mit diesem Mode: Kanäle aus dem Projekt</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="411" />
+      <source>{0} (not known: {1})</source>
+      <translation>{0} (unbekannt: {1})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="416" />
+      <source>{0} universe</source>
+      <translation>{0} Universum</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="417" />
+      <source>{0} universes</source>
+      <translation>{0} Universen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="420" />
+      <source>{0} channels</source>
+      <translation>{0} Kanäle</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="422" />
+      <source>Power {0} W</source>
+      <translation>Leistung {0} W</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="424" />
+      <source>Weight {0} kg</source>
+      <translation>Gewicht {0} kg</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="432" />
+      <source>Total</source>
+      <translation>Summe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\plot_patch.py" line="440" />
+      <source>Notes</source>
+      <translation>Notizen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="180" />
+      <source>{0} lamp</source>
+      <translation>{0} Lampe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="181" />
+      <source>{0} lamps</source>
+      <translation>{0} Lampen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="184" />
+      <source>{0} element</source>
+      <translation>{0} Element</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="186" />
+      <source>{0} elements</source>
+      <translation>{0} Elemente</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="189" />
+      <source>{0} truss</source>
+      <translation>{0} Truss</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="190" />
+      <source>{0} trusses</source>
+      <translation>{0} Trusse</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="205" />
+      <source>{0} layers ({1})</source>
+      <translation>{0} Layer ({1})</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="211" />
+      <source>Not shown: {0}</source>
+      <translation>Nicht gezeigt: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1333" />
+      <location filename="..\gui\stage_plot.py" line="1024" />
+      <location filename="..\gui\stage_plot.py" line="222" />
+      <source>H {0}</source>
+      <translation>H {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="349" />
+      <source>Thin line: from a text to its place</source>
+      <translation>Dünner Strich: vom Text zu seinem Platz</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="351" />
+      <source>Dashed: lamp under another one</source>
+      <translation>Gestrichelt: Lampe unter einer anderen</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="355" />
+      <source>Mark for aiming, not a lamp</source>
+      <translation>Marker zum Zielen, keine Lampe</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="413" />
+      <source>See page {0}</source>
+      <translation>Siehe Seite {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="415" />
+      <source>No room, they are in the PDF</source>
+      <translation>Kein Platz, sie stehen im PDF</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="539" />
+      <source>{0}, {1} from the front edge</source>
+      <translation>{0}, {1} vor der Vorderkante</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="565" />
+      <source>No room for a label: {0}</source>
+      <translation>Kein Platz für den Text: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="569" />
+      <source>Label not complete: {0}</source>
+      <translation>Text nicht vollständig: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="573" />
+      <source>Other names left out: {0}</source>
+      <translation>Weitere Namen fehlen: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="584" />
+      <source>Marks off the page: {0}</source>
+      <translation>Marks außerhalb: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="734" />
+      <source>Further away, not to scale. Distances to the middle</source>
+      <translation>Weiter weg, nicht im Maßstab. Abstand bis zur Mitte</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="916" />
+      <source>STAGE RIGHT</source>
+      <translation>STAGE RIGHT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="918" />
+      <source>STAGE LEFT</source>
+      <translation>STAGE LEFT</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="928" />
+      <source>▼  AUDIENCE  ▼</source>
+      <translation>▼  PUBLIKUM  ▼</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="967" />
+      <source>D {0}</source>
+      <translation>D {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="971" />
+      <source>SR {0}</source>
+      <translation>SR {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="972" />
+      <source>SL {0}</source>
+      <translation>SL {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1023" />
+      <source>Top {0}</source>
+      <translation>Top {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1241" />
+      <source>{0} fixtures</source>
+      <translation>{0} Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1243" />
+      <source>{0} of {1} fixtures</source>
+      <translation>{0} von {1} Fixtures</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1247" />
+      <source>Stage {0} m × {1} m</source>
+      <translation>Bühne {0} m × {1} m</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1461" />
+      <location filename="..\gui\stage_plot.py" line="1250" />
+      <source>Scale 1:{0}</source>
+      <translation>Maßstab 1:{0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="1346" />
       <source>Layers</source>
       <translation>Layer</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1065" />
+      <location filename="..\gui\stage_plot.py" line="1347" />
       <source>Not shown</source>
       <translation>Nicht gezeigt</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1067" />
+      <location filename="..\gui\stage_plot.py" line="1349" />
       <source>Signs</source>
       <translation>Zeichen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1100" />
+      <location filename="..\gui\stage_plot.py" line="1398" />
       <source>Hangs, shines straight down</source>
       <translation>Hängt, leuchtet nach unten</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1103" />
+      <location filename="..\gui\stage_plot.py" line="1401" />
       <source>Stands (double edge), shines up</source>
       <translation>Steht (doppelter Rand), leuchtet hoch</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1107" />
+      <location filename="..\gui\stage_plot.py" line="1405" />
       <source>Arrow: the light goes to this side</source>
       <translation>Pfeil: dorthin geht das Licht</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1111" />
+      <location filename="..\gui\stage_plot.py" line="1409" />
       <source>Lamps in one place, top first</source>
       <translation>Lampen übereinander, oberste zuerst</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1114" />
+      <location filename="..\gui\stage_plot.py" line="1412" />
       <source>CL = centre line</source>
       <translation>CL = Mittellinie</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1118" />
+      <location filename="..\gui\stage_plot.py" line="1416" />
       <source>H = height above the stage floor</source>
       <translation>H = Höhe über dem Bühnenboden</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1121" />
+      <location filename="..\gui\stage_plot.py" line="1419" />
       <source>Top = height of a tower</source>
       <translation>Top = Höhe eines Towers</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1124" />
+      <location filename="..\gui\stage_plot.py" line="1422" />
       <source>D = truss middle to front edge</source>
       <translation>D = Trussmitte bis Vorderkante</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1128" />
+      <location filename="..\gui\stage_plot.py" line="1426" />
       <source>SR, SL = truss middle to centre line</source>
       <translation>SR, SL = Trussmitte bis Mittellinie</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="1131" />
+      <location filename="..\gui\stage_plot.py" line="1429" />
       <source>Middle of a corner = its joint</source>
       <translation>Mitte einer Ecke = ihr Eckpunkt</translation>
     </message>

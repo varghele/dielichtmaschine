@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, stage 11 on 2026-12-27, stage 12 is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, stage 11 on 2026-12-27, of stage 12 the pages on 2026-12-27, its export dialog is still to do. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -27,6 +27,11 @@ Decided on 2026-12-26 (questions 5, 8, 9 and 6 below):
 Decided on 2026-12-27 (question 7):
 
 9. On the plot, stage left and right are named as the performer sees them, facing the audience, and depth is measured from the front edge. On the plot only: the Stage tab keeps counting from the middle.
+
+Decided on 2026-12-27 (question 10, and what stage 11 left open):
+
+10. The venue gets first model, mode, channels, address and height of the lamps. Then a title block with show, venue, name with phone or mail, version and notes, saved in the project. Empty fields are not printed. Power and weight only where the fixture file has them.
+11. An FOH desk far in front of the stage does not shrink the drawing. It stands at the edge of the page with its true distance written beside it.
 
 ## Findings
 
@@ -990,7 +995,7 @@ Built on 2026-12-27 in two parts: scale (43), sides and distances (46), bars (42
 - Two lamps in each place of a truss took 30 s for 64 lamps at A4. The work of finding places is now counted (`WORK` in `gui/plot_texts.py`) and has an end, by a number and not by the clock: 1.3 s for 64 lamps, 4 to 6 s for 480. A text that ended up far away may also have a neighbour moved for it. festival_mainstage takes 0.05 s at A3.
 - 360 random rigs with 9282 lamps at A4: 15 without a text, 174 with less than all of it (before the repair 11 and 148, some of them at the wrong lamp). 480 lamps half a metre apart: 421 without one at A4, where the symbols lie on each other, 9 at A3, none at A2 (before 221, 4 and 0).
 - Final check: a text now goes 18 mm away with a line before it stands across the edge of a riser (14 mm before: the table of a side tower hid the edge of the riser beside it at A4). At very small scales an amp or a wedge can still lie under a text.
-- Left for the user to decide: a FOH desk far in the house makes the scale of the whole page smaller (1:150 for 1:75 at A4), because everything that is printed is on the page at its true place (stage 4). It could stand at the edge of the page with its distance written beside it.
+- Left for the user to decide (done, decision 11): a FOH desk far in the house makes the scale of the whole page smaller (1:150 for 1:75 at A4), because everything that is printed is on the page at its true place (stage 4). It could stand at the edge of the page with its distance written beside it.
 
 - **Findings:** 18, 40, 41, 42, 43, 46, 52, 53, 54
 - **What:** Labels, usual scales, stacks, floor lamps, real bar lengths, centre line.
@@ -999,6 +1004,21 @@ Built on 2026-12-27 in two parts: scale (43), sides and distances (46), bars (42
 - **Also changed on many-universes:** none
 
 ### Stage 12: A plot for the venue
+
+Part 1 built on 2026-12-27, what is on the pages: title block (45), the desk far away (decision 11), lamp key and patch pages (39), marks (56). All of it are parameters of `StagePlotRenderer`; the export dialog (55) with its fields is part 2, until then the old one uses the defaults. Tests: `test_plot_title.py` (project, undo), `test_patch_list.py` (against the project and the check of the Fixtures tab), `test_plot_venue.py` with `tests/plot_check.py` (pages, all demos and a rig for a venue at every size, both ways up, German, other fonts). Settled on the way:
+
+- New files: `gui/plot_title.py` (title block), `gui/plot_patch.py` (pages after the plot), `utils/patch_list.py` (their data, without Qt). The patch list takes its rows from `fixture_io.fixture_row`, as the CSV does, and addresses used twice from `lint_dmx_addresses`.
+- The title block is `Configuration.plot_title`, written only when something is in it. No schema step: older versions skip it. It stays with its project: a rig that is taken over or imported does not bring it along. The show takes the place of the file name in the heading, the file is then named below.
+- Notes have three lines on the plot. When that is not enough, all of them are at the end of the last page.
+- The rule for things far away: an element more than 2 m in front of the stage, that is no truss and has no lamp on it, may go to the lower edge, below a line with a break. Its side is true, its distance is written, that of its middle as with a truss. Only as many go as the larger scale needs, the farthest first. What is beside or behind the stage stays. Lamps and trusses always stand at their true place, so a lamp in the house still makes the scale smaller.
+- The lamp key takes no scale away in a PDF: without room it is on page 2, and the plot says "See page 2". A picture has no page 2. There the scale may get one step smaller for it, then each type has one line without its mode, then it says that the key is in the PDF.
+- The number of channels is that of the mode in the fixture file. Without a file, or without this mode in it, it is that of the project and has a "*".
+- A GDTF file has a weight, but of the power only that of its light source. That is not printed.
+- Patch pages are always A4, the way up of the plot, also behind an A2. A picture is only the plot: more files beside it could replace others unasked.
+- Hidden layers are left out of key, patch and sums as well, and named on the first patch page. An address shared with a hidden lamp is still reported.
+- Marks are off unless asked for (`show_marks`), and then have a line in the legend.
+- The page can stand upright (`portrait`). The legend is then below or beside the drawing, whichever gives the larger scale.
+- A text far from its lamp gets another try at the end, when the others have moved: with some widths of the legend the table of a bar in band_midsize stood 53 mm away.
 
 - **Findings:** 39, 45, 55, 56
 - **What:** Title block, lamp key, patch pages, one export dialog.

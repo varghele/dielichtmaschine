@@ -114,6 +114,16 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   double edge, a lamp under another one has a dashed edge. Lamps above each other
   are one symbol with a table from the top down, which also says who hangs, who
   stands and where each one shines. Risers and amps have thin lines.
+- **The plot tells the venue what to patch.** A key lists each lamp type with
+  mode, channels and number, with power and weight where the fixture file has
+  them. A PDF has patch pages behind the plot: every lamp by universe and
+  address, with its place and height, channels used, addresses used more than
+  once, and the sums. A picture is the plot alone.
+- **A desk far in the house no longer shrinks the plot.** It stands at the edge
+  of the page with its true distance written beside it. Lamps and trusses always
+  stay at their true place.
+- **Marks for aiming are no longer on the printed plot,** where nobody knew what
+  the crosses meant.
 - **Groups have letters on the plot,** at the lamp and in the legend, for prints
   in black and white. A long legend goes into columns and stays on the page.
 - **The size of a truss is asked for in the right words:** length, arm length,

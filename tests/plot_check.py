@@ -15,7 +15,8 @@ from typing import NamedTuple
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QPolygonF
 
-from gui.stage_plot import DPI, PAPER_PRESETS, StagePlotRenderer
+from gui.plot_patch import PatchPages
+from gui.stage_plot import DPI, StagePlotRenderer
 
 MM = DPI / 25.4     # pixels, as in every file
 #: Two areas may touch: this much of a pixel does not count.
@@ -42,7 +43,9 @@ class Pencil(QPainter):
         if ink.isEmpty():
             return
         left = rect.left()
-        if flags & int(Qt.AlignmentFlag.AlignHCenter):
+        if flags & int(Qt.AlignmentFlag.AlignRight):
+            left = rect.right() - fits.horizontalAdvance(text)
+        elif flags & int(Qt.AlignmentFlag.AlignHCenter):
             left = rect.center().x() - fits.horizontalAdvance(text) / 2
         base = rect.center().y() - fits.height() / 2 + fits.ascent()
         self.drawn.append(Text(text, corners(self.transform().map(
@@ -105,31 +108,56 @@ class Sheet(NamedTuple):
     page: QRectF
 
 
-def draw(config, paper="A4", **options) -> Sheet:
-    wide, high = (mm * MM for mm in PAPER_PRESETS[paper][:2])
+def draw(config, paper="A4", show_marks=True, **options) -> Sheet:
+    """The plot as a picture has it, with the marks: they need room, too."""
+    return pages(config, paper, picture=True, show_marks=show_marks,
+                 **options)[0]
+
+
+def pages(config, paper="A4", picture=False, title="rig", **options) -> list:
+    """All pages of the PDF, each on a painter of its own, or the one of a
+    ``picture``."""
+    plot = StagePlotRenderer(config, title, **options)
+    patch = None if picture else PatchPages(plot, MM)
+    wide, high = (mm * MM for mm in plot.size_mm(paper))
+    texts = [_drawn(lambda painter: plot._paint(
+        painter, wide, high, MM, patch))]
+    found = [Sheet(plot, texts[0], QRectF(0, 0, wide, high))]
+    for n in range(patch.count if patch else 0):
+        found.append(Sheet(plot, _drawn(
+            lambda painter: patch.draw(painter, n)), patch.sheet.page))
+    return found
+
+
+def _drawn(draw_on) -> list:
     # Nobody looks at the picture: what is drawn outside of it costs nothing.
     image = QImage(8, 8, QImage.Format.Format_ARGB32)
     image.fill(QColor("white"))
     painter = Pencil(image)
-    plot = StagePlotRenderer(config, "rig", **options)
     try:
-        plot._paint(painter, wide, high, MM)
+        draw_on(painter)
     finally:
         painter.end()       # an open one takes the process down
-    return Sheet(plot, painter.drawn, QRectF(0, 0, wide, high))
+    return painter.drawn
+
+
+def on_texts(sheet: Sheet) -> list:
+    """Which texts lie on each other or run off the page: all there is to
+    ask of a page of nothing but texts."""
+    _plot, texts, page = sheet
+    paper = page.adjusted(7 * MM, 7 * MM, -7 * MM, -7 * MM)
+    wrong = [f"{text.text!r} runs off the page" for text in texts
+             if not all(paper.contains(QPointF(*corner))
+                        for corner in text.ink)]
+    return wrong + [f"{one.text!r} lies on {other.text!r}"
+                    for one, other in combinations(texts, 2)
+                    if on_each_other(one.ink, other.ink)]
 
 
 def overlaps(sheet: Sheet) -> list:
     """What is wrong on a page, in words. [] for a good one."""
-    plot, texts, page = sheet
-    wrong = []
-    paper = page.adjusted(7 * MM, 7 * MM, -7 * MM, -7 * MM)
-    for text in texts:
-        if not all(paper.contains(QPointF(*corner)) for corner in text.ink):
-            wrong.append(f"{text.text!r} runs off the page")
-    for one, other in combinations(texts, 2):
-        if on_each_other(one.ink, other.ink):
-            wrong.append(f"{one.text!r} lies on {other.text!r}")
+    plot, texts, _page = sheet
+    wrong = on_texts(sheet)
 
     things = []
     for symbol in plot.symbols:
@@ -150,9 +178,17 @@ def overlaps(sheet: Sheet) -> list:
             one, two).normalized().adjusted(-half, -half, half, half))))
     for name, spot in config.spots.items():
         middle, size = at(spot.x, spot.y), 1.2 * MM
-        if plot.area.contains(middle):
+        if plot.show_marks and plot.area.contains(middle):
             things.append((f"the mark {name!r}", corners(QRectF(
                 middle.x() - size, middle.y() - size, 2 * size, 2 * size))))
+    # What stands at the lower edge instead of at its place, and the line
+    # above it, which may only have its own text on it.
+    for row in plot.far_rows:
+        for element, *_ in row:
+            box, = (shape.box for shape in plot.shapes.of("element")
+                    if shape.owner is element)
+            things.append((f"the box of {element.label!r}", corners(box)))
+
     def name_of(owner):
         return owner.top.fixture.name if hasattr(owner, "top") \
             else getattr(owner, "label", owner)

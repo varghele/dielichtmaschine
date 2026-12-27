@@ -594,7 +594,7 @@ class TestShapes:
             stage_elements=[
                 StageElement("truss-straight", 0, 2, width=4, depth=0.3),
                 StageElement("riser", 2, 0, width=1, depth=1)])
-        plot = page(config).plot
+        plot = page(config, show_marks=True).plot
         kinds = {shape.kind for shape in plot.shapes.all}
         assert kinds >= {"lamp", "count", "tick", "metal", "element",
                          "rim", "edge",

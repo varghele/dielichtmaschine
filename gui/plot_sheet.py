@@ -54,12 +54,13 @@ class Sheet:
     them to the millimetre. Texts and what belongs to them (rows, gaps, the
     boxes of the letters) are in ``tm``, a millimetre that grows with the
     paper: as large as it says at A4, a fifth more at A3, two fifths at A2.
-    A larger sheet is read from further away, but it is to hold more, too."""
+    A larger sheet is read from further away, but it is to hold more, too. An
+    upright page has the texts of the one that lies."""
 
     def __init__(self, width: float, height: float, mm: float):
         self.page = QRectF(0, 0, width, height)
         self.mm = mm
-        self.tm = mm * max(1.0, sqrt(width / mm / 297.0))
+        self.tm = mm * max(1.0, sqrt(max(width, height) / mm / 297.0))
         self._metrics, self._widths = {}, {}
         self.scale, self.metre = 0, 0.0
         self.middle = QPointF()     # of the stage
@@ -118,6 +119,43 @@ class Sheet:
         while start and fits.horizontalAdvance(start) > room:
             start = start[:-1]
         return start.rstrip() + end
+
+    def wrapped(self, text: str, size: float, bold: bool, width: float,
+                most: int) -> tuple:
+        """(lines, whether that is all): at most ``most`` lines that fit into
+        ``width``, broken between words, within one only when it is too long
+        for a line. What is left out leaves "…"."""
+        advance = self.metrics(size, bold).horizontalAdvance
+        lines = []
+        for paragraph in text.strip().splitlines():
+            line = ""
+            for word in paragraph.split():
+                longer = f"{line} {word}" if line else word
+                if advance(longer) <= width:
+                    line = longer
+                    continue
+                if line:
+                    lines.append(line)
+                while advance(word) > width and len(word) > 1:
+                    end = 1
+                    while advance(word[:end + 1]) <= width:
+                        end += 1
+                    lines.append(word[:end])
+                    word = word[end:]
+                    if len(lines) > most:
+                        break
+                line = word
+                if len(lines) > most:
+                    break
+            lines.append(line)
+            if len(lines) > most:
+                break
+        if len(lines) <= most:
+            return lines, True
+        last = lines[most - 1]
+        while last and advance(f"{last} …") > width:
+            last = last[:-1]
+        return [*lines[:most - 1], f"{last.rstrip()} …".strip()], False
 
 
 def side_of(x: float) -> str:
