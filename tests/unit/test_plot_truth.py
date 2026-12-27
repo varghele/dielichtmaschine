@@ -31,6 +31,14 @@ from utils.orientation import MOUNTING_PRESET_ANGLES, plan_axes
 MM = 4      # pixels
 
 
+@pytest.fixture(autouse=True)
+def app_fonts(qapp):
+    """The texts are measured in the fonts of the app. Windows has none at all
+    without a screen, and boxes of 7 mm in place of letters."""
+    from gui.fonts import register_brand_fonts
+    register_brand_fonts()
+
+
 class Paper(QPainter):
     """Notes the texts of the page, with their place on it."""
 

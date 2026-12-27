@@ -26,6 +26,7 @@ from gui import plot_lamps, plot_sheet
 from gui.plot_legend import GAP, TEXT, Row, Section, flow, shortened
 from gui.plot_sheet import bar_length, largest_scale, scales, side_of
 from gui.stage_plot import FOOT_MM, PAPER_PRESETS, StagePlotRenderer
+from tests.unit.test_plot_truth import app_fonts    # noqa: F401
 from tests.unit.test_plot_truth import MM, captions_of, lamp, page
 from utils.orientation import MOUNTING_PRESET_ANGLES
 
@@ -611,30 +612,42 @@ class TestShapes:
                 str(path), dpi=100)
         assert paths[0].read_bytes() == paths[1].read_bytes()
 
-    def test_a_large_rig_does_not_take_long(self, qapp, tmp_path):
-        import time
+    def test_a_large_rig_does_not_take_long(self, qapp, tmp_path, steps):
         fixtures = [lamp(f"Lamp {n}", n % 40 * 0.5 - 10, n // 40 - 6.0,
                          4.0, group=f"G{n % 12}", number=n % 40 + 1)
                     for n in range(480)]
         config = Configuration(fixtures=fixtures, groups=groups_of(fixtures),
                                stage_width=22.0, stage_height=14.0)
-        start = time.process_time()
         StagePlotRenderer(config, "x").render(str(tmp_path / "x.pdf"), "A3")
-        # About 3 s here.
-        assert time.process_time() - start < 20
+        assert 0 < steps() < LARGE_RIG
 
     @pytest.mark.parametrize("paper", ("A4", "A3"))
     @pytest.mark.parametrize("trusses, places", [(2, 16), (3, 16), (8, 30)])
     def test_nor_one_with_two_lamps_in_each_place(
-            self, qapp, tmp_path, trusses, places, paper):
+            self, qapp, tmp_path, steps, trusses, places, paper):
         """64 moving heads took 30 s at A4: the tables need far more room."""
-        import time
         config = pairs(trusses, places)
-        start = time.process_time()
         StagePlotRenderer(config, "x").render(str(tmp_path / "x.pdf"), paper)
-        # 1.4 s for 64 lamps here, 6 s for 480.
-        assert time.process_time() - start < (
-            8 if len(config.fixtures) < 100 else 25)
+        assert 0 < steps() < (
+            SMALL_RIG if len(config.fixtures) < 100 else LARGE_RIG)
+
+
+#: So many steps of the search for places are 3 s and 10 s on a desk PC. A
+#: number and not a time: the computers of GitHub are several times slower.
+SMALL_RIG, LARGE_RIG = 90_000_000, 180_000_000
+
+
+@pytest.fixture
+def steps(monkeypatch):
+    """How much the search for places has looked at, all rounds together."""
+    from gui import plot_texts
+    made, begin = [], plot_texts.Places.__init__
+
+    def watched(self, *args, **kwargs):
+        begin(self, *args, **kwargs)
+        made.append(self)
+    monkeypatch.setattr(plot_texts.Places, "__init__", watched)
+    return lambda: sum(plot_texts.WORK - places.work for places in made)
 
 
 def pairs(trusses, places, step=0.7):
@@ -667,15 +680,16 @@ class TestPictures:
     def test_their_lines_are_thin(self, qapp, tmp_path, kind, dpi):
         size = 2.4
         config = Configuration(stage_elements=[StageElement(
-            kind, 0.25, 0.25, width=size, depth=size)], stage_width=6.0,
+            kind, 0.3, 0.25, width=size, depth=size)], stage_width=6.0,
             stage_height=5.0)
         path = str(tmp_path / "x.png")
         plot = StagePlotRenderer(config, "x")
         plot.render(path, "A4", dpi)
         image, share = QImage(path), dpi / 25.4 / plot.sheet.mm
-        middle = plot.sheet.at(0.25, 0.25) * share
+        middle = plot.sheet.at(0.3, 0.25) * share
         half = size / 2 * plot.sheet.metre * share
-        # Down through the front edge, some of the ways to miss a dash.
+        # Down through the front edge, some of the ways to miss a dash. None
+        # is on the centre line: from there it is 6 cm to the next one.
         thick = []
         for part in range(-8, 9):
             x = int(middle.x() + part / 10 * half)

@@ -28,6 +28,7 @@ from tests.plot_check import (
     corners, draw, on_each_other, overlaps, unnamed_lamps)
 from tests.unit.test_i18n_coverage import german    # noqa: F401
 from tests.unit.test_plot_page import DEMOS, ROOT, bar, groups_of
+from tests.unit.test_plot_truth import app_fonts    # noqa: F401
 from tests.unit.test_plot_truth import lamp
 from utils.orientation import MOUNTING_PRESET_ANGLES
 

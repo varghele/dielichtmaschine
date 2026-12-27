@@ -23,6 +23,7 @@ from config.models import (
 )
 from gui.stage_plot import PAPER_PRESETS, StagePlotRenderer, nice_label_step
 
+from tests.unit.test_plot_truth import app_fonts    # noqa: F401
 from tests.unit.test_plot_truth import lamp_at, page as plot_page
 
 
