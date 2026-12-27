@@ -701,6 +701,8 @@ def build_gdtf_data(fixture_type) -> 'GdtfData':
         geometry_trees=trees,
         channel_physical=physical,
         channel_geometry=channel_geometry,
+        weight_kg=float(getattr(getattr(fixture_type, 'properties', None),
+                                'weight', 0) or 0),
     )
 
 

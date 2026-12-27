@@ -259,6 +259,26 @@ def body_m(definition) -> Optional[Tuple[float, float, float]]:
             float(size.get('Depth', 200)) / 1000.0)
 
 
+def power_and_weight(definition) -> Tuple[Optional[float], Optional[float]]:
+    """Watts and kilograms as the file has them, None for what it does not
+    say: it is missing, 0 or no number. A GDTF file has a weight, and of the
+    power only that of its light source, which is not that of the lamp."""
+    def number(tag, name):
+        element = _find(definition.root, f'.//Physical/{tag}') \
+            if definition is not None and definition.root is not None else None
+        try:
+            value = float(element.get(name) or 0) \
+                if element is not None else 0.0
+        except ValueError:
+            return None
+        return value if 0 < value < float('inf') else None
+
+    weight = number('Dimensions', 'Weight')
+    if weight is None and definition is not None and definition.gdtf:
+        weight = definition.gdtf.weight_kg or None
+    return number('Technical', 'PowerConsumption'), weight
+
+
 def pixel_layout(layout: Tuple[int, int], width: float,
                  height: float) -> Tuple[int, int]:
     """The (columns, rows) of ``<Layout>``, stood up where the body says so.

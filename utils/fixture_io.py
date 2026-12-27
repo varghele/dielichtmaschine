@@ -101,6 +101,34 @@ def _place(x, y) -> dict:
     return {'x': float(x or 0.0), 'y': float(y or 0.0)}
 
 
+def fixture_row(config, fixture) -> dict:
+    """A fixture as the lists have it, in the columns ``CSV_FIELDNAMES``: the
+    CSV file and the patch pages of the plot (utils/patch_list.py)."""
+    group = primary_group(config, fixture)
+    mounting, yaw, pitch, roll = fixture.get_effective_orientation(group)
+    return {
+        'name': fixture.name,
+        'manufacturer': fixture.manufacturer,
+        'model': fixture.model,
+        'type': fixture.type,
+        'mode': fixture.current_mode,
+        'channels': fixture_channel_count(fixture),
+        'universe': fixture.universe,
+        'address': fixture.address,
+        'group': primary_group_name(fixture),
+        'groups': GROUPS_SEPARATOR.join(fixture.groups),
+        'layer': fixture.layer,
+        'x': fixture.x,
+        'y': fixture.y,
+        'z': fixture.get_effective_z(group),
+        'mounting': mounting,
+        'yaw': yaw,
+        'pitch': pitch,
+        'roll': roll,
+        'number': fixture.number or '',
+    }
+
+
 def write_fixture_list_csv(path: str, config) -> None:
     """Write config.fixtures as a flat CSV rig sheet.
 
@@ -112,29 +140,7 @@ def write_fixture_list_csv(path: str, config) -> None:
         writer = csv.DictWriter(f, fieldnames=CSV_FIELDNAMES)
         writer.writeheader()
         for fixture in config.fixtures:
-            group = primary_group(config, fixture)
-            mounting, yaw, pitch, roll = fixture.get_effective_orientation(group)
-            writer.writerow({
-                'name': fixture.name,
-                'manufacturer': fixture.manufacturer,
-                'model': fixture.model,
-                'type': fixture.type,
-                'mode': fixture.current_mode,
-                'channels': fixture_channel_count(fixture),
-                'universe': fixture.universe,
-                'address': fixture.address,
-                'group': primary_group_name(fixture),
-                'groups': GROUPS_SEPARATOR.join(fixture.groups),
-                'layer': fixture.layer,
-                'x': fixture.x,
-                'y': fixture.y,
-                'z': fixture.get_effective_z(group),
-                'mounting': mounting,
-                'yaw': yaw,
-                'pitch': pitch,
-                'roll': roll,
-                'number': fixture.number or '',
-            })
+            writer.writerow(fixture_row(config, fixture))
 
 
 def read_fixture_list_csv(path: str) -> List[Fixture]:

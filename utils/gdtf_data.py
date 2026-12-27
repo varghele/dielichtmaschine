@@ -125,6 +125,7 @@ class GdtfData:
     channel_physical: List[GdtfChannelPhysical] = field(default_factory=list)
     channel_geometry: Dict[str, Dict[int, str]] = field(default_factory=dict)
     """DMX mode name -> 0-based coarse index -> geometry it drives."""
+    weight_kg: float = 0.0      # 0: the file does not say
 
     def iter_nodes(self) -> Iterator[GdtfGeometryNode]:
         for root in self.geometry_trees:
