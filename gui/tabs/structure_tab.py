@@ -817,7 +817,10 @@ class SetlistSongCard(QWidget):
 
     def _apply_style(self, color: str, is_open: bool, armed: bool,
                      tokens: dict) -> None:
-        """Colour edge and trigger colour are data colours, widget-local
+        """Restyles only when something differs: every trigger, pause and
+        part edit comes through here for all cards of the setlist.
+
+        Colour edge and trigger colour are data colours, widget-local
         (the sanctioned pattern, same as PartCard). The 1px chrome border
         and the accent open border stay with the theme's role="card"
         rules; the open card only overrides the background tint."""
@@ -846,7 +849,10 @@ class SetlistSongCard(QWidget):
         rules.append("QLabel#SetlistCardOpenTag"
                      f" {{ color: {tokens['accent_line']};"
                      " background: transparent; }")
-        self.setStyleSheet("\n".join(rules))
+        sheet = "\n".join(rules)
+        if sheet == self.styleSheet():
+            return          # an open card has another sheet than a closed one
+        self.setStyleSheet(sheet)
         self.setProperty("selected", "true" if is_open else "false")
         self.setProperty("open", "true" if is_open else "false")
         style = self.style()

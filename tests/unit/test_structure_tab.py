@@ -1078,6 +1078,74 @@ class TestSetlistRailSelection:
 
 
 # ---------------------------------------------------------------------------
+# Setlist rail: a refresh restyles only the cards that differ
+# ---------------------------------------------------------------------------
+class TestRailRestylesOnlyWhatDiffers:
+    @pytest.fixture
+    def restyled(self, setlist_tab, monkeypatch):
+        """The names of the cards that got a new sheet, in order."""
+        from gui.tabs.structure_tab import SetlistSongCard
+
+        names, own = [], SetlistSongCard.setStyleSheet
+
+        def counting(card, sheet):
+            names.append(card.song_name)
+            own(card, sheet)
+
+        monkeypatch.setattr(SetlistSongCard, "setStyleSheet", counting)
+        return names
+
+    def test_nothing_changed(self, setlist_tab, restyled):
+        setlist_tab._refresh_setlist_rail()
+        assert restyled == []
+
+    def test_a_text_is_no_new_style(self, setlist_tab, restyled):
+        entry = setlist_tab.config.setlist.entries[1]
+        entry.trigger = SongTrigger(mode="midi_pc", value=5)
+        setlist_tab._refresh_setlist_rail()
+        del restyled[:]
+        entry.trigger.value = 6
+        setlist_tab._refresh_setlist_rail()
+        assert "PC#6" in setlist_tab._rail_cards[1].trigger_label.text()
+        assert restyled == []
+
+    def test_opening_a_song_restyles_two(self, setlist_tab, restyled):
+        setlist_tab._rail_cards[2].clicked.emit("Schwarzes Gold")
+        assert sorted(restyled) == ["Monsters", "Schwarzes Gold"]
+
+    def test_a_new_colour_and_an_armed_trigger(self, setlist_tab, restyled):
+        song = setlist_tab.config.songs["Neon Ruinen"]
+        song.parts[0].color = "#12AB34"
+        setlist_tab._refresh_setlist_rail()
+        assert restyled == ["Neon Ruinen"]
+        assert "#12ab34" in setlist_tab._rail_cards[0].styleSheet()
+
+        del restyled[:]
+        trigger = setlist_tab.config.setlist.entries[0].trigger
+        trigger.mode = ("manual" if trigger.mode != "manual" else "mtc")
+        setlist_tab._refresh_setlist_rail()
+        assert restyled == ["Neon Ruinen"]
+
+    def test_a_theme_switch_restyles_all_once(self, qapp, setlist_tab,
+                                              restyled):
+        from gui.theme_manager import ThemeManager
+        from gui.theme_tokens import THEMES
+
+        ThemeManager().apply(qapp, "light")
+        del restyled[:]
+        try:
+            ThemeManager().apply(qapp, "dark")
+            setlist_tab._apply_tokens()     # not shown: nothing told it
+            assert sorted(restyled) == \
+                ["Monsters", "Neon Ruinen", "Schwarzes Gold"]
+            for card in setlist_tab._rail_cards:
+                assert THEMES["dark"]["text"] in card.styleSheet()
+                assert THEMES["light"]["text"] not in card.styleSheet()
+        finally:
+            ThemeManager().apply(qapp, "dark")
+
+
+# ---------------------------------------------------------------------------
 # Setlist rail: SYNC segment
 # ---------------------------------------------------------------------------
 class TestSyncSegment:
