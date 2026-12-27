@@ -293,7 +293,8 @@ misreporting state, so a green suite does not mean a working surface.
   plot turn only through `utils/orientation.plan_symbol_angle`.
 - The printed plot: whatever is drawn there goes into `Shapes`
   (`gui/plot_sheet.py`) so that texts keep off it, and a new text gets its place
-  from `gui/plot_texts.Places`, before anything is painted. Sizes of texts are in
+  from `gui/plot_texts.Places`, before anything is painted. A page is laid out at
+  300 dpi (`DPI`), also for a coarser PNG. Sizes of texts are in
   `sheet.tm`, never `mm`. `tests/plot_check.py` finds overlaps. Sides are the performer's
   there (`side_of`): -X is stage right. Real sizes of lamps come from
   `utils/fixture_size.py`.

@@ -976,18 +976,20 @@ Built on 2026-12-27 in two parts: scale (43), sides and distances (46), bars (42
 - The size of a lamp is the box of the 3D view (`fixture_library.body_m`), turned and seen from above. A bar whose body is long in its height, such as the LED BAR, lies from front to back when its mounting is "standing", as in the 3D view; upright it is as a wall mount.
 - A lamp that is no bar keeps a symbol, as wide as the narrower side of its body, at least 4 mm. The symbols are drawn as lines now, because the pictures of the plan have the line for the light in them.
 - "Stands" is the mounting, or a light that goes straight up. A tilted one has the second edge and the line.
-- Lamps in one place are those of the plan (stage 8, 20 cm). The symbol is that of the top one, with a line for each side a light goes to. Stacks of more than 12 have a table in columns. When some hang and some stand, the table says which.
+- Lamps in one place are those of the plan (stage 8, 20 cm). The symbol is that of the top one, with its arrow only. Stacks of more than 12 have a table in columns. When they do not all hang and shine alike, each row has a small lamp with its own arrow.
 - Group letters go by the names, not by the order in the project: that one changes with saving. A new group can therefore move letters; a hidden one keeps its own. A lamp in several groups has all their letters, the primary one first.
 - The legend takes at most half of the page. The drawing gets smaller for its columns.
 - All texts of the plot can be translated now. STAGE RIGHT, STAGE LEFT, SR, SL, D and H are the same in German.
 - Texts grow with the square root of the paper: 1 at A4, 1.2 at A3, 1.4 at A2. At A4 an address has 7 pt and is bold. The room around the drawing and the width of the legend are measured from their texts, so no demo got a smaller scale by it.
-- A text stands below its lamp, above it, beside it, or up to 26 mm away with a line, the table of a stack up to 70 mm. The line may cross a truss, the outline and the centre line, but no lamp, text or other line.
+- A text stands below its lamp, above it, beside it, or up to 26 mm away with a line, the table of a stack up to 70 mm. The line may cross a truss, the outline and the centre line, but no lamp, text, number of a stack or other line.
 - A name is shortened before its text goes far away, but nothing else is left out before all places are tried. The order is letters, then height and layer, then the name. A shortened name counts as complete.
 - First come first served left lamps without a name beside an empty stage. Now whoever got too little goes first in a new round, its neighbours say less, and at the end one or two may move aside for it. The texts of the trusses come first, or last when the lamps are better off then.
-- What is missing is said in the title row, for lamps without a text, with less than all of it, and for other names. 360 random rigs with 9212 lamps, in four fonts and sizes: none without a text, 93 with less than all of it. 480 lamps half a metre apart: 217 without one at A4, 1 at A3, none at A2.
-- 480 lamps take 3 to 6 s of computing, festival_mainstage about 0.03 s at A3. An ordinary rig needs no second round.
+- What is missing is said in the title row, for lamps without a text, with less than all of it, and for other names.
 - The comparison in the tests does not use `Shapes`. It reads the ink of the letters from the painter.
-- Left: the pictures of risers and amps still stretch. Lamps more than 20 cm apart can overlap as symbols on small paper (Moving Wash over Back PARs in band_midsize at A4).
+- Repaired after a review on the same day: a lamp mostly under another one is dashed on top of it and its text has a line. A text without a line is never nearer to another lamp than to its own. The lines of marks keep off texts, those of stacks off numbers, and a number stands at a corner where nothing hides it. The light has an arrow, because a short line to a text looked the same. Risers and amps have lines of 0.2 mm, and texts do not cross their edges when there is another place.
+- Two lamps in each place of a truss took 30 s for 64 lamps at A4. The work of finding places is now counted (`WORK` in `gui/plot_texts.py`) and has an end, by a number and not by the clock: 1.3 s for 64 lamps, 4 to 6 s for 480. A text that ended up far away may also have a neighbour moved for it. festival_mainstage takes 0.05 s at A3.
+- 360 random rigs with 9282 lamps at A4: 15 without a text, 174 with less than all of it (before the repair 11 and 148, some of them at the wrong lamp). 480 lamps half a metre apart: 421 without one at A4, where the symbols lie on each other, 9 at A3, none at A2 (before 221, 4 and 0).
+- Left for the user to decide: a FOH desk far in the house makes the scale of the whole page smaller (1:150 for 1:75 at A4), because everything that is printed is on the page at its true place (stage 4). It could stand at the edge of the page with its distance written beside it.
 
 - **Findings:** 18, 40, 41, 42, 43, 46, 52, 53, 54
 - **What:** Labels, usual scales, stacks, floor lamps, real bar lengths, centre line.
