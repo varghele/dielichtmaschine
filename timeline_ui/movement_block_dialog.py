@@ -11,6 +11,7 @@ from PyQt6.QtGui import QPainter, QPen, QBrush, QPainterPath
 from config.models import MovementBlock
 from effects.spread import staggers
 from utils import sublane_edit
+from utils.position_presets import height_text
 from timeline_ui.dialog_values import link_slider, changed_fields
 from gui.dialog_buttons import dialog_buttons
 from gui.theme_style import active_tokens, token_color
@@ -490,7 +491,7 @@ class MovementBlockDialog(QDialog):
             for spot_name in sorted(self.config.spots.keys()):
                 spot = self.config.spots[spot_name]
                 # Show spot name with coordinates for clarity
-                label = f"{spot_name} (x={spot.x:.1f}, y={spot.y:.1f}, z={spot.z:.1f})"
+                label = f"{spot_name} (x={spot.x:.1f}, y={spot.y:.1f}, z={height_text(spot.z)})"
                 self.target_combo.addItem(label, ("spot", spot_name))
 
         # Stage bounding planes (Floor, Ceiling, walls) - the shape then

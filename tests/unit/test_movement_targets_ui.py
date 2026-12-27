@@ -220,6 +220,22 @@ class TestTargetCombo:
         assert dialog.target_combo.currentData() == ("point", None)
         dialog.deleteLater()
 
+    @pytest.mark.parametrize("z, shown", [
+        (0.0, "0.0"), (1.6, "1.6"), (1.65, "1.65"), (3.333, "3.33")])
+    def test_a_mark_shows_its_height_as_on_the_plan(self, qapp, z, shown):
+        from config.models import Spot
+        from gui.stage_items import SpotItem
+        config = _mover_config()
+        config.spots["Mark"] = Spot(name="Mark", x=1.0, y=-2.0, z=z)
+        dialog = self._dialog(_block(), config)
+        at = self._kinds(dialog).index(("spot", "Mark"))
+        assert dialog.target_combo.itemText(at) == \
+            f"Mark (x=1.0, y=-2.0, z={shown})"
+        item = SpotItem("Mark")
+        item.z_height = z
+        assert item._z_text() == f"Z: {shown}m"
+        dialog.deleteLater()
+
     def test_priority_mirrors_resolution_order(self, qapp):
         dialog = self._dialog(_block(target_plane_name="Floor",
                                      target_spot_name="Mark",

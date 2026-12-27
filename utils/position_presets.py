@@ -38,6 +38,12 @@ def mark_id(spot_name: str) -> str:
     return MARK_PREFIX + spot_name
 
 
+def height_text(metres: float) -> str:
+    """The height of a mark wherever it is shown: one decimal at least, two
+    when it has them."""
+    return str(round(float(metres), 2) + 0.0)
+
+
 def mark_name(position_id: str) -> str:
     """The spot name back out of a ``mark:`` position id."""
     return position_id[len(MARK_PREFIX):]

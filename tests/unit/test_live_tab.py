@@ -2162,8 +2162,12 @@ class TestPositionPoolTracksMarks:
         mark.x, mark.z = 3.0, 1.6
         live_tab.on_tab_activated()
         cell = live_tab._position_cells["mark:M"]
-        assert "3.0 / 2.0 / 1.6" in cell.toolTip()
+        assert "3.0 / 2.0 / 1.6 m" in cell.toolTip()
         assert cell.is_active()
+        mark.z = 1.65       # as the plan shows it
+        live_tab.on_tab_activated()
+        assert "3.0 / 2.0 / 1.65 m" in \
+            live_tab._position_cells["mark:M"].toolTip()
 
     def test_activation_without_changes_is_cheap(self, live_tab):
         """The fingerprint guard must short-circuit, or every tab switch

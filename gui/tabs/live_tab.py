@@ -80,8 +80,8 @@ from utils.artnet.live_layer import level_local
 from utils.matrix_grid import group_grid
 from utils.position_presets import (
     ELEMENT_PRESET_PREFIX, KIND_POINT, MARK_PREFIX, PRESET_PREFIX,
-    compute_presets, element_preset_ids, group_has_movers, mark_id,
-    mark_name,
+    compute_presets, element_preset_ids, group_has_movers, height_text,
+    mark_id, mark_name,
 )
 
 from .base_tab import BaseTab
@@ -2594,9 +2594,9 @@ class LiveTab(BaseTab):
                 f"{spot.x:.1f} · {spot.y:.1f}",
                 QCoreApplication.translate(
                     "LiveTab",
-                    "{0} · stage {1:.1f} / {2:.1f} / {3:.1f} m · touch to "
+                    "{0} · stage {1:.1f} / {2:.1f} / {3} m · touch to "
                     "point the selected movers at it").format(
-                        name, spot.x, spot.y, spot.z))
+                        name, spot.x, spot.y, height_text(spot.z)))
         for col in range(2):
             self._marks_grid.setColumnStretch(col, 1)
 

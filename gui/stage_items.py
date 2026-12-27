@@ -8,6 +8,7 @@ from math import atan2, cos, degrees, radians, sin
 
 from utils.stage_element_catalog import HIGHEST_TRUSS_M
 from utils.fixture_capabilities import chassis_from_legacy_type
+from utils.position_presets import height_text
 from utils.orientation import (
     BAR_TYPES, PLAN_VERTICAL, mounting_sign, plan_axes, plan_symbol_angle)
 from gui.theme_style import active_tokens, token_color
@@ -616,8 +617,7 @@ class SpotItem(_Draggable, QGraphicsItem):
         return mono_font(8), mono_font(7)
 
     def _z_text(self) -> str:
-        """One decimal at least, two when the height has them."""
-        return f"Z: {round(float(self.z_height), 2) + 0.0}m"
+        return f"Z: {height_text(self.z_height)}m"
 
     def boundingRect(self):
         name_font, z_font = self._label_fonts()
