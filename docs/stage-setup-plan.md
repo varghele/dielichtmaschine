@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, the first part of stage 11 on 2026-12-27, the rest is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, stage 11 on 2026-12-27, stage 12 is a proposal. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -268,6 +268,8 @@ High, size M, stage 8. From: layers-4.
 - **Fix:** One drop-down for the layers, with an eye and the height for each. Add a test at 1280x720 with 12 layers. This is a rule of the design guide.
 
 ### 18. Texts on the plot cover each other or run off the paper
+
+**Done in stage 11 (2026-12-27).**
 
 High, size M, stage 11. From: plot-5, plot-11, plot-18.
 
@@ -625,6 +627,8 @@ Low, size S, stage 11. From: plot-15.
 
 ### 54. Text on the plot is small, also on large paper
 
+**Done in stage 11 (2026-12-27).**
+
 Low, size S, stage 11. From: plot-21.
 
 - **Steps:** About 6 pt at A4 and the same at A2. Judged on the screen, not on a real print.
@@ -961,10 +965,10 @@ Built on 2026-12-26: several lamps in the table and the mode box of the fixture 
 
 ### Stage 11: A plot that can be read
 
-Part 1 built on 2026-12-27: scale (43), sides and distances (46), bars (42), hanging and standing (41), stacks (40), group letters (53) and the legend (52). Part 2 is the texts (18, 54). Tests: `test_plot_page.py` (lengths measured in the finished PDF and PNG), `test_fixture_size.py`, `test_plot_truth.py`, `test_stage_plot.py`. Settled on the way:
+Built on 2026-12-27 in two parts: scale (43), sides and distances (46), bars (42), hanging and standing (41), stacks (40), group letters (53) and the legend (52), then the texts (18, 54). Tests: `test_plot_page.py` (lengths measured in the finished PDF and PNG), `test_plot_texts.py` with `tests/plot_check.py` (finds what lies on each other, for the demos at three sizes, random rigs, German and other fonts), `test_fixture_size.py`, `test_plot_truth.py`, `test_stage_plot.py`. Settled on the way:
 
-- The code is in four files: `gui/plot_sheet.py` (scale, the way from metres to the page, and `Shapes`), `gui/plot_lamps.py`, `gui/plot_legend.py`, and `gui/stage_plot.py`, which puts them together.
-- `Shapes` has the outline of everything that is drawn, with its kind and its owner, texts too. `best_place` takes the first place that lies on nothing, else the one that lies on the least important thing. Part 2 can build on both, and on `Caption`, whose cells say what they are (group, name, address, layer, height).
+- The code is in five files: `gui/plot_sheet.py` (scale, the way from metres to the page, and `Shapes`), `gui/plot_lamps.py`, `gui/plot_texts.py` (the places of the texts), `gui/plot_legend.py`, and `gui/stage_plot.py`, which puts them together.
+- `Shapes` has the outline of everything that is drawn, with its kind and its owner, texts too. Whatever is new on the plot goes in there.
 - The page fits the stage, all elements and the symbols in their size on paper. Below 1:500 it goes on with 1:1000, 1:1250.
 - The numbers stand along the back and the left side, or outside of what is there. The grid across starts at the front edge, where depth is 0.
 - Distances of a truss are those of its middle, however it is turned, of a corner those of the middle of its joint. They stand with its height, in a second line when one would be longer than the truss. No dimension lines. "SR 2 m" is missing on the centre line.
@@ -976,7 +980,14 @@ Part 1 built on 2026-12-27: scale (43), sides and distances (46), bars (42), han
 - Group letters go by the names, not by the order in the project: that one changes with saving. A new group can therefore move letters; a hidden one keeps its own. A lamp in several groups has all their letters, the primary one first.
 - The legend takes at most half of the page. The drawing gets smaller for its columns.
 - All texts of the plot can be translated now. STAGE RIGHT, STAGE LEFT, SR, SL, D and H are the same in German.
-- Left: the pictures of risers and amps still stretch.
+- Texts grow with the square root of the paper: 1 at A4, 1.2 at A3, 1.4 at A2. At A4 an address has 7 pt and is bold. The room around the drawing and the width of the legend are measured from their texts, so no demo got a smaller scale by it.
+- A text stands below its lamp, above it, beside it, or up to 26 mm away with a line, the table of a stack up to 70 mm. The line may cross a truss, the outline and the centre line, but no lamp, text or other line.
+- A name is shortened before its text goes far away, but nothing else is left out before all places are tried. The order is letters, then height and layer, then the name. A shortened name counts as complete.
+- First come first served left lamps without a name beside an empty stage. Now whoever got too little goes first in a new round, its neighbours say less, and at the end one or two may move aside for it. The texts of the trusses come first, or last when the lamps are better off then.
+- What is missing is said in the title row, for lamps without a text, with less than all of it, and for other names. 360 random rigs with 9212 lamps, in four fonts and sizes: none without a text, 93 with less than all of it. 480 lamps half a metre apart: 217 without one at A4, 1 at A3, none at A2.
+- 480 lamps take 3 to 6 s of computing, festival_mainstage about 0.03 s at A3. An ordinary rig needs no second round.
+- The comparison in the tests does not use `Shapes`. It reads the ink of the letters from the painter.
+- Left: the pictures of risers and amps still stretch. Lamps more than 20 cm apart can overlap as symbols on small paper (Moving Wash over Back PARs in band_midsize at A4).
 
 - **Findings:** 18, 40, 41, 42, 43, 46, 52, 53, 54
 - **What:** Labels, usual scales, stacks, floor lamps, real bar lengths, centre line.

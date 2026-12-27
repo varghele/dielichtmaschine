@@ -121,7 +121,7 @@ calculation on by default; the faster 3D view and the output in its own process
 without either of them the output can still drop to 14 packets a second while
 the 3D view is open. **In progress: v1.6 stage
 refinement** on branch `v1.6-stage-refinement` (from the matrix branch),
-stages 1 to 10 and half of 11 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
+stages 1 to 11 of 12 built (`docs/stage-setup-plan.md`). The rig-blocked checks (bench pre-flight, INVERT DMX, the
 LTC bench, busking against a real node) are post-release verification
 in ROADMAP's "v1.5.0 release gate" section.
 
@@ -292,7 +292,9 @@ misreporting state, so a green suite does not mean a working surface.
   `place_on` of `gui/stage_move.py`. Symbols on plan and
   plot turn only through `utils/orientation.plan_symbol_angle`.
 - The printed plot: whatever is drawn there goes into `Shapes`
-  (`gui/plot_sheet.py`) so that texts keep off it. Sides are the performer's
+  (`gui/plot_sheet.py`) so that texts keep off it, and a new text gets its place
+  from `gui/plot_texts.Places`, before anything is painted. Sizes of texts are in
+  `sheet.tm`, never `mm`. `tests/plot_check.py` finds overlaps. Sides are the performer's
   there (`side_of`): -X is stage right. Real sizes of lamps come from
   `utils/fixture_size.py`.
 - What the mouse means on the plan decides `StageView.thing_at` alone, never
