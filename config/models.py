@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass, field, asdict, InitVar
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, NamedTuple, Optional, Tuple
 import yaml
 import xml.etree.ElementTree as ET
 import errno
@@ -2112,6 +2112,25 @@ def _from_known_keys(cls, data: dict, label: str, unknown: Dict[str, set]):
     return cls(**data)
 
 
+class PlotTitle(NamedTuple):
+    """What the user writes about a project for the venue, printed on the
+    plot (gui/plot_title.py). A value: a change makes a new one, so undo and
+    the output thread never see half of it. Nothing is filled in by itself,
+    and nothing here goes into another project: imports, merges and morphing
+    take songs and lamps, never this."""
+    show: str = ""
+    venue: str = ""
+    name: str = ""
+    contact: str = ""       # phone or mail
+    version: str = ""
+    notes: str = ""         # may have several lines
+
+    def filled(self) -> Dict[str, str]:
+        """The fields that say something."""
+        return {field: text for field, text in self._asdict().items()
+                if text.strip()}
+
+
 @dataclass
 class Configuration:
     fixtures: List[Fixture] = field(default_factory=list)
@@ -2136,6 +2155,7 @@ class Configuration:
     # Universes deleted in the Setup tab with fixtures still patched to
     # them; read them through dark_universes().
     removed_universes: List[int] = field(default_factory=list)
+    plot_title: PlotTitle = PlotTitle()
 
     def remove_universe(self, universe_id: int) -> None:
         """Delete a universe. Fixtures patched to it keep their address
@@ -2374,6 +2394,9 @@ class Configuration:
         dark = self.dark_universes()
         if dark:
             data['removed_universes'] = sorted(dark)
+        # Only when something is in it: other files stay as they were.
+        if self.plot_title.filled():
+            data['plot_title'] = self.plot_title.filled()
 
         from config.compact_serializer import compact_serialize
         data = compact_serialize(data)
@@ -2594,6 +2617,11 @@ class Configuration:
             ],
             removed_universes=[
                 int(u) for u in data.get('removed_universes') or []],
+            # Written by hand, a version may be a number.
+            plot_title=_from_known_keys(PlotTitle, {
+                key: "" if text is None else str(text)
+                for key, text in (data.get('plot_title') or {}).items()},
+                'Title block', unknown_keys),
         )
 
         from utils.stage_element_catalog import repair_towers

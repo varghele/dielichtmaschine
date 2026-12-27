@@ -43,7 +43,8 @@ from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
 LISTS = ("fixtures", "stage_elements", "stage_layers")
 TABLES = ("groups", "spots", "universes")
 #: The fields of the project itself.
-SIZES = ("stage_width", "stage_height", "grid_size", "removed_universes")
+SIZES = ("stage_width", "stage_height", "grid_size", "removed_universes",
+         "plot_title")
 #: Left alone by undo and redo.
 NOT_A_STEP = {StageLayer: ("visible",)}
 
@@ -93,6 +94,8 @@ def step_text(what: str, things=()) -> str:
             "StageUndo", "Change stage size"),
         "grid size": QCoreApplication.translate(
             "StageUndo", "Change grid size"),
+        "title block": QCoreApplication.translate(
+            "StageUndo", "Change title block"),
     }[what].format(named)
 
 

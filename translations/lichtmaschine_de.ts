@@ -10929,152 +10929,157 @@ Show-Timeline gewählten Movement-Block auf diese Stelle zu richten
   <context>
     <name>StageUndo</name>
     <message>
-      <location filename="..\gui\stage_undo.py" line="59" />
+      <location filename="..\gui\stage_undo.py" line="60" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="62" />
+      <location filename="..\gui\stage_undo.py" line="63" />
       <source>{0} groups</source>
       <translation>{0} Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="65" />
+      <location filename="..\gui\stage_undo.py" line="66" />
       <source>{0} objects</source>
       <translation>{0} Objekte</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="68" />
+      <location filename="..\gui\stage_undo.py" line="69" />
       <source>Add {0}</source>
       <translation>{0} hinzufügen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="69" />
+      <location filename="..\gui\stage_undo.py" line="70" />
       <source>Delete {0}</source>
       <translation>{0} löschen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="70" />
+      <location filename="..\gui\stage_undo.py" line="71" />
       <source>Duplicate {0}</source>
       <translation>{0} duplizieren</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="71" />
+      <location filename="..\gui\stage_undo.py" line="72" />
       <source>Move {0}</source>
       <translation>{0} verschieben</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="72" />
+      <location filename="..\gui\stage_undo.py" line="73" />
       <source>Align {0}</source>
       <translation>{0} ausrichten</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="73" />
+      <location filename="..\gui\stage_undo.py" line="74" />
       <source>Spread {0}</source>
       <translation>{0} verteilen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="74" />
+      <location filename="..\gui\stage_undo.py" line="75" />
       <source>Turn {0}</source>
       <translation>{0} drehen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="75" />
+      <location filename="..\gui\stage_undo.py" line="76" />
       <source>Resize {0}</source>
       <translation>Größe von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="76" />
+      <location filename="..\gui\stage_undo.py" line="77" />
       <source>Rename {0}</source>
       <translation>{0} umbenennen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="77" />
+      <location filename="..\gui\stage_undo.py" line="78" />
       <source>Edit {0}</source>
       <translation>{0} bearbeiten</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="78" />
+      <location filename="..\gui\stage_undo.py" line="79" />
       <source>Set height of {0}</source>
       <translation>Höhe von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="79" />
+      <location filename="..\gui\stage_undo.py" line="80" />
       <source>Set layer of {0}</source>
       <translation>Layer von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="80" />
+      <location filename="..\gui\stage_undo.py" line="81" />
       <source>Number {0}</source>
       <translation>{0} nummerieren</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="81" />
+      <location filename="..\gui\stage_undo.py" line="82" />
       <source>Set number of {0}</source>
       <translation>Nummer von {0} setzen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="83" />
+      <location filename="..\gui\stage_undo.py" line="84" />
       <source>Set orientation of {0}</source>
       <translation>Ausrichtung von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="85" />
+      <location filename="..\gui\stage_undo.py" line="86" />
       <source>Set mode of {0}</source>
       <translation>Modus von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="86" />
+      <location filename="..\gui\stage_undo.py" line="87" />
       <source>Set universe of {0}</source>
       <translation>Universum von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="88" />
+      <location filename="..\gui\stage_undo.py" line="89" />
       <source>Set role of {0}</source>
       <translation>Rolle von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="89" />
+      <location filename="..\gui\stage_undo.py" line="90" />
       <source>Set groups of {0}</source>
       <translation>Gruppen von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="90" />
+      <location filename="..\gui\stage_undo.py" line="91" />
       <source>Set primary group of {0}</source>
       <translation>Primärgruppe von {0} ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="92" />
+      <location filename="..\gui\stage_undo.py" line="93" />
       <source>Change stage size</source>
       <translation>Bühnengröße ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="94" />
+      <location filename="..\gui\stage_undo.py" line="95" />
       <source>Change grid size</source>
       <translation>Rastergröße ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="105" />
+      <location filename="..\gui\stage_undo.py" line="97" />
+      <source>Change title block</source>
+      <translation>Titelblock ändern</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_undo.py" line="108" />
       <source>Stage</source>
       <translation>Bühne</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="568" />
+      <location filename="..\gui\stage_undo.py" line="571" />
       <source>Change the stage</source>
       <translation>Bühne ändern</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="703" />
+      <location filename="..\gui\stage_undo.py" line="706" />
       <source>The rig was changed as a whole. The undo list is empty now.</source>
       <translation>Das Rig wurde als Ganzes geändert. Die Rückgängig-Liste ist jetzt leer.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="730" />
+      <location filename="..\gui\stage_undo.py" line="733" />
       <source>"{0}" is not possible any more: {1} is no longer in the project. Nothing was changed, the undo list is empty now.</source>
       <translation>"{0}" geht nicht mehr: {1} ist nicht mehr im Projekt. Es wurde nichts geändert, die Rückgängig-Liste ist jetzt leer.</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_undo.py" line="734" />
+      <location filename="..\gui\stage_undo.py" line="737" />
       <source>"{0}" is not possible any more: {1} was changed or used elsewhere since. Nothing was changed, the undo list is empty now.</source>
       <translation>"{0}" geht nicht mehr: {1} wurde inzwischen anderswo geändert oder benutzt. Es wurde nichts geändert, die Rückgängig-Liste ist jetzt leer.</translation>
     </message>
