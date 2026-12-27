@@ -7,9 +7,11 @@ import socket
 import time
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
 
-from tests.e2e.conftest import TAB_FIXTURES, goto_tab
+from config.models import StageLayer
+from tests.e2e.conftest import TAB_FIXTURES, TAB_STAGE, goto_tab
 from tests.e2e.test_output_follows_rig import make_config, open_config, par
 from utils.tcp.server import VisualizerTCPServer
 
@@ -22,6 +24,7 @@ class Viewer:
         self._socket.settimeout(0.02)
         self._pending = b""
         self.fixtures = {}
+        self.hidden = None
 
     def shows(self, expected, timeout=2.0):
         deadline = time.monotonic() + timeout
@@ -37,6 +40,7 @@ class Viewer:
                     self.fixtures = {
                         f["name"]: (f["address"], f["artnet_universe"])
                         for f in message["fixtures"]}
+                    self.hidden = message["hidden"]
             if self.fixtures == expected:
                 return True
         return False
@@ -89,6 +93,33 @@ class TestPatchEdits:
         feed.config.universes[1].output["parameters"]["universe"] = "7"
         feed._toggle_artnet()
         assert viewer.shows({"P1": (1, 7)})
+
+
+class TestHiddenLayers:
+    """The viewer window says that layers are hidden, so it is told."""
+
+    def test_a_layer_hidden_and_shown_on_the_stage_tab(self, feed):
+        config = make_config([par("P1", 1), par("P2", 11)])
+        config.stage_layers = [StageLayer("Air", 4.0),
+                               StageLayer("Ground", 0.0)]
+        config.fixtures[1].layer = "Air"
+        open_config(feed, config)
+        feed.shows_tab.toggle_tcp()
+        viewer = feed.connect_viewer()
+        assert viewer.shows({"P1": (1, 0), "P2": (11, 0)})
+        assert viewer.hidden == {"layers": 0, "fixtures": 0}
+        goto_tab(feed, TAB_STAGE)
+        rows = feed.stage_tab.layer_list
+        row = next(rows.item(i) for i in range(rows.count())
+                   if rows.item(i).data(Qt.ItemDataRole.UserRole) == "Air")
+        row.setCheckState(Qt.CheckState.Unchecked)
+        assert viewer.shows({"P1": (1, 0)})
+        assert viewer.hidden == {"layers": 1, "fixtures": 1}
+        row.setCheckState(Qt.CheckState.Checked)
+        # The tab is left before the update is due.
+        goto_tab(feed, TAB_FIXTURES)
+        assert viewer.shows({"P1": (1, 0), "P2": (11, 0)})
+        assert viewer.hidden == {"layers": 0, "fixtures": 0}
 
 
 class TestProjectSwitch:

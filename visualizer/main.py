@@ -105,6 +105,7 @@ class VisualizerWindow(QMainWindow):
         self.tcp_client.connection_error.connect(self._on_tcp_error)
         self.tcp_client.stage_received.connect(self.set_stage_dimensions)
         self.tcp_client.fixtures_received.connect(self.set_fixtures)
+        self.tcp_client.hidden_received.connect(self.set_hidden)
         self.tcp_client.groups_received.connect(self.set_groups)
         self.tcp_client.update_received.connect(self._on_config_update)
 
@@ -180,6 +181,13 @@ class VisualizerWindow(QMainWindow):
         layout.setSpacing(0)
 
         layout.addWidget(self._build_header())
+
+        # Says why fixtures are missing below, like the embedded preview.
+        self.hidden_note = QLabel()
+        self.hidden_note.setProperty("role", "hint-info")
+        self.hidden_note.setWordWrap(True)
+        self.hidden_note.setVisible(False)
+        layout.addWidget(self.hidden_note)
 
         # 3D render engine
         self.render_engine = RenderEngine(self)
@@ -476,6 +484,13 @@ class VisualizerWindow(QMainWindow):
             self._push_build_look()
 
         logger.info(f"Loaded {len(fixtures_data)} fixtures")
+
+    def set_hidden(self, layers: int, fixtures: int):
+        """How many layers are hidden in the app and how many fixtures are
+        missing here for it."""
+        from gui.hidden_layers import hidden_note_text
+        self.hidden_note.setText(hidden_note_text(layers, fixtures))
+        self.hidden_note.setVisible(fixtures > 0)
 
     def set_groups(self, groups_data: list):
         """

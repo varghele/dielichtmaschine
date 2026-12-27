@@ -50,6 +50,7 @@ class _StubTCPClient(QObject):
     connection_error = pyqtSignal(str)
     stage_received = pyqtSignal(float, float, float)
     fixtures_received = pyqtSignal(list)
+    hidden_received = pyqtSignal(int, int)
     groups_received = pyqtSignal(list)
     update_received = pyqtSignal(dict)
     host = "127.0.0.1"
@@ -227,3 +228,60 @@ class TestArtnetUniverseNumbers:
         window._on_dmx_received(4, bytes([7] * 512))
         window._on_dmx_received(0, bytes(512))      # another rig's
         assert window.render_engine.dmx_calls == [(1, bytes([7] * 512))]
+
+
+class TestHiddenLayersNote:
+    """The window says that layers are hidden, as the embedded preview
+    does. What it knows comes with the fixtures of the feed."""
+
+    @staticmethod
+    def rig(ground=True, air=True):
+        from config.models import (Configuration, Fixture, FixtureMode,
+                                   StageLayer)
+        return Configuration(
+            fixtures=[Fixture(
+                universe=1, address=1 + 4 * i, manufacturer="M", model="X",
+                name=f"P{i}", current_mode="m", layer="Ground",
+                available_modes=[FixtureMode("m", 4)]) for i in range(2)],
+            stage_layers=[StageLayer("Ground", 0.0, visible=ground),
+                          StageLayer("Air", 4.0, visible=air)])
+
+    @pytest.fixture
+    def feed(self, window):
+        """Sends a project the way of the real client."""
+        from utils.tcp.protocol import VisualizerProtocol
+        from visualizer.tcp import VisualizerTCPClient
+        client = VisualizerTCPClient()
+        client.fixtures_received.connect(window.set_fixtures)
+        client.hidden_received.connect(window.set_hidden)
+
+        def send(config):
+            client.buffer = "".join(
+                VisualizerProtocol.serialize_full_config(config))
+            client._process_buffer()
+        return send
+
+    def test_it_follows_the_feed_in_the_same_words(self, window, feed):
+        from gui.hidden_layers import hidden_layers_note
+        note = window.hidden_note
+        feed(self.rig())
+        assert note.isHidden()
+        feed(self.rig(ground=False))
+        assert not note.isHidden()
+        assert note.text() == "Hidden layers: 1 \u00b7 Fixtures: 2 " \
+            "\u00b7 DMX goes on"
+        assert note.text() == hidden_layers_note(self.rig(ground=False))
+        assert window.fixture_count_label.text() == "FIXTURES 0"
+        feed(self.rig(ground=False, air=False))
+        assert note.text().startswith("Hidden layers: 2")
+        feed(self.rig())
+        assert note.isHidden()
+
+    def test_a_hidden_layer_without_fixtures_is_no_note(self, window, feed):
+        feed(self.rig(air=False))
+        assert window.hidden_note.isHidden()
+
+    def test_the_window_listens(self, window):
+        window.tcp_client.hidden_received.emit(1, 4)
+        assert not window.hidden_note.isHidden()
+        assert "4" in window.hidden_note.text()

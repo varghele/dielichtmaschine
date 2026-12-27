@@ -2022,9 +2022,10 @@ class StageTab(BaseTab):
     def on_tab_deactivated(self):
         """Called when switching away from stage tab."""
         self._tab_active = False
-        # Stop any pending updates
+        # What is still waiting goes out now, or the viewer would miss the
+        # last change.
         self._tcp_update_timer.stop()
-        self._tcp_update_pending = False
+        self._do_tcp_update()
         self._save_splitter_state()
 
     def cleanup(self):

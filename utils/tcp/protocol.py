@@ -692,6 +692,12 @@ class VisualizerProtocol:
         message = {
             "type": MessageType.FIXTURES.value,
             "fixtures": json_payload,
+            # What is missing in the list on purpose, for the note above
+            # the view.
+            "hidden": {
+                "layers": sum(not layer.visible
+                              for layer in config.stage_layers),
+                "fixtures": len(config.fixtures) - len(payload)},
         }
         return json.dumps(message) + "\n"
 

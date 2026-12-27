@@ -31,10 +31,15 @@ def tick_layer(action, present: bool) -> None:
 
 def hidden_layers_note(config) -> str:
     """The note beside a view of the stage, "" while nothing is hidden."""
-    layers = len(hidden_layer_names(config))
+    return hidden_note_text(len(hidden_layer_names(config)),
+                            hidden_fixture_count(config))
+
+
+def hidden_note_text(layers: int, fixtures: int) -> str:
+    """The same from the numbers: the 3D window of its own has no project,
+    only what the feed sends it."""
     if not layers:
         return ""
-    fixtures = hidden_fixture_count(config)
     if not fixtures:
         return QCoreApplication.translate(
             "HiddenLayers", "Hidden layers: {0}").format(layers)

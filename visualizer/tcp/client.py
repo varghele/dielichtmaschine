@@ -33,6 +33,7 @@ class VisualizerTCPClient(QObject):
     # Configuration signals
     stage_received = pyqtSignal(float, float, float)  # width, height, grid_size
     fixtures_received = pyqtSignal(list)  # list of fixture dicts
+    hidden_received = pyqtSignal(int, int)  # hidden layers, fixtures on them
     groups_received = pyqtSignal(list)  # list of group dicts
     update_received = pyqtSignal(str, dict)  # update_type, data
 
@@ -284,6 +285,9 @@ class VisualizerTCPClient(QObject):
             logger.debug(f"  ... and {len(self.fixtures) - 3} more")
 
         self.fixtures_received.emit(self.fixtures)
+        hidden = message.get('hidden') or {}
+        self.hidden_received.emit(
+            hidden.get('layers', 0), hidden.get('fixtures', 0))
 
     def _handle_groups(self, message: Dict[str, Any]):
         """Handle groups list message."""
