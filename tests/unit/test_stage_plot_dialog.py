@@ -10,12 +10,14 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import QEvent, QPoint, Qt
-from PyQt6.QtGui import QDesktopServices, QImage, QMouseEvent
+from PyQt6.QtGui import (
+    QCloseEvent, QDesktopServices, QImage, QKeyEvent, QMouseEvent)
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 
 from config.models import Configuration, PlotTitle, Spot, StageLayer
-from gui.dialogs.stage_plot_dialog import StagePlotDialog, plot_file
+from gui.dialogs.stage_plot_dialog import (
+    StagePlotDialog, plot_file, why_not)
 from gui.stage_plot import PAPER_PRESETS, StagePlotRenderer
 from gui.stage_undo import RigUndo
 from tests.unit.test_plot_title import FULL
@@ -301,6 +303,51 @@ class TestTheExport:
         assert seen == [("Exporting...", Qt.CursorShape.WaitCursor, False)]
 
 
+    @pytest.mark.parametrize("worked", (True, False))
+    def test_what_is_clicked_meanwhile_goes_nowhere(
+            self, open_dialog, monkeypatch, said, tmp_path, worked):
+        """Cancel closed the window at the end, without a word about the file
+        and the title block it had written, and Browse opened under the wait
+        cursor."""
+        asked = []
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(
+            lambda *a, **k: (asked.append(1), ("", ""))[1]))
+        dialog = open_dialog(rig())
+        write(dialog.title_edits["show"], "X")
+        render = StagePlotRenderer.render
+
+        def busy(plot, *args):
+            for button in (dialog.browse_btn, dialog.cancel_btn):
+                at = button.rect().center()
+                for kind in (QEvent.Type.MouseButtonPress,
+                             QEvent.Type.MouseButtonRelease):
+                    QApplication.postEvent(button, QMouseEvent(
+                        kind, at.toPointF(), button.mapToGlobal(
+                            at).toPointF(), LEFT, LEFT,
+                        Qt.KeyboardModifier.NoModifier))
+            for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                QApplication.postEvent(dialog, QKeyEvent(
+                    kind, Qt.Key.Key_Escape,
+                    Qt.KeyboardModifier.NoModifier))
+            QApplication.postEvent(dialog, QCloseEvent())
+            if not worked:
+                raise OSError(errno.ENOSPC, "full")
+            return render(plot, *args)
+
+        monkeypatch.setattr(StagePlotRenderer, "render", busy)
+        click(dialog.export_btn)
+        QApplication.processEvents()
+        assert dialog.isVisible() and dialog.isEnabled() and asked == []
+        assert QApplication.overrideCursor() is None
+        assert dialog.config.plot_title.show == ("X" if worked else "")
+        assert ("Exported" in dialog.note.text()) == worked
+        assert len(said) == (not worked)
+        click(dialog.browse_btn)        # it works again
+        assert asked == [1]
+        click(dialog.cancel_btn)
+        assert not dialog.isVisible()
+
+
 class TestAFileThatIsThere:
     def test_asked_once_about_the_real_name(self, open_dialog, said,
                                             tmp_path):
@@ -365,6 +412,30 @@ class TestWhenItFails:
         write(dialog.file_edit, "gone/plot")
         click(dialog.export_btn)
         assert "folder does not exist" in said[0][1]
+
+
+    @pytest.mark.parametrize("name, what", (
+        ("n" * 300, "This name is too long."),
+        ("ä" * 140, "This name is too long."),
+        ("a\0b", "A file cannot have this name."),
+        ("a\ud800b", "A file cannot have this name.")))
+    @pytest.mark.skipif(os.name == "nt", reason="other limits and reasons")
+    def test_a_name_that_is_none(self, open_dialog, said, tmp_path, name,
+                                 what):
+        dialog = open_dialog(rig())
+        dialog.file_edit.setText(name)
+        assert os.path.basename(dialog.file()) == f"{name}.pdf"
+        click(dialog.export_btn)
+        (kind, text, _buttons), = said
+        assert kind == "critical" and what in text
+        assert os.listdir(tmp_path) == []
+        assert dialog.config.plot_title == PlotTitle()
+
+    def test_what_windows_says(self):
+        """Of a "?" in the name."""
+        assert why_not(OSError(errno.EINVAL, "Invalid argument")) \
+            == "A file cannot have this name."
+        assert why_not(ValueError("something else")) == "something else"
 
 
 class TestTheTitleBlock:

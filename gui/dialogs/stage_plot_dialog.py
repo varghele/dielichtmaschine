@@ -64,6 +64,15 @@ def why_not(error: Exception) -> str:
     if number == errno.ENOSPC:
         return QCoreApplication.translate(
             "StagePlotDialog", "The disk is full.")
+    if number == errno.ENAMETOOLONG:
+        return QCoreApplication.translate(
+            "StagePlotDialog", "This name is too long.")
+    # Windows says EINVAL for a "?" in the name. Python itself refuses a zero
+    # character and half a one, which a pasted name can have.
+    if number == errno.EINVAL or isinstance(error, UnicodeEncodeError) or (
+            isinstance(error, ValueError) and "null" in str(error)):
+        return QCoreApplication.translate(
+            "StagePlotDialog", "A file cannot have this name.")
     return getattr(error, "strerror", None) or str(error)
 
 
@@ -88,6 +97,7 @@ class StagePlotDialog(QDialog):
         self.config, self.rig_undo = config, rig_undo
         self.written = ""       # the file of the last export
         self.outcome = ""        # and what to say about it
+        self._busy = False      # exporting: nothing else may happen
         self.setWindowTitle(QCoreApplication.translate(
             "StagePlotDialog", "Export Stage Plot"))
         left = QVBoxLayout()
@@ -344,22 +354,26 @@ class StagePlotDialog(QDialog):
         self.note.setText(QCoreApplication.translate(
             "StagePlotDialog", "Exporting..."))
         focus = self.focusWidget()
-        self.export_btn.setEnabled(False)
+        self._busy = True
+        self.setEnabled(False)
         self.repaint()      # a large rig takes some seconds
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         problem: Optional[Exception] = None
         try:
             pages = self._write(path)
-            # A second click on Export meanwhile meant this one.
-            QApplication.processEvents(
-                QEventLoop.ProcessEventsFlag.AllEvents)
         except Exception as error:
             logger.warning("Stage plot not exported", exc_info=True)
             problem = error
         finally:
+            # What was clicked or typed meanwhile was meant for the window as
+            # it was: a second Export, a Cancel that comes too late. While it
+            # is off all of that goes nowhere.
+            QApplication.processEvents(
+                QEventLoop.ProcessEventsFlag.AllEvents)
             QApplication.restoreOverrideCursor()
-            self.export_btn.setEnabled(True)
-            if focus is not None:       # a disabled button lost it
+            self.setEnabled(True)
+            self._busy = False
+            if focus is not None:       # what is off loses it
                 focus.setFocus()
         if problem is not None:
             self.written = self.outcome = ""
@@ -380,6 +394,17 @@ class StagePlotDialog(QDialog):
                 "StagePlotDialog", "Exported: {0}, {1} pages")).format(
                     name, pages)
         self._refresh()
+
+    def reject(self) -> None:
+        """Also what Esc and the cross of the window do."""
+        if not self._busy:
+            super().reject()
+
+    def closeEvent(self, event) -> None:
+        if self._busy:
+            event.ignore()
+        else:
+            super().closeEvent(event)
 
     def _may_replace(self, path: str) -> bool:
         """Ask once about a file that is there. Not about the one this
