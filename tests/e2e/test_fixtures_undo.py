@@ -700,6 +700,41 @@ class TestNameAndAddressCountWhenTheyAreFinished:
         assert hand.key("undo") == "Undone: Rename Three"
         assert hand.config.fixtures[0].name == "Two"
 
+    @pytest.mark.parametrize("name", ["", "  "])
+    def test_a_lamp_without_a_name_is_called_by_its_model(self, hand, name):
+        select(hand, "PAR 2")
+        table(hand).insp_name.selectAll()
+        QTest.keyClick(table(hand).insp_name, Qt.Key.Key_Delete)
+        QTest.keyClicks(table(hand).insp_name, name)
+        QTest.keyClick(table(hand).insp_name, Qt.Key.Key_Return)
+        assert hand.config.fixtures[1].name == name
+        assert hand.window.undo_action.text() == f"Undo Rename {PAR_MODEL}"
+        hand.key("undo")
+        assert hand.config.fixtures[1].name == "PAR 2"
+
+    @pytest.mark.parametrize("between", ["nothing", "a save"])
+    def test_the_order_by_place_follows_the_name(self, hand, between):
+        """Two lamps on one place, one above the other: the name decides.
+        The next save sorts them, and the undo has to sort them back."""
+        first, second = hand.lamp("PAR 1"), hand.lamp("PAR 2")
+        second.x, second.y = first.x, first.y
+        pars = hand.config.groups["Pars"]
+        hand.tab.update_from_config()
+        from_here(hand)
+
+        def order():
+            return [lamp for lamp in pars.fixtures if lamp in (first, second)]
+        assert pars.order_mode == "spatial" and order()[0] is first
+        select(hand, "PAR 1")
+        rename(hand, "Zed")
+        if between == "a save":
+            hand.window._write_tabs_to_config()
+            assert order()[0] is second
+        hand.key("undo")
+        assert order()[0] is first
+        assert whole(hand.window) == hand.before
+        assert not hand.window.is_config_dirty()
+
     def test_a_pause_with_the_arrows(self, hand, monkeypatch):
         now = [100.0]
         monkeypatch.setattr("gui.stage_undo.time.monotonic", lambda: now[0])

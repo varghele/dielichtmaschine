@@ -1692,6 +1692,24 @@ class TestMarks:
                 == {"position:mark:Lead"}
             assert set(state.positions.values()) == {"mark:Lead"}
 
+    def test_a_second_rename_after_a_save(self, hand):
+        """The mark was filed under a string of its own then, and the
+        project stayed marked as unsaved."""
+        window = hand.window
+        rename_a_mark(hand)
+        window._write_tabs_to_config()
+        window._mark_config_clean()
+        before = whole(window)
+        hand.mark("Star")
+        hand.inputs.answer("Rename Mark", "Moon")
+        hand.tab.rename_mark_btn.click()
+        for _ in range(2):
+            hand.key("undo")
+            assert whole(window) == before
+            assert not window.is_config_dirty()
+            hand.key("redo")
+            assert "Moon" in hand.config.spots and window.is_config_dirty()
+
     def test_another_mark_takes_the_name_of_a_deleted_one(self, hand):
         """The pads and movements that aimed at it are its again."""
         window = hand.window

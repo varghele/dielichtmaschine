@@ -115,7 +115,10 @@ def name_of(thing) -> str:
         return thing.label or (spec.label if spec else thing.kind)
     if isinstance(thing, Configuration):
         return QCoreApplication.translate("StageUndo", "Stage")
-    return str(getattr(thing, "name", ""))
+    name = str(getattr(thing, "name", ""))
+    if isinstance(thing, Fixture) and not name.strip():
+        return thing.model
+    return name
 
 
 # -- the rig at one moment ---------------------------------------------------
@@ -275,9 +278,10 @@ class RigChange:
             if _pair_ids(was) != _pair_ids(now):
                 self.members[name] = (was, now)
         moved = {id(thing) for thing, name, *_ in self.fields.values()
-                 if isinstance(thing, Fixture) and name in ("x", "y")}
+                 if isinstance(thing, Fixture) and name in ("x", "y", "name")}
         if moved:
-            # Groups that are ordered by place are sorted at the next save.
+            # Groups that are ordered by place (and by name where two hang
+            # in one) are sorted at the next save.
             self.orders = [
                 (group, list(map(id, group.fixtures)))
                 for group in config.groups.values()
@@ -427,7 +431,8 @@ class RigChange:
 
     def _table(self, forward: bool, name: str) -> list:
         """(key, thing) of a table once it is done. A thing that got
-        another key elsewhere since keeps that one."""
+        another key elsewhere since keeps that one. An equal key is not
+        another: the very string of the step goes back, see ``MarkName``."""
         now = _members(self.config, name)
         if name not in self.members:
             return list(now)
@@ -445,7 +450,8 @@ class RigChange:
         old, keys = ({id(thing): key for key, thing in pairs}
                      for pairs in (leave, enter))
         for key, thing in now:
-            if id(thing) not in keys or old.get(id(thing)) != key:
+            if id(thing) not in keys or key not in (
+                    old.get(id(thing)), keys[id(thing)]):
                 keys[id(thing)] = key
         return [(keys[id(thing)], thing) for thing in _merged(
             [thing for _key, thing in now],

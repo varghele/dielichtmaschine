@@ -528,6 +528,32 @@ class TestRigEditsReachTheOutput:
         assert settle(wire)
         assert wire.value(1) == LEVEL
 
+    def test_undo_of_a_name_lights_the_same_lamp_again(
+            self, main_window, wire):
+        """Two lamps on one place are in the order of their names, and the
+        lane is on the first of the group."""
+        config = make_config([par("P1", 1), par("P2", 11)])
+        config.groups["Pars"].order_mode = "spatial"
+        config.songs["Song"].timeline_data.lanes[0].fixture_targets = [
+            "Pars:0"]
+        open_config(main_window, config)
+        main_window.shows_tab.artnet_enabled = True
+        goto_tab(main_window, TAB_SHOWS)
+        play(main_window)
+        assert wait_for(
+            lambda: wire.value(1) == LEVEL and wire.value(11) == 0)
+        editor = self._select(main_window).insp_name
+        editor.selectAll()
+        QTest.keyClicks(editor, "Zed")
+        QTest.keyClick(editor, Qt.Key.Key_Return)
+        main_window._write_tabs_to_config()
+        main_window.on_groups_changed()
+        assert wait_for(
+            lambda: wire.value(11) == LEVEL and wire.value(1) == 0)
+        main_window.rig_undo.undo()
+        assert wait_for(
+            lambda: wire.value(1) == LEVEL and wire.value(11) == 0)
+
     def test_new_model_joins_the_running_lane(self, playing, wire):
         """The head's model was not in the project when the output
         controller was built (#23)."""
