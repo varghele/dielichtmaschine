@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, stages 11 and 12 on 2026-12-27. All 12 are built. What is left is at the end of stage 12. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, stages 11 and 12 on 2026-12-27. All 12 are built. A finishing round on 2026-12-27 did most of the small rest; what is left is at the end of stage 12. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -748,7 +748,7 @@ Built on 2026-12-24. The height is `StageElement.z_height`, schema 4 (`config/mi
 Built on 2026-12-24. Tests: `test_stage_shows_truth.py`, `tests/e2e/test_home_steps.py`, `tests/desk/test_stage_window.py`. Settled on the way:
 
 - One refresh of the panel takes 0.4 ms with a project of 1 MB (480 lamps, 72 groups). It runs at most every 50 ms, during a drag too. A field you are typing in is left alone.
-- The note counts: "Hidden layers: 1 · Fixtures: 4 · DMX goes on". A 3D view shows it only when lamps are missing there. The separate 3D window (POP OUT) has no note yet, it is not told about hidden lamps.
+- The note counts: "Hidden layers: 1 · Fixtures: 4 · DMX goes on". A 3D view shows it only when lamps are missing there. The separate 3D window has had the note since the finishing round.
 - In a small window the note on the plan takes the place of the caption. It covers the metre numbers only when the active layer has a very long name.
 - A click on a group says how many of its lamps were left out, on hidden and on locked layers. The next click on a complete group takes the message away.
 - The 3D preview is never lower than 220 px. The chevron still closes it.
@@ -796,7 +796,7 @@ Built on 2026-12-25: the undo list, every action of the Stage tab, and on the Fi
 - Taking back a new mark that songs aim at asks like deleting it. A position on the Live tab that was cleared because its mark or stage element went does not come back with it, the status bar says so.
 - The undo of a renamed mark leaves alone what aimed at the new name before (from a mark deleted earlier): blocks, MIDI pads, the timeline history, the clipboard, Live positions.
 - Saving wrote places back that had gone through pixels, a hair beside the old ones. A lamp that was not moved keeps its numbers now.
-- Shift and wheel over a mark zooms. Its height cannot be set on the plan at all, which was so before (stage 9).
+- Shift and wheel over a mark zooms. Its height has a field in the panel since the finishing round.
 - Deleting a lamp or a group leaves the songs alone: lanes aim at a group by its name and find it again. What goes along: the memberships, a group whose last lamp went, the note about a deleted universe. All of it comes back.
 - The submasters of a deleted group on the Live and Auto tabs, and its riff choice on Auto, are not in the project. The step keeps them, because the group would otherwise come back at full. Colour, effects and position that ran on it on the Live tab do not come back, the status bar says so: no light goes on because of an undo.
 - A universe made for a copy goes with the copy, unless another lamp was patched to it since.
@@ -955,7 +955,7 @@ Built on 2026-12-26: several lamps in the table and the mode box of the fixture 
 - With several models selected the mode box lists the modes of each, with the model behind the name. A mode of the same name of another model is another mode.
 - The role is that of the primary group, so the step is named after the groups. Lamps in no group are counted.
 - The primary group in the inspector is for all selected rows as well: with "4 fixtures" above it, it could not mean the first one only. Name and address are off with several.
-- Still no steps: name and address in the inspector, the order of a group, the matrix grid, Untangle and Compact addresses.
+- Name and address in the inspector, the order of a group, the matrix grid, Untangle and Compact addresses became steps in the finishing round.
 - A new universe is ArtNet and takes the node of the one before, as many-universes built it. Without one the address stays empty, also when a new fixture makes the universe (it was 255.255.255.255, which said READY). The app sends the same packets for both.
 - READY means that the app sends the universe where the user said: ArtNet with a whole IP address, or Broadcast ticked, on the number entered. CHECK: the Target IP is no IP address (a name may work, but the app cannot know it), or the number is taken or not usable; then the card names the number that is sent. A universe for QLC+ says EXPORT.
 - A look at another type keeps the parameters of the one before, as long as the panel shows the same universe. The panel says where the app sends it meanwhile.
@@ -1041,10 +1041,18 @@ Built on 2026-12-27 in two parts: what is on the pages, that is title block (45)
 - Format, paper, direction, resolution and ticks are remembered after an export, in the app settings (`stage_plot/`), for all projects. A tick with nothing to act on is off and grey, and comes back when it has something again. "Include hidden layers" is remembered now too; before it was off each time.
 - Without lamps there is still no plot.
 
-What is left after the 12 stages:
+Finishing round, built on 2026-12-27:
 
-- **To decide:** lamps on risers (question 11) and the older items of the v1.6 list (question 13).
-- **Small things left on the way:** the separate 3D window (POP OUT) does not say that layers are hidden. The height of a mark cannot be set on the plan. These changes on the Fixtures tab cannot be undone: name and address in the inspector, the order of a group, the matrix grid, Untangle and Compact addresses.
+- **Fixtures tab:** name and address, the order and the matrix grid of a group, Untangle and Compact addresses can be undone (`tests/e2e/test_fixtures_undo.py`).
+- **Structure rail:** a card is styled only when its look differs. With 40 songs a refresh went from about 12 ms to 1 ms; the 265 ms of the ROADMAP were not seen again on this computer (`tests/unit/test_structure_tab.py`).
+- **3D window of its own:** it gets the number of hidden layers and lamps with the lamps and says it like the preview (`tests/e2e/test_viewer_feed.py`).
+- **Height of a mark:** one field in the panel, 0 to 30 m, or a right-click in the list; one step of Undo. A song and the Live tab aim at the new height, compared with the solver (`tests/e2e/test_stage_undo.py`, `test_output_follows_rig.py`).
+- **Locked song:** every try to edit is answered beside the mouse and on the LOCK button (`timeline_ui/locking.py`, `tests/unit/test_song_lock.py`). What the lock refuses is as before.
+
+What is left:
+
+- **To decide:** lamps on risers (question 11).
+- **Later:** of the older items of the v1.6 list (question 13) the anonymous target points, the beam axes for mixed rigs and the clean-up of audio files.
 - **To look at once:** a real print, the Browse window and a PDF that is open in a viewer on Windows. Nobody has tried them.
 - **Known limits:** a lamp far in the house still makes the scale smaller, because lamps never leave their place. At very small scales an amp or a wedge can lie under a text. A picture (PNG) has no patch list. In a narrow legend the name of an unknown mode can be cut hard; the patch pages have more room. The power of a GDTF lamp is not printed. A long list of things in the house, about ten or more, can cost one step of the scale. A picture of a full rig may have no room for the lamp key at A4; the letters in the lamps are then explained only in the PDF, or at A3. The size of a body (symbol of a bar, 3D view) and its pixels still come from the first `<Physical>` in the file, also when the mode has its own.
 

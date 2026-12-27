@@ -32,7 +32,8 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   elements, marks, the stage size and the grid size: one step per drag, menu
   entry, dialog or typed number, named in the Edit menu. On the Fixtures tab:
   Delete and Duplicate, of fixtures and of groups, adding a group, assigning
-  fixtures to groups and the primary group, and adding fixtures. A group comes
+  fixtures to groups and the primary group, adding fixtures, name and address,
+  the order and the matrix grid of a group, Untangle and Compact addresses. A group comes
   back with its settings, its matrix grid, its fixtures and its submasters; what ran on it
   on the Live tab stays off, and the status bar says so. Both tabs share one
   list, the timeline keeps its own, and Ctrl+Z acts on the tab that is shown.
@@ -48,6 +49,9 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   would catch it lights up, the lamp stands on its line, and the status bar
   and the panel give the new height ("Hangs on Truss 1 at 4 m"). Lamps that
   hang have a small hook on their symbol. The printed plot does not show it.
+- **The height of a mark can be set.** Select it on the Stage plan and type the
+  metres, or right-click it in the list. Heads that aim at it follow, in songs
+  and on the Live tab. Old marks keep their height.
 - **X and Y can be typed on the Stage tab.** For one fixture or for all that
   are selected; "-" means that they differ. Enter applies the number, Esc
   takes it back. On a turned truss a lamp goes to the point with that number.
@@ -349,6 +353,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Changed
 
+- **A locked song says so when you try to edit it.** A note beside the mouse
+  says how to unlock it, and the LOCK button lights up. Buttons that are off
+  and the menus of the blocks answer too. Before, only the status bar said it.
+- **The Structure tab is faster with a long setlist.** Only the cards that
+  change are drawn again.
 - **New universes are ArtNet,** also the first one: that is what the app sends.
   No address is made up. Until you enter one, the universe goes to the whole
   network and says UNSET; READY means ArtNet with an IP address. CHECK stands
@@ -585,6 +594,10 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 
 ### Fixed
 
+- **The separate 3D window says that layers are hidden,** in the words of the
+  3D preview, also when that changes while it is open.
+- **The Live tab shows the new place of a mark that was moved.** The POSITION
+  pool kept the old numbers until its next change.
 - **The waveform goes with the audio.** A song without audio, or whose file
   cannot be read, still showed the waveform of the song before.
 - **The UNIVERSE field begins at 1.** A visit to universe 0 moved universe 1 to
