@@ -60,6 +60,11 @@ def page(config, paper="A4", **options):
     return painter
 
 
+def captions_of(plot):
+    """[(plot_lamps.Caption, its box)] of the lamps."""
+    return [(placed.offer.caption, placed.box) for placed in plot.captions]
+
+
 def lamp_at(sheet, name):
     """The middle of a lamp on the page."""
     return next(symbol.turn.map(QPointF(0, 0)) for symbol in
@@ -233,7 +238,7 @@ class TestHeights:
         assert "U1.1" in texts
         plot = page(rig).plot
         lines = [[cell.text for cell in caption.lines[1]]
-                 for caption, _box in plot.captions]
+                 for caption, _box in captions_of(plot)]
         assert sorted(lines) == [["U1.1", "H 2.25 m"], ["U1.1", "H 4.5 m"],
                                  ["U1.1", "L1"], ["U1.1", "L1", "H 4.5 m"]]
         assert "L1 = Front (2.6 m, 2)" in texts
@@ -348,7 +353,7 @@ class TestHeights:
             plot._paint(painter, width, height, MM)
         finally:
             painter.end()
-        (_caption, box), = plot.captions
+        (_caption, box), = captions_of(plot)
         assert plot.shapes.under(box, ("metal",))
         # A column of pixels beside the letters: the trusses would cross it.
         x = int(box.left()) + 1

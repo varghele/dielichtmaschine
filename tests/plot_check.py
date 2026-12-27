@@ -1,0 +1,169 @@
+"""Finds what lies on each other on a printed plot.
+
+``Pencil`` is a painter that notes the ink of every text that is drawn, as an
+area on the page. ``overlaps(sheet)`` compares it with all other texts, the
+symbols, the outline of the stage, the marks, the lines from texts to lamps
+and the edge of the page. It does not ask ``Shapes`` of gui/plot_sheet.py,
+which is what the places of the texts were chosen by, and it has its own way
+to compare two areas.
+"""
+
+from itertools import combinations
+from typing import NamedTuple
+
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QPolygonF
+
+from gui.stage_plot import PAPER_PRESETS, StagePlotRenderer
+
+MM = 5          # pixels
+#: Two areas may touch: this much of a pixel does not count.
+HAIR = 0.3
+
+
+class Text(NamedTuple):
+    text: str
+    ink: list       # its corners on the page
+    room: QRectF    # the box it was drawn into, not turned
+
+
+class Pencil(QPainter):
+
+    def __init__(self, image):
+        super().__init__(image)
+        self.drawn = []
+
+    def drawText(self, rect, flags, text):
+        super().drawText(rect, flags, text)
+        rect = QRectF(rect)
+        fits = QFontMetricsF(self.font())
+        ink = fits.tightBoundingRect(text)
+        if ink.isEmpty():
+            return
+        left = rect.left()
+        if flags & int(Qt.AlignmentFlag.AlignHCenter):
+            left = rect.center().x() - fits.horizontalAdvance(text) / 2
+        base = rect.center().y() - fits.height() / 2 + fits.ascent()
+        self.drawn.append(Text(text, corners(self.transform().map(
+            QPolygonF(ink.translated(left, base)))), rect))
+
+
+def corners(shape) -> list:
+    """The corners of a convex shape."""
+    if isinstance(shape, QRectF):
+        shape = QPolygonF(shape)
+    points = [(point.x(), point.y()) for point in shape]
+    return points[:-1] if len(points) > 1 and points[0] == points[-1] \
+        else points
+
+
+def on_each_other(one: list, other: list) -> bool:
+    """Whether two convex areas overlap: there is no line between them."""
+    for area in (one, other):
+        for (x, y), (x2, y2) in zip(area, area[1:] + area[:1]):
+            length = ((x2 - x) ** 2 + (y2 - y) ** 2) ** 0.5
+            if length < 1e-9:
+                continue
+            across = (y - y2) / length, (x2 - x) / length
+            spans = [[a * across[0] + b * across[1] for a, b in points]
+                     for points in (one, other)]
+            if max(spans[0]) <= min(spans[1]) + HAIR \
+                    or max(spans[1]) <= min(spans[0]) + HAIR:
+                return False
+    return True
+
+
+def _line(line) -> list:
+    """A line as a very thin area."""
+    aside = line.normalVector().unitVector()
+    off = QPointF(aside.dx(), aside.dy())
+    return [(p.x(), p.y()) for p in (
+        line.p1() + off, line.p2() + off, line.p2() - off, line.p1() - off)]
+
+
+class Sheet(NamedTuple):
+    plot: StagePlotRenderer
+    texts: list
+    page: QRectF
+
+
+def draw(config, paper="A4", **options) -> Sheet:
+    wide, high = (mm * MM for mm in PAPER_PRESETS[paper][:2])
+    image = QImage(int(wide), int(high), QImage.Format.Format_ARGB32)
+    image.fill(QColor("white"))
+    painter = Pencil(image)
+    plot = StagePlotRenderer(config, "rig", **options)
+    try:
+        plot._paint(painter, wide, high, MM)
+    finally:
+        painter.end()       # an open one takes the process down
+    return Sheet(plot, painter.drawn, QRectF(0, 0, wide, high))
+
+
+def overlaps(sheet: Sheet) -> list:
+    """What is wrong on a page, in words. [] for a good one."""
+    plot, texts, page = sheet
+    wrong = []
+    paper = page.adjusted(7 * MM, 7 * MM, -7 * MM, -7 * MM)
+    for text in texts:
+        if not all(paper.contains(QPointF(*corner)) for corner in text.ink):
+            wrong.append(f"{text.text!r} runs off the page")
+    for one, other in combinations(texts, 2):
+        if on_each_other(one.ink, other.ink):
+            wrong.append(f"{one.text!r} lies on {other.text!r}")
+
+    things = []
+    for symbol in plot.symbols:
+        name = symbol.stack.top.fixture.name
+        things.append((f"the lamp {name!r}", corners(
+            symbol.outline.toFillPolygon())))
+        things += [(f"the light of {name!r}", _line(tick))
+                   for tick in symbol.ticks]
+        if symbol.count is not None:
+            things.append((f"the number of {name!r}", corners(symbol.count)))
+    config, at = plot.config, plot.sheet.at
+    wide, deep = config.stage_width / 2, config.stage_height / 2
+    ends = [at(-wide, -deep), at(wide, -deep), at(wide, deep),
+            at(-wide, deep)]
+    half = 0.2 * MM
+    for one, two in zip(ends, ends[1:] + ends[:1]):
+        things.append(("the edge of the stage", corners(QRectF(
+            one, two).normalized().adjusted(-half, -half, half, half))))
+    for name, spot in config.spots.items():
+        middle, size = at(spot.x, spot.y), 1.2 * MM
+        if plot.area.contains(middle):
+            things.append((f"the mark {name!r}", corners(QRectF(
+                middle.x() - size, middle.y() - size, 2 * size, 2 * size))))
+    lines = [(placed.label.owner.top.fixture.name, placed)
+             for placed in plot.captions if placed.line is not None]
+    # What stands in a symbol on purpose: how many lamps it is, and the
+    # question mark of a type nobody knows.
+    counts = [symbol.count for symbol in plot.symbols
+              if symbol.count is not None]
+    for text in texts:
+        if text.text == "?" or text.room in counts:
+            continue
+        for what, area in things:
+            if on_each_other(text.ink, area):
+                wrong.append(f"{text.text!r} lies on {what}")
+        for name, placed in lines:
+            if on_each_other(text.ink, _line(placed.line)):
+                wrong.append(f"the line of {name!r} crosses {text.text!r}")
+    for (name, placed), (other, second) in combinations(lines, 2):
+        if on_each_other(_line(placed.line), _line(second.line)):
+            wrong.append(f"the lines of {name!r} and {other!r} cross")
+    for name, placed in lines:
+        for symbol in plot.symbols:
+            if symbol.stack is not placed.label.owner and on_each_other(
+                    _line(placed.line),
+                    corners(symbol.outline.toFillPolygon())):
+                wrong.append(f"the line of {name!r} crosses "
+                             f"{symbol.stack.top.fixture.name!r}")
+    return wrong
+
+
+def unnamed_lamps(sheet: Sheet) -> int:
+    """How many lamps have no address on the page."""
+    there = {text.text for text in sheet.texts}
+    return sum(f"U{lamp.universe}.{lamp.address}" not in there
+               for lamp in sheet.plot.fixtures())

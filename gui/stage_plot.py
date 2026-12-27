@@ -17,9 +17,10 @@ edge: on the plot only (decided by the user on 2026-12-27, number 9 in
 docs/stage-setup-plan.md).
 
 First everything with a fixed place is drawn (the stage, elements, lamps),
-then the texts look for theirs. Each of them is in ``shapes`` with its outline
-(gui/plot_sheet.py). The lamps are in gui/plot_lamps.py, the legend in
-gui/plot_legend.py.
+then the texts look for theirs (gui/plot_texts.py). Each of them is in
+``shapes`` with its outline (gui/plot_sheet.py). The lamps are in
+gui/plot_lamps.py, the legend in gui/plot_legend.py. The title comes last: it
+says what found no place.
 """
 
 from __future__ import annotations
@@ -34,8 +35,8 @@ from PyQt6.QtCore import (
     Qt,
 )
 from PyQt6.QtGui import (
-    QBrush, QColor, QFontMetricsF, QImage, QPageLayout, QPageSize, QPainter,
-    QPainterPath, QPdfWriter, QPen, QPolygonF, QTransform,
+    QBrush, QColor, QImage, QPageLayout, QPageSize, QPainter,
+    QPdfWriter, QPen, QPolygonF, QTransform,
 )
 
 from config.models import atomic_write, primary_group
@@ -44,8 +45,9 @@ from utils.truss_shape import shape_of
 from gui import plot_lamps, truss_drawing
 from gui.plot_legend import Legend, Row, Section
 from gui.plot_sheet import (
-    Shapes, Sheet, around, bar_length, best_place, largest_scale, side_of,
+    SOFT, Shapes, Sheet, bar_length, largest_scale, side_of,
 )
+from gui.plot_texts import REACH_MM, TABLE_REACH_MM, Label, Places
 from gui.theme_tokens import STAGE_PLOT
 
 # Landscape paper presets: name -> (width_mm, height_mm, QPageSize id).
@@ -59,13 +61,19 @@ PAPER_PRESETS = {
 LINE_MM = 0.3
 SMALLEST_BAY_MM = 1.6
 
-#: The page around everything: its edge, and the title block.
-MARGIN_MM, TITLE_MM = 8.0, 13.0
-#: The room around the drawing for the numbers, the names of the sides and
-#: AUDIENCE: left, top, right, bottom.
-AROUND_MM = (14.0, 7.0, 8.0, 11.0)
+#: The edge of the page. What has to do with texts is in tm (``Sheet``): it
+#: grows with the paper.
+MARGIN_MM = 8.0
+#: The title block.
+TITLE_MM = 14.0
+#: The room below the drawing for AUDIENCE.
+BELOW_MM = 10.0
 #: The foot of the legend, where the scale bar always is.
-FOOT_MM, SCALE_BAR_MM = 15.0, 44.0
+FOOT_MM, SCALE_BAR_MM = 15.0, 42.0
+#: The sizes of the texts that do not stand at a lamp.
+EDGE_NUMBER, SIDE, THING = 2.4, 3.0, 2.3
+#: From the stage to the numbers of the depth, and to the names of the sides.
+NUMBER_GAP_MM, SIDE_GAP_MM = 1.6, 1.5
 
 
 def _metres(value: float) -> str:
@@ -92,7 +100,10 @@ class StagePlotRenderer:
         self.shapes: Optional[Shapes] = None    # and all that is on it
         self.area = QRectF()    # of the page, without title and legend
         self.symbols: list = []
-        self.captions: list = []    # [(plot_lamps.Caption, its box)]
+        self.captions: list = []    # [plot_texts.Placed] of the lamps
+        #: Lamps without a text, with less than all of it, and names of
+        #: elements and marks that are left out: there was no room.
+        self.unlabelled = self.incomplete = self.unnamed = 0
         if not title:
             loaded_from = getattr(config, '_loaded_from', None)
             title = (os.path.splitext(os.path.basename(loaded_from))[0]
@@ -268,23 +279,29 @@ class StagePlotRenderer:
                px_per_mm: float) -> None:
         mm = px_per_mm
         sheet = self.sheet = Sheet(page_w, page_h, mm)
+        tm = sheet.tm
         self.shapes = Shapes(12 * mm)
+        self.unlabelled = self.incomplete = self.unnamed = 0
         painter.fillRect(sheet.page, QColor(STAGE_PLOT["paper"]))
         whole = sheet.page.adjusted(
-            MARGIN_MM * mm, (MARGIN_MM + TITLE_MM) * mm,
+            MARGIN_MM * mm, MARGIN_MM * mm + TITLE_MM * tm,
             -MARGIN_MM * mm, -MARGIN_MM * mm)
 
         stacks = plot_lamps.stacks(self.config, self.fixtures())
         letters = plot_lamps.group_letters(self.config)
         # The drawing keeps at least half of the page.
-        most = max(1, int((0.5 * page_w / mm + 5) / 59))
         legend = Legend(sheet, self._sections(stacks, letters),
-                        whole.height() - FOOT_MM * mm, most)
+                        whole.height() - FOOT_MM * tm, 0.5 * page_w)
         column = QRectF(whole.right() - legend.width, whole.top(),
                         legend.width, whole.height())
         area = self.area = QRectF(whole.topLeft(), QPointF(
             column.left() - 4 * mm, whole.bottom()))
-        left, top, right, bottom = (side * mm for side in AROUND_MM)
+        # Around the drawing: the numbers and the names of the sides.
+        side = sheet.line_of(SIDE, bold=True)
+        left = NUMBER_GAP_MM * tm + sheet.width_of("-88", EDGE_NUMBER) \
+            + 0.4 * tm + SIDE_GAP_MM * tm + side
+        top = 3.3 * tm + sheet.line_of(EDGE_NUMBER, bold=True)
+        right, bottom = SIDE_GAP_MM * tm + side, BELOW_MM * tm
 
         def size_at(scale):
             sheet.set_scale(scale)
@@ -295,31 +312,41 @@ class StagePlotRenderer:
         sheet.set_scale(largest_scale(size_at, (room.width(), room.height())))
         sheet.middle = room.center() - self._drawn(stacks).center()
 
-        notes = [self.not_shown()]
         # A mark far out in the house must not shrink the whole rig.
         marks = {name: spot for name, spot in self.config.spots.items()
                  if area.contains(sheet.at(spot.x, spot.y))}
-        lost = [name for name in self.config.spots if name not in marks]
-        if lost:
-            notes.append(QCoreApplication.translate(
-                "StagePlot", "Marks off the page: {0}").format(
-                    ", ".join(lost)))
-        self._draw_title_block(painter, [n for n in notes if n])
         self._draw_stage(painter)
         self._draw_stage_elements(painter)
         self._draw_lamps(painter, stacks)
         self._draw_marks(painter, marks)
         # From here on only texts.
         self._draw_edges(painter, self._drawn(stacks))
-        for element in self.elements():
-            if is_truss(element.kind):
-                self._draw_truss_text(painter, element)
-            elif element.label:
-                self._draw_element_label(painter, element)
-        self._draw_captions(painter, stacks, letters)
-        self._draw_mark_names(painter, marks)
+        self._draw_texts(painter, letters)
         legend.draw(painter, column)
         self._draw_scale_bar(painter, column)
+        self._draw_title_block(painter, self._notes(
+            [name for name in self.config.spots if name not in marks]))
+
+    def _notes(self, lost: list) -> list:
+        """What the page does not have, for the title row."""
+        notes = [self.not_shown()]
+        if self.unlabelled:
+            notes.append(QCoreApplication.translate(
+                "StagePlot", "No room for a label: {0}").format(
+                    self._amount([None] * self.unlabelled, [])))
+        if self.incomplete:
+            notes.append(QCoreApplication.translate(
+                "StagePlot", "Label not complete: {0}").format(
+                    self._amount([None] * self.incomplete, [])))
+        if self.unnamed:
+            notes.append(QCoreApplication.translate(
+                "StagePlot", "Other names left out: {0}").format(
+                    self.unnamed))
+        if lost:
+            notes.append(QCoreApplication.translate(
+                "StagePlot", "Marks off the page: {0}").format(
+                    ", ".join(lost)))
+        return [note for note in notes if note]
 
     def _drawn(self, stacks) -> QRectF:
         """The box of the stage with all lamps and elements on the page, at
@@ -476,27 +503,35 @@ class StagePlotRenderer:
     # ── Texts ─────────────────────────────────────────────────────────
 
     def _write(self, painter, box: QRectF, text: str, size: float, ink: str,
-               bold: bool = False, turn: Optional[QTransform] = None,
-               owner=None) -> None:
+               bold: bool = False,
+               turn: Optional[QTransform] = None) -> None:
         """A text in the middle of its box, which ``turn`` brings to its
-        place."""
+        place, on white ground."""
         painter.save()
         if turn is not None:
             painter.setTransform(turn, True)
+        painter.fillRect(box, QColor(STAGE_PLOT["paper"]))
         painter.setFont(self.sheet.font(size, bold))
         painter.setPen(self._pen(ink, 0.2))
-        painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), text)
+        painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter
+                                  | Qt.TextFlag.TextDontClip), text)
         painter.restore()
-        self.shapes.add("text", box if turn is None
-                        else turn.map(QPolygonF(box)), owner)
 
     def _draw_edges(self, painter, drawn: QRectF) -> None:
         """The numbers along the back and the left side, metres from the
         centre line and from the front edge, the names of the sides, and
         AUDIENCE. They stand at the stage, or outside of what is there."""
-        sheet, mm = self.sheet, self.sheet.mm
-        stage, solid = self._stage_rect(), ("lamp", "tick", "metal", "element")
-        step = nice_label_step(sheet.metre, 8 * mm)
+        sheet, tm = self.sheet, self.sheet.tm
+        stage = self._stage_rect()
+        solid = ("lamp", "tick", "metal", "element", "mark")
+        high = sheet.line_of(EDGE_NUMBER, bold=True)
+        apart = max(8 * tm, sheet.width_of("-88", EDGE_NUMBER) + 2 * tm)
+        step = nice_label_step(sheet.metre, apart)
+
+        def write(box, text, size, ink, bold=False, turn=None):
+            self._write(painter, box, text, size, ink, bold, turn)
+            self.shapes.add("text", box if turn is None
+                            else turn.map(QPolygonF(box)))
 
         def free(box):
             return not self.shapes.under(box, solid)
@@ -505,59 +540,68 @@ class StagePlotRenderer:
             return range(math.ceil(start / step - 1e-6),
                          math.floor(end / step + 1e-6) + 1)
 
+        def tick(*ends):
+            line = QLineF(*ends)
+            painter.setPen(self._pen("meter_labels", 0.2))
+            painter.drawLine(line)
+            self.shapes.add("edge", plot_lamps.tick_box(line, 0.1 * sheet.mm))
+
         # Depth, 0 at the front edge.
         left = stage.left()
-        if not free(QRectF(left - 9 * mm, drawn.top(), 8.8 * mm,
+        if not free(QRectF(left - 9 * tm, drawn.top(), 8.8 * tm,
                            drawn.height())):
             left = drawn.left()
+        outside = left
         for n in steps((stage.bottom() - drawn.bottom()) / sheet.metre,
                        (stage.bottom() - drawn.top()) / sheet.metre):
             y = stage.bottom() - n * step * sheet.metre
             text = f"{n * step:g}"
-            wide = sheet.width_of(text, 2.2, bold=not n) + 0.4 * mm
-            painter.setPen(self._pen("meter_labels", 0.2))
-            painter.drawLine(QLineF(left - 1.2 * mm, y, left, y))
-            self._write(painter, QRectF(
-                left - 1.6 * mm - wide, y - 1.4 * mm, wide, 2.8 * mm), text,
-                2.2, "meter_labels", bold=not n)
+            wide = sheet.width_of(text, EDGE_NUMBER, bold=not n) + 0.4 * tm
+            tick(left - 1.2 * tm, y, left, y)
+            box = QRectF(left - NUMBER_GAP_MM * tm - wide, y - high / 2,
+                         wide, high)
+            outside = min(outside, box.left())
+            write( box, text, EDGE_NUMBER, "meter_labels",
+                        bold=not n)
         # Across, to both sides of the centre line.
-        top = stage.top()
-        if not free(QRectF(drawn.left(), top - 5 * mm, drawn.width(),
-                           4.8 * mm)):
+        top, line_top = stage.top(), 3 * sheet.mm
+        if not free(QRectF(drawn.left(), top - 5 * tm, drawn.width(),
+                           4.8 * tm)):
             top = drawn.top()
         middle = sheet.middle.x()
-        if top < stage.top() - 3 * mm:
+        if top < stage.top() - line_top:
             painter.setPen(self._pen("ink", 0.25, Qt.PenStyle.DashDotLine))
-            line = QLineF(middle, stage.top() - 3 * mm, middle, top)
+            line = QLineF(middle, stage.top() - line_top, middle, top)
             painter.drawLine(line)
-            self.shapes.add("centre", plot_lamps.tick_box(line, 0.12 * mm))
+            self.shapes.add("centre", plot_lamps.tick_box(
+                line, 0.12 * sheet.mm))
         for n in steps((drawn.left() - middle) / sheet.metre,
                        (drawn.right() - middle) / sheet.metre):
             x = middle + n * step * sheet.metre
             text = f"{abs(n) * step:g}" if n else \
                 QCoreApplication.translate("StagePlot", "CL")
-            wide = sheet.width_of(text, 2.2, bold=not n) + 0.4 * mm
-            above = 1.2 * mm if n else 3 * mm
+            wide = sheet.width_of(text, EDGE_NUMBER, bold=not n) + 0.4 * tm
+            above = 1.2 * tm if n else max(3 * tm, line_top + 0.2 * tm)
             if n:
-                painter.setPen(self._pen("meter_labels", 0.2))
-                painter.drawLine(QLineF(x, top - above, x, top))
-            self._write(painter, QRectF(
-                x - wide / 2, top - above - 3 * mm, wide, 2.8 * mm), text,
-                2.2, "meter_labels" if n else "ink", bold=not n)
+                tick(x, top - above, x, top)
+            write( QRectF(
+                x - wide / 2, top - above - high - 0.1 * tm, wide, high),
+                text, EDGE_NUMBER, "meter_labels" if n else "ink",
+                bold=not n)
 
         # The performer faces the audience: stage right is at the left.
-        right = stage.right()
-        if not free(QRectF(right + 0.2 * mm, drawn.top(), 6 * mm,
+        right, high = stage.right(), sheet.line_of(SIDE, bold=True)
+        if not free(QRectF(right + 0.2 * tm, drawn.top(), 6 * tm,
                            drawn.height())):
             right = drawn.right()
         for x, text in (
-                (left - 11 * mm, QCoreApplication.translate(
-                    "StagePlot", "STAGE RIGHT")),
-                (right + 4 * mm, QCoreApplication.translate(
-                    "StagePlot", "STAGE LEFT"))):
-            wide = sheet.width_of(text, 2.8, bold=True) + 1 * mm
-            self._write(painter, QRectF(-wide / 2, -2 * mm, wide, 4 * mm),
-                        text, 2.8, "audience", bold=True,
+                (outside - SIDE_GAP_MM * tm - high / 2,
+                 QCoreApplication.translate("StagePlot", "STAGE RIGHT")),
+                (right + SIDE_GAP_MM * tm + high / 2,
+                 QCoreApplication.translate("StagePlot", "STAGE LEFT"))):
+            wide = sheet.width_of(text, SIDE, bold=True) + 1 * tm
+            write( QRectF(-wide / 2, -high / 2, wide, high),
+                        text, SIDE, "audience", bold=True,
                         turn=QTransform().translate(
                             x, stage.center().y()).rotate(-90))
 
@@ -566,22 +610,22 @@ class StagePlotRenderer:
         # worst below everything. Lower down it leaves room for labels above
         # it.
         text = QCoreApplication.translate("StagePlot", "▼  AUDIENCE  ▼")
-        wide = sheet.width_of(text, 2.8, bold=True) + 2 * mm
-        band = self._audience_marker_rect(stage, mm)
+        wide = sheet.width_of(text, SIDE, bold=True) + 2 * tm
+        band = self._audience_marker_rect(stage, tm)
         room = max(0.0, (band.width() - wide) / 2)
         places = [QRectF(band.center().x() + share * room - wide / 2,
                          band.top(), wide, band.height())
                   for share in (0, -0.2, 0.2, -0.4, 0.4, -0.6, 0.6, -0.8, 0.8,
                                 -1, 1)]
-        lowest = max(0.0, drawn.bottom() + 5.5 * mm - band.top())
+        lowest = max(0.0, drawn.bottom() + 5.5 * tm - band.top())
         marker = next((p for p in places if free(p)), None)
         if marker is None:
-            lower = (places[0].translated(0, down * mm)
-                     for down in range(1, int(lowest / mm) + 1))
+            lower = (places[0].translated(0, down * tm)
+                     for down in range(1, int(lowest / tm) + 1))
             marker = next((p for p in lower
-                           if free(p.adjusted(0, -7 * mm, 0, 0))),
+                           if free(p.adjusted(0, -7 * tm, 0, 0))),
                           places[0].translated(0, lowest))
-        self._write(painter, marker, text, 2.8, "audience", bold=True)
+        write( marker, text, SIDE, "audience", bold=True)
 
     @staticmethod
     def _audience_marker_rect(stage_rect: QRectF, mm: float) -> QRectF:
@@ -591,16 +635,6 @@ class StagePlotRenderer:
         are at the top edge, so the bottom band is its own."""
         return QRectF(stage_rect.left(), stage_rect.bottom() + 4.5 * mm,
                       stage_rect.width(), 4 * mm)
-
-    def _draw_element_label(self, painter, element) -> None:
-        """Below a riser, an amp ..."""
-        mm = self.sheet.mm
-        at = self.sheet.at(element.x, element.y)
-        wide = self.sheet.width_of(element.label, 2.2) + 0.6 * mm
-        self._write(painter, QRectF(
-            at.x() - wide / 2,
-            at.y() + element.depth * self.sheet.metre / 2 + 0.5 * mm,
-            wide, 3 * mm), element.label, 2.2, "gray", owner=element)
 
     def distances(self, truss) -> str:
         """"D 5.5 m · SR 2 m": how far a truss is from the front edge and
@@ -623,66 +657,171 @@ class StagePlotRenderer:
                               "StagePlot", "SL {0}")).format(_metres(abs(x))))
         return " · ".join(words)
 
-    def _draw_truss_text(self, painter, truss) -> None:
-        """Label, height and distances of a truss, along it, in the first gap
-        between its lamps: above it first, their own labels go below. In two
-        lines where one would be longer than the truss. On a corner along the
-        outside of an arm, on its open side it would stand nearer to the next
-        truss. Of a tower the height is the top, lamps hang at any height
-        below."""
-        sheet, mm = self.sheet, self.sheet.mm
+    def _draw_texts(self, painter, letters: dict) -> None:
+        """All texts that look for a place. Those of the trusses first: they
+        stand in the gaps between the lamps. When a lamp cannot say all of it
+        then, a long one may be in the way: the trusses come last if that is
+        better."""
+        fixed = len(self.shapes.all)
+
+        def attempt(steps):
+            self.unnamed = 0
+            drawings = [draw for step in steps for draw in step()]
+            return ((self.unlabelled, self.unnamed, self.incomplete),
+                    drawings, self.captions, self.shapes.all[fixed:])
+
+        trusses = self._place_truss_texts
+
+        def lamps():
+            return self._place_captions(letters)
+
+        best = attempt((trusses, lamps))
+        if (self.unlabelled or self.incomplete) and any(
+                is_truss(element.kind) for element in self.elements()):
+            for shape in best[3]:
+                self.shapes.remove(shape)
+            other = attempt((lamps, trusses))
+            if other[0] < best[0]:
+                best = other
+            else:
+                for shape in other[3]:
+                    self.shapes.remove(shape)
+                for shape in best[3]:
+                    self.shapes.put(shape)
+        (self.unlabelled, self.unnamed, self.incomplete), drawings, \
+            self.captions, _shapes = best
+        drawings += self._place_names()
+        for draw in drawings:
+            draw(painter)
+
+    def _place_truss_texts(self) -> list:
+        """Label, height and distances of the trusses. Of a tower the height
+        is the top, lamps hang at any height below. Returns what draws them:
+        functions that want a painter."""
+        drawings = []
+        places = Places(self.shapes, self.area, self.sheet.tm)
+        for truss in self.elements():
+            if not is_truss(truss.kind):
+                continue
+            text = (QCoreApplication.translate("StagePlot", "Top {0}")
+                    if is_tower(truss.kind) else QCoreApplication.translate(
+                        "StagePlot", "H {0}")).format(
+                            _metres(truss.z_height))
+            if truss.label:
+                text = f"{truss.label} · {text}"
+            texts = [text, self.distances(truss)]
+            along = self._place_along(truss, texts)
+            if along is not None:
+                drawings.append(along)
+                continue
+            # Nowhere along it: aside, with a line to its metal.
+            caption = plot_lamps.Caption(self.sheet, [
+                [plot_lamps.Cell("name", line, THING,
+                                 color=STAGE_PLOT["subtitle"])]
+                for line in texts])
+            metal = self._placed(truss).map(
+                truss_drawing.outline(truss, self.sheet.metre))
+            tiny = 0.01 * self.sheet.mm
+            best = None
+            for n in range(24):
+                at = metal.pointAtPercent(n / 24)
+                box = QRectF(at.x(), at.y(), 0, 0).adjusted(
+                    -tiny, -tiny, tiny, tiny)
+                if self.shapes.under(box, ("lamp", "text")):
+                    continue
+                label = Label(truss, box, [plot_lamps.Offer(caption, 0.0)],
+                              REACH_MM)
+                found = places.find(label)
+                if found and (best is None or found.cost < best.cost):
+                    best = found
+            if best is None:
+                self.unnamed += 1
+            else:
+                places.keep(best)
+                drawings.append(self._drawing(best))
+        return drawings
+
+    def _place_along(self, truss, texts: list):
+        """The text of a truss along it, in the first gap between its lamps:
+        above it first, their own labels go below. In two lines where one
+        would be longer than the truss, or is in the way. On a corner along
+        the outside of an arm, on its open side it would stand nearer to the
+        next truss. Not on another truss either: it would read as the height
+        of that. None when there is no free place."""
+        sheet, tm = self.sheet, self.sheet.tm
         w, d = truss.width * sheet.metre, truss.depth * sheet.metre
-        text = (QCoreApplication.translate("StagePlot", "Top {0}")
-                if is_tower(truss.kind) else QCoreApplication.translate(
-                    "StagePlot", "H {0}")).format(_metres(truss.z_height))
-        if truss.label:
-            text = f"{truss.label} · {text}"
-        lines = [f"{text} · {self.distances(truss)}"]
-        if truss.kind != "truss-straight" \
-                or sheet.width_of(lines[0], 2.2) + mm > w:
-            lines = [text, self.distances(truss)]
-        text_w = max(sheet.width_of(line, 2.2) for line in lines) + 1 * mm
-        text_h = 3 * mm * len(lines)
+        high = sheet.line_of(THING)
+        middle = sheet.at(truss.x, truss.y)
 
         def upright(angle):
             """The same line, read from the left (or from below)."""
             return (angle + 90.0) % 180.0 - 90.0
-        above = text_h / 2 + 0.3 * mm
-        middle = sheet.at(truss.x, truss.y)
-
-        def place(angle, share, length, aside):
-            """``aside`` of a line through the middle of the truss."""
-            turn = QTransform().translate(
-                middle.x(), middle.y()).rotate(angle)
-            turn.translate(share * max(0.0, (length - text_w) / 2), aside)
-            return turn.rotate(upright(angle) - angle)
-
-        box = QRectF(-text_w / 2, -text_h / 2, text_w, text_h)
         turned = upright(truss.rotation)
-        sides = [(turned, w, -d / 2 - above), (turned, w, d / 2 + above)]
-        if truss.kind == "truss-corner":
-            # The arm that is easier to read first, then above first.
-            arms = [(truss.rotation, w, -d / 2 - above),
-                    (truss.rotation + 90.0, d, w / 2 + above)]
-            sides = sorted(arms, key=lambda arm: round(
-                abs(upright(arm[0])), 3)) + sides
-        elif truss.kind == "truss-tower":
-            # Small: beside it is as good, lamps have their table below.
-            aside = w / 2 + text_w / 2 + 0.6 * mm
-            sides += [(turned, w + 2 * aside + text_w, 0)]
-        turns = [place(angle, share, length, aside)
-                 for angle, length, aside in sides
-                 for share in (0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, 1)
-                 if aside or abs(share) == 1]
-        # Not on another truss either: it would read as the height of that.
-        places = [turn.map(QPolygonF(box)) for turn in turns]
-        best, _cost = best_place(self.shapes, places, self.area, but=truss)
-        turn = turns[next(n for n, p in enumerate(places) if p is best)]
-        high = text_h / len(lines)
-        for n, line in enumerate(lines):
-            self._write(painter, QRectF(
-                box.left(), box.top() + n * high, text_w, high), line, 2.2,
-                "subtitle", turn=turn, owner=truss)
+
+        versions = [texts]
+        if truss.kind == "truss-straight":
+            one = [" · ".join(texts)]
+            if sheet.width_of(one[0], THING) + tm <= w:
+                versions.insert(0, one)
+        best = None
+        for lines in versions:
+            text_w = max(sheet.width_of(line, THING)
+                         for line in lines) + 1 * tm
+            text_h = high * len(lines)
+            above = text_h / 2 + 0.4 * tm
+
+            def place(angle, share, length, aside):
+                """``aside`` of a line through the middle of the truss."""
+                turn = QTransform().translate(
+                    middle.x(), middle.y()).rotate(angle)
+                turn.translate(share * max(0.0, (length - text_w) / 2),
+                               aside)
+                return turn.rotate(upright(angle) - angle)
+
+            sides = [(turned, w, -d / 2 - above), (turned, w, d / 2 + above)]
+            if truss.kind == "truss-corner":
+                # The arm that is easier to read first, then above first.
+                arms = [(truss.rotation, w, -d / 2 - above),
+                        (truss.rotation + 90.0, d, w / 2 + above)]
+                sides = sorted(arms, key=lambda arm: round(
+                    abs(upright(arm[0])), 3)) + sides
+            elif truss.kind == "truss-tower":
+                # Small: beside it is as good.
+                aside = w / 2 + text_w / 2 + 0.6 * tm
+                sides += [(turned, w + 2 * aside + text_w, 0)]
+            box = QRectF(-text_w / 2, -text_h / 2, text_w, text_h)
+            for angle, length, aside in sides:
+                for share in (0, -0.12, 0.12, -0.25, 0.25, -0.37, 0.37, -0.5,
+                              0.5, -0.62, 0.62, -0.75, 0.75, -0.87, 0.87, -1,
+                              1):
+                    if not aside and abs(share) != 1:
+                        continue
+                    turn = place(angle, share, length, aside)
+                    outline = turn.map(QPolygonF(box))
+                    if not self.area.contains(outline.boundingRect()):
+                        continue
+                    cost = self.shapes.cost(outline, but=truss)
+                    # On other metal only when there is nothing else at all.
+                    if cost < SOFT["metal"] and (
+                            best is None or cost < best[0]):
+                        best = cost, turn, box, lines
+                    if not cost:
+                        break
+                if best and not best[0]:
+                    break
+            if best:
+                break
+        if best is None:
+            return None
+        _cost, turn, box, lines = best
+        self.shapes.add("text", turn.map(QPolygonF(box)), truss)
+
+        def draw(painter):
+            for n, line in enumerate(lines):
+                self._write(painter, QRectF(
+                    box.left(), box.top() + n * high, box.width(), high),
+                    line, THING, "subtitle", turn=turn)
+        return draw
 
     def _layer_index(self) -> dict:
         """Layer name -> short marker ('L1', 'L2', ...), the lowest first.
@@ -692,88 +831,96 @@ class StagePlotRenderer:
             for i, layer in enumerate(self.config.layers_by_height())
         }
 
-    def _draw_captions(self, painter, stacks, letters: dict) -> None:
+    def _place_captions(self, letters: dict) -> list:
         """What stands at the lamps. The tables of the stacks first: they
-        need the most room."""
+        need the most room. Then row by row, as one reads."""
         sheet, mm = self.sheet, self.sheet.mm
         layers = self._layer_index()
         metal = [(shape.path, shape_of(shape.owner).profile * sheet.metre / 2)
                  for shape in self.shapes.of("metal")]
-        self.captions = []
-        for symbol in sorted(self.symbols, key=lambda symbol:
-                             len(symbol.stack.lamps) == 1):
-            caption = plot_lamps.caption_of(
-                sheet, self.config, symbol.stack, letters, layers,
-                self.height_text)
+        labels = []
+        for symbol in self.symbols:
+            count = len(symbol.stack.lamps)
             at = symbol.turn.map(QPointF(0, 0))
-            box = symbol.box()
-            # As wide on both sides, so that the text stays centred.
-            half = max(at.x() - box.left(), box.right() - at.x())
-            anchor = QRectF(at.x() - half, box.top(), 2 * half, box.height())
-            places = around(anchor, caption.width, caption.height, 0.5 * mm)
+            # Beside the truss it hangs on.
             across = max((half for path, half in metal
                           if path.contains(at)), default=0)
-            if across:      # beside the truss it hangs on
-                places += around(anchor.united(QRectF(
+            labels.append(Label(
+                symbol.stack, symbol.box(), plot_lamps.offers_of(
+                    sheet, self.config, symbol.stack, letters, layers,
+                    self.height_text),
+                REACH_MM if count == 1 else TABLE_REACH_MM,
+                wide=symbol.box().united(QRectF(
                     at.x() - across, at.y() - across, 2 * across,
-                    2 * across)), caption.width, caption.height, 0.5 * mm)
-            near = len(places)
-            for gap in (4 * mm, 7.5 * mm):
-                places += around(anchor, caption.width, caption.height, gap)
-            place, cost = best_place(self.shapes, places, self.area)
-            if any(place is far for far in places[near:]):
-                self._draw_leader(painter, symbol, place)
-            # Else what is below goes through the letters. But never hide a
-            # part of another text.
-            if cost and not self.shapes.under(place, ("text",)):
-                painter.fillRect(place, QColor(STAGE_PLOT["paper"]))
-            caption.draw(painter, place)
-            self.shapes.add("text", place, symbol.stack)
-            self.captions.append((caption, place))
+                    2 * across)) if across else None,
+                at=at, weight=count, body=symbol.outline.toFillPolygon()))
+        labels.sort(key=lambda label: (
+            label.weight == 1, round(label.at.y() / mm),
+            round(label.at.x() / mm)))
+        self.captions = Places(self.shapes, self.area, sheet.tm).place(labels)
+        self.incomplete = sum(placed.label.weight for placed in self.captions
+                              if not placed.offer.complete)
+        self.unlabelled = sum(label.weight for label in labels) - sum(
+            placed.label.weight for placed in self.captions)
+        return [self._drawing(placed) for placed in self.captions]
 
-    def _draw_leader(self, painter, symbol, place: QRectF) -> None:
-        """A thin line from a text to its lamp, when it is further away."""
-        at = symbol.turn.map(QPointF(0, 0))
-        end = QPointF(min(max(at.x(), place.left()), place.right()),
-                      min(max(at.y(), place.top()), place.bottom()))
-        box, line = symbol.outline.boundingRect(), QLineF(at, end)
-        share = min(half / abs(way) for half, way in (
-            (box.width() / 2, line.dx()), (box.height() / 2, line.dy()))
-            if abs(way) > 1e-6)
-        line.setP1(line.pointAt(min(1.0, share)))
-        painter.setPen(self._pen("subtitle", 0.15))
-        painter.drawLine(line)
-        self.shapes.add("leader", plot_lamps.tick_box(line), symbol.stack)
+    def _drawing(self, placed):
+        def draw(painter):
+            placed.offer.caption.draw(painter, placed.box)
+            if placed.line is not None:
+                painter.setPen(self._pen("subtitle", 0.15))
+                painter.drawLine(placed.line)
+        return draw
 
-    def _draw_mark_names(self, painter, spots: dict) -> None:
+    def _place_names(self) -> list:
+        """The names of risers, amps ... in them or beside, and of the marks
+        for aiming."""
         from gui.theme_tokens import THEMES
-        sheet, mm = self.sheet, self.sheet.mm
+        sheet, labels = self.sheet, []
+
+        def add(owner, name, anchor, color, inside, **more):
+            offers = [plot_lamps.Offer(plot_lamps.Caption(sheet, [[
+                plot_lamps.Cell("name", sheet.shortened(
+                    name, THING, False, wide * sheet.tm), THING,
+                    color=color)]]), cost)
+                for wide, cost in ((plot_lamps.LONG_MM, 0.0),
+                                   (plot_lamps.SHORT_MM, 5.0))]
+            labels.append(Label(owner, anchor, offers, REACH_MM,
+                                inside=inside, **more))
+
+        for element in self.elements():
+            if element.label and not is_truss(element.kind):
+                shape = self._element_shape(element)
+                add(element, element.label, shape.boundingRect(),
+                    STAGE_PLOT["subtitle"], True, body=shape)
         for shape in self.shapes.of("mark"):
-            if not isinstance(shape.owner, str):
-                continue        # the middle of a circle
-            wide = sheet.width_of(shape.owner, 2.0) + 0.6 * mm
-            place, _cost = best_place(self.shapes, around(
-                shape.box, wide, 3 * mm, 0.6 * mm), self.area)
-            painter.setFont(sheet.font(2.0))
-            painter.setPen(QPen(QColor(THEMES["dark"]["accent"]), 0.3 * mm))
-            painter.drawText(place, int(Qt.AlignmentFlag.AlignCenter),
-                             shape.owner)
-            self.shapes.add("text", place, shape.owner)
+            if isinstance(shape.owner, str):    # not the middle of a circle
+                add(shape.owner, shape.owner, shape.box,
+                    THEMES["dark"]["accent"], False, passes=[
+                        lamp.owner for lamp in self.shapes.under(
+                            shape.box, ("lamp",))])
+        found = Places(self.shapes, self.area, sheet.tm).place(labels)
+        self.unnamed += len(labels) - len(found)
+        return [self._drawing(placed) for placed in found]
 
     # ── Around the drawing ────────────────────────────────────────────
 
     def _draw_title_block(self, painter, notes: List[str]) -> None:
-        sheet, mm = self.sheet, self.sheet.mm
-        margin, right = MARGIN_MM * mm, sheet.page.width() - MARGIN_MM * mm
+        sheet, tm = self.sheet, self.sheet.tm
+        margin = MARGIN_MM * sheet.mm
+        right = sheet.page.width() - margin
         middle = int(Qt.AlignmentFlag.AlignLeft
-                     | Qt.AlignmentFlag.AlignVCenter)
+                     | Qt.AlignmentFlag.AlignVCenter
+                     | Qt.TextFlag.TextDontClip)
         painter.setPen(self._pen("ink", 0.3))
         painter.setFont(sheet.font(4.5, bold=True))
         painter.drawText(
-            QRectF(margin, margin, right - margin, 6 * mm), middle,
-            QCoreApplication.translate(
-                "StagePlot", "{0} · Stage Plot").format(self.title))
-        painter.setFont(sheet.font(2.6))
+            QRectF(margin, margin, right - margin, 6 * tm), middle,
+            sheet.metrics(4.5, True).elidedText(
+                QCoreApplication.translate(
+                    "StagePlot", "{0} · Stage Plot").format(self.title),
+                Qt.TextElideMode.ElideMiddle, right - margin))
+        painter.setFont(sheet.font(2.8))
         painter.setPen(self._pen("subtitle", 0.2))
         shown, total = len(self.fixtures()), len(self.config.fixtures)
         count = QCoreApplication.translate(
@@ -788,23 +935,24 @@ class StagePlotRenderer:
             QCoreApplication.translate(
                 "StagePlot", "Scale 1:{0}").format(sheet.scale),
             count, datetime.date.today().isoformat()])
-        row = QRectF(margin, margin + 6 * mm, right - margin, 5 * mm)
+        row = QRectF(margin, margin + 6.8 * tm,
+                     sheet.width_of(subtitle, 2.8), 5 * tm)
         painter.drawText(row, middle, subtitle)
         if notes:
             # What is missing, in the same row and set off from it.
-            row.setLeft(margin + 6 * mm + sheet.width_of(subtitle, 2.6))
-            font = sheet.font(2.6, bold=True)
-            fits = QFontMetricsF(font)
+            row = QRectF(row.right() + 6 * tm, row.top(),
+                         right - row.right() - 6 * tm, row.height())
+            fits = sheet.metrics(2.8, bold=True)
             text = "    ".join(notes)
             if fits.horizontalAdvance(text) > row.width():
                 text = "    ".join([self.not_shown(short=True)] + [
                     n for n in notes if n != self.not_shown()])
-            painter.setFont(font)
+            painter.setFont(sheet.font(2.8, bold=True))
             painter.setPen(self._pen("ink", 0.2))
             painter.drawText(row, middle, fits.elidedText(
                 text.strip(), Qt.TextElideMode.ElideRight, row.width()))
         painter.setPen(self._pen("gray", 0.2))
-        line = margin + (TITLE_MM - 1.5) * mm
+        line = margin + (TITLE_MM - 1.5) * tm
         painter.drawLine(QLineF(margin, line, right, line))
 
     def _sections(self, stacks, letters: dict) -> list:
@@ -820,11 +968,11 @@ class StagePlotRenderer:
             role = f", {group.lighting_role}" if group.lighting_role else ""
 
             def sign(painter, box, letter=letter, color=group.color):
-                high = 3.2 * self.sheet.mm
+                high = self.sheet.line_of(2.5, True)
                 plot_lamps.draw_letter(painter, self.sheet, QRectF(
                     box.left(), box.center().y() - high / 2,
-                    max(high, self.sheet.width_of(letter, 2.3, True)
-                        + 1 * self.sheet.mm), high), letter, color, 2.3)
+                    max(high, self.sheet.width_of(letter, 2.5, True)
+                        + 1 * self.sheet.tm), high), letter, color, 2.5)
             groups.append(Row(name, f" ({count}{role})", sign))
 
         layers, marker = [], self._layer_index()
@@ -850,31 +998,28 @@ class StagePlotRenderer:
 
         def lamp(stands=False, tick=False):
             def draw(painter, box):
-                mm = self.sheet.mm
-                body = QRectF(box.left() + 0.8 * mm,
-                              box.center().y() - 1.1 * mm, 2.2 * mm, 2.2 * mm)
+                tm = self.sheet.tm
+                body = QRectF(box.left() + 0.8 * tm,
+                              box.center().y() - 1.1 * tm, 2.2 * tm, 2.2 * tm)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.setPen(self._pen("ink", 0.25))
                 painter.drawRect(body)
                 if stands:
-                    out = 0.7 * mm
+                    out = 0.7 * tm
                     painter.drawRect(body.adjusted(-out, -out, out, out))
                 if tick:
                     painter.setPen(self._pen("ink", 0.35))
                     painter.drawLine(QLineF(
                         body.right(), body.center().y(),
-                        body.right() + 2.2 * mm, body.center().y()))
+                        body.right() + 2.2 * tm, body.center().y()))
             return draw
 
         def number(painter, box):
-            mm = self.sheet.mm
-            box = QRectF(box.left() + 0.6 * mm, box.center().y() - 1.25 * mm,
-                         2.5 * mm, 2.5 * mm)
-            painter.fillRect(box, QColor(STAGE_PLOT["ink"]))
-            painter.setPen(QColor(STAGE_PLOT["paper"]))
-            painter.setFont(self.sheet.font(2.0, bold=True))
-            painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), str(
-                min(len(s.lamps) for s in stacks if len(s.lamps) > 1)))
+            text = str(min(len(s.lamps) for s in stacks if len(s.lamps) > 1))
+            wide, high = plot_lamps.badge_size(self.sheet, text)
+            plot_lamps.draw_badge(painter, self.sheet, QRectF(
+                box.left() + 0.6 * self.sheet.tm, box.center().y() - high / 2,
+                wide, high), text)
 
         rows = []
         if any(not lamp.stands and lamp.light is None for lamp in lamps):
@@ -890,7 +1035,7 @@ class StagePlotRenderer:
                 sign=lamp(tick=True)))
         if any(len(stack.lamps) > 1 for stack in stacks):
             rows.append(Row(QCoreApplication.translate(
-                "StagePlot", "Lamps in one place, listed from the top"),
+                "StagePlot", "Lamps in one place, top first"),
                 sign=number))
         rows.append(Row(QCoreApplication.translate(
             "StagePlot", "CL = centre line")))
@@ -915,31 +1060,31 @@ class StagePlotRenderer:
     def _draw_scale_bar(self, painter, column: QRectF) -> None:
         """At the foot of the legend, whatever stands above it. Half of it is
         filled, so that two lengths can be compared."""
-        sheet, mm = self.sheet, self.sheet.mm
-        foot = QRectF(column.left(), column.bottom() - FOOT_MM * mm,
-                      column.width(), FOOT_MM * mm)
-        length = bar_length(sheet.metre, SCALE_BAR_MM * mm)
+        sheet, tm = self.sheet, self.sheet.tm
+        foot = QRectF(column.left(), column.bottom() - FOOT_MM * tm,
+                      column.width(), FOOT_MM * tm)
+        length = bar_length(sheet.metre, SCALE_BAR_MM * tm)
         painter.setPen(self._pen("ink", 0.2))
         painter.setFont(sheet.font(2.8, bold=True))
         painter.drawText(
-            QRectF(foot.left(), foot.top() + 2 * mm, foot.width(), 4.6 * mm),
+            QRectF(foot.left(), foot.top() + 2 * tm, foot.width(), 4.6 * tm),
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
             QCoreApplication.translate(
                 "StagePlot", "Scale 1:{0}").format(sheet.scale))
         # From its first to its last edge it is exactly as long as it says.
-        bar = QRectF(foot.left(), foot.top() + 7.5 * mm,
-                     length * sheet.metre, 1.4 * mm)
+        bar = QRectF(foot.left(), foot.top() + 7.5 * tm,
+                     length * sheet.metre, 1.4 * tm)
         painter.fillRect(bar, QColor(STAGE_PLOT["ink"]))
-        line = 0.25 * mm
+        line = 0.25 * sheet.mm
         painter.fillRect(QRectF(
             bar.center().x(), bar.top() + line, bar.width() / 2 - line,
             bar.height() - 2 * line), QColor(STAGE_PLOT["paper"]))
-        painter.setFont(sheet.font(2.3))
+        painter.setFont(sheet.font(2.5))
         for share, text in ((0, "0"), (0.5, ""), (1, _metres(length))):
             if text:
-                wide = sheet.width_of(text, 2.3) + 0.4 * mm
+                wide = sheet.width_of(text, 2.5) + 0.4 * tm
                 x = bar.left() + share * bar.width() - (
                     0 if not share else wide / 2)
-                painter.drawText(QRectF(x, bar.bottom() + 0.6 * mm, wide,
-                                        3.4 * mm),
+                painter.drawText(QRectF(x, bar.bottom() + 0.6 * tm, wide,
+                                        3.4 * tm),
                                  int(Qt.AlignmentFlag.AlignCenter), text)

@@ -1,7 +1,7 @@
 """Stage plot export (gui/stage_plot.py).
 
-Covers the pure layout helpers (free places for texts, meter-label
-stepping) and end-to-end headless rendering: PNG output has real ink on
+Covers the meter-label stepping (the places of the texts:
+test_plot_texts.py) and end-to-end headless rendering: PNG output has real ink on
 it, PDF output is a valid PDF, both work from a rig with groups, layers,
 a bar fixture, and spots — and from an empty config without crashing.
 Pixel-exact appearance is checked by eye via the demo-rig smoke render,
@@ -16,60 +16,14 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QPolygonF
+from PyQt6.QtCore import QRectF
 
 from config.models import (
     Configuration, Fixture, FixtureGroup, FixtureMode, Spot, StageLayer, Universe,
 )
-from gui.plot_sheet import Shapes, around, best_place
 from gui.stage_plot import PAPER_PRESETS, StagePlotRenderer, nice_label_step
 
 from tests.unit.test_plot_truth import lamp_at, page as plot_page
-
-
-class TestBestPlace:
-    """A text looks for the first free place around its lamp."""
-
-    ANCHOR = QRectF(100, 100, 20, 20)
-    PAGE = QRectF(0, 0, 400, 400)
-
-    def place(self, *taken, kind="text", page=PAGE):
-        shapes = Shapes(50)
-        for box in taken:
-            shapes.add(kind, box)
-        return best_place(shapes, around(self.ANCHOR, 30, 10, 2), page)
-
-    def test_below_when_free(self):
-        rect, cost = self.place()
-        assert not cost and rect.top() > self.ANCHOR.bottom()
-        assert rect.center().x() == pytest.approx(self.ANCHOR.center().x())
-
-    def test_above_when_below_is_taken(self):
-        rect, cost = self.place(QRectF(80, 122, 60, 20))
-        assert not cost and rect.bottom() < self.ANCHOR.top()
-
-    def test_on_what_matters_least(self):
-        """A text over a truss rather than over another text."""
-        shapes = Shapes(50)
-        shapes.add("text", self.PAGE)
-        shapes.add("metal", QRectF(0, 0, 400, 90))
-        rect, cost = best_place(
-            shapes, around(self.ANCHOR, 30, 10, 2), self.PAGE)
-        assert cost and rect.top() > self.ANCHOR.bottom()
-
-    def test_not_off_the_page(self):
-        rect, cost = self.place(page=QRectF(0, 0, 400, 125))
-        assert not cost and rect.bottom() < self.ANCHOR.top()
-
-    def test_what_is_turned_is_no_box(self):
-        """The corner of the box around a turned truss is free."""
-        shapes = Shapes(50)
-        shapes.add("metal", QPolygonF([QPointF(0, 0), QPointF(10, 0),
-                                       QPointF(200, 190), QPointF(190, 190)]))
-        assert not shapes.under(QRectF(150, 10, 20, 20))
-        assert shapes.under(QRectF(90, 90, 20, 20))
-        assert not shapes.under(QRectF(90, 90, 20, 20), kinds=("text",))
 
 
 class TestNiceLabelStep:

@@ -7,9 +7,10 @@ draws something on the plot adds it there, texts too.
 """
 
 from itertools import count
+from math import inf, sqrt
 from typing import NamedTuple
 
-from PyQt6.QtCore import QPointF, QRectF
+from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QFont, QFontMetricsF, QPainterPath, QPolygonF
 
 #: The scales a ruler has, 1 to this many. Beyond the last ones they go on
@@ -50,11 +51,16 @@ def bar_length(metre: float, room: float) -> float:
 
 class Sheet:
     """A page. All its lengths are in the units of the painter, ``mm`` of
-    them to the millimetre."""
+    them to the millimetre. Texts and what belongs to them (rows, gaps, the
+    boxes of the letters) are in ``tm``, a millimetre that grows with the
+    paper: as large as it says at A4, a fifth more at A3, two fifths at A2.
+    A larger sheet is read from further away, but it is to hold more, too."""
 
     def __init__(self, width: float, height: float, mm: float):
         self.page = QRectF(0, 0, width, height)
         self.mm = mm
+        self.tm = mm * max(1.0, sqrt(width / mm / 297.0))
+        self._metrics, self._widths = {}, {}
         self.scale, self.metre = 0, 0.0
         self.middle = QPointF()     # of the stage
 
@@ -67,16 +73,50 @@ class Sheet:
         return QPointF(self.middle.x() + x * self.metre,
                        self.middle.y() - y * self.metre)
 
-    def font(self, size_mm: float, bold: bool = False) -> QFont:
+    def font(self, size: float, bold: bool = False) -> QFont:
+        """The font of ``size`` tm: the one place that makes them."""
         # Brand family (registered by gui.fonts at app start / the visual
         # test conftest); Qt falls back to a system sans if unregistered.
         font = QFont("Barlow")
-        font.setPixelSize(max(4, int(size_mm * self.mm)))
+        font.setPixelSize(max(4, int(size * self.tm)))
         font.setBold(bold)
         return font
 
-    def width_of(self, text: str, size_mm: float, bold: bool = False) -> float:
-        return QFontMetricsF(self.font(size_mm, bold)).horizontalAdvance(text)
+    def metrics(self, size: float, bold: bool = False) -> QFontMetricsF:
+        found = self._metrics.get((size, bold))
+        if found is None:
+            found = self._metrics[size, bold] = QFontMetricsF(
+                self.font(size, bold))
+        return found
+
+    def width_of(self, text: str, size: float, bold: bool = False) -> float:
+        key = text, size, bold
+        found = self._widths.get(key)
+        if found is None:
+            found = self._widths[key] = self.metrics(
+                size, bold).horizontalAdvance(text)
+        return found
+
+    def line_of(self, size: float, bold: bool = False) -> float:
+        """The height of a line, measured: fonts of one size differ in it."""
+        return self.metrics(size, bold).height() + 0.1 * self.tm
+
+    def shortened(self, text: str, size: float, bold: bool,
+                  width: float) -> str:
+        """A text that fits into ``width`` and keeps its end, where the
+        number of a lamp stands: "Front Par LED 18x12W 4" is
+        "Front P… 4"."""
+        if self.width_of(text, size, bold) <= width:
+            return text
+        fits = self.metrics(size, bold)
+        start, space, end = text.rstrip().rpartition(" ")
+        end = f"… {end}" if space else ""
+        room = width - fits.horizontalAdvance(end)
+        if not end or room < 2 * fits.averageCharWidth():
+            return fits.elidedText(text, Qt.TextElideMode.ElideLeft, width)
+        while start and fits.horizontalAdvance(start) > room:
+            start = start[:-1]
+        return start.rstrip() + end
 
 
 def side_of(x: float) -> str:
@@ -89,11 +129,18 @@ def side_of(x: float) -> str:
 
 class Shape(NamedTuple):
     """Something drawn: what kind of thing (``Shapes.KINDS``), its outline
-    and whose it is (a lamp, an element, a name)."""
+    and whose it is (a lamp, an element, a name). ``plain``: it is its box."""
     kind: str
     path: QPainterPath
     box: QRectF
     owner: object
+    plain: bool
+
+
+#: What a text never lies on, and what it costs it to lie on the rest: that
+#: many tm further away it takes a free place instead.
+SOLID = frozenset(("text", "lamp", "tick", "mark", "leader", "edge"))
+SOFT = {"metal": 14.0, "centre": 3.0, "element": 1.5}
 
 
 class Shapes:
@@ -104,53 +151,98 @@ class Shapes:
              "tick",        # the line where the light of a lamp goes
              "metal",       # a truss
              "element",     # any other stage element
-             "edge",        # the outline of the stage
+             "edge",        # the outline of the stage, the ticks of numbers
              "centre",      # the centre line
              "mark",        # a mark for aiming
              "text")
 
     def __init__(self, cell: float):
-        self.all = []
+        self._all = {}
         self._cell = max(1.0, cell)
         self._cells = {}
 
+    @property
+    def all(self) -> list:
+        return list(self._all.values())
+
     def _around(self, box: QRectF):
         size = self._cell
-        for x in range(int(box.left() // size), int(box.right() // size) + 1):
-            for y in range(int(box.top() // size),
-                           int(box.bottom() // size) + 1):
-                yield x, y
+        rows = range(int(box.top() // size), int(box.bottom() // size) + 1)
+        return [(x, y) for x in range(int(box.left() // size),
+                                      int(box.right() // size) + 1)
+                for y in rows]
 
     def add(self, kind: str, shape, owner=None) -> Shape:
         """``shape`` is a box, a polygon or a path."""
         assert kind in self.KINDS
-        shape = Shape(kind, _path(shape), _box(shape), owner)
-        self.all.append(shape)
-        for cell in self._around(shape.box):
-            self._cells.setdefault(cell, []).append(shape)
+        plain = isinstance(shape, QRectF)
+        shape = Shape(kind, path_of(shape), _box(shape), owner, plain)
+        self.put(shape)
         return shape
 
+    def put(self, shape: Shape) -> None:
+        """One that was there before."""
+        self._all[id(shape)] = shape
+        box = shape.box
+        entry = (box.left(), box.top(), box.right(), box.bottom(),
+                 None if shape.plain else shape.path, shape)
+        for cell in self._around(box):
+            self._cells.setdefault(cell, []).append(entry)
+
+    def remove(self, shape: Shape) -> None:
+        del self._all[id(shape)]
+        for cell in self._around(shape.box):
+            self._cells[cell] = [entry for entry in self._cells[cell]
+                                 if entry[5] is not shape]
+
     def of(self, *kinds) -> list:
-        return [shape for shape in self.all if shape.kind in kinds]
+        return [shape for shape in self._all.values() if shape.kind in kinds]
 
     def under(self, shape, kinds=KINDS, but=None) -> list:
         """What a box, polygon or path would lie on, except what belongs to
-        ``but``."""
-        box, seen, path = _box(shape), set(), None
-        found = []
+        ``but``. What only touches it does not count."""
+        found = {}
+        for other in self._hits(shape, but):
+            if other.kind in kinds:
+                found[id(other)] = other
+        return list(found.values())
+
+    def cost(self, shape, but=None) -> float:
+        """What it costs a text to stand there: 0 for a free place,
+        infinite on something ``SOLID``."""
+        soft = set()
+        for other in self._hits(shape, but):
+            if other.kind in SOLID:
+                return inf
+            soft.add(other.kind)
+        return sum(SOFT[kind] for kind in soft)
+
+    def is_taken(self, shape) -> bool:
+        """Whether there is anything at all."""
+        return next(self._hits(shape, None), None) is not None
+
+    def near(self, box: QRectF) -> list:
+        """What could be in a box: all in the cells of it."""
+        return list({id(entry[5]): entry[5] for cell in self._around(box)
+                     for entry in self._cells.get(cell, ())}.values())
+
+    def _hits(self, shape, but):
+        """May name one several times. This is asked some ten thousand times
+        for a page, so boxes are compared as numbers."""
+        box = shape if isinstance(shape, QRectF) else _box(shape)
+        plain, path = box is shape, None
+        left, top = box.left(), box.top()
+        right, bottom = box.right(), box.bottom()
         for cell in self._around(box):
-            for other in self._cells.get(cell, ()):
-                if id(other) in seen:
+            for x, y, x2, y2, outline, other in self._cells.get(cell, ()):
+                if x >= right or x2 <= left or y >= bottom or y2 <= top \
+                        or but is not None and other.owner is but:
                     continue
-                seen.add(id(other))
-                if other.kind not in kinds \
-                        or but is not None and other.owner is but \
-                        or not other.box.intersects(box):
-                    continue
-                path = path or _path(shape)
-                if other.path.intersects(path):
-                    found.append(other)
-        return found
+                if not plain or outline is not None:
+                    path = path or path_of(shape)
+                    if not other.path.intersects(path):
+                        continue
+                yield other
 
 
 def _box(shape) -> QRectF:
@@ -158,7 +250,7 @@ def _box(shape) -> QRectF:
         shape.boundingRect()
 
 
-def _path(shape) -> QPainterPath:
+def path_of(shape) -> QPainterPath:
     if isinstance(shape, QPainterPath):
         return shape
     path = QPainterPath()
@@ -168,37 +260,3 @@ def _path(shape) -> QPainterPath:
         path.addPolygon(QPolygonF(shape))
         path.closeSubpath()
     return path
-
-
-#: How bad it is for a text to lie on something; off the page is worst.
-WORSE = {"text": 100, "lamp": 100, "tick": 40, "mark": 40, "leader": 30,
-         "edge": 20, "metal": 10, "centre": 4, "element": 1}
-OFF_PAGE = 1000
-
-
-def best_place(shapes: Shapes, places, page: QRectF, but=None):
-    """The first of ``places`` (boxes or polygons) that lies on nothing, else
-    the one that lies on the least. With what it costs, 0 for a free one."""
-    best = None
-    for place in places:
-        cost = sum(WORSE[kind] for kind in {
-            shape.kind for shape in shapes.under(place, but=but)})
-        if not page.contains(_box(place)):
-            cost += OFF_PAGE
-        if best is None or cost < best[1]:
-            best = place, cost
-        if not cost:
-            break
-    return best
-
-
-def around(anchor: QRectF, width: float, height: float, gap: float) -> list:
-    """The places of a text beside something: below, above, right, left, then
-    the four corners."""
-    middle = anchor.center()
-    left, right = anchor.left() - gap - width, anchor.right() + gap
-    above, below = anchor.top() - gap - height, anchor.bottom() + gap
-    across, down = middle.x() - width / 2, middle.y() - height / 2
-    return [QRectF(x, y, width, height) for x, y in (
-        (across, below), (across, above), (right, down), (left, down),
-        (right, below), (left, below), (right, above), (left, above))]

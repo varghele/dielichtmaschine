@@ -97,8 +97,12 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   floor and the top. A lower tower brings the lamps above it down and says how
   many. On the plot a tower names its top. A tower of an older project
   reaches at least up to its highest lamp.
-- **Names on the printed plot keep off the trusses,** and where there is no
-  free place they have a white ground.
+- **Every text on the printed plot can be read.** None lies on another one, on a
+  lamp or on the outline, and none runs off the page. A text without room beside
+  its lamp stands further away with a thin line to it. A long name keeps its end,
+  where the number is. Where a full rig leaves no room at all, group, height and
+  name go before the address, and the title row says how many lamps are
+  concerned. Texts are larger, more so on A3 and A2, and addresses are bold.
 - **The printed plot can be measured.** It has a usual scale (1:50, 1:75) that
   is true on the paper, a centre line, numbers from there and from the front
   edge, and STAGE RIGHT and STAGE LEFT as the performer sees them. Every truss

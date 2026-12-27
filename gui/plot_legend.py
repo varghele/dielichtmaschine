@@ -3,17 +3,20 @@ several when the lists are long. It never leaves its place: a name that is too
 long is shortened in its middle and keeps its number and its count, and what
 does not fit into the columns is counted ("and 12 more")."""
 
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from PyQt6.QtCore import QCoreApplication, QRectF, Qt
-from PyQt6.QtGui import QColor, QFontMetricsF, QPen
+from PyQt6.QtGui import QColor, QPen
 
 from gui.theme_tokens import STAGE_PLOT
 
-ROW_MM, WIDTH_MM, SPACE_MM = 4.6, 54.0, 5.0
+#: All of it in tm (``Sheet``). A column is as wide as its texts, within
+#: these: the scale bar has to fit, a name is shortened (NAMES_MM), what
+#: explains a sign is not.
+ROW_MM, WIDTH_MM, NAMES_MM, WIDEST_MM, SPACE_MM = 4.7, 46.0, 54.0, 76.0, 5.0
 #: Between two sections, in rows.
 GAP = 0.45
-HEADING, TEXT = 2.8, 2.3
+HEADING, TEXT = 3.0, 2.5
 #: The room for a sign at the start of a row.
 SIGN_MM = 6.0
 
@@ -78,22 +81,32 @@ def shortened(sections, rows: float, most: int) -> list:
 
 class Legend:
     """The legend of a page, laid out: ``height`` is what it has. As many
-    columns as it needs, at most ``most``."""
+    columns as it needs, together at most ``most`` wide, but always one."""
 
-    def __init__(self, sheet, sections, height: float, most: int):
+    def __init__(self, sheet, sections, height: float, most: float):
         self.sheet = sheet
-        rows = max(1.0, height / (ROW_MM * sheet.mm))
+        tm = sheet.tm
+        self._row = max(ROW_MM * tm, sheet.line_of(HEADING, True))
+        wide = WIDTH_MM * tm
+        for section in sections:
+            most_wide = (NAMES_MM if section.may_end else WIDEST_MM) * tm
+            for row in section.rows:
+                wide = max(wide, min(most_wide, sheet.width_of(
+                    row.name + row.rest, TEXT) + 0.5 * tm
+                    + ((SIGN_MM + 1.0) * tm if row.sign else 0)))
+        self._column = wide
+        self._next = self._column + SPACE_MM * tm
+        most = max(1, int((most + SPACE_MM * tm) / self._next))
+        rows = max(1.0, height / self._row)
         self.columns = flow(shortened(sections, rows, most), rows)[:most]
-        count = max(1, len(self.columns))
-        self.width = (count * WIDTH_MM + (count - 1) * SPACE_MM) * sheet.mm
+        self.width = max(1, len(self.columns)) * self._next - SPACE_MM * tm
 
     def draw(self, painter, box: QRectF) -> None:
-        mm = self.sheet.mm
         for n, column in enumerate(self.columns):
-            left = box.left() + n * (WIDTH_MM + SPACE_MM) * mm
+            left = box.left() + n * self._next
             for at, row in column:
-                place = QRectF(left, box.top() + at * ROW_MM * mm,
-                               WIDTH_MM * mm, ROW_MM * mm)
+                place = QRectF(left, box.top() + at * self._row,
+                               self._column, self._row)
                 if isinstance(row, Row):
                     self._draw_row(painter, row, place)
                 else:
@@ -101,17 +114,17 @@ class Legend:
 
     def _draw_row(self, painter, row: Row, place: QRectF) -> None:
         if row.sign is not None:
-            wide = SIGN_MM * self.sheet.mm
+            wide = SIGN_MM * self.sheet.tm
             row.sign(painter, QRectF(place.left(), place.top(), wide,
                                      place.height()))
-            place.setLeft(place.left() + wide + self.sheet.mm)
+            place.setLeft(place.left() + wide + self.sheet.tm)
         self._write(painter, place, self.fitted(row, place.width()), TEXT,
                     False, "legend_text")
 
     def fitted(self, row: Row, width: float) -> str:
-        fits = QFontMetricsF(self.sheet.font(TEXT))
+        fits = self.sheet.metrics(TEXT)
         # A hair less, else Qt cuts a text of just this width.
-        room = width - fits.horizontalAdvance(row.rest) - 0.2 * self.sheet.mm
+        room = width - fits.horizontalAdvance(row.rest) - 0.2 * self.sheet.tm
         return fits.elidedText(
             row.name, Qt.TextElideMode.ElideMiddle, max(0.0, room)) + row.rest
 

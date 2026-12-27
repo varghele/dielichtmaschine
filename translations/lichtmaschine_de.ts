@@ -9739,194 +9739,209 @@ Alles gerendert!</translation>
   <context>
     <name>StagePlot</name>
     <message>
-      <location filename="..\gui\plot_legend.py" line="37" />
+      <location filename="..\gui\plot_legend.py" line="40" />
       <source>and {0} more</source>
       <translation>und {0} weitere</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="136" />
+      <location filename="..\gui\stage_plot.py" line="147" />
       <source>{0} lamp</source>
       <translation>{0} Lampe</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="137" />
+      <location filename="..\gui\stage_plot.py" line="148" />
       <source>{0} lamps</source>
       <translation>{0} Lampen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="140" />
+      <location filename="..\gui\stage_plot.py" line="151" />
       <source>{0} element</source>
       <translation>{0} Element</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="142" />
+      <location filename="..\gui\stage_plot.py" line="153" />
       <source>{0} elements</source>
       <translation>{0} Elemente</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="145" />
+      <location filename="..\gui\stage_plot.py" line="156" />
       <source>{0} truss</source>
       <translation>{0} Truss</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="146" />
+      <location filename="..\gui\stage_plot.py" line="157" />
       <source>{0} trusses</source>
       <translation>{0} Trusse</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="159" />
+      <location filename="..\gui\stage_plot.py" line="170" />
       <source>{0} layers ({1})</source>
       <translation>{0} Layer ({1})</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="165" />
+      <location filename="..\gui\stage_plot.py" line="176" />
       <source>Not shown: {0}</source>
       <translation>Nicht gezeigt: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="636" />
-      <location filename="..\gui\stage_plot.py" line="176" />
+      <location filename="..\gui\stage_plot.py" line="707" />
+      <location filename="..\gui\stage_plot.py" line="187" />
       <source>H {0}</source>
       <translation>H {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="304" />
+      <location filename="..\gui\stage_plot.py" line="334" />
+      <source>No room for a label: {0}</source>
+      <translation>Kein Platz für den Text: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="338" />
+      <source>Label not complete: {0}</source>
+      <translation>Text nicht vollständig: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="342" />
+      <source>Other names left out: {0}</source>
+      <translation>Weitere Namen fehlen: {0}</translation>
+    </message>
+    <message>
+      <location filename="..\gui\stage_plot.py" line="346" />
       <source>Marks off the page: {0}</source>
       <translation>Marks außerhalb: {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="538" />
+      <location filename="..\gui\stage_plot.py" line="582" />
       <source>CL</source>
       <translation>CL</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="554" />
+      <location filename="..\gui\stage_plot.py" line="599" />
       <source>STAGE RIGHT</source>
       <translation>STAGE RIGHT</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="556" />
+      <location filename="..\gui\stage_plot.py" line="601" />
       <source>STAGE LEFT</source>
       <translation>STAGE LEFT</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="568" />
+      <location filename="..\gui\stage_plot.py" line="612" />
       <source>▼  AUDIENCE  ▼</source>
       <translation>▼  PUBLIKUM  ▼</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="617" />
+      <location filename="..\gui\stage_plot.py" line="651" />
       <source>D {0}</source>
       <translation>D {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="621" />
+      <location filename="..\gui\stage_plot.py" line="655" />
       <source>SR {0}</source>
       <translation>SR {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="622" />
+      <location filename="..\gui\stage_plot.py" line="656" />
       <source>SL {0}</source>
       <translation>SL {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="635" />
+      <location filename="..\gui\stage_plot.py" line="706" />
       <source>Top {0}</source>
       <translation>Top {0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="772" />
+      <location filename="..\gui\stage_plot.py" line="920" />
       <source>{0} · Stage Plot</source>
       <translation>{0} · Stage Plot</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="777" />
+      <location filename="..\gui\stage_plot.py" line="926" />
       <source>{0} fixtures</source>
       <translation>{0} Fixtures</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="779" />
+      <location filename="..\gui\stage_plot.py" line="928" />
       <source>{0} of {1} fixtures</source>
       <translation>{0} von {1} Fixtures</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="783" />
+      <location filename="..\gui\stage_plot.py" line="932" />
       <source>Stage {0} m × {1} m</source>
       <translation>Bühne {0} m × {1} m</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="925" />
-      <location filename="..\gui\stage_plot.py" line="786" />
+      <location filename="..\gui\stage_plot.py" line="1072" />
+      <location filename="..\gui\stage_plot.py" line="935" />
       <source>Scale 1:{0}</source>
       <translation>Maßstab 1:{0}</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="838" />
+      <location filename="..\gui\stage_plot.py" line="988" />
       <source>Groups</source>
       <translation>Gruppen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="839" />
+      <location filename="..\gui\stage_plot.py" line="989" />
       <source>Layers</source>
       <translation>Layer</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="840" />
+      <location filename="..\gui\stage_plot.py" line="990" />
       <source>Not shown</source>
       <translation>Nicht gezeigt</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="842" />
+      <location filename="..\gui\stage_plot.py" line="992" />
       <source>Signs</source>
       <translation>Zeichen</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="879" />
+      <location filename="..\gui\stage_plot.py" line="1026" />
       <source>Hangs, shines straight down</source>
       <translation>Hängt, leuchtet nach unten</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="882" />
+      <location filename="..\gui\stage_plot.py" line="1029" />
       <source>Stands (double edge), shines up</source>
       <translation>Steht (doppelter Rand), leuchtet hoch</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="886" />
+      <location filename="..\gui\stage_plot.py" line="1033" />
       <source>Line: the light goes to this side</source>
       <translation>Strich: dorthin geht das Licht</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="890" />
-      <source>Lamps in one place, listed from the top</source>
-      <translation>Lampen übereinander, von oben</translation>
+      <location filename="..\gui\stage_plot.py" line="1037" />
+      <source>Lamps in one place, top first</source>
+      <translation>Lampen übereinander, oberste zuerst</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="893" />
+      <location filename="..\gui\stage_plot.py" line="1040" />
       <source>CL = centre line</source>
       <translation>CL = Mittellinie</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="896" />
+      <location filename="..\gui\stage_plot.py" line="1043" />
       <source>H = height above the stage floor</source>
       <translation>H = Höhe über dem Bühnenboden</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="899" />
+      <location filename="..\gui\stage_plot.py" line="1046" />
       <source>Top = height of a tower</source>
       <translation>Top = Höhe eines Towers</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="902" />
+      <location filename="..\gui\stage_plot.py" line="1049" />
       <source>D = truss middle to front edge</source>
       <translation>D = Trussmitte bis Vorderkante</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="906" />
+      <location filename="..\gui\stage_plot.py" line="1053" />
       <source>SR, SL = truss middle to centre line</source>
       <translation>SR, SL = Trussmitte bis Mittellinie</translation>
     </message>
     <message>
-      <location filename="..\gui\stage_plot.py" line="909" />
+      <location filename="..\gui\stage_plot.py" line="1056" />
       <source>Middle of a corner = its joint</source>
       <translation>Mitte einer Ecke = ihr Eckpunkt</translation>
     </message>

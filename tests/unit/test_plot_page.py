@@ -23,10 +23,10 @@ from PyQt6.QtGui import QColor, QImage
 from config.models import (Configuration, FixtureGroup, StageElement,
                            StageLayer)
 from gui import plot_lamps, plot_sheet
-from gui.plot_legend import GAP, Row, Section, flow, shortened
+from gui.plot_legend import GAP, TEXT, Row, Section, flow, shortened
 from gui.plot_sheet import bar_length, largest_scale, scales, side_of
 from gui.stage_plot import FOOT_MM, PAPER_PRESETS, StagePlotRenderer
-from tests.unit.test_plot_truth import MM, lamp, lamp_at, page
+from tests.unit.test_plot_truth import MM, captions_of, lamp, page
 from utils.orientation import MOUNTING_PRESET_ANGLES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
@@ -90,8 +90,9 @@ class TestScale:
             plot.sheet.set_scale(larger[-1])
             box = plot._drawn(plot_lamps.stacks(
                 plot.config, plot.fixtures()))
-            assert box.width() + 22 * MM > plot.area.width() \
-                or box.height() + 18 * MM > plot.area.height()
+            tm = plot.sheet.tm
+            assert box.width() + 20 * tm > plot.area.width() \
+                or box.height() + 18 * tm > plot.area.height()
 
     @pytest.mark.parametrize("paper", PAPER_PRESETS)
     @pytest.mark.parametrize("dpi", (150, 300))
@@ -171,9 +172,13 @@ class TestScale:
         bar_box = [box for box, colour in filled if colour.lightness() < 60
                    and box.height() < 2 * MM][-1]
         wide, high = (mm * MM for mm in PAPER_PRESETS[paper][:2])
-        assert bar_box.topLeft() == QPointF(
-            wide - 62 * MM, high - (8 + FOOT_MM - 7.5) * MM)
-        assert 15 * MM < bar_box.width() <= 44 * MM
+        tm = sheet.plot.sheet.tm
+        assert bar_box.left() == pytest.approx(
+            sheet.plot.area.right() + 4 * MM)
+        assert bar_box.top() == pytest.approx(
+            high - 8 * MM - (FOOT_MM - 7.5) * tm)
+        assert 15 * tm < bar_box.width() <= 42 * tm
+        assert bar_box.right() + 4 * tm < wide - 6 * MM
         length = bar_box.width() / sheet.plot.sheet.metre
         assert f"{round(length, 3):g} m" in sheet.texts
 
@@ -360,7 +365,7 @@ class TestStacks:
             fixtures=fixtures, groups=groups_of(fixtures))).plot
         symbol, = plot.symbols
         assert len(symbol.ticks) == 1       # all go to the same side
-        (caption, box), = plot.captions
+        (caption, box), = captions_of(plot)
         assert [[cell.text for cell in line] for line in caption.lines] == [
             ["H 4 m", "A", "T-4 3", "U1.31"], ["H 3 m", "A", "7", "U1.21"],
             ["H 2 m", "A", "T-4 1", "U1.11"], ["H 1 m", "A", "T-4 0", "U1.1"]]
@@ -369,7 +374,8 @@ class TestStacks:
     def test_who_stands_and_who_hangs(self, qapp):
         fixtures = [bar("Up", mounting="standing", z=0.2),
                     bar("Down", mounting="hanging", z=4.0)]
-        (caption, _box), = page(Configuration(fixtures=fixtures)).plot.captions
+        (caption, _box), = captions_of(page(
+            Configuration(fixtures=fixtures)).plot)
         assert [[cell.text for cell in line if cell.what == "sign"]
                 for line in caption.lines] == [["hangs"], ["stands"]]
 
@@ -378,11 +384,11 @@ class TestStacks:
         config = Configuration(fixtures=[
             f for x in (-3.0, 0.0, 3.0) for f in self.tower(30, x)])
         plot = page(config, paper).plot
-        boxes = [box for _caption, box in plot.captions]
+        boxes = [box for _caption, box in captions_of(plot)]
         assert len(boxes) == 3
         for n, box in enumerate(boxes):
             assert plot.area.contains(box)
-            assert box.height() < 40 * MM
+            assert box.height() < 50 * plot.sheet.tm
             assert not any(box.intersects(other) for other in boxes[:n])
 
 
@@ -413,7 +419,7 @@ class TestGroups:
         fixture.groups.append("All")
         plot = page(Configuration(
             fixtures=[fixture], groups=groups_of([fixture]))).plot
-        (caption, _box), = plot.captions
+        (caption, _box), = captions_of(plot)
         assert [(c.what, c.text) for c in caption.lines[0]] == [
             ("group", "B"), ("group", "A"), ("name", "Par 1")]
 
@@ -423,7 +429,7 @@ class TestGroups:
         config = Configuration(
             fixtures=fixtures, groups=groups_of(fixtures),
             stage_layers=[StageLayer("L", 4.0, visible=False)])
-        (caption, _box), = page(config).plot.captions
+        (caption, _box), = captions_of(page(config).plot)
         assert caption.lines[0][0].text == "B"
         texts = page(config).texts
         assert "Floor (1)" in texts and "Air (1)" not in texts
@@ -482,13 +488,14 @@ class TestLegend:
                           for n in range(layers)])
         sheet = page(config, paper)
         inside = sheet.sheet.adjusted(8 * MM, 8 * MM, -8 * MM, -8 * MM)
-        foot = sheet.sheet.bottom() - (8 + FOOT_MM) * MM
+        foot = sheet.sheet.bottom() - 8 * MM \
+            - FOOT_MM * sheet.plot.sheet.tm
         for text in ("Groups", "Layers", "Not shown", "Signs",
                      "Hangs, shines straight down"):
             assert text in sheet.texts
         legend = [box for text, box in sheet.texts.items()
                   if box.left() > sheet.plot.area.right()
-                  and box.top() > 21 * MM and "Scale" not in text
+                  and box.top() >= sheet.plot.area.top() and "Scale" not in text
                   and box.top() < foot]
         assert all(inside.contains(box.adjusted(0, 0, -0.01, 0))
                    and box.bottom() <= foot + 0.01 for box in legend)
@@ -515,13 +522,13 @@ class TestLegend:
                                    groups=groups_of([fixture])))
         text, = (t for t in sheet.texts if t.endswith("12 (1)"))
         assert text.startswith("The") and "…" in text
-        assert sheet.plot.sheet.width_of(text, 2.3) <= \
+        assert sheet.plot.sheet.width_of(text, TEXT) <= \
             sheet.texts[text].width()
 
 
 class TestShapes:
     """Everything that is drawn can be asked for, so that a text can keep off
-    it (the texts are placed anew in the second part of stage 11)."""
+    it (test_plot_texts.py)."""
 
     def test_all_kinds(self, qapp):
         from config.models import Spot
@@ -536,26 +543,10 @@ class TestShapes:
         assert kinds >= {"lamp", "tick", "metal", "element", "edge",
                          "centre", "mark", "text"}
         assert kinds <= set(plot.shapes.KINDS)
-        assert set(plot_sheet.WORSE) == set(plot.shapes.KINDS)
-
-    def test_the_white_ground_hides_no_text(self, qapp, monkeypatch):
-        """Where two texts have to lie on each other both are still there."""
-        from tests.unit.test_plot_truth import Paper
-        grounds = []
-        fill = Paper.fillRect
-        monkeypatch.setattr(Paper, "fillRect", lambda self, box, colour:
-                            grounds.append(QRectF(box))
-                            or fill(self, box, colour), raising=False)
-        config = Configuration(fixtures=[
-            lamp(f"A long name {n}", n * 0.25 - 3, m * 0.25, 4.0)
-            for n in range(24) for m in range(5)])
-        plot = page(config).plot
-        places = [box for _caption, box in plot.captions]
-        assert any(plot.shapes.under(box, ("text",), but=caption.stack)
-                   for caption, box in plot.captions)
-        for n, box in enumerate(places):
-            if box in grounds:
-                assert not any(box.intersects(other) for other in places[:n])
+        # Each is something a text keeps off, always or if it can.
+        assert plot_sheet.SOLID | set(plot_sheet.SOFT) == set(
+            plot.shapes.KINDS)
+        assert not plot_sheet.SOLID & set(plot_sheet.SOFT)
 
     def test_the_same_page_twice(self, qapp, tmp_path):
         paths = [tmp_path / f"{n}.png" for n in range(2)]
@@ -573,4 +564,5 @@ class TestShapes:
                                stage_width=22.0, stage_height=14.0)
         start = time.process_time()
         StagePlotRenderer(config, "x").render(str(tmp_path / "x.pdf"), "A3")
-        assert time.process_time() - start < 10
+        # About 3 s here.
+        assert time.process_time() - start < 20

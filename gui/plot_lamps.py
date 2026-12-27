@@ -38,6 +38,9 @@ CELL_MM = 1.1
 #: The pixels of a bar whose file does not say how many it has.
 USUAL_CELLS = {"PIXELBAR": 6, "SUNSTRIP": 5}
 
+#: The number in the black box of a stack, in tm (``Sheet``).
+BADGE = 2.1
+
 #: Without I and O, which look like numbers.
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 
@@ -201,10 +204,9 @@ def symbol_of(sheet, stack: Stack, at: QPointF) -> Symbol:
     if len(stack.lamps) > 1:
         corner = outline.boundingRect().topRight()
         text = str(len(stack.lamps))
-        wide = sheet.width_of(text, 2.0, bold=True) + 1.0 * mm
-        high = 2.5 * mm
+        wide, high = badge_size(sheet, text)
         count = QRectF(corner.x() - 0.3 * mm, corner.y() - high + 0.3 * mm,
-                       max(wide, high), high)
+                       wide, high)
     return Symbol(stack, turn, body, outline, lines, count)
 
 
@@ -238,13 +240,22 @@ def draw_symbol(painter, sheet, symbol: Symbol) -> None:
     for tick in symbol.ticks:
         painter.drawLine(tick)
     if symbol.count is not None:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(ink)
-        painter.drawRect(symbol.count)
-        painter.setPen(QColor(STAGE_PLOT["paper"]))
-        painter.setFont(sheet.font(2.0, bold=True))
-        painter.drawText(symbol.count, int(Qt.AlignmentFlag.AlignCenter),
-                         str(len(symbol.stack.lamps)))
+        draw_badge(painter, sheet, symbol.count, str(len(symbol.stack.lamps)))
+
+
+def badge_size(sheet, text: str) -> tuple:
+    """Width and height of the black box with the number of a stack."""
+    high = sheet.line_of(BADGE, bold=True)
+    return max(high, sheet.width_of(text, BADGE, bold=True)
+               + 1.0 * sheet.tm), high
+
+
+def draw_badge(painter, sheet, box: QRectF, text: str) -> None:
+    """At a stack and in the legend."""
+    painter.fillRect(box, QColor(STAGE_PLOT["ink"]))
+    painter.setPen(QColor(STAGE_PLOT["paper"]))
+    painter.setFont(sheet.font(BADGE, bold=True))
+    painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), text)
 
 
 def _tint(color) -> QColor:
@@ -265,7 +276,7 @@ def _draw_lens(painter, sheet, body: QRectF, kind: str) -> None:
         painter.drawEllipse(middle, half * 0.16, half * 0.16)
     elif kind not in ("PAR", "WASH"):
         painter.setPen(QColor(STAGE_PLOT["ink"]))
-        painter.setFont(sheet.font(0.7 * body.height() / sheet.mm))
+        painter.setFont(sheet.font(0.7 * body.height() / sheet.tm))
         painter.drawText(body, int(Qt.AlignmentFlag.AlignCenter), "?")
 
 
@@ -295,17 +306,22 @@ def _draw_cells(painter, mm: float, body: QRectF, lamp: Lamp) -> None:
 
 # -- texts -------------------------------------------------------------------
 
-#: The sizes of the first line, of the second one and of a letter, in mm.
-FIRST, SECOND, LETTER = 2.2, 2.0, 1.9
-#: From one line to the next, and between two texts of a line.
-LINE_MM, GAP_MM = 2.75, 1.0
-#: So many lamps are one column of the table of a stack.
-ROWS = 12
+#: The sizes of the texts at a lamp, in tm: its number, its name, its address
+#: and what else is in the second line, the letter of a group. The number and
+#: the address are what is looked for with the plot in hand: they are bold.
+NUMBER, NAME, ADDRESS, SECOND, LETTER = 2.8, 2.5, 2.5, 2.2, 2.1
+#: Between two texts of a line, and around all of them.
+GAP_MM, PAD_MM = 1.0, 0.6
+#: The longest name, and one that had to be shortened for want of room.
+LONG_MM, SHORT_MM = 36.0, 13.0
+#: So many lamps are one column of the table of a stack; a lower one is tried
+#: too.
+ROWS, FEWER_ROWS = 12, 6
 
 
 class Cell(NamedTuple):
-    """A piece of the text at a lamp. ``what`` is "group", "name" (the
-    number, if the lamp has one), "address", "layer", "height" or "sign"."""
+    """A piece of a text. ``what`` is "group", "name" (the number, if the lamp
+    has one), "address", "layer", "height" or "sign"."""
     what: str
     text: str
     size: float
@@ -317,72 +333,90 @@ class Caption:
     """The text of a lamp, or the table of a stack: lines of cells, measured
     in the fonts of the page. A table has columns and an edge."""
 
-    def __init__(self, sheet, stack: Stack, lines: list):
-        self.sheet, self.stack, self.lines = sheet, stack, lines
-        self.table = len(stack.lamps) > 1
-        mm = sheet.mm
-        widths = [[self._width(cell) for cell in line] for line in lines]
-        self.columns = [max((line[n] for line in widths if n < len(line)),
-                            default=0) for n in range(max(map(len, widths)))]
-        self.widths = widths
-        self.blocks = -(-len(lines) // ROWS) if self.table else 1
-        gap = GAP_MM * mm
-        self._wide = sum(self.columns) + gap * (len(self.columns) - 1) \
-            if self.table else max(
-                sum(line) + gap * (len(line) - 1) for line in widths)
-        rows = min(ROWS, len(lines)) if self.table else len(lines)
-        self.width = self.blocks * self._wide \
-            + (self.blocks - 1) * 2 * gap + 1.0 * mm
-        self.height = rows * LINE_MM * mm + (0.6 * mm if self.table else 0)
+    def __init__(self, sheet, lines: list, table: bool = False,
+                 rows: int = ROWS):
+        self.sheet, self.lines, self.table, self._rows = \
+            sheet, lines, table, rows
+        tm = sheet.tm
+        self.widths = [[self._width(cell) for cell in line] for line in lines]
+        self.columns = [max((line[n] for line in self.widths
+                             if n < len(line)), default=0)
+                        for n in range(max(map(len, lines)))]
+        self._gap, self._pad = GAP_MM * tm, PAD_MM * tm
+        self._row = max(self._high(cell) for line in lines for cell in line)
+        self._block = self._line_width(self.columns) if table else max(
+            map(self._line_width, self.widths))
+        blocks = -(-len(lines) // rows) if table else 1
+        self.width = blocks * self._block + 2 * self._pad \
+            + (blocks - 1) * 2 * self._gap
+        self._edge = 0.4 * tm if table else 0.0
+        self.height = 2 * self._edge + self._row * (
+            min(rows, len(lines)) if table else len(lines))
+
+    def _line_width(self, widths) -> float:
+        return sum(widths) + self._gap * (len(widths) - 1)
 
     def _width(self, cell: Cell) -> float:
+        tm = self.sheet.tm
         if cell.what == "sign":
-            return 2.0 * self.sheet.mm
+            return 2.0 * tm
         wide = self.sheet.width_of(cell.text, cell.size, cell.bold) \
             if cell.text else 0.0
-        if cell.what == "group" and cell.text:
-            wide = max(wide + 0.8 * self.sheet.mm, 2.3 * self.sheet.mm)
-        return wide
+        return max(wide + 0.8 * tm, self._high(cell)) \
+            if cell.what == "group" and cell.text else wide
+
+    def _high(self, cell: Cell) -> float:
+        return self.sheet.line_of(cell.size, cell.bold) \
+            if cell.text and cell.what != "sign" else 2.0 * self.sheet.tm
+
+    def lines_in(self, box: QRectF) -> list:
+        """Where its lines stand when it has its place: a leader ends at one
+        of them. A table is one thing."""
+        if self.table:
+            return [box]
+        return [QRectF(box.center().x() - wide / 2 - self._pad,
+                       box.top() + n * self._row, wide + 2 * self._pad,
+                       self._row)
+                for n, wide in enumerate(map(self._line_width, self.widths))]
 
     def draw(self, painter, box: QRectF) -> None:
-        mm = self.sheet.mm
         if self.table:
-            painter.setPen(QPen(QColor(STAGE_PLOT["gray"]), 0.15 * mm))
+            painter.setPen(QPen(QColor(STAGE_PLOT["gray"]),
+                                0.15 * self.sheet.mm))
             painter.setBrush(QColor(STAGE_PLOT["paper"]))
             painter.drawRect(box)
+        else:
+            painter.fillRect(box, QColor(STAGE_PLOT["paper"]))
         for n, (line, widths) in enumerate(zip(self.lines, self.widths)):
-            block, row = divmod(n, ROWS) if self.table else (0, n)
-            x = box.left() + 0.5 * mm + block * (
-                self._wide + 2 * GAP_MM * mm)
+            block, row = divmod(n, self._rows) if self.table else (0, n)
             if self.table:
                 widths = self.columns
+                x = box.left() + self._pad + block * (
+                    self._block + 2 * self._gap)
             else:
-                x = box.center().x() - (
-                    sum(widths) + GAP_MM * mm * (len(widths) - 1)) / 2
-            top = box.top() + row * LINE_MM * mm + (
-                0.3 * mm if self.table else 0)
+                x = box.center().x() - self._line_width(widths) / 2
+            top = box.top() + self._edge + row * self._row
             for cell, wide in zip(line, widths):
-                self._draw_cell(painter, cell, QRectF(
-                    x, top, wide, LINE_MM * mm))
-                x += wide + GAP_MM * mm
+                self._draw_cell(painter, cell,
+                                QRectF(x, top, wide, self._row))
+                x += wide + self._gap
 
     def _draw_cell(self, painter, cell: Cell, box: QRectF) -> None:
-        mm = self.sheet.mm
         if cell.what == "sign":
             draw_sign(painter, self.sheet, box.center(), cell.text == "stands")
         elif not cell.text:
             return
         elif cell.what == "group":
-            wide = self._width(cell)
+            high = self._high(cell) - 0.3 * self.sheet.tm
             draw_letter(painter, self.sheet, QRectF(
-                box.left(), box.center().y() - 1.15 * mm, wide, 2.3 * mm),
-                cell.text, cell.color, cell.size)
+                box.left(), box.center().y() - high / 2, self._width(cell),
+                high), cell.text, cell.color, cell.size)
         else:
-            painter.setPen(QColor(STAGE_PLOT["ink"]))
+            painter.setPen(QColor(cell.color or STAGE_PLOT["ink"]))
             painter.setFont(self.sheet.font(cell.size, cell.bold))
             painter.drawText(box, int(
-                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
-                cell.text)
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
+                | Qt.TextFlag.TextDontClip), cell.text)
 
 
 def draw_sign(painter, sheet, at: QPointF, stands: bool) -> None:
@@ -392,47 +426,102 @@ def draw_sign(painter, sheet, at: QPointF, stands: bool) -> None:
     painter.setPen(QPen(QColor(STAGE_PLOT["ink"]), 0.18 * mm))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     for half in ((0.4, 0.9) if stands else (0.7,)):
-        painter.drawRect(QRectF(at.x() - half * mm, at.y() - half * mm,
-                                2 * half * mm, 2 * half * mm))
+        half *= sheet.tm
+        painter.drawRect(QRectF(at.x() - half, at.y() - half,
+                                2 * half, 2 * half))
 
 
-def caption_of(sheet, config, stack: Stack, letters: dict, layers: dict,
-               height_text) -> Caption:
-    """What stands at a lamp: the letters of its groups with its number or
-    name, and below address, layer (L1) and height. In the table of a stack
-    each lamp is a line that begins with its height."""
+class Offer(NamedTuple):
+    """A text that may stand at a lamp. ``cost`` is how many tm away the next
+    better one would stand instead. ``complete``: it says all there is to
+    say, if need be with a shorter name."""
+    caption: Caption
+    cost: float
+    complete: bool = True
+
+
+#: From all of it to the address alone: width of the name, letters, heights,
+#: names, and the cost. The least important goes first.
+STEPS = ((LONG_MM, True, True, True, 0.0),
+         (SHORT_MM, True, True, True, 5.0),
+         (SHORT_MM, False, True, True, 60.0),
+         (SHORT_MM, False, False, True, 75.0),
+         (SHORT_MM, False, False, False, 90.0))
+
+
+def offers_of(sheet, config, stack: Stack, letters: dict, layers: dict,
+              height_text) -> list:
+    """What can stand at a lamp, the best first: the letters of its groups
+    with its number or name, and below address, layer (L1) and height. In the
+    table of a stack each lamp is a line that begins with its height. Where
+    there is no room it is less, at last only the address."""
+    offers, seen = [], []
+    for wide, with_groups, with_height, with_name, cost in STEPS:
+        lines = _lines_of(
+            sheet, config, stack, letters if with_groups else {}, layers,
+            height_text if with_height else None,
+            wide * sheet.tm if with_name else 0.0)
+        if lines in seen:
+            continue        # there was nothing to leave out
+        # A shorter name is as complete.
+        complete = not offers or _whats(lines) == _whats(seen[0])
+        seen.append(lines)
+        if len(stack.lamps) == 1:
+            offers.append(Offer(Caption(sheet, lines), cost, complete))
+            continue
+        offers.append(Offer(Caption(sheet, lines, True), cost, complete))
+        if len(lines) > FEWER_ROWS:
+            offers.append(Offer(Caption(sheet, lines, True, FEWER_ROWS),
+                                cost + 2.0, complete))
+    return offers
+
+
+def _whats(lines) -> list:
+    return [[cell.what for cell in line if cell.text] for line in lines]
+
+
+def _lines_of(sheet, config, stack: Stack, letters: dict, layers: dict,
+              height_text, name_width: float) -> list:
     def groups(lamp):
         return [Cell("group", letters[name], LETTER, True,
                      config.groups[name].color)
                 for name in lamp.fixture.groups if name in letters]
 
     def name(lamp):
-        return Cell("name", str(lamp.fixture.number or lamp.fixture.name),
-                    FIRST, True)
+        number = lamp.fixture.number
+        if not name_width:
+            return []
+        return [Cell("name", str(number), NUMBER, True) if number else Cell(
+            "name", sheet.shortened(lamp.fixture.name, NAME, False,
+                                    name_width), NAME)]
 
     def address(lamp):
         return Cell("address",
-                    f"U{lamp.fixture.universe}.{lamp.fixture.address}", SECOND)
+                    f"U{lamp.fixture.universe}.{lamp.fixture.address}",
+                    ADDRESS, True)
 
     def layer(lamp):
-        return Cell("layer", layers.get(lamp.fixture.layer or "", ""), SECOND)
+        return Cell("layer", layers.get(lamp.fixture.layer or "", "")
+                    if height_text else "", SECOND)
 
     if len(stack.lamps) == 1:
         lamp, = stack.lamps
         below = [address(lamp), layer(lamp), Cell(
-            "height", height_text(lamp.fixture), SECOND)]
-        return Caption(sheet, stack, [
-            groups(lamp) + [name(lamp)], [c for c in below if c.text]])
+            "height", height_text(lamp.fixture) if height_text else "",
+            SECOND)]
+        return [line for line in (
+            groups(lamp) + name(lamp), [c for c in below if c.text]) if line]
     most = max(len(groups(lamp)) for lamp in stack.lamps)
     lines = []
     for lamp in stack.lamps:
         boxes = groups(lamp)
         boxes += [Cell("group", "", LETTER)] * (most - len(boxes))
+        height = [Cell("height", height_text(lamp.fixture, always=True),
+                       SECOND)] if height_text else []
         sign = [Cell("sign", "stands" if lamp.stands else "hangs", 0)] \
-            if stack.mixed else []
-        lines.append([
-            Cell("height", height_text(lamp.fixture, always=True), SECOND),
-            *sign, *boxes, name(lamp), address(lamp), layer(lamp)])
+            if stack.mixed and name_width else []
+        lines.append([*height, *sign, *boxes, *name(lamp), address(lamp),
+                      layer(lamp)])
     if not any(line[-1].text for line in lines):
         lines = [line[:-1] for line in lines]
-    return Caption(sheet, stack, lines)
+    return lines
