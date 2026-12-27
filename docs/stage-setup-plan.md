@@ -1,6 +1,6 @@
 # Stage setup: what the walk found and what to build (v1.6)
 
-Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, stage 11 on 2026-12-27, of stage 12 the pages on 2026-12-27, its export dialog is still to do. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
+Status: stages 1 to 4 built on 2026-12-24, stages 5 and 6 on 2026-12-25, stages 7 to 10 on 2026-12-26, stages 11 and 12 on 2026-12-27. All 12 are built. What is left is at the end of stage 12. Four walks through the running app (project setup, trusses, layers, plot), each repeated by a second checker. Branch `v1.6-stage-refinement` at `d48c904`.
 
 ## The answer
 
@@ -486,6 +486,8 @@ Medium, size S to M, stage 10. From: setup-21.
 
 ### 39. The plot does not say lamp type, mode or channels, and there is no patch list
 
+**Done in stage 12 (2026-12-27).**
+
 Medium, size L, stage 12. From: plot-4.
 
 - **Steps:** Read the plot as the venue: no model, no DMX mode, no channel count. File > Export Fixture List writes them as CSV, but not in a form to print, and nothing on the Stage tab points to it.
@@ -543,6 +545,8 @@ Medium, size M, stage 9. From: plot-10.
 - **Fix:** A stored, editable number (question 6). A number worked out from the position would change with every move and no longer match a printed sheet.
 
 ### 45. The title block has only file name, size, scale and date
+
+**Done in stage 12 (2026-12-27).**
 
 Medium, size M, stage 12. From: plot-14.
 
@@ -642,6 +646,8 @@ Low, size S, stage 11. From: plot-21.
 
 ### 55. The export dialog helps little
 
+**Done in stage 12 (2026-12-27).**
+
 Low, size S, stage 12. From: plot-22, plot-23.
 
 - **Steps:** Two buttons with different names do the same. The paper size is forgotten. Landscape only. PNG chosen and a name without ending gives a PDF.
@@ -649,6 +655,8 @@ Low, size S, stage 12. From: plot-22, plot-23.
 - **Fix:** One button. Format, paper and direction in one dialog that remembers them. A button to open the file.
 
 ### 56. Marks for aiming are printed without explanation
+
+**Done in stage 12 (2026-12-27).**
 
 Low, size S, stage 12. From: plot-24.
 
@@ -1005,7 +1013,7 @@ Built on 2026-12-27 in two parts: scale (43), sides and distances (46), bars (42
 
 ### Stage 12: A plot for the venue
 
-Part 1 built on 2026-12-27, what is on the pages: title block (45), the desk far away (decision 11), lamp key and patch pages (39), marks (56). All of it are parameters of `StagePlotRenderer`; the export dialog (55) with its fields is part 2, until then the old one uses the defaults. Tests: `test_plot_title.py` (project, undo), `test_patch_list.py` (against the project and the check of the Fixtures tab), `test_plot_venue.py` with `tests/plot_check.py` (pages, all demos and a rig for a venue at every size, both ways up, German, other fonts). Settled on the way:
+Built on 2026-12-27 in two parts: what is on the pages, that is title block (45), the desk far away (decision 11), lamp key and patch pages (39), marks (56), all of them parameters of `StagePlotRenderer`; then the export dialog (55). Tests: `test_stage_plot_dialog.py` (worked with mouse and keys), "fill in the title block" in the table `ACTIONS` of `tests/e2e/test_stage_undo.py`, `tests/visual/test_german_dialogs.py` (its size in both languages), `tests/desk/test_plot_window.py` (the real window, the PDF read again), `test_plot_title.py` (project, undo), `test_patch_list.py` (against the project and the check of the Fixtures tab), `test_plot_venue.py` with `tests/plot_check.py` (pages, all demos and a rig for a venue at every size, both ways up, German, other fonts). Settled on the way:
 
 - New files: `gui/plot_title.py` (title block), `gui/plot_patch.py` (pages after the plot), `utils/patch_list.py` (their data, without Qt). The patch list takes its rows from `fixture_io.fixture_row`, as the CSV does, and addresses used twice from `lint_dmx_addresses`.
 - The title block is `Configuration.plot_title`, written only when something is in it. No schema step: older versions skip it. It stays with its project: a rig that is taken over or imported does not bring it along. The show takes the place of the file name in the heading, the file is then named below.
@@ -1019,10 +1027,22 @@ Part 1 built on 2026-12-27, what is on the pages: title block (45), the desk far
 - Marks are off unless asked for (`show_marks`), and then have a line in the legend.
 - The page can stand upright (`portrait`). The legend is then below or beside the drawing, whichever gives the larger scale.
 - A text far from its lamp gets another try at the end, when the others have moved: with some widths of the legend the table of a bar in band_midsize stood 53 mm away.
+- One window exports, `gui/dialogs/stage_plot_dialog.py`, from PLOT STAGE and from File > Export Stage Plot. EXPORT RIDER PDF is gone: it did the same, and the strip has more room now.
+- The file is a field in that window, beside the project unless something else is typed. The ending follows the format, whatever is typed; other dots belong to the name ("rig v1.2"). It asks once, about the file that is really written, and not about the one this window has just written. Browse therefore does not ask.
+- The window stays open after an export, says what was written and has "Open file". So there is no message to click away, and a second export with another paper is one click.
+- The title block goes into the project with the export, as one undo step. Cancel forgets what was typed, and so does an export that fails: the project stays as it was, the fields keep the typing. The other button says Close only when nothing would be lost.
+- Format, paper, direction, resolution and ticks are remembered after an export, in the app settings (`stage_plot/`), for all projects. A tick with nothing to act on is off and grey, and comes back when it has something again. "Include hidden layers" is remembered now too; before it was off each time.
+- Without lamps there is still no plot.
+
+What is left after the 12 stages:
+
+- **To decide:** lamps on risers (question 11) and the older items of the v1.6 list (question 13).
+- **To look at once:** a real print, the Browse window and a PDF that is open in a viewer on Windows. Nobody has tried them.
+- **Known limits:** a lamp far in the house still makes the scale smaller, because lamps never leave their place. At very small scales an amp or a wedge can lie under a text. A picture (PNG) has no patch list. In a narrow legend the name of an unknown mode can be cut hard; the patch pages have more room. The power of a GDTF lamp is not printed.
 
 - **Findings:** 39, 45, 55, 56
 - **What:** Title block, lamp key, patch pages, one export dialog.
-- **Files:** `gui/stage_plot.py`, `gui/tabs/stage_tab.py`, `config/models.py`, `utils/fixture_io.py`
+- **Files:** `gui/stage_plot.py`, `gui/dialogs/stage_plot_dialog.py`, `config/models.py`, `utils/fixture_io.py`
 - **Tests:** `test_stage_plot.py`, saving and loading, patch list against the project
 - **Also changed on many-universes:** `config/models.py`
 
