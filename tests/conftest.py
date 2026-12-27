@@ -346,7 +346,7 @@ def _no_blocking_modals(monkeypatch):
     Any test that legitimately drives a dialog patches it out; this turns
     the ones that forget into an immediate, named failure.
     """
-    from PyQt6 import QtWidgets
+    from PyQt6 import QtGui, QtWidgets
 
     def _blocked(self, *args, **kwargs):
         raise RuntimeError(
@@ -360,6 +360,9 @@ def _no_blocking_modals(monkeypatch):
         return _raise
 
     monkeypatch.setattr(QtWidgets.QDialog, "exec", _blocked, raising=False)
+    # Nor may a test open a file or folder on the screen of the user.
+    monkeypatch.setattr(QtGui.QDesktopServices, "openUrl",
+                        staticmethod(_blocked_static("openUrl")))
     # QMenu is NOT a QDialog, but its exec() is the same modal trap: a
     # context-menu signal fan-out reached the tab's real menu handler
     # and froze two full -n auto runs before anyone looked at the

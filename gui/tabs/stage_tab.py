@@ -6,7 +6,7 @@ Anatomy (top to bottom, left to right):
 
 - a slim 38px action strip. Right-aligned: the "ACTIVE LAYER" micro
   caption, the drop-down of the stage layers (gui/widgets/
-  layer_picker.py), the "OTHERS: 25% · LOCKED" hint, a "MORPH..." button and "EXPORT RIDER PDF".
+  layer_picker.py), the "OTHERS: 25% · LOCKED" hint and a "MORPH..." button.
 - a 260px LIBRARY panel on the left, top to bottom: an expanded
   "STAGE SETTINGS" section (itself split into STAGE / MARKS / LAYERS
   collapsibles - STAGE combines dimensions, grid and view, and it is
@@ -454,18 +454,6 @@ class StageTab(BaseTab):
             "StageTab", "Take this show to another venue's rig"))
         self.morph_btn.clicked.connect(lambda: self.morph_requested.emit())
         strip_row.addWidget(self.morph_btn)
-
-        self.export_rider_btn = QtWidgets.QPushButton(QCoreApplication.translate(
-            "StageTab", "EXPORT RIDER PDF"))
-        self.export_rider_btn.setIcon(
-            line_icon("export", tokens["text_secondary"]))
-        self.export_rider_btn.setProperty("role", "cta-outline")
-        self.export_rider_btn.setFont(strip_font)
-        self.export_rider_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.export_rider_btn.setToolTip(
-            QCoreApplication.translate(
-                "StageTab", "Export the rig as a PDF or PNG stage plot"))
-        strip_row.addWidget(self.export_rider_btn)
         return strip
 
     # -- left library panel ---------------------------------------------
@@ -901,7 +889,8 @@ class StageTab(BaseTab):
         self.plot_stage_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.plot_stage_btn.setToolTip(
             QCoreApplication.translate(
-                "StageTab", "Export the rig as a PDF or PNG stage plot"))
+                "StageTab", "Export the rig as a PDF or PNG for the venue: the "
+                "plot,\nthe fixture types and the patch list"))
         footer_layout.addWidget(self.plot_stage_btn)
 
         # TCP status indicator
@@ -1468,10 +1457,7 @@ class StageTab(BaseTab):
             Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._layer_cycle_shortcut.activated.connect(self._cycle_active_layer)
 
-        # Stage plot export: strip CTA and the settings-section button
-        # share one handler.
-        self.plot_stage_btn.clicked.connect(self._export_stage_plot)
-        self.export_rider_btn.clicked.connect(self._export_stage_plot)
+        self.plot_stage_btn.clicked.connect(self.export_stage_plot)
 
         # Visualizer controls
         self.launch_visualizer_btn.clicked.connect(self._launch_visualizer)
@@ -1668,8 +1654,6 @@ class StageTab(BaseTab):
         from gui.icons import line_icon
         tokens = self._tokens
         self.morph_btn.setIcon(line_icon("morph", tokens["text_secondary"]))
-        self.export_rider_btn.setIcon(
-            line_icon("export", tokens["text_secondary"]))
         for section in self.sections.values():
             section.set_marker_color(tokens["text_secondary"])
         self.preview_collapse_btn.setIcon(line_icon(
@@ -2100,13 +2084,10 @@ class StageTab(BaseTab):
 
     # ── Stage plot export ─────────────────────────────────────────────
 
-    def _export_stage_plot(self):
-        """EXPORT RIDER PDF / PLOT STAGE: export the rig as a PDF or PNG.
-
-        Small options dialog (paper size + PNG resolution), then a save
-        dialog whose extension picks the format.
-        """
-        from gui.stage_plot import PAPER_PRESETS, StagePlotRenderer
+    def export_stage_plot(self) -> None:
+        """PLOT STAGE and File > Export Stage Plot: the one window that
+        exports the plot."""
+        from gui.dialogs.stage_plot_dialog import StagePlotDialog
 
         if not self.config.fixtures:
             QtWidgets.QMessageBox.warning(
@@ -2115,78 +2096,11 @@ class StageTab(BaseTab):
                     "StageTab", "Add fixtures before exporting a stage plot.")
             )
             return
-
-        dialog = QtWidgets.QDialog(self)
-        dialog.setWindowTitle(QCoreApplication.translate(
-            "StageTab", "Export Stage Plot"))
-        layout = QtWidgets.QFormLayout(dialog)
-
-        paper_combo = QtWidgets.QComboBox()
-        paper_combo.addItems(list(PAPER_PRESETS.keys()))
-        layout.addRow(QCoreApplication.translate(
-            "StageTab", "Paper size (landscape):"), paper_combo)
-
-        dpi_combo = QtWidgets.QComboBox()
-        dpi_combo.addItems(["150", "300"])
-        dpi_combo.setCurrentText("300")
-        dpi_combo.setToolTip(QCoreApplication.translate(
-            "StageTab", "Only used for PNG output; PDF is vector."))
-        layout.addRow(QCoreApplication.translate(
-            "StageTab", "PNG resolution (dpi):"), dpi_combo)
-
-        # Off again each time: the plot is what the plan shows. Without
-        # anything hidden there is nothing to include.
-        hidden_check = QtWidgets.QCheckBox(QCoreApplication.translate(
-            "StageTab", "Include hidden layers"))
-        hidden_check.setEnabled(bool(StagePlotRenderer(self.config).not_shown()))
-        hidden_check.setToolTip(QCoreApplication.translate(
-            "StageTab", "Otherwise the plot leaves them out and names them."))
-        layout.addRow(hidden_check)
-
-        buttons = dialog_buttons(dialog)
-        layout.addRow(buttons)
-
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-            return
-
-        renderer = StagePlotRenderer(
-            self.config, include_hidden=hidden_check.isChecked())
-        loaded_from = getattr(self.config, '_loaded_from', None)
-        default_dir = os.path.dirname(loaded_from) if loaded_from else ""
-        default_name = f"{renderer.title}_stage_plot.pdf"
-        default_path = os.path.join(default_dir, default_name) if default_dir else default_name
-
-        file_path, _ = QtWidgets.QFileDialog.getSaveFileName(
-            self, QCoreApplication.translate(
-                "StageTab", "Export Stage Plot"), default_path,
-            QCoreApplication.translate("StageTab", "PDF (*.pdf);;PNG (*.png)")
-        )
-        if not file_path:
-            return
-        if not os.path.splitext(file_path)[1]:
-            file_path += ".pdf"
-
-        try:
-            fmt = renderer.render(
-                file_path,
-                paper=paper_combo.currentText(),
-                dpi=int(dpi_combo.currentText()),
-            )
-        except Exception as e:
-            QtWidgets.QMessageBox.critical(
-                self, QCoreApplication.translate("StageTab", "Export Failed"),
-                QCoreApplication.translate(
-                    "StageTab", "Could not export the stage plot:\n{0}").format(
-                        e)
-            )
-            return
-
-        QtWidgets.QMessageBox.information(
-            self, QCoreApplication.translate("StageTab", "Exported"),
-            QCoreApplication.translate(
-                "StageTab", "Stage plot exported as {0}:\n{1}").format(
-                    fmt.upper(), file_path)
-        )
+        self.take_typed_places()
+        dialog = StagePlotDialog(
+            self.config, self.stage_view.rig_undo, self.window())
+        dialog.exec()
+        dialog.deleteLater()
 
     # ── Plan overlay chrome ───────────────────────────────────────────
 

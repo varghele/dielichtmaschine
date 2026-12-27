@@ -14,11 +14,8 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QPoint, QPointF, QRectF, Qt
+from PyQt6.QtCore import QPointF, QRectF
 from PyQt6.QtGui import QColor, QImage, QPainter, QTransform
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import (QCheckBox, QDialog,
-                             QDialogButtonBox, QFileDialog, QMessageBox)
 
 from config.models import (Configuration, FixtureGroup, Spot, StageElement,
                            StageLayer)
@@ -577,83 +574,3 @@ class TestTheFile:
         with pytest.raises(OSError):
             renderer.render(str(path), dpi=72)
         assert not path.exists()
-
-
-class TestTheDialog:
-    @pytest.fixture
-    def export(self, qapp, monkeypatch, tmp_path):
-        """PLOT STAGE with the mouse; ``use(dialog)`` works its options."""
-        from gui.tabs.stage_tab import StageTab
-        tabs, said = [], []
-        for kind in ("critical", "information", "warning"):
-            monkeypatch.setattr(
-                QMessageBox, kind,
-                lambda _p, title, text, kind=kind: said.append((kind, text)))
-        path = tmp_path / "plot.pdf"
-        monkeypatch.setattr(QFileDialog, "getSaveFileName",
-                            lambda *a, **k: (str(path), ""))
-        made = []
-        render = StagePlotRenderer.render
-        monkeypatch.setattr(
-            StagePlotRenderer, "render",
-            lambda self, *a, **k: made.append(self) or render(self, *a, **k))
-
-        def run(config, use=lambda dialog: None):
-            def opened(dialog):
-                dialog.show()
-                use(dialog)
-                QTest.mouseClick(
-                    dialog.findChild(QDialogButtonBox).button(
-                        QDialogButtonBox.StandardButton.Ok),
-                    Qt.MouseButton.LeftButton)
-                return dialog.result()
-
-            monkeypatch.setattr(QDialog, "exec", opened)
-            tab = StageTab(config)
-            tabs.append(tab)
-            tab.plot_stage_btn.click()
-            return said[-1]
-
-        run.path, run.made = path, made
-        yield run
-        for tab in tabs:
-            tab.cleanup()
-            tab.deleteLater()
-
-    @staticmethod
-    def _config(visible=False):
-        return Configuration(
-            fixtures=[lamp("A", 0, 0, layer="Air"), lamp("B", 1, 0)],
-            stage_layers=[StageLayer("Air", 0.5, visible=visible)])
-
-    def test_success_only_with_a_file(self, export):
-        kind, text = export(self._config())
-        assert kind == "information" and str(export.path) in text
-        assert export.path.exists()
-
-    def test_a_failure_is_said(self, export, monkeypatch):
-        def refuse(*args, **kwargs):
-            raise PermissionError(errno.EACCES, "Permission denied")
-
-        monkeypatch.setattr("config.models.tempfile.mkstemp", refuse)
-        kind, text = export(self._config())
-        assert kind == "critical" and "Permission denied" in text
-        assert not export.path.exists()
-
-    def test_the_tick_box_prints_the_hidden_layers(self, export):
-        def tick(dialog):
-            box = dialog.findChild(QCheckBox)
-            assert box.isEnabled() and not box.isChecked()
-            QTest.mouseClick(box, Qt.MouseButton.LeftButton,
-                             pos=QPoint(8, box.height() // 2))
-            assert box.isChecked()
-
-        export(self._config())
-        export(self._config(), tick)
-        assert [r.include_hidden for r in export.made] == [False, True]
-
-    def test_it_is_off_without_hidden_lamps(self, export):
-        states = []
-        export(self._config(visible=True), lambda dialog: states.append(
-            dialog.findChild(QCheckBox).isEnabled()))
-        assert states == [False]

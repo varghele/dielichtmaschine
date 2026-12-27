@@ -454,8 +454,8 @@ def _rows(root):
 @pytest.mark.parametrize(
     "index, slug", [pytest.param(i, s, id=s) for i, s, _ in TABS])
 def test_caps_buttons_in_a_row_share_one_typeface(small_window, index, slug):
-    """PLACE MARK was condensed beside MORPH... and EXPORT RIDER PDF in
-    the text font; the same on the Structure and Auto tabs."""
+    """PLACE MARK was condensed beside MORPH... in the text font; the same
+    on the Structure and Auto tabs."""
     from PyQt6.QtGui import QFontInfo
     from gui.typography import FONT_DISPLAY
     tab = _open_tab(small_window, index)

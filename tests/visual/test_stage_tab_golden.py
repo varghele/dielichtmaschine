@@ -1,8 +1,7 @@
 """Stage tab chrome goldens (reference screen 04-setup-stage.html).
 
 Pins the rebuilt Stage tab anatomy without touching the GL visualizer:
-the 38px action strip (right-aligned segmented layer chips, MORPH,
-EXPORT RIDER PDF), the 260px library panel (group rows, element +
+the 38px action strip (right-aligned segmented layer chips, MORPH), the 260px library panel (group rows, element +
 truss tiles, dashed hint, collapsed STAGE SETTINGS) and the 448px
 inspector (SELECTION card, X/Y/Z stat tiles, accent LAYER field,
 LAYERS rows).
@@ -89,8 +88,7 @@ def stage_tab(qapp, clean_sections, scene_config):
 def test_stage_action_strip_golden(qapp, stage_tab):
     """Action strip with an active layer: right-aligned ACTIVE LAYER
     caption, segmented chip group (ALL + three layers, BUEHNE accent-
-    FILLED, + LAYER, DEFINE...), the 25%/locked hint, disabled MORPH
-    and the EXPORT RIDER PDF CTA."""
+    FILLED, + LAYER, DEFINE...), the 25%/locked hint, disabled MORPH."""
     stage_tab._set_active_layer("Buehne")
     strip = stage_tab.action_strip
     strip.setFixedSize(1180, 38)

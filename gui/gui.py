@@ -1438,6 +1438,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.actionExportShowStructure.triggered.connect(self.export_show_structure_file)
         self.actionImportFixtureList.triggered.connect(self.import_fixture_list_file)
         self.actionExportFixtureList.triggered.connect(self.export_fixture_list_file)
+        self.actionExportStagePlot.triggered.connect(
+            lambda: self.stage_tab.export_stage_plot())
         self.actionImportCsvTable.triggered.connect(self.import_csv_lighting_table)
         self.actionImportShowsFromConfig.triggered.connect(self.import_shows_from_config_file)
         self.actionImportLegacyCsv.triggered.connect(self.import_legacy_csv_songs)

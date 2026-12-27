@@ -8,6 +8,7 @@ project each time, down to the marker for unsaved changes. A new action on
 the tab belongs into that table."""
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import asdict
 
@@ -407,8 +408,25 @@ def menu(name, entry, prepare=None, beside=(0.0, 0.0)):
     return act
 
 
+def fill_in_the_title_block(h):
+    path = os.path.join(os.path.dirname(h.config._loaded_from), "plot")
+
+    def export(dialog):
+        QTest.keyClicks(dialog.title_edits["show"], "Example Tour")
+        QTest.keyClicks(dialog.title_edits["notes"], "Haze is needed")
+        dialog.file_edit.setText(path)
+        dialog.export_btn.click()
+        dialog.cancel_btn.click()
+        return dialog.result()
+
+    h.dialogs.on("StagePlotDialog", export)
+    h.tab.plot_stage_btn.click()
+    assert os.path.exists(path + ".pdf")
+
+
 #: what: (the action, the name of its step)
 ACTIONS = {
+    "fill in the title block": (fill_in_the_title_block, "Change title block"),
     "drag a lamp": (
         lambda h: h.drag((-3, -1), (-2, -0.5)), "Move PAR 1"),
     "drag a lamp off the grid": (
@@ -901,6 +919,20 @@ def test_every_action(hand, name):
     window._write_tabs_to_config()
     assert whole(window)[0] == hand.before[0]
     assert not window.is_config_dirty()
+
+
+def test_the_plot_from_the_file_menu(hand):
+    """On any tab, and with the same undo list."""
+    seen = []
+    hand.dialogs.on("StagePlotDialog", lambda dialog: (
+        seen.append(dialog.rig_undo), CANCEL)[1])
+    goto_tab(hand.window, TAB_STRUCTURE)
+    action, = (action for action in hand.window.menuFile.actions()
+               if action.text() == "Export Stage Plot...")
+    action.trigger()
+    assert seen == [hand.window.rig_undo]
+    assert not hand.undo_list.count()
+    assert not hand.window.is_config_dirty()
 
 
 def test_all_of_them_one_after_the_other(hand):

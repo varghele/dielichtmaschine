@@ -122,8 +122,15 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
 - **A desk far in the house no longer shrinks the plot.** It stands at the edge
   of the page with its true distance written beside it. Lamps and trusses always
   stay at their true place.
-- **Marks for aiming are no longer on the printed plot,** where nobody knew what
-  the crosses meant.
+- **Marks for aiming are only on the printed plot when you tick "Show marks",**
+  then with a line in the legend. Nobody knew what the crosses meant.
+- **One window exports the plot:** PLOT STAGE on the Stage tab, or File > Export
+  Stage Plot. It has format, paper, landscape or portrait, what to print, the
+  file, and the title block: show, venue, name, phone or mail, version and notes.
+  Those are saved in the project, and empty ones are not printed. The window
+  remembers the other choices and opens the finished file with one click. The
+  ending of the file always follows the format. The second button, EXPORT RIDER
+  PDF, did the same and is gone.
 - **Groups have letters on the plot,** at the lamp and in the legend, for prints
   in black and white. A long legend goes into columns and stays on the page.
 - **The size of a truss is asked for in the right words:** length, arm length,

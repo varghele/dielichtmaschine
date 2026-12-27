@@ -88,11 +88,18 @@ def _new_project():
     return NewProjectDialog(list_templates())
 
 
+def _stage_plot():
+    from gui.dialogs.stage_plot_dialog import StagePlotDialog
+    from gui.stage_undo import RigUndo
+    config = _config()
+    return StagePlotDialog(config, RigUndo(config))
+
+
 CASES = [(_render, "Render"), (_warnings, "Close"), (_diagnostics, "Close"),
          (_preflight, "Close"), (_autogen, "GENERATE"), (_crash, "Close"),
          (_orientation, "Apply"), (_matrix_grid, "OK"),
          (_duplicate, "Duplicate"), (_element_size, "OK"),
-         (_new_project, "OK")]
+         (_new_project, "OK"), (_stage_plot, "Export")]
 
 
 def _record_presses(dialog):

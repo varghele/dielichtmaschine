@@ -693,7 +693,7 @@ class TestLibraryPanel:
 
 
 class TestActionStrip:
-    """38px strip: chips right-aligned, MORPH disabled, EXPORT wired."""
+    """38px strip: chips right-aligned, MORPH disabled."""
 
     @pytest.fixture
     def tab(self, qapp, rig_config):
@@ -716,15 +716,6 @@ class TestActionStrip:
         assert "drop one mark" in tip
         assert "Hold Shift to keep placing" in tip
 
-    def test_export_rider_runs_the_stage_plot_export(self, tab, monkeypatch):
-        calls = []
-        monkeypatch.setattr(tab, "_export_stage_plot",
-                            lambda: calls.append("export"))
-        # Rebind: the signal holds the original bound method.
-        tab.export_rider_btn.clicked.disconnect()
-        tab.export_rider_btn.clicked.connect(tab._export_stage_plot)
-        tab.export_rider_btn.click()
-        assert calls == ["export"]
 
 class TestPlanOverlays:
     """Overlay chrome on the plan: caption, badge, legend, title block."""

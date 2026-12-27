@@ -100,6 +100,25 @@ def test_the_export_dialog_does_not_squeeze_its_fields(language, qapp):
         dialog.deleteLater()
 
 
+def test_the_plot_dialog_fits_a_small_screen(language, qapp):
+    """1280x720 less a title bar and a task bar, and no label is cut."""
+    from PyQt6.QtWidgets import QCheckBox, QLabel
+    from tests.unit import test_dialog_default_buttons as plain
+    dialog = plain._stage_plot()
+    dialog.show()
+    qapp.processEvents()
+    try:
+        assert dialog.width() <= 1000 and dialog.height() <= 620
+        for widget in [*dialog.findChildren(QLabel),
+                       *dialog.findChildren(QCheckBox)]:
+            if widget is not dialog.note:
+                assert widget.width() >= widget.sizeHint().width(), \
+                    widget.text()
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+
+
 def test_the_rgb_wheel_switch_keeps_its_height(language, qapp):
     """RGB / WHEEL in the colour dialog were 15 px high."""
     from config.models import ColourBlock

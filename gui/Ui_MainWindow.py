@@ -195,6 +195,7 @@ class Ui_MainWindow(object):
         self.actionImportCsvTable = QAction(
             QtCore.QCoreApplication.translate("Shell", "Import Lighting Table (CSV)..."), MainWindow)
         self.actionExportFixtureList = QAction(QtCore.QCoreApplication.translate("Shell", "Export Fixture List..."), MainWindow)
+        self.actionExportStagePlot = QAction(QtCore.QCoreApplication.translate("Shell", "Export Stage Plot..."), MainWindow)
         self.actionImportShowsFromConfig = QAction(QtCore.QCoreApplication.translate("Shell", "Import Songs from Project..."), MainWindow)
         self.actionImportLegacyCsv = QAction(QtCore.QCoreApplication.translate("Shell", "Import Legacy CSV Songs..."), MainWindow)
         self.actionImportWorkspace = QAction(QtCore.QCoreApplication.translate("Shell", "Import QLC+ Workspace..."), MainWindow)
@@ -216,6 +217,7 @@ class Ui_MainWindow(object):
         self.menuFile.addAction(self.actionImportFixtureList)
         self.menuFile.addAction(self.actionImportCsvTable)
         self.menuFile.addAction(self.actionExportFixtureList)
+        self.menuFile.addAction(self.actionExportStagePlot)
         self.menuFile.addSeparator()
         self.menuFile.addAction(self.actionImportWorkspace)
         self.menuFile.addAction(self.actionCreateWorkspace)

@@ -145,7 +145,7 @@ class TestSwitchedSurfaces:
         assert LIGHT["accent_line"] in stage.active_layer_badge.styleSheet()
         for section in stage.sections.values():
             assert section._color == LIGHT["text_secondary"]
-        assert _icon_ink(stage.export_rider_btn.icon()) == \
+        assert _icon_ink(stage.morph_btn.icon()) == \
             LIGHT["text_secondary"].upper()
 
     def test_orientation_rotate_buttons_keep_their_padding(self, window):

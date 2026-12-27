@@ -106,6 +106,8 @@ python scripts/install_desk_tools.py    # QLC+ 4 and 5, into ~/.cache
   crashed inside Qt.
 - `test_new_project_window.py` starts a project from nothing, with mouse and
   keys: empty stage, search, mode, copies, Delete, save, open.
+- `test_plot_window.py` types the title block, exports the stage plot, reads the
+  PDF, saves, and opens the project and the window of the export again.
 
 Everything runs in a sandbox (`sandbox.py`) with its own home folder and no
 network, so it cannot reach a rig or the settings of the user. Playback is
