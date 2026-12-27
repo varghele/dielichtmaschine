@@ -722,6 +722,13 @@ def slot_errors(monkeypatch):
     assert errors == []
 
 
+@pytest.fixture(autouse=True)
+def axes_as_before(monkeypatch):
+    """"Show orientation axes" is kept in the class: a test that ticks it
+    must not leave it on for the plans of later tests."""
+    monkeypatch.setattr(FixtureItem, "show_orientation_axes", False)
+
+
 @pytest.fixture
 def yes(monkeypatch):
     """Every question is answered with Yes; returns what was asked."""
