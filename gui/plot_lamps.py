@@ -14,6 +14,9 @@ white:
 - a lamp that is mostly under another one has a dashed edge on top of that.
 - the letter of a group stands in a box in the colour of the group, at the
   lamp and in the legend. The box keeps it apart from number and address.
+- with several lamp types on the page each has a small letter (``TypeCodes``)
+  in its lens, as in the lamp key. A lamp that does not show its lens, or a
+  stack of several types, has it in its text.
 """
 
 import re
@@ -50,6 +53,11 @@ BADGE = 2.1
 
 #: Without I and O, which look like numbers.
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+#: Those of the lamp types: none that looks like a number, hangs below its line,
+#: or is too wide for a small lens.
+SMALL_LETTERS = "abcdefhknrstuvxz"
+#: The size of such a letter, in mm: it goes with the symbol.
+CODE_MM, LARGEST_CODE_MM = 2.2, 3.2
 
 
 # -- groups ------------------------------------------------------------------
@@ -65,11 +73,29 @@ def group_letters(config) -> dict:
     project is another one after saving and loading. A, B, C ... Z, AA, AB.
     A group that is not printed keeps its letter."""
     names = sorted(config.groups, key=lambda name: (_in_order(name), name))
-    letters, size = {}, len(LETTERS)
-    for n, name in enumerate(names):
-        letters[name] = (LETTERS[n // size - 1] if n >= size else "") \
-            + LETTERS[n % size]
-    return letters
+    return {name: _letter(n, LETTERS) for n, name in enumerate(names)}
+
+
+def _letter(n: int, letters: str) -> str:
+    size = len(letters)
+    return (_letter(n // size - 1, letters) if n >= size else "") \
+        + letters[n % size]
+
+
+class TypeCodes:
+    """The small letters of these lamp types (``patch_list.lamp_types``), in
+    their order. One type alone needs none."""
+
+    def __init__(self, types: list):
+        self._of = {id(fixture.fixture): _letter(n, SMALL_LETTERS)
+                    for n, kind in enumerate(types) for fixture in kind.lamps
+                    } if len(types) > 1 else {}
+
+    def __bool__(self) -> bool:
+        return bool(self._of)
+
+    def of(self, fixture) -> str:
+        return self._of.get(id(fixture), "")
 
 
 def ink_on(color: QColor) -> QColor:
@@ -272,9 +298,40 @@ def _ink_pen(sheet, wide: float) -> QPen:
                 Qt.PenJoinStyle.MiterJoin)
 
 
-def draw_symbol(painter, sheet, symbol: Symbol) -> None:
+def code_box(sheet, symbol: Symbol, code: str) -> QRectF:
+    """Where the letter of its type stands in a symbol, upright."""
+    at = symbol.turn.map(QPointF(0, 0))
+    return _code_box(sheet, at, symbol.body, code, 1.0 * sheet.mm)[1]
+
+
+def _code_box(sheet, at: QPointF, body: QRectF, code: str,
+              mm: float) -> tuple:
+    """(size of the letter in tm, its box). ``mm`` is the unit of the
+    symbol."""
+    size = min(max(CODE_MM, 0.5 * min(body.width(), body.height()) / mm),
+               LARGEST_CODE_MM) * mm / sheet.tm
+    wide = sheet.width_of(code, size, True) + 0.4 * mm
+    high = min(0.85 * size * sheet.tm, min(body.width(), body.height()))
+    return size, QRectF(at.x() - wide / 2, at.y() - high / 2, wide, high)
+
+
+def draw_code(painter, sheet, at: QPointF, body: QRectF, kind: str,
+              code: str, mm: float) -> None:
+    """The letter of a type in the middle of its symbol: in the white lens, on
+    a bar on white ground."""
+    size, box = _code_box(sheet, at, body, code, mm)
+    if kind in BAR_TYPES:
+        painter.fillRect(box, QColor(STAGE_PLOT["paper"]))
+    painter.setPen(QColor(STAGE_PLOT["ink"]))
+    painter.setFont(sheet.font(size, bold=True))
+    painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter
+                              | Qt.TextFlag.TextDontClip), code)
+
+
+def draw_symbol(painter, sheet, symbol: Symbol, coded: bool = False) -> None:
     """Without its arrow and its number: those are drawn when all symbols are
-    there, so that none hides them."""
+    there, so that none hides them. ``coded``: the letter of its type comes
+    into its lens."""
     mm, lamp = sheet.mm, symbol.stack.top
     pen = _ink_pen(sheet, PEN_MM)
     kind, body = lamp.fixture.type, symbol.body
@@ -295,13 +352,15 @@ def draw_symbol(painter, sheet, symbol: Symbol) -> None:
     if kind in BAR_TYPES:
         _draw_cells(painter, mm, body, lamp)
     else:
-        _draw_lens(painter, sheet, body, kind)
+        _draw_lens(painter, sheet, body, kind, coded)
     painter.restore()
 
 
-def draw_type(painter, sheet, box: QRectF, lamp: Lamp) -> None:
+def draw_type(painter, sheet, box: QRectF, lamp: Lamp, code: str = ""
+              ) -> None:
     """A lamp type in the lamp key, in the size of the row: its symbol as it
-    lies from above, a bar along the row, in no group's colour."""
+    lies from above, a bar along the row, in no group's colour, with the
+    letter ``code``."""
     tm, kind = sheet.tm, lamp.fixture.type
     if kind in BAR_TYPES:
         across, deep = lamp.seen.across, lamp.seen.deep
@@ -324,7 +383,9 @@ def draw_type(painter, sheet, box: QRectF, lamp: Lamp) -> None:
     if kind in BAR_TYPES:
         _draw_cells(painter, sheet.mm, body, lamp)
     else:
-        _draw_lens(painter, sheet, body, kind)
+        _draw_lens(painter, sheet, body, kind, bool(code))
+    if code:
+        draw_code(painter, sheet, body.center(), body, kind, code, tm)
 
 
 def draw_hidden(painter, sheet, symbol: Symbol) -> None:
@@ -386,9 +447,15 @@ def _tint(color) -> QColor:
         color.redF(), color.greenF(), color.blueF())))
 
 
-def _draw_lens(painter, sheet, body: QRectF, kind: str) -> None:
-    """What tells the types apart: a spot has a dot in its lens."""
+def _draw_lens(painter, sheet, body: QRectF, kind: str,
+               coded: bool = False) -> None:
+    """What tells the types apart: a spot has a dot in its lens. With the
+    letter of its type (``coded``) the lens is white and has only that."""
     middle, half = body.center(), body.width() / 2
+    if coded:
+        painter.setBrush(QColor(STAGE_PLOT["paper"]))
+        painter.drawEllipse(middle, 0.7 * half, 0.7 * half)
+        return
     if kind in ("PAR", "WASH", "MH"):
         size = half * (0.5 if kind == "PAR" else 0.66)
         painter.drawEllipse(middle, size, size)
@@ -442,8 +509,8 @@ ROWS, FEWER_ROWS = 12, 6
 
 class Cell(NamedTuple):
     """A piece of a text. ``what`` is "group", "name" (the number, if the lamp
-    has one), "address", "layer", "height" or "sign" (a small lamp, its
-    ``light`` is that of ``Lamp``)."""
+    has one), "address", "layer", "height", "type" (the letter of its type, in
+    a circle) or "sign" (a small lamp, its ``light`` is that of ``Lamp``)."""
     what: str
     text: str
     size: float
@@ -489,7 +556,7 @@ class Caption:
         wide = self.sheet.width_of(cell.text, cell.size, cell.bold) \
             if cell.text else 0.0
         return max(wide + 0.8 * tm, self._high(cell)) \
-            if cell.what == "group" and cell.text else wide
+            if cell.what in ("group", "type") and cell.text else wide
 
     def _high(self, cell: Cell) -> float:
         if cell.what == "sign":
@@ -539,12 +606,27 @@ class Caption:
             draw_letter(painter, self.sheet, QRectF(
                 box.left(), box.center().y() - high / 2, self._width(cell),
                 high), cell.text, cell.color, cell.size)
+        elif cell.what == "type":
+            draw_round_code(painter, self.sheet, box, cell.text, cell.size)
         else:
             painter.setPen(QColor(cell.color or STAGE_PLOT["ink"]))
             painter.setFont(self.sheet.font(cell.size, cell.bold))
             painter.drawText(box, int(
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
                 | Qt.TextFlag.TextDontClip), cell.text)
+
+
+def draw_round_code(painter, sheet, box: QRectF, code: str,
+                    size: float) -> None:
+    """The letter of a type in a text: in a circle, like a lens."""
+    high = sheet.line_of(size, True) - 0.3 * sheet.tm
+    lens = QRectF(box.left(), box.center().y() - high / 2, box.width(), high)
+    painter.setPen(_ink_pen(sheet, 0.15))
+    painter.setBrush(QColor(STAGE_PLOT["paper"]))
+    painter.drawRoundedRect(lens, high / 2, high / 2)
+    painter.setPen(QColor(STAGE_PLOT["ink"]))
+    painter.setFont(sheet.font(size, bold=True))
+    painter.drawText(lens, int(Qt.AlignmentFlag.AlignCenter), code)
 
 
 def draw_sign(painter, sheet, at: QPointF, stands: bool,
@@ -586,17 +668,18 @@ STEPS = ((LONG_MM, True, True, True, 0.0),
 
 
 def offers_of(sheet, config, stack: Stack, letters: dict, layers: dict,
-              height_text) -> list:
+              height_text, code_of=lambda fixture: "") -> list:
     """What can stand at a lamp, the best first: the letters of its groups
     with its number or name, and below address, layer (L1) and height. In the
     table of a stack each lamp is a line that begins with its height. Where
-    there is no room it is less, at last only the address."""
+    there is no room it is less, at last only the address, with the letter of
+    the type (``code_of``) where the symbol does not show it."""
     offers, seen = [], []
     for wide, with_groups, with_height, with_name, cost in STEPS:
         lines = _lines_of(
             sheet, config, stack, letters if with_groups else {}, layers,
             height_text if with_height else None,
-            wide * sheet.tm if with_name else 0.0)
+            wide * sheet.tm if with_name else 0.0, code_of)
         if lines in seen:
             continue        # there was nothing to leave out
         # A shorter name is as complete.
@@ -617,7 +700,7 @@ def _whats(lines) -> list:
 
 
 def _lines_of(sheet, config, stack: Stack, letters: dict, layers: dict,
-              height_text, name_width: float) -> list:
+              height_text, name_width: float, code_of) -> list:
     def groups(lamp):
         return [Cell("group", letters[name], LETTER, True,
                      config.groups[name].color)
@@ -640,9 +723,13 @@ def _lines_of(sheet, config, stack: Stack, letters: dict, layers: dict,
         return Cell("layer", layers.get(lamp.fixture.layer or "", "")
                     if height_text else "", SECOND)
 
+    def code(lamp):
+        text = code_of(lamp.fixture)
+        return [Cell("type", text, SECOND, True)] if text else []
+
     if len(stack.lamps) == 1:
         lamp, = stack.lamps
-        below = [address(lamp), layer(lamp), Cell(
+        below = [address(lamp), *code(lamp), layer(lamp), Cell(
             "height", height_text(lamp.fixture) if height_text else "",
             SECOND)]
         return [line for line in (
@@ -657,7 +744,7 @@ def _lines_of(sheet, config, stack: Stack, letters: dict, layers: dict,
         sign = [Cell("sign", "stands" if lamp.stands else "hangs", 0,
                      light=lamp.light)] if stack.mixed and name_width else []
         lines.append([*height, *sign, *boxes, *name(lamp), address(lamp),
-                      layer(lamp)])
+                      *code(lamp), layer(lamp)])
     if not any(line[-1].text for line in lines):
         lines = [line[:-1] for line in lines]
     return lines

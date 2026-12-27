@@ -20,7 +20,9 @@ from gui import plot_lamps
 from gui.plot_sheet import Sheet, side_of
 from gui.plot_title import TitleBlock
 from gui.theme_tokens import STAGE_PLOT
-from utils.patch_list import hangs_on, lamp_types, patch_list, tidy, total
+from utils.patch_list import (
+    by_truss, hangs_on, lamp_types, patch_list, tidy, total)
+from utils.stage_element_catalog import CATALOG, is_truss
 
 #: All in tm (``Sheet``), the margins in mm.
 MARGIN_MM = 8.0
@@ -186,10 +188,11 @@ class PatchPages:
             QCoreApplication.translate("StagePlot", "{0} · Patch List")
             if plot.patch_list else QCoreApplication.translate(
                 "StagePlot", "{0} · Stage Plot"),
-            self.sheet.page.width() - 2 * margin, 0)
+            self.sheet.page.width() - 2 * margin, 0, numbered=True)
         self.room = self.sheet.page.adjusted(
             margin, margin + self.title.height, -margin, -margin)
         self.pages = []     # [[(place from the top, Item)]]
+        self.foot = []      # the lines at the end of each page
 
     @property
     def count(self) -> int:
@@ -202,8 +205,19 @@ class PatchPages:
         """``with_key``: the lamp key had no room on the plot, ``with_notes``:
         it does not have all of the notes."""
         self.pages, self._at = [[]], 0.0
+        # What the columns mean: these pages are read without the plot.
+        self.foot = self._lines(QCoreApplication.translate(
+            "StagePlot", "SR, SL = stage right, stage left of the centre line "
+            "(CL), as seen facing the audience. Depth (D) from the front edge. "
+            "Height above the stage floor."), ink="subtitle") \
+            if with_patch else []
+        self.room.setBottom(self.sheet.page.bottom() - MARGIN_MM
+                            * self.sheet.mm - sum(
+                                line.high for line in self.foot))
         if with_key:
             self._put_key()
+        if self.plot.left_out and (with_key or with_patch or with_notes):
+            self._put_left_out()
         if with_patch:
             self._put_patch()
         if with_notes:
@@ -246,11 +260,12 @@ class PatchPages:
                     flags, more)
         return Item(sheet.line_of(size, bold) + 2 * PAD_MM * sheet.tm, draw)
 
-    def _lines(self, text: str, bold: bool = False) -> list:
+    def _lines(self, text: str, bold: bool = False, ink: str = "ink"
+               ) -> list:
         """A text as long as it is."""
         lines, _all = self.sheet.wrapped(text, TEXT, bold, self.room.width(),
                                          100000)
-        return [self._text(line, TEXT, bold) for line in lines]
+        return [self._text(line, TEXT, bold, ink) for line in lines]
 
     def _put_table(self, heading: str, more: str, notes: list, table: Table,
                    rows: list) -> None:
@@ -301,14 +316,28 @@ class PatchPages:
 
         def sign(kind):
             lamp = plot_lamps.lamp_of(config, kind.sample.fixture)
+            code = self.plot.codes.of(kind.sample.fixture)
             return lambda painter, box: plot_lamps.draw_type(
-                painter, self.sheet, box, lamp)
+                painter, self.sheet, box, lamp, code)
         self._put_table(
             QCoreApplication.translate("StagePlot", "Lamp types"), "", [],
             table, [table.row(texts, sign(kind))
                     for texts, kind in zip(rows, kinds)])
 
-    def _cells(self, lamp, twice: set) -> list:
+    def _put_left_out(self) -> None:
+        """The names the plot had no room for: those of trusses first, they
+        have the heights."""
+        texts = [text for _thing, text in sorted(
+            self.plot.left_out, key=lambda item: not is_truss(
+                getattr(item[0], "kind", "")))]
+        lines = self._lines("; ".join(texts))
+        heading = QCoreApplication.translate(
+            "StagePlot", "Not named on the plot")
+        self._space()
+        self._put(self._text(heading, HEADING, True), lines[0].high)
+        self._put_rows(lines, [self._again(heading)])
+
+    def _cells(self, lamp, marked: set) -> list:
         config, fixture = self.plot.config, lamp.fixture
         side, x = side_of(fixture.x), f"{abs(round(fixture.x, 2)):g} m"
         depth = fixture.y + float(config.stage_height or 6.0) / 2
@@ -316,7 +345,7 @@ class PatchPages:
         if lamp.last > lamp.first:
             address += f"-{lamp.last}"
         return [
-            address + (" !" if id(fixture) in twice else ""),
+            address + (" !" if id(fixture) in marked else ""),
             str(lamp.row["number"]), lamp.name,
             lamp.called, lamp.mode or "?",
             ("?" if lamp.channels is None else str(lamp.channels))
@@ -348,9 +377,10 @@ class PatchPages:
         universes = patch_list(self.plot.config, self.plot.fixtures())
         cells = []
         for universe in universes:
-            twice = {id(lamp.fixture) for shared in universe.twice
-                     for lamp in shared.lamps}
-            cells.append([self._cells(lamp, twice)
+            marked = {id(lamp.fixture) for lamps in (
+                universe.beyond, *(shared.lamps for shared in universe.twice))
+                for lamp in lamps}
+            cells.append([self._cells(lamp, marked)
                           for lamp in universe.lamps])
         table = Table(self.sheet, columns, sum(cells, []), self.room.width())
         for universe, rows in zip(universes, cells):
@@ -404,36 +434,66 @@ class PatchPages:
                 "channels are those of the project"))
         return found
 
+    def _sums(self, lamps: list, *whats) -> list:
+        """"Power 200 W (not known: 1 lamp)" for each of ``whats``, as far as
+        anything is known of it."""
+        parts = []
+        for what in whats:
+            text = {
+                "channels": QCoreApplication.translate(
+                    "StagePlot", "{0} channels"),
+                "watts": QCoreApplication.translate(
+                    "StagePlot", "Power {0} W"),
+                "kilos": QCoreApplication.translate(
+                    "StagePlot", "Weight {0} kg")}[what]
+            found = total(lamps, what)
+            if found.unknown == len(lamps):
+                continue
+            text = text.format(amount(found.value))
+            parts.append(text if not found.unknown
+                         else QCoreApplication.translate(
+                             "StagePlot", "{0} (not known: {1})").format(
+                                 text, self.plot.amount(
+                                     [None] * found.unknown, [])))
+        return parts
+
     def _put_total(self, universes: list) -> None:
         lamps = sum((universe.lamps for universe in universes), [])
-
-        def with_unknown(text, unknown):
-            return text if not unknown else QCoreApplication.translate(
-                "StagePlot", "{0} (not known: {1})").format(
-                    text, self.plot.amount([None] * unknown, []))
-
-        parts = [self.plot.amount(lamps, []), (
-            QCoreApplication.translate("StagePlot", "{0} universe")
-            if len(universes) == 1 else QCoreApplication.translate(
-                "StagePlot", "{0} universes")).format(len(universes))]
-        for what, text in (
-                ("channels", QCoreApplication.translate(
-                    "StagePlot", "{0} channels")),
-                ("watts", QCoreApplication.translate(
-                    "StagePlot", "Power {0} W")),
-                ("kilos", QCoreApplication.translate(
-                    "StagePlot", "Weight {0} kg"))):
-            found = total(lamps, what)
-            if found.unknown < len(lamps):
-                parts.append(with_unknown(
-                    text.format(amount(found.value)), found.unknown))
         self._space()
-        lines = self._lines(" · ".join(parts))
+        lines = self._lines(" · ".join([
+            self.plot.amount(lamps, []), (
+                QCoreApplication.translate("StagePlot", "{0} universe")
+                if len(universes) == 1 else QCoreApplication.translate(
+                    "StagePlot", "{0} universes")).format(len(universes)),
+            *self._sums(lamps, "channels", "watts", "kilos")]))
         self._put(self._text(QCoreApplication.translate(
             "StagePlot", "Total"), HEADING, True), sum(
                 line.high for line in lines))
         for line in lines:
             self._put(line)
+        self._put_trusses(lamps)
+
+    def _put_trusses(self, lamps: list) -> None:
+        """What hangs on each truss: a rigger asks for that, not for the sum
+        of all."""
+        trusses = by_truss(self.plot.config, lamps)
+        if trusses[0][0] is None:
+            return      # nothing hangs
+        rows = []
+        for truss, there in trusses:
+            name = QCoreApplication.translate(
+                "StagePlot", "Not on a truss") if truss is None \
+                else tidy(truss.label) or CATALOG[truss.kind].label
+            rows.append(self._lines(f"{name}: " + " · ".join([
+                self.plot.amount(there, []),
+                *self._sums(there, "kilos", "watts")])))
+        heading = QCoreApplication.translate("StagePlot", "On each truss")
+        self._space()
+        self._put(self._text(
+            heading, HEADING, True, more=QCoreApplication.translate(
+                "StagePlot", "the lamps alone, without truss, clamps and "
+                "cables")), sum(line.high for line in rows[0]))
+        self._put_rows(sum(rows, []), [self._again(heading)])
 
     def _put_notes(self) -> None:
         lines = self._lines(self.plot.config.plot_title.notes)
@@ -449,9 +509,15 @@ class PatchPages:
         sheet = self.sheet
         painter.fillRect(sheet.page, QColor(STAGE_PLOT["paper"]))
         margin = MARGIN_MM * sheet.mm
-        free = self.title.draw(painter, margin, margin,
-                               f"{page + 2} / {self.count + 1}")
-        self.plot.draw_patch_facts(painter, sheet, free)
+        facts, missing = self.title.draw(
+            painter, margin, margin, f"{page + 2} / {self.count + 1}")
+        self.plot.draw_patch_facts(painter, sheet, facts, missing,
+                                   self.title.dated)
+        at = self.room.bottom()
+        for line in self.foot:
+            line.draw(painter, QRectF(self.room.left(), at,
+                                      self.room.width(), line.high))
+            at += line.high
         for at, item in self.pages[page]:
             item.draw(painter, QRectF(
                 self.room.left(), self.room.top() + at, self.room.width(),

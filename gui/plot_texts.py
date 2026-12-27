@@ -42,7 +42,8 @@ UNCLEAR, UNCLEAR_MM = 3.0, 1.2
 AS_NEAR_MM, NEARER_MM, NEARER = 1.0, 0.15, 1.15
 #: Room for a line, and what must not be in it.
 CLEAR = 0.9
-IN_THE_WAY = frozenset(("text", "lamp", "count", "leader", "mark", "tick"))
+IN_THE_WAY = frozenset(("text", "lamp", "code", "count", "leader", "mark",
+                        "tick"))
 #: What is smaller is taken for its box.
 SMALL_MM = 6.0
 #: So often the texts are placed anew in a crowd.
@@ -254,8 +255,8 @@ class Places:
         for label in labels:
             if self.work > 0:
                 self._improve(label)
-        # Once more for those still far away: others have moved since.
-        for label in labels:
+        # Again for those still far away: others have moved since.
+        for label in labels + labels:
             self._make_room(label)
         found = [self._there[label] for label in labels
                  if label in self._there]

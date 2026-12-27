@@ -12,7 +12,7 @@ to compare two areas.
 from itertools import combinations
 from typing import NamedTuple
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QPolygonF
 
 from gui.plot_patch import PatchPages
@@ -183,11 +183,12 @@ def overlaps(sheet: Sheet) -> list:
                 middle.x() - size, middle.y() - size, 2 * size, 2 * size))))
     # What stands at the lower edge instead of at its place, and the line
     # above it, which may only have its own text on it.
-    for row in plot.far_rows:
-        for element, *_ in row:
-            box, = (shape.box for shape in plot.shapes.of("element")
-                    if shape.owner is element)
-            things.append((f"the box of {element.label!r}", corners(box)))
+    far = []
+    for element in plot.far:
+        box, = (shape.box for shape in plot.shapes.of("element")
+                if shape.owner is element)
+        far.append(box)
+        things.append((f"the box of {element.label!r}", corners(box)))
 
     def name_of(owner):
         return owner.top.fixture.name if hasattr(owner, "top") \
@@ -198,11 +199,23 @@ def overlaps(sheet: Sheet) -> list:
     assert {id(placed) for placed in plot.leaders} >= {
         id(placed) for placed in plot.captions if placed.line is not None}
     # What stands in a symbol on purpose: how many lamps it is, and the
-    # question mark of a type nobody knows.
+    # question mark of a type nobody knows. Then the numbers of what stands at
+    # the lower edge.
     counts = [symbol.count for symbol in plot.symbols
-              if symbol.count is not None]
+              if symbol.count is not None] + far
     for text in texts:
         if text.text == "?":
+            continue
+        own = letter_in(sheet, text)
+        if own is not None:
+            # In its own lamp, over what that covers, and under nothing.
+            above = plot.symbols[own + 1:]
+            wrong += [f"{text.text!r} lies on {what}" for what, area in [
+                *((f"the lamp {symbol.stack.top.fixture.name!r}", corners(
+                    symbol.outline.toFillPolygon())) for symbol in above),
+                *(("an arrow", _line(tick)) for symbol in plot.symbols
+                  for tick in symbol.ticks)]
+                if on_each_other(text.ink, area)]
             continue
         for what, area in things:
             if on_each_other(text.ink, area) and not (
@@ -255,6 +268,37 @@ def overlaps(sheet: Sheet) -> list:
             wrong.append(f"the text of {own[0][1]!r} is nearer to "
                          f"{nearest[1]!r}")
     return wrong
+
+
+def letter_in(sheet: Sheet, text: Text):
+    """The place in ``plot.symbols`` of the lamp whose type this letter in its
+    lens is, None for any other text."""
+    if len(text.text) > 2 or not text.text.islower():
+        return None
+    middle = text.room.center()
+    return next((n for n, symbol in reversed(list(enumerate(
+        sheet.plot.symbols))) if QLineF(symbol.turn.map(
+            QPointF(0, 0)), middle).length() < HAIR), None)
+
+
+def without_type(sheet: Sheet) -> list:
+    """The lamps of which the page does not say which type of the lamp key
+    they are: neither in their lens nor in their text."""
+    plot = sheet.plot
+    # A lens speaks for all lamps in that place when they are alike.
+    seen = {id(lamp.fixture): text.text for text in sheet.texts
+            for n in [letter_in(sheet, text)] if n is not None
+            for lamp in plot.symbols[n].stack.lamps}
+    said = {}
+    for placed in plot.captions:
+        for lamp, line in zip(placed.label.owner.lamps,
+                              placed.offer.caption.lines
+                              if placed.offer.caption.table else
+                              [sum(placed.offer.caption.lines, [])]):
+            said[id(lamp.fixture)] = next(
+                (cell.text for cell in line if cell.what == "type"), None)
+    return [lamp.name for lamp in plot.fixtures() if plot.codes.of(lamp)
+            not in (seen.get(id(lamp)), said.get(id(lamp)))]
 
 
 def unnamed_lamps(sheet: Sheet) -> int:

@@ -238,7 +238,7 @@ ALLOWED = {
             ("FILTER_MARK", "◐"): 1,
         },
         "gui/stage_plot.py": {
-            ("StagePlotRenderer._draw_edges", "▼"): 2,
+            ("StagePlotRenderer._audience", "▼"): 2,
         },
         "gui/tabs/auto_tab.py": {
             ("AutoTab.__init__", "▸"): 2,

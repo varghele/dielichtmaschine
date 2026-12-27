@@ -172,9 +172,25 @@ def total(lamps, what: str) -> Total:
                  sum(value is None for value in values))
 
 
+def truss_of(config, fixture):
+    """The truss a lamp hangs on, or None."""
+    return next((e for e in config.stage_elements if fixture.docked_to
+                 and e.element_id == fixture.docked_to), None)
+
+
+def by_truss(config, lamps) -> list:
+    """[(truss, its lamps)] by the names of the trusses, at the end (None,
+    lamps) for those on none."""
+    found = {}
+    for lamp in lamps:
+        truss = truss_of(config, lamp.fixture)
+        found.setdefault(id(truss), (truss, []))[1].append(lamp)
+    return sorted(found.values(), key=lambda item: (
+        item[0] is None, natural(item[0].label if item[0] else "")))
+
+
 def hangs_on(config, fixture) -> str:
     """The truss a lamp hangs on by its label, else its layer."""
-    truss = next((e for e in config.stage_elements if fixture.docked_to
-                  and e.element_id == fixture.docked_to), None)
+    truss = truss_of(config, fixture)
     return tidy(truss.label) if truss is not None and truss.label.strip() \
         else tidy(fixture.layer)

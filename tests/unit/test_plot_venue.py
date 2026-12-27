@@ -4,6 +4,7 @@ findings 39, 45 and 56). What lies on what is found by tests/plot_check.py;
 the patch list is compared with the project and with the fixture list."""
 
 import csv
+import datetime
 import os
 import re
 
@@ -13,9 +14,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from config.models import (Configuration, PlotTitle, Spot, StageElement,
                            StageLayer, Universe)
-from gui.plot_sheet import Sheet
+from gui.plot_sheet import SCALES, Sheet
 from gui.stage_plot import PAPER_PRESETS, StagePlotRenderer
-from tests.plot_check import MM, on_texts, overlaps, pages
+from tests.plot_check import (
+    MM, Pencil, on_texts, overlaps, pages, without_type)
 from tests.unit.test_i18n_coverage import german    # noqa: F401
 from tests.unit.test_patch_list import HERO, NOBODY, WILD, one
 from tests.unit.test_plot_page import DEMOS, bar, demo, groups_of
@@ -65,6 +67,51 @@ LONG = PlotTitle(
     "A. Example " * 6, "+49 30 5550100, " + "a.long.address." * 14, "v " * 90,
     "\n".join(f"Line {n} of the notes goes on for a while" for n in
               range(14)))
+#: As a band fills it in.
+GIG = PlotTitle(
+    "Example Tour", "Club Example, Sampletown", "A. Example",
+    "+49 30 5550100, light@example.org", "3.1",
+    "Doors 19:00\nHaze is needed\nTwo followspots in the house\n"
+    "Power at stage left\nNo strobe before 20:00")
+
+
+def festival():
+    """A rig as it is played: all lamps of a demo on named trusses and towers,
+    each with its layer, a power distro beside the stage and the desk."""
+    config = demo("festival_mainstage")
+    config.plot_title = GIG
+    trusses = {-4.0: "Front Truss", -1.0: "Mid Truss", 3.0: "Back Truss",
+               4.0: "Rear Truss"}
+    for y, name in trusses.items():
+        config.stage_elements.append(StageElement(
+            "truss-straight", 0, y, width=15.6, depth=0.3, z_height=7.0,
+            label=name, element_id=name, layer=name))
+    for x, name in ((7.5, "Tower L"), (-7.5, "Tower R")):
+        config.stage_elements.append(StageElement(
+            "truss-tower", x, 0, width=0.5, depth=0.5, z_height=8.5,
+            label=name, element_id=name, layer="Towers"))
+    for fixture in config.fixtures:
+        name = trusses.get(round(fixture.y, 1)) or (
+            f"Tower {fixture.groups[0][-1]}"
+            if fixture.groups[0].startswith("Side Tower") else "")
+        fixture.docked_to = name
+        fixture.layer = "Towers" if "Tower" in name else name or "Floor"
+    config.stage_layers = [
+        StageLayer(name, z) for name, z in (
+            ("Floor", 0.0), ("Decor", 0.2), ("Towers", 0.5),
+            ("Rear Truss", 6.0), ("Front Truss", 7.0), ("Mid Truss", 7.5),
+            ("Back Truss", 8.0))]
+    config.stage_elements += [
+        StageElement("riser", 0, 1.5, width=3, depth=2, label="Drums",
+                     layer="Decor"),
+        StageElement("amp", -3, 1, width=0.8, depth=0.5, label="Git",
+                     layer="Decor"),
+        StageElement("amp", 3, 1, width=0.8, depth=0.5, label="Bass",
+                     layer="Decor"),
+        StageElement("dimmer", -9.5, 2, width=1, depth=1,
+                     label="Dimmer city", layer="Decor"),
+        desk(-20.0, x=1.0)]
+    return config
 
 
 def words(sheet):
@@ -110,12 +157,12 @@ class TestTitleBlock:
         config._loaded_from = "/somewhere/rig one.lms"
         texts = words(pages(config, title="")[0])
         assert "Example Tour · Stage Plot" in texts
-        row = next(text for text in texts if "Venue" in text)
-        for part in ("Venue: Club Example", "Version: 3",
-                     "Contact: A. Example, +49 30 5550100, a@example.org",
-                     "File: rig one"):
-            assert part in row
-        assert "Notes: Doors 19:00" in texts and "Haze is needed" in texts
+        for label, value in (
+                ("Venue:", "Club Example"), ("File:", "rig one"),
+                ("Contact:", "A. Example, +49 30 5550100, a@example.org"),
+                ("Version:", f"3 · {datetime.date.today().isoformat()}")):
+            assert texts[texts.index(label) + 1] == value
+        assert "Notes: Doors 19:00 · Haze is needed" in texts
 
     def test_an_empty_one_is_not_there(self, qapp):
         config = venue()
@@ -125,13 +172,52 @@ class TestTitleBlock:
         assert "rig · Stage Plot" in words(plot)
         assert not any(re.match("Venue|Contact|Version|File|Notes", text)
                        for text in words(plot))
-        # And it takes no room.
+        # And it takes no room. The date is there without a version.
         assert plot.plot.area.top() < with_title.plot.area.top()
+        today = datetime.date.today().isoformat()
+        assert sum(today in text for text in words(plot)) == 1
 
     def test_one_field_alone(self, qapp):
         config = venue()
         config.plot_title = PlotTitle(contact="+49 30 5550100")
-        assert "Contact: +49 30 5550100" in words(pages(config)[0])
+        texts = words(pages(config)[0])
+        assert texts[texts.index("Contact:") + 1] == "+49 30 5550100"
+
+    def test_whom_to_call_and_which_version_stand_out(self, qapp,
+                                                      monkeypatch):
+        """They were in one line of small thin letters with all the rest."""
+        bold, draw = {}, Pencil.drawText
+        monkeypatch.setattr(Pencil, "drawText", lambda self, rect, flags, text:
+                            (bold.update({text: self.font().bold()}),
+                             draw(self, rect, flags, text)))
+        pages(venue())
+        assert bold["A. Example, +49 30 5550100, a@example.org"]
+        assert bold[f"3 · {datetime.date.today().isoformat()}"]
+        assert not bold["Contact:"] and not bold["Club Example"]
+
+    @pytest.mark.parametrize("paper", ("A4", "A3"))
+    @pytest.mark.parametrize("name", DEMOS)
+    def test_it_takes_nothing_from_the_drawing(self, qapp, name, paper):
+        """Filled in as a venue gets it, it cost a step of the scale in five
+        of these ten, beside an empty right half of the header."""
+        config = demo(name)
+        empty = pages(config, paper)[0]
+        config.plot_title = GIG
+        filled, *others = pages(config, paper)
+        assert filled.plot.sheet.scale == empty.plot.sheet.scale
+        assert overlaps(filled) == [] and not any(map(on_texts, others))
+        texts = " · ".join(words(filled))
+        for note in GIG.notes.splitlines():
+            assert note in texts
+
+    def test_beside_the_heading_only_what_has_room_there(self, qapp):
+        config = venue()
+        short = pages(config)[0].plot.area.top()
+        config.plot_title = config.plot_title._replace(contact="1234 " * 30)
+        sheet = pages(config)[0]
+        assert sheet.plot.area.top() > short and overlaps(sheet) == []
+        assert any(text.startswith("A. Example, 1234 1234")
+                   for text in words(sheet))
 
     def test_no_note_is_lost(self, qapp):
         """The plot has three lines of them, short ones share a line. When
@@ -180,11 +266,56 @@ class TestFarInTheHouse:
 
     @pytest.mark.parametrize("paper", PAPER_PRESETS)
     def test_the_drawing_keeps_its_scale(self, qapp, paper):
-        """Nearly: the row at the edge takes some room."""
+        """Nearly: a list at the edge takes some room."""
         alone, _plot = scale(paper=paper)
         with_desk, plot = scale(desk(), paper=paper)
-        assert with_desk <= 1.25 * alone
+        assert with_desk == alone
         assert [element.label for element in plot.far] == ["FOH desk"]
+
+    @pytest.mark.parametrize("portrait", (False, True))
+    @pytest.mark.parametrize("paper", ("A4", "A3"))
+    @pytest.mark.parametrize("name", DEMOS)
+    def test_that_of_the_demos(self, qapp, name, paper, portrait):
+        """One desk cost a step in 5 of 30 cases, six things up to three:
+        nearly each one had a row of its own."""
+        alone = pages(demo(name), paper, portrait=portrait)[0]
+        for count in (1, 3, 6):
+            config = demo(name)
+            front = -config.stage_height / 2
+            config.stage_elements += [
+                desk(front - 10 - 2 * n, n % 4 - 1.5, label=what)
+                for n, what in enumerate(
+                    ("FOH desk", "Camera", "Follow spot", "Bar", "Merch",
+                     "Sound desk")[:count])]
+            sheet = pages(config, paper, portrait=portrait)[0]
+            assert sheet.plot.sheet.scale == alone.plot.sheet.scale
+            # Where there is room they stand at their place.
+            assert len(sheet.plot.far) == count or portrait
+            assert overlaps(sheet) == []
+
+    def test_many_things(self, qapp):
+        """Twelve gave up the rule, and the whole rig was drawn at 1:500."""
+        alone = pages(rig(22))[0].plot.sheet.scale
+        config = rig(22)
+        config.stage_elements += [
+            desk(-12.0 - 2 * n, n % 5 - 2, label=f"Thing {n}")
+            for n in range(12)]
+        sheet = pages(config)[0]
+        assert SCALES.index(sheet.plot.sheet.scale) \
+            <= SCALES.index(alone) + 1
+        assert overlaps(sheet) == []
+        side = {-2: "SR 2 m", 0: "CL", 1: "SL 1 m"}
+        front = config.stage_height / 2
+        for n in (0, 2, 8):
+            assert f"{n + 1} Thing {n}, {12 + 2 * n - front:g} m, " \
+                f"{side[n % 5 - 2]}" in words(sheet)
+
+    def test_audience_stands_in_the_same_row(self, qapp):
+        _scale, plot = scale(desk())
+        rows = [shape.box for shape in plot.shapes.of("text")
+                if shape.box.top() > plot.area.bottom()]
+        assert plot.strip.audience.translated(
+            0, plot.area.bottom()) in rows
 
     def test_its_side_is_true_and_its_distance_written(self, qapp):
         config = Configuration(fixtures=[lamp("In", 0, 0)],
@@ -219,7 +350,7 @@ class TestFarInTheHouse:
     ], ids=("near", "nearer than two metres", "behind", "beside", "a truss"))
     def test_what_stays_at_its_place(self, qapp, element):
         _scale, plot = scale(element)
-        assert plot.far == [] and plot.far_rows == []
+        assert plot.far == [] and plot.strip.boxes == []
         assert plot.area.contains(
             plot._element_shape(element).boundingRect())
 
@@ -241,15 +372,22 @@ class TestFarInTheHouse:
         assert [element.label for element in plot.far] in (
             ["Far", "Farther"], ["Near", "Far", "Farther"])
 
-    def test_two_at_one_side_have_a_row_each(self, qapp):
-        _scale, plot = scale(desk(-20.0), desk(-30.0, x=2.5), desk(
-            -25.0, x=-4.0))
-        rows = [[item[0].y for item in row] for row in plot.far_rows]
-        assert rows in ([[-20.0, -25.0], [-30.0]], [[-20.0], [-25.0, -30.0]])
+    def test_two_that_have_no_room_beside_each_other(self, qapp):
+        """Numbers in one row, one box for two at the same place, and a
+        list."""
+        _scale, plot = scale(desk(-20.0), desk(-30.0, x=2.1), desk(
+            -25.0, x=-4.0, label="Camera"))
+        assert [(box.number, len(box.elements))
+                for box in plot.strip.boxes] == [("2", 1), ("1, 3", 2)]
+        assert [text.text for text in plot.strip.texts] == [
+            "1 FOH desk, 17 m, SL 2 m", "2 Camera, 22 m, SR 4 m",
+            "3 FOH desk, 27 m, SL 2.1 m"]
+        middle = plot.strip.boxes[0].place.center().x()
+        assert middle == pytest.approx(plot.sheet.at(-4, 0).x())
 
     def test_one_without_a_name(self, qapp):
         _scale, plot = scale(desk(label=""))
-        assert plot.far_rows[0][0][-1].startswith("FOH desk, ")
+        assert plot.strip.texts[0].text.startswith("FOH desk, ")
 
     def test_a_hidden_one_is_not_there(self, qapp):
         plot = pages(Configuration(
@@ -334,6 +472,69 @@ class TestLampKey:
         without = pages(config, paper, portrait=portrait)[0]
         assert plot.plot.sheet.scale == without.plot.sheet.scale
 
+    @pytest.mark.parametrize("paper, portrait", WAYS)
+    def test_nor_on_a_full_rig(self, qapp, paper, portrait, monkeypatch):
+        """Seven layers and nine groups: the line "See page 2" alone began a
+        second column of the legend, 1:125 for 1:100."""
+        plot = pages(festival(), paper, portrait=portrait)[0]
+        assert overlaps(plot) == []
+        monkeypatch.setattr(StagePlotRenderer, "_key", lambda self: [])
+        without = pages(festival(), paper, portrait=portrait)[0]
+        assert plot.plot.sheet.scale == without.plot.sheet.scale
+
+    def test_without_room_for_a_line_the_title_says_it(self, qapp,
+                                                       monkeypatch):
+        """Any list of lamp types at all makes the legend too wide."""
+        best = StagePlotRenderer._best_layout
+
+        def narrow(self, whole, stacks, sections):
+            found = best(self, whole, stacks, sections)
+            return found._replace(scale=found.scale * (
+                2 if sections[0].rows else 1))
+        monkeypatch.setattr(StagePlotRenderer, "_best_layout", narrow)
+        plot, second = pages(venue())[:2]
+        assert any("Lamp types: page 2" in text for text in words(plot))
+        assert "Lamp types" not in words(plot)
+        assert "Lamp types" in words(second) and overlaps(plot) == []
+        picture = pages(venue(), picture=True)[0]
+        assert any("Lamp types: in the PDF" in text
+                   for text in words(picture))
+
+    @pytest.mark.parametrize("name", (*DEMOS, "venue", "festival"))
+    def test_each_lamp_says_its_type(self, qapp, name):
+        """A MagicBlade, an Aura and a Hero Spot had the same square."""
+        config = venue() if name == "venue" else festival() \
+            if name == "festival" else demo(name)
+        for picture in (False, True):
+            sheet = pages(config, picture=picture)[0]
+            types = lamp_types(config, config.fixtures)
+            codes = [{sheet.plot.codes.of(fixture.fixture)
+                      for fixture in kind.lamps} for kind in types]
+            assert all(len(code) == 1 for code in codes)
+            assert len(set.union(*codes)) == len(types) > 1
+            assert "" not in set.union(*codes)
+            assert without_type(sheet) == []
+
+    def test_a_covered_lamp_and_a_mixed_stack_say_it_in_words(self, qapp):
+        config = Configuration(stage_width=24.0, fixtures=[
+            one("Low", WILD, 1, 1, z=1.0), one("High", HERO, 1, 9, y=0.2,
+                                              z=3.0),
+            one("A", HERO, 1, 40, x=3, z=3.0), one("B", WILD, 1, 60, x=3,
+                                                   z=1.0)])
+        sheet = pages(config)[0]
+        said = {lamp.fixture.name: [
+            cell.text for line in placed.offer.caption.lines for cell in line
+            if cell.what == "type"] for placed in sheet.plot.captions
+            for lamp in placed.label.owner.lamps[:1]}
+        assert said == {"Low": ["a"], "High": [], "A": ["b", "a"]}
+        assert without_type(sheet) == [] and overlaps(sheet) == []
+
+    def test_one_type_alone_has_no_letter(self, qapp):
+        config = Configuration(fixtures=[
+            one("A", HERO, 1, 1), one("B", HERO, 1, 20, x=2)])
+        sheet = pages(config)[0]
+        assert not sheet.plot.codes and not sheet.plot.shapes.of("code")
+
     def test_a_picture_has_no_second_page(self, qapp):
         """One line for each type, before the drawing gets smaller."""
         plot = pages(venue(), picture=True)[0]
@@ -350,6 +551,82 @@ class TestLampKey:
         assert "Varytec Hero Spot 60" in words(others[0])
         assert not any("Patch List" in text for text in words(others[0]))
         assert len(pages(demo("club_band"), patch_list=False)) == 1
+
+
+class TestWhatIsMissing:
+    """What the plot had no room for is said on it, and never cut off."""
+
+    @pytest.fixture
+    def full(self):
+        config = rig(57)
+        config.stage_layers.append(StageLayer("Not here", 2.0, visible=False))
+        for fixture in config.fixtures[:2]:
+            fixture.layer = "Not here"
+        for n in range(45):
+            fixture = lamp(f"Extra {n}", n % 9 * 0.4 - 2, n // 9 * 0.4 - 1,
+                           3.0, group="Front")
+            fixture.address = 9 * n + 1
+            config.fixtures.append(fixture)
+        for n in range(4):
+            name = f"A place far off the stage {n}"
+            config.spots[name] = Spot(name, 40 + n, 0)
+        return config
+
+    @pytest.mark.parametrize("portrait", (False, True))
+    @pytest.mark.parametrize("title", (PlotTitle(), GIG))
+    def test_in_german(self, german, full, title, portrait):    # noqa: F811
+        """At A4 upright the last number was off the paper."""
+        full.plot_title = title
+        sheet = pages(full, portrait=portrait, show_marks=True)[0]
+        assert not [text for text in on_texts(sheet) if "page" in text]
+        text = next(text for text in words(sheet) if "Nicht gezeigt:" in text)
+        plot = sheet.plot
+        for number in (plot.unlabelled, plot.incomplete):
+            assert number and f": {number} Lampe" in text
+        assert text.endswith(": 4")
+
+    def test_never_longer_than_its_room(self, qapp, full):
+        sheet = pages(full, show_marks=True)[0]
+        plot, tm = sheet.plot, sheet.plot.sheet.tm
+        lost = ["A place far off the stage"] * 4
+        for wide in (194, 165):     # the least the title keeps for it
+            size, text = plot._fitting(plot.sheet, plot._notes(lost), lost,
+                                       wide * tm)
+            assert text.endswith(": 4") and size >= 2.1
+            assert plot.sheet.width_of(text, size, True) <= wide * tm
+
+    def test_the_names_are_in_the_patch_list(self, qapp, full):
+        """"Other names left out: 5": among them both towers."""
+        plot, second = pages(full, show_marks=True)[:2]
+        assert plot.plot.unnamed
+        texts = words(second)
+        assert "Not named on the plot" in texts
+        found = " ".join(texts)
+        for thing, text in plot.plot.left_out:
+            assert all(word in found for word in text.split())
+            if not isinstance(thing, str):
+                assert " · D " in text or text.startswith("D ")
+
+    def test_no_sign_for_what_is_not_there(self, qapp, monkeypatch):
+        """"Top = height of a tower" when no tower had its text."""
+        config = Configuration(stage_elements=[
+            StageElement("truss-tower", 2, 0, width=0.5, depth=0.5,
+                         label="Tower"),
+            StageElement("truss-straight", 0, 1, width=4, depth=0.3)])
+        top, side = "Top = height of a tower", \
+            "SR, SL = truss middle to centre line"
+        assert {top, side} <= set(words(pages(config)[0]))
+        from gui import plot_texts
+        place = StagePlotRenderer._place_along
+        monkeypatch.setattr(
+            StagePlotRenderer, "_place_along", lambda self, truss, texts:
+            None if truss.label else place(self, truss, texts))
+        monkeypatch.setattr(plot_texts.Places, "find",
+                            lambda self, label: None)
+        sheet = pages(config)[0]
+        assert sheet.plot.unnamed == 1
+        assert not {top, side} & set(words(sheet))
+        assert "D = truss middle to front edge" in words(sheet)
 
 
 def rows_of(sheets) -> list:
@@ -430,6 +707,38 @@ class TestPatchPages:
         assert sum(text.startswith("! Used") for text in texts) == 1
         assert any(text.startswith("! Past channel 512: ")
                    for text in texts)
+        # Who reads down the rows must not miss it.
+        assert "U5.508-521 !" in texts and "U5.508-521" not in texts
+
+    @pytest.mark.parametrize("portrait", (False, True))
+    def test_each_page_explains_its_columns(self, qapp, portrait):
+        """They are handed out without the plot."""
+        for sheet in pages(venue(), portrait=portrait)[1:]:
+            found = " ".join(words(sheet))
+            for text in ("SR, SL = stage right", "facing the audience",
+                         "from the front edge", "above the stage floor."):
+                assert text in found
+
+    def test_what_hangs_on_each_truss(self, qapp):
+        """The sum of all lamps, a third of them on the floor, says nothing
+        about a truss."""
+        config = festival()
+        nobody = one("New", NOBODY, 9, 1, docked_to="Tower L")
+        config.fixtures.append(nobody)
+        texts = sum(map(words, pages(config)[1:]), [])
+        assert "Back Truss: 12 lamps · Weight 134.4 kg · Power 2400 W" \
+            in texts
+        assert "Tower L: 5 lamps · Weight 18.4 kg (not known: 1 lamp) · " \
+            "Power 400 W (not known: 1 lamp)" in texts
+        assert any(text.startswith("Not on a truss: 16 lamps · ")
+                   for text in texts)
+        order = [text.split(":")[0] for text in texts if re.match(
+            r"(\w+ Truss|Tower \w|Not on a truss): ", text)]
+        assert order == ["Back Truss", "Front Truss", "Mid Truss",
+                         "Rear Truss", "Tower L", "Tower R",
+                         "Not on a truss"]
+        assert "On each truss" not in sum(map(words, pages(
+            demo("club_band"))[1:]), [])
 
     def test_with_a_lamp_that_is_not_shown(self, qapp):
         config = Configuration(

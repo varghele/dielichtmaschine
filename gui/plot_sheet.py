@@ -178,8 +178,8 @@ class Shape(NamedTuple):
 
 #: What a text never lies on, and what it costs it to lie on the rest: that
 #: many tm further away it takes a free place instead.
-SOLID = frozenset(("text", "lamp", "count", "tick", "mark", "leader",
-                   "edge"))
+SOLID = frozenset(("text", "lamp", "code", "count", "tick", "mark",
+                   "leader", "edge"))
 SOFT = {"metal": 14.0, "rim": 18.0, "centre": 3.0, "element": 1.5}
 
 
@@ -187,6 +187,7 @@ class Shapes:
     """Everything that is drawn on a page."""
 
     KINDS = ("lamp",        # a symbol with its edge
+             "code",        # the letter of its type in it
              "count",       # the number of the lamps in one place
              "leader",      # the line from a text to its lamp
              "tick",        # the line where the light of a lamp goes
