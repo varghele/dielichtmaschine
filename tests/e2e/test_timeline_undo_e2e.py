@@ -214,6 +214,10 @@ class TestLockedSong:
             # Away from the timeline that comes first: no undo there.
             assert {"shows": "locked", "structure": "Timeline tab"}[
                 lock_on] in songs.statusBar().currentMessage()
+            note = getattr(tab, "_locked_note", None)
+            if lock_on == "shows":
+                assert not note.isHidden()
+                note.done()
         lock_chip()
         assert not songs.config.songs["A"].locked
         if lock_on == "structure":

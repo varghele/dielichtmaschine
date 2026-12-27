@@ -931,13 +931,16 @@ class LightLaneWidget(QFrame):
         checker = getattr(tab, "is_current_song_locked", None)
         return bool(checker()) if callable(checker) else False
 
+    def lock_controls(self) -> list:
+        """What ``set_locked`` switches off."""
+        return [self.name_edit, self.targets_chip, self.add_block_button]
+
     def set_locked(self, locked: bool) -> None:
         """UI half of the fence: the name edit and TARGETS chip grey
         out (their handlers are also guarded - belt and braces)."""
         self.name_edit.setReadOnly(locked)
         self.targets_chip.setEnabled(not locked)
-        if hasattr(self, "add_block_button"):
-            self.add_block_button.setEnabled(not locked)
+        self.add_block_button.setEnabled(not locked)
 
     def _get_shows_tab(self):
         """Get the ShowsTab parent widget if available."""

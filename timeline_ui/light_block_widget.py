@@ -16,7 +16,7 @@ from utils import envelope_edit
 from utils import sublane_edit
 from utils.envelope_edit import EnvelopeState
 from utils.timeline_edit_lock import TIMELINE_EDIT_LOCK
-from .locking import flash_locked
+from .locking import flash_locked, say_locked_in_menu
 from .timeline_widget import STRIP_ZONE_HEIGHT, sublane_band_geometry
 
 logger = logging.getLogger(__name__)
@@ -2195,6 +2195,7 @@ class LightBlockWidget(QWidget):
             end_time: End time for the block
         """
         if self._locked():
+            flash_locked(self)
             return
         from config.models import DimmerBlock, ColourBlock, MovementBlock, SpecialBlock
 
@@ -2612,6 +2613,8 @@ class LightBlockWidget(QWidget):
         # LOCKED: mutating items are disabled in place (Copy and Save
         # as Riff stay live - they read, never write).
         locked = self._locked()
+        if locked:
+            say_locked_in_menu(menu)
 
         # Check if right-clicked on a sublane block
         pos = self.mapFromGlobal(event.globalPos())
@@ -2919,6 +2922,7 @@ class LightBlockWidget(QWidget):
             sublane_block: The block to delete
         """
         if self._locked():
+            flash_locked(self)
             return
         block_list = None
         if sublane_type == "dimmer":

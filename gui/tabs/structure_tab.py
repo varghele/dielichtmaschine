@@ -92,6 +92,8 @@ from utils import user_warnings
 from utils.audio_bundle import (bundle_audio_file, bundled_audio_of,
                                 delete_unused_audio, resolve_audio_file)
 from timeline_ui import AudioLaneWidget, MasterTimelineContainer, TimelineGrid
+from timeline_ui.locking import (LockedControls, clear_locked_note,
+                                 flash_locked)
 from .base_tab import BaseTab
 
 logger = logging.getLogger(__name__)
@@ -2291,8 +2293,18 @@ class StructureTab(BaseTab):
         self.refresh_lock_ui()
 
     def _flash_locked(self) -> None:
-        from timeline_ui.locking import flash_locked
         flash_locked(self)
+
+    def _watch_locked_controls(self) -> None:
+        """A click on what the lock has switched off gets its answer."""
+        self.song_lock_button = self.lock_song_btn
+        self._locked_controls = LockedControls(self, self._locked)
+        self._locked_controls.watch(
+            self.rename_show_btn, self.delete_show_btn, self.add_part_tile,
+            self.autogen_btn, self.load_audio_btn, self.part_name_edit,
+            self.bpm_spin, self.signature_widget, self.bars_spin,
+            self.transition_combo, self.part_color_btn, self.move_left_btn,
+            self.move_right_btn, self.delete_part_btn)
 
     def _update_title_row(self):
         """Song name + the mono meta line: the leading part's tempo and
@@ -2303,6 +2315,8 @@ class StructureTab(BaseTab):
         self.lock_song_btn.setChecked(locked)
         self.lock_song_btn.blockSignals(False)
         self.lock_song_btn.setEnabled(has_song)
+        if not locked:
+            clear_locked_note(self)
         self.rename_show_btn.setEnabled(has_song and not locked)
         self.delete_show_btn.setEnabled(has_song and not locked)
         # Lock-only gating: with no song these stay enabled as before
@@ -2488,6 +2502,7 @@ class StructureTab(BaseTab):
 
     def connect_signals(self):
         """Connect widget signals."""
+        self._watch_locked_controls()
         # Song switching (hidden combo: rail cards + gui.py drive it)
         self.show_combo.currentTextChanged.connect(self._on_show_changed)
 

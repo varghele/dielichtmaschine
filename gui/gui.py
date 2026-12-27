@@ -23,6 +23,7 @@ from gui.dialog_buttons import dialog_buttons
 from gui.dialogs.workspace_options_dialog import WorkspaceOptionsDialog
 from gui.progress_manager import ProgressManager, set_progress_manager
 from gui.stage_undo import RigUndo, aims_in, share_undo_keys
+from timeline_ui.locking import flash_locked
 from timeline_ui.riff_browser_widget import RiffBrowserWidget
 from riffs.riff_library import RiffLibrary
 from scenes.scene_library import SceneLibrary
@@ -1033,6 +1034,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             return
         shows_tab = self.shows_tab
         if shows_tab.is_current_song_locked():
+            flash_locked(shows_tab)
             self.statusBar().showMessage(
                 QCoreApplication.translate(
                     "MainWindow", "The song \"{0}\" is locked: unlock it "

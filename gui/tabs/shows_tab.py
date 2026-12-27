@@ -32,7 +32,8 @@ from gui.icons import line_icon, shell_icon
 from gui.theme_style import active_theme_name
 from gui.typography import DisplayLabel, MicroLabel, mono_font
 from gui.ui_metrics import TOOLBAR_BTN_WIDTH
-from timeline_ui.locking import flash_locked
+from timeline_ui.locking import (LockedControls, clear_locked_note,
+                                 flash_locked)
 from timeline_ui.selection_manager import SelectionManager
 from timeline_ui.selection_overlay import SelectionOverlay
 from timeline_ui.effect_clipboard import (clipboard_lane_widget, copy_multiple_effects,
@@ -617,6 +618,8 @@ class ShowsTab(BaseTab):
                 "Lock this song against timeline and structure edits · "
                 "playback, export and mute/solo stay live"))
         toolbar.addWidget(self.lock_chip)
+        self.song_lock_button = self.lock_chip      # locking.flash_locked
+        self.locked_controls = LockedControls(self, self.is_current_song_locked)
 
         # 3D-pane chevron (right-pane collapse affordance, kept in the
         # always-visible toolbar so a collapsed pane can be re-opened).
@@ -1601,9 +1604,13 @@ class ShowsTab(BaseTab):
         # A flag, not the button text: the label is translated.
         if not getattr(self, "_autogen_generating", False):
             self.autogen_btn.setEnabled(not locked)
+        self.locked_controls.watch(self.add_lane_btn, self.autogen_btn)
         for lane_widget in self.lane_widgets:
             if hasattr(lane_widget, "set_locked"):
                 lane_widget.set_locked(locked)
+                self.locked_controls.watch(*lane_widget.lock_controls())
+        if not locked:
+            clear_locked_note(self)
         self._update_status_line()
 
     def _clear_light_lanes(self):

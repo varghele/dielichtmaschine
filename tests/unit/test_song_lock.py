@@ -283,6 +283,158 @@ class TestStructureTabLock:
         assert "dirty" in calls and "refresh" in calls
 
 
+def _press(widget):
+    """A click as Qt sends it to a widget that may be disabled."""
+    from PyQt6.QtCore import QEvent, QPointF, Qt
+    from PyQt6.QtGui import QMouseEvent
+    from PyQt6.QtWidgets import QApplication
+    at = QPointF(4.0, 4.0)
+    QApplication.sendEvent(widget, QMouseEvent(
+        QEvent.Type.MouseButtonPress, at, QPointF(widget.mapToGlobal(at)),
+        Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier))
+
+
+def _answered(page):
+    """Is the note up? Then take it down for the next try."""
+    note = getattr(page, "_locked_note", None)
+    if note is None or note.isHidden():
+        return False
+    assert "locked" in note.text() and "LOCK" in note.text()
+    assert page.song_lock_button.property("refused") is True
+    note.done()
+    assert not page.song_lock_button.property("refused")
+    return True
+
+
+class TestTheLockAnswers:
+    """Every try to edit a locked song is answered where the user looks,
+    without a message box (one would freeze this test)."""
+
+    locked_block_widget = TestBlockWidgetLock.locked_block_widget
+    tab = TestStructureTabLock.tab
+
+    TIMELINE = {
+        "add lane": lambda t, w: t._add_new_lane(),
+        "autogen": lambda t, w: t._on_autogenerate(),
+        "delete lane": lambda t, w: t._on_lane_remove_requested(
+            w.lane_widget),
+        "delete selection": lambda t, w: t._delete_selected_blocks(),
+        "paste": lambda t, w: t._paste_at_playhead(),
+        "press a block": lambda t, w: _press(w),
+        "double click": lambda t, w: _double_click(w),
+        "draw": lambda t, w: w._create_sublane_block("dimmer", 0.0, 1.0),
+        "delete a sub-block": lambda t, w: w._delete_sublane_block(
+            "dimmer", None),
+        "edit a sub-block": lambda t, w: w.open_sublane_dialog(
+            "dimmer", None),
+        "crossfade": lambda t, w: w.set_crossfade([], True),
+        "name": lambda t, w: w.set_block_name(),
+        "add block": lambda t, w: w.lane_widget.add_light_block(),
+        "targets": lambda t, w: w.lane_widget.open_target_selection(),
+        "riff": lambda t, w: w.lane_widget.on_riff_dropped("x/y", 0.0),
+        "paste on a lane": lambda t, w: w.lane_widget.paste_effect_at_time(
+            0.0),
+        "click + LANE": lambda t, w: _press(t.add_lane_btn),
+        "click AUTOGEN": lambda t, w: _press(t.autogen_btn),
+        "click + BLOCK": lambda t, w: _press(w.lane_widget.add_block_button),
+        "click TARGETS": lambda t, w: _press(w.lane_widget.targets_chip),
+        "click the lane name": lambda t, w: _press(w.lane_widget.name_edit),
+    }
+
+    @pytest.mark.parametrize("how", TIMELINE)
+    def test_on_the_timeline(self, shows_tab, locked_block_widget, how):
+        shows_tab._refresh_lock_ui()
+        self.TIMELINE[how](shows_tab, locked_block_widget)
+        assert _answered(shows_tab)
+
+    @pytest.mark.parametrize("name", [
+        "rename_show_btn", "delete_show_btn", "add_part_tile", "autogen_btn",
+        "load_audio_btn", "part_name_edit", "bpm_spin", "signature_widget",
+        "bars_spin", "transition_combo", "part_color_btn", "move_left_btn",
+        "move_right_btn", "delete_part_btn"])
+    def test_a_control_that_is_off_on_the_structure_tab(self, tab, name):
+        tab._select_part(0)
+        widget = getattr(tab, name)
+        _press(tab.part_name_edit)
+        assert not _answered(tab)           # free: nothing to say
+        tab.current_show.locked = True
+        tab.refresh_lock_ui()
+        assert not widget.isEnabled()
+        _press(widget)
+        assert _answered(tab)
+
+    def test_typing_into_a_lane_name(self, shows_tab, locked_block_widget):
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtTest import QTest
+        shows_tab._refresh_lock_ui()
+        edit = locked_block_widget.lane_widget.name_edit
+        before = edit.text()
+        QTest.keyClick(edit, Qt.Key.Key_Left)
+        assert not _answered(shows_tab)
+        QTest.keyClick(edit, Qt.Key.Key_X)
+        assert _answered(shows_tab) and edit.text() == before
+
+    def test_many_tries_are_one_note_and_the_unlock_ends_it(
+            self, shows_tab, locked_block_widget):
+        from PyQt6.QtCore import Qt
+        from timeline_ui.locking import LockedNote
+        shows_tab._refresh_lock_ui()
+        for _ in range(5):
+            shows_tab._delete_selected_blocks()
+        note, = shows_tab.findChildren(LockedNote)
+        assert not note.isHidden() and note._timer.isActive()
+        assert note.testAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        shows_tab.lock_chip.click()
+        assert note.isHidden() and not note._timer.isActive()
+        assert not shows_tab.lock_chip.property("refused")
+
+    @pytest.mark.parametrize("mouse", [
+        (300, 200), (1279, 719), (0, 0), (-50, -50), "button"])
+    def test_the_note_is_inside_and_leaves_the_button_free(
+            self, shows_tab, locked_block_widget, monkeypatch, mouse):
+        from PyQt6.QtCore import QPoint
+        from timeline_ui import locking
+        shows_tab.resize(1280, 720)
+        shows_tab.show()
+        chip = shows_tab.lock_chip
+        at = (chip.mapTo(shows_tab, QPoint(2, 2)) if mouse == "button"
+              else QPoint(*mouse))
+        monkeypatch.setattr(locking.QCursor, "pos",
+                            lambda: shows_tab.mapToGlobal(at))
+        locking.flash_locked(shows_tab)
+        note = shows_tab._locked_note
+        assert shows_tab.rect().contains(note.geometry())
+        assert not note.geometry().intersects(chip.rect().translated(
+            chip.mapTo(shows_tab, QPoint(0, 0))))
+
+    def test_the_menu_of_a_block_says_why_its_entries_are_off(
+            self, locked_block_widget, monkeypatch):
+        from PyQt6.QtCore import QPoint
+        from PyQt6.QtGui import QContextMenuEvent
+        from PyQt6.QtWidgets import QMenu
+        shown = []
+        monkeypatch.setattr(QMenu, "exec", lambda menu, *a: shown.append(
+            [(a.text(), a.isEnabled()) for a in menu.actions()]))
+
+        def first():
+            locked_block_widget.contextMenuEvent(QContextMenuEvent(
+                QContextMenuEvent.Reason.Mouse, QPoint(5, 5),
+                locked_block_widget.mapToGlobal(QPoint(5, 5))))
+            return shown[-1][0]
+        text, enabled = first()
+        assert "LOCK" in text and not enabled
+        locked_block_widget._find_owning_song().locked = False
+        assert "LOCK" not in first()[0]
+
+
+def _double_click(widget):
+    from PyQt6.QtCore import QPoint, Qt
+    from PyQt6.QtTest import QTest
+    QTest.mouseDClick(widget, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+
+
 class TestMigrationSkipsLocked:
 
     def test_locked_songs_report_skipped(self):

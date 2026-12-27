@@ -889,6 +889,21 @@ QPushButton[role="output-select"]:pressed {
     border-color: $accent$;
 }
 
+/* A try to edit a locked song: the LOCK button is filled while the note
+   beside the mouse stands (timeline_ui/locking.py). */
+QPushButton[role="output-select"][refused="true"]:checked,
+QPushButton[role="cta-outline"][refused="true"]:checked {
+    background-color: $accent$;
+    border-color: $accent$;
+    color: $on_accent$;
+}
+QLabel#LockedNote {
+    background-color: $raised$;
+    border: 1px solid $accent$;
+    color: $text$;
+    padding: 6px 10px;
+}
+
 /* -- Timeline lane header chips (M / S / TARGETS / + BLOCK) ------------- */
 /* Mono family must be pinned here: the app-wide QWidget font-family rule
    beats setFont() (docs/qt-gotchas.md), and the 260px header column needs
