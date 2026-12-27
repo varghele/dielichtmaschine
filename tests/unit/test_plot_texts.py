@@ -566,6 +566,14 @@ class TestPlaces:
         placed = self.find(rim, kind="rim")
         assert placed.box.bottom() < 100
 
+    def test_a_line_before_a_riser_is_cut_up(self, qapp):
+        """The table of a tower lay across the edge of the riser beside it,
+        with free stage one centimetre further away."""
+        around = QRectF(56, 56, 108, 108)
+        placed = self.find(around, kind="rim")
+        assert placed.line is not None
+        assert not on_each_other(corners(around), corners(placed.box))
+
     def test_a_limit_that_is_not_the_time(self, qapp, monkeypatch):
         """With next to no work allowed everything still has its first
         place, and the same one each time."""

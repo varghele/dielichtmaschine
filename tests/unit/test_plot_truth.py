@@ -392,15 +392,19 @@ class TestNothingIsLost:
             fixtures=[lamp("In", 0, 0)],
             stage_elements=[StageElement("foh", 3, -14, 90.0, 2.0, 1.0,
                                          label="FOH")])
-        box = StagePlotRenderer(config).bounds()
-        assert (box.right(), box.bottom()) == pytest.approx((5.0, 15.0))
         sheet = page(config)
+        plot = sheet.plot
+        desk = plot._element_shape(plot.elements()[0]).boundingRect()
+        assert desk.width() < desk.height()
+        assert plot.area.contains(desk)
         assert sheet.sheet.contains(sheet.texts["FOH"])
 
     def test_a_rig_on_the_stage_keeps_its_scale(self, qapp):
-        config = Configuration(fixtures=[lamp("In", 0, 0)], stage_width=10.0,
-                               stage_height=6.0)
-        assert StagePlotRenderer(config).bounds() == QRectF(-5, -3, 10, 6)
+        scales = [page(Configuration(
+            fixtures=fixtures, stage_width=10.0,
+            stage_height=6.0)).plot.sheet.scale
+            for fixtures in ([], [lamp("In", 0, 0)])]
+        assert scales[0] == scales[1]
 
     def test_audience_gives_way_to_lamps(self, qapp):
         """Aside from one lamp, below a full row."""

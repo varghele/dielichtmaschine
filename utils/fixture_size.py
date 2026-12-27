@@ -20,9 +20,9 @@ LAMP_BODY_M = (0.3, 0.3, 0.2)
 
 class Footprint(NamedTuple):
     """A lamp from above. ``angle`` is that of its symbol (clockwise, see
-    ``plan_symbol_angle``; a slanted bar lies along its body), ``across`` and ``deep`` are its sizes along the
-    turned symbol and across it, ``cells`` how many pixels are seen beside
-    each other in both directions."""
+    ``plan_symbol_angle``; a slanted bar lies along its body), ``across`` and
+    ``deep`` are its sizes along the turned symbol and across it, ``cells`` how
+    many pixels are seen beside each other in both directions."""
     angle: float
     across: float
     deep: float

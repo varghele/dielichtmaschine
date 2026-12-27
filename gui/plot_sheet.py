@@ -142,7 +142,7 @@ class Shape(NamedTuple):
 #: many tm further away it takes a free place instead.
 SOLID = frozenset(("text", "lamp", "count", "tick", "mark", "leader",
                    "edge"))
-SOFT = {"metal": 14.0, "rim": 14.0, "centre": 3.0, "element": 1.5}
+SOFT = {"metal": 14.0, "rim": 18.0, "centre": 3.0, "element": 1.5}
 
 
 class Shapes:

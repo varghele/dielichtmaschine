@@ -196,20 +196,6 @@ class StagePlotRenderer:
         return QCoreApplication.translate(
             "StagePlot", "H {0}").format(_metres(z))
 
-    def bounds(self) -> QRectF:
-        """The stage with everything that is printed, in metres, x to the
-        right and y down the page (towards the audience)."""
-        w = float(self.config.stage_width or 10.0)
-        d = float(self.config.stage_height or 6.0)
-        box = QRectF(-w / 2, -d / 2, w, d)
-        for f in self.fixtures():
-            box = box.united(QRectF(f.x - 0.05, -f.y - 0.05, 0.1, 0.1))
-        for e in self.elements():
-            turned = QTransform().rotate(e.rotation).mapRect(
-                QRectF(-e.width / 2, -e.depth / 2, e.width, e.depth))
-            box = box.united(turned.translated(e.x, -e.y))
-        return box
-
     # ── Entry points ──────────────────────────────────────────────────
 
     def render(self, path: str, paper: str = "A4", dpi: int = 300) -> str:
@@ -628,8 +614,7 @@ class StagePlotRenderer:
             box = QRectF(left - NUMBER_GAP_MM * tm - wide, y - high / 2,
                          wide, high)
             outside = min(outside, box.left())
-            write(box, text, EDGE_NUMBER, "meter_labels",
-                        bold=not n)
+            write(box, text, EDGE_NUMBER, "meter_labels", bold=not n)
         # Across, to both sides of the centre line.
         top, line_top = stage.top(), 3 * sheet.mm
         if not free(QRectF(drawn.left(), top - 5 * tm, drawn.width(),
@@ -667,10 +652,9 @@ class StagePlotRenderer:
                 (right + SIDE_GAP_MM * tm + high / 2,
                  QCoreApplication.translate("StagePlot", "STAGE LEFT"))):
             wide = sheet.width_of(text, SIDE, bold=True) + 1 * tm
-            write(QRectF(-wide / 2, -high / 2, wide, high),
-                        text, SIDE, "audience", bold=True,
-                        turn=QTransform().translate(
-                            x, stage.center().y()).rotate(-90))
+            write(QRectF(-wide / 2, -high / 2, wide, high), text, SIDE,
+                  "audience", bold=True, turn=QTransform().translate(
+                      x, stage.center().y()).rotate(-90))
 
         # A lamp or an element in front of the stage pushes AUDIENCE aside,
         # a full row of them or a truss down to the next free place, at the
