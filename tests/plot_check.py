@@ -2,8 +2,9 @@
 
 ``Pencil`` is a painter that notes the ink of every text that is drawn, as an
 area on the page. ``overlaps(sheet)`` compares it with all other texts, the
-symbols, the outline of the stage, the marks, the lines from texts to lamps
-and the edge of the page. It does not ask ``Shapes`` of gui/plot_sheet.py,
+symbols, the outline of the stage, the marks, the lines from texts to their
+things and the edge of the page. A text without a line has to be nearer to its
+own lamp than to any other. It does not ask ``Shapes`` of gui/plot_sheet.py,
 which is what the places of the texts were chosen by, and it has its own way
 to compare two areas.
 """
@@ -14,9 +15,9 @@ from typing import NamedTuple
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QPolygonF
 
-from gui.stage_plot import PAPER_PRESETS, StagePlotRenderer
+from gui.stage_plot import DPI, PAPER_PRESETS, StagePlotRenderer
 
-MM = 5          # pixels
+MM = DPI / 25.4     # pixels, as in every file
 #: Two areas may touch: this much of a pixel does not count.
 HAIR = 0.3
 
@@ -73,6 +74,23 @@ def on_each_other(one: list, other: list) -> bool:
     return True
 
 
+def apart(one: list, other: list) -> float:
+    """How far two convex areas are from each other."""
+    if on_each_other(one, other):
+        return 0.0
+
+    def far(point, start, end):
+        way = QPointF(*end) - QPointF(*start)
+        off = QPointF(*point) - QPointF(*start)
+        share = QPointF.dotProduct(off, way) / max(
+            QPointF.dotProduct(way, way), 1e-9)
+        off -= way * min(1.0, max(0.0, share))
+        return (off.x() ** 2 + off.y() ** 2) ** 0.5
+    return min(far(point, *side) for area, points in ((one, other),
+                                                      (other, one))
+               for side in zip(area, area[1:] + area[:1]) for point in points)
+
+
 def _line(line) -> list:
     """A line as a very thin area."""
     aside = line.normalVector().unitVector()
@@ -89,7 +107,8 @@ class Sheet(NamedTuple):
 
 def draw(config, paper="A4", **options) -> Sheet:
     wide, high = (mm * MM for mm in PAPER_PRESETS[paper][:2])
-    image = QImage(int(wide), int(high), QImage.Format.Format_ARGB32)
+    # Nobody looks at the picture: what is drawn outside of it costs nothing.
+    image = QImage(8, 8, QImage.Format.Format_ARGB32)
     image.fill(QColor("white"))
     painter = Pencil(image)
     plot = StagePlotRenderer(config, "rig", **options)
@@ -134,17 +153,24 @@ def overlaps(sheet: Sheet) -> list:
         if plot.area.contains(middle):
             things.append((f"the mark {name!r}", corners(QRectF(
                 middle.x() - size, middle.y() - size, 2 * size, 2 * size))))
-    lines = [(placed.label.owner.top.fixture.name, placed)
-             for placed in plot.captions if placed.line is not None]
+    def name_of(owner):
+        return owner.top.fixture.name if hasattr(owner, "top") \
+            else getattr(owner, "label", owner)
+
+    lines = [(name_of(placed.label.owner), placed)
+             for placed in plot.leaders]
+    assert {id(placed) for placed in plot.leaders} >= {
+        id(placed) for placed in plot.captions if placed.line is not None}
     # What stands in a symbol on purpose: how many lamps it is, and the
     # question mark of a type nobody knows.
     counts = [symbol.count for symbol in plot.symbols
               if symbol.count is not None]
     for text in texts:
-        if text.text == "?" or text.room in counts:
+        if text.text == "?":
             continue
         for what, area in things:
-            if on_each_other(text.ink, area):
+            if on_each_other(text.ink, area) and not (
+                    text.room in counts and area == corners(text.room)):
                 wrong.append(f"{text.text!r} lies on {what}")
         for name, placed in lines:
             if on_each_other(text.ink, _line(placed.line)):
@@ -152,13 +178,46 @@ def overlaps(sheet: Sheet) -> list:
     for (name, placed), (other, second) in combinations(lines, 2):
         if on_each_other(_line(placed.line), _line(second.line)):
             wrong.append(f"the lines of {name!r} and {other!r} cross")
+    symbols = [(symbol, corners(symbol.outline.toFillPolygon()))
+               for symbol in plot.symbols]
+    hidden = {id(symbol.stack): [other.stack for other in above]
+              for symbol, above in zip(plot.symbols, plot.hidden)}
     for name, placed in lines:
-        for symbol in plot.symbols:
-            if symbol.stack is not placed.label.owner and on_each_other(
-                    _line(placed.line),
-                    corners(symbol.outline.toFillPolygon())):
+        line, owner = _line(placed.line), placed.label.owner
+        # From under another lamp, or from a mark on one, it has to go over
+        # that.
+        over = hidden.get(id(owner), [])
+        if isinstance(owner, str):
+            middle = at(config.spots[owner].x, config.spots[owner].y)
+            size = 1.6 * MM
+            mark = corners(QRectF(middle.x() - size, middle.y() - size,
+                                  2 * size, 2 * size))
+            over = [symbol.stack for symbol, area in symbols
+                    if on_each_other(mark, area)]
+        for symbol, area in symbols:
+            if symbol.stack is not owner \
+                    and not any(symbol.stack is one for one in over) \
+                    and on_each_other(line, area):
                 wrong.append(f"the line of {name!r} crosses "
                              f"{symbol.stack.top.fixture.name!r}")
+            if symbol.count is not None and on_each_other(
+                    line, corners(symbol.count)):
+                wrong.append(f"the line of {name!r} crosses the number of "
+                             f"{symbol.stack.top.fixture.name!r}")
+    for placed in plot.captions:
+        if placed.line is not None:
+            continue
+        box, own, others = corners(placed.box), [], []
+        for symbol, area in symbols:
+            gap = apart(box, area)
+            if symbol.count is not None:
+                gap = min(gap, apart(box, corners(symbol.count)))
+            (own if symbol.stack is placed.label.owner else others).append(
+                (gap, symbol.stack.top.fixture.name))
+        nearest = min(others, default=(1e9, ""))
+        if nearest[0] < own[0][0] - 0.3 * MM:
+            wrong.append(f"the text of {own[0][1]!r} is nearer to "
+                         f"{nearest[1]!r}")
     return wrong
 
 

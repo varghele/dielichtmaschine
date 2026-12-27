@@ -5,11 +5,13 @@ A bar has the length and depth of its fixture file at the scale of the page
 side of its body and never too small to be read. All signs work in black and
 white:
 
-- a line out of the symbol shows where the light goes. A lamp that shines
+- an arrow out of the symbol shows where the light goes. A lamp that shines
   straight down or up has none.
 - a lamp that stands has a second edge around it.
-- lamps in one place are one symbol with their number beside it, and a small
-  table from the top down.
+- lamps in one place are one symbol, that of the top one, with their number
+  beside it, and a small table from the top down. When they do not all hang
+  and shine alike, each row has a small lamp of its own.
+- a lamp that is mostly under another one has a dashed edge on top of that.
 - the letter of a group stands in a box in the colour of the group, at the
   lamp and in the legend. The box keeps it apart from number and address.
 """
@@ -18,8 +20,10 @@ import re
 from math import atan2, cos, degrees, hypot, inf, radians, sin
 from typing import NamedTuple, Optional
 
+import numpy as np
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QPainterPath, QPen, QTransform
+from PyQt6.QtGui import (
+    QColor, QPainterPath, QPen, QPolygonF, QTransform)
 
 from config.models import primary_group
 from gui.theme_tokens import STAGE_PLOT
@@ -30,8 +34,11 @@ from utils.orientation import (
 
 #: The smallest symbol of a lamp, and the smallest side of a bar.
 SYMBOL_MM, BAR_MM = 4.0, 2.0
-#: The line where the light goes, and how far out the second edge is.
-TICK_MM, EDGE_MM = 2.2, 0.7
+#: The arrow where the light goes, its head, and how far out the second edge
+#: is. Without a head it looked like the line from a text to its lamp.
+TICK_MM, HEAD_MM, EDGE_MM = 2.2, 1.1, 0.7
+#: A lamp of which less than this share can be seen gets a dashed edge.
+SEEN = 0.5
 PEN_MM = 0.25
 #: Pixels of a bar are drawn down to this size, else fewer of them.
 CELL_MM = 1.1
@@ -123,8 +130,10 @@ class Stack(NamedTuple):
 
     @property
     def mixed(self) -> bool:
-        """Some of them stand and others do not."""
-        return len({lamp.stands for lamp in self.lamps}) > 1
+        """They do not all hang and shine alike."""
+        return len({(lamp.stands, None if lamp.light is None
+                     else round(lamp.light) % 360)
+                    for lamp in self.lamps}) > 1
 
 
 def stacks(config, fixtures) -> list:
@@ -139,11 +148,13 @@ def stacks(config, fixtures) -> list:
 
 class Symbol(NamedTuple):
     """A stack on the page. ``body`` is not turned and has its middle at 0/0,
-    ``turn`` brings it to its place. ``outline`` is the whole symbol with its
-    edges, ``count`` the box of the number or None."""
+    ``turn`` brings it to its place. ``whole`` is the body with its edges,
+    ``outline`` the same on the page, ``count`` the box of the number or
+    None."""
     stack: Stack
     turn: QTransform
     body: QRectF
+    whole: QRectF
     outline: QPainterPath
     ticks: list
     count: Optional[QRectF]
@@ -186,35 +197,86 @@ def symbol_of(sheet, stack: Stack, at: QPointF) -> Symbol:
         outline.addEllipse(whole)
     else:
         outline.addRect(whole)
-    ticks = {}
-    for each in stack.lamps:
-        if each.light is not None:
-            ticks.setdefault(round(each.light) % 360, each.light)
     lines = []
-    for light in ticks.values():
-        way = radians(light - seen.angle)
+    if lamp.light is not None:
+        way = radians(lamp.light - seen.angle)
         x, y = cos(way), sin(way)
         start = whole.width() / 2 if _is_round(kind) else min(
             half / abs(part) if abs(part) > 1e-6 else inf for half, part in
             ((whole.width() / 2, x), (whole.height() / 2, y)))
         end = start + TICK_MM * mm
         lines.append(turn.map(QLineF(start * x, start * y, end * x, end * y)))
-    outline = turn.map(outline)
-    count = None
-    if len(stack.lamps) > 1:
-        corner = outline.boundingRect().topRight()
-        text = str(len(stack.lamps))
-        wide, high = badge_size(sheet, text)
-        count = QRectF(corner.x() - 0.3 * mm, corner.y() - high + 0.3 * mm,
-                       wide, high)
-    return Symbol(stack, turn, body, outline, lines, count)
+    symbol = Symbol(stack, turn, body, whole, turn.map(outline), lines, None)
+    return symbol._replace(count=number_places(sheet, symbol)[0]) \
+        if len(stack.lamps) > 1 else symbol
+
+
+def number_places(sheet, symbol: Symbol) -> list:
+    """Where the number of a stack can stand, the best first: at the corners
+    of its symbol, then at the middle of its sides."""
+    box, lap = symbol.outline.boundingRect(), 0.3 * sheet.mm
+    wide, high = badge_size(sheet, str(len(symbol.stack.lamps)))
+    left, right = box.left() - wide + lap, box.right() - lap
+    above, below = box.top() - high + lap, box.bottom() - lap
+    x, y = box.center().x() - wide / 2, box.center().y() - high / 2
+    return [QRectF(*at, wide, high) for at in (
+        (right, above), (left, above), (right, below), (left, below),
+        (right, y), (left, y), (x, above), (x, below))]
+
+
+def covered(symbols: list) -> list:
+    """For each symbol, drawn in this order, those later ones that lie on it
+    when they leave less than ``SEEN`` of it, else []. It is looked at in a
+    grid of points."""
+    steps = (np.arange(16) + 0.5) / 16 - 0.5
+    grid = np.array([(x, y) for x in steps for y in steps])
+    boxes = [symbol.outline.boundingRect() for symbol in symbols]
+    found = []
+    for n, symbol in enumerate(symbols):
+        above = [k for k in range(n + 1, len(symbols))
+                 if boxes[k].intersects(boxes[n])]
+        if not above:
+            found.append([])
+            continue
+        points = grid * (symbol.whole.width(), symbol.whole.height())
+        points = _mapped(symbol.turn, points[_within(symbol, points)])
+        hidden, over = np.zeros(len(points), bool), []
+        for k in above:
+            other = symbols[k]
+            hits = _within(other, _mapped(other.turn.inverted()[0], points))
+            if hits.any():
+                over.append(other)
+                hidden |= hits
+        found.append(over if 1 - hidden.mean() < SEEN else [])
+    return found
+
+
+def _mapped(turn: QTransform, points) -> np.ndarray:
+    x, y = points.T
+    return np.column_stack((
+        turn.m11() * x + turn.m21() * y + turn.dx(),
+        turn.m12() * x + turn.m22() * y + turn.dy()))
+
+
+def _within(symbol: Symbol, points) -> np.ndarray:
+    """Which points are in a symbol, in its own frame."""
+    x, y = np.abs(points / (symbol.whole.width() / 2,
+                            symbol.whole.height() / 2)).T
+    return x ** 2 + y ** 2 < 1 if _is_round(
+        symbol.stack.top.fixture.type) else np.maximum(x, y) < 1
+
+
+def _ink_pen(sheet, wide: float) -> QPen:
+    return QPen(QColor(STAGE_PLOT["ink"]), wide * sheet.mm,
+                Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap,
+                Qt.PenJoinStyle.MiterJoin)
 
 
 def draw_symbol(painter, sheet, symbol: Symbol) -> None:
+    """Without its arrow and its number: those are drawn when all symbols are
+    there, so that none hides them."""
     mm, lamp = sheet.mm, symbol.stack.top
-    ink = QColor(STAGE_PLOT["ink"])
-    pen = QPen(ink, PEN_MM * mm, Qt.PenStyle.SolidLine,
-               Qt.PenCapStyle.FlatCap, Qt.PenJoinStyle.MiterJoin)
+    pen = _ink_pen(sheet, PEN_MM)
     kind, body = lamp.fixture.type, symbol.body
     painter.save()
     painter.setTransform(symbol.turn, True)
@@ -235,12 +297,43 @@ def draw_symbol(painter, sheet, symbol: Symbol) -> None:
     else:
         _draw_lens(painter, sheet, body, kind)
     painter.restore()
-    pen.setWidthF(0.35 * mm)
-    painter.setPen(pen)
-    for tick in symbol.ticks:
-        painter.drawLine(tick)
-    if symbol.count is not None:
-        draw_badge(painter, sheet, symbol.count, str(len(symbol.stack.lamps)))
+
+
+def draw_hidden(painter, sheet, symbol: Symbol) -> None:
+    """The dashed edge of a lamp under another one."""
+    painter.save()
+    painter.setTransform(symbol.turn, True)
+    painter.setPen(dashed(sheet))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    shape = painter.drawEllipse if _is_round(
+        symbol.stack.top.fixture.type) else painter.drawRect
+    shape(symbol.body)
+    if symbol.stack.top.stands:
+        out = EDGE_MM * sheet.mm
+        shape(symbol.body.adjusted(-out, -out, out, out))
+    painter.restore()
+
+
+def dashed(sheet) -> QPen:
+    """The pen for the edge of a lamp under another one."""
+    pen = _ink_pen(sheet, 0.3)
+    pen.setDashPattern([2.0, 1.2])
+    return pen
+
+
+def draw_arrow(painter, sheet, line: QLineF, pen: float = 0.35,
+               head: float = HEAD_MM) -> None:
+    """Where the light goes: at a lamp, in a table and in the legend. The
+    widths are in mm."""
+    head = min(head * sheet.mm, 0.6 * line.length())
+    way = QPointF(line.dx(), line.dy()) / line.length()
+    foot = line.p2() - way * head
+    aside = QPointF(-way.y(), way.x()) * 0.4 * head
+    painter.setPen(_ink_pen(sheet, pen))
+    painter.drawLine(QLineF(line.p1(), foot))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(STAGE_PLOT["ink"]))
+    painter.drawPolygon(QPolygonF([line.p2(), foot + aside, foot - aside]))
 
 
 def badge_size(sheet, text: str) -> tuple:
@@ -321,12 +414,14 @@ ROWS, FEWER_ROWS = 12, 6
 
 class Cell(NamedTuple):
     """A piece of a text. ``what`` is "group", "name" (the number, if the lamp
-    has one), "address", "layer", "height" or "sign"."""
+    has one), "address", "layer", "height" or "sign" (a small lamp, its
+    ``light`` is that of ``Lamp``)."""
     what: str
     text: str
     size: float
     bold: bool = False
     color: object = None
+    light: Optional[float] = None
 
 
 class Caption:
@@ -338,6 +433,9 @@ class Caption:
         self.sheet, self.lines, self.table, self._rows = \
             sheet, lines, table, rows
         tm = sheet.tm
+        # A small lamp has room for its arrow to every side.
+        self._sign = 3.8 * tm if any(cell.light is not None for line in lines
+                                     for cell in line) else 2.0 * tm
         self.widths = [[self._width(cell) for cell in line] for line in lines]
         self.columns = [max((line[n] for line in self.widths
                              if n < len(line)), default=0)
@@ -359,15 +457,16 @@ class Caption:
     def _width(self, cell: Cell) -> float:
         tm = self.sheet.tm
         if cell.what == "sign":
-            return 2.0 * tm
+            return self._sign
         wide = self.sheet.width_of(cell.text, cell.size, cell.bold) \
             if cell.text else 0.0
         return max(wide + 0.8 * tm, self._high(cell)) \
             if cell.what == "group" and cell.text else wide
 
     def _high(self, cell: Cell) -> float:
-        return self.sheet.line_of(cell.size, cell.bold) \
-            if cell.text and cell.what != "sign" else 2.0 * self.sheet.tm
+        if cell.what == "sign":
+            return self._sign
+        return self.sheet.line_of(cell.size, cell.bold) if cell.text else 0.0
 
     def lines_in(self, box: QRectF) -> list:
         """Where its lines stand when it has its place: a leader ends at one
@@ -403,7 +502,8 @@ class Caption:
 
     def _draw_cell(self, painter, cell: Cell, box: QRectF) -> None:
         if cell.what == "sign":
-            draw_sign(painter, self.sheet, box.center(), cell.text == "stands")
+            draw_sign(painter, self.sheet, box.center(),
+                      cell.text == "stands", cell.light)
         elif not cell.text:
             return
         elif cell.what == "group":
@@ -419,16 +519,24 @@ class Caption:
                 | Qt.TextFlag.TextDontClip), cell.text)
 
 
-def draw_sign(painter, sheet, at: QPointF, stands: bool) -> None:
+def draw_sign(painter, sheet, at: QPointF, stands: bool,
+              light: Optional[float]) -> None:
     """A small lamp for the table of a stack: with the second edge when it
-    stands."""
-    mm = sheet.mm
-    painter.setPen(QPen(QColor(STAGE_PLOT["ink"]), 0.18 * mm))
+    stands, and with its arrow."""
+    tm = sheet.tm
+    painter.setPen(_ink_pen(sheet, 0.18))
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    for half in ((0.4, 0.9) if stands else (0.7,)):
-        half *= sheet.tm
+    sizes = (0.4, 0.9) if stands else (0.7,)
+    for half in sizes:
+        half *= tm
         painter.drawRect(QRectF(at.x() - half, at.y() - half,
                                 2 * half, 2 * half))
+    if light is not None:
+        way = QPointF(cos(radians(light)), sin(radians(light)))
+        start = sizes[-1] / max(abs(way.x()), abs(way.y()))
+        draw_arrow(painter, sheet, QLineF(
+            at + way * start * tm, at + way * max(1.9, start + 0.8) * tm),
+            0.2, 0.9 * tm / sheet.mm)
 
 
 class Offer(NamedTuple):
@@ -518,8 +626,8 @@ def _lines_of(sheet, config, stack: Stack, letters: dict, layers: dict,
         boxes += [Cell("group", "", LETTER)] * (most - len(boxes))
         height = [Cell("height", height_text(lamp.fixture, always=True),
                        SECOND)] if height_text else []
-        sign = [Cell("sign", "stands" if lamp.stands else "hangs", 0)] \
-            if stack.mixed and name_width else []
+        sign = [Cell("sign", "stands" if lamp.stands else "hangs", 0,
+                     light=lamp.light)] if stack.mixed and name_width else []
         lines.append([*height, *sign, *boxes, *name(lamp), address(lamp),
                       layer(lamp)])
     if not any(line[-1].text for line in lines):

@@ -144,8 +144,10 @@ class TestTrueSize:
         picture = surface(StageElement(kind, width=width, depth=depth,
                                        rotation=turn))
         length, across = picture.size()
-        assert length == pytest.approx(width, abs=2 / picture.ppm)
-        assert across == pytest.approx(depth, abs=2 / picture.ppm)
+        # On the plot a line that ends at the edge is half its width short.
+        pixels = (2 if surface is on_the_plan else 3.5) / picture.ppm
+        assert length == pytest.approx(width, abs=pixels)
+        assert across == pytest.approx(depth, abs=pixels)
 
 
 def straight_way(start, end, step=0.002):

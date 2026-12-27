@@ -99,7 +99,7 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   reaches at least up to its highest lamp.
 - **Every text on the printed plot can be read.** None lies on another one, on a
   lamp or on the outline, and none runs off the page. A text without room beside
-  its lamp stands further away with a thin line to it. A long name keeps its end,
+  its lamp, or nearer to another one, has a thin line to it. A long name keeps its end,
   where the number is. Where a full rig leaves no room at all, group, height and
   name go before the address, and the title row says how many lamps are
   concerned. Texts are larger, more so on A3 and A2, and addresses are bold.
@@ -109,10 +109,11 @@ verbatim as the GitHub Release notes (see [docs/releasing.md](docs/releasing.md)
   says how far it is from the front edge and from the centre line. The scale bar
   is always at the foot of the legend.
 - **The plot shows what hangs and what stands.** Bars have their real length and
-  depth from the fixture file, an upright one is only its foot. A line shows
+  depth from the fixture file, an upright one is only its foot. An arrow shows
   where the light goes, straight down or up has none. Lamps that stand have a
-  double edge. Lamps above each other are one symbol with a table from the top
-  down.
+  double edge, a lamp under another one has a dashed edge. Lamps above each other
+  are one symbol with a table from the top down, which also says who hangs, who
+  stands and where each one shines. Risers and amps have thin lines.
 - **Groups have letters on the plot,** at the lamp and in the legend, for prints
   in black and white. A long legend goes into columns and stays on the page.
 - **The size of a truss is asked for in the right words:** length, arm length,

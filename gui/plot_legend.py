@@ -101,6 +101,16 @@ class Legend:
         self.columns = flow(shortened(sections, rows, most), rows)[:most]
         self.width = max(1, len(self.columns)) * self._next - SPACE_MM * tm
 
+    def leave_out(self, row: Row) -> None:
+        """A row that has its room, for what only shows when all is drawn,
+        and is not needed. Those below it move up."""
+        for column in self.columns:
+            for n, (_at, there) in enumerate(column):
+                if there is row:
+                    column[n:] = [(at - 1, later)
+                                  for at, later in column[n + 1:]]
+                    return
+
     def draw(self, painter, box: QRectF) -> None:
         for n, column in enumerate(self.columns):
             left = box.left() + n * self._next

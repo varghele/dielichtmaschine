@@ -62,7 +62,7 @@ def test_every_list_starts_with_the_lowest(tab):
     lists = every_list(tab)
     assert lists == dict.fromkeys(lists, SHOWN)
     texts = page(tab.config).texts
-    assert "L1 = Floor (0 m, 0)" in texts and "L4 = Top (6 m, 0)" in texts
+    assert "L1 = Floor (H 0 m)" in texts and "L4 = Top (H 6 m)" in texts
     # Sorting is only for the eye: nothing to save.
     assert [x.name for x in tab.config.stage_layers] == [n for n, _ in MADE]
     assert pickle.dumps(tab.config) == before
@@ -129,5 +129,5 @@ def test_a_hidden_layer_keeps_its_number_on_the_plot(tab):
     tab.config.fixtures[1].layer = "Floor"
     tab._set_layer_visible("Floor", False)
     texts = page(tab.config).texts
-    assert "L3 = Mid A (3 m, 0)" in texts
+    assert "L3 = Mid A (H 3 m)" in texts
     assert "Not shown: Floor (1 lamp), Mid B (1 lamp)" in texts

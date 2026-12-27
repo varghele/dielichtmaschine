@@ -10,12 +10,13 @@ import os
 import random
 import re
 
+import numpy as np
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import QLineF, QPointF, QRectF
-from PyQt6.QtGui import QFontMetricsF, QPolygonF
+from PyQt6.QtGui import QFontMetricsF, QImage, QPainterPath, QPolygonF
 
 from config.models import Configuration, Spot, StageElement, StageLayer
 from gui import plot_sheet
@@ -151,7 +152,8 @@ class TestTheChecker:
     def test_a_bad_page(self, qapp, monkeypatch):
         """Texts that take the first place, whatever is there."""
         monkeypatch.setattr(Shapes, "near", lambda self, box: [])
-        monkeypatch.setattr(Shapes, "is_taken", lambda self, shape: False)
+        monkeypatch.setattr(Places, "_taken", lambda self, label, free, rows,
+                            *more: np.zeros((len(free.costs[rows]), 0), bool))
         config = Configuration(stage_height=6.0, fixtures=[
             lamp(f"A long name {n}", n * 0.3, y, 1.0)
             for n in range(3) for y in (0.0, -0.4, -2.75)])
@@ -200,11 +202,143 @@ class TestNothingLiesOnATextAnywhere:
         assert overlaps(sheet) == []
         assert sheet.plot.unlabelled == unnamed_lamps(sheet)
 
+    @pytest.mark.parametrize("seed, paper", [
+        # The line of a mark through a lamp's text or line.
+        (5240, "A4"), (5319, "A2"), (5057, "A2"), (5077, "A4"),
+        # The line of a stack through its number, a number under a lamp.
+        (5000, "A4"), (5270, "A4"), (5303, "A4"), (5011, "A4"),
+        (5031, "A4"), (5170, "A4"), (5332, "A4"),
+        # A text without a line that is nearer to another lamp.
+        (5028, "A4"), (5035, "A4")])
+    def test_what_a_review_has_found(self, qapp, seed, paper):
+        assert overlaps(draw(rig(seed), paper)) == []
+
+    def test_stacks_in_a_row(self, qapp):
+        config = Configuration(fixtures=[
+            lamp(f"S{n} {k}", n * 0.8 - 2, 0, 1.0 + k * 0.1)
+            for n, count in enumerate((30, 14, 3, 8, 2, 20))
+            for k in range(count)])
+        assert overlaps(draw(config, "A3")) == []
+
     def test_hidden_layers_and_many_notes(self, qapp):
         config = rig(3)
         config.stage_layers = [StageLayer("Air", 4.0, visible=False)]
         config.spots["House"] = Spot("House", 0, -90)
         assert overlaps(draw(config)) == []
+
+
+class TestALampUnderAnother:
+    """A small one 20 to 28 cm beside a large panel was not on the page."""
+
+    @staticmethod
+    def pair(x, y, small="bar"):
+        panel = bar("Panel", 0, 0, z=3.0, kind="PIXELBAR", model=(
+            "Stairville", "LED Matrix Blinder 5x5"))
+        other = bar("Side", x, y, z=0.5, kind="PIXELBAR", model=(
+            "Varghele", "LED BAR"), mounting="wall_back") \
+            if small == "bar" else lamp("Side", x, y, 0.5)
+        other.address = 101
+        return Configuration(fixtures=[panel, other], stage_width=10.0,
+                             stage_height=8.0)
+
+    @pytest.mark.parametrize("paper", PAPER_PRESETS)
+    @pytest.mark.parametrize("x, y, small", [
+        (0.2, 0, "bar"), (0.2, 0.2, "bar"), (0, 0.25, "bar"),
+        (0.25, 0, "bar"), (0.25, 0.25, "bar"), (0.28, 0, "bar"),
+        (-0.21, 0.05, "par")])
+    def test_both_are_there(self, qapp, letters, x, y, small, paper):
+        sheet = draw(self.pair(x, y, small), paper)
+        assert overlaps(sheet) == []
+        assert {"U1.1", "U1.101"} <= {text.text for text in sheet.texts}
+        plot = sheet.plot
+        assert not plot.unlabelled and not plot.incomplete
+        for symbol, above, placed in zip(
+                plot.symbols, plot.hidden, sorted(
+                    plot.captions, key=lambda one: one.label.owner.top.z)):
+            # Beside the panel its text would be that of the panel.
+            assert not above or placed.line is not None
+
+    @pytest.mark.parametrize("x, y", [(0.2, 0), (0.2, 0.2), (0, 0.25)])
+    def test_its_edge_is_on_the_page(self, qapp, tmp_path, x, y):
+        """In the picture, where the panel is."""
+        inks = []
+        for config in (self.pair(x, y), self.pair(4, 3)):
+            path = str(tmp_path / "x.png")
+            plot = StagePlotRenderer(config, "x")
+            plot.render(path)
+            at = plot.sheet.at(x, y)
+            half = int(1.2 * plot.sheet.mm)
+            image = QImage(path)
+            inks.append(sum(
+                image.pixelColor(int(at.x()) + n, int(at.y()) + m)
+                .lightness() < 90 for n in range(-half, half)
+                for m in range(-half, half)))
+        assert inks[0] > inks[1] + 60
+
+    def test_the_legend_says_what_the_dashes_are(self, qapp):
+        dashed = "Dashed: lamp under another one"
+        for config, there in ((self.pair(0.2, 0), True),
+                              (self.pair(3, 0), False)):
+            assert (dashed in {text.text for text in draw(config).texts}) \
+                == there
+
+    def test_most_of_it_must_be_hidden(self, qapp):
+        """Two of a size half over each other are both seen well enough."""
+        assert not any(draw(Configuration(fixtures=[
+            lamp("A", 0, 0, 1.0), lamp("B", 0.21, 0, 2.0)],
+            stage_width=8.0), "A2").plot.hidden)
+
+
+class TestTheNumberOfAStack:
+
+    @pytest.mark.parametrize("paper", PAPER_PRESETS)
+    @pytest.mark.parametrize("x, y", [(0.3, 0.3), (0.3, -0.3), (-0.3, 0.3)])
+    def test_no_neighbour_lies_on_it(self, qapp, paper, x, y):
+        config = Configuration(fixtures=[
+            lamp("Low", 0, 0, 2.0), lamp("High", 0, 0, 4.0),
+            lamp("Beside", x, y, 6.0)], stage_width=12.0, stage_height=8.0)
+        sheet = draw(config, paper)
+        assert overlaps(sheet) == []
+        symbol, = (s for s in sheet.plot.symbols if s.count is not None)
+        assert not sheet.plot.shapes.under(
+            symbol.count, ("lamp", "tick"), but=symbol.stack)
+
+
+class TestLines:
+
+    def test_the_legend_explains_them_when_there_are_some(self, qapp):
+        line = "Thin line: from a text to its place"
+        for config, there in ((TestALampUnderAnother.pair(0.2, 0), True),
+                              (crowd(3, 2, step=2.0), False)):
+            sheet = draw(config)
+            assert bool(sheet.plot.leaders) == there
+            assert (line in {text.text for text in sheet.texts}) == there
+
+    @pytest.mark.parametrize("name", DEMOS)
+    def test_none_goes_far_while_there_is_room(self, qapp, name):
+        """The table of a bar in band_midsize stood 50 mm away, because the
+        text of its neighbour did not move by 5 mm. In the font of the app:
+        in a wider one it can still be so far."""
+        from gui.fonts import register_brand_fonts
+        register_brand_fonts()
+        plot = draw(load("rigs", name)).plot
+        assert all(placed.line.length() < 30 * plot.sheet.tm
+                   for placed in plot.leaders)
+
+    def test_the_light_has_a_head(self, qapp, tmp_path):
+        """So no line to a text looks like it."""
+        config = Configuration(fixtures=[bar(mounting="wall_back")])
+        plot = StagePlotRenderer(config, "x")
+        path = str(tmp_path / "x.png")
+        plot.render(path)
+        image, tick = QImage(path), plot.symbols[0].ticks[0]
+
+        def across(share):
+            at = tick.pointAt(share)
+            return sum(image.pixelColor(int(at.x()) + n, int(at.y()))
+                       .lightness() < 128 for n in range(-12, 13))
+        assert tick.dx() == pytest.approx(0, abs=1e-6)
+        assert across(0.6) > 1.6 * across(0.25) > 0
 
 
 class TestLessBeforeNothing:
@@ -218,6 +352,35 @@ class TestLessBeforeNothing:
         assert plot.unlabelled == unnamed_lamps(sheet) > 0
         assert f"No room for a label: {plot.unlabelled} lamps" in note
         assert f"Label not complete: {plot.incomplete} lamps" in note
+
+    @pytest.mark.parametrize("length", (20, 62, 78, 84, 150))
+    @pytest.mark.parametrize("paper", ("A4", "A3"))
+    def test_a_long_name_never_cuts_a_number(self, qapp, letters, paper,
+                                             length):
+        """"No room for a label: 26..." for 265 lamps."""
+        self.long_name(paper, length, "{} lamps")
+
+    @pytest.mark.parametrize("length", (62, 150))
+    def test_nor_in_german(self, german, length):       # noqa: F811
+        self.long_name("A4", length, "{} Lampen")
+
+    def long_name(self, paper, length, amount):
+        config = crowd(24, 8)
+        layer = "The truss " + "x" * (length - 13) + " 12"
+        config.stage_layers = [StageLayer(layer, 4.0, visible=False)]
+        for fixture in config.fixtures[:3]:
+            fixture.layer = layer
+        config.spots["House"] = Spot("House " + "y" * length, 0, -90)
+        sheet = draw(config, paper)
+        plot = sheet.plot
+        # In the title, not in the legend.
+        row = min((text for text in sheet.texts
+                   if amount.format(3) in text.text),
+                  key=lambda text: text.room.top())
+        for count in (plot.unlabelled, plot.incomplete):
+            assert not count or re.search(rf": {count} [Ll]amp", row.text)
+        assert not re.search(r"\d…", row.text)
+        assert row.ink[1][0] <= sheet.page.right() - 8 * plot.sheet.mm + 1
 
     def test_nothing_to_say(self, qapp):
         texts = [text.text for text in draw(crowd(5, 3, step=2.0)).texts]
@@ -287,6 +450,21 @@ class TestLongNames:
 class TestSize:
     """Finding 54: 6 pt, also on A2."""
 
+    @pytest.mark.parametrize("dots", (4, 5.9, 11.81, 14.05))
+    @pytest.mark.parametrize("size", (2.1, 2.2, 2.5, 2.8))
+    def test_never_smaller_than_it_says(self, qapp, dots, size):
+        sheet = Sheet(297 * dots, 210 * dots, dots)
+        assert sheet.font(size).pixelSize() >= size * sheet.tm - 1e-6
+
+    def test_a_coarse_picture_says_the_same(self, qapp, tmp_path):
+        said = []
+        for dpi in (150, 300):
+            plot = StagePlotRenderer(rig(8), "x")
+            plot.render(str(tmp_path / "x.png"), dpi=dpi)
+            said.append([(placed.box, placed.offer.caption.lines)
+                         for placed in plot.captions])
+        assert said[0] == said[1]
+
     def test_it_grows_with_the_paper(self, qapp):
         sizes = []
         for wide, high, _page in PAPER_PRESETS.values():
@@ -340,6 +518,63 @@ class TestPlaces:
 
     def test_above_when_below_is_taken(self, qapp):
         assert self.find(QRectF(50, 122, 120, 20)).box.bottom() < 100
+
+    def test_a_line_when_another_lamp_is_nearer(self, qapp):
+        """Below its own lamp it would touch the next one."""
+        other = QRectF(100, 135, 20, 20)
+        assert self.find(other, kind="lamp", strict=True).box.top() < 120
+        around = [other, QRectF(100, 65, 20, 20), QRectF(131, 100, 20, 20),
+                  QRectF(69, 100, 20, 20)]
+        assert self.find(*around, kind="lamp", strict=True).line is not None
+
+    @pytest.mark.parametrize("kind, crossed", [
+        ("lamp", True), ("tick", True), ("text", False), ("leader", False),
+        ("count", False)])
+    def test_what_the_line_of_a_mark_may_cross(self, qapp, kind, crossed):
+        """The lamp it lies on, but not the text of that."""
+        ring = [QRectF(80, 80, 60, 10), QRectF(80, 130, 60, 10),
+                QRectF(80, 80, 10, 60), QRectF(130, 80, 10, 60)]
+        sheet = Sheet(1188, 840, 4)
+        shapes = Shapes(50)
+        for shape in ring:
+            shapes.add(kind, shape, "lamp")
+        found = Places(shapes, self.PAGE, sheet.tm).find(Label(
+            "mark", self.ANCHOR, [Offer(Caption(sheet, [[
+                Cell("name", "Singer", 2.5)]]), 0.0)], 26.0,
+            passes=["lamp"]))
+        assert (found is not None) == crossed
+
+    def test_not_through_its_own_number(self, qapp):
+        number = QRectF(80, 121, 60, 10)
+        sheet = Sheet(1188, 840, 4)
+        shapes = Shapes(50)
+        shapes.add("count", number, "me")
+        for block in (QRectF(0, 0, 400, 110), QRectF(0, 0, 98, 400),
+                      QRectF(122, 0, 278, 400)):
+            shapes.add("metal", block)
+            shapes.add("text", block)
+        assert Places(shapes, self.PAGE, sheet.tm).find(Label(
+            "me", self.ANCHOR, [Offer(Caption(sheet, [[
+                Cell("name", "1", 2.5)]]), 0.0)], 26.0,
+            number=number)) is None
+
+    def test_a_riser_is_not_cut_up(self, qapp):
+        """Its text stands beside its outline or wholly inside."""
+        rim = QPainterPath()
+        rim.addRect(QRectF(60, 121, 100, 60))
+        rim.addRect(QRectF(62, 123, 96, 56))
+        placed = self.find(rim, kind="rim")
+        assert placed.box.bottom() < 100
+
+    def test_a_limit_that_is_not_the_time(self, qapp, monkeypatch):
+        """With next to no work allowed everything still has its first
+        place, and the same one each time."""
+        from gui import plot_texts
+        monkeypatch.setattr(plot_texts, "WORK", 1000)
+        pages = [draw(rig(5)) for _ in range(2)]
+        assert overlaps(pages[0]) == []
+        assert [placed.box for placed in pages[0].plot.captions] \
+            == [placed.box for placed in pages[1].plot.captions]
 
     def test_not_off_the_page(self, qapp):
         assert self.find(page=QRectF(0, 0, 400, 125)).box.bottom() < 100

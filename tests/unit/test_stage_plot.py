@@ -83,7 +83,7 @@ class TestRenderPng:
         image = QImage(path)
         assert not image.isNull()
         w_mm, h_mm, _ = PAPER_PRESETS["A4"]
-        assert image.width() == int(w_mm * 150 / 25.4)
+        assert image.width() == round(w_mm * 150 / 25.4)
 
         # Sample a coarse grid; a rendered plot must have a meaningful
         # share of non-white pixels (stage outline, symbols, text).

@@ -18,7 +18,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtGui import QColor, QImage, QPainter
 
 from config.models import (Configuration, FixtureGroup, StageElement,
                            StageLayer)
@@ -336,7 +336,7 @@ class TestHangingAndStanding:
     def test_the_legend_has_what_is_there(self, qapp):
         down = "Hangs, shines straight down"
         up = "Stands (double edge), shines up"
-        side = "Line: the light goes to this side"
+        side = "Arrow: the light goes to this side"
 
         def legend(*mountings):
             return {down, up, side} & set(page(Configuration(fixtures=[
@@ -378,6 +378,61 @@ class TestStacks:
             Configuration(fixtures=fixtures)).plot)
         assert [[cell.text for cell in line if cell.what == "sign"]
                 for line in caption.lines] == [["hangs"], ["stands"]]
+
+    def test_where_the_light_of_each_goes(self, qapp):
+        """All of them hung on the symbol of the top one, and three had the
+        sign for "shines straight down"."""
+        mountings = ("hanging", "wall_left", "wall_right", "standing")
+        plot = page(Configuration(fixtures=[
+            bar(m, mounting=m, z=4.0 - n) for n, m in enumerate(
+                mountings)])).plot
+        assert not plot.symbols[0].ticks
+        (caption, _box), = captions_of(plot)
+        signs = [(cell.text, cell.light) for line in caption.lines
+                 for cell in line if cell.what == "sign"]
+        assert [text for text, _light in signs] == [
+            "hangs", "hangs", "hangs", "stands"]
+        down, left, right, up = [light for _text, light in signs]
+        assert down is None and up is None
+        assert abs((left - right) % 360 - 180) < 1
+        assert left == plot_lamps.lamp_of(plot.config, plot.config.fixtures[
+            1]).light
+
+    def test_only_the_light_of_the_top_one_at_the_symbol(self, qapp):
+        plot = page(Configuration(fixtures=[
+            bar("Up", mounting="wall_left", z=4.0),
+            bar("Low", mounting="wall_back", z=1.0)])).plot
+        symbol, = plot.symbols
+        assert len(symbol.ticks) == 1
+        # Both hang: the table has to say it all the same.
+        (caption, _box), = captions_of(plot)
+        assert [cell.light is not None for line in caption.lines
+                for cell in line if cell.what == "sign"] == [True, True]
+        light = plot_lamps.lamp_of(plot.config, plot.config.fixtures[0]).light
+        # A line of Qt counts its angle the other way round.
+        assert math.cos(math.radians(
+            symbol.ticks[0].angle() + light)) == pytest.approx(1)
+
+    @pytest.mark.parametrize("light", (None, 0, 45, 90, 180, 270))
+    @pytest.mark.parametrize("stands", (True, False))
+    def test_a_sign_stays_in_its_row(self, qapp, stands, light):
+        sheet = plot_sheet.Sheet(1188, 840, 10)
+        cells = [plot_lamps.Cell("sign", "stands" if stands else "hangs", 0,
+                                 light=light)]
+        caption = plot_lamps.Caption(sheet, [cells], True)
+        image = QImage(200, 200, QImage.Format.Format_ARGB32)
+        image.fill(QColor("white"))
+        painter = QPainter(image)
+        try:
+            plot_lamps.draw_sign(painter, sheet, QPointF(100, 100), stands,
+                                 light)
+        finally:
+            painter.end()
+        dark = [(x, y) for x in range(200) for y in range(200)
+                if image.pixelColor(x, y).lightness() < 128]
+        half = caption._row / 2 + 1
+        assert dark and all(abs(x - 100) <= half and abs(y - 100) <= half
+                            for x, y in dark)
 
     @pytest.mark.parametrize("paper", PAPER_PRESETS)
     def test_long_ones_side_by_side(self, qapp, paper):
@@ -540,7 +595,8 @@ class TestShapes:
                 StageElement("riser", 2, 0, width=1, depth=1)])
         plot = page(config).plot
         kinds = {shape.kind for shape in plot.shapes.all}
-        assert kinds >= {"lamp", "tick", "metal", "element", "edge",
+        assert kinds >= {"lamp", "count", "tick", "metal", "element",
+                         "rim", "edge",
                          "centre", "mark", "text"}
         assert kinds <= set(plot.shapes.KINDS)
         # Each is something a text keeps off, always or if it can.
@@ -566,3 +622,65 @@ class TestShapes:
         StagePlotRenderer(config, "x").render(str(tmp_path / "x.pdf"), "A3")
         # About 3 s here.
         assert time.process_time() - start < 20
+
+    @pytest.mark.parametrize("paper", ("A4", "A3"))
+    @pytest.mark.parametrize("trusses, places", [(2, 16), (3, 16), (8, 30)])
+    def test_nor_one_with_two_lamps_in_each_place(
+            self, qapp, tmp_path, trusses, places, paper):
+        """64 moving heads took 30 s at A4: the tables need far more room."""
+        import time
+        config = pairs(trusses, places)
+        start = time.process_time()
+        StagePlotRenderer(config, "x").render(str(tmp_path / "x.pdf"), paper)
+        # 1.4 s for 64 lamps here, 6 s for 480.
+        assert time.process_time() - start < (
+            8 if len(config.fixtures) < 100 else 25)
+
+
+def pairs(trusses, places, step=0.7):
+    """Two moving heads above each other in each place of a truss."""
+    fixtures, elements = [], []
+    for n in range(trusses):
+        y = (n - (trusses - 1) / 2) * 1.5
+        elements.append(StageElement(
+            "truss-straight", 0, y, width=places * step + 0.4, depth=0.3,
+            z_height=6.0, label=f"Truss {n}"))
+        for k in range(places):
+            for z in (6.0, 4.0):
+                fixtures.append(bar(
+                    f"Mover {n}-{k} {z:g}", (k - (places - 1) / 2) * step, y,
+                    kind="MH", z=z, group=f"T{n}"))
+    for n, fixture in enumerate(fixtures):
+        fixture.universe, fixture.address = 1 + n // 40, n % 40 * 12 + 1
+    return Configuration(
+        fixtures=fixtures, groups=groups_of(fixtures),
+        stage_elements=elements, stage_width=places * step + 2,
+        stage_height=trusses * 1.5 + 3)
+
+
+class TestPictures:
+    """The other elements are the background: a drum riser had lines of
+    1.2 mm, three times those of the stage."""
+
+    @pytest.mark.parametrize("dpi", (150, 300))
+    @pytest.mark.parametrize("kind", ("riser", "drum-riser", "amp", "wedge"))
+    def test_their_lines_are_thin(self, qapp, tmp_path, kind, dpi):
+        size = 2.4
+        config = Configuration(stage_elements=[StageElement(
+            kind, 0.25, 0.25, width=size, depth=size)], stage_width=6.0,
+            stage_height=5.0)
+        path = str(tmp_path / "x.png")
+        plot = StagePlotRenderer(config, "x")
+        plot.render(path, "A4", dpi)
+        image, share = QImage(path), dpi / 25.4 / plot.sheet.mm
+        middle = plot.sheet.at(0.25, 0.25) * share
+        half = size / 2 * plot.sheet.metre * share
+        # Down through the front edge, some of the ways to miss a dash.
+        thick = []
+        for part in range(-8, 9):
+            x = int(middle.x() + part / 10 * half)
+            column = [1 - image.pixelColor(x, int(middle.y() + half + n))
+                      .lightnessF() for n in range(-dpi // 25, dpi // 25)]
+            thick.append(sum(column))
+        inks = max(thick) / (1 - QColor("#8d9299").lightnessF())
+        assert 0.1 < inks / dpi * 25.4 < 0.35

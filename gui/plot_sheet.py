@@ -7,7 +7,7 @@ draws something on the plot adds it there, texts too.
 """
 
 from itertools import count
-from math import inf, sqrt
+from math import ceil, inf, sqrt
 from typing import NamedTuple
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
@@ -78,7 +78,8 @@ class Sheet:
         # Brand family (registered by gui.fonts at app start / the visual
         # test conftest); Qt falls back to a system sans if unregistered.
         font = QFont("Barlow")
-        font.setPixelSize(max(4, int(size * self.tm)))
+        # Never below the size it says.
+        font.setPixelSize(max(4, ceil(size * self.tm - 1e-6)))
         font.setBold(bold)
         return font
 
@@ -139,18 +140,21 @@ class Shape(NamedTuple):
 
 #: What a text never lies on, and what it costs it to lie on the rest: that
 #: many tm further away it takes a free place instead.
-SOLID = frozenset(("text", "lamp", "tick", "mark", "leader", "edge"))
-SOFT = {"metal": 14.0, "centre": 3.0, "element": 1.5}
+SOLID = frozenset(("text", "lamp", "count", "tick", "mark", "leader",
+                   "edge"))
+SOFT = {"metal": 14.0, "rim": 14.0, "centre": 3.0, "element": 1.5}
 
 
 class Shapes:
     """Everything that is drawn on a page."""
 
-    KINDS = ("lamp",        # a symbol with its edge and its number
+    KINDS = ("lamp",        # a symbol with its edge
+             "count",       # the number of the lamps in one place
              "leader",      # the line from a text to its lamp
              "tick",        # the line where the light of a lamp goes
              "metal",       # a truss
              "element",     # any other stage element
+             "rim",         # and its outline: white ground would cut it up
              "edge",        # the outline of the stage, the ticks of numbers
              "centre",      # the centre line
              "mark",        # a mark for aiming
@@ -175,8 +179,9 @@ class Shapes:
     def add(self, kind: str, shape, owner=None) -> Shape:
         """``shape`` is a box, a polygon or a path."""
         assert kind in self.KINDS
-        plain = isinstance(shape, QRectF)
-        shape = Shape(kind, path_of(shape), _box(shape), owner, plain)
+        path, box = path_of(shape), _box(shape)
+        shape = Shape(kind, path, box, owner,
+                      isinstance(shape, QRectF) or _is_box(path, box))
         self.put(shape)
         return shape
 
@@ -217,10 +222,6 @@ class Shapes:
             soft.add(other.kind)
         return sum(SOFT[kind] for kind in soft)
 
-    def is_taken(self, shape) -> bool:
-        """Whether there is anything at all."""
-        return next(self._hits(shape, None), None) is not None
-
     def near(self, box: QRectF) -> list:
         """What could be in a box: all in the cells of it."""
         return list({id(entry[5]): entry[5] for cell in self._around(box)
@@ -243,6 +244,20 @@ class Shapes:
                     if not other.path.intersects(path):
                         continue
                 yield other
+
+
+def _is_box(path: QPainterPath, box: QRectF) -> bool:
+    """Whether a path is nothing but the box around it: what is not turned."""
+    if path.elementCount() != 5:
+        return False
+    hair = 1e-6 * (box.width() + box.height())
+    points = [path.elementAt(n) for n in range(5)]
+    return all(min(abs(point.x - box.left()), abs(point.x - box.right()))
+               < hair and min(abs(point.y - box.top()),
+                              abs(point.y - box.bottom())) < hair
+               for point in points) \
+        and all((abs(one.x - two.x) < hair) != (abs(one.y - two.y) < hair)
+                for one, two in zip(points, points[1:]))
 
 
 def _box(shape) -> QRectF:

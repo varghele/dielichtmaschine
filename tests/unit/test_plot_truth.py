@@ -241,7 +241,7 @@ class TestHeights:
                  for caption, _box in captions_of(plot)]
         assert sorted(lines) == [["U1.1", "H 2.25 m"], ["U1.1", "H 4.5 m"],
                                  ["U1.1", "L1"], ["U1.1", "L1", "H 4.5 m"]]
-        assert "L1 = Front (2.6 m, 2)" in texts
+        assert "L1 = Front (H 2.6 m, 2 lamps)" in texts
         assert "H = height above the stage floor" in texts
 
     def test_a_number_stands_in_place_of_the_name(self, rig):
@@ -360,11 +360,14 @@ class TestHeights:
         assert {image.pixelColor(x, y).name() for y in range(
             int(box.top()) + 1, int(box.bottom()) - 1)} == {"#ffffff"}
 
-    def test_without_heights_no_explanation(self, qapp):
+    def test_the_h_is_explained_where_there_is_one(self, qapp):
+        """At a lamp, or only in the legend for a layer."""
+        explained = "H = height above the stage floor"
         config = Configuration(
             fixtures=[lamp("A", 0, 0, 2.6, layer="Front")],
             stage_layers=[StageLayer("Front", 2.6)])
-        assert "H = height above the stage floor" not in page(config).texts
+        assert explained in page(config).texts
+        assert explained not in page(Configuration()).texts
 
 
 class TestNothingIsLost:
@@ -473,7 +476,7 @@ class TestHiddenLayers:
     def test_the_counts_are_those_of_the_page(self, rig):
         texts = page(rig).texts
         assert any("1 of 4 fixtures" in t for t in texts)
-        assert "Back (1)" in texts and "L1 = Drums (0 m, 0)" in texts
+        assert "Back (1)" in texts and "L1 = Drums (H 0 m)" in texts
         assert not any(t.startswith(
             ("Front (", "L2 =", "L3 =")) for t in texts)
 
@@ -482,7 +485,7 @@ class TestHiddenLayers:
         assert len(sheet.plot.symbols) == 4
         assert "Front Truss · H 4 m · D 1 m" in sheet.texts
         assert "Front (3)" in sheet.texts
-        assert "L3 = Front Truss (4 m, 3)" in sheet.texts
+        assert "L3 = Front Truss (H 4 m, 3 lamps)" in sheet.texts
         assert any("4 fixtures" in t and " of " not in t for t in sheet.texts)
         assert not any("Not shown" in t for t in sheet.texts)
 

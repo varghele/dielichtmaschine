@@ -5,7 +5,7 @@ end to the outside of the other, and has a bay every half metre (where the
 metal is: utils/truss_shape.py). A backdrop is a rectangle of the same
 lines: its picture, stretched to 6 m, would be the heaviest thing on the page.
 The other elements are their picture (resources/stageplot), without its empty
-margin.
+margin, on paper with thin lines of one width.
 
 Everything here is drawn around 0/0 and not turned. The painter stands in the
 middle of the element and has its rotation. ``ppm`` is the painter's pixels
@@ -13,10 +13,11 @@ per metre. The width of a line does not grow with the element: a number of
 pixels on the screen, of millimetres on paper.
 """
 
+import re
 from functools import lru_cache
-from math import cos, sin
+from math import cos, hypot, sin
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtCore import QByteArray, QPointF, QRectF, Qt
 from PyQt6.QtGui import QImage, QPainter, QPainterPath, QPen
 from PyQt6.QtSvg import QSvgRenderer
 
@@ -135,9 +136,36 @@ def _bracing(kind, width, depth, ppm, inset, smallest) -> QPainterPath:
 
 
 @lru_cache(maxsize=32)
+def _thin_picture(kind: str, line: float) -> QSvgRenderer:
+    """The picture with lines that are ``line`` pixels of the device wide,
+    however it is stretched: at 1:50 those of a drum riser were 1.2 mm. Its
+    edge is the middle of its outermost lines."""
+    try:
+        with open(symbol_path(kind), encoding="utf-8") as file:
+            text = file.read()
+    except OSError:
+        return QSvgRenderer()
+
+    def with_lines(wide: float) -> str:
+        return re.sub(r'stroke-width="[^"]*"', f'stroke-width="{wide:.3f}"',
+                      text)
+    bare = _without_margin(QSvgRenderer(QByteArray(with_lines(0.1).encode())))
+    renderer = QSvgRenderer(QByteArray(re.sub(
+        r"<(rect|path|circle|ellipse|line|polyline|polygon)\b",
+        r'<\1 vector-effect="non-scaling-stroke"',
+        with_lines(line)).encode()))
+    if bare.isValid():
+        renderer.setViewBox(bare.viewBoxF().adjusted(0.05, 0.05, -0.05, -0.05))
+    return renderer
+
+
+@lru_cache(maxsize=32)
 def _picture(kind: str) -> QSvgRenderer:
     """The picture of an element without its empty margin."""
-    renderer = QSvgRenderer(symbol_path(kind))
+    return _without_margin(QSvgRenderer(symbol_path(kind)))
+
+
+def _without_margin(renderer: QSvgRenderer) -> QSvgRenderer:
     if renderer.isValid():
         whole = renderer.viewBoxF()
         fine = 20       # pixels per unit of the picture
@@ -168,10 +196,11 @@ def _ink(image: QImage) -> QRectF:
 
 
 def draw(painter, element, ppm: float, colour, line: float, smallest: float,
-         missing=None) -> None:
+         missing=None, thin: float = 0.0) -> None:
     """Draw an element. A truss and a backdrop get lines of ``colour``,
     ``line`` pixels wide, a truss no bay narrower than ``smallest`` pixels.
-    ``missing`` is the pen for an element without a picture."""
+    ``missing`` is the pen for an element without a picture, ``thin`` the
+    width of all lines in a picture, in pixels; 0 lets them grow with it."""
     painter.setBrush(Qt.BrushStyle.NoBrush)
     if element.kind == "backdrop":
         body = _box(element.width, element.depth, ppm)
@@ -183,8 +212,17 @@ def draw(painter, element, ppm: float, colour, line: float, smallest: float,
                                        -line / 2, -line / 2))
         return
     if not is_truss(element.kind):
-        picture = _picture(element.kind)
         body = _box(element.width, element.depth, ppm)
+        if thin:
+            # The painter may be scaled, its thin lines are not.
+            turn = painter.worldTransform()
+            picture = _thin_picture(element.kind, round(
+                thin * hypot(turn.m11(), turn.m12()), 3))
+            # The outside of the line is the outside of the element.
+            half = min(thin, body.width() / 2, body.height() / 2) / 2
+            body.adjust(half, half, -half, -half)
+        else:
+            picture = _picture(element.kind)
         if picture.isValid():
             picture.render(painter, body)
         elif missing is not None:
