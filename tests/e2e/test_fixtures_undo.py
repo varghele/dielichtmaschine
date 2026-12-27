@@ -1,6 +1,7 @@
 """Undo of everything that changes the project on the Fixtures tab
-(gui/stage_undo.py, docs/stage-setup-plan.md), through the real MainWindow. The list is the one of the Stage tab: tests/e2e/test_stage_undo.py
-has its rig, its hand and everything that is done on the plan."""
+(gui/stage_undo.py, docs/stage-setup-plan.md), through the real MainWindow.
+The list is the one of the Stage tab: tests/e2e/test_stage_undo.py has its
+rig, its hand and everything that is done on the plan."""
 from __future__ import annotations
 
 import pytest
@@ -955,7 +956,6 @@ class TestTheKeyInAField:
         assert len(hand.config.fixtures) == 12
         press_undo(hand, tab.insp_name)
         assert len(hand.config.fixtures) == 11
-
 
     @pytest.mark.parametrize("how", ["enter", "arrow"])
     @pytest.mark.parametrize("what", ["name", "address"])
