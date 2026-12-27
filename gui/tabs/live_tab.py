@@ -2601,12 +2601,14 @@ class LiveTab(BaseTab):
             self._marks_grid.setColumnStretch(col, 1)
 
     def _positions_fingerprint(self) -> tuple:
-        """What the POSITION pool renders from: the spike-mark set, the
+        """What the POSITION pool renders from: the spike marks and where
+        they are (the cells name the place), the
         preset-relevant stage elements (id + kind, catalog-matching
         kinds only) and the stage dimensions (AUDIENCE / FAN OUT tags
         and targets depend on them)."""
         spots = getattr(self.config, "spots", {}) or {}
-        return (tuple(spots.keys()),
+        return (tuple((name, spot.x, spot.y, spot.z)
+                      for name, spot in spots.items()),
                 tuple(element_preset_ids(self.config)),
                 (getattr(self.config, "stage_width", None),
                  getattr(self.config, "stage_height", None)))
@@ -2623,6 +2625,7 @@ class LiveTab(BaseTab):
             list(self.config.groups.keys()), spots.keys(),
             element_preset_ids(self.config))
         self._populate_position_pool()
+        self._sync_from_state()     # the new cells do not know what is on
 
     def _selection_has_movers(self) -> bool:
         """Whether any selected group has mover (pan/tilt) fixtures -

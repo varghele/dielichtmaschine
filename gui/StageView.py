@@ -1406,6 +1406,22 @@ class StageView(QtWidgets.QGraphicsView):
         self.spot_renamed.emit(old_name, new_name)
         self.spots_changed.emit()
 
+    def set_mark_heights(self, names, z_m, run=None) -> None:
+        """The user gives marks a height: one step, and what aims at them
+        follows. ``run``: a held arrow of a field is one step."""
+        items = [self.spots[name] for name in names if name in self.spots]
+        marks = [self.model_of(item) for item in items]
+        with self.rig_undo.step("height", marks, run=run and (
+                "mark", run, *sorted(map(id, marks)))):
+            for item in items:
+                item.z_height = z_m
+                item.update()
+            self.save_positions_to_config()
+
+    def selected_marks(self) -> list:
+        return [item for item in self.scene.selectedItems()
+                if isinstance(item, SpotItem)]
+
     def updateStage(self, width_m=None, depth_m=None):
         """Update stage dimensions"""
         if width_m is not None:

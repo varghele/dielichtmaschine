@@ -2150,6 +2150,21 @@ class TestPositionPoolTracksMarks:
         live_tab.on_tab_activated()
         assert "mark:Gone" not in set(live_tab._position_cells)
 
+    def test_a_moved_or_raised_mark_is_read_again(self, live_tab,
+                                                  three_group_config):
+        """The cell names the place, and the one that is on stays lit."""
+        from config.models import Spot
+        mark = three_group_config.spots["M"] = Spot("M", x=1.0, y=2.0)
+        live_tab.on_tab_activated()
+        live_tab.state.set_selection(["Movers"])
+        live_tab.state.stage_position("mark:M", "M")
+        assert live_tab._position_cells["mark:M"].is_active()
+        mark.x, mark.z = 3.0, 1.6
+        live_tab.on_tab_activated()
+        cell = live_tab._position_cells["mark:M"]
+        assert "3.0 / 2.0 / 1.6" in cell.toolTip()
+        assert cell.is_active()
+
     def test_activation_without_changes_is_cheap(self, live_tab):
         """The fingerprint guard must short-circuit, or every tab switch
         rebuilds the whole pool."""

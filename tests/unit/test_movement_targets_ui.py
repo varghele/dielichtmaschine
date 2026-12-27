@@ -408,7 +408,9 @@ class TestStageTabPlaceMark:
         stage_tab._on_aim_clicked(3.0, 3.0, False)
         current = stage_tab.marks_list.currentItem()
         assert current is not None
-        assert current.text() in stage_tab.config.spots
+        name = stage_tab._selected_mark_name()
+        assert name in stage_tab.config.spots
+        assert current.text() == f"{name} (0 m)"
 
     def test_placing_disarms_the_mode(self, stage_tab):
         """Reported 2026-08-09: a sticky placement mode dropped a mark
@@ -536,6 +538,6 @@ class TestDeleteMarksOnThePlan:
         view = stage_tab.stage_view
         view.spots["Mark"].setSelected(True)
         self._press(view, Qt.Key.Key_Delete)
-        names = {stage_tab.marks_list.item(i).text()
+        names = {stage_tab.marks_list.item(i).data(Qt.ItemDataRole.UserRole)
                  for i in range(stage_tab.marks_list.count())}
         assert "Mark" not in names

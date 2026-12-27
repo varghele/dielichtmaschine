@@ -20,6 +20,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtWidgets
+from PyQt6.QtCore import Qt
 
 from config.models import (
     Configuration, Fixture, FixtureGroup, FixtureMode, StageLayer, Universe,
@@ -880,7 +881,7 @@ class TestMarks:
         tab.deleteLater()
 
     def _names(self, tab):
-        return [tab.marks_list.item(i).text()
+        return [tab.marks_list.item(i).data(Qt.ItemDataRole.UserRole)
                 for i in range(tab.marks_list.count())]
 
     def test_add_mark_appends_and_selects(self, tab):

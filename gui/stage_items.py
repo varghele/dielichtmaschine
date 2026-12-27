@@ -615,11 +615,14 @@ class SpotItem(_Draggable, QGraphicsItem):
         from gui.typography import mono_font
         return mono_font(8), mono_font(7)
 
+    def _z_text(self) -> str:
+        """One decimal at least, two when the height has them."""
+        return f"Z: {round(float(self.z_height), 2) + 0.0}m"
+
     def boundingRect(self):
         name_font, z_font = self._label_fonts()
         name_w = QFontMetrics(name_font).horizontalAdvance(self.name)
-        z_w = QFontMetrics(z_font).horizontalAdvance(
-            f"Z: {self.z_height:.1f}m")
+        z_w = QFontMetrics(z_font).horizontalAdvance(self._z_text())
         # +5: room for the selection ring (size/2 + 3 + pen width).
         half_w = max(self.size / 2 + 5, name_w / 2, z_w / 2)
         # Symbol box + two centered label lines below.
@@ -632,34 +635,6 @@ class SpotItem(_Draggable, QGraphicsItem):
         """What a click hits: the mark, not its label."""
         return _outline(QRectF(-self.size / 2, -self.size / 2,
                                self.size, self.size))
-
-    def wheelEvent(self, event):
-        """Handle mouse wheel events for changing z-height (Shift+scroll)."""
-        modifiers = event.modifiers()
-
-        if modifiers & Qt.KeyboardModifier.ShiftModifier:
-            if hasattr(event, 'angleDelta'):
-                delta = event.angleDelta().y()
-            else:
-                delta = event.delta()
-
-            delta = delta / 120.0
-            z_step = 0.1
-            view = self.scene().views()[0]
-            with view.height_step([self]):
-                if delta > 0:
-                    self.z_height = self.z_height + z_step
-                else:
-                    self.z_height = self.z_height - z_step
-
-                self.update()
-
-                # Auto-save to config after z-height change
-                view.save_positions_to_config()
-
-            event.accept()
-        else:
-            event.ignore()
 
     def paint(self, painter, option, widget):
         tokens = active_tokens()
@@ -686,7 +661,7 @@ class SpotItem(_Draggable, QGraphicsItem):
             QPointF(-name_metrics.horizontalAdvance(self.name) / 2, name_y),
             self.name)
 
-        z_text = f"Z: {self.z_height:.1f}m"
+        z_text = self._z_text()
         painter.setPen(QPen(QColor(tokens["text_secondary"]), 1))
         painter.setFont(z_font)
         painter.drawText(

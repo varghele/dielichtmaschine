@@ -15,10 +15,11 @@ from PyQt6.QtWidgets import QApplication
 
 from config.models import (ColourBlock, Configuration, DimmerBlock, Fixture,
                            FixtureGroup, FixtureMode, LightBlock, LightLane,
-                           Setlist, SetlistEntry, Universe)
+                           MovementBlock, Setlist, SetlistEntry, Spot,
+                           Universe)
 from tests.e2e.conftest import (MH_MFR, MH_MODE_8CH, MH_MODEL, PAR_MFR,
                                 PAR_MODE_6CH, PAR_MODEL, TAB_FIXTURES,
-                                TAB_SHOWS, goto_tab)
+                                TAB_SHOWS, TAB_STAGE, goto_tab)
 from tests.e2e.test_project_file_safety import make_song
 
 TAB_LIVE = 6
@@ -925,7 +926,6 @@ class TestLiveEffectsFollow:
     @pytest.mark.parametrize("moved", ["mark", "fixture"])
     def test_a_shape_follows_its_mark_and_its_head(
             self, busking, wire, moved):
-        from config.models import Spot
         config = busking.config
         config.spots["M"] = Spot(name="M", x=0.0, y=0.0, z=0.0)
         busking.live_tab.on_tab_activated()
@@ -945,6 +945,78 @@ class TestLiveEffectsFollow:
             config.fixtures[1].x = 3.0
         goto_tab(busking, TAB_LIVE)
         assert anchors() != before
+
+
+class TestTheHeightOfAMark:
+    """Typed on the Stage tab, heads that aim at the mark follow: a song and
+    the POSITION pool of the Live tab, compared with the solver."""
+
+    @staticmethod
+    def _aims(window):
+        """What the solver says for each head, before the yoke."""
+        from utils.artnet.live_layer import aim_point_dmx16
+        from utils.yoke import physical_ranges
+        mark = window.config.spots["M"]
+        aims = []
+        for fixture in window.config.fixtures:
+            pan, _, tilt, _ = aim_point_dmx16(
+                window.config, fixture, (mark.x, mark.y, mark.z),
+                *physical_ranges(MH_MFR, MH_MODEL))
+            aims.append((pan, tilt))
+        return aims
+
+    @staticmethod
+    def _sent(wire):
+        """Pan and tilt of both heads in the packets of the viewer."""
+        return [(wire.value(first, ip=MIRROR), wire.value(first + 1, ip=MIRROR))
+                for first in (1, 21)]
+
+    def _arrived(self, window, wire):
+        """A song rounds its byte, the pool cuts it into two."""
+        return wait_for(lambda: all(
+            abs(sent - aim) <= 1
+            for lamp in zip(self._sent(wire), self._aims(window))
+            for sent, aim in zip(*lamp)))
+
+    @pytest.mark.parametrize("by", ["song", "live"])
+    def test_heads_follow(self, rig, wire, by):
+        heads = [head("H1", 1), head("H2", 21)]
+        heads[0].x, heads[1].x = -3.0, 3.0
+        config = make_config(heads)
+        config.spots["M"] = Spot("M", x=0.5, y=-1.0, z=0.0)
+        block, = config.songs["Song"].timeline_data.lanes[0].light_blocks
+        if by == "song":
+            block.movement_blocks.append(MovementBlock(
+                0.0, 16.0, effect_type="static", target_spot_name="M"))
+        open_config(rig, config)
+
+        def look():
+            if by == "song":        # it pauses when its tab is left
+                goto_tab(rig, TAB_SHOWS)
+                play(rig)
+        look()
+        if by == "live":
+            rig._toggle_artnet()
+            goto_tab(rig, TAB_LIVE)
+            rig.live_tab.state.set_selection(["Pars"])
+            rig.live_tab._position_cells["mark:M"].clicked.emit("mark:M")
+        assert self._arrived(rig, wire)
+        before = self._aims(rig)
+
+        goto_tab(rig, TAB_STAGE)
+        stage = rig.stage_tab
+        stage.stage_view.spots["M"].setSelected(True)
+        stage.mark_height.setValue(3.0)
+        assert rig.config.spots["M"].z == 3.0
+        assert all(max(map(abs, (old[0] - new[0], old[1] - new[1]))) > 5
+                   for old, new in zip(before, self._aims(rig)))
+        look()
+        assert self._arrived(rig, wire)
+        goto_tab(rig, TAB_STAGE)
+        rig.undo_action.trigger()
+        assert self._aims(rig) == before
+        look()
+        assert self._arrived(rig, wire)
 
 
 class TestLiveTabFollowsTheGroups:

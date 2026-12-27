@@ -46,7 +46,7 @@ from PyQt6.QtCore import (Qt, QTimer, QEvent, QCoreApplication, QPoint,
 
 from utils.app_settings import app_settings
 from utils.stage_element_catalog import (
-    CATALOG, goes_with, is_tower, is_truss)
+    CATALOG, HIGHEST_TRUSS_M, goes_with, is_tower, is_truss)
 from config.models import (
     Configuration, Spot, StageLayer, primary_group, primary_group_name)
 from .base_tab import BaseTab
@@ -57,6 +57,7 @@ from gui.ui_metrics import (
     ACTION_STRIP_HEIGHT, PANE_HEADER_HEIGHT, TOOLBAR_BTN_WIDTH,
 )
 from gui import stage_arrange
+from gui.widgets import decimal_spin_box
 from gui.element_panel import ElementPanel
 from gui.StageView import StageView
 from gui.stage_items import GHOST_OPACITY, FixtureItem
@@ -739,7 +740,8 @@ class StageTab(BaseTab):
                 "StageTab",
                 "Named reference points on the stage plan.\n"
                 "Select one and press Delete, or right-click, to delete "
-                "it.\nDouble-click (or Rename) to rename it.")
+                "it.\nDouble-click (or Rename) to rename it. Right-click "
+                "for its height.")
         )
         self.marks_list.setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu)
@@ -1237,6 +1239,16 @@ class StageTab(BaseTab):
         self.element_panel = ElementPanel(self.stage_view)
         self.element_panel.setVisible(False)
         inspector_layout.addWidget(self.element_panel)
+        # And the one for marks: only the height, the rest is on the plan.
+        self.mark_page, self.mark_height = stat_tile(
+            QCoreApplication.translate("StageTab", "Height / m"), PlaceField(
+                lowest=0.0, highest=HIGHEST_TRUSS_M, step=0.1, short=True))
+        self.mark_height.setToolTip(QCoreApplication.translate(
+            "StageTab", "Metres above the stage floor. Heads that aim at "
+            "the mark follow"))
+        self.mark_height.valueChanged.connect(self._set_mark_height)
+        self.mark_page.setVisible(False)
+        inspector_layout.addWidget(self.mark_page)
 
         stats_row = QtWidgets.QHBoxLayout()
         stats_row.setSpacing(8)
@@ -1739,8 +1751,10 @@ class StageTab(BaseTab):
         self._refresh_embedded_visualizer()
 
     def take_typed_places(self) -> None:
-        """An X, a Y or a number that was typed without Enter counts now."""
-        for field in (self.stat_x, self.stat_y, self.stat_number):
+        """An X, a Y, a number or the height of a mark that was typed
+        without Enter counts now."""
+        for field in (self.stat_x, self.stat_y, self.stat_number,
+                      self.mark_height):
             field.interpretText()
         self.element_panel.take_typed()
 
@@ -1798,6 +1812,7 @@ class StageTab(BaseTab):
     def _refresh_panel(self) -> None:
         """Bring everything beside the plan up to date with it."""
         self._update_selection_inspector(self._selected_fixture_items())
+        self._show_mark_heights()
         self.orientation_panel.refresh()
         self._refresh_group_readouts()
         self._refresh_hidden_note()
@@ -2227,13 +2242,25 @@ class StageTab(BaseTab):
         self.marks_list.blockSignals(True)
         self.marks_list.clear()
         spots = getattr(self.config, "spots", {}) if self.config else {}
-        for name in spots:
-            item = QtWidgets.QListWidgetItem(name)
+        for name, spot in spots.items():
+            item = QtWidgets.QListWidgetItem(self._mark_row(name, spot))
             item.setData(Qt.ItemDataRole.UserRole, name)
             self.marks_list.addItem(item)
         self.marks_list.blockSignals(False)
         if selected:
             self._select_mark_in_list(selected)
+
+    @staticmethod
+    def _mark_row(name, spot) -> str:
+        return f"{name} ({round(spot.z, 2) + 0.0:g} m)"
+
+    def _show_mark_heights(self) -> None:
+        """The heights in the list, after one was changed on the plan."""
+        for i in range(self.marks_list.count()):
+            row = self.marks_list.item(i)
+            name = row.data(Qt.ItemDataRole.UserRole)
+            if name in self.config.spots:
+                row.setText(self._mark_row(name, self.config.spots[name]))
 
     def _selected_mark_name(self):
         item = self.marks_list.currentItem()
@@ -2272,6 +2299,18 @@ class StageTab(BaseTab):
         if self.stage_view.rename_spot(name, new_name):
             self._select_mark_in_list(new_name)
 
+    def _edit_mark_height(self):
+        name = self._selected_mark_name()
+        if not name:
+            return
+        height = self.config.spots[name].z
+        value, ok = decimal_spin_box.get_double(
+            self, QCoreApplication.translate("StageTab", "Mark Height"),
+            QCoreApplication.translate("StageTab", "Height (m):"),
+            height, min(0.0, height), max(HIGHEST_TRUSS_M, height), 2)
+        if ok and abs(value - height) >= 0.005:
+            self.stage_view.set_mark_heights([name], value)
+
     def _show_marks_menu(self, pos):
         item = self.marks_list.itemAt(pos)
         if item is None:
@@ -2280,11 +2319,15 @@ class StageTab(BaseTab):
         menu = QtWidgets.QMenu(self.marks_list)
         rename_action = menu.addAction(QCoreApplication.translate(
             "StageTab", "Rename..."))
+        height_action = menu.addAction(QCoreApplication.translate(
+            "StageTab", "Height..."))
         delete_action = menu.addAction(QCoreApplication.translate(
             "StageTab", "Delete"))
         chosen = menu.exec(self.marks_list.viewport().mapToGlobal(pos))
         if chosen == rename_action:
             self._rename_selected_mark()
+        elif chosen == height_action:
+            self._edit_mark_height()
         elif chosen == delete_action:
             self._remove_selected_mark()
 
@@ -2724,7 +2767,8 @@ class StageTab(BaseTab):
         ]
         self._inline_orientation_fixtures = selected
         self.orientation_panel.set_fixtures(selected)
-        for field in (self.stat_x, self.stat_y, self.stat_number):
+        for field in (self.stat_x, self.stat_y, self.stat_number,
+                      self.mark_height):
             field.drop_typing()
         self._update_selection_inspector(selected)
 
@@ -2735,6 +2779,13 @@ class StageTab(BaseTab):
         if self._selected_fixture_items():
             stage_arrange.set_place(self.stage_view, selected, axis, metres)
         QTimer.singleShot(0, self._refresh_panel)   # a truss may have it
+
+    def _set_mark_height(self, metres: float) -> None:
+        """A height typed or stepped for the selected marks."""
+        names = [item.name for item in self.stage_view.selected_marks()]
+        if names:
+            self.stage_view.set_mark_heights(names, metres, "panel")
+        QTimer.singleShot(0, self._refresh_panel)
 
     def _set_number(self, _value: int) -> None:
         """A number typed or stepped for the selected fixture."""
@@ -2781,8 +2832,11 @@ class StageTab(BaseTab):
 
     def _update_selection_inspector(self, selected):
         """Selection name, group color, X/Y/Z stat tiles, combo enable. For
-        elements without fixtures their own page."""
+        elements without fixtures their own page, and one for marks without
+        either."""
         elements = self.stage_view.selected_elements()
+        marks = [] if selected or elements \
+            else self.stage_view.selected_marks()
         names = []
         if selected:
             names.append(
@@ -2794,13 +2848,24 @@ class StageTab(BaseTab):
                 name_of(elements[0].element) if len(elements) == 1
                 else QCoreApplication.translate(
                     "StageTab", "{0} elements").format(len(elements)))
+        if marks:
+            names.append(
+                marks[0].name if len(marks) == 1
+                else QCoreApplication.translate(
+                    "StageTab", "{0} marks").format(len(marks)))
         self.selection_label.setText(
             " · ".join(names) or QCoreApplication.translate(
                 "StageTab", "No fixture selected"))
         self.element_panel.refresh()
         of_elements = bool(elements) and not selected
-        self.fixture_page.setVisible(not of_elements)
+        self.fixture_page.setVisible(not of_elements and not marks)
         self.element_panel.setVisible(of_elements)
+        self.mark_page.setVisible(bool(marks))
+        # An old mark may be outside these limits, and it stays there.
+        heights = [item.z_height for item in marks]
+        self.mark_height.set_lowest(min([0.0, *heights]))
+        self.mark_height.setMaximum(max([HIGHEST_TRUSS_M, *heights]))
+        self.mark_height.show_places(heights)
 
         group_names = {getattr(item, "group", "") or "" for item in selected}
         if len(group_names) == 1 and next(iter(group_names)):

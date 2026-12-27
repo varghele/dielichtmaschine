@@ -413,6 +413,15 @@ class Twin:
         view.save_positions_to_config()
         return name
 
+    def do_mark_height(self):
+        view = self.window.stage_tab.stage_view
+        name = self.choose.choice(sorted(view.spots) or [None])
+        if name is None:
+            return
+        goto_tab(self.window, TAB_STAGE)
+        view.set_mark_heights([name], self.choose.choice((0.0, 1.7, 3.0)))
+        return name
+
     def do_mark_names(self):
         goto_tab(self.window, TAB_STAGE)
         view = self.window.stage_tab.stage_view
@@ -821,7 +830,7 @@ class AutoTwin(Twin):
               "rename_lamp", "remove_lamp", "membership", "delete_group",
               "group_order", "matrix", "universe", "same_address", "live_touch",
               "live_level", "live_blackout", "live_release", "let_it_run",
-              "move_mark", "mark_names")
+              "move_mark", "mark_height", "mark_names")
 
     def __init__(self, window, modals, engine, monkeypatch, *args, **more):
         super().__init__(window, modals, engine, monkeypatch, *args, **more)

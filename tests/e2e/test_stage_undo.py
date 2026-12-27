@@ -365,6 +365,29 @@ def size(ok=OK, **values):
     return lambda hand: hand.dialogs.on("ElementSizeDialog", fill)
 
 
+def height_of_marks(text, *names):
+    """Type into the page for marks."""
+    def act(hand):
+        hand.select(*names)
+        assert hand.tab.mark_height.isVisible()
+        hand.type(hand.tab.mark_height, text)
+        QTest.keyClick(hand.tab.mark_height, Qt.Key.Key_Return)
+    return act
+
+
+def hold_the_arrow_of_a_mark(hand):
+    hand.select("Singer")
+    for _ in range(5):
+        hand.tab.mark_height.stepUp()
+
+
+def height_of_a_mark_in_the_list(hand, height=1.6, ok=True):
+    hand.inputs.answer("Mark Height", height, ok)
+    hand.menus.choose("Height...")
+    row, = hand.tab.marks_list.findItems("Singer (", Qt.MatchFlag.MatchStartsWith)
+    hand.tab._show_marks_menu(hand.tab.marks_list.visualItemRect(row).center())
+
+
 def with_a(kind, act, *lamps, heights=(), **values):
     """Another truss at the left, with the lamps on it, as if it had been
     in the project from the start; then the action."""
@@ -703,6 +726,14 @@ ACTIONS = {
     "rename a mark": (rename_a_mark, "Rename Star"),
     "rename a mark to a name still aimed at": (
         lambda h: rename_a_mark(h, "Lead"), "Rename Lead"),
+    "type the height of a mark": (
+        height_of_marks("1,65", "Singer"), "Set height of Singer"),
+    "type the height of two marks": (
+        height_of_marks("2", "Singer", "Crowd"), "Set height of 2 objects"),
+    "hold the arrow of the height of a mark": (
+        hold_the_arrow_of_a_mark, "Set height of Singer"),
+    "height of a mark in the list": (
+        height_of_a_mark_in_the_list, "Set height of Singer"),
     "type the stage width": (
         lambda h: h.type(h.tab.stage_width, "12.5"), "Change stage size"),
     "type the stage depth": (
@@ -829,7 +860,11 @@ def shows_the_project(hand):
     assert {i.name for i in items if isinstance(i, SpotItem)} \
         == set(config.spots) == set(view.spots)
     assert [tab.marks_list.item(n).text()
-            for n in range(tab.marks_list.count())] == list(config.spots)
+            for n in range(tab.marks_list.count())] == [
+                f"{name} ({mark.z:g} m)"
+                for name, mark in config.spots.items()]
+    for name, mark in config.spots.items():
+        assert view.spots[name].z_height == mark.z
     assert [tab.layer_list.item(n).text()
             for n in range(tab.layer_list.count())] == [
                 f"{layer.name} ({layer.z_height:g} m)"
@@ -844,8 +879,13 @@ def shows_the_project(hand):
     selected = view.get_selected_fixtures()
     assert set(tab.orientation_panel.fixtures) == set(selected)
     elements, page = view.selected_elements(), tab.element_panel
-    assert page.isHidden() != bool(elements and not selected) \
-        == tab.fixture_page.isHidden()
+    marks = [] if selected or elements else view.selected_marks()
+    assert page.isHidden() != bool(elements and not selected)
+    assert tab.mark_page.isHidden() != bool(marks)
+    assert tab.fixture_page.isHidden() == bool(
+        marks or elements and not selected)
+    if len(marks) == 1:
+        assert tab.mark_height.value() == config.spots[marks[0].name].z
     if len(elements) == 1:
         element = elements[0].element
         assert page.name_field.text() == element.label
@@ -926,6 +966,46 @@ def test_every_action(hand, name):
     window._write_tabs_to_config()
     assert whole(window)[0] == hand.before[0]
     assert not window.is_config_dirty()
+
+
+@pytest.mark.parametrize("height, ok", [(1.6, False), (0.0, True)])
+def test_no_new_height_of_a_mark_is_no_step(hand, height, ok):
+    height_of_a_mark_in_the_list(hand, height, ok)
+    assert hand.config.spots["Singer"].z == 0.0
+    assert not hand.undo_list.count()
+    assert not hand.window.is_config_dirty()
+
+
+def test_the_page_for_marks(hand):
+    """It shows what the marks have, also a height from before the field
+    had limits, and writes only what the user finished."""
+    tab, spots = hand.tab, hand.config.spots
+    spots["Crowd"].z, spots["Singer"].z = -0.7, 1.654
+    hand.view.update_from_config()
+    hand.window._mark_config_clean()
+    hand.select("Crowd")
+    assert tab.selection_label.text().upper() == "CROWD"
+    assert tab.mark_height.value() == -0.7
+    hand.select("Crowd", "Singer")
+    assert "2" in tab.selection_label.text()
+    assert tab.mark_height.text() == "-"
+    hand.select("Singer", "PAR 1")      # the lamp has the page
+    assert tab.mark_page.isHidden() and not tab.fixture_page.isHidden()
+    hand.select("Singer")
+    assert tab.mark_height.value() == 1.65
+    tab.save_to_config()
+    assert (spots["Crowd"].z, spots["Singer"].z) == (-0.7, 1.654)
+    assert not hand.window.is_config_dirty()
+
+    hand.type(tab.mark_height, "2,4")
+    assert spots["Singer"].z == 1.654       # not finished
+    tab.save_to_config()                    # as a save takes it
+    assert spots["Singer"].z == 2.4
+    assert hand.item("Singer")._z_text() == "Z: 2.4m"
+    assert hand.item("Crowd")._z_text() == "Z: -0.7m"
+    tab._refresh_panel()
+    assert tab.marks_list.findItems("Singer (2.4 m)",
+                                    Qt.MatchFlag.MatchExactly)
 
 
 def test_the_plot_from_the_file_menu(hand):
