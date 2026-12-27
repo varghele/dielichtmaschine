@@ -148,8 +148,9 @@ def test_small_things():
 
 class TestPowerAndWeight:
     def test_of_a_file(self):
-        assert power_and_weight(get_definition(*HERO[:2])) == (100.0, 4.6)
-        assert power_and_weight(None) == (None, None)
+        assert power_and_weight(
+            get_definition(*HERO[:2]), HERO[2]) == (100.0, 4.6)
+        assert power_and_weight(None, "") == (None, None)
 
     @pytest.mark.parametrize("watts, kilos, found", [
         ("0", "0", (None, None)), ("12", "", (12.0, None)),
@@ -159,7 +160,29 @@ class TestPowerAndWeight:
             "<F><Manufacturer>M</Manufacturer><Model>N</Model><Physical>"
             f"<Dimensions Weight='{kilos}'/>"
             f"<Technical PowerConsumption='{watts}'/></Physical></F>")
-        assert power_and_weight(definition_from_qxf_root(root, "f")) == found
+        assert power_and_weight(
+            definition_from_qxf_root(root, "f"), "") == found
+
+    def test_a_mode_with_its_own_numbers(self):
+        """The Stage Blinder Series of Showtec: 2600 W, and 650 W with one of
+        its lamps. The first of both was printed for every mode."""
+        def block(watts, kilos):
+            return (f"<Physical><Dimensions Weight='{kilos}'/><Technical "
+                    f"PowerConsumption='{watts}'/></Physical>")
+        root = ET.fromstring(
+            "<F xmlns='http://www.qlcplus.org/FixtureDefinition'>"
+            "<Manufacturer>M</Manufacturer><Model>N</Model>"
+            f"<Mode Name='One'>{block(650, 2)}</Mode><Mode Name='Four'/>"
+            f"<Mode Name='Bare'><Physical/></Mode>{block(2600, 2)}</F>")
+        definition = definition_from_qxf_root(root, "f")
+        assert power_and_weight(definition, "One") == (650.0, 2.0)
+        assert power_and_weight(definition, "Four") == (2600.0, 2.0)
+        # Its own block is all it has.
+        assert power_and_weight(definition, "Bare") == (None, None)
+        # Of a mode that is not there it depends on which one it is.
+        assert power_and_weight(definition, "Gone") == (None, None)
+        root.remove(root[-2])
+        assert power_and_weight(definition, "Gone") == (None, 2.0)
 
     @pytest.mark.parametrize("weight, found", [("7.5", 7.5), (None, None)])
     def test_of_a_gdtf_file(self, tmp_path, monkeypatch, weight, found):
@@ -176,6 +199,6 @@ class TestPowerAndWeight:
         fl.clear_library_cache()
         try:
             assert power_and_weight(get_definition(
-                "Testlight", "Test Spot 60")) == (None, found)
+                "Testlight", "Test Spot 60"), "") == (None, found)
         finally:
             fl.clear_library_cache()

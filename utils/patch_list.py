@@ -76,7 +76,7 @@ def patched(config, fixture) -> Patched:
     return Patched(fixture, row, tidy(fixture.manufacturer),
                    tidy(fixture.model), tidy(fixture.current_mode), channels,
                    definition is not None, mode is not None,
-                   *power_and_weight(definition))
+                   *power_and_weight(definition, fixture.current_mode))
 
 
 class Twice(NamedTuple):

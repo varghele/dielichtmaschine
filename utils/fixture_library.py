@@ -259,22 +259,41 @@ def body_m(definition) -> Optional[Tuple[float, float, float]]:
             float(size.get('Depth', 200)) / 1000.0)
 
 
-def power_and_weight(definition) -> Tuple[Optional[float], Optional[float]]:
-    """Watts and kilograms as the file has them, None for what it does not
-    say: it is missing, 0 or no number. A GDTF file has a weight, and of the
-    power only that of its light source, which is not that of the lamp."""
+def power_and_weight(definition, mode_name: str
+                     ) -> Tuple[Optional[float], Optional[float]]:
+    """Watts and kilograms of a lamp in this mode as the file has them, None
+    for what it does not say: it is missing, 0 or no number. A mode with a
+    ``<Physical>`` of its own has that instead of the one of the file, whole,
+    as in QLC+. Of a mode that is not in the file it is only known what all of
+    them have in common. A GDTF file has a weight, and of the power only that
+    of its light source, which is not that of the lamp."""
+    if definition is None:
+        return None, None
+    blocks = []
+    if definition.root is not None:
+        common = _find(definition.root, 'Physical')
+        modes = _findall(definition.root, 'Mode')
+        own = [mode for mode in modes if mode.get('Name') == mode_name][:1]
+        for mode in own or modes:
+            block = _find(mode, 'Physical')
+            blocks.append(common if block is None else block)
+        if not modes:
+            blocks.append(common)
+
     def number(tag, name):
-        element = _find(definition.root, f'.//Physical/{tag}') \
-            if definition is not None and definition.root is not None else None
-        try:
-            value = float(element.get(name) or 0) \
-                if element is not None else 0.0
-        except ValueError:
-            return None
+        found = set()
+        for block in blocks:
+            element = _find(block, tag) if block is not None else None
+            try:
+                found.add(float(element.get(name) or 0)
+                          if element is not None else 0.0)
+            except ValueError:
+                return None
+        value = found.pop() if len(found) == 1 else 0.0
         return value if 0 < value < float('inf') else None
 
     weight = number('Dimensions', 'Weight')
-    if weight is None and definition is not None and definition.gdtf:
+    if weight is None and definition.gdtf:
         weight = definition.gdtf.weight_kg or None
     return number('Technical', 'PowerConsumption'), weight
 
