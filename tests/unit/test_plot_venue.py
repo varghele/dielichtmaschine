@@ -658,6 +658,16 @@ class TestPatchPages:
                        "Nobody Mystery Light", "Mode X", "6 *", "Group 1",
                        "Truss 2", "5 m", "SR 4.5 m", "2.4 m"]
 
+    def test_no_column_without_anything_in_it(self, qapp):
+        heads = {"#", "Truss or layer"}
+        assert heads <= set(words(pages(venue())[1]))
+        config = demo("club_band")      # no numbers, no trusses, no layers
+        assert not heads & set(words(pages(config)[1]))
+        config.fixtures[3].number = 7
+        assert heads & set(words(pages(config)[1])) == {"#"}
+        row, = (row for row in rows_of(pages(config)[1:]) if "7" in row)
+        assert row[1:3] == ["7", config.fixtures[3].name]
+
     def test_the_same_as_the_fixture_list(self, qapp, tmp_path):
         """No second truth: compared with the file it writes."""
         from utils.fixture_io import write_fixture_list_csv

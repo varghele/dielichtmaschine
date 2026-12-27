@@ -503,8 +503,8 @@ class StagePlotRenderer:
                             below=())
 
     def _best_layout(self, whole: QRectF, stacks, sections: list) -> Layout:
-        """The one with the largest scale. The legend stands beside the drawing, on an upright
-        page also below it."""
+        """The one with the largest scale. The legend stands beside the
+        drawing, on an upright page also below it."""
         sheet, mm, tm = self.sheet, self.sheet.mm, self.sheet.tm
         # Around the drawing: the numbers and the names of the sides.
         side = sheet.line_of(SIDE, bold=True)

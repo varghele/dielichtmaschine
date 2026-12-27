@@ -1026,6 +1026,7 @@ Built on 2026-12-27 in two parts: what is on the pages, that is title block (45)
 - Power and weight are those of the mode: in a QXF file a mode can have its own `<Physical>`, which replaces that of the file. When the mode is not in the file, only what all modes have in common is printed.
 - What the plot leaves out is in a row of its own in the title. The names among it are listed on the first patch page.
 - Under the sums stand lamps, weight and power for each truss, without truss, clamps and cables. A lamp counts for the truss it is docked to.
+- A column of the patch pages in which no lamp has anything (numbers, truss or layer) is left out.
 - A GDTF file has a weight, but of the power only that of its light source. That is not printed.
 - Patch pages are always A4, the way up of the plot, also behind an A2. A picture is only the plot: more files beside it could replace others unasked.
 - Hidden layers are left out of key, patch and sums as well, and named on the first patch page. An address shared with a hidden lamp is still reported.

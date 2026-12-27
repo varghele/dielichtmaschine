@@ -382,20 +382,25 @@ class PatchPages:
                 for lamp in lamps}
             cells.append([self._cells(lamp, marked)
                           for lamp in universe.lamps])
-        table = Table(self.sheet, columns, sum(cells, []), self.room.width())
+        # Without numbers, or without trusses and layers, no empty column.
+        used = [n for n in range(len(columns))
+                if any(row[n] for rows in cells for row in rows)]
+        cells = [[[row[n] for n in used] for row in rows] for rows in cells]
+        table = Table(self.sheet, [columns[n] for n in used], sum(cells, []),
+                      self.room.width())
         for universe, rows in zip(universes, cells):
             heading = QCoreApplication.translate(
                 "StagePlot", "Universe {0}").format(universe.universe)
             if universe.name and universe.name not in (
                     heading, f"Universe {universe.universe}"):
                 heading += f" · {universe.name}"
-            used = QCoreApplication.translate(
+            taken = QCoreApplication.translate(
                 "StagePlot", "{0} of 512 channels used").format(universe.used)
             self._put_table(
                 self.sheet.metrics(HEADING, True).elidedText(
                     heading, Qt.TextElideMode.ElideRight,
                     0.6 * self.room.width()),
-                f"{used} · {self.plot.amount(universe.lamps, [])}",
+                f"{taken} · {self.plot.amount(universe.lamps, [])}",
                 self._warnings(universe), table,
                 [table.row(texts) for texts in rows])
         self._put_total(universes)
